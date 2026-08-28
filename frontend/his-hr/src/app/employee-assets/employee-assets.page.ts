@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +13,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-employee-assets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -20,17 +21,17 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="master-data-page">
-        <h1>Employee Assets</h1>
+        <h1>{{ 'employeeAssets.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Issue Asset</h2>
+            <h2 class="master-data-page__card-title">{{ 'employeeAssets.form.issueAsset' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="issue()" class="master-data-page__form">
               <label class="master-data-page__field">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'employeeAssets.form.employee' | translate }} <span aria-hidden="true">*</span>
                 <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
+                  <option [ngValue]="null">{{ 'employeeAssets.form.selectEmployeePlaceholder' | translate }}</option>
                   @for (e of employees(); track e.id) {
                     <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
                   }
@@ -38,92 +39,116 @@ const PAGE_SIZE = 20;
               </label>
 
               <label class="master-data-page__field">
-                Asset Type
+                {{ 'employeeAssets.form.assetType' | translate }}
                 <select class="master-data-page__select" formControlName="assetType">
-                  @for (t of assetTypes; track t.value) {
+                  @for (t of assetTypeOptions(); track t.value) {
                     <option [ngValue]="t.value">{{ t.label }}</option>
                   }
                 </select>
               </label>
 
-              <gl-input label="Asset Name" formControlName="assetName" placeholder="optional" />
-              <gl-input label="Serial Number" formControlName="serialNumber" placeholder="optional" />
-              <gl-input type="date" label="Issue Date" formControlName="issueDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input
+                [label]="'employeeAssets.form.assetName' | translate"
+                formControlName="assetName"
+                [placeholder]="'employeeAssets.form.optionalPlaceholder' | translate"
+              />
+              <gl-input
+                [label]="'employeeAssets.form.serialNumber' | translate"
+                formControlName="serialNumber"
+                [placeholder]="'employeeAssets.form.optionalPlaceholder' | translate"
+              />
+              <gl-input
+                type="date"
+                [label]="'employeeAssets.form.issueDate' | translate"
+                formControlName="issueDate"
+                [required]="true"
+                placeholder="YYYY-MM-DD"
+              />
 
               <label class="master-data-page__field">
-                Condition
+                {{ 'employeeAssets.form.condition' | translate }}
                 <select class="master-data-page__select" formControlName="condition">
-                  @for (c of conditions; track c.value) {
+                  @for (c of conditionOptions(); track c.value) {
                     <option [ngValue]="c.value">{{ c.label }}</option>
                   }
                 </select>
               </label>
 
-              <gl-input label="Return Due Date" formControlName="returnDueDate" placeholder="optional, YYYY-MM-DD" />
-              <gl-input label="Notes" formControlName="notes" placeholder="optional" />
+              <gl-input
+                [label]="'employeeAssets.form.returnDueDate' | translate"
+                formControlName="returnDueDate"
+                [placeholder]="'employeeAssets.form.returnDueDatePlaceholder' | translate"
+              />
+              <gl-input
+                [label]="'employeeAssets.form.notes' | translate"
+                formControlName="notes"
+                [placeholder]="'employeeAssets.form.optionalPlaceholder' | translate"
+              />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="issuing()" [disabled]="form.invalid" (pressed)="issue()">Issue Asset</gl-button>
+                <gl-button [loading]="issuing()" [disabled]="form.invalid" (pressed)="issue()">
+                  {{ 'employeeAssets.form.issueAsset' | translate }}
+                </gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Assets</h2>
+            <h2 class="master-data-page__card-title">{{ 'employeeAssets.list.assetsTitle' | translate }}</h2>
 
             <div class="master-data-page__row" style="display:flex; gap: var(--gl-space-4); flex-wrap: wrap;">
               <label class="master-data-page__field">
-                Type
+                {{ 'common.type' | translate }}
                 <select class="master-data-page__select" [ngModel]="filterAssetType()" (ngModelChange)="onFilterTypeChange($event)">
-                  <option [ngValue]="null">All types</option>
-                  @for (t of assetTypes; track t.value) {
+                  <option [ngValue]="null">{{ 'employeeAssets.list.allTypes' | translate }}</option>
+                  @for (t of assetTypeOptions(); track t.value) {
                     <option [ngValue]="t.value">{{ t.label }}</option>
                   }
                 </select>
               </label>
               <label class="master-data-page__field">
-                Status
+                {{ 'common.status' | translate }}
                 <select class="master-data-page__select" [ngModel]="filterStatus()" (ngModelChange)="onFilterStatusChange($event)">
-                  <option [ngValue]="null">All statuses</option>
-                  @for (s of statuses; track s) {
-                    <option [ngValue]="s">{{ s }}</option>
+                  <option [ngValue]="null">{{ 'employeeAssets.list.allStatuses' | translate }}</option>
+                  @for (s of statusOptions(); track s.value) {
+                    <option [ngValue]="s.value">{{ s.label }}</option>
                   }
                 </select>
               </label>
             </div>
 
             @if (loading()) {
-              <p class="master-data-page__empty">Loading...</p>
+              <p class="master-data-page__empty">{{ 'employeeAssets.list.loading' | translate }}</p>
             } @else if (assets().length === 0) {
-              <p class="master-data-page__empty">No assets found.</p>
+              <p class="master-data-page__empty">{{ 'employeeAssets.list.noResults' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <thead>
                     <tr>
-                      <th>Employee</th>
-                      <th>Type</th>
-                      <th>Asset</th>
-                      <th>Serial</th>
-                      <th>Issued</th>
-                      <th>Condition</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'employeeAssets.list.columnEmployee' | translate }}</th>
+                      <th>{{ 'common.type' | translate }}</th>
+                      <th>{{ 'employeeAssets.list.columnAsset' | translate }}</th>
+                      <th>{{ 'employeeAssets.list.columnSerial' | translate }}</th>
+                      <th>{{ 'employeeAssets.list.columnIssued' | translate }}</th>
+                      <th>{{ 'employeeAssets.list.columnCondition' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (a of assets(); track a.id) {
                       <tr>
                         <td>{{ a.employeeNumber }} — {{ a.employeeName }}</td>
-                        <td>{{ a.assetType }}</td>
+                        <td>{{ assetTypeLabel(a.assetType) }}</td>
                         <td>{{ a.assetName ?? '—' }}</td>
                         <td>{{ a.serialNumber ?? '—' }}</td>
                         <td>{{ a.issueDate }}</td>
-                        <td>{{ a.condition }}</td>
-                        <td>{{ a.status }}</td>
+                        <td>{{ conditionLabel(a.condition) }}</td>
+                        <td>{{ assetStatusLabel(a.status) }}</td>
                         <td class="master-data-page__actions-col">
                           @if (a.status === 'Issued') {
-                            <gl-button variant="ghost" (pressed)="startReturn(a)">Record Return</gl-button>
+                            <gl-button variant="ghost" (pressed)="startReturn(a)">{{ 'employeeAssets.list.recordReturn' | translate }}</gl-button>
                           }
                         </td>
                       </tr>
@@ -135,23 +160,36 @@ const PAGE_SIZE = 20;
 
             @if (returningAsset(); as r) {
               <div class="master-data-page__form">
-                <div class="master-data-page__card-title">Record Return — {{ r.assetName ?? r.assetType }} ({{ r.employeeName }})</div>
+                <div class="master-data-page__card-title">
+                  {{ 'employeeAssets.list.recordReturnTitle' | translate }} — {{ r.assetName ?? assetTypeLabel(r.assetType) }} ({{ r.employeeName }})
+                </div>
                 <div class="eval-page__row">
-                  <gl-input type="date" label="Return Date" [(ngModel)]="returnDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input
+                    type="date"
+                    [label]="'employeeAssets.list.returnDate' | translate"
+                    [(ngModel)]="returnDateInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    placeholder="YYYY-MM-DD"
+                  />
                   <label class="master-data-page__field">
-                    Return Condition
+                    {{ 'employeeAssets.list.returnCondition' | translate }}
                     <select class="master-data-page__select" [(ngModel)]="returnConditionInput" [ngModelOptions]="{ standalone: true }">
-                      @for (c of conditions; track c.value) {
+                      @for (c of conditionOptions(); track c.value) {
                         <option [ngValue]="c.value">{{ c.label }}</option>
                       }
                     </select>
                   </label>
                 </div>
-                <gl-input label="Notes" [(ngModel)]="returnNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input
+                  [label]="'employeeAssets.list.notes' | translate"
+                  [(ngModel)]="returnNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'employeeAssets.list.optionalPlaceholder' | translate"
+                />
                 <div class="master-data-page__form-actions">
-                  <gl-button variant="secondary" (pressed)="returningAsset.set(null)">Cancel</gl-button>
+                  <gl-button variant="secondary" (pressed)="returningAsset.set(null)">{{ 'common.cancel' | translate }}</gl-button>
                   <gl-button variant="danger" [disabled]="!returnDateInput" [loading]="returning()" (pressed)="confirmReturn()">
-                    Confirm Return
+                    {{ 'employeeAssets.list.confirmReturn' | translate }}
                   </gl-button>
                 </div>
               </div>
@@ -159,9 +197,9 @@ const PAGE_SIZE = 20;
 
             @if (totalCount() > 0) {
               <div class="we-list__pager" style="display:flex; align-items:center; gap: var(--gl-space-3);">
-                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-                <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
-                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+                <span>{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
               </div>
             }
           </section>
@@ -176,10 +214,20 @@ export class EmployeeAssetsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly assetTypes = ASSET_TYPES;
-  protected readonly conditions = ASSET_CONDITIONS;
-  protected readonly statuses = ASSET_STATUSES;
+  protected readonly assetTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return ASSET_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`employeeAssets.types.${t.translationKey}`) }));
+  });
+  protected readonly conditionOptions = computed(() => {
+    this.translate.currentLang();
+    return ASSET_CONDITIONS.map((c) => ({ value: c.value, label: this.translate.instant(`employeeAssets.conditions.${c.translationKey}`) }));
+  });
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return ASSET_STATUSES.map((s) => ({ value: s.name, label: this.translate.instant(`employeeAssets.statuses.${s.translationKey}`) }));
+  });
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly assets = signal<EmployeeAsset[]>([]);
@@ -269,13 +317,13 @@ export class EmployeeAssetsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Asset issued.');
+          this.toastService.success(this.translate.instant('employeeAssets.toast.issued'));
           this.form.reset({ assetType: 1, assetName: '', serialNumber: '', issueDate: '', condition: 1, returnDueDate: '', notes: '' });
           this.issuing.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to issue asset.');
+          this.toastService.error(this.translate.instant('employeeAssets.toast.issueFailed'));
           this.issuing.set(false);
         },
       });
@@ -301,16 +349,31 @@ export class EmployeeAssetsPage {
       .recordReturn(asset.id, { returnDate: this.returnDateInput, returnCondition: this.returnConditionInput, notes: this.returnNotesInput || null })
       .subscribe({
         next: () => {
-          this.toastService.success('Return recorded.');
+          this.toastService.success(this.translate.instant('employeeAssets.toast.returnRecorded'));
           this.returningAsset.set(null);
           this.returning.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record return.');
+          this.toastService.error(this.translate.instant('employeeAssets.toast.recordReturnFailed'));
           this.returning.set(false);
         },
       });
+  }
+
+  protected assetTypeLabel(name: string): string {
+    const type = ASSET_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`employeeAssets.types.${type.translationKey}`) : name;
+  }
+
+  protected conditionLabel(name: string): string {
+    const condition = ASSET_CONDITIONS.find((c) => c.name === name);
+    return condition ? this.translate.instant(`employeeAssets.conditions.${condition.translationKey}`) : name;
+  }
+
+  protected assetStatusLabel(name: string): string {
+    const status = ASSET_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`employeeAssets.statuses.${status.translationKey}`) : name;
   }
 
   private load(): void {
@@ -324,7 +387,7 @@ export class EmployeeAssetsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load employee assets.');
+        this.toastService.error(this.translate.instant('employeeAssets.toast.loadFailed'));
         this.loading.set(false);
       },
     });

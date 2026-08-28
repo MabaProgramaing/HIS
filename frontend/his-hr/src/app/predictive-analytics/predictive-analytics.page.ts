@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -13,7 +14,7 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
 @Component({
   selector: 'his-hr-predictive-analytics-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,13 +22,13 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
       </div>
 
       <div class="dashboard-page">
-        <h1>Predictive Analytics</h1>
+        <h1>{{ 'predictiveAnalytics.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'predictiveAnalytics.filters.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -36,9 +37,9 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
 
           @if (facilityId()) {
             <label class="dashboard-page__field">
-              Org Unit
+              {{ 'predictiveAnalytics.filters.orgUnit' | translate }}
               <select class="dashboard-page__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'predictiveAnalytics.filters.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -47,39 +48,54 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
           }
 
           <label class="dashboard-page__field">
-            Turnover Risk Top N
+            {{ 'predictiveAnalytics.filters.turnoverRiskTopN' | translate }}
             <input class="dashboard-page__select" type="number" [ngModel]="turnoverRiskTopN()" (ngModelChange)="onTurnoverTopNChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Credential Renewal Days Ahead
-            <input class="dashboard-page__select" type="number" [ngModel]="credentialRenewalDaysAhead()" (ngModelChange)="onCredentialDaysAheadChange($event)" />
+            {{ 'predictiveAnalytics.filters.credentialRenewalDaysAhead' | translate }}
+            <input
+              class="dashboard-page__select"
+              type="number"
+              [ngModel]="credentialRenewalDaysAhead()"
+              (ngModelChange)="onCredentialDaysAheadChange($event)"
+            />
           </label>
 
           <label class="dashboard-page__field">
-            Payroll Anomaly Threshold %
-            <input class="dashboard-page__select" type="number" [ngModel]="payrollAnomalyThresholdPercent()" (ngModelChange)="onAnomalyThresholdChange($event)" />
+            {{ 'predictiveAnalytics.filters.payrollAnomalyThresholdPercent' | translate }}
+            <input
+              class="dashboard-page__select"
+              type="number"
+              [ngModel]="payrollAnomalyThresholdPercent()"
+              (ngModelChange)="onAnomalyThresholdChange($event)"
+            />
           </label>
 
           <label class="dashboard-page__field">
-            Payroll Anomaly Trailing Run Count
-            <input class="dashboard-page__select" type="number" [ngModel]="payrollAnomalyTrailingRunCount()" (ngModelChange)="onAnomalyTrailingCountChange($event)" />
+            {{ 'predictiveAnalytics.filters.payrollAnomalyTrailingRunCount' | translate }}
+            <input
+              class="dashboard-page__select"
+              type="number"
+              [ngModel]="payrollAnomalyTrailingRunCount()"
+              (ngModelChange)="onAnomalyTrailingCountChange($event)"
+            />
           </label>
         </div>
 
         @if (loading()) {
-          <p class="dashboard-page__empty">Loading...</p>
+          <p class="dashboard-page__empty">{{ 'predictiveAnalytics.loading' | translate }}</p>
         } @else if (summary(); as s) {
-          <p class="dashboard-page__kpi-label">As of {{ s.asOf }}</p>
+          <p class="dashboard-page__kpi-label">{{ translate.instant('predictiveAnalytics.asOf', { date: s.asOf }) }}</p>
 
           <div class="dashboard-page__ai-summary">
             <gl-button variant="secondary" [loading]="generatingNarrative()" (pressed)="generateNarrative()">
-              Generate AI Current-State Summary
+              {{ 'predictiveAnalytics.generateNarrative' | translate }}
             </gl-button>
 
             @if (narrative(); as text) {
               <p class="dashboard-page__ai-summary-text">
-                <strong>Current-state snapshot, not a forecast:</strong>
+                <strong>{{ 'predictiveAnalytics.narrativeDisclaimer' | translate }}</strong>
                 {{ text }}
               </p>
             }
@@ -87,30 +103,30 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
 
           <div class="dashboard-page__kpi-grid">
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Credential Renewal Risk</span>
+              <span class="dashboard-page__kpi-label">{{ 'predictiveAnalytics.kpis.credentialRenewalRisk' | translate }}</span>
               <span class="dashboard-page__kpi-value" [class.dashboard-page__kpi-value--danger]="s.credentialRenewalRiskCount > 0">
                 {{ s.credentialRenewalRiskCount }}
               </span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Training Gap</span>
+              <span class="dashboard-page__kpi-label">{{ 'predictiveAnalytics.kpis.trainingGap' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ s.trainingGapPercent === null ? '—' : (s.trainingGapPercent | number: '1.1-1') + '%' }}</span>
             </div>
           </div>
 
-          <h2 class="dashboard-page__section-title">Turnover Risk</h2>
+          <h2 class="dashboard-page__section-title">{{ 'predictiveAnalytics.sections.turnoverRisk' | translate }}</h2>
           @if (turnoverRiskSorted().length === 0) {
-            <p class="dashboard-page__empty">No turnover risk data.</p>
+            <p class="dashboard-page__empty">{{ 'predictiveAnalytics.empty.turnoverRisk' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Employee</th>
-                    <th>Org Unit</th>
-                    <th>Tenure (months)</th>
-                    <th>Recent Absence Days</th>
-                    <th>Risk Score</th>
+                    <th>{{ 'predictiveAnalytics.columns.employee' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.orgUnit' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.tenureMonths' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.recentAbsenceDays' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.riskScore' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -128,20 +144,20 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
             </div>
           }
 
-          <h2 class="dashboard-page__section-title">Understaffing Risk</h2>
+          <h2 class="dashboard-page__section-title">{{ 'predictiveAnalytics.sections.understaffingRisk' | translate }}</h2>
           @if (s.understaffingRisk.length === 0) {
-            <p class="dashboard-page__empty">No understaffing risk data.</p>
+            <p class="dashboard-page__empty">{{ 'predictiveAnalytics.empty.understaffingRisk' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Org Unit</th>
-                    <th>Job</th>
-                    <th>Metric Type</th>
-                    <th>Required</th>
-                    <th>Current</th>
-                    <th>Gap</th>
+                    <th>{{ 'predictiveAnalytics.columns.orgUnit' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.job' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.metricType' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.required' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.current' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.gap' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -160,19 +176,19 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
             </div>
           }
 
-          <h2 class="dashboard-page__section-title">Payroll Anomalies</h2>
+          <h2 class="dashboard-page__section-title">{{ 'predictiveAnalytics.sections.payrollAnomalies' | translate }}</h2>
           @if (s.payrollAnomalies.length === 0) {
-            <p class="dashboard-page__empty">No payroll anomalies detected.</p>
+            <p class="dashboard-page__empty">{{ 'predictiveAnalytics.empty.payrollAnomalies' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Cost Center</th>
-                    <th>Latest Run</th>
-                    <th>Latest Total</th>
-                    <th>Trailing Average</th>
-                    <th>Deviation</th>
+                    <th>{{ 'predictiveAnalytics.columns.costCenter' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.latestRun' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.latestTotal' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.trailingAverage' | translate }}</th>
+                    <th>{{ 'predictiveAnalytics.columns.deviation' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -192,14 +208,14 @@ import { PredictiveAnalyticsService } from './predictive-analytics.service';
 
           @if (s.deferredCapabilities.length > 0) {
             <div class="dashboard-page__note">
-              <strong>Not implemented yet</strong>
+              <strong>{{ 'predictiveAnalytics.deferredCapabilities' | translate }}</strong>
               @for (capability of s.deferredCapabilities; track capability) {
                 <span>{{ capability }}</span>
               }
             </div>
           }
         } @else {
-          <p class="dashboard-page__empty">Failed to load predictive analytics summary.</p>
+          <p class="dashboard-page__empty">{{ 'predictiveAnalytics.toast.loadFailed' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -211,6 +227,7 @@ export class PredictiveAnalyticsPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -287,7 +304,7 @@ export class PredictiveAnalyticsPage {
           this.generatingNarrative.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to generate AI current-state summary.');
+          this.toastService.error(this.translate.instant('predictiveAnalytics.toast.narrativeFailed'));
           this.generatingNarrative.set(false);
         },
       });
@@ -312,7 +329,7 @@ export class PredictiveAnalyticsPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load predictive analytics summary.');
+          this.toastService.error(this.translate.instant('predictiveAnalytics.toast.loadFailed'));
           this.loading.set(false);
         },
       });

@@ -1,8 +1,9 @@
-/** `value` must match GreenLand.Domain.Entities.Hr.AccrualFrequency. */
+/** `value`/`name` must match GreenLand.Domain.Entities.Hr.AccrualFrequency exactly -- the API returns AccrualFrequency.ToString().
+ * `translationKey` maps to `leaveConfig.policies.accrualFrequencyTypes.*` in the i18n catalogs. */
 export const ACCRUAL_FREQUENCIES = [
-  { value: 1, label: 'Monthly' },
-  { value: 2, label: 'Annual' },
-  { value: 3, label: 'Upfront' },
+  { value: 1, name: 'Monthly', translationKey: 'monthly' },
+  { value: 2, name: 'Annual', translationKey: 'annual' },
+  { value: 3, name: 'Upfront', translationKey: 'upfront' },
 ] as const;
 
 export interface LeaveType {

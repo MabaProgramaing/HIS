@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { WORK_AUTHORIZATION_STATUSES, WorkAuthorization } from './work-authorization.models';
+import { WORK_AUTHORIZATION_STATUSES, WORK_AUTHORIZATION_TYPES, WorkAuthorization } from './work-authorization.models';
 import { WorkAuthorizationService } from './work-authorization.service';
 
 const PAGE_SIZE = 20;
@@ -13,7 +14,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-work-authorization-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,28 +23,28 @@ const PAGE_SIZE = 20;
 
       <div class="contract-list">
         <header class="contract-list__header">
-          <h1>Work Authorizations</h1>
-          <gl-button routerLink="/work-authorizations/new">+ New Work Authorization</gl-button>
+          <h1>{{ 'workAuthorizations.list.title' | translate }}</h1>
+          <gl-button routerLink="/work-authorizations/new">{{ 'workAuthorizations.list.new' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
           <gl-input
-            label="Search employee"
-            placeholder="Name or employee number..."
+            [label]="'workAuthorizations.list.searchEmployee' | translate"
+            [placeholder]="'workAuthorizations.list.searchPlaceholder' | translate"
             [ngModel]="employeeSearch()"
             (ngModelChange)="onEmployeeSearchChange($event)"
           />
 
           @if (employeeOptions().length > 0) {
             <label class="contract-list__field">
-              Matches
+              {{ 'workAuthorizations.list.matches' | translate }}
               <select
                 class="contract-list__select"
                 [ngModel]="null"
                 [ngModelOptions]="{ standalone: true }"
                 (ngModelChange)="onEmployeeOptionSelected($event)"
               >
-                <option [ngValue]="null">Select employee...</option>
+                <option [ngValue]="null">{{ 'workAuthorizations.list.selectEmployee' | translate }}</option>
                 @for (e of employeeOptions(); track e.id) {
                   <option [ngValue]="e.id">{{ e.fullName }} ({{ e.employeeNumber }})</option>
                 }
@@ -53,23 +54,23 @@ const PAGE_SIZE = 20;
 
           @if (selectedEmployeeLabel()) {
             <gl-button variant="secondary" (pressed)="clearEmployeeFilter()">
-              Filtering: {{ selectedEmployeeLabel() }} (Clear)
+              {{ translate.instant('workAuthorizations.list.filteringLabel', { name: selectedEmployeeLabel() }) }}
             </gl-button>
           }
 
           <label class="contract-list__field">
-            Status
+            {{ 'common.status' | translate }}
             <select class="contract-list__select" [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
-              <option [ngValue]="null">All statuses</option>
-              @for (s of statuses; track s) {
-                <option [ngValue]="s">{{ s }}</option>
+              <option [ngValue]="null">{{ 'workAuthorizations.list.allStatuses' | translate }}</option>
+              @for (s of statusOptions(); track s.value) {
+                <option [ngValue]="s.value">{{ s.label }}</option>
               }
             </select>
           </label>
 
-          <gl-button variant="secondary" (pressed)="loadExpiring()">Show expiring (90 days)</gl-button>
+          <gl-button variant="secondary" (pressed)="loadExpiring()">{{ 'workAuthorizations.list.showExpiring' | translate }}</gl-button>
           @if (showingExpiring()) {
-            <gl-button variant="secondary" (pressed)="clearExpiring()">Clear</gl-button>
+            <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'workAuthorizations.list.clear' | translate }}</gl-button>
           }
         </div>
 
@@ -77,33 +78,33 @@ const PAGE_SIZE = 20;
           <table class="contract-list__table">
             <thead>
               <tr>
-                <th>Employee</th>
-                <th>Type</th>
-                <th>Document #</th>
-                <th>Issuing Authority</th>
-                <th>Sponsor</th>
-                <th>Expiration</th>
-                <th>Version</th>
-                <th>Status</th>
+                <th>{{ 'workAuthorizations.list.columnEmployee' | translate }}</th>
+                <th>{{ 'common.type' | translate }}</th>
+                <th>{{ 'workAuthorizations.list.columnDocumentNumber' | translate }}</th>
+                <th>{{ 'workAuthorizations.list.columnIssuingAuthority' | translate }}</th>
+                <th>{{ 'workAuthorizations.list.columnSponsor' | translate }}</th>
+                <th>{{ 'workAuthorizations.list.columnExpiration' | translate }}</th>
+                <th>{{ 'workAuthorizations.list.columnVersion' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
               </tr>
             </thead>
             <tbody>
               @if (loading()) {
-                <tr><td colspan="8" class="contract-list__loading">Loading...</td></tr>
-              } @else if (workAuthorizations().length === 0) {
-                <tr><td colspan="8" class="contract-list__loading">No work authorizations found.</td></tr>
+                <tr><td colspan="8" class="contract-list__loading">{{ 'workAuthorizations.list.loading' | translate }}</td></tr>
+              } @else if (workAuthorizationRows().length === 0) {
+                <tr><td colspan="8" class="contract-list__loading">{{ 'workAuthorizations.list.noResults' | translate }}</td></tr>
               } @else {
-                @for (wa of workAuthorizations(); track wa.id) {
+                @for (wa of workAuthorizationRows(); track wa.id) {
                   <tr (click)="open(wa)" class="contract-list__row">
                     <td>{{ wa.employeeName }} ({{ wa.employeeNumber }})</td>
-                    <td>{{ wa.authorizationType }}</td>
+                    <td>{{ wa.authorizationTypeLabel }}</td>
                     <td class="contract-list__code">{{ wa.documentNumber }}</td>
                     <td>{{ wa.issuingAuthority }}</td>
                     <td>{{ wa.sponsorName ?? '—' }}</td>
                     <td>{{ wa.expirationDate ?? '—' }}</td>
-                    <td>v{{ wa.version }}</td>
+                    <td>{{ translate.instant('workAuthorizations.list.versionLabel', { version: wa.version }) }}</td>
                     <td>
-                      <span class="contract-list__status" [attr.data-status]="wa.status">{{ wa.status }}</span>
+                      <span class="contract-list__status" [attr.data-status]="wa.status">{{ wa.statusLabel }}</span>
                     </td>
                   </tr>
                 }
@@ -114,9 +115,9 @@ const PAGE_SIZE = 20;
 
         @if (totalCount() > 0) {
           <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="contract-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -129,9 +130,21 @@ export class WorkAuthorizationListPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly statuses = WORK_AUTHORIZATION_STATUSES;
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return WORK_AUTHORIZATION_STATUSES.map((s) => ({ label: this.translate.instant(`workAuthorizations.statuses.${s.translationKey}`), value: s.name }));
+  });
   protected readonly workAuthorizations = signal<WorkAuthorization[]>([]);
+  protected readonly workAuthorizationRows = computed(() => {
+    this.translate.currentLang();
+    return this.workAuthorizations().map((wa) => ({
+      ...wa,
+      statusLabel: this.lookupLabel(WORK_AUTHORIZATION_STATUSES, wa.status, 'workAuthorizations.statuses'),
+      authorizationTypeLabel: this.lookupLabel(WORK_AUTHORIZATION_TYPES, wa.authorizationType, 'workAuthorizations.types'),
+    }));
+  });
   protected readonly status = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
@@ -206,7 +219,7 @@ export class WorkAuthorizationListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load expiring work authorizations.');
+        this.toastService.error(this.translate.instant('workAuthorizations.toast.loadExpiringFailed'));
         this.loading.set(false);
       },
     });
@@ -257,9 +270,14 @@ export class WorkAuthorizationListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load work authorizations.');
+        this.toastService.error(this.translate.instant('workAuthorizations.toast.loadFailed'));
         this.loading.set(false);
       },
     });
+  }
+
+  private lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
+    const match = entries.find((e) => e.name === name);
+    return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
   }
 }

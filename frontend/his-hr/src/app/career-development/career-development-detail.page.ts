@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -11,13 +12,30 @@ import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
 import { TrainingCourse } from '../training/training.models';
 import { TrainingCourseService } from '../training/training.service';
-import { CareerDevelopmentGapAnalysis, CareerDevelopmentPlan, DevelopmentActivity } from './career-development.models';
+import {
+  CAREER_DEVELOPMENT_PLAN_STATUSES,
+  CareerDevelopmentGapAnalysis,
+  CareerDevelopmentPlan,
+  COMPETENCY_ASSESSMENT_STATUSES,
+  DEVELOPMENT_ACTIVITY_STATUSES,
+  DevelopmentActivity,
+} from './career-development.models';
 import { CareerDevelopmentService } from './career-development.service';
 
 @Component({
   selector: 'his-hr-career-development-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,37 +47,43 @@ import { CareerDevelopmentService } from './career-development.service';
           <h1>{{ p.employeeName }} — {{ p.careerGoal }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ p.status }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong></span>
             <div class="contract-form__status-actions">
               @if (p.status === 'Active') {
-                <gl-button [loading]="actionLoading()" (pressed)="achieve()">Achieve</gl-button>
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="cancel()">Cancel</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="achieve()">{{ 'careerDevelopment.detail.achieve' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
               }
             </div>
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            @if (p.notes) { <p>Notes: {{ p.notes }}</p> }
-            @if (p.targetPositionId) { <p>Target Position ID: {{ p.targetPositionId }}</p> }
+            <div class="contract-form__section-title">{{ 'careerDevelopment.detail.details' | translate }}</div>
+            @if (p.notes) { <p>{{ 'careerDevelopment.detail.notes' | translate }}: {{ p.notes }}</p> }
+            @if (p.targetPositionId) { <p>{{ 'careerDevelopment.detail.targetPositionId' | translate }}: {{ p.targetPositionId }}</p> }
           </section>
 
           @if (p.status === 'Active') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Add Activity</div>
+              <div class="contract-form__section-title">{{ 'careerDevelopment.detail.addActivity' | translate }}</div>
               <form [formGroup]="activityForm" (ngSubmit)="addActivity(p)" class="master-data-page__form">
-                <gl-input label="Description" formControlName="description" [required]="true" />
+                <gl-input [label]="'careerDevelopment.detail.description' | translate" formControlName="description" [required]="true" />
                 <div class="contract-form__row">
-                  <gl-input type="date" label="Target Date" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
+                  <gl-input
+                    type="date"
+                    [label]="'careerDevelopment.detail.targetDate' | translate"
+                    formControlName="targetDate"
+                    [required]="true"
+                    [placeholder]="'careerDevelopment.detail.datePlaceholder' | translate"
+                  />
                   <label class="master-data-page__field" for="career-training-course-id">
-                    Training Course (optional)
+                    {{ 'careerDevelopment.detail.trainingCourseOptional' | translate }}
                     <p-select
                       inputId="career-training-course-id"
                       formControlName="trainingCourseId"
                       [options]="courseOptions()"
                       optionLabel="label"
                       optionValue="value"
-                      placeholder="— (none)"
+                      [placeholder]="'careerDevelopment.detail.noneOption' | translate"
                       [showClear]="true"
                       [filter]="true"
                       fluid
@@ -67,49 +91,55 @@ import { CareerDevelopmentService } from './career-development.service';
                   </label>
                 </div>
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingActivity()" [disabled]="activityForm.invalid" (pressed)="addActivity(p)">Add Activity</gl-button>
+                  <gl-button [loading]="addingActivity()" [disabled]="activityForm.invalid" (pressed)="addActivity(p)">
+                    {{ 'careerDevelopment.detail.addActivity' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Activities</div>
+            <div class="contract-form__section-title">{{ 'careerDevelopment.detail.activities' | translate }}</div>
             <p-table [value]="p.activities" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Description</th>
-                  <th>Target Date</th>
-                  <th>Status</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'careerDevelopment.detail.description' | translate }}</th>
+                  <th>{{ 'careerDevelopment.detail.targetDate' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-a>
                 <tr>
                   <td>{{ a.description }}</td>
                   <td>{{ a.targetDate }}</td>
-                  <td>{{ a.status }}</td>
+                  <td>{{ activityStatusLabel(a.status) }}</td>
                   <td class="master-data-page__actions-col">
                     @if (a.status === 'Planned') {
-                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">Start</gl-button>
+                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">
+                        {{ 'careerDevelopment.detail.start' | translate }}
+                      </gl-button>
                     }
                     @if (a.status === 'InProgress') {
-                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="completeActivity(a)">Complete</gl-button>
+                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="completeActivity(a)">
+                        {{ 'careerDevelopment.detail.complete' | translate }}
+                      </gl-button>
                     }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">No activities yet.</td></tr>
+                <tr><td colspan="4" class="privilege-detail__empty">{{ 'careerDevelopment.detail.noActivities' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Gap Analysis</div>
+            <div class="contract-form__section-title">{{ 'careerDevelopment.detail.gapAnalysis' | translate }}</div>
             <div class="contract-form__row">
               <label class="master-data-page__field" for="career-gap-employee-id">
-                Employee
+                {{ 'careerDevelopment.detail.employee' | translate }}
                 <p-select
                   inputId="career-gap-employee-id"
                   [(ngModel)]="gapEmployeeId"
@@ -117,13 +147,13 @@ import { CareerDevelopmentService } from './career-development.service';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select employee..."
+                  [placeholder]="'careerDevelopment.detail.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="career-gap-position-id">
-                Target Position
+                {{ 'careerDevelopment.detail.targetPosition' | translate }}
                 <p-select
                   inputId="career-gap-position-id"
                   [(ngModel)]="gapPositionId"
@@ -131,43 +161,45 @@ import { CareerDevelopmentService } from './career-development.service';
                   [options]="positionOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select position..."
+                  [placeholder]="'careerDevelopment.detail.selectPosition' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
             </div>
             <div class="master-data-page__form-actions">
-              <gl-button [loading]="checkingGap()" [disabled]="!gapEmployeeId || !gapPositionId" (pressed)="checkGap()">Check Gap</gl-button>
+              <gl-button [loading]="checkingGap()" [disabled]="!gapEmployeeId || !gapPositionId" (pressed)="checkGap()">
+                {{ 'careerDevelopment.detail.checkGap' | translate }}
+              </gl-button>
             </div>
 
             @if (gapAnalysis(); as gap) {
               <p-table [value]="gap.competencies" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Competency</th>
-                    <th>Mandatory</th>
-                    <th>Employee Status</th>
-                    <th>Gap</th>
+                    <th>{{ 'careerDevelopment.detail.competency' | translate }}</th>
+                    <th>{{ 'careerDevelopment.detail.mandatory' | translate }}</th>
+                    <th>{{ 'careerDevelopment.detail.employeeStatus' | translate }}</th>
+                    <th>{{ 'careerDevelopment.detail.gap' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-c>
                   <tr>
                     <td>{{ c.competencyName }}</td>
-                    <td>{{ c.isMandatory ? 'Yes' : 'No' }}</td>
-                    <td>{{ c.employeeStatus }}</td>
-                    <td>{{ c.isGap ? 'Gap' : 'OK' }}</td>
+                    <td>{{ (c.isMandatory ? 'careerDevelopment.detail.yes' : 'careerDevelopment.detail.no') | translate }}</td>
+                    <td>{{ competencyStatusLabel(c.employeeStatus) }}</td>
+                    <td>{{ (c.isGap ? 'careerDevelopment.detail.gap' : 'careerDevelopment.detail.ok') | translate }}</td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="privilege-detail__empty">No competency requirements found for that position.</td></tr>
+                  <tr><td colspan="4" class="privilege-detail__empty">{{ 'careerDevelopment.detail.noCompetencyRequirements' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
               @if (gap.competencies.length > 0) {
                 <div class="master-data-page__form-actions">
                   <gl-button variant="secondary" [loading]="generatingRecommendations()" (pressed)="generateGapRecommendations()">
-                    Generate AI Recommendations
+                    {{ 'careerDevelopment.detail.generateRecommendations' | translate }}
                   </gl-button>
                 </div>
 
@@ -191,6 +223,7 @@ export class CareerDevelopmentDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly plan = signal<CareerDevelopmentPlan | null>(null);
   protected readonly employees = signal<Employee[]>([]);
@@ -205,6 +238,12 @@ export class CareerDevelopmentDetailPage {
   protected readonly gapAnalysis = signal<CareerDevelopmentGapAnalysis | null>(null);
   protected readonly generatingRecommendations = signal(false);
   protected readonly gapRecommendations = signal<string | null>(null);
+
+  protected readonly statusLabel = computed(() => {
+    this.translate.currentLang();
+    const status = CAREER_DEVELOPMENT_PLAN_STATUSES.find((s) => s.name === this.plan()?.status);
+    return status ? this.translate.instant(`careerDevelopment.statuses.${status.translationKey}`) : (this.plan()?.status ?? '');
+  });
 
   protected gapEmployeeId: string | null = null;
   protected gapPositionId: string | null = null;
@@ -232,6 +271,16 @@ export class CareerDevelopmentDetailPage {
     });
   }
 
+  protected activityStatusLabel(statusName: string): string {
+    const status = DEVELOPMENT_ACTIVITY_STATUSES.find((s) => s.name === statusName);
+    return status ? this.translate.instant(`careerDevelopment.activityStatuses.${status.translationKey}`) : statusName;
+  }
+
+  protected competencyStatusLabel(statusName: string): string {
+    const status = COMPETENCY_ASSESSMENT_STATUSES.find((s) => s.name === statusName);
+    return status ? this.translate.instant(`careerDevelopment.competencyStatuses.${status.translationKey}`) : statusName;
+  }
+
   private load(): void {
     this.planService.getById(this.planId).subscribe((plan) => this.plan.set(plan));
   }
@@ -241,12 +290,12 @@ export class CareerDevelopmentDetailPage {
 
     this.planService.achieve(this.planId).subscribe({
       next: () => {
-        this.toastService.success('Plan marked achieved.');
+        this.toastService.success(this.translate.instant('careerDevelopment.toast.achieved'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -257,12 +306,12 @@ export class CareerDevelopmentDetailPage {
 
     this.planService.cancel(this.planId).subscribe({
       next: () => {
-        this.toastService.success('Plan cancelled.');
+        this.toastService.success(this.translate.instant('careerDevelopment.toast.cancelled'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -278,13 +327,13 @@ export class CareerDevelopmentDetailPage {
 
     this.planService.addActivity(plan.id, value.description, value.targetDate, value.trainingCourseId).subscribe({
       next: () => {
-        this.toastService.success('Activity added.');
+        this.toastService.success(this.translate.instant('careerDevelopment.toast.activityAdded'));
         this.addingActivity.set(false);
         this.activityForm.reset();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add activity.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.activityAddFailed'));
         this.addingActivity.set(false);
       },
     });
@@ -295,12 +344,12 @@ export class CareerDevelopmentDetailPage {
 
     this.planService.startActivity(activity.id).subscribe({
       next: () => {
-        this.toastService.success('Activity started.');
+        this.toastService.success(this.translate.instant('careerDevelopment.toast.activityStarted'));
         this.workingActivityId.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to start activity.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.activityStartFailed'));
         this.workingActivityId.set(null);
       },
     });
@@ -311,12 +360,12 @@ export class CareerDevelopmentDetailPage {
 
     this.planService.completeActivity(activity.id).subscribe({
       next: () => {
-        this.toastService.success('Activity completed.');
+        this.toastService.success(this.translate.instant('careerDevelopment.toast.activityCompleted'));
         this.workingActivityId.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to complete activity.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.activityCompleteFailed'));
         this.workingActivityId.set(null);
       },
     });
@@ -336,7 +385,7 @@ export class CareerDevelopmentDetailPage {
         this.checkingGap.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to run gap analysis.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.gapAnalysisFailed'));
         this.checkingGap.set(false);
       },
     });
@@ -355,7 +404,7 @@ export class CareerDevelopmentDetailPage {
         this.generatingRecommendations.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to generate AI recommendations.');
+        this.toastService.error(this.translate.instant('careerDevelopment.toast.recommendationsFailed'));
         this.generatingRecommendations.set(false);
       },
     });

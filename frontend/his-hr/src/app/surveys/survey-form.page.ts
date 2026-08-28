@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { SURVEY_QUESTION_TYPES, SURVEY_TYPES } from './survey.models';
 import { SurveyService } from './survey.service';
@@ -9,7 +10,7 @@ import { SurveyService } from './survey.service';
 @Component({
   selector: 'his-hr-survey-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -17,17 +18,17 @@ import { SurveyService } from './survey.service';
       </div>
 
       <div class="template-form">
-        <h1>New Survey</h1>
+        <h1>{{ 'surveys.form.title' | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="template-form__card">
-          <div class="template-form__section-title">Identification</div>
+          <div class="template-form__section-title">{{ 'surveys.form.sectionIdentification' | translate }}</div>
 
           <div class="template-form__row">
-            <gl-input label="Title" formControlName="title" [required]="true" placeholder="e.g. Q3 Engagement Pulse" />
+            <gl-input [label]="'surveys.fields.title' | translate" formControlName="title" [required]="true" [placeholder]="'surveys.form.titlePlaceholder' | translate" />
             <label class="template-form__field">
-              Type
+              {{ 'common.type' | translate }}
               <select class="template-form__select" formControlName="surveyType">
-                @for (t of surveyTypes; track t.value) {
+                @for (t of surveyTypes(); track t.value) {
                   <option [ngValue]="t.value">{{ t.label }}</option>
                 }
               </select>
@@ -36,44 +37,44 @@ import { SurveyService } from './survey.service';
 
           <label class="template-form__checkbox">
             <input type="checkbox" formControlName="isAnonymous" />
-            Anonymous (responses are never linked to a respondent)
+            {{ 'surveys.form.anonymousLabel' | translate }}
           </label>
 
           <div class="template-form__row">
-            <gl-input label="Opens At (UTC)" formControlName="opensAt" placeholder="YYYY-MM-DDTHH:mm:ssZ (optional)" />
-            <gl-input label="Closes At (UTC)" formControlName="closesAt" placeholder="YYYY-MM-DDTHH:mm:ssZ (optional)" />
+            <gl-input [label]="'surveys.form.opensAtLabel' | translate" formControlName="opensAt" [placeholder]="'surveys.form.dateTimePlaceholder' | translate" />
+            <gl-input [label]="'surveys.form.closesAtLabel' | translate" formControlName="closesAt" [placeholder]="'surveys.form.dateTimePlaceholder' | translate" />
           </div>
 
-          <div class="template-form__section-title">Questions</div>
+          <div class="template-form__section-title">{{ 'surveys.questionsTitle' | translate }}</div>
 
           <div class="template-form__tasks">
             @for (question of questions.controls; track question; let i = $index) {
               <div [formGroup]="question" class="template-form__task">
                 <div class="template-form__row">
-                  <gl-input label="Question Text" formControlName="text" [required]="true" />
+                  <gl-input [label]="'surveys.form.questionTextLabel' | translate" formControlName="text" [required]="true" />
                   <label class="template-form__field">
-                    Answer Type
+                    {{ 'surveys.form.answerTypeLabel' | translate }}
                     <select class="template-form__select" formControlName="questionType">
-                      @for (t of questionTypes; track t.value) {
+                      @for (t of questionTypes(); track t.value) {
                         <option [ngValue]="t.value">{{ t.label }}</option>
                       }
                     </select>
                   </label>
                 </div>
                 <div class="template-form__task-actions">
-                  <gl-button type="button" variant="ghost" [disabled]="questions.length <= 1" (pressed)="removeQuestion(i)">Remove Question</gl-button>
+                  <gl-button type="button" variant="ghost" [disabled]="questions.length <= 1" (pressed)="removeQuestion(i)">{{ 'surveys.form.removeQuestionButton' | translate }}</gl-button>
                 </div>
               </div>
             }
           </div>
 
           <div class="template-form__form-actions">
-            <gl-button type="button" variant="secondary" (pressed)="addQuestion()">+ Add Question</gl-button>
+            <gl-button type="button" variant="secondary" (pressed)="addQuestion()">{{ 'surveys.form.addQuestionButton' | translate }}</gl-button>
           </div>
 
           <div class="template-form__actions">
-            <gl-button variant="secondary" type="button" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Create Survey</gl-button>
+            <gl-button variant="secondary" type="button" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'surveys.form.createButton' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -86,9 +87,16 @@ export class SurveyFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly surveyTypes = SURVEY_TYPES;
-  protected readonly questionTypes = SURVEY_QUESTION_TYPES;
+  protected readonly surveyTypes = computed(() => {
+    this.translate.currentLang();
+    return SURVEY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`surveys.types.${t.translationKey}`) }));
+  });
+  protected readonly questionTypes = computed(() => {
+    this.translate.currentLang();
+    return SURVEY_QUESTION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`surveys.questionTypes.${t.translationKey}`) }));
+  });
   protected readonly saving = signal(false);
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -153,7 +161,7 @@ export class SurveyFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Survey created.');
+          this.toastService.success(this.translate.instant('surveys.toast.created'));
           this.router.navigate(['/surveys', result.id]);
         },
         error: (error: AppError) => {

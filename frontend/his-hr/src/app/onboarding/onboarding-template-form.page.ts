@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -17,7 +18,16 @@ import { OnboardingService } from './onboarding.service';
 @Component({
   selector: 'his-hr-onboarding-template-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, CheckboxModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    SelectModule,
+    CheckboxModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,41 +35,46 @@ import { OnboardingService } from './onboarding.service';
       </div>
 
       <div class="template-form">
-        <h1>{{ isEditMode() ? 'Edit Onboarding Template' : 'New Onboarding Template' }}</h1>
+        <h1>{{ (isEditMode() ? 'onboarding.templateForm.editTitle' : 'onboarding.templateForm.newTitle') | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="template-form__card">
-          <div class="template-form__section-title">Identification</div>
+          <div class="template-form__section-title">{{ 'onboarding.templateForm.sectionIdentification' | translate }}</div>
 
           <div class="template-form__row">
-            <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Nursing Onboarding" />
-            <gl-input label="Description" formControlName="description" />
+            <gl-input
+              [label]="'common.name' | translate"
+              formControlName="name"
+              [required]="true"
+              [placeholder]="'onboarding.templateForm.namePlaceholder' | translate"
+            />
+            <gl-input [label]="'onboarding.templateForm.description' | translate" formControlName="description" />
           </div>
 
-          <div class="template-form__section-title">Scope (leave blank for "applies to everyone")</div>
+          <div class="template-form__section-title">{{ 'onboarding.templateForm.sectionScope' | translate }}</div>
 
           <div class="template-form__row">
             <label class="template-form__field" for="onboarding-jobId-1">
-              Job
+              {{ 'onboarding.templateForm.job' | translate }}
               <p-select
                 inputId="onboarding-jobId-1"
                 formControlName="jobId"
                 [options]="jobs()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="— (any job)"
+                [placeholder]="'onboarding.templateForm.anyJob' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
             <label class="template-form__field" for="onboarding-employeeType-2">
-              Employee Type
+              {{ 'onboarding.templateForm.employeeType' | translate }}
               <p-select
                 inputId="onboarding-employeeType-2"
                 formControlName="employeeType"
-                [options]="employeeTypes"
+                [options]="employeeTypes()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="— (any type)"
+                [placeholder]="'onboarding.templateForm.anyType' | translate"
                 [showClear]="true"
                 fluid
               />
@@ -68,74 +83,84 @@ import { OnboardingService } from './onboarding.service';
 
           <div class="template-form__row">
             <label class="template-form__field" for="onboarding-facilityId-3">
-              Facility
+              {{ 'common.facility' | translate }}
               <p-select
                 inputId="onboarding-facilityId-3"
                 formControlName="facilityId"
                 [options]="facilities()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="— (any facility)"
+                [placeholder]="'onboarding.templateForm.anyFacility' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
             <label class="template-form__field" for="onboarding-orgUnitId-4">
-              Org Unit
+              {{ 'onboarding.templateForm.orgUnit' | translate }}
               <p-select
                 inputId="onboarding-orgUnitId-4"
                 formControlName="orgUnitId"
                 [options]="orgUnits()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="— (any org unit)"
+                [placeholder]="'onboarding.templateForm.anyOrgUnit' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
           </div>
 
-          <div class="template-form__section-title">Checklist Tasks</div>
+          <div class="template-form__section-title">{{ 'onboarding.templateForm.sectionTasks' | translate }}</div>
 
           <div class="template-form__tasks">
             @for (task of tasks.controls; track task; let i = $index) {
               <div [formGroup]="task" class="template-form__task">
                 <div class="template-form__row">
-                  <gl-input label="Task Name" formControlName="taskName" [required]="true" />
-                  <gl-input label="Owner Role" formControlName="ownerRole" [required]="true" placeholder="e.g. HR, Security, Supervisor" />
+                  <gl-input [label]="'onboarding.templateForm.taskName' | translate" formControlName="taskName" [required]="true" />
+                  <gl-input
+                    [label]="'onboarding.templateForm.ownerRole' | translate"
+                    formControlName="ownerRole"
+                    [required]="true"
+                    [placeholder]="'onboarding.templateForm.ownerRolePlaceholder' | translate"
+                  />
                 </div>
                 <div class="template-form__row">
-                  <gl-input label="Due (days from start)" type="number" formControlName="dueDaysFromStart" [required]="true" />
-                  <gl-input label="Required Evidence" formControlName="requiredEvidence" />
+                  <gl-input
+                    [label]="'onboarding.templateForm.dueDaysFromStart' | translate"
+                    type="number"
+                    formControlName="dueDaysFromStart"
+                    [required]="true"
+                  />
+                  <gl-input [label]="'onboarding.templateForm.requiredEvidence' | translate" formControlName="requiredEvidence" />
                 </div>
                 <div class="template-form__row">
-                  <gl-input label="Description" formControlName="description" />
+                  <gl-input [label]="'onboarding.templateForm.description' | translate" formControlName="description" />
                   <label class="template-form__checkbox" [attr.for]="'onboarding-mandatory-' + i">
                     <p-checkbox [inputId]="'onboarding-mandatory-' + i" [binary]="true" formControlName="isMandatory" />
-                    Mandatory
+                    {{ 'onboarding.templateForm.mandatory' | translate }}
                   </label>
                 </div>
                 <div class="template-form__task-actions">
-                  <gl-button type="button" variant="ghost" (pressed)="removeTask(i)">Remove Task</gl-button>
+                  <gl-button type="button" variant="ghost" (pressed)="removeTask(i)">{{ 'onboarding.templateForm.removeTask' | translate }}</gl-button>
                 </div>
               </div>
             }
           </div>
 
           <div class="template-form__form-actions">
-            <gl-button type="button" variant="secondary" (pressed)="addTask()">+ Add Task</gl-button>
+            <gl-button type="button" variant="secondary" (pressed)="addTask()">{{ 'onboarding.templateForm.addTask' | translate }}</gl-button>
           </div>
 
           @if (isEditMode()) {
-            <div class="template-form__section-title">Status</div>
+            <div class="template-form__section-title">{{ 'common.status' | translate }}</div>
             <gl-button type="button" variant="secondary" [loading]="togglingActive()" (pressed)="toggleActive()">
-              {{ isActive() ? 'Deactivate' : 'Activate' }}
+              {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
             </gl-button>
           }
 
           <div class="template-form__actions">
-            <gl-button variant="secondary" type="button" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button variant="secondary" type="button" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -152,8 +177,15 @@ export class OnboardingTemplateFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
+  protected readonly employeeTypes = computed(() => {
+    this.translate.currentLang();
+    return EMPLOYEE_TYPES.map((t) => ({
+      value: t.value,
+      label: this.translate.instant(`onboarding.templateForm.employeeTypes.${this.translationKey(t.name)}`),
+    }));
+  });
   protected readonly jobs = signal<Job[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
@@ -199,7 +231,7 @@ export class OnboardingTemplateFormPage {
           name: template.name,
           description: template.description,
           jobId: template.jobId,
-          employeeType: this.employeeTypes.find((t) => t.name === template.employeeType)?.value ?? null,
+          employeeType: EMPLOYEE_TYPES.find((t) => t.name === template.employeeType)?.value ?? null,
           orgUnitId: template.orgUnitId,
           facilityId: template.facilityId,
         });
@@ -214,6 +246,10 @@ export class OnboardingTemplateFormPage {
       this.addTask();
       this.wireFacilityChangeListener();
     }
+  }
+
+  private translationKey(name: string): string {
+    return name.charAt(0).toLowerCase() + name.slice(1);
   }
 
   private wireFacilityChangeListener(): void {
@@ -270,11 +306,11 @@ export class OnboardingTemplateFormPage {
     this.onboardingService.setTemplateActive(this.templateId, nextActive).subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Template activated.' : 'Template deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'onboarding.toast.templateActivated' : 'onboarding.toast.templateDeactivated'));
         this.togglingActive.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to update template status.');
+        this.toastService.error(this.translate.instant('onboarding.toast.updateTemplateStatusFailed'));
         this.togglingActive.set(false);
       },
     });
@@ -309,11 +345,11 @@ export class OnboardingTemplateFormPage {
     if (this.isEditMode()) {
       this.onboardingService.updateTemplate(this.templateId as string, request).subscribe({
         next: () => {
-          this.toastService.success('Template updated.');
+          this.toastService.success(this.translate.instant('onboarding.toast.templateUpdated'));
           this.router.navigate(['/onboarding']);
         },
         error: () => {
-          this.toastService.error('Failed to save template.');
+          this.toastService.error(this.translate.instant('onboarding.toast.saveTemplateFailed'));
           this.saving.set(false);
         },
       });
@@ -322,11 +358,11 @@ export class OnboardingTemplateFormPage {
 
     this.onboardingService.createTemplate(request, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Template created.');
+        this.toastService.success(this.translate.instant('onboarding.toast.templateCreated'));
         this.router.navigate(['/onboarding']);
       },
       error: () => {
-        this.toastService.error('Failed to save template.');
+        this.toastService.error(this.translate.instant('onboarding.toast.saveTemplateFailed'));
         this.saving.set(false);
       },
     });

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -17,7 +18,7 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 @Component({
   selector: 'his-hr-workflow-definition-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,43 +31,47 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 
           <div class="contract-form__status-bar">
             <span>
-              Key: <strong>{{ d.key }}</strong> &middot; Entity Type: {{ d.entityType }} &middot;
-              Status: <strong>{{ d.isActive ? 'Active' : 'Unpublished' }}</strong>
+              {{ 'workflowDefinitions.detail.key' | translate }}: <strong>{{ d.key }}</strong> &middot;
+              {{ 'workflowDefinitions.detail.entityType' | translate }}: {{ d.entityType }} &middot;
+              {{ 'workflowDefinitions.detail.status' | translate }}:
+              <strong>{{ (d.isActive ? 'common.active' : 'workflowDefinitions.detail.unpublished') | translate }}</strong>
             </span>
             <div class="contract-form__status-actions">
               @if (!d.isActive) {
-                <gl-button [loading]="actionLoading()" [disabled]="d.steps.length === 0" (pressed)="publish(d)">Publish</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="d.steps.length === 0" (pressed)="publish(d)">{{
+                  'workflowDefinitions.detail.publish' | translate
+                }}</gl-button>
               } @else {
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="deactivate(d)">Deactivate</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="deactivate(d)">{{ 'common.deactivate' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (d.description) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Description</div>
+              <div class="contract-form__section-title">{{ 'workflowDefinitions.detail.description' | translate }}</div>
               <p>{{ d.description }}</p>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Steps</div>
+            <div class="contract-form__section-title">{{ 'workflowDefinitions.detail.steps' | translate }}</div>
 
             @if (d.steps.length === 0) {
-              <p class="privilege-detail__empty">No steps configured yet.</p>
+              <p class="privilege-detail__empty">{{ 'workflowDefinitions.detail.noSteps' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <thead>
                     <tr>
-                      <th>Order</th>
-                      <th>Name</th>
-                      <th>Approval Mode</th>
-                      <th>Min Approvals</th>
-                      <th>Approver Source</th>
-                      <th>SLA (hrs)</th>
-                      <th>Condition Effect</th>
-                      @if (!d.isActive) { <th class="master-data-page__actions-col">Actions</th> }
+                      <th>{{ 'workflowDefinitions.detail.order' | translate }}</th>
+                      <th>{{ 'common.name' | translate }}</th>
+                      <th>{{ 'workflowDefinitions.detail.approvalMode' | translate }}</th>
+                      <th>{{ 'workflowDefinitions.detail.minApprovals' | translate }}</th>
+                      <th>{{ 'workflowDefinitions.detail.approverSource' | translate }}</th>
+                      <th>{{ 'workflowDefinitions.detail.slaHours' | translate }}</th>
+                      <th>{{ 'workflowDefinitions.detail.conditionEffect' | translate }}</th>
+                      @if (!d.isActive) { <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th> }
                     </tr>
                   </thead>
                   <tbody>
@@ -74,15 +79,15 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
                       <tr>
                         <td>{{ s.stepOrder }}</td>
                         <td>{{ s.name }}</td>
-                        <td>{{ s.approvalMode }}</td>
+                        <td>{{ ('workflowDefinitions.detail.approvalModes.' + approvalModeKey(s.approvalMode)) | translate }}</td>
                         <td>{{ s.minApprovalsRequired }}</td>
                         <td>{{ approverSourceLabel(s) }}</td>
                         <td>{{ s.slaHours ?? '—' }}</td>
-                        <td>{{ s.conditionEffect }}</td>
+                        <td>{{ ('workflowDefinitions.detail.conditionEffects.' + conditionEffectKey(s.conditionEffect)) | translate }}</td>
                         @if (!d.isActive) {
                           <td class="master-data-page__actions-col">
                             <gl-button variant="ghost" [loading]="removingStepId() === s.id" (pressed)="removeStep(d, s.id)">
-                              Remove
+                              {{ 'workflowDefinitions.detail.remove' | translate }}
                             </gl-button>
                           </td>
                         }
@@ -96,43 +101,53 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 
           @if (!d.isActive) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Add Step</div>
+              <div class="contract-form__section-title">{{ 'workflowDefinitions.detail.addStep' | translate }}</div>
 
               <form [formGroup]="stepForm" (ngSubmit)="addStep(d)" class="master-data-page__form">
                 <div class="contract-form__row">
-                  <gl-input label="Step Order" type="number" formControlName="stepOrder" [required]="true" />
-                  <gl-input label="Name" formControlName="name" [required]="true" />
+                  <gl-input [label]="'workflowDefinitions.detail.stepOrder' | translate" type="number" formControlName="stepOrder" [required]="true" />
+                  <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
                 </div>
 
                 <div class="contract-form__row">
                   <label class="contract-form__field">
-                    Approval Mode
+                    {{ 'workflowDefinitions.detail.approvalMode' | translate }}
                     <select class="contract-form__select" formControlName="approvalMode">
                       @for (m of approvalModes; track m.value) {
-                        <option [ngValue]="m.value">{{ m.label }}</option>
+                        <option [ngValue]="m.value">{{ ('workflowDefinitions.detail.approvalModes.' + m.translationKey) | translate }}</option>
                       }
                     </select>
                   </label>
-                  <gl-input label="Min Approvals Required" type="number" formControlName="minApprovalsRequired" [required]="true" />
+                  <gl-input
+                    [label]="'workflowDefinitions.detail.minApprovalsRequired' | translate"
+                    type="number"
+                    formControlName="minApprovalsRequired"
+                    [required]="true"
+                  />
                 </div>
 
                 <label class="contract-form__field">
-                  Approver Source
+                  {{ 'workflowDefinitions.detail.approverSource' | translate }}
                   <select class="contract-form__select" formControlName="approverSourceType">
                     @for (s of approverSourceTypes; track s.value) {
-                      <option [ngValue]="s.value">{{ s.label }}</option>
+                      <option [ngValue]="s.value">{{ ('workflowDefinitions.detail.approverSourceTypes.' + s.translationKey) | translate }}</option>
                     }
                   </select>
                 </label>
 
                 @if (stepForm.controls.approverSourceType.value === 1) {
-                  <gl-input label="Approver Role Code" formControlName="approverRoleCode" [required]="true" placeholder="e.g. HrManager" />
+                  <gl-input
+                    [label]="'workflowDefinitions.detail.approverRoleCode' | translate"
+                    formControlName="approverRoleCode"
+                    [required]="true"
+                    [placeholder]="'workflowDefinitions.detail.approverRoleCodePlaceholder' | translate"
+                  />
                 }
                 @if (stepForm.controls.approverSourceType.value === 2) {
                   <label class="contract-form__field">
-                    Approver Employee
+                    {{ 'workflowDefinitions.detail.approverEmployee' | translate }}
                     <select class="contract-form__select" formControlName="approverUserId">
-                      <option [ngValue]="null">Select employee...</option>
+                      <option [ngValue]="null">{{ 'workflowDefinitions.detail.selectEmployee' | translate }}</option>
                       @for (e of employees(); track e.id) {
                         <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
                       }
@@ -141,48 +156,63 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
                 }
                 @if (stepForm.controls.approverSourceType.value === 3) {
                   <gl-input
-                    label="Manager Hierarchy Level"
+                    [label]="'workflowDefinitions.detail.managerHierarchyLevel' | translate"
                     type="number"
                     formControlName="managerHierarchyLevel"
                     [required]="true"
-                    placeholder="1 = direct manager"
+                    [placeholder]="'workflowDefinitions.detail.managerHierarchyLevelPlaceholder' | translate"
                   />
                 }
 
-                <gl-input label="SLA Hours" type="number" formControlName="slaHours" placeholder="optional" />
+                <gl-input
+                  [label]="'workflowDefinitions.detail.slaHoursLabel' | translate"
+                  type="number"
+                  formControlName="slaHours"
+                  [placeholder]="'workflowDefinitions.detail.optionalPlaceholder' | translate"
+                />
 
                 <label class="contract-form__field">
-                  Condition Effect
+                  {{ 'workflowDefinitions.detail.conditionEffect' | translate }}
                   <select class="contract-form__select" formControlName="conditionEffect">
                     @for (c of conditionEffects; track c.value) {
-                      <option [ngValue]="c.value">{{ c.label }}</option>
+                      <option [ngValue]="c.value">{{ ('workflowDefinitions.detail.conditionEffects.' + c.translationKey) | translate }}</option>
                     }
                   </select>
                 </label>
 
                 @if (stepForm.controls.conditionEffect.value !== 0) {
-                  <div class="contract-form__section-title">Condition (optional)</div>
+                  <div class="contract-form__section-title">{{ 'workflowDefinitions.detail.conditionSectionTitle' | translate }}</div>
                   <div class="contract-form__row">
-                    <gl-input label="Field" formControlName="conditionField" placeholder="e.g. ProposedSalary" />
+                    <gl-input
+                      [label]="'workflowDefinitions.detail.field' | translate"
+                      formControlName="conditionField"
+                      [placeholder]="'workflowDefinitions.detail.fieldPlaceholder' | translate"
+                    />
                     <label class="contract-form__field">
-                      Operator
+                      {{ 'workflowDefinitions.detail.operator' | translate }}
                       <select class="contract-form__select" formControlName="conditionOperator">
                         @for (op of conditionOperators; track op) {
-                          <option [ngValue]="op">{{ op }}</option>
+                          <option [ngValue]="op">{{ ('workflowDefinitions.detail.operators.' + operatorKey(op)) | translate }}</option>
                         }
                       </select>
                     </label>
                   </div>
-                  <gl-input label="Value" formControlName="conditionValue" placeholder="e.g. 5000" />
+                  <gl-input
+                    [label]="'workflowDefinitions.detail.value' | translate"
+                    formControlName="conditionValue"
+                    [placeholder]="'workflowDefinitions.detail.conditionValuePlaceholder' | translate"
+                  />
                 }
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingStep()" [disabled]="stepForm.invalid" (pressed)="addStep(d)">Add Step</gl-button>
+                  <gl-button [loading]="addingStep()" [disabled]="stepForm.invalid" (pressed)="addStep(d)">{{
+                    'workflowDefinitions.detail.addStep' | translate
+                  }}</gl-button>
                 </div>
               </form>
             </section>
           } @else {
-            <p class="privilege-detail__empty">Deactivate this definition to edit its steps.</p>
+            <p class="privilege-detail__empty">{{ 'workflowDefinitions.detail.deactivateToEdit' | translate }}</p>
           }
         </div>
       }
@@ -196,6 +226,7 @@ export class WorkflowDefinitionDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly approvalModes = WORKFLOW_APPROVAL_MODES;
   protected readonly approverSourceTypes = WORKFLOW_APPROVER_SOURCE_TYPES;
@@ -239,18 +270,37 @@ export class WorkflowDefinitionDetailPage {
     });
   }
 
-  protected approverSourceLabel(step: { approverSourceType: string; approverRoleCode: string | null; approverUserId: string | null; managerHierarchyLevel: number | null }): string {
+  protected operatorKey(operator: string): string {
+    return operator.charAt(0).toLowerCase() + operator.slice(1);
+  }
+
+  protected approvalModeKey(name: string): string {
+    return WORKFLOW_APPROVAL_MODES.find((m) => m.name === name)?.translationKey ?? name;
+  }
+
+  protected conditionEffectKey(name: string): string {
+    return WORKFLOW_STEP_CONDITION_EFFECTS.find((c) => c.name === name)?.translationKey ?? name;
+  }
+
+  protected approverSourceLabel(step: {
+    approverSourceType: string;
+    approverRoleCode: string | null;
+    approverUserId: string | null;
+    managerHierarchyLevel: number | null;
+  }): string {
     switch (step.approverSourceType) {
       case 'Role':
-        return `Role: ${step.approverRoleCode}`;
+        return this.translate.instant('workflowDefinitions.detail.approverSourceRole', { role: step.approverRoleCode });
       case 'SpecificUser': {
         const employee = this.employees().find((e) => e.id === step.approverUserId);
-        return `Employee: ${employee ? employee.fullName : step.approverUserId}`;
+        return this.translate.instant('workflowDefinitions.detail.approverSourceEmployee', {
+          employee: employee ? employee.fullName : step.approverUserId,
+        });
       }
       case 'ManagerHierarchy':
-        return `Manager level ${step.managerHierarchyLevel}`;
+        return this.translate.instant('workflowDefinitions.detail.approverSourceManagerLevel', { level: step.managerHierarchyLevel });
       case 'DepartmentHead':
-        return 'Department Head';
+        return this.translate.instant('workflowDefinitions.detail.approverSourceDepartmentHead');
       default:
         return step.approverSourceType;
     }
@@ -259,7 +309,7 @@ export class WorkflowDefinitionDetailPage {
   private load(): void {
     this.definitionsService.getById(this.definitionId).subscribe({
       next: (definition) => this.definition.set(definition),
-      error: (err) => this.toastService.error(err?.title ?? 'Failed to load workflow definition.'),
+      error: (err) => this.toastService.error(err?.title ?? this.translate.instant('workflowDefinitions.toast.loadFailed')),
     });
   }
 
@@ -292,13 +342,13 @@ export class WorkflowDefinitionDetailPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Step added.');
+          this.toastService.success(this.translate.instant('workflowDefinitions.toast.stepAdded'));
           this.addingStep.set(false);
           this.stepForm.patchValue({ stepOrder: value.stepOrder + 1, name: '', conditionField: '', conditionValue: '' });
           this.load();
         },
         error: (err) => {
-          this.toastService.error(err?.title ?? 'Failed to add step.');
+          this.toastService.error(err?.title ?? this.translate.instant('workflowDefinitions.toast.addStepFailed'));
           this.addingStep.set(false);
         },
       });
@@ -309,12 +359,12 @@ export class WorkflowDefinitionDetailPage {
 
     this.definitionsService.removeStep(d.id, stepId).subscribe({
       next: () => {
-        this.toastService.success('Step removed.');
+        this.toastService.success(this.translate.instant('workflowDefinitions.toast.stepRemoved'));
         this.removingStepId.set(null);
         this.load();
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to remove step.');
+        this.toastService.error(err?.title ?? this.translate.instant('workflowDefinitions.toast.removeStepFailed'));
         this.removingStepId.set(null);
       },
     });
@@ -325,12 +375,12 @@ export class WorkflowDefinitionDetailPage {
 
     this.definitionsService.activate(d.id).subscribe({
       next: () => {
-        this.toastService.success('Workflow definition published.');
+        this.toastService.success(this.translate.instant('workflowDefinitions.toast.published'));
         this.actionLoading.set(false);
         this.load();
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to publish workflow definition.');
+        this.toastService.error(err?.title ?? this.translate.instant('workflowDefinitions.toast.publishFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -341,12 +391,12 @@ export class WorkflowDefinitionDetailPage {
 
     this.definitionsService.deactivate(d.id).subscribe({
       next: () => {
-        this.toastService.success('Workflow definition deactivated.');
+        this.toastService.success(this.translate.instant('workflowDefinitions.toast.deactivated'));
         this.actionLoading.set(false);
         this.load();
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to deactivate workflow definition.');
+        this.toastService.error(err?.title ?? this.translate.instant('workflowDefinitions.toast.deactivateFailed'));
         this.actionLoading.set(false);
       },
     });

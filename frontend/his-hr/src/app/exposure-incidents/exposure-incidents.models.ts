@@ -1,9 +1,19 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.ExposureType enum member exactly -- the API returns the type as ToString().
+ * `translationKey` maps to `exposureIncidents.types.*` in the i18n catalogs. */
 export const EXPOSURE_TYPES = [
-  { value: 0, label: 'Needlestick Injury' },
-  { value: 1, label: 'Blood / Body Fluid Exposure' },
-  { value: 2, label: 'Infectious Disease Exposure' },
-  { value: 3, label: 'Chemical Exposure' },
-  { value: 4, label: 'Radiation Exposure' },
+  { value: 0, name: 'NeedlestickInjury', translationKey: 'needlestickInjury' },
+  { value: 1, name: 'BloodBodyFluidExposure', translationKey: 'bloodBodyFluidExposure' },
+  { value: 2, name: 'InfectiousDiseaseExposure', translationKey: 'infectiousDiseaseExposure' },
+  { value: 3, name: 'ChemicalExposure', translationKey: 'chemicalExposure' },
+  { value: 4, name: 'RadiationExposure', translationKey: 'radiationExposure' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.ExposureIncidentStatus enum member exactly -- the API returns the status as ToString().
+ * `translationKey` maps to `exposureIncidents.statuses.*` in the i18n catalogs. */
+export const EXPOSURE_INCIDENT_STATUSES = [
+  { name: 'Reported', translationKey: 'reported' },
+  { name: 'UnderManagement', translationKey: 'underManagement' },
+  { name: 'Closed', translationKey: 'closed' },
 ] as const;
 
 export interface ExposureIncident {

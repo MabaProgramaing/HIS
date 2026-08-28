@@ -1,13 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { FITNESS_FOR_WORK_STATUSES, OCCUPATIONAL_ASSESSMENT_TYPES, OccupationalHealthAssessment } from './occupational-health.models';
+import {
+  FITNESS_FOR_WORK_STATUSES,
+  OCCUPATIONAL_ASSESSMENT_TYPES,
+  OCCUPATIONAL_HEALTH_ASSESSMENT_STATUSES,
+  OccupationalHealthAssessment,
+} from './occupational-health.models';
 import { OccupationalHealthService } from './occupational-health.service';
 
 type OccupationalHealthTab = 'all' | 'due';
@@ -16,7 +22,18 @@ type RowActionKind = 'complete' | 'cancel';
 @Component({
   selector: 'his-hr-occupational-health-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TabsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,122 +41,168 @@ type RowActionKind = 'complete' | 'cancel';
       </div>
 
       <div class="master-data-page">
-        <h1>Occupational Health</h1>
+        <h1>{{ 'occupationalHealth.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Schedule Assessment</h2>
+            <h2 class="master-data-page__card-title">{{ 'occupationalHealth.form.title' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="schedule()" class="master-data-page__form">
               <label class="master-data-page__field" for="occ-health-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'occupationalHealth.form.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="occ-health-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'occupationalHealth.form.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="occ-health-assessment-type">
-                Assessment Type
+                {{ 'occupationalHealth.form.assessmentType' | translate }}
                 <p-select
                   inputId="occ-health-assessment-type"
                   formControlName="assessmentType"
-                  [options]="assessmentTypes"
+                  [options]="assessmentTypes()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
 
-              <gl-input type="date" label="Scheduled Date" formControlName="scheduledDate" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input label="Notes" formControlName="notes" placeholder="optional" />
+              <gl-input
+                type="date"
+                [label]="'occupationalHealth.form.scheduledDate' | translate"
+                formControlName="scheduledDate"
+                [required]="true"
+                placeholder="YYYY-MM-DD"
+              />
+              <gl-input [label]="'occupationalHealth.form.notes' | translate" formControlName="notes" [placeholder]="'occupationalHealth.optionalPlaceholder' | translate" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="scheduling()" [disabled]="form.invalid" (pressed)="schedule()">Schedule</gl-button>
+                <gl-button [loading]="scheduling()" [disabled]="form.invalid" (pressed)="schedule()">{{ 'occupationalHealth.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Assessments</h2>
+            <h2 class="master-data-page__card-title">{{ 'occupationalHealth.list.title' | translate }}</h2>
 
             <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
               <p-tablist>
-                <p-tab value="all">All</p-tab>
-                <p-tab value="due">Due Soon</p-tab>
+                <p-tab value="all">{{ 'occupationalHealth.list.tabAll' | translate }}</p-tab>
+                <p-tab value="due">{{ 'occupationalHealth.list.tabDue' | translate }}</p-tab>
               </p-tablist>
             </p-tabs>
 
             @if (activeTab() === 'due') {
               <div class="eval-page__row">
-                <gl-input label="Days Ahead" type="number" [(ngModel)]="daysAheadInput" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadAssessments()" />
+                <gl-input
+                  [label]="'occupationalHealth.list.daysAhead' | translate"
+                  type="number"
+                  [(ngModel)]="daysAheadInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="loadAssessments()"
+                />
               </div>
             }
 
             <p-table [value]="assessments()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Type</th>
-                  <th>Scheduled</th>
-                  <th>Status</th>
-                  <th>Fitness</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'occupationalHealth.list.columnEmployee' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'occupationalHealth.list.columnScheduled' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'occupationalHealth.list.columnFitness' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-a>
                 <tr>
                   <td>{{ a.employeeName }}</td>
-                  <td>{{ a.assessmentType }}</td>
+                  <td>{{ assessmentTypeLabel(a.assessmentType) }}</td>
                   <td>{{ a.scheduledDate }}</td>
-                  <td>{{ a.status }}</td>
-                  <td>{{ a.fitnessStatus ?? '—' }}</td>
+                  <td>{{ assessmentStatusLabel(a.status) }}</td>
+                  <td>{{ fitnessStatusLabel(a.fitnessStatus) }}</td>
                   <td class="master-data-page__actions-col">
                     @if (activeRowId() === a.id && activeActionKind() === 'complete') {
                       <div class="contract-form__row">
                         <label class="master-data-page__field" for="occ-health-fitness-status-input">
-                          Fitness Status
+                          {{ 'occupationalHealth.list.fitnessStatus' | translate }}
                           <p-select
                             inputId="occ-health-fitness-status-input"
                             [(ngModel)]="fitnessStatusInput"
                             [ngModelOptions]="{ standalone: true }"
-                            [options]="fitnessStatuses"
+                            [options]="fitnessStatuses()"
                             optionLabel="label"
                             optionValue="value"
                             fluid
                           />
                         </label>
-                        <gl-input label="Conducted By" [(ngModel)]="conductedByInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
+                        <gl-input
+                          [label]="'occupationalHealth.list.conductedBy' | translate"
+                          [(ngModel)]="conductedByInput"
+                          [ngModelOptions]="{ standalone: true }"
+                          [required]="true"
+                        />
                         @if (fitnessStatusInput === 2) {
-                          <gl-input label="Restriction Details" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
-                          <gl-input type="date" label="Restriction Start" [(ngModel)]="restrictionStartDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                          <gl-input label="Restriction End" [(ngModel)]="restrictionEndDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                          <gl-input
+                            [label]="'occupationalHealth.list.restrictionDetails' | translate"
+                            [(ngModel)]="restrictionDetailsInput"
+                            [ngModelOptions]="{ standalone: true }"
+                          />
+                          <gl-input
+                            type="date"
+                            [label]="'occupationalHealth.list.restrictionStart' | translate"
+                            [(ngModel)]="restrictionStartDateInput"
+                            [ngModelOptions]="{ standalone: true }"
+                            placeholder="YYYY-MM-DD"
+                          />
+                          <gl-input
+                            [label]="'occupationalHealth.list.restrictionEnd' | translate"
+                            [(ngModel)]="restrictionEndDateInput"
+                            [ngModelOptions]="{ standalone: true }"
+                            [placeholder]="'occupationalHealth.optionalPlaceholder' | translate"
+                          />
                         }
-                        <gl-input label="Next Due Date" [(ngModel)]="nextAssessmentDueDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                        <gl-button [loading]="actionLoading()" [disabled]="!conductedByInput" (pressed)="completeAssessment(a)">Save</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                        <gl-input
+                          [label]="'occupationalHealth.list.nextDueDate' | translate"
+                          [(ngModel)]="nextAssessmentDueDateInput"
+                          [ngModelOptions]="{ standalone: true }"
+                          [placeholder]="'occupationalHealth.optionalPlaceholder' | translate"
+                        />
+                        <gl-button [loading]="actionLoading()" [disabled]="!conductedByInput" (pressed)="completeAssessment(a)">
+                          {{ 'common.save' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else if (activeRowId() === a.id && activeActionKind() === 'cancel') {
                       <div class="contract-form__row">
-                        <gl-input label="Cancellation Reason" [(ngModel)]="cancellationReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
-                        <gl-button variant="danger" [loading]="actionLoading()" [disabled]="!cancellationReasonInput" (pressed)="cancelAssessment(a)">Confirm Cancel</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Back</gl-button>
+                        <gl-input
+                          [label]="'occupationalHealth.list.cancellationReason' | translate"
+                          [(ngModel)]="cancellationReasonInput"
+                          [ngModelOptions]="{ standalone: true }"
+                          [required]="true"
+                        />
+                        <gl-button variant="danger" [loading]="actionLoading()" [disabled]="!cancellationReasonInput" (pressed)="cancelAssessment(a)">
+                          {{ 'occupationalHealth.list.confirmCancel' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'occupationalHealth.list.back' | translate }}</gl-button>
                       </div>
                     } @else if (a.status === 'Scheduled') {
-                      <gl-button variant="ghost" (pressed)="startComplete(a)">Complete</gl-button>
-                      <gl-button variant="ghost" (pressed)="startCancel(a)">Cancel</gl-button>
+                      <gl-button variant="ghost" (pressed)="startComplete(a)">{{ 'occupationalHealth.list.complete' | translate }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="startCancel(a)">{{ 'common.cancel' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">No assessments found.</td></tr>
+                <tr><td colspan="6" class="master-data-page__empty">{{ 'occupationalHealth.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -154,9 +217,16 @@ export class OccupationalHealthPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly assessmentTypes = [...OCCUPATIONAL_ASSESSMENT_TYPES];
-  protected readonly fitnessStatuses = [...FITNESS_FOR_WORK_STATUSES];
+  protected readonly assessmentTypes = computed(() => {
+    this.translate.currentLang();
+    return OCCUPATIONAL_ASSESSMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`occupationalHealth.assessmentTypes.${t.translationKey}`) }));
+  });
+  protected readonly fitnessStatuses = computed(() => {
+    this.translate.currentLang();
+    return FITNESS_FOR_WORK_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`occupationalHealth.fitnessStatuses.${s.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly assessments = signal<OccupationalHealthAssessment[]>([]);
@@ -198,6 +268,25 @@ export class OccupationalHealthPage {
     this.loadAssessments();
   }
 
+  protected assessmentTypeLabel(typeName: string): string {
+    const match = OCCUPATIONAL_ASSESSMENT_TYPES.find((t) => t.name === typeName);
+    return match ? this.translate.instant(`occupationalHealth.assessmentTypes.${match.translationKey}`) : typeName;
+  }
+
+  protected assessmentStatusLabel(status: string): string {
+    const match = OCCUPATIONAL_HEALTH_ASSESSMENT_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`occupationalHealth.assessmentStatuses.${match.translationKey}`) : status;
+  }
+
+  protected fitnessStatusLabel(status: string | null): string {
+    if (!status) {
+      return '—';
+    }
+
+    const match = FITNESS_FOR_WORK_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`occupationalHealth.fitnessStatuses.${match.translationKey}`) : status;
+  }
+
   protected schedule(): void {
     if (this.form.invalid) {
       return;
@@ -218,13 +307,13 @@ export class OccupationalHealthPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Assessment scheduled.');
+          this.toastService.success(this.translate.instant('occupationalHealth.toast.scheduled'));
           this.form.reset({ assessmentType: 0 });
           this.scheduling.set(false);
           this.loadAssessments();
         },
         error: () => {
-          this.toastService.error('Failed to schedule assessment.');
+          this.toastService.error(this.translate.instant('occupationalHealth.toast.scheduleFailed'));
           this.scheduling.set(false);
         },
       });
@@ -271,13 +360,13 @@ export class OccupationalHealthPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Assessment completed.');
+          this.toastService.success(this.translate.instant('occupationalHealth.toast.completed'));
           this.actionLoading.set(false);
           this.cancelRowAction();
           this.loadAssessments();
         },
         error: () => {
-          this.toastService.error('Failed to complete assessment.');
+          this.toastService.error(this.translate.instant('occupationalHealth.toast.completeFailed'));
           this.actionLoading.set(false);
         },
       });
@@ -292,13 +381,13 @@ export class OccupationalHealthPage {
 
     this.occupationalHealthService.cancel(assessment.id, this.cancellationReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Assessment cancelled.');
+        this.toastService.success(this.translate.instant('occupationalHealth.toast.cancelled'));
         this.actionLoading.set(false);
         this.cancelRowAction();
         this.loadAssessments();
       },
       error: () => {
-        this.toastService.error('Failed to cancel assessment.');
+        this.toastService.error(this.translate.instant('occupationalHealth.toast.cancelFailed'));
         this.actionLoading.set(false);
       },
     });

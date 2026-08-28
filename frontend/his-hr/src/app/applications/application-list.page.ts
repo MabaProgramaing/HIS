@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -18,7 +19,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-application-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,35 +27,35 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="master-data-page">
-        <h1>Recruitment Pipeline</h1>
+        <h1>{{ 'applications.list.title' | translate }}</h1>
 
         @if (analytics(); as a) {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Recruitment Analytics</h2>
+            <h2 class="master-data-page__card-title">{{ 'applications.list.analytics.title' | translate }}</h2>
             <div class="application-list__analytics">
               <div class="application-list__stat">
                 <span class="application-list__stat-value">{{ a.totalApplications }}</span>
-                <span class="application-list__stat-label">Applications</span>
+                <span class="application-list__stat-label">{{ 'applications.list.analytics.totalApplications' | translate }}</span>
               </div>
               <div class="application-list__stat">
                 <span class="application-list__stat-value">{{ a.totalHires }}</span>
-                <span class="application-list__stat-label">Hires</span>
+                <span class="application-list__stat-label">{{ 'applications.list.analytics.totalHires' | translate }}</span>
               </div>
               <div class="application-list__stat">
                 <span class="application-list__stat-value">{{ a.conversionRatePercent ? (a.conversionRatePercent | number: '1.0-1') : '—' }}%</span>
-                <span class="application-list__stat-label">Conversion Rate</span>
+                <span class="application-list__stat-label">{{ 'applications.list.analytics.conversionRate' | translate }}</span>
               </div>
               <div class="application-list__stat">
                 <span class="application-list__stat-value">{{ a.offerAcceptanceRatePercent ? (a.offerAcceptanceRatePercent | number: '1.0-1') : '—' }}%</span>
-                <span class="application-list__stat-label">Offer Acceptance</span>
+                <span class="application-list__stat-label">{{ 'applications.list.analytics.offerAcceptance' | translate }}</span>
               </div>
               <div class="application-list__stat">
                 <span class="application-list__stat-value">{{ a.averageTimeToFillDays ? (a.averageTimeToFillDays | number: '1.0-0') : '—' }}</span>
-                <span class="application-list__stat-label">Avg. Time to Fill (days)</span>
+                <span class="application-list__stat-label">{{ 'applications.list.analytics.avgTimeToFill' | translate }}</span>
               </div>
               <div class="application-list__stat">
                 <span class="application-list__stat-value">{{ a.averageTimeToHireDays ? (a.averageTimeToHireDays | number: '1.0-0') : '—' }}</span>
-                <span class="application-list__stat-label">Avg. Time to Hire (days)</span>
+                <span class="application-list__stat-label">{{ 'applications.list.analytics.avgTimeToHire' | translate }}</span>
               </div>
             </div>
           </section>
@@ -62,52 +63,54 @@ const PAGE_SIZE = 20;
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Application</h2>
+            <h2 class="master-data-page__card-title">{{ 'applications.list.newApplication.title' | translate }}</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="createApplication()" class="master-data-page__form">
               <label class="master-data-page__field" for="application-candidate">
-                Candidate <span aria-hidden="true">*</span>
+                {{ 'applications.list.newApplication.candidate' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="application-candidate"
                   formControlName="candidateId"
                   [options]="candidateOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select candidate..."
+                  [placeholder]="'applications.list.newApplication.selectCandidate' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="application-requisition">
-                Requisition (published) <span aria-hidden="true">*</span>
+                {{ 'applications.list.newApplication.requisition' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="application-requisition"
                   formControlName="requisitionId"
                   [options]="requisitionOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select requisition..."
+                  [placeholder]="'applications.list.newApplication.selectRequisition' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="createApplication()">Create Application</gl-button>
+                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="createApplication()">
+                  {{ 'applications.list.newApplication.submit' | translate }}
+                </gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Applications</h2>
+            <h2 class="master-data-page__card-title">{{ 'applications.list.table.title' | translate }}</h2>
 
             <p-table [value]="applications()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Application #</th>
-                  <th>Candidate</th>
-                  <th>Requisition</th>
-                  <th>Stage</th>
-                  <th>Applied</th>
+                  <th>{{ 'applications.list.table.applicationNumber' | translate }}</th>
+                  <th>{{ 'applications.list.table.candidate' | translate }}</th>
+                  <th>{{ 'applications.list.table.requisition' | translate }}</th>
+                  <th>{{ 'applications.list.table.stage' | translate }}</th>
+                  <th>{{ 'applications.list.table.applied' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-app>
@@ -115,20 +118,20 @@ const PAGE_SIZE = 20;
                   <td>{{ app.applicationNumber }}</td>
                   <td>{{ app.candidateName }}</td>
                   <td>{{ app.requisitionNumber }}</td>
-                  <td>{{ app.stage }}</td>
+                  <td>{{ stageLabel(app.stage) }}</td>
                   <td>{{ app.appliedAt.substring(0, 10) }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">No applications found.</td></tr>
+                <tr><td colspan="5" class="master-data-page__empty">{{ 'applications.list.table.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
 
             @if (totalCount() > 0) {
               <div class="master-data-page__form-actions">
-                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-                <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
-                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+                <span>{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
               </div>
             }
           </section>
@@ -145,6 +148,7 @@ export class ApplicationListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly stages = APPLICATION_STAGES;
   protected readonly candidates = signal<Candidate[]>([]);
@@ -192,6 +196,11 @@ export class ApplicationListPage {
     this.router.navigate(['/applications', app.id]);
   }
 
+  protected stageLabel(name: string | null): string {
+    const stage = APPLICATION_STAGES.find((s) => s.name === name);
+    return stage ? this.translate.instant(`applications.stages.${stage.translationKey}`) : (name ?? '');
+  }
+
   protected createApplication(): void {
     if (this.createForm.invalid) {
       return;
@@ -207,12 +216,12 @@ export class ApplicationListPage {
 
     this.applicationService.create(value.candidateId, value.requisitionId, crypto.randomUUID()).subscribe({
       next: (result) => {
-        this.toastService.success('Application created.');
+        this.toastService.success(this.translate.instant('applications.toast.created'));
         this.creating.set(false);
         this.router.navigate(['/applications', result.id]);
       },
       error: () => {
-        this.toastService.error('Failed to create application.');
+        this.toastService.error(this.translate.instant('applications.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -225,7 +234,7 @@ export class ApplicationListPage {
         this.totalCount.set(page.totalCount);
         this.totalPages.set(Math.max(page.totalPages, 1));
       },
-      error: () => this.toastService.error('Failed to load applications.'),
+      error: () => this.toastService.error(this.translate.instant('applications.toast.loadFailed')),
     });
   }
 }

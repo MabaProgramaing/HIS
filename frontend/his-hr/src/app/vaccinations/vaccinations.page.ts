@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
@@ -15,7 +16,18 @@ type VaccinationsTab = 'all' | 'expiring';
 @Component({
   selector: 'his-hr-vaccinations-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TabsModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,50 +35,68 @@ type VaccinationsTab = 'all' | 'expiring';
       </div>
 
       <div class="master-data-page">
-        <h1>Vaccinations</h1>
+        <h1>{{ 'vaccinations.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Vaccination Record</h2>
+            <h2 class="master-data-page__card-title">{{ 'vaccinations.form.title' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="vaccination-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'vaccinations.form.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="vaccination-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'vaccinations.form.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
-              <gl-input label="Vaccine Name" formControlName="vaccineName" [required]="true" />
+              <gl-input [label]="'vaccinations.form.vaccineName' | translate" formControlName="vaccineName" [required]="true" />
               <div class="eval-page__row">
-                <gl-input label="Dose Number" type="number" formControlName="doseNumber" [required]="true" />
-                <gl-input type="date" label="Date Administered" formControlName="dateAdministered" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input [label]="'vaccinations.form.doseNumber' | translate" type="number" formControlName="doseNumber" [required]="true" />
+                <gl-input
+                  type="date"
+                  [label]="'vaccinations.form.dateAdministered' | translate"
+                  formControlName="dateAdministered"
+                  [required]="true"
+                  placeholder="YYYY-MM-DD"
+                />
               </div>
               <div class="eval-page__row">
-                <gl-input label="Administered By" formControlName="administeredBy" placeholder="optional" />
-                <gl-input label="Batch / Lot Number" formControlName="batchLotNumber" placeholder="optional" />
+                <gl-input
+                  [label]="'vaccinations.form.administeredBy' | translate"
+                  formControlName="administeredBy"
+                  [placeholder]="'vaccinations.optionalPlaceholder' | translate"
+                />
+                <gl-input
+                  [label]="'vaccinations.form.batchLotNumber' | translate"
+                  formControlName="batchLotNumber"
+                  [placeholder]="'vaccinations.optionalPlaceholder' | translate"
+                />
               </div>
-              <gl-input label="Booster Due Date" formControlName="boosterDueDate" placeholder="optional, YYYY-MM-DD" />
-              <gl-input label="Notes" formControlName="notes" placeholder="optional" />
+              <gl-input
+                [label]="'vaccinations.form.boosterDueDate' | translate"
+                formControlName="boosterDueDate"
+                [placeholder]="'vaccinations.form.boosterDueDatePlaceholder' | translate"
+              />
+              <gl-input [label]="'vaccinations.form.notes' | translate" formControlName="notes" [placeholder]="'vaccinations.optionalPlaceholder' | translate" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Record</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'vaccinations.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Records</h2>
+              <h2 class="master-data-page__card-title">{{ 'vaccinations.list.title' | translate }}</h2>
               <label class="master-data-page__field" for="vaccination-employee-filter-id">
-                Filter by Employee
+                {{ 'vaccinations.list.filterByEmployee' | translate }}
                 <p-select
                   inputId="vaccination-employee-filter-id"
                   [(ngModel)]="employeeFilterId"
@@ -75,7 +105,7 @@ type VaccinationsTab = 'all' | 'expiring';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="All employees"
+                  [placeholder]="'vaccinations.list.allEmployees' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
@@ -85,28 +115,34 @@ type VaccinationsTab = 'all' | 'expiring';
 
             <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
               <p-tablist>
-                <p-tab value="all">All Records</p-tab>
-                <p-tab value="expiring">Expiring Boosters</p-tab>
+                <p-tab value="all">{{ 'vaccinations.list.tabAll' | translate }}</p-tab>
+                <p-tab value="expiring">{{ 'vaccinations.list.tabExpiring' | translate }}</p-tab>
               </p-tablist>
             </p-tabs>
 
             @if (activeTab() === 'expiring') {
               <div class="eval-page__row">
-                <gl-input label="Days Ahead" type="number" [(ngModel)]="daysAheadInput" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadRecords()" />
+                <gl-input
+                  [label]="'vaccinations.list.daysAhead' | translate"
+                  type="number"
+                  [(ngModel)]="daysAheadInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="loadRecords()"
+                />
               </div>
             }
 
             <p-table [value]="records()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Vaccine</th>
-                  <th>Dose</th>
-                  <th>Administered</th>
-                  <th>Titer Result</th>
-                  <th>Immunity</th>
-                  <th>Booster Due</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'vaccinations.list.columnEmployee' | translate }}</th>
+                  <th>{{ 'vaccinations.list.columnVaccine' | translate }}</th>
+                  <th>{{ 'vaccinations.list.columnDose' | translate }}</th>
+                  <th>{{ 'vaccinations.list.columnAdministered' | translate }}</th>
+                  <th>{{ 'vaccinations.list.columnTiterResult' | translate }}</th>
+                  <th>{{ 'vaccinations.list.columnImmunity' | translate }}</th>
+                  <th>{{ 'vaccinations.list.columnBoosterDue' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-r>
@@ -116,35 +152,37 @@ type VaccinationsTab = 'all' | 'expiring';
                   <td>{{ r.doseNumber }}</td>
                   <td>{{ r.dateAdministered }}</td>
                   <td>{{ r.titerResult ?? '—' }}</td>
-                  <td>{{ r.immunityStatus ?? '—' }}</td>
+                  <td>{{ immunityStatusLabel(r.immunityStatus) }}</td>
                   <td>{{ r.boosterDueDate ?? '—' }}</td>
                   <td class="master-data-page__actions-col">
                     @if (editingId() === r.id) {
                       <div class="contract-form__row">
-                        <gl-input label="Titer Result" [(ngModel)]="titerResultInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-input [label]="'vaccinations.list.titerResult' | translate" [(ngModel)]="titerResultInput" [ngModelOptions]="{ standalone: true }" />
                         <label class="master-data-page__field" for="vaccination-immunity-status-input">
-                          Immunity Status
+                          {{ 'vaccinations.list.immunityStatus' | translate }}
                           <p-select
                             inputId="vaccination-immunity-status-input"
                             [(ngModel)]="immunityStatusInput"
                             [ngModelOptions]="{ standalone: true }"
-                            [options]="immunityStatuses"
+                            [options]="immunityStatuses()"
                             optionLabel="label"
                             optionValue="value"
                             fluid
                           />
                         </label>
-                        <gl-button [loading]="savingTiterResult()" [disabled]="!titerResultInput" (pressed)="saveTiterResult(r)">Save</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelEdit()">Cancel</gl-button>
+                        <gl-button [loading]="savingTiterResult()" [disabled]="!titerResultInput" (pressed)="saveTiterResult(r)">
+                          {{ 'common.save' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelEdit()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else {
-                      <gl-button variant="ghost" (pressed)="startEdit(r)">Record Titer Result</gl-button>
+                      <gl-button variant="ghost" (pressed)="startEdit(r)">{{ 'vaccinations.list.recordTiterResult' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="8" class="master-data-page__empty">No vaccination records found.</td></tr>
+                <tr><td colspan="8" class="master-data-page__empty">{{ 'vaccinations.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -159,8 +197,12 @@ export class VaccinationsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly immunityStatuses = [...IMMUNITY_STATUSES];
+  protected readonly immunityStatuses = computed(() => {
+    this.translate.currentLang();
+    return IMMUNITY_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`vaccinations.immunityStatuses.${s.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly records = signal<VaccinationRecord[]>([]);
@@ -201,6 +243,15 @@ export class VaccinationsPage {
     this.loadRecords();
   }
 
+  protected immunityStatusLabel(status: string | null): string {
+    if (!status) {
+      return '—';
+    }
+
+    const match = IMMUNITY_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`vaccinations.immunityStatuses.${match.translationKey}`) : status;
+  }
+
   protected create(): void {
     if (this.form.invalid) {
       return;
@@ -230,13 +281,13 @@ export class VaccinationsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Vaccination record added.');
+          this.toastService.success(this.translate.instant('vaccinations.toast.created'));
           this.form.reset({ doseNumber: 1 });
           this.creating.set(false);
           this.loadRecords();
         },
         error: () => {
-          this.toastService.error('Failed to add vaccination record.');
+          this.toastService.error(this.translate.instant('vaccinations.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -261,13 +312,13 @@ export class VaccinationsPage {
 
     this.vaccinationService.recordTiterResult(record.id, this.titerResultInput, this.immunityStatusInput).subscribe({
       next: () => {
-        this.toastService.success('Titer result recorded.');
+        this.toastService.success(this.translate.instant('vaccinations.toast.titerRecorded'));
         this.savingTiterResult.set(false);
         this.editingId.set(null);
         this.loadRecords();
       },
       error: () => {
-        this.toastService.error('Failed to record titer result — it may already be set.');
+        this.toastService.error(this.translate.instant('vaccinations.toast.titerRecordFailed'));
         this.savingTiterResult.set(false);
       },
     });

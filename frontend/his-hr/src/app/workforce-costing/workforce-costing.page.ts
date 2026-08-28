@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -24,7 +25,7 @@ function today(): string {
 @Component({
   selector: 'his-hr-workforce-costing-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -32,13 +33,13 @@ function today(): string {
       </div>
 
       <div class="dashboard-page">
-        <h1>Workforce Costing</h1>
+        <h1>{{ 'workforceCosting.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'workforceCosting.filters.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -47,9 +48,9 @@ function today(): string {
 
           @if (facilityId()) {
             <label class="dashboard-page__field">
-              Org Unit
+              {{ 'workforceCosting.filters.orgUnit' | translate }}
               <select class="dashboard-page__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'workforceCosting.filters.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -58,9 +59,9 @@ function today(): string {
           }
 
           <label class="dashboard-page__field">
-            Cost Center
+            {{ 'workforceCosting.filters.costCenter' | translate }}
             <select class="dashboard-page__select" [ngModel]="costCenterId()" (ngModelChange)="onCostCenterChange($event)">
-              <option [ngValue]="null">All cost centers</option>
+              <option [ngValue]="null">{{ 'workforceCosting.filters.allCostCenters' | translate }}</option>
               @for (cc of costCenters(); track cc.id) {
                 <option [ngValue]="cc.id">{{ cc.name }}</option>
               }
@@ -68,75 +69,75 @@ function today(): string {
           </label>
 
           <label class="dashboard-page__field">
-            Period Start
+            {{ 'workforceCosting.filters.periodStart' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="periodStart()" (ngModelChange)="onPeriodStartChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Period End
+            {{ 'workforceCosting.filters.periodEnd' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="periodEnd()" (ngModelChange)="onPeriodEndChange($event)" />
           </label>
         </div>
 
         @if (loading()) {
-          <p class="dashboard-page__empty">Loading...</p>
+          <p class="dashboard-page__empty">{{ 'workforceCosting.loading' | translate }}</p>
         } @else if (report(); as r) {
           <div class="dashboard-page__kpi-grid">
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Salary Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.salaryCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().salaryCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Overtime Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.overtimeCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().overtimeCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Allowance Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.allowanceCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().allowanceCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Insurance Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.insuranceCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().insuranceCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Employer Contribution</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.employerContribution' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().employerContributionCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Benefit Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.benefitCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().benefitCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Training Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.trainingCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().trainingCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Total Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforceCosting.kpis.totalCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().totalCost | number: '1.0-2' }}</span>
             </div>
           </div>
 
           <div class="dashboard-page__note">{{ r.recruitmentCostNote }}</div>
 
-          <h2 class="dashboard-page__section-title">By Cost Center</h2>
+          <h2 class="dashboard-page__section-title">{{ 'workforceCosting.sections.byCostCenter' | translate }}</h2>
 
           @if (r.rows.length === 0) {
-            <p class="dashboard-page__empty">No workforce costing data for this period/scope.</p>
+            <p class="dashboard-page__empty">{{ 'workforceCosting.empty.rows' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Org Unit</th>
-                    <th>Cost Center</th>
-                    <th>Salary</th>
-                    <th>Overtime</th>
-                    <th>Allowance</th>
-                    <th>Insurance</th>
-                    <th>Employer Contribution</th>
-                    <th>Benefit</th>
-                    <th>Training</th>
-                    <th>Total</th>
+                    <th>{{ 'workforceCosting.columns.orgUnit' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.costCenter' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.salary' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.overtime' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.allowance' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.insurance' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.employerContribution' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.benefit' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.training' | translate }}</th>
+                    <th>{{ 'workforceCosting.columns.total' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -159,7 +160,7 @@ function today(): string {
             </div>
           }
         } @else {
-          <p class="dashboard-page__empty">Failed to load workforce costing report.</p>
+          <p class="dashboard-page__empty">{{ 'workforceCosting.toast.loadFailed' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -172,6 +173,7 @@ export class WorkforceCostingPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly costCenterService = inject(CostCenterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -246,7 +248,7 @@ export class WorkforceCostingPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load workforce costing report.');
+        this.toastService.error(this.translate.instant('workforceCosting.toast.loadFailed'));
         this.loading.set(false);
       },
     });

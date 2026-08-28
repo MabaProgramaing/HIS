@@ -1,20 +1,29 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { CANCELLABLE_EXPENSE_CLAIM_STATUSES, EXPENSE_CATEGORIES, ExpenseClaim, ExpenseClaimApproval, ExpenseClaimLine } from './expense-claims.models';
+import {
+  CANCELLABLE_EXPENSE_CLAIM_STATUSES,
+  EXPENSE_CATEGORIES,
+  EXPENSE_CLAIM_STATUSES,
+  EXPENSE_REIMBURSEMENT_STATUSES,
+  ExpenseClaim,
+  ExpenseClaimApproval,
+  ExpenseClaimLine,
+} from './expense-claims.models';
 import { ExpenseClaimService } from './expense-claims.service';
 
 @Component({
   selector: 'his-hr-expense-claim-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,29 +36,29 @@ import { ExpenseClaimService } from './expense-claims.service';
 
           <div class="contract-form__status-bar">
             <span>
-              Status: <strong>{{ c.status }}</strong>
-              @if (c.currentStage) { &middot; Awaiting: {{ c.currentStage }} }
-              &middot; Reimbursement: {{ c.reimbursementStatus }}
+              {{ 'common.status' | translate }}: <strong>{{ statusLabels()[c.status] ?? c.status }}</strong>
+              @if (c.currentStage) { &middot; {{ 'expenseClaims.detail.awaiting' | translate }}: {{ c.currentStage }} }
+              &middot; {{ 'expenseClaims.detail.reimbursement' | translate }}: {{ reimbursementStatusLabels()[c.reimbursementStatus] ?? c.reimbursementStatus }}
             </span>
             <div class="contract-form__status-actions">
               @if (c.status === 'Draft') {
-                <gl-button [disabled]="lines().length === 0" [loading]="actionLoading()" (pressed)="submit()">Submit</gl-button>
+                <gl-button [disabled]="lines().length === 0" [loading]="actionLoading()" (pressed)="submit()">{{ 'expenseClaims.detail.submit' | translate }}</gl-button>
               }
               @if (c.status === 'Approved') {
-                <gl-button [loading]="actionLoading()" (pressed)="reimburse()">Mark Reimbursed</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="reimburse()">{{ 'expenseClaims.detail.markReimbursed' | translate }}</gl-button>
               }
               @if (isCancellable(c.status)) {
-                <gl-button variant="danger" [loading]="cancelLoading()" (pressed)="cancel()">Cancel Claim</gl-button>
+                <gl-button variant="danger" [loading]="cancelLoading()" (pressed)="cancel()">{{ 'expenseClaims.detail.cancelClaim' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (c.status === 'Pending') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Decision ({{ c.currentStage }})</div>
+              <div class="contract-form__section-title">{{ 'expenseClaims.detail.decisionTitle' | translate }} ({{ c.currentStage }})</div>
               <div class="contract-form__row">
                 <label class="contract-form__field" for="claim-approver">
-                  Approving As <span aria-hidden="true">*</span>
+                  {{ 'expenseClaims.detail.approvingAs' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="claim-approver"
                     [(ngModel)]="approverIdInput"
@@ -57,89 +66,98 @@ import { ExpenseClaimService } from './expense-claims.service';
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="Select employee..."
+                    [placeholder]="'expenseClaims.detail.selectEmployeePlaceholder' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Comments / Rejection Reason" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'expenseClaims.detail.commentsLabel' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">Approve</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">Reject</gl-button>
+                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'expenseClaims.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'expenseClaims.detail.reject' | translate }}</gl-button>
               </div>
             </section>
           }
 
           @if (isCancellable(c.status)) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Cancel Reason</div>
-              <gl-input label="Reason" [(ngModel)]="cancelReasonInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <div class="contract-form__section-title">{{ 'expenseClaims.detail.cancelReasonTitle' | translate }}</div>
+              <gl-input
+                [label]="'expenseClaims.detail.reason' | translate"
+                [(ngModel)]="cancelReasonInput"
+                [ngModelOptions]="{ standalone: true }"
+                [placeholder]="'expenseClaims.detail.optionalPlaceholder' | translate"
+              />
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Currency: {{ c.currency }}</p>
-            <p>Total Amount: {{ c.totalAmount }}</p>
-            @if (c.costCenterName) { <p>Cost Center: {{ c.costCenterName }}</p> }
-            @if (c.reimbursedAt) { <p>Reimbursed at: {{ c.reimbursedAt.substring(0, 10) }}</p> }
-            @if (c.rejectionReason) { <p>Rejection reason: {{ c.rejectionReason }}</p> }
-            @if (c.cancellationReason) { <p>Cancellation reason: {{ c.cancellationReason }}</p> }
+            <div class="contract-form__section-title">{{ 'expenseClaims.detail.detailsTitle' | translate }}</div>
+            <p>{{ 'expenseClaims.detail.currency' | translate }}: {{ c.currency }}</p>
+            <p>{{ 'expenseClaims.detail.totalAmount' | translate }}: {{ c.totalAmount }}</p>
+            @if (c.costCenterName) { <p>{{ 'expenseClaims.detail.costCenter' | translate }}: {{ c.costCenterName }}</p> }
+            @if (c.reimbursedAt) { <p>{{ 'expenseClaims.detail.reimbursedAt' | translate }}: {{ c.reimbursedAt.substring(0, 10) }}</p> }
+            @if (c.rejectionReason) { <p>{{ 'expenseClaims.detail.rejectionReason' | translate }}: {{ c.rejectionReason }}</p> }
+            @if (c.cancellationReason) { <p>{{ 'expenseClaims.detail.cancellationReason' | translate }}: {{ c.cancellationReason }}</p> }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Lines</div>
+            <div class="contract-form__section-title">{{ 'expenseClaims.detail.linesTitle' | translate }}</div>
 
             <p-table [value]="lines()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Category</th>
-                  <th>Amount</th>
-                  <th>Currency</th>
-                  <th>Description</th>
-                  @if (c.status === 'Draft') { <th class="master-data-page__actions-col">Actions</th> }
+                  <th>{{ 'expenseClaims.detail.category' | translate }}</th>
+                  <th>{{ 'expenseClaims.detail.amount' | translate }}</th>
+                  <th>{{ 'expenseClaims.detail.currency' | translate }}</th>
+                  <th>{{ 'expenseClaims.detail.description' | translate }}</th>
+                  @if (c.status === 'Draft') { <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th> }
                 </tr>
               </ng-template>
               <ng-template #body let-l>
                 <tr>
-                  <td>{{ l.category }}</td>
+                  <td>{{ categoryLabels()[l.category] ?? l.category }}</td>
                   <td>{{ l.amount }}</td>
                   <td>{{ l.currency }}</td>
                   <td>{{ l.description ?? '—' }}</td>
                   @if (c.status === 'Draft') {
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="removeLine(l)">Remove</gl-button>
+                      <gl-button variant="ghost" (pressed)="removeLine(l)">{{ 'expenseClaims.detail.remove' | translate }}</gl-button>
                     </td>
                   }
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">No expense lines yet.</td></tr>
+                <tr><td colspan="5" class="privilege-detail__empty">{{ 'expenseClaims.detail.noLines' | translate }}</td></tr>
               </ng-template>
             </p-table>
 
             @if (c.status === 'Draft') {
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="master-data-page__form">
-                <div class="contract-form__section-title">Add Line</div>
+                <div class="contract-form__section-title">{{ 'expenseClaims.detail.addLine' | translate }}</div>
                 <label class="master-data-page__field" for="claim-line-category">
-                  Category
+                  {{ 'expenseClaims.detail.category' | translate }}
                   <p-select
                     inputId="claim-line-category"
                     formControlName="category"
-                    [options]="categories"
+                    [options]="categories()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
                 <div class="eval-page__row">
-                  <gl-input label="Amount" type="number" formControlName="amount" [required]="true" />
-                  <gl-input label="Currency" formControlName="currency" [required]="true" placeholder="e.g. USD" />
+                  <gl-input [label]="'expenseClaims.detail.amount' | translate" type="number" formControlName="amount" [required]="true" />
+                  <gl-input [label]="'expenseClaims.detail.currency' | translate" formControlName="currency" [required]="true" placeholder="e.g. USD" />
                 </div>
-                <gl-input label="Description" formControlName="description" placeholder="optional" />
+                <gl-input
+                  [label]="'expenseClaims.detail.description' | translate"
+                  formControlName="description"
+                  [placeholder]="'expenseClaims.detail.optionalPlaceholder' | translate"
+                />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingLine()" [disabled]="lineForm.invalid" (pressed)="addLine()">Add Line</gl-button>
+                  <gl-button [loading]="addingLine()" [disabled]="lineForm.invalid" (pressed)="addLine()">{{ 'expenseClaims.detail.addLine' | translate }}</gl-button>
                 </div>
               </form>
             }
@@ -147,12 +165,19 @@ import { ExpenseClaimService } from './expense-claims.service';
 
           @if (approvals().length > 0) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Approval History</div>
+              <div class="contract-form__section-title">{{ 'expenseClaims.detail.approvalHistoryTitle' | translate }}</div>
               <div class="privilege-detail__list">
                 @for (a of approvals(); track a.id) {
                   <div class="privilege-detail__item">
                     <span>
-                      <strong>{{ a.stage }}</strong> — {{ a.decision }} by {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})
+                      <strong>{{ a.stage }}</strong> —
+                      {{
+                        translate.instant('expenseClaims.detail.decisionByApprover', {
+                          decision: statusLabels()[a.decision] ?? a.decision,
+                          approver: a.approverName,
+                          date: a.decidedAt.substring(0, 10)
+                        })
+                      }}
                       @if (a.comments) { — {{ a.comments }} }
                     </span>
                   </div>
@@ -172,8 +197,26 @@ export class ExpenseClaimDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly categories = [...EXPENSE_CATEGORIES];
+  protected readonly categories = computed(() => {
+    this.translate.currentLang();
+    return EXPENSE_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`expenseClaims.categories.${c.translationKey}`) }));
+  });
+  protected readonly categoryLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.name, this.translate.instant(`expenseClaims.categories.${c.translationKey}`)]));
+  });
+  protected readonly statusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(EXPENSE_CLAIM_STATUSES.map((s) => [s.name, this.translate.instant(`expenseClaims.statuses.${s.translationKey}`)]));
+  });
+  protected readonly reimbursementStatusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(
+      EXPENSE_REIMBURSEMENT_STATUSES.map((s) => [s.name, this.translate.instant(`expenseClaims.reimbursementStatuses.${s.translationKey}`)]),
+    );
+  });
   protected readonly claim = signal<ExpenseClaim | null>(null);
   protected readonly lines = signal<ExpenseClaimLine[]>([]);
   protected readonly approvals = signal<ExpenseClaimApproval[]>([]);
@@ -231,13 +274,13 @@ export class ExpenseClaimDetailPage {
 
     this.claimService.addLine(this.claimId, { ...value, description: value.description || null }).subscribe({
       next: () => {
-        this.toastService.success('Line added.');
+        this.toastService.success(this.translate.instant('expenseClaims.toast.lineAdded'));
         this.lineForm.reset({ category: 0, currency: value.currency, description: '' });
         this.addingLine.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add line.');
+        this.toastService.error(this.translate.instant('expenseClaims.toast.addLineFailed'));
         this.addingLine.set(false);
       },
     });
@@ -246,19 +289,19 @@ export class ExpenseClaimDetailPage {
   protected removeLine(line: ExpenseClaimLine): void {
     this.claimService.removeLine(line.id).subscribe({
       next: () => {
-        this.toastService.success('Line removed.');
+        this.toastService.success(this.translate.instant('expenseClaims.toast.lineRemoved'));
         this.load();
       },
-      error: () => this.toastService.error('Failed to remove line.'),
+      error: () => this.toastService.error(this.translate.instant('expenseClaims.toast.removeLineFailed')),
     });
   }
 
   protected submit(): void {
-    this.runLifecycleAction(this.claimService.submit(this.claimId), 'Expense claim submitted.');
+    this.runLifecycleAction(this.claimService.submit(this.claimId), this.translate.instant('expenseClaims.toast.submitted'));
   }
 
   protected reimburse(): void {
-    this.runLifecycleAction(this.claimService.reimburse(this.claimId), 'Expense claim marked as reimbursed.');
+    this.runLifecycleAction(this.claimService.reimburse(this.claimId), this.translate.instant('expenseClaims.toast.reimbursed'));
   }
 
   private runLifecycleAction(request$: Observable<void>, successMessage: string): void {
@@ -271,7 +314,7 @@ export class ExpenseClaimDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('expenseClaims.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -286,11 +329,11 @@ export class ExpenseClaimDetailPage {
 
     this.claimService.approve(this.claimId, this.approverIdInput, this.commentsInput || null).subscribe({
       next: () => {
-        this.toastService.success('Expense claim approved.');
+        this.toastService.success(this.translate.instant('expenseClaims.toast.approved'));
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('expenseClaims.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -305,11 +348,11 @@ export class ExpenseClaimDetailPage {
 
     this.claimService.reject(this.claimId, this.approverIdInput, this.commentsInput).subscribe({
       next: () => {
-        this.toastService.success('Expense claim rejected.');
+        this.toastService.success(this.translate.instant('expenseClaims.toast.rejected'));
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('expenseClaims.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -320,12 +363,12 @@ export class ExpenseClaimDetailPage {
 
     this.claimService.cancel(this.claimId, this.cancelReasonInput || null).subscribe({
       next: () => {
-        this.toastService.success('Expense claim cancelled.');
+        this.toastService.success(this.translate.instant('expenseClaims.toast.cancelled'));
         this.cancelLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('This claim can no longer be cancelled.');
+        this.toastService.error(this.translate.instant('expenseClaims.toast.cancelFailed'));
         this.cancelLoading.set(false);
       },
     });

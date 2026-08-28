@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { EmployeeDirectoryEntry } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -16,7 +17,7 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
 @Component({
   selector: 'his-hr-my-approvals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,25 +25,25 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
       </div>
 
       <div class="master-data-page">
-        <h1>My Approvals</h1>
+        <h1>{{ 'myApprovals.title' | translate }}</h1>
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">Pending Decisions</h2>
+          <h2 class="master-data-page__card-title">{{ 'myApprovals.list.title' | translate }}</h2>
 
           @if (loading()) {
-            <p class="master-data-page__empty">Loading...</p>
+            <p class="master-data-page__empty">{{ 'myApprovals.list.loading' | translate }}</p>
           } @else if (approvals().length === 0) {
-            <p class="master-data-page__empty">Nothing pending your decision right now.</p>
+            <p class="master-data-page__empty">{{ 'myApprovals.list.empty' | translate }}</p>
           } @else {
             <div class="master-data-page__table-wrap">
               <table class="master-data-page__table">
                 <thead>
                   <tr>
-                    <th>Entity Type</th>
-                    <th>Workflow / Step</th>
-                    <th>Entered</th>
-                    <th>SLA Due</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'myApprovals.list.entityType' | translate }}</th>
+                    <th>{{ 'myApprovals.list.workflowStep' | translate }}</th>
+                    <th>{{ 'myApprovals.list.entered' | translate }}</th>
+                    <th>{{ 'myApprovals.list.slaDue' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -52,7 +53,7 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
                         {{ a.entityType }}
                         @if (detailRoute(a); as route) {
                           <br />
-                          <a [routerLink]="[route, a.entityId]">View / decide there</a>
+                          <a [routerLink]="[route, a.entityId]">{{ 'myApprovals.list.viewDecideThere' | translate }}</a>
                         }
                       </td>
                       <td>{{ a.workflowDefinitionName }} — {{ a.stepName }}</td>
@@ -61,7 +62,7 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
                         @if (a.slaDueAt) {
                           {{ a.slaDueAt.substring(0, 10) }}
                           @if (isOverdue(a.slaDueAt)) {
-                            <span class="master-data-page__toggle" style="color: var(--gl-color-danger, #c0392b);">OVERDUE</span>
+                            <span class="master-data-page__toggle" style="color: var(--gl-color-danger, #c0392b);">{{ 'myApprovals.list.overdue' | translate }}</span>
                           }
                         } @else {
                           —
@@ -71,19 +72,24 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
                         @if (activeRowId() === a.workflowStepInstanceId) {
                           <div class="contract-form__row">
                             <label class="contract-form__field">
-                              Decision
+                              {{ 'myApprovals.list.decision' | translate }}
                               <select class="contract-form__select" [(ngModel)]="decisionInput" [ngModelOptions]="{ standalone: true }">
-                                @for (d of decisions; track d.value) {
+                                @for (d of decisions(); track d.value) {
                                   <option [ngValue]="d.value">{{ d.label }}</option>
                                 }
                               </select>
                             </label>
-                            <gl-input label="Comments" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                            <gl-button [loading]="decideLoading()" (pressed)="decide(a)">Submit</gl-button>
-                            <gl-button variant="secondary" (pressed)="cancelDecision()">Cancel</gl-button>
+                            <gl-input
+                              [label]="'myApprovals.list.comments' | translate"
+                              [(ngModel)]="commentsInput"
+                              [ngModelOptions]="{ standalone: true }"
+                              [placeholder]="'myApprovals.optionalPlaceholder' | translate"
+                            />
+                            <gl-button [loading]="decideLoading()" (pressed)="decide(a)">{{ 'myApprovals.list.submit' | translate }}</gl-button>
+                            <gl-button variant="secondary" (pressed)="cancelDecision()">{{ 'common.cancel' | translate }}</gl-button>
                           </div>
                         } @else {
-                          <gl-button variant="ghost" (pressed)="startDecision(a)">Decide Here</gl-button>
+                          <gl-button variant="ghost" (pressed)="startDecision(a)">{{ 'myApprovals.list.decideHere' | translate }}</gl-button>
                         }
                       </td>
                     </tr>
@@ -95,16 +101,16 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
         </section>
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">Delegate My Approvals</h2>
+          <h2 class="master-data-page__card-title">{{ 'myApprovals.delegate.title' | translate }}</h2>
           <p class="master-data-page__empty">
-            While a delegation is active, the delegate can decide any workflow step you're eligible for.
+            {{ 'myApprovals.delegate.description' | translate }}
           </p>
 
           <div class="master-data-page__form">
             <label class="master-data-page__field">
-              Delegate Employee <span aria-hidden="true">*</span>
+              {{ 'myApprovals.delegate.employee' | translate }} <span aria-hidden="true">*</span>
               <select class="master-data-page__select" [(ngModel)]="delegateEmployeeId" [ngModelOptions]="{ standalone: true }">
-                <option [ngValue]="null">Select employee...</option>
+                <option [ngValue]="null">{{ 'myApprovals.delegate.selectEmployee' | translate }}</option>
                 @for (e of employees(); track e.id) {
                   <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
                 }
@@ -112,11 +118,28 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
             </label>
 
             <div class="eval-page__row">
-              <gl-input type="date" label="Start Date" [(ngModel)]="delegateStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              <gl-input type="date" label="End Date" [(ngModel)]="delegateEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input
+                type="date"
+                [label]="'myApprovals.delegate.startDate' | translate"
+                [(ngModel)]="delegateStartDate"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="YYYY-MM-DD"
+              />
+              <gl-input
+                type="date"
+                [label]="'myApprovals.delegate.endDate' | translate"
+                [(ngModel)]="delegateEndDate"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="YYYY-MM-DD"
+              />
             </div>
 
-            <gl-input label="Reason" [(ngModel)]="delegateReason" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+            <gl-input
+              [label]="'myApprovals.delegate.reason' | translate"
+              [(ngModel)]="delegateReason"
+              [ngModelOptions]="{ standalone: true }"
+              [placeholder]="'myApprovals.optionalPlaceholder' | translate"
+            />
 
             <div class="master-data-page__form-actions">
               <gl-button
@@ -124,7 +147,7 @@ const ENTITY_DETAIL_ROUTES: Record<string, string> = {
                 [disabled]="!delegateEmployeeId || !delegateStartDate || !delegateEndDate"
                 (pressed)="createDelegation()"
               >
-                Create Delegation
+                {{ 'myApprovals.delegate.submit' | translate }}
               </gl-button>
             </div>
           </div>
@@ -138,8 +161,12 @@ export class MyApprovalsPage {
   private readonly approvalsService = inject(MyApprovalsService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly decisions = WORKFLOW_STEP_DECISIONS;
+  protected readonly decisions = computed(() => {
+    this.translate.currentLang();
+    return WORKFLOW_STEP_DECISIONS.map((d) => ({ value: d.value, label: this.translate.instant(`myApprovals.decisions.${d.translationKey}`) }));
+  });
   protected readonly approvals = signal<PendingWorkflowApproval[]>([]);
   protected readonly employees = signal<EmployeeDirectoryEntry[]>([]);
   protected readonly loading = signal(false);
@@ -186,13 +213,13 @@ export class MyApprovalsPage {
 
     this.approvalsService.decide(approval.workflowInstanceId, { decision: this.decisionInput, comments: this.commentsInput || null }).subscribe({
       next: () => {
-        this.toastService.success('Decision recorded.');
+        this.toastService.success(this.translate.instant('myApprovals.toast.decided'));
         this.decideLoading.set(false);
         this.activeRowId.set(null);
         this.load();
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to record decision.');
+        this.toastService.error(err?.title ?? this.translate.instant('myApprovals.toast.decideFailed'));
         this.decideLoading.set(false);
       },
     });
@@ -217,7 +244,7 @@ export class MyApprovalsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Delegation created.');
+          this.toastService.success(this.translate.instant('myApprovals.toast.delegated'));
           this.delegating.set(false);
           this.delegateEmployeeId = null;
           this.delegateStartDate = '';
@@ -225,7 +252,7 @@ export class MyApprovalsPage {
           this.delegateReason = '';
         },
         error: (err) => {
-          this.toastService.error(err?.title ?? 'Failed to create delegation.');
+          this.toastService.error(err?.title ?? this.translate.instant('myApprovals.toast.delegateFailed'));
           this.delegating.set(false);
         },
       });
@@ -240,7 +267,7 @@ export class MyApprovalsPage {
         this.loading.set(false);
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to load pending approvals.');
+        this.toastService.error(err?.title ?? this.translate.instant('myApprovals.toast.loadFailed'));
         this.loading.set(false);
       },
     });

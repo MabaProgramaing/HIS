@@ -1,14 +1,15 @@
-/** Matches GreenLand.Application.Features.Hr.Calendar.HrCalendarEventCategory exactly. */
+/** Matches GreenLand.Application.Features.Hr.Calendar.HrCalendarEventCategory exactly.
+ * `translationKey` maps to `hrCalendar.categories.*` in the i18n catalogs. */
 export const HR_CALENDAR_CATEGORIES = [
-  { value: 'PublicHoliday', label: 'Public Holiday' },
-  { value: 'PayrollPeriod', label: 'Payroll Period' },
-  { value: 'RosterPeriod', label: 'Roster Period' },
-  { value: 'Training', label: 'Training' },
-  { value: 'Interview', label: 'Interview' },
-  { value: 'ContractExpiration', label: 'Contract Expiration' },
-  { value: 'CredentialExpiration', label: 'Credential Expiration' },
-  { value: 'PerformanceCycle', label: 'Performance Cycle' },
-  { value: 'ProbationReview', label: 'Probation Review' },
+  { value: 'PublicHoliday', translationKey: 'publicHoliday' },
+  { value: 'PayrollPeriod', translationKey: 'payrollPeriod' },
+  { value: 'RosterPeriod', translationKey: 'rosterPeriod' },
+  { value: 'Training', translationKey: 'training' },
+  { value: 'Interview', translationKey: 'interview' },
+  { value: 'ContractExpiration', translationKey: 'contractExpiration' },
+  { value: 'CredentialExpiration', translationKey: 'credentialExpiration' },
+  { value: 'PerformanceCycle', translationKey: 'performanceCycle' },
+  { value: 'ProbationReview', translationKey: 'probationReview' },
 ] as const;
 
 export type HrCalendarEventCategory = (typeof HR_CALENDAR_CATEGORIES)[number]['value'];

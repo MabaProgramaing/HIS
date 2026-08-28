@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -9,13 +10,13 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { PerformanceReviewCycle } from '../performance-review-cycles/performance-review-cycles.models';
 import { PerformanceReviewCycleService } from '../performance-review-cycles/performance-review-cycles.service';
-import { GOAL_LEVELS, PerformanceGoal } from './goals.models';
+import { GOAL_LEVELS, GOAL_STATUSES, PerformanceGoal } from './goals.models';
 import { GoalService } from './goals.service';
 
 @Component({
   selector: 'his-hr-goals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,95 +24,101 @@ import { GoalService } from './goals.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Goals</h1>
+        <h1>{{ 'goals.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Goal</h2>
+            <h2 class="master-data-page__card-title">{{ 'goals.list.newGoalTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="goal-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'goals.list.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="goal-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'goals.list.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="goal-cycle-id">
-                Review Cycle <span aria-hidden="true">*</span>
+                {{ 'goals.list.reviewCycle' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="goal-cycle-id"
                   formControlName="cycleId"
                   [options]="cycles()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select cycle..."
+                  [placeholder]="'goals.list.selectCycle' | translate"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="goal-level">
-                Level
+                {{ 'goals.list.level' | translate }}
                 <p-select
                   inputId="goal-level"
                   formControlName="level"
-                  [options]="goalLevels"
+                  [options]="goalLevels()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
 
-              <gl-input label="Description" formControlName="description" [required]="true" />
+              <gl-input [label]="'goals.list.description' | translate" formControlName="description" [required]="true" />
               <div class="eval-page__row">
-                <gl-input label="Measurement" formControlName="measurement" [required]="true" />
-                <gl-input label="Target" formControlName="target" [required]="true" />
+                <gl-input [label]="'goals.list.measurement' | translate" formControlName="measurement" [required]="true" />
+                <gl-input [label]="'goals.list.target' | translate" formControlName="target" [required]="true" />
               </div>
               <div class="eval-page__row">
-                <gl-input label="Baseline" formControlName="baseline" placeholder="optional" />
-                <gl-input label="Weight" type="number" formControlName="weight" [required]="true" />
+                <gl-input [label]="'goals.list.baseline' | translate" formControlName="baseline" [placeholder]="'goals.list.optionalPlaceholder' | translate" />
+                <gl-input [label]="'goals.list.weight' | translate" type="number" formControlName="weight" [required]="true" />
               </div>
-              <gl-input type="date" label="Due Date" formControlName="dueDate" [required]="true" placeholder="YYYY-MM-DD" />
+              <gl-input
+                type="date"
+                [label]="'goals.list.dueDate' | translate"
+                formControlName="dueDate"
+                [required]="true"
+                [placeholder]="'goals.list.datePlaceholder' | translate"
+              />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Goal</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'goals.list.createGoal' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Goals</h2>
+            <h2 class="master-data-page__card-title">{{ 'goals.list.title' | translate }}</h2>
 
             <p-table [value]="goals()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Level</th>
-                  <th>Description</th>
-                  <th>Progress</th>
-                  <th>Due</th>
-                  <th>Status</th>
+                  <th>{{ 'goals.list.employee' | translate }}</th>
+                  <th>{{ 'goals.list.level' | translate }}</th>
+                  <th>{{ 'goals.list.description' | translate }}</th>
+                  <th>{{ 'goals.list.progress' | translate }}</th>
+                  <th>{{ 'goals.list.due' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-g>
                 <tr (click)="open(g)" class="master-data-page__row">
                   <td>{{ g.employeeName }}</td>
-                  <td>{{ g.level }}</td>
+                  <td>{{ levelLabel(g.level) }}</td>
                   <td>{{ g.description }}</td>
                   <td>{{ g.progressPercent }}%</td>
                   <td>{{ g.dueDate }}</td>
-                  <td>{{ g.status }}</td>
+                  <td>{{ statusLabel(g.status) }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">No goals yet.</td></tr>
+                <tr><td colspan="6" class="master-data-page__empty">{{ 'goals.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -128,8 +135,12 @@ export class GoalsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly goalLevels = [...GOAL_LEVELS];
+  protected readonly goalLevels = computed(() => {
+    this.translate.currentLang();
+    return GOAL_LEVELS.map((l) => ({ value: l.value, label: this.translate.instant(`goals.levels.${l.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
@@ -152,6 +163,16 @@ export class GoalsPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.cycleService.list(null, 1, 200).subscribe((page) => this.cycles.set([...page.items]));
     this.loadGoals();
+  }
+
+  protected levelLabel(levelName: string): string {
+    const level = GOAL_LEVELS.find((l) => l.name === levelName);
+    return level ? this.translate.instant(`goals.levels.${level.translationKey}`) : levelName;
+  }
+
+  protected statusLabel(statusName: string): string {
+    const status = GOAL_STATUSES.find((s) => s.name === statusName);
+    return status ? this.translate.instant(`goals.statuses.${status.translationKey}`) : statusName;
   }
 
   protected create(): void {
@@ -184,12 +205,12 @@ export class GoalsPage {
       )
       .subscribe({
         next: (id) => {
-          this.toastService.success('Goal created.');
+          this.toastService.success(this.translate.instant('goals.toast.created'));
           this.creating.set(false);
           this.router.navigate(['/goals', id]);
         },
         error: () => {
-          this.toastService.error('Failed to create goal.');
+          this.toastService.error(this.translate.instant('goals.toast.createFailed'));
           this.creating.set(false);
         },
       });

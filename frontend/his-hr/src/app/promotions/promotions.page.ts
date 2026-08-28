@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -15,7 +16,18 @@ import { PromotionService } from './promotions.service';
 @Component({
   selector: 'his-hr-promotions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    RouterLink,
+    SelectModule,
+    TableModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,76 +35,104 @@ import { PromotionService } from './promotions.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Promotions</h1>
+        <h1>{{ 'promotions.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Promote Employee</h2>
+            <h2 class="master-data-page__card-title">{{ 'promotions.form.cardTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="promote()" class="master-data-page__form">
               <label class="master-data-page__field" for="promotion-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'promotions.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="promotion-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'promotions.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="promotion-new-position-id">
-                New Position <span aria-hidden="true">*</span>
+                {{ 'promotions.form.newPosition' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="promotion-new-position-id"
                   formControlName="newPositionId"
                   [options]="positionOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select position..."
+                  [placeholder]="'promotions.form.selectPosition' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="promotion-new-manager-id">
-                New Manager (optional)
+                {{ 'promotions.form.newManager' | translate }}
                 <p-select
                   inputId="promotion-new-manager-id"
                   formControlName="newManagerId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="— (none)"
+                  [placeholder]="'promotions.form.noneOption' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
                 />
               </label>
 
-              <gl-input type="date" label="Effective Date" formControlName="effectiveDate" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input label="Reason" formControlName="reason" placeholder="optional" />
-              <gl-input label="Proposed Salary" type="number" formControlName="proposedSalary" placeholder="optional" />
+              <gl-input
+                type="date"
+                [label]="'promotions.form.effectiveDate' | translate"
+                formControlName="effectiveDate"
+                [required]="true"
+                [placeholder]="'promotions.form.datePlaceholder' | translate"
+              />
+              <gl-input
+                [label]="'promotions.form.reason' | translate"
+                formControlName="reason"
+                [placeholder]="'promotions.form.optionalPlaceholder' | translate"
+              />
+              <gl-input
+                [label]="'promotions.form.proposedSalary' | translate"
+                type="number"
+                formControlName="proposedSalary"
+                [placeholder]="'promotions.form.optionalPlaceholder' | translate"
+              />
 
               @if (form.controls.proposedSalary.value) {
-                <gl-input label="Justification" formControlName="justification" placeholder="optional" />
-                <gl-input label="Department Budget Amount" type="number" formControlName="departmentBudgetAmount" placeholder="optional" />
+                <gl-input
+                  [label]="'promotions.form.justification' | translate"
+                  formControlName="justification"
+                  [placeholder]="'promotions.form.optionalPlaceholder' | translate"
+                />
+                <gl-input
+                  [label]="'promotions.form.departmentBudgetAmount' | translate"
+                  type="number"
+                  formControlName="departmentBudgetAmount"
+                  [placeholder]="'promotions.form.optionalPlaceholder' | translate"
+                />
               }
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="promoting()" [disabled]="form.invalid" (pressed)="promote()">Promote Employee</gl-button>
+                <gl-button [loading]="promoting()" [disabled]="form.invalid" (pressed)="promote()">
+                  {{ 'promotions.form.submit' | translate }}
+                </gl-button>
               </div>
             </form>
 
             @if (lastResult(); as result) {
-              <p>Promotion recorded. New contract created.</p>
+              <p>{{ 'promotions.result.recorded' | translate }}</p>
               @if (result.compensationChangeRequestId) {
                 <p>
-                  A compensation change request was also created —
-                  <a [routerLink]="['/compensation-requests', result.compensationChangeRequestId]">approve it via Compensation Requests</a>.
+                  {{ 'promotions.result.compensationRequestCreated' | translate }}
+                  <a [routerLink]="['/compensation-requests', result.compensationChangeRequestId]">
+                    {{ 'promotions.result.approveLink' | translate }}
+                  </a>
                 </p>
               }
             }
@@ -100,9 +140,9 @@ import { PromotionService } from './promotions.service';
 
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Promotion History</h2>
+              <h2 class="master-data-page__card-title">{{ 'promotions.history.cardTitle' | translate }}</h2>
               <label class="master-data-page__field" for="promotion-sel-4">
-                Employee
+                {{ 'promotions.employee' | translate }}
                 <p-select
                   inputId="promotion-sel-4"
                   [ngModel]="historyEmployeeId()"
@@ -111,7 +151,7 @@ import { PromotionService } from './promotions.service';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="All employees"
+                  [placeholder]="'promotions.history.allEmployees' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
@@ -122,11 +162,11 @@ import { PromotionService } from './promotions.service';
             <p-table [value]="history()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Position</th>
-                  <th>Effective From</th>
-                  <th>Effective To</th>
-                  <th>Reason</th>
+                  <th>{{ 'promotions.employee' | translate }}</th>
+                  <th>{{ 'promotions.history.columnPosition' | translate }}</th>
+                  <th>{{ 'promotions.history.columnEffectiveFrom' | translate }}</th>
+                  <th>{{ 'promotions.history.columnEffectiveTo' | translate }}</th>
+                  <th>{{ 'promotions.form.reason' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-h>
@@ -139,7 +179,7 @@ import { PromotionService } from './promotions.service';
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">No promotion history yet.</td></tr>
+                <tr><td colspan="5" class="master-data-page__empty">{{ 'promotions.history.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -155,6 +195,7 @@ export class PromotionsPage {
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
@@ -211,14 +252,14 @@ export class PromotionsPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Promotion recorded.');
+          this.toastService.success(this.translate.instant('promotions.toast.recorded'));
           this.lastResult.set(result);
           this.promoting.set(false);
           this.form.reset();
           this.loadHistory();
         },
         error: () => {
-          this.toastService.error('Failed to record promotion. The new position must have a strictly higher job grade.');
+          this.toastService.error(this.translate.instant('promotions.toast.recordFailed'));
           this.promoting.set(false);
         },
       });

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -38,6 +39,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
     TabsModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -46,39 +48,44 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
       </div>
 
       <div class="master-data-page">
-        <h1>Competency Management</h1>
+        <h1>{{ 'competencies.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="catalog">Catalog</p-tab>
-            <p-tab value="positions">Position Requirements</p-tab>
-            <p-tab value="assessments">Employee Assessments</p-tab>
+            <p-tab value="catalog">{{ 'competencies.tabs.catalog' | translate }}</p-tab>
+            <p-tab value="positions">{{ 'competencies.tabs.positions' | translate }}</p-tab>
+            <p-tab value="assessments">{{ 'competencies.tabs.assessments' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'catalog') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Competency</h2>
+              <h2 class="master-data-page__card-title">{{ 'competencies.catalog.newTitle' | translate }}</h2>
 
               <form [formGroup]="catalogForm" (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. VENT-MGMT" />
-                <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Ventilator management" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. VENT-MGMT" />
+                <gl-input
+                  [label]="'common.name' | translate"
+                  formControlName="name"
+                  [required]="true"
+                  placeholder="e.g. Ventilator management"
+                />
                 <label class="master-data-page__field" for="competency-type">
-                  Type <span aria-hidden="true">*</span>
+                  {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="competency-type"
                     formControlName="type"
-                    [options]="types"
+                    [options]="types()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
-                <gl-input label="Description" formControlName="description" />
+                <gl-input [label]="'competencies.catalog.description' | translate" formControlName="description" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingCatalogEntry()" [disabled]="catalogForm.invalid" (pressed)="createCatalogEntry()">
-                    Add Competency
+                    {{ 'competencies.catalog.addButton' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -86,7 +93,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Competencies</h2>
+                <h2 class="master-data-page__card-title">{{ 'competencies.catalog.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="competency-show-inactive">
                   <p-checkbox
                     inputId="competency-show-inactive"
@@ -94,35 +101,40 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     [ngModel]="showInactiveCatalog()"
                     (onChange)="toggleShowInactiveCatalog()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="catalog()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-c>
                   <tr>
                     <td class="master-data-page__code">{{ c.code }}</td>
                     <td>{{ c.name }}</td>
-                    <td>{{ c.type }}</td>
-                    <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="c.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>{{ competencyTypeLabel(c.type) }}</td>
+                    <td>
+                      <p-tag
+                        [severity]="c.isActive ? 'success' : 'secondary'"
+                        [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate"
+                      />
+                    </td>
                     <td class="master-data-page__actions-col">
                       <gl-button variant="ghost" (pressed)="toggleCatalogActive(c)">
-                        {{ c.isActive ? 'Deactivate' : 'Activate' }}
+                        {{ (c.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                       </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No competencies defined yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'competencies.catalog.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -131,7 +143,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
 
         @if (activeTab() === 'positions') {
           <label class="master-data-page__field" for="competency-position">
-            Position
+            {{ 'competencies.positions.positionLabel' | translate }}
             <p-select
               inputId="competency-position"
               [options]="positionOptions()"
@@ -140,7 +152,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
               [ngModel]="selectedPositionId()"
               (ngModelChange)="onPositionChange($event)"
               [ngModelOptions]="{ standalone: true }"
-              placeholder="Select a position..."
+              [placeholder]="'competencies.positions.selectPositionPlaceholder' | translate"
               [showClear]="true"
               [filter]="true"
               fluid
@@ -149,35 +161,35 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
 
           @if (selectedPositionId()) {
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Required Competencies</h2>
+              <h2 class="master-data-page__card-title">{{ 'competencies.positions.requiredTitle' | translate }}</h2>
 
               <p-table [value]="positionCompetencies()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Competency</th>
-                    <th>Type</th>
-                    <th>Mandatory</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'competencies.fields.competency' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'competencies.positions.mandatory' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-pc>
                   <tr>
                     <td>{{ pc.competencyName }}</td>
-                    <td>{{ pc.competencyType }}</td>
-                    <td>{{ pc.isMandatory ? 'Yes' : 'No' }}</td>
+                    <td>{{ competencyTypeLabel(pc.competencyType) }}</td>
+                    <td>{{ (pc.isMandatory ? 'competencies.common.yes' : 'competencies.common.no') | translate }}</td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="unlink(pc)">Remove</gl-button>
+                      <gl-button variant="ghost" (pressed)="unlink(pc)">{{ 'competencies.positions.remove' | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">No competencies linked to this position yet.</td></tr>
+                  <tr><td colspan="4" class="master-data-page__empty">{{ 'competencies.positions.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="competency-link-competency">
-                  Competency
+                  {{ 'competencies.fields.competency' | translate }}
                   <p-select
                     inputId="competency-link-competency"
                     [(ngModel)]="linkCompetencyIdInput"
@@ -185,7 +197,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     [options]="activeCatalog()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select competency..."
+                    [placeholder]="'competencies.fields.selectCompetencyPlaceholder' | translate"
                     [filter]="true"
                     fluid
                   />
@@ -197,11 +209,11 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     [(ngModel)]="linkIsMandatoryInput"
                     [ngModelOptions]="{ standalone: true }"
                   />
-                  Mandatory
+                  {{ 'competencies.positions.mandatory' | translate }}
                 </label>
               </div>
               <div class="master-data-page__form-actions">
-                <gl-button [disabled]="!linkCompetencyIdInput" (pressed)="link()">Link Competency</gl-button>
+                <gl-button [disabled]="!linkCompetencyIdInput" (pressed)="link()">{{ 'competencies.positions.linkButton' | translate }}</gl-button>
               </div>
             </section>
           }
@@ -209,7 +221,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
 
         @if (activeTab() === 'assessments') {
           <label class="master-data-page__field" for="competency-employee">
-            Employee
+            {{ 'competencies.assessments.employeeLabel' | translate }}
             <p-select
               inputId="competency-employee"
               [options]="employees()"
@@ -218,7 +230,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
               [ngModel]="selectedEmployeeId()"
               (ngModelChange)="onEmployeeChange($event)"
               [ngModelOptions]="{ standalone: true }"
-              placeholder="Select an employee..."
+              [placeholder]="'competencies.assessments.selectEmployeePlaceholder' | translate"
               [showClear]="true"
               [filter]="true"
               fluid
@@ -228,82 +240,98 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
           @if (selectedEmployeeId()) {
             <div class="master-data-page__grid">
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">Record Assessment</h2>
+                <h2 class="master-data-page__card-title">{{ 'competencies.assessments.recordTitle' | translate }}</h2>
 
                 <form [formGroup]="assessmentForm" (ngSubmit)="recordAssessment()" class="master-data-page__form">
                   <label class="master-data-page__field" for="assessment-competency">
-                    Competency <span aria-hidden="true">*</span>
+                    {{ 'competencies.fields.competency' | translate }} <span aria-hidden="true">*</span>
                     <p-select
                       inputId="assessment-competency"
                       formControlName="competencyId"
                       [options]="activeCatalog()"
                       optionLabel="name"
                       optionValue="id"
-                      placeholder="Select competency..."
+                      [placeholder]="'competencies.fields.selectCompetencyPlaceholder' | translate"
                       [filter]="true"
                       fluid
                     />
                   </label>
                   <label class="master-data-page__field" for="assessment-assessor">
-                    Assessor <span aria-hidden="true">*</span>
+                    {{ 'competencies.assessments.assessorLabel' | translate }} <span aria-hidden="true">*</span>
                     <p-select
                       inputId="assessment-assessor"
                       formControlName="assessorId"
                       [options]="employees()"
                       optionLabel="fullName"
                       optionValue="id"
-                      placeholder="Select assessor..."
+                      [placeholder]="'competencies.assessments.selectAssessorPlaceholder' | translate"
                       [filter]="true"
                       fluid
                     />
                   </label>
-                  <gl-input label="Assessment Date" type="date" placeholder="YYYY-MM-DD" formControlName="assessmentDate" [required]="true" />
-                  <gl-input label="Assessment Method" formControlName="assessmentMethod" />
-                  <gl-input label="Score (0-100)" type="number" formControlName="score" />
+                  <gl-input
+                    [label]="'competencies.assessments.assessmentDate' | translate"
+                    type="date"
+                    placeholder="YYYY-MM-DD"
+                    formControlName="assessmentDate"
+                    [required]="true"
+                  />
+                  <gl-input [label]="'competencies.assessments.assessmentMethod' | translate" formControlName="assessmentMethod" />
+                  <gl-input [label]="'competencies.assessments.score' | translate" type="number" formControlName="score" />
                   <label class="master-data-page__field" for="assessment-result">
-                    Result <span aria-hidden="true">*</span>
+                    {{ 'competencies.assessments.resultLabel' | translate }} <span aria-hidden="true">*</span>
                     <p-select
                       inputId="assessment-result"
                       formControlName="result"
-                      [options]="results"
+                      [options]="results()"
                       optionLabel="label"
                       optionValue="value"
                       fluid
                     />
                   </label>
-                  <gl-input label="Evidence" formControlName="evidence" />
-                  <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
-                  <gl-input label="Reassessment Date" type="date" placeholder="YYYY-MM-DD" formControlName="reassessmentDate" />
+                  <gl-input [label]="'competencies.assessments.evidence' | translate" formControlName="evidence" />
+                  <gl-input
+                    [label]="'competencies.assessments.expiryDate' | translate"
+                    type="date"
+                    placeholder="YYYY-MM-DD"
+                    formControlName="expiryDate"
+                  />
+                  <gl-input
+                    [label]="'competencies.assessments.reassessmentDate' | translate"
+                    type="date"
+                    placeholder="YYYY-MM-DD"
+                    formControlName="reassessmentDate"
+                  />
                   <div class="master-data-page__form-actions">
                     <gl-button [loading]="recordingAssessment()" [disabled]="assessmentForm.invalid" (pressed)="recordAssessment()">
-                      Record Assessment
+                      {{ 'competencies.assessments.recordButton' | translate }}
                     </gl-button>
                   </div>
                 </form>
               </section>
 
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">Current Competencies</h2>
+                <h2 class="master-data-page__card-title">{{ 'competencies.assessments.currentTitle' | translate }}</h2>
 
                 <p-table [value]="employeeCompetencies()" [rowHover]="true">
                   <ng-template #header>
                     <tr>
-                      <th>Competency</th>
-                      <th>Status</th>
-                      <th>Last Assessed</th>
-                      <th>Expiry</th>
+                      <th>{{ 'competencies.fields.competency' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th>{{ 'competencies.assessments.lastAssessed' | translate }}</th>
+                      <th>{{ 'competencies.assessments.expiry' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-ec>
                     <tr>
                       <td>{{ ec.competencyName }}</td>
-                      <td>{{ ec.status }}</td>
+                      <td>{{ competencyStatusLabel(ec.status) }}</td>
                       <td>{{ ec.lastAssessedAt ? ec.lastAssessedAt.substring(0, 10) : '—' }}</td>
                       <td>{{ ec.expiryDate ?? '—' }}</td>
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
-                    <tr><td colspan="4" class="master-data-page__empty">No competencies assessed yet.</td></tr>
+                    <tr><td colspan="4" class="master-data-page__empty">{{ 'competencies.assessments.empty' | translate }}</td></tr>
                   </ng-template>
                 </p-table>
               </section>
@@ -321,9 +349,19 @@ export class CompetenciesPage {
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly types = [...COMPETENCY_TYPES];
-  protected readonly results = [...COMPETENCY_ASSESSMENT_RESULTS];
+  protected readonly types = computed(() => {
+    this.translate.currentLang();
+    return COMPETENCY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`competencies.types.${t.translationKey}`) }));
+  });
+  protected readonly results = computed(() => {
+    this.translate.currentLang();
+    return COMPETENCY_ASSESSMENT_RESULTS.map((r) => ({
+      value: r.value,
+      label: this.translate.instant(`careerDevelopment.competencyStatuses.${r.translationKey}`),
+    }));
+  });
   protected readonly activeTab = signal<CompetenciesTab>('catalog');
   protected readonly catalog = signal<Competency[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((c) => c.isActive));
@@ -373,6 +411,16 @@ export class CompetenciesPage {
     this.loadCatalog();
   }
 
+  protected competencyTypeLabel(typeName: string): string {
+    const type = COMPETENCY_TYPES.find((t) => t.name === typeName);
+    return type ? this.translate.instant(`competencies.types.${type.translationKey}`) : typeName;
+  }
+
+  protected competencyStatusLabel(statusName: string): string {
+    const status = COMPETENCY_ASSESSMENT_RESULTS.find((r) => r.name === statusName);
+    return status ? this.translate.instant(`careerDevelopment.competencyStatuses.${status.translationKey}`) : statusName;
+  }
+
   protected toggleShowInactiveCatalog(): void {
     this.showInactiveCatalog.update((value) => !value);
     this.loadCatalog();
@@ -388,13 +436,13 @@ export class CompetenciesPage {
 
     this.competencyService.createCatalogEntry(value.code, value.name, value.description, value.type, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Competency added.');
+        this.toastService.success(this.translate.instant('competencies.toast.added'));
         this.creatingCatalogEntry.set(false);
         this.catalogForm.reset({ type: 1 });
         this.loadCatalog();
       },
       error: () => {
-        this.toastService.error('Failed to add competency.');
+        this.toastService.error(this.translate.instant('competencies.toast.addFailed'));
         this.creatingCatalogEntry.set(false);
       },
     });
@@ -405,10 +453,10 @@ export class CompetenciesPage {
 
     this.competencyService.setCatalogEntryActive(competency.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Competency activated.' : 'Competency deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'competencies.toast.activated' : 'competencies.toast.deactivated'));
         this.loadCatalog();
       },
-      error: () => this.toastService.error('Failed to update competency status.'),
+      error: () => this.toastService.error(this.translate.instant('competencies.toast.updateStatusFailed')),
     });
   }
 
@@ -433,21 +481,21 @@ export class CompetenciesPage {
 
     this.competencyService.linkToPosition(positionId, this.linkCompetencyIdInput, this.linkIsMandatoryInput, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Competency linked.');
+        this.toastService.success(this.translate.instant('competencies.toast.linked'));
         this.linkCompetencyIdInput = null;
         this.loadPositionCompetencies(positionId);
       },
-      error: () => this.toastService.error('Failed to link competency.'),
+      error: () => this.toastService.error(this.translate.instant('competencies.toast.linkFailed')),
     });
   }
 
   protected unlink(link: PositionCompetency): void {
     this.competencyService.unlinkFromPosition(link.id).subscribe({
       next: () => {
-        this.toastService.success('Competency unlinked.');
+        this.toastService.success(this.translate.instant('competencies.toast.unlinked'));
         this.loadPositionCompetencies(link.positionId);
       },
-      error: () => this.toastService.error('Failed to unlink competency.'),
+      error: () => this.toastService.error(this.translate.instant('competencies.toast.unlinkFailed')),
     });
   }
 
@@ -494,13 +542,13 @@ export class CompetenciesPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Assessment recorded.');
+          this.toastService.success(this.translate.instant('competencies.toast.assessmentRecorded'));
           this.recordingAssessment.set(false);
           this.assessmentForm.reset({ result: 3 });
           this.loadEmployeeCompetencies(employeeId);
         },
         error: () => {
-          this.toastService.error('Failed to record assessment.');
+          this.toastService.error(this.translate.instant('competencies.toast.recordFailed'));
           this.recordingAssessment.set(false);
         },
       });

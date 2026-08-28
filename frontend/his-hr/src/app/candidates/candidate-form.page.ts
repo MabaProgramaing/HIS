@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -30,6 +31,7 @@ import { CandidateService } from './candidate.service';
     CheckboxModule,
     SelectModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,90 +40,109 @@ import { CandidateService } from './candidate.service';
       </div>
 
       <div class="contract-form">
-        <h1>{{ isEditMode() ? candidateName() : 'New Candidate' }}</h1>
+        <h1>{{ isEditMode() ? candidateName() : ('candidates.form.newTitle' | translate) }}</h1>
 
         @if (isEditMode()) {
           <div class="contract-form__status-bar">
-            <span>{{ candidateNumber() }} &middot; Status: <strong>{{ isBlacklisted() ? 'Blacklisted' : 'Active' }}</strong></span>
+            <span>
+              {{ candidateNumber() }} &middot; {{ 'common.status' | translate }}:
+              <strong>{{ (isBlacklisted() ? 'candidates.status.blacklisted' : 'common.active') | translate }}</strong>
+            </span>
             <div class="contract-form__status-actions">
               @if (isBlacklisted()) {
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="unblacklist()">Remove Blacklist</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="unblacklist()">
+                  {{ 'candidates.form.removeBlacklist' | translate }}
+                </gl-button>
               } @else {
-                <gl-input label="Blacklist reason" [(ngModel)]="blacklistReasonInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="blacklist()">Blacklist</gl-button>
+                <gl-input
+                  [label]="'candidates.form.blacklistReason' | translate"
+                  [(ngModel)]="blacklistReasonInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="blacklist()">{{ 'candidates.form.blacklist' | translate }}</gl-button>
               }
             </div>
           </div>
         }
 
         <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
-          <div class="contract-form__section-title">Personal Information</div>
+          <div class="contract-form__section-title">{{ 'candidates.form.sectionPersonalInfo' | translate }}</div>
 
           <div class="contract-form__row">
-            <gl-input label="First Name" formControlName="firstName" [required]="true" />
-            <gl-input label="Last Name" formControlName="lastName" [required]="true" />
+            <gl-input [label]="'candidates.form.firstName' | translate" formControlName="firstName" [required]="true" />
+            <gl-input [label]="'candidates.form.lastName' | translate" formControlName="lastName" [required]="true" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="Middle Name" formControlName="middleName" />
+            <gl-input [label]="'candidates.form.middleName' | translate" formControlName="middleName" />
             <label class="contract-form__field" for="candidate-gender">
-              Gender
+              {{ 'candidates.form.gender' | translate }}
               <p-select
                 inputId="candidate-gender"
                 formControlName="gender"
-                [options]="genders"
+                [options]="genders()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="— (unspecified)"
+                [placeholder]="'candidates.form.genderUnspecified' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
           </div>
           <div class="contract-form__row">
-            <gl-input label="Email" type="text" formControlName="email" [required]="true" />
-            <gl-input label="Phone" formControlName="phone" />
+            <gl-input [label]="'candidates.form.email' | translate" type="text" formControlName="email" [required]="true" />
+            <gl-input [label]="'candidates.form.phone' | translate" formControlName="phone" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="Date of Birth" type="date" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
-            <gl-input label="Nationality" formControlName="nationality" />
+            <gl-input
+              [label]="'candidates.form.dateOfBirth' | translate"
+              type="date"
+              [placeholder]="'candidates.form.datePlaceholder' | translate"
+              formControlName="dateOfBirth"
+            />
+            <gl-input [label]="'candidates.form.nationality' | translate" formControlName="nationality" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="National ID" formControlName="nationalId" />
-            <gl-input label="Passport Number" formControlName="passportNumber" />
+            <gl-input [label]="'candidates.form.nationalId' | translate" formControlName="nationalId" />
+            <gl-input [label]="'candidates.form.passportNumber' | translate" formControlName="passportNumber" />
           </div>
 
-          <div class="contract-form__section-title">Current Situation</div>
+          <div class="contract-form__section-title">{{ 'candidates.form.sectionCurrentSituation' | translate }}</div>
 
           <div class="contract-form__row">
-            <gl-input label="Current Employer" formControlName="currentEmployer" />
-            <gl-input label="Current Job Title" formControlName="currentJobTitle" />
+            <gl-input [label]="'candidates.form.currentEmployer' | translate" formControlName="currentEmployer" />
+            <gl-input [label]="'candidates.form.currentJobTitle' | translate" formControlName="currentJobTitle" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="Current Salary" type="number" formControlName="currentSalary" />
-            <gl-input label="Expected Salary" type="number" formControlName="expectedSalary" />
+            <gl-input [label]="'candidates.form.currentSalary' | translate" type="number" formControlName="currentSalary" />
+            <gl-input [label]="'candidates.form.expectedSalary' | translate" type="number" formControlName="expectedSalary" />
           </div>
           <div class="contract-form__row">
-            <gl-input label="Notice Period (days)" type="number" formControlName="noticePeriodDays" />
-            <gl-input label="Availability Date" type="date" placeholder="YYYY-MM-DD" formControlName="availabilityDate" />
+            <gl-input [label]="'candidates.form.noticePeriodDays' | translate" type="number" formControlName="noticePeriodDays" />
+            <gl-input
+              [label]="'candidates.form.availabilityDate' | translate"
+              type="date"
+              [placeholder]="'candidates.form.datePlaceholder' | translate"
+              formControlName="availabilityDate"
+            />
           </div>
 
-          <div class="contract-form__section-title">Profile</div>
+          <div class="contract-form__section-title">{{ 'candidates.form.sectionProfile' | translate }}</div>
 
-          <gl-input label="Specialty" formControlName="specialty" />
-          <gl-input label="Skills Summary" formControlName="skillsSummary" />
-          <gl-input label="Licenses Summary" formControlName="licensesSummary" />
-          <gl-input label="Certifications Summary" formControlName="certificationsSummary" />
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'candidates.form.specialty' | translate" formControlName="specialty" />
+          <gl-input [label]="'candidates.form.skillsSummary' | translate" formControlName="skillsSummary" />
+          <gl-input [label]="'candidates.form.licensesSummary' | translate" formControlName="licensesSummary" />
+          <gl-input [label]="'candidates.form.certificationsSummary' | translate" formControlName="certificationsSummary" />
+          <gl-input [label]="'candidates.form.notes' | translate" formControlName="notes" />
 
           @if (!isEditMode()) {
-            <div class="contract-form__section-title">Source</div>
+            <div class="contract-form__section-title">{{ 'candidates.form.sectionSource' | translate }}</div>
             <div class="contract-form__row">
               <label class="contract-form__field" for="candidate-source">
-                Recruitment Source <span class="contract-form__required" aria-hidden="true">*</span>
+                {{ 'candidates.form.recruitmentSource' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="candidate-source"
                   formControlName="recruitmentSource"
-                  [options]="sources"
+                  [options]="sources()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -129,14 +150,14 @@ import { CandidateService } from './candidate.service';
               </label>
               @if (form.controls.recruitmentSource.value === 2) {
                 <label class="contract-form__field" for="candidate-referred-by">
-                  Referred By <span class="contract-form__required" aria-hidden="true">*</span>
+                  {{ 'candidates.form.referredBy' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                   <p-select
                     inputId="candidate-referred-by"
                     formControlName="referredByEmployeeId"
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="Select employee..."
+                    [placeholder]="'candidates.form.selectEmployeePlaceholder' | translate"
                     [filter]="true"
                     fluid
                   />
@@ -146,17 +167,17 @@ import { CandidateService } from './candidate.service';
           }
 
           <div class="contract-form__actions">
-            <gl-button variant="secondary" type="button" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button variant="secondary" type="button" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
 
         @if (isEditMode()) {
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Education</div>
+            <div class="contract-form__section-title">{{ 'candidates.form.education.sectionTitle' | translate }}</div>
 
             @if (education().length === 0) {
-              <p class="candidate-form__empty">No education records yet.</p>
+              <p class="candidate-form__empty">{{ 'candidates.form.education.empty' | translate }}</p>
             } @else {
               <div class="candidate-form__list">
                 @for (edu of education(); track edu.id) {
@@ -170,34 +191,34 @@ import { CandidateService } from './candidate.service';
 
             <form [formGroup]="educationForm" (ngSubmit)="addEducation()" class="candidate-form__inline-form">
               <div class="contract-form__row">
-                <gl-input label="Institution" formControlName="institution" [required]="true" />
-                <gl-input label="Degree" formControlName="degree" [required]="true" />
+                <gl-input [label]="'candidates.form.education.institution' | translate" formControlName="institution" [required]="true" />
+                <gl-input [label]="'candidates.form.education.degree' | translate" formControlName="degree" [required]="true" />
               </div>
               <div class="contract-form__row">
-                <gl-input label="Field of Study" formControlName="fieldOfStudy" />
-                <gl-input label="Grade / GPA" formControlName="gradeOrGpa" />
+                <gl-input [label]="'candidates.form.education.fieldOfStudy' | translate" formControlName="fieldOfStudy" />
+                <gl-input [label]="'candidates.form.education.gradeOrGpa' | translate" formControlName="gradeOrGpa" />
               </div>
               <div class="contract-form__row">
-                <gl-input label="Start Year" type="number" formControlName="startYear" />
-                <gl-input label="End Year" type="number" formControlName="endYear" />
+                <gl-input [label]="'candidates.form.education.startYear' | translate" type="number" formControlName="startYear" />
+                <gl-input [label]="'candidates.form.education.endYear' | translate" type="number" formControlName="endYear" />
               </div>
               <gl-button type="button" variant="secondary" [loading]="addingEducation()" [disabled]="educationForm.invalid" (pressed)="addEducation()">
-                + Add Education
+                {{ 'candidates.form.education.addButton' | translate }}
               </gl-button>
             </form>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Employment History</div>
+            <div class="contract-form__section-title">{{ 'candidates.form.history.sectionTitle' | translate }}</div>
 
             @if (employmentHistory().length === 0) {
-              <p class="candidate-form__empty">No employment history yet.</p>
+              <p class="candidate-form__empty">{{ 'candidates.form.history.empty' | translate }}</p>
             } @else {
               <div class="candidate-form__list">
                 @for (h of employmentHistory(); track h.id) {
                   <div class="candidate-form__list-item">
                     <span>{{ h.jobTitle }} — {{ h.employerName }}</span>
-                    <span>{{ h.startDate }} – {{ h.isCurrent ? 'present' : (h.endDate ?? '?') }}</span>
+                    <span>{{ h.startDate }} – {{ h.isCurrent ? ('candidates.form.history.present' | translate) : (h.endDate ?? '?') }}</span>
                   </div>
                 }
               </div>
@@ -205,65 +226,76 @@ import { CandidateService } from './candidate.service';
 
             <form [formGroup]="historyForm" (ngSubmit)="addHistory()" class="candidate-form__inline-form">
               <div class="contract-form__row">
-                <gl-input label="Employer" formControlName="employerName" [required]="true" />
-                <gl-input label="Job Title" formControlName="jobTitle" [required]="true" />
+                <gl-input [label]="'candidates.form.history.employer' | translate" formControlName="employerName" [required]="true" />
+                <gl-input [label]="'candidates.form.history.jobTitle' | translate" formControlName="jobTitle" [required]="true" />
               </div>
               <div class="contract-form__row">
-                <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-                <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD (blank if current)" formControlName="endDate" />
+                <gl-input
+                  [label]="'candidates.form.history.startDate' | translate"
+                  type="date"
+                  [placeholder]="'candidates.form.datePlaceholder' | translate"
+                  formControlName="startDate"
+                  [required]="true"
+                />
+                <gl-input
+                  [label]="'candidates.form.history.endDate' | translate"
+                  type="date"
+                  [placeholder]="'candidates.form.history.endDatePlaceholder' | translate"
+                  formControlName="endDate"
+                />
               </div>
               <label class="contract-form__field" for="candidate-history-current">
                 <p-checkbox inputId="candidate-history-current" [binary]="true" formControlName="isCurrent" />
-                Current role
+                {{ 'candidates.form.history.currentRole' | translate }}
               </label>
-              <gl-input label="Responsibilities" formControlName="responsibilities" />
+              <gl-input [label]="'candidates.form.history.responsibilities' | translate" formControlName="responsibilities" />
               <gl-button type="button" variant="secondary" [loading]="addingHistory()" [disabled]="historyForm.invalid" (pressed)="addHistory()">
-                + Add Employment History
+                {{ 'candidates.form.history.addButton' | translate }}
               </gl-button>
             </form>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Documents</div>
+            <div class="contract-form__section-title">{{ 'candidates.form.documents.sectionTitle' | translate }}</div>
 
             @if (documents().length === 0) {
-              <p class="candidate-form__empty">No documents uploaded yet.</p>
+              <p class="candidate-form__empty">{{ 'candidates.form.documents.empty' | translate }}</p>
             } @else {
               <div class="candidate-form__list">
                 @for (doc of documents(); track doc.id) {
                   <div class="candidate-form__list-item">
-                    <span>{{ doc.documentType }} — {{ doc.fileName }}</span>
-                    <gl-button type="button" variant="ghost" (pressed)="download(doc)">Download</gl-button>
+                    <span>{{ documentTypeKey(doc.documentType) | translate }} — {{ doc.fileName }}</span>
+                    <gl-button type="button" variant="ghost" (pressed)="download(doc)">{{ 'candidates.form.documents.download' | translate }}</gl-button>
                   </div>
                 }
               </div>
 
               <div class="contract-form__actions">
                 <gl-button type="button" variant="secondary" [loading]="extractingCv()" (pressed)="extractFromCv()">
-                  Extract Skills from CV with AI
+                  {{ 'candidates.form.documents.extractWithAi' | translate }}
                 </gl-button>
               </div>
             }
 
             <div class="candidate-form__inline-form">
               <label class="contract-form__field" for="candidate-document-type">
-                Document Type
+                {{ 'candidates.form.documents.documentType' | translate }}
                 <p-select
                   inputId="candidate-document-type"
                   [(ngModel)]="uploadDocumentType"
                   [ngModelOptions]="{ standalone: true }"
-                  [options]="documentTypes"
+                  [options]="documentTypes()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
               <label class="contract-form__field">
-                File
+                {{ 'candidates.form.documents.file' | translate }}
                 <input type="file" class="candidate-form__file-input" (change)="onFileSelected($event)" />
               </label>
               <gl-button type="button" variant="secondary" [loading]="uploading()" [disabled]="!selectedFile()" (pressed)="uploadDocument()">
-                Upload
+                {{ 'candidates.form.documents.upload' | translate }}
               </gl-button>
             </div>
           </section>
@@ -280,10 +312,20 @@ export class CandidateFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly genders = [...GENDERS];
-  protected readonly sources = [...RECRUITMENT_SOURCES];
-  protected readonly documentTypes = [...CANDIDATE_DOCUMENT_TYPES];
+  protected readonly genders = computed(() => {
+    this.translate.currentLang();
+    return GENDERS.map((g) => ({ value: g.value, label: this.translate.instant(`candidates.genders.${g.name.toLowerCase()}`) }));
+  });
+  protected readonly sources = computed(() => {
+    this.translate.currentLang();
+    return RECRUITMENT_SOURCES.map((s) => ({ value: s.value, label: this.translate.instant(`candidates.sources.${s.translationKey}`) }));
+  });
+  protected readonly documentTypes = computed(() => {
+    this.translate.currentLang();
+    return CANDIDATE_DOCUMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`candidates.documentTypes.${t.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly education = signal<CandidateEducation[]>([]);
   protected readonly employmentHistory = signal<CandidateEmploymentHistory[]>([]);
@@ -382,7 +424,7 @@ export class CandidateFormPage {
       firstName: c.firstName,
       lastName: c.lastName,
       middleName: c.middleName,
-      gender: this.genders.find((g) => g.name === c.gender)?.value ?? null,
+      gender: GENDERS.find((g) => g.name === c.gender)?.value ?? null,
       email: c.email,
       phone: c.phone,
       dateOfBirth: c.dateOfBirth,
@@ -401,6 +443,11 @@ export class CandidateFormPage {
       certificationsSummary: c.certificationsSummary,
       notes: c.notes,
     });
+  }
+
+  protected documentTypeKey(name: string): string {
+    const match = CANDIDATE_DOCUMENT_TYPES.find((t) => t.name === name);
+    return match ? `candidates.documentTypes.${match.translationKey}` : name;
   }
 
   protected cancel(): void {
@@ -443,12 +490,12 @@ export class CandidateFormPage {
         })
         .subscribe({
           next: () => {
-            this.toastService.success('Candidate updated.');
+            this.toastService.success(this.translate.instant('candidates.toast.updated'));
             this.load();
             this.saving.set(false);
           },
           error: () => {
-            this.toastService.error('Failed to save candidate.');
+            this.toastService.error(this.translate.instant('candidates.toast.saveFailed'));
             this.saving.set(false);
           },
         });
@@ -486,11 +533,11 @@ export class CandidateFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Candidate created.');
+          this.toastService.success(this.translate.instant('candidates.toast.created'));
           this.router.navigate(['/candidates', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to save candidate.');
+          this.toastService.error(this.translate.instant('candidates.toast.saveFailed'));
           this.saving.set(false);
         },
       });
@@ -505,12 +552,12 @@ export class CandidateFormPage {
 
     this.candidateService.setBlacklisted(this.candidateId, true, this.blacklistReasonInput || null).subscribe({
       next: () => {
-        this.toastService.success('Candidate blacklisted.');
+        this.toastService.success(this.translate.instant('candidates.toast.blacklisted'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to update blacklist status.');
+        this.toastService.error(this.translate.instant('candidates.toast.blacklistStatusFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -525,12 +572,12 @@ export class CandidateFormPage {
 
     this.candidateService.setBlacklisted(this.candidateId, false, null).subscribe({
       next: () => {
-        this.toastService.success('Blacklist removed.');
+        this.toastService.success(this.translate.instant('candidates.toast.blacklistRemoved'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to update blacklist status.');
+        this.toastService.error(this.translate.instant('candidates.toast.blacklistStatusFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -546,13 +593,13 @@ export class CandidateFormPage {
 
     this.candidateService.addEducation(this.candidateId, value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Education added.');
+        this.toastService.success(this.translate.instant('candidates.toast.educationAdded'));
         this.addingEducation.set(false);
         this.educationForm.reset();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add education.');
+        this.toastService.error(this.translate.instant('candidates.toast.addEducationFailed'));
         this.addingEducation.set(false);
       },
     });
@@ -568,13 +615,13 @@ export class CandidateFormPage {
 
     this.candidateService.addEmploymentHistory(this.candidateId, value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Employment history added.');
+        this.toastService.success(this.translate.instant('candidates.toast.historyAdded'));
         this.addingHistory.set(false);
         this.historyForm.reset({ isCurrent: false });
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add employment history.');
+        this.toastService.error(this.translate.instant('candidates.toast.addHistoryFailed'));
         this.addingHistory.set(false);
       },
     });
@@ -596,13 +643,13 @@ export class CandidateFormPage {
 
     this.candidateService.uploadDocument(this.candidateId, this.uploadDocumentType, file).subscribe({
       next: () => {
-        this.toastService.success('Document uploaded.');
+        this.toastService.success(this.translate.instant('candidates.toast.documentUploaded'));
         this.uploading.set(false);
         this.selectedFile.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to upload document.');
+        this.toastService.error(this.translate.instant('candidates.toast.uploadFailed'));
         this.uploading.set(false);
       },
     });
@@ -623,10 +670,10 @@ export class CandidateFormPage {
       next: (extraction) => {
         this.form.patchValue(extraction);
         this.extractingCv.set(false);
-        this.toastService.success('AI extraction complete -- review and edit before saving.');
+        this.toastService.success(this.translate.instant('candidates.toast.aiExtractionComplete'));
       },
       error: () => {
-        this.toastService.error('Failed to extract skills from CV (make sure a CV document is uploaded).');
+        this.toastService.error(this.translate.instant('candidates.toast.aiExtractionFailed'));
         this.extractingCv.set(false);
       },
     });

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -13,7 +14,18 @@ import { EmployeeDependentService } from './employee-dependents.service';
 @Component({
   selector: 'his-hr-employee-dependents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TagModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,12 +33,12 @@ import { EmployeeDependentService } from './employee-dependents.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Employee Dependents</h1>
+        <h1>{{ 'employeeDependents.list.title' | translate }}</h1>
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">Employee</h2>
+          <h2 class="master-data-page__card-title">{{ 'employeeDependents.list.employee' | translate }}</h2>
           <label class="master-data-page__field" for="dependent-employee">
-            Employee
+            {{ 'employeeDependents.list.employee' | translate }}
             <p-select
               inputId="dependent-employee"
               [(ngModel)]="selectedEmployeeIdInput"
@@ -35,7 +47,7 @@ import { EmployeeDependentService } from './employee-dependents.service';
               [options]="employeeOptions()"
               optionLabel="label"
               optionValue="value"
-              placeholder="Select employee..."
+              [placeholder]="'employeeDependents.list.selectEmployeePlaceholder' | translate"
               [showClear]="true"
               [filter]="true"
               fluid
@@ -46,56 +58,71 @@ import { EmployeeDependentService } from './employee-dependents.service';
         @if (selectedEmployeeIdInput) {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Dependent</h2>
+              <h2 class="master-data-page__card-title">{{ 'employeeDependents.list.newDependentTitle' | translate }}</h2>
 
               <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-                <gl-input label="Full Name" formControlName="fullName" [required]="true" />
+                <gl-input [label]="'employeeDependents.list.fullName' | translate" formControlName="fullName" [required]="true" />
                 <label class="master-data-page__field" for="dependent-relationship">
-                  Relationship
+                  {{ 'employeeDependents.list.relationship' | translate }}
                   <p-select
                     inputId="dependent-relationship"
                     formControlName="relationship"
-                    [options]="relationships"
+                    [options]="relationshipOptions()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
-                <gl-input label="Date of Birth" type="date" placeholder="YYYY-MM-DD" formControlName="dateOfBirth" />
-                <gl-input label="National ID" formControlName="nationalId" placeholder="optional" />
+                <gl-input
+                  [label]="'employeeDependents.list.dateOfBirth' | translate"
+                  type="date"
+                  placeholder="YYYY-MM-DD"
+                  formControlName="dateOfBirth"
+                />
+                <gl-input
+                  [label]="'employeeDependents.list.nationalId' | translate"
+                  formControlName="nationalId"
+                  [placeholder]="'employeeDependents.list.optionalPlaceholder' | translate"
+                />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Dependent</gl-button>
+                  <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                    {{ 'employeeDependents.list.addDependent' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Dependents</h2>
+              <h2 class="master-data-page__card-title">{{ 'employeeDependents.list.dependentsTitle' | translate }}</h2>
               <p-table [value]="dependents()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Name</th>
-                    <th>Relationship</th>
-                    <th>Date of Birth</th>
-                    <th>National ID</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'employeeDependents.list.relationship' | translate }}</th>
+                    <th>{{ 'employeeDependents.list.dateOfBirth' | translate }}</th>
+                    <th>{{ 'employeeDependents.list.nationalId' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-d>
                   <tr>
                     <td>{{ d.fullName }}</td>
-                    <td>{{ d.relationship }}</td>
+                    <td>{{ relationshipLabel(d.relationship) }}</td>
                     <td>{{ d.dateOfBirth ?? '—' }}</td>
                     <td>{{ d.nationalId ?? '—' }}</td>
-                    <td><p-tag [severity]="d.isActive ? 'success' : 'secondary'" [value]="d.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>
+                      <p-tag [severity]="d.isActive ? 'success' : 'secondary'" [value]="(d.isActive ? 'common.active' : 'common.inactive') | translate" />
+                    </td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleActive(d)">{{ d.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="toggleActive(d)">
+                        {{ (d.isActive ? 'common.deactivate' : 'common.activate') | translate }}
+                      </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">No dependents for this employee yet.</td></tr>
+                  <tr><td colspan="6" class="master-data-page__empty">{{ 'employeeDependents.list.noResults' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -111,8 +138,12 @@ export class EmployeeDependentsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly relationships = [...DEPENDENT_RELATIONSHIPS];
+  protected readonly relationshipOptions = computed(() => {
+    this.translate.currentLang();
+    return DEPENDENT_RELATIONSHIPS.map((r) => ({ value: r.value, label: this.translate.instant(`employeeDependents.relationshipTypes.${r.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly dependents = signal<EmployeeDependent[]>([]);
@@ -163,16 +194,21 @@ export class EmployeeDependentsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Dependent added.');
+          this.toastService.success(this.translate.instant('employeeDependents.toast.added'));
           this.form.reset({ relationship: 0, dateOfBirth: '', nationalId: '' });
           this.creating.set(false);
           this.loadDependents();
         },
         error: () => {
-          this.toastService.error('Failed to add dependent.');
+          this.toastService.error(this.translate.instant('employeeDependents.toast.addFailed'));
           this.creating.set(false);
         },
       });
+  }
+
+  protected relationshipLabel(name: string): string {
+    const relationship = DEPENDENT_RELATIONSHIPS.find((r) => r.name === name);
+    return relationship ? this.translate.instant(`employeeDependents.relationshipTypes.${relationship.translationKey}`) : name;
   }
 
   protected toggleActive(dependent: EmployeeDependent): void {
@@ -180,10 +216,10 @@ export class EmployeeDependentsPage {
 
     this.dependentService.setActive(dependent.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Dependent activated.' : 'Dependent deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'employeeDependents.toast.activated' : 'employeeDependents.toast.deactivated'));
         this.loadDependents();
       },
-      error: () => this.toastService.error('Failed to update dependent status.'),
+      error: () => this.toastService.error(this.translate.instant('employeeDependents.toast.updateStatusFailed')),
     });
   }
 }

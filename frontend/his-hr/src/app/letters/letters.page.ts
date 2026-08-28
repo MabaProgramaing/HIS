@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -31,6 +32,7 @@ type LettersTab = 'templates' | 'generated';
     TagModule,
     TextareaModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -39,30 +41,37 @@ type LettersTab = 'templates' | 'generated';
       </div>
 
       <div class="master-data-page">
-        <h1>HR Letter Generation</h1>
+        <h1>{{ 'letters.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="templates">Templates</p-tab>
-            <p-tab value="generated">Generated Letters</p-tab>
+            <p-tab value="templates">{{ 'letters.tabs.templates' | translate }}</p-tab>
+            <p-tab value="generated">{{ 'letters.tabs.generated' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'templates') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ editingTemplateId() ? 'Edit Template' : 'New Template' }}</h2>
+              <h2 class="master-data-page__card-title">
+                {{ (editingTemplateId() ? 'letters.form.editTitle' : 'letters.form.newTitle') | translate }}
+              </h2>
 
               <form [formGroup]="templateForm" (ngSubmit)="saveTemplate()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. EMP-CERT" />
-                <gl-input label="Name" formControlName="name" [required]="true" />
+                <gl-input
+                  [label]="'common.code' | translate"
+                  formControlName="code"
+                  [required]="true"
+                  [placeholder]="'letters.form.codePlaceholder' | translate"
+                />
+                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
 
                 <label class="letters-page__field" for="letter-type">
-                  Letter Type <span class="letters-page__required" aria-hidden="true">*</span>
+                  {{ 'letters.form.letterType' | translate }} <span class="letters-page__required" aria-hidden="true">*</span>
                   <p-select
                     inputId="letter-type"
                     formControlName="letterType"
-                    [options]="letterTypes"
+                    [options]="letterTypes()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
@@ -70,20 +79,21 @@ type LettersTab = 'templates' | 'generated';
                 </label>
 
                 <label class="letters-page__field" for="letter-body-template">
-                  Body Template <span class="letters-page__required" aria-hidden="true">*</span>
+                  {{ 'letters.form.bodyTemplate' | translate }} <span class="letters-page__required" aria-hidden="true">*</span>
                   <textarea pTextarea id="letter-body-template" class="letters-page__textarea" formControlName="bodyTemplate" rows="8"></textarea>
                 </label>
 
                 <p class="letters-page__hint">
-                  Placeholders: @for (p of placeholders; track p) { <code>{{ '{{' + p + '}}' }}</code>{{ ' ' }} }
+                  {{ 'letters.form.placeholdersLabel' | translate }}
+                  @for (p of placeholders; track p) { <code>{{ '{{' + p + '}}' }}</code>{{ ' ' }} }
                 </p>
 
                 <div class="master-data-page__form-actions">
                   @if (editingTemplateId()) {
-                    <gl-button type="button" variant="secondary" (pressed)="cancelEditTemplate()">Cancel</gl-button>
+                    <gl-button type="button" variant="secondary" (pressed)="cancelEditTemplate()">{{ 'common.cancel' | translate }}</gl-button>
                   }
                   <gl-button [loading]="savingTemplate()" [disabled]="templateForm.invalid" (pressed)="saveTemplate()">
-                    {{ editingTemplateId() ? 'Update' : 'Create' }}
+                    {{ (editingTemplateId() ? 'common.update' : 'common.create') | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -91,7 +101,7 @@ type LettersTab = 'templates' | 'generated';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Letter Templates</h2>
+                <h2 class="master-data-page__card-title">{{ 'letters.list.cardTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="letter-templates-show-inactive">
                   <p-checkbox
                     inputId="letter-templates-show-inactive"
@@ -99,35 +109,40 @@ type LettersTab = 'templates' | 'generated';
                     [ngModel]="showInactiveTemplates()"
                     (onChange)="toggleShowInactiveTemplates()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="templates()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-template>
                   <tr (click)="editTemplate(template)" class="master-data-page__row">
                     <td class="master-data-page__code">{{ template.code }}</td>
                     <td>{{ template.name }}</td>
-                    <td>{{ template.letterType }}</td>
-                    <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>{{ letterTypeKey(template.letterType) | translate }}</td>
+                    <td>
+                      <p-tag
+                        [severity]="template.isActive ? 'success' : 'secondary'"
+                        [value]="(template.isActive ? 'common.active' : 'common.inactive') | translate"
+                      />
+                    </td>
                     <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
                       <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
-                        {{ template.isActive ? 'Deactivate' : 'Activate' }}
+                        {{ (template.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                       </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No letter templates yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'letters.list.noResults' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -137,47 +152,49 @@ type LettersTab = 'templates' | 'generated';
         @if (activeTab() === 'generated') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Generate Letter</h2>
+              <h2 class="master-data-page__card-title">{{ 'letters.generate.cardTitle' | translate }}</h2>
 
               <form [formGroup]="generateForm" (ngSubmit)="generateLetter()" class="master-data-page__form">
                 <label class="letters-page__field" for="letter-employee">
-                  Employee <span class="letters-page__required" aria-hidden="true">*</span>
+                  {{ 'letters.generate.employee' | translate }} <span class="letters-page__required" aria-hidden="true">*</span>
                   <p-select
                     inputId="letter-employee"
                     formControlName="employeeId"
                     [options]="employeeOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Select employee..."
+                    [placeholder]="'letters.generate.selectEmployee' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
 
                 <label class="letters-page__field" for="letter-template">
-                  Template <span class="letters-page__required" aria-hidden="true">*</span>
+                  {{ 'letters.generate.template' | translate }} <span class="letters-page__required" aria-hidden="true">*</span>
                   <p-select
                     inputId="letter-template"
                     formControlName="templateId"
                     [options]="activeTemplates()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select template..."
+                    [placeholder]="'letters.generate.selectTemplate' | translate"
                     fluid
                   />
                 </label>
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="generating()" [disabled]="generateForm.invalid" (pressed)="generateLetter()">Generate</gl-button>
+                  <gl-button [loading]="generating()" [disabled]="generateForm.invalid" (pressed)="generateLetter()">
+                    {{ 'letters.generate.submit' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Generated Letters</h2>
+              <h2 class="master-data-page__card-title">{{ 'letters.generated.cardTitle' | translate }}</h2>
 
               @if (generatedLetters().length === 0) {
-                <p class="master-data-page__empty">No letters generated yet.</p>
+                <p class="master-data-page__empty">{{ 'letters.generated.noResults' | translate }}</p>
               } @else {
                 <div class="letters-page__generated-list">
                   @for (letter of generatedLetters(); track letter.id) {
@@ -208,8 +225,12 @@ export class LettersPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly letterTypes = [...LETTER_TYPES];
+  protected readonly letterTypes = computed(() => {
+    this.translate.currentLang();
+    return LETTER_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`letters.types.${t.translationKey}`) }));
+  });
   protected readonly placeholders = LETTER_PLACEHOLDERS;
   protected readonly activeTab = signal<LettersTab>('templates');
   protected readonly templates = signal<LetterTemplate[]>([]);
@@ -254,12 +275,17 @@ export class LettersPage {
     this.loadTemplates();
   }
 
+  protected letterTypeKey(name: string): string {
+    const match = LETTER_TYPES.find((t) => t.name === name);
+    return match ? `letters.types.${match.translationKey}` : name;
+  }
+
   protected editTemplate(template: LetterTemplate): void {
     this.editingTemplateId.set(template.id);
     this.templateForm.patchValue({
       code: template.code,
       name: template.name,
-      letterType: this.letterTypes.find((t) => t.name === template.letterType)?.value ?? 0,
+      letterType: LETTER_TYPES.find((t) => t.name === template.letterType)?.value ?? 0,
       bodyTemplate: template.bodyTemplate,
     });
     this.templateForm.controls.code.disable();
@@ -276,10 +302,10 @@ export class LettersPage {
 
     this.letterService.setTemplateActive(template.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Template activated.' : 'Template deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'letters.toast.templateActivated' : 'letters.toast.templateDeactivated'));
         this.loadTemplates();
       },
-      error: () => this.toastService.error('Failed to update template status.'),
+      error: () => this.toastService.error(this.translate.instant('letters.toast.updateTemplateStatusFailed')),
     });
   }
 
@@ -295,13 +321,13 @@ export class LettersPage {
     if (editingId) {
       this.letterService.updateTemplate(editingId, value.name, value.letterType, value.bodyTemplate).subscribe({
         next: () => {
-          this.toastService.success('Template updated.');
+          this.toastService.success(this.translate.instant('letters.toast.templateUpdated'));
           this.savingTemplate.set(false);
           this.cancelEditTemplate();
           this.loadTemplates();
         },
         error: () => {
-          this.toastService.error('Failed to save template.');
+          this.toastService.error(this.translate.instant('letters.toast.saveTemplateFailed'));
           this.savingTemplate.set(false);
         },
       });
@@ -310,13 +336,13 @@ export class LettersPage {
 
     this.letterService.createTemplate(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Template created.');
+        this.toastService.success(this.translate.instant('letters.toast.templateCreated'));
         this.savingTemplate.set(false);
         this.cancelEditTemplate();
         this.loadTemplates();
       },
       error: () => {
-        this.toastService.error('Failed to save template.');
+        this.toastService.error(this.translate.instant('letters.toast.saveTemplateFailed'));
         this.savingTemplate.set(false);
       },
     });
@@ -341,13 +367,13 @@ export class LettersPage {
 
     this.letterService.generate(value.employeeId, value.templateId, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Letter generated.');
+        this.toastService.success(this.translate.instant('letters.toast.letterGenerated'));
         this.generating.set(false);
         this.generateForm.reset();
         this.loadGenerated();
       },
       error: () => {
-        this.toastService.error('Failed to generate letter.');
+        this.toastService.error(this.translate.instant('letters.toast.generateLetterFailed'));
         this.generating.set(false);
       },
     });

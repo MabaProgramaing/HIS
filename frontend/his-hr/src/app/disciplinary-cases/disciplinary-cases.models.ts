@@ -1,23 +1,50 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.DisciplinarySeverity enum member exactly -- the API returns Severity.ToString().
+ * `translationKey` maps to `disciplinaryCases.severities.*` in the i18n catalogs. */
 export const DISCIPLINARY_SEVERITIES = [
-  { value: 0, label: 'Minor' },
-  { value: 1, label: 'Moderate' },
-  { value: 2, label: 'Major' },
-  { value: 3, label: 'Gross' },
+  { value: 0, name: 'Minor', translationKey: 'minor' },
+  { value: 1, name: 'Moderate', translationKey: 'moderate' },
+  { value: 2, name: 'Major', translationKey: 'major' },
+  { value: 3, name: 'Gross', translationKey: 'gross' },
 ] as const;
 
+/** `name` must match the GreenLand.Domain.Entities.Hr.DisciplinaryActionType enum member exactly -- the API returns ActionType.ToString().
+ * `translationKey` maps to `disciplinaryCases.actionTypes.*` in the i18n catalogs. */
 export const DISCIPLINARY_ACTION_TYPES = [
-  { value: 0, label: 'Verbal Warning' },
-  { value: 1, label: 'Written Warning' },
-  { value: 2, label: 'Final Warning' },
-  { value: 3, label: 'Suspension' },
-  { value: 4, label: 'Other Action' },
-  { value: 5, label: 'Termination' },
+  { value: 0, name: 'VerbalWarning', translationKey: 'verbalWarning' },
+  { value: 1, name: 'WrittenWarning', translationKey: 'writtenWarning' },
+  { value: 2, name: 'FinalWarning', translationKey: 'finalWarning' },
+  { value: 3, name: 'Suspension', translationKey: 'suspension' },
+  { value: 4, name: 'OtherAction', translationKey: 'otherAction' },
+  { value: 5, name: 'Termination', translationKey: 'termination' },
 ] as const;
 
+/** `name` must match the GreenLand.Domain.Entities.Hr.DisciplinaryAppealOutcome enum member exactly -- the API returns AppealOutcome.ToString().
+ * `translationKey` maps to `disciplinaryCases.appealOutcomes.*` in the i18n catalogs. */
 export const DISCIPLINARY_APPEAL_OUTCOMES = [
-  { value: 0, label: 'Upheld' },
-  { value: 1, label: 'Overturned' },
-  { value: 2, label: 'Modified' },
+  { value: 0, name: 'Upheld', translationKey: 'upheld' },
+  { value: 1, name: 'Overturned', translationKey: 'overturned' },
+  { value: 2, name: 'Modified', translationKey: 'modified' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.DisciplinaryCaseStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `disciplinaryCases.statuses.*` in the i18n catalogs. */
+export const DISCIPLINARY_CASE_STATUSES = [
+  { name: 'Reported', translationKey: 'reported' },
+  { name: 'UnderInvestigation', translationKey: 'underInvestigation' },
+  { name: 'HearingScheduled', translationKey: 'hearingScheduled' },
+  { name: 'DecisionMade', translationKey: 'decisionMade' },
+  { name: 'Closed', translationKey: 'closed' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.DisciplinaryActionStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `disciplinaryCases.actionStatuses.*` in the i18n catalogs. */
+export const DISCIPLINARY_ACTION_STATUSES = [
+  { name: 'Proposed', translationKey: 'proposed' },
+  { name: 'HrApproved', translationKey: 'hrApproved' },
+  { name: 'Rejected', translationKey: 'rejected' },
+  { name: 'Issued', translationKey: 'issued' },
+  { name: 'Appealed', translationKey: 'appealed' },
+  { name: 'AppealResolved', translationKey: 'appealResolved' },
 ] as const;
 
 export interface DisciplinaryCase {

@@ -1,19 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
-import { PAYROLL_RUN_TYPES, PayrollRun } from './payroll-runs.models';
+import { PAYROLL_RUN_STATUSES, PAYROLL_RUN_TYPES, PayrollRun } from './payroll-runs.models';
 import { PayrollRunService } from './payroll-runs.service';
 
 @Component({
   selector: 'his-hr-payroll-runs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,35 +22,40 @@ import { PayrollRunService } from './payroll-runs.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Payroll Runs</h1>
+        <h1>{{ 'payrollRuns.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Payroll Run</h2>
+            <h2 class="master-data-page__card-title">{{ 'payrollRuns.list.newSectionTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input label="Payroll Run Number" formControlName="payrollRunNumber" [required]="true" placeholder="e.g. PR-2026-08" />
+              <gl-input
+                [label]="'payrollRuns.list.runNumber' | translate"
+                formControlName="payrollRunNumber"
+                [required]="true"
+                [placeholder]="'payrollRuns.list.runNumberPlaceholder' | translate"
+              />
 
               <label class="master-data-page__field" for="run-facility">
-                Facility (blank = all facilities)
+                {{ 'payrollRuns.list.facilityLabel' | translate }}
                 <p-select
                   inputId="run-facility"
                   formControlName="facilityId"
                   [options]="facilities()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="All facilities"
+                  [placeholder]="'payrollRuns.allFacilities' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="run-type">
-                Run Type <span aria-hidden="true">*</span>
+                {{ 'payrollRuns.list.runType' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="run-type"
                   formControlName="runType"
-                  [options]="runTypes"
+                  [options]="runTypes()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -57,54 +63,66 @@ import { PayrollRunService } from './payroll-runs.service';
               </label>
 
               <div class="eval-page__row">
-                <gl-input label="Pay Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="payPeriodStart" [required]="true" />
-                <gl-input label="Pay Period End" type="date" placeholder="YYYY-MM-DD" formControlName="payPeriodEnd" [required]="true" />
+                <gl-input
+                  [label]="'payrollRuns.list.payPeriodStart' | translate"
+                  type="date"
+                  [placeholder]="'payrollRuns.list.datePlaceholder' | translate"
+                  formControlName="payPeriodStart"
+                  [required]="true"
+                />
+                <gl-input
+                  [label]="'payrollRuns.list.payPeriodEnd' | translate"
+                  type="date"
+                  [placeholder]="'payrollRuns.list.datePlaceholder' | translate"
+                  formControlName="payPeriodEnd"
+                  [required]="true"
+                />
               </div>
 
               <label class="master-data-page__field" for="run-adjusts">
-                Adjusts Payroll Run (optional)
+                {{ 'payrollRuns.list.adjustsRun' | translate }}
                 <p-select
                   inputId="run-adjusts"
                   formControlName="adjustsPayrollRunId"
                   [options]="runs()"
                   optionLabel="payrollRunNumber"
                   optionValue="id"
-                  placeholder="None"
+                  [placeholder]="'payrollRuns.list.none' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Run</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'payrollRuns.list.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Runs</h2>
+            <h2 class="master-data-page__card-title">{{ 'payrollRuns.list.runsSectionTitle' | translate }}</h2>
 
             <p-table [value]="runs()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Run Number</th>
-                  <th>Facility</th>
-                  <th>Type</th>
-                  <th>Period</th>
-                  <th>Status</th>
+                  <th>{{ 'payrollRuns.list.columnRunNumber' | translate }}</th>
+                  <th>{{ 'common.facility' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'payrollRuns.list.columnPeriod' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-r>
                 <tr (click)="open(r)" class="master-data-page__row">
                   <td class="master-data-page__code">{{ r.payrollRunNumber }}</td>
-                  <td>{{ r.facilityName ?? 'All facilities' }}</td>
-                  <td>{{ r.runType }}</td>
+                  <td>{{ r.facilityName ?? ('payrollRuns.allFacilities' | translate) }}</td>
+                  <td>{{ runTypeLabel(r.runType) }}</td>
                   <td>{{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</td>
-                  <td>{{ r.status }}</td>
+                  <td>{{ statusLabel(r.status) }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">No payroll runs yet.</td></tr>
+                <tr><td colspan="5" class="master-data-page__empty">{{ 'payrollRuns.list.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -120,8 +138,12 @@ export class PayrollRunsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly runTypes = [...PAYROLL_RUN_TYPES];
+  protected readonly runTypes = computed(() => {
+    this.translate.currentLang();
+    return PAYROLL_RUN_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`payrollRuns.types.${t.translationKey}`) }));
+  });
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly runs = signal<PayrollRun[]>([]);
   protected readonly creating = signal(false);
@@ -140,6 +162,16 @@ export class PayrollRunsPage {
     this.loadRuns();
   }
 
+  protected runTypeLabel(name: string): string {
+    const type = PAYROLL_RUN_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`payrollRuns.types.${type.translationKey}`) : name;
+  }
+
+  protected statusLabel(status: string): string {
+    const s = PAYROLL_RUN_STATUSES.find((x) => x.name === status);
+    return s ? this.translate.instant(`payrollRuns.statuses.${s.translationKey}`) : status;
+  }
+
   protected create(): void {
     if (this.form.invalid) {
       return;
@@ -150,12 +182,12 @@ export class PayrollRunsPage {
 
     this.runService.create(value, crypto.randomUUID()).subscribe({
       next: (result) => {
-        this.toastService.success('Payroll run created.');
+        this.toastService.success(this.translate.instant('payrollRuns.toast.created'));
         this.creating.set(false);
         this.router.navigate(['/payroll-runs', result.id]);
       },
       error: () => {
-        this.toastService.error('Failed to create payroll run.');
+        this.toastService.error(this.translate.instant('payrollRuns.toast.createFailed'));
         this.creating.set(false);
       },
     });

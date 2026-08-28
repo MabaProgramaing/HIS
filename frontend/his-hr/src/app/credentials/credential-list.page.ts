@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee, EmployeeCredentialCompliance } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { CREDENTIAL_STATUSES, Credential } from './credential.models';
+import { CREDENTIAL_CATEGORIES, CREDENTIAL_STATUSES, Credential } from './credential.models';
 import { CredentialService } from './credential.service';
 
 const PAGE_SIZE = 20;
@@ -15,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-credential-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,74 +25,75 @@ const PAGE_SIZE = 20;
 
       <div class="contract-list">
         <header class="contract-list__header">
-          <h1>Credentials</h1>
-          <gl-button routerLink="/credentials/new">+ New Credential</gl-button>
+          <h1>{{ 'credentials.list.title' | translate }}</h1>
+          <gl-button routerLink="/credentials/new">{{ 'credentials.list.new' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
           <label class="contract-list__field" for="credential-status-filter">
-            Status
+            {{ 'common.status' | translate }}
             <p-select
               inputId="credential-status-filter"
-              [options]="statuses"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
               [ngModel]="status()"
               (ngModelChange)="onStatusChange($event)"
-              placeholder="All statuses"
+              [placeholder]="'credentials.list.allStatuses' | translate"
               [showClear]="true"
               fluid
             />
           </label>
 
-          <gl-button variant="secondary" (pressed)="loadExpiring()">Show expiring (90 days)</gl-button>
+          <gl-button variant="secondary" (pressed)="loadExpiring()">{{ 'credentials.list.showExpiring' | translate }}</gl-button>
           @if (showingExpiring()) {
-            <gl-button variant="secondary" (pressed)="clearExpiring()">Clear</gl-button>
+            <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'credentials.list.clear' | translate }}</gl-button>
           }
         </div>
 
         <section style="display: flex; flex-direction: column; align-items: stretch; gap: var(--gl-space-3);">
-          <h2 style="margin: 0; font-size: var(--gl-font-size-lg); font-weight: 700;">Credential Compliance Check</h2>
+          <h2 style="margin: 0; font-size: var(--gl-font-size-lg); font-weight: 700;">{{ 'credentials.list.complianceTitle' | translate }}</h2>
           <p style="margin: 0; color: var(--gl-color-text-muted); font-size: var(--gl-font-size-sm);">
-            Cross-references an employee's job requirements (Business Rule Engine, category "Credentialing.RequiredForJob")
-            against the credentials currently on file for them.
+            {{ 'credentials.list.complianceDescription' | translate }}
           </p>
 
           <div class="contract-list__filters">
             <label class="contract-list__field">
-              Employee
+              {{ 'credentials.list.employee' | translate }}
               <select class="contract-list__select" [ngModel]="complianceEmployeeId()" (ngModelChange)="complianceEmployeeId.set($event)">
-                <option [ngValue]="null">Select employee...</option>
+                <option [ngValue]="null">{{ 'credentials.list.selectEmployee' | translate }}</option>
                 @for (e of employees(); track e.id) {
                   <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
                 }
               </select>
             </label>
             <gl-button [loading]="complianceLoading()" [disabled]="!complianceEmployeeId()" (pressed)="checkCompliance()">
-              Check Compliance
+              {{ 'credentials.list.checkCompliance' | translate }}
             </gl-button>
           </div>
 
           @if (compliance(); as c) {
             @if (c.requiredCredentials.length === 0) {
               <p style="margin: 0; color: var(--gl-color-text-muted); font-size: var(--gl-font-size-sm);">
-                No credential requirements configured for {{ c.employeeName }}'s job ({{ c.jobCode }}).
+                {{ translate.instant('credentials.list.complianceEmpty', { employeeName: c.employeeName, jobCode: c.jobCode }) }}
               </p>
             } @else {
               <div class="contract-list__table-wrap">
                 <table class="contract-list__table">
                   <thead>
                     <tr>
-                      <th>Required Credential</th>
-                      <th>Compliant</th>
-                      <th>Gap Reason</th>
-                      <th>Held Expiry</th>
+                      <th>{{ 'credentials.list.colRequiredCredential' | translate }}</th>
+                      <th>{{ 'credentials.list.colCompliant' | translate }}</th>
+                      <th>{{ 'credentials.list.colGapReason' | translate }}</th>
+                      <th>{{ 'credentials.list.colHeldExpiry' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (item of c.requiredCredentials; track item.credentialCategory) {
                       <tr>
-                        <td>{{ item.credentialCategory }}</td>
-                        <td>{{ item.isCompliant ? 'Yes' : 'No' }}</td>
-                        <td>{{ item.gapReason ?? '—' }}</td>
+                        <td>{{ categoryLabel(item.credentialCategory) }}</td>
+                        <td>{{ (item.isCompliant ? 'credentials.list.yes' : 'credentials.list.no') | translate }}</td>
+                        <td>{{ gapReasonLabel(item.gapReason) || '—' }}</td>
                         <td>{{ item.heldCredentialExpiryDate ?? '—' }}</td>
                       </tr>
                     }
@@ -105,38 +107,38 @@ const PAGE_SIZE = 20;
         <p-table [value]="credentials()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Employee</th>
-              <th>Category</th>
-              <th>Number</th>
-              <th>Issuer</th>
-              <th>Expiry</th>
-              <th>Version</th>
-              <th>Status</th>
+              <th>{{ 'credentials.list.employee' | translate }}</th>
+              <th>{{ 'credentials.list.category' | translate }}</th>
+              <th>{{ 'credentials.list.number' | translate }}</th>
+              <th>{{ 'credentials.list.issuer' | translate }}</th>
+              <th>{{ 'credentials.list.expiry' | translate }}</th>
+              <th>{{ 'credentials.list.version' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-cred>
             <tr (click)="edit(cred)" class="contract-list__row">
               <td>{{ cred.employeeName }} ({{ cred.employeeNumber }})</td>
-              <td>{{ cred.category }}</td>
+              <td>{{ categoryLabel(cred.category) }}</td>
               <td class="contract-list__code">{{ cred.credentialNumber }}</td>
               <td>{{ cred.issuingAuthority }}</td>
               <td>{{ cred.expiryDate ?? '—' }}</td>
-              <td>v{{ cred.version }}</td>
+              <td>{{ translate.instant('credentials.list.versionLabel', { version: cred.version }) }}</td>
               <td>
-                <span class="contract-list__status" [attr.data-status]="cred.status">{{ cred.status }}</span>
+                <span class="contract-list__status" [attr.data-status]="cred.status">{{ statusLabel(cred.status) }}</span>
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="7" class="contract-list__loading">No credentials found.</td></tr>
+            <tr><td colspan="7" class="contract-list__loading">{{ 'credentials.list.noResults' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         @if (totalCount() > 0) {
           <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="contract-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -149,8 +151,12 @@ export class CredentialListPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly statuses = CREDENTIAL_STATUSES;
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return CREDENTIAL_STATUSES.map((s) => ({ value: s.name, label: this.translate.instant(`credentials.verificationStatuses.${s.translationKey}`) }));
+  });
   protected readonly credentials = signal<Credential[]>([]);
   protected readonly status = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -169,6 +175,32 @@ export class CredentialListPage {
     this.load();
   }
 
+  protected categoryLabel(category: string): string {
+    const match = CREDENTIAL_CATEGORIES.find((c) => c.name === category);
+    return match ? this.translate.instant(`privileges.credentialCategories.${match.translationKey}`) : category;
+  }
+
+  protected statusLabel(status: string): string {
+    const match = CREDENTIAL_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`credentials.verificationStatuses.${match.translationKey}`) : status;
+  }
+
+  protected gapReasonLabel(reason: string | null): string {
+    if (!reason) {
+      return '';
+    }
+
+    if (reason === 'Missing') {
+      return this.translate.instant('credentials.list.gapMissing');
+    }
+
+    if (reason === 'Expired') {
+      return this.translate.instant('credentials.list.gapExpired');
+    }
+
+    return reason;
+  }
+
   protected checkCompliance(): void {
     const employeeId = this.complianceEmployeeId();
 
@@ -184,7 +216,7 @@ export class CredentialListPage {
         this.complianceLoading.set(false);
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to check credential compliance.');
+        this.toastService.error(err?.title ?? this.translate.instant('credentials.toast.complianceFailed'));
         this.complianceLoading.set(false);
       },
     });
@@ -210,7 +242,7 @@ export class CredentialListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load expiring credentials.');
+        this.toastService.error(this.translate.instant('credentials.toast.loadExpiringFailed'));
         this.loading.set(false);
       },
     });
@@ -261,7 +293,7 @@ export class CredentialListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load credentials.');
+        this.toastService.error(this.translate.instant('credentials.toast.loadFailed'));
         this.loading.set(false);
       },
     });

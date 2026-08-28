@@ -1,32 +1,41 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
+import { Employee, EMPLOYMENT_STATUSES } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { EmployeeDocument, DOCUMENT_TYPES } from '../documents/document.models';
-import { Contract } from '../contracts/contract.models';
+import { EmployeeDocument, DOCUMENT_TYPES, VERIFICATION_STATUSES } from '../documents/document.models';
+import { Contract, CONTRACT_TYPES, CONTRACT_STATUSES } from '../contracts/contract.models';
 import { AttendanceRecord } from '../attendance/attendance.models';
 import { AttendanceAdjustmentRequest, ADJUSTMENT_TYPES } from '../attendance-adjustments/attendance-adjustment.models';
-import { RosterEntry, RosterPeriod } from '../rostering/roster.models';
-import { ShiftSwapRequest } from '../shift-marketplace/shift-marketplace.models';
+import { RosterEntry, RosterPeriod, ROSTER_PERIOD_STATUSES } from '../rostering/roster.models';
+import { ShiftSwapRequest, SHIFT_SWAP_TYPES, SHIFT_SWAP_STATUSES } from '../shift-marketplace/shift-marketplace.models';
 import { LeaveBalance } from '../leave-balances/leave-balances.models';
 import { LeaveRequest } from '../leave-requests/leave-requests.models';
 import { LeaveType } from '../leave-config/leave-config.models';
-import { OvertimeRequest, OVERTIME_TYPES } from '../overtime/overtime.models';
-import { Payslip } from '../payslips/payslips.models';
-import { BenefitEnrollment } from '../benefits/benefits.models';
-import { EmployeeDependent } from '../employee-dependents/employee-dependents.models';
-import { EmployeeLoan } from '../loans/loans.models';
+import { OvertimeRequest, OVERTIME_TYPES, OVERTIME_STATUSES } from '../overtime/overtime.models';
+import { Payslip, PAYSLIP_STATUSES } from '../payslips/payslips.models';
+import { BenefitEnrollment, BENEFIT_ENROLLMENT_STATUSES } from '../benefits/benefits.models';
+import { EmployeeDependent, DEPENDENT_RELATIONSHIPS } from '../employee-dependents/employee-dependents.models';
+import { EmployeeLoan, LOAN_TYPES } from '../loans/loans.models';
 import { ExpenseClaim, EXPENSE_CATEGORIES } from '../expense-claims/expense-claims.models';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { TrainingEnrollment } from '../training/training.models';
-import { Credential } from '../credentials/credential.models';
-import { PerformanceGoal } from '../goals/goals.models';
-import { PerformanceReview } from '../performance-reviews/performance-reviews.models';
-import { GeneratedLetter } from '../letters/letter.models';
-import { HrTicket, TICKET_CATEGORIES, TICKET_PRIORITIES } from '../hr-tickets/hr-tickets.models';
-import { Survey, SurveyDetail } from '../surveys/survey.models';
+import { Credential, CREDENTIAL_CATEGORIES, CREDENTIAL_STATUSES } from '../credentials/credential.models';
+import { PerformanceGoal, GOAL_STATUSES } from '../goals/goals.models';
+import { PerformanceReview, PERFORMANCE_REVIEW_TYPES, PERFORMANCE_REVIEW_STATUSES } from '../performance-reviews/performance-reviews.models';
+import { GeneratedLetter, LETTER_TYPES } from '../letters/letter.models';
+import {
+  HrTicket,
+  TICKET_CATEGORIES,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+  ticketCategoryTranslationKey,
+  ticketPriorityTranslationKey,
+  ticketStatusTranslationKey,
+} from '../hr-tickets/hr-tickets.models';
+import { Survey, SurveyDetail, SURVEY_TYPES } from '../surveys/survey.models';
 import { EssService } from './ess.service';
 
 type EssTab =
@@ -48,74 +57,68 @@ type EssTab =
   | 'surveys'
   | 'tickets';
 
-const TABS: { id: EssTab; label: string }[] = [
-  { id: 'profile', label: 'My Profile' },
-  { id: 'documents', label: 'Documents & Contracts' },
-  { id: 'attendance', label: 'Attendance' },
-  { id: 'roster', label: 'Roster & Shifts' },
-  { id: 'leave', label: 'Leave' },
-  { id: 'overtime', label: 'Overtime' },
-  { id: 'payslips', label: 'Payslips' },
-  { id: 'benefits', label: 'Benefits & Dependents' },
-  { id: 'loans', label: 'Loans' },
-  { id: 'expenses', label: 'Expense Claims' },
-  { id: 'training', label: 'Training' },
-  { id: 'credentials', label: 'Credentials' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'performance', label: 'Performance Reviews' },
-  { id: 'letters', label: 'Letters' },
-  { id: 'surveys', label: 'My Surveys' },
-  { id: 'tickets', label: 'My Tickets' },
+const TABS: { id: EssTab; translationKey: string }[] = [
+  { id: 'profile', translationKey: 'profile' },
+  { id: 'documents', translationKey: 'documents' },
+  { id: 'attendance', translationKey: 'attendance' },
+  { id: 'roster', translationKey: 'roster' },
+  { id: 'leave', translationKey: 'leave' },
+  { id: 'overtime', translationKey: 'overtime' },
+  { id: 'payslips', translationKey: 'payslips' },
+  { id: 'benefits', translationKey: 'benefits' },
+  { id: 'loans', translationKey: 'loans' },
+  { id: 'expenses', translationKey: 'expenses' },
+  { id: 'training', translationKey: 'training' },
+  { id: 'credentials', translationKey: 'credentials' },
+  { id: 'goals', translationKey: 'goals' },
+  { id: 'performance', translationKey: 'performance' },
+  { id: 'letters', translationKey: 'letters' },
+  { id: 'surveys', translationKey: 'surveys' },
+  { id: 'tickets', translationKey: 'tickets' },
 ];
 
-/** Local option lists: `value` in each matches the corresponding GreenLand.Domain.Entities.Hr enum's int exactly (verified against source). */
+/** Local option lists: `value` in each matches the corresponding GreenLand.Domain.Entities.Hr enum's int exactly
+ * (verified against source). `translationKey` reuses the same i18n namespace as the entity's own feature area
+ * (see the lookup helpers below for the exact namespace each one maps to). */
 const CORRECTION_STATUSES = [
-  { value: 1, label: 'Pending' },
-  { value: 2, label: 'Applied' },
-  { value: 3, label: 'Rejected' },
+  { value: 1, name: 'Pending', translationKey: 'pending' },
+  { value: 2, name: 'Applied', translationKey: 'applied' },
+  { value: 3, name: 'Rejected', translationKey: 'rejected' },
 ];
 const LEAVE_REQUEST_STATUSES = [
-  { value: 1, label: 'Draft' },
-  { value: 2, label: 'Pending' },
-  { value: 3, label: 'Approved' },
-  { value: 4, label: 'Rejected' },
-  { value: 5, label: 'Cancelled' },
+  { value: 1, name: 'Draft', translationKey: 'draft' },
+  { value: 2, name: 'Pending', translationKey: 'pending' },
+  { value: 3, name: 'Approved', translationKey: 'approved' },
+  { value: 4, name: 'Rejected', translationKey: 'rejected' },
+  { value: 5, name: 'Cancelled', translationKey: 'cancelled' },
 ];
 const LOAN_STATUSES = [
-  { value: 0, label: 'PendingApproval' },
-  { value: 1, label: 'Approved' },
-  { value: 2, label: 'Active' },
-  { value: 3, label: 'Completed' },
-  { value: 4, label: 'Rejected' },
-  { value: 5, label: 'Cancelled' },
+  { value: 0, name: 'PendingApproval', translationKey: 'pendingApproval' },
+  { value: 1, name: 'Approved', translationKey: 'approved' },
+  { value: 2, name: 'Active', translationKey: 'active' },
+  { value: 3, name: 'Completed', translationKey: 'completed' },
+  { value: 4, name: 'Rejected', translationKey: 'rejected' },
+  { value: 5, name: 'Cancelled', translationKey: 'cancelled' },
 ];
 const EXPENSE_CLAIM_STATUSES = [
-  { value: 0, label: 'Draft' },
-  { value: 1, label: 'Pending' },
-  { value: 2, label: 'Approved' },
-  { value: 3, label: 'Rejected' },
-  { value: 4, label: 'Cancelled' },
+  { value: 0, name: 'Draft', translationKey: 'draft' },
+  { value: 1, name: 'Pending', translationKey: 'pending' },
+  { value: 2, name: 'Approved', translationKey: 'approved' },
+  { value: 3, name: 'Rejected', translationKey: 'rejected' },
+  { value: 4, name: 'Cancelled', translationKey: 'cancelled' },
 ];
 const TRAINING_ENROLLMENT_STATUSES = [
-  { value: 0, label: 'Enrolled' },
-  { value: 1, label: 'Completed' },
-  { value: 2, label: 'Failed' },
-  { value: 3, label: 'NoShow' },
-  { value: 4, label: 'Cancelled' },
-];
-const TICKET_STATUS_OPTIONS = [
-  { value: 1, label: 'Open' },
-  { value: 2, label: 'Assigned' },
-  { value: 3, label: 'InProgress' },
-  { value: 4, label: 'Escalated' },
-  { value: 5, label: 'Resolved' },
-  { value: 6, label: 'Closed' },
+  { value: 0, name: 'Enrolled', translationKey: 'enrolled' },
+  { value: 1, name: 'Completed', translationKey: 'completed' },
+  { value: 2, name: 'Failed', translationKey: 'failed' },
+  { value: 3, name: 'NoShow', translationKey: 'noShow' },
+  { value: 4, name: 'Cancelled', translationKey: 'cancelled' },
 ];
 
 @Component({
   selector: 'his-hr-ess-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -123,12 +126,11 @@ const TICKET_STATUS_OPTIONS = [
       </div>
 
       <div class="master-data-page">
-        <h1>My Self-Service</h1>
+        <h1>{{ 'ess.title' | translate }}</h1>
 
         @if (notLinked()) {
           <p class="master-data-page__empty">
-            Your account is not yet linked to an employee record, so self-service isn't available. Contact HR to
-            get your account linked.
+            {{ 'ess.notLinked' | translate }}
           </p>
         }
 
@@ -143,7 +145,7 @@ const TICKET_STATUS_OPTIONS = [
               [attr.aria-selected]="activeTab() === tab.id"
               (click)="setTab(tab.id)"
             >
-              {{ tab.label }}
+              {{ ('ess.tabs.' + tab.translationKey) | translate }}
             </button>
           }
         </div>
@@ -152,34 +154,38 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'profile') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Identity</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.profile.identityTitle' | translate }}</h2>
               @if (profile(); as p) {
                 <p>{{ p.employeeNumber }} — {{ p.fullName }}</p>
                 <p class="master-data-page__empty">
-                  {{ p.currentPositionCode }} · {{ p.currentJobName }} · {{ p.employmentStatus }} · FTE {{ p.fte }}
+                  {{ p.currentPositionCode }} · {{ p.currentJobName }} · {{ employmentStatusLabel(p.employmentStatus) }} ·
+                  {{ 'ess.profile.fte' | translate }} {{ p.fte }}
                 </p>
-                <p class="master-data-page__empty">Manager: {{ p.currentManagerName ?? '—' }} · Hired {{ p.hireDate }}</p>
+                <p class="master-data-page__empty">
+                  {{ 'ess.profile.manager' | translate }}: {{ p.currentManagerName ?? '—' }} ·
+                  {{ 'ess.profile.hired' | translate }} {{ p.hireDate }}
+                </p>
               }
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Contact Information</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.profile.contactTitle' | translate }}</h2>
               <form (ngSubmit)="saveContact()" class="master-data-page__form">
                 <div class="employee-detail__row">
-                  <gl-input label="Phone" [(ngModel)]="contactPhone" [ngModelOptions]="{ standalone: true }" />
-                  <gl-input label="Mobile" [(ngModel)]="contactMobile" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'ess.profile.phone' | translate" [(ngModel)]="contactPhone" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'ess.profile.mobile' | translate" [(ngModel)]="contactMobile" [ngModelOptions]="{ standalone: true }" />
                 </div>
                 <div class="employee-detail__row">
-                  <gl-input label="Personal Email" type="email" [(ngModel)]="contactPersonalEmail" [ngModelOptions]="{ standalone: true }" />
-                  <gl-input label="Work Email" type="email" [(ngModel)]="contactWorkEmail" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'ess.profile.personalEmail' | translate" type="email" [(ngModel)]="contactPersonalEmail" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'ess.profile.workEmail' | translate" type="email" [(ngModel)]="contactWorkEmail" [ngModelOptions]="{ standalone: true }" />
                 </div>
                 <div class="employee-detail__row">
-                  <gl-input label="Address" [(ngModel)]="contactAddressLine" [ngModelOptions]="{ standalone: true }" />
-                  <gl-input label="City" [(ngModel)]="contactCity" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'common.address' | translate" [(ngModel)]="contactAddressLine" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'common.city' | translate" [(ngModel)]="contactCity" [ngModelOptions]="{ standalone: true }" />
                 </div>
-                <gl-input label="Country" [(ngModel)]="contactCountry" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'common.country' | translate" [(ngModel)]="contactCountry" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="savingContact()" (pressed)="saveContact()">Save Contact Info</gl-button>
+                  <gl-button [loading]="savingContact()" (pressed)="saveContact()">{{ 'ess.profile.saveContact' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -190,25 +196,25 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'documents') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">My Documents</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.documents.title' | translate }}</h2>
               <label class="master-data-page__field">
-                Type
+                {{ 'common.type' | translate }}
                 <select class="master-data-page__select" [ngModel]="docTypeFilter()" (ngModelChange)="onDocTypeFilterChange($event)">
-                  <option [ngValue]="null">All types</option>
-                  @for (t of documentTypes; track t.value) {
+                  <option [ngValue]="null">{{ 'ess.common.allTypes' | translate }}</option>
+                  @for (t of documentTypeOptions(); track t.value) {
                     <option [ngValue]="t.value">{{ t.label }}</option>
                   }
                 </select>
               </label>
               @if (documents().length === 0) {
-                <p class="master-data-page__empty">No documents on file.</p>
+                <p class="master-data-page__empty">{{ 'ess.documents.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Type</th><th>Number</th><th>Expiry</th><th>Verification</th></tr></thead>
+                    <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'ess.documents.expiry' | translate }}</th><th>{{ 'ess.documents.verification' | translate }}</th></tr></thead>
                     <tbody>
                       @for (d of documents(); track d.id) {
-                        <tr><td>{{ d.documentType }}</td><td>{{ d.documentNumber ?? '—' }}</td><td>{{ d.expiryDate ?? '—' }}</td><td>{{ d.verificationStatus }}</td></tr>
+                        <tr><td>{{ documentTypeLabel(d.documentType) }}</td><td>{{ d.documentNumber ?? '—' }}</td><td>{{ d.expiryDate ?? '—' }}</td><td>{{ verificationStatusLabel(d.verificationStatus) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -216,24 +222,24 @@ const TICKET_STATUS_OPTIONS = [
               }
               @if (docTotalCount() > 0) {
                 <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
-                  <gl-button variant="secondary" [disabled]="docPageNumber() === 1" (pressed)="pageDocs(-1)">Previous</gl-button>
-                  <span>Page {{ docPageNumber() }} of {{ docTotalPages() }}</span>
-                  <gl-button variant="secondary" [disabled]="docPageNumber() >= docTotalPages()" (pressed)="pageDocs(1)">Next</gl-button>
+                  <gl-button variant="secondary" [disabled]="docPageNumber() === 1" (pressed)="pageDocs(-1)">{{ 'common.previous' | translate }}</gl-button>
+                  <span>{{ translate.instant('common.pageOf', { page: docPageNumber(), total: docTotalPages() }) }}</span>
+                  <gl-button variant="secondary" [disabled]="docPageNumber() >= docTotalPages()" (pressed)="pageDocs(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">My Contracts</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.documents.contractsTitle' | translate }}</h2>
               @if (contracts().length === 0) {
-                <p class="master-data-page__empty">No contracts on file.</p>
+                <p class="master-data-page__empty">{{ 'ess.documents.contractsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Number</th><th>Type</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.documents.start' | translate }}</th><th>{{ 'ess.documents.end' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (c of contracts(); track c.id) {
-                        <tr><td class="master-data-page__code">{{ c.contractNumber }}</td><td>{{ c.contractType }}</td><td>{{ c.startDate }}</td><td>{{ c.endDate ?? '—' }}</td><td>{{ c.status }}</td></tr>
+                        <tr><td class="master-data-page__code">{{ c.contractNumber }}</td><td>{{ contractTypeLabel(c.contractType) }}</td><td>{{ c.startDate }}</td><td>{{ c.endDate ?? '—' }}</td><td>{{ contractStatusLabel(c.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -247,24 +253,24 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'attendance') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">My Attendance</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.attendance.title' | translate }}</h2>
               <div class="eval-page__row">
-                <gl-input type="date" label="From" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" label="To" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'ess.common.from' | translate" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'ess.common.to' | translate" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               </div>
               <label class="master-data-page__toggle">
                 <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
-                Exceptions only
+                {{ 'ess.attendance.exceptionsOnly' | translate }}
               </label>
               <div class="master-data-page__form-actions">
-                <gl-button [disabled]="!attDateFrom || !attDateTo" (pressed)="loadAttendance()">Load</gl-button>
+                <gl-button [disabled]="!attDateFrom || !attDateTo" (pressed)="loadAttendance()">{{ 'ess.attendance.load' | translate }}</gl-button>
               </div>
               @if (attendance().length === 0) {
-                <p class="master-data-page__empty">No attendance records for this range.</p>
+                <p class="master-data-page__empty">{{ 'ess.attendance.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Date</th><th>Shift</th><th>Check In</th><th>Check Out</th><th>Worked (min)</th><th>Late (min)</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'ess.attendance.shift' | translate }}</th><th>{{ 'ess.attendance.checkIn' | translate }}</th><th>{{ 'ess.attendance.checkOut' | translate }}</th><th>{{ 'ess.attendance.workedMinutes' | translate }}</th><th>{{ 'ess.attendance.lateMinutes' | translate }}</th></tr></thead>
                     <tbody>
                       @for (a of attendance(); track a.id) {
                         <tr><td>{{ a.attendanceDate }}</td><td>{{ a.shiftName ?? '—' }}</td><td>{{ a.checkInAt ?? '—' }}</td><td>{{ a.checkOutAt ?? '—' }}</td><td>{{ a.workingMinutes }}</td><td>{{ a.lateMinutes }}</td></tr>
@@ -276,42 +282,42 @@ const TICKET_STATUS_OPTIONS = [
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Submit Attendance Correction</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.attendance.correctionTitle' | translate }}</h2>
               <form (ngSubmit)="submitCorrection()" class="master-data-page__form">
-                <gl-input type="date" label="Attendance Date" [(ngModel)]="correctionDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'ess.attendance.correctionDate' | translate" [(ngModel)]="correctionDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <label class="master-data-page__field">
-                  Adjustment Type
+                  {{ 'ess.attendance.adjustmentType' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="correctionType" [ngModelOptions]="{ standalone: true }">
-                    @for (t of adjustmentTypes; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
+                    @for (t of adjustmentTypeOptions(); track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
                   </select>
                 </label>
-                <gl-input label="Requested Check-In (UTC)" [(ngModel)]="correctionCheckIn" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DDTHH:mm:ssZ (optional)" />
-                <gl-input label="Requested Check-Out (UTC)" [(ngModel)]="correctionCheckOut" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DDTHH:mm:ssZ (optional)" />
-                <gl-input label="Reason" [(ngModel)]="correctionReason" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'ess.attendance.requestedCheckIn' | translate" [(ngModel)]="correctionCheckIn" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.attendance.utcPlaceholder' | translate" />
+                <gl-input [label]="'ess.attendance.requestedCheckOut' | translate" [(ngModel)]="correctionCheckOut" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.attendance.utcPlaceholder' | translate" />
+                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="correctionReason" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingCorrection()" [disabled]="!correctionDate || !correctionReason" (pressed)="submitCorrection()">
-                    Submit Correction
+                    {{ 'ess.attendance.submitCorrection' | translate }}
                   </gl-button>
                 </div>
               </form>
 
-              <h2 class="master-data-page__card-title">My Corrections</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.attendance.correctionsTitle' | translate }}</h2>
               <label class="master-data-page__field">
-                Status
+                {{ 'common.status' | translate }}
                 <select class="master-data-page__select" [ngModel]="correctionStatusFilter()" (ngModelChange)="onCorrectionStatusChange($event)">
-                  <option [ngValue]="null">All statuses</option>
-                  @for (s of correctionStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                  <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                  @for (s of correctionStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                 </select>
               </label>
               @if (corrections().length === 0) {
-                <p class="master-data-page__empty">No correction requests.</p>
+                <p class="master-data-page__empty">{{ 'ess.attendance.correctionsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Date</th><th>Type</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (c of corrections(); track c.id) {
-                        <tr><td>{{ c.attendanceDate }}</td><td>{{ c.adjustmentType }}</td><td>{{ c.status }}</td></tr>
+                        <tr><td>{{ c.attendanceDate }}</td><td>{{ adjustmentTypeLabel(c.adjustmentType) }}</td><td>{{ correctionStatusLabel(c.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -325,24 +331,24 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'roster') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Roster Period</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.roster.periodTitle' | translate }}</h2>
               <label class="master-data-page__field">
-                Period
+                {{ 'ess.roster.period' | translate }}
                 <select class="master-data-page__select" [ngModel]="selectedPeriodId()" (ngModelChange)="onPeriodChange($event)">
-                  <option [ngValue]="null">Select period...</option>
+                  <option [ngValue]="null">{{ 'ess.roster.selectPeriod' | translate }}</option>
                   @for (p of rosterPeriods(); track p.id) {
-                    <option [ngValue]="p.id">{{ p.periodStart }} → {{ p.periodEnd }} ({{ p.status }})</option>
+                    <option [ngValue]="p.id">{{ p.periodStart }} → {{ p.periodEnd }} ({{ rosterPeriodStatusLabel(p.status) }})</option>
                   }
                 </select>
               </label>
 
-              <h2 class="master-data-page__card-title">My Shifts</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.roster.myShiftsTitle' | translate }}</h2>
               @if (myRosterEntries().length === 0) {
-                <p class="master-data-page__empty">No shifts in this period.</p>
+                <p class="master-data-page__empty">{{ 'ess.roster.myShiftsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Date</th><th>Shift</th><th>Notes</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'ess.attendance.shift' | translate }}</th><th>{{ 'ess.roster.notes' | translate }}</th></tr></thead>
                     <tbody>
                       @for (e of myRosterEntries(); track e.id) {
                         <tr><td>{{ e.entryDate }}</td><td>{{ e.shiftName }}</td><td>{{ e.notes ?? '—' }}</td></tr>
@@ -352,17 +358,17 @@ const TICKET_STATUS_OPTIONS = [
                 </div>
               }
 
-              <h2 class="master-data-page__card-title">Open Shifts</h2>
-              <gl-input label="Claim Reason" [(ngModel)]="claimReasonInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <h2 class="master-data-page__card-title">{{ 'ess.roster.openShiftsTitle' | translate }}</h2>
+              <gl-input [label]="'ess.roster.claimReason' | translate" [(ngModel)]="claimReasonInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
               @if (openShifts().length === 0) {
-                <p class="master-data-page__empty">No open shifts in this period.</p>
+                <p class="master-data-page__empty">{{ 'ess.roster.openShiftsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Date</th><th>Shift</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'ess.attendance.shift' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (e of openShifts(); track e.id) {
-                        <tr><td>{{ e.entryDate }}</td><td>{{ e.shiftName }}</td><td><gl-button variant="ghost" [loading]="claimingId() === e.id" (pressed)="claimShift(e)">Claim</gl-button></td></tr>
+                        <tr><td>{{ e.entryDate }}</td><td>{{ e.shiftName }}</td><td><gl-button variant="ghost" [loading]="claimingId() === e.id" (pressed)="claimShift(e)">{{ 'ess.roster.claim' | translate }}</gl-button></td></tr>
                       }
                     </tbody>
                   </table>
@@ -371,50 +377,50 @@ const TICKET_STATUS_OPTIONS = [
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Request Shift Swap</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.roster.swapTitle' | translate }}</h2>
               <form (ngSubmit)="createSwap()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  My Shift to Offer <span aria-hidden="true">*</span>
+                  {{ 'ess.roster.myShiftToOffer' | translate }} <span aria-hidden="true">*</span>
                   <select class="master-data-page__select" [(ngModel)]="swapRequesterEntryId" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select one of my shifts...</option>
+                    <option [ngValue]="null">{{ 'ess.roster.selectMyShift' | translate }}</option>
                     @for (e of myRosterEntries(); track e.id) {
                       <option [ngValue]="e.id">{{ e.entryDate }} — {{ e.shiftName }}</option>
                     }
                   </select>
                 </label>
                 <label class="master-data-page__field">
-                  Target Colleague <span aria-hidden="true">*</span>
+                  {{ 'ess.roster.targetColleague' | translate }} <span aria-hidden="true">*</span>
                   <select class="master-data-page__select" [(ngModel)]="swapTargetEmployeeId" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select colleague...</option>
+                    <option [ngValue]="null">{{ 'ess.roster.selectColleague' | translate }}</option>
                     @for (e of employees(); track e.id) { <option [ngValue]="e.id">{{ e.fullName }}</option> }
                   </select>
                 </label>
-                <gl-input label="Colleague's Roster Entry ID" [(ngModel)]="swapTargetEntryId" [ngModelOptions]="{ standalone: true }" placeholder="GUID" />
-                <gl-input label="Reason" [(ngModel)]="swapReason" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input [label]="'ess.roster.colleagueEntryId' | translate" [(ngModel)]="swapTargetEntryId" [ngModelOptions]="{ standalone: true }" placeholder="GUID" />
+                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="swapReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingSwap()" [disabled]="!swapRequesterEntryId || !swapTargetEmployeeId || !swapTargetEntryId" (pressed)="createSwap()">
-                    Request Swap
+                    {{ 'ess.roster.requestSwap' | translate }}
                   </gl-button>
                 </div>
               </form>
 
-              <h2 class="master-data-page__card-title">My Shift Swap Requests</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.roster.mySwapsTitle' | translate }}</h2>
               @if (shiftSwapRequests().length === 0) {
-                <p class="master-data-page__empty">No shift swap requests.</p>
+                <p class="master-data-page__empty">{{ 'ess.roster.mySwapsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Type</th><th>My Shift</th><th>Target</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.roster.myShift' | translate }}</th><th>{{ 'ess.roster.target' | translate }}</th><th>{{ 'common.status' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (r of shiftSwapRequests(); track r.id) {
                         <tr>
-                          <td>{{ r.type }}</td>
+                          <td>{{ shiftSwapTypeLabel(r.type) }}</td>
                           <td>{{ r.requesterEntryDate }} — {{ r.requesterShiftName }}</td>
                           <td>{{ r.targetEmployeeName }}</td>
-                          <td>{{ r.status }}</td>
+                          <td>{{ shiftSwapStatusLabel(r.status) }}</td>
                           <td>
                             @if (r.status === 'Pending') {
-                              <gl-button variant="ghost" (pressed)="cancelSwap(r)">Cancel</gl-button>
+                              <gl-button variant="ghost" (pressed)="cancelSwap(r)">{{ 'common.cancel' | translate }}</gl-button>
                             }
                           </td>
                         </tr>
@@ -431,13 +437,13 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'leave') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Leave Balances</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.leave.balancesTitle' | translate }}</h2>
               @if (leaveBalances().length === 0) {
-                <p class="master-data-page__empty">No leave balances found.</p>
+                <p class="master-data-page__empty">{{ 'ess.leave.balancesEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Leave Type</th><th>Year</th><th>Remaining</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.leave.leaveType' | translate }}</th><th>{{ 'ess.leave.year' | translate }}</th><th>{{ 'ess.leave.remaining' | translate }}</th></tr></thead>
                     <tbody>
                       @for (b of leaveBalances(); track b.id) {
                         <tr><td>{{ b.leaveTypeName }}</td><td>{{ b.policyYear }}</td><td>{{ b.remainingBalance }}</td></tr>
@@ -447,27 +453,27 @@ const TICKET_STATUS_OPTIONS = [
                 </div>
               }
 
-              <h2 class="master-data-page__card-title">Request Leave</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.leave.requestTitle' | translate }}</h2>
               <form (ngSubmit)="createLeaveRequest()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Leave Type <span aria-hidden="true">*</span>
+                  {{ 'ess.leave.leaveType' | translate }} <span aria-hidden="true">*</span>
                   <select class="master-data-page__select" [(ngModel)]="leaveTypeId" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select leave type...</option>
+                    <option [ngValue]="null">{{ 'ess.leave.selectLeaveType' | translate }}</option>
                     @for (t of leaveTypes(); track t.id) { <option [ngValue]="t.id">{{ t.name }}</option> }
                   </select>
                 </label>
                 <div class="employee-detail__row">
-                  <gl-input type="date" label="Start Date" [(ngModel)]="leaveStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                  <gl-input type="date" label="End Date" [(ngModel)]="leaveEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" [label]="'ess.leave.startDate' | translate" [(ngModel)]="leaveStartDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input type="date" [label]="'ess.leave.endDate' | translate" [(ngModel)]="leaveEndDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 </div>
                 <label class="master-data-page__toggle">
                   <input type="checkbox" [(ngModel)]="leaveIsHalfDay" [ngModelOptions]="{ standalone: true }" />
-                  Half day
+                  {{ 'ess.leave.halfDay' | translate }}
                 </label>
-                <gl-input label="Reason" [(ngModel)]="leaveReason" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="leaveReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingLeave()" [disabled]="!leaveTypeId || !leaveStartDate || !leaveEndDate" (pressed)="createLeaveRequest()">
-                    Submit Request
+                    {{ 'ess.leave.submitRequest' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -475,26 +481,26 @@ const TICKET_STATUS_OPTIONS = [
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">My Leave Requests</h2>
+                <h2 class="master-data-page__card-title">{{ 'ess.leave.myRequestsTitle' | translate }}</h2>
                 <label class="master-data-page__field">
-                  Status
+                  {{ 'common.status' | translate }}
                   <select class="master-data-page__select" [ngModel]="leaveStatusFilter()" (ngModelChange)="onLeaveStatusChange($event)">
-                    <option [ngValue]="null">All statuses</option>
-                    @for (s of leaveRequestStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                    <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                    @for (s of leaveRequestStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                   </select>
                 </label>
               </div>
               @if (leaveRequests().length === 0) {
-                <p class="master-data-page__empty">No leave requests.</p>
+                <p class="master-data-page__empty">{{ 'ess.leave.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.common.from' | translate }}</th><th>{{ 'ess.common.to' | translate }}</th><th>{{ 'ess.leave.days' | translate }}</th><th>{{ 'common.status' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (r of leaveRequests(); track r.id) {
                         <tr>
-                          <td>{{ r.leaveTypeName }}</td><td>{{ r.startDate }}</td><td>{{ r.endDate }}</td><td>{{ r.totalDays }}</td><td>{{ r.status }}</td>
-                          <td>@if (r.status === 'Pending' || r.status === 'Draft') { <gl-button variant="ghost" (pressed)="cancelLeaveRequest(r)">Cancel</gl-button> }</td>
+                          <td>{{ r.leaveTypeName }}</td><td>{{ r.startDate }}</td><td>{{ r.endDate }}</td><td>{{ r.totalDays }}</td><td>{{ leaveRequestStatusLabel(r.status) }}</td>
+                          <td>@if (r.status === 'Pending' || r.status === 'Draft') { <gl-button variant="ghost" (pressed)="cancelLeaveRequest(r)">{{ 'common.cancel' | translate }}</gl-button> }</td>
                         </tr>
                       }
                     </tbody>
@@ -503,9 +509,9 @@ const TICKET_STATUS_OPTIONS = [
               }
               @if (leaveTotalCount() > 0) {
                 <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
-                  <gl-button variant="secondary" [disabled]="leavePageNumber() === 1" (pressed)="pageLeave(-1)">Previous</gl-button>
-                  <span>Page {{ leavePageNumber() }} of {{ leaveTotalPages() }}</span>
-                  <gl-button variant="secondary" [disabled]="leavePageNumber() >= leaveTotalPages()" (pressed)="pageLeave(1)">Next</gl-button>
+                  <gl-button variant="secondary" [disabled]="leavePageNumber() === 1" (pressed)="pageLeave(-1)">{{ 'common.previous' | translate }}</gl-button>
+                  <span>{{ translate.instant('common.pageOf', { page: leavePageNumber(), total: leaveTotalPages() }) }}</span>
+                  <gl-button variant="secondary" [disabled]="leavePageNumber() >= leaveTotalPages()" (pressed)="pageLeave(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
             </section>
@@ -516,36 +522,36 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'overtime') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Request Overtime</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.overtime.requestTitle' | translate }}</h2>
               <form (ngSubmit)="createOvertime()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Type
+                  {{ 'common.type' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="overtimeType" [ngModelOptions]="{ standalone: true }">
-                    @for (t of overtimeTypes; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
+                    @for (t of overtimeTypeOptions(); track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
                   </select>
                 </label>
-                <gl-input type="date" label="Overtime Date" [(ngModel)]="overtimeDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input label="Requested Hours" type="number" [(ngModel)]="overtimeHours" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Reason" [(ngModel)]="overtimeReason" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input type="date" [label]="'ess.overtime.date' | translate" [(ngModel)]="overtimeDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input [label]="'ess.overtime.hours' | translate" type="number" [(ngModel)]="overtimeHours" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="overtimeReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingOvertime()" [disabled]="!overtimeDate || overtimeHours <= 0" (pressed)="createOvertime()">
-                    Submit Request
+                    {{ 'ess.overtime.submitRequest' | translate }}
                   </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">My Overtime Requests</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.overtime.myRequestsTitle' | translate }}</h2>
               @if (overtimeRequests().length === 0) {
-                <p class="master-data-page__empty">No overtime requests.</p>
+                <p class="master-data-page__empty">{{ 'ess.overtime.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Type</th><th>Date</th><th>Hours</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'ess.overtime.hours' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (o of overtimeRequests(); track o.id) {
-                        <tr><td>{{ o.type }}</td><td>{{ o.overtimeDate }}</td><td>{{ o.requestedHours }}</td><td>{{ o.status }}</td></tr>
+                        <tr><td>{{ overtimeTypeLabel(o.type) }}</td><td>{{ o.overtimeDate }}</td><td>{{ o.requestedHours }}</td><td>{{ overtimeStatusLabel(o.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -559,16 +565,16 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'payslips') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <h2 class="master-data-page__card-title">My Payslips</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.payslips.title' | translate }}</h2>
               @if (payslips().length === 0) {
-                <p class="master-data-page__empty">No payslips found.</p>
+                <p class="master-data-page__empty">{{ 'ess.payslips.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.payslips.gross' | translate }}</th><th>{{ 'ess.payslips.deductions' | translate }}</th><th>{{ 'ess.payslips.netPay' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (p of payslips(); track p.id) {
-                        <tr><td>{{ p.grossEarnings }}</td><td>{{ p.totalDeductions }}</td><td>{{ p.netPay }}</td><td>{{ p.status }}</td></tr>
+                        <tr><td>{{ p.grossEarnings }}</td><td>{{ p.totalDeductions }}</td><td>{{ p.netPay }}</td><td>{{ payslipStatusLabel(p.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -582,16 +588,16 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'benefits') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">My Benefit Enrollments</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.benefits.enrollmentsTitle' | translate }}</h2>
               @if (benefits().length === 0) {
-                <p class="master-data-page__empty">No benefit enrollments.</p>
+                <p class="master-data-page__empty">{{ 'ess.benefits.enrollmentsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Plan</th><th>Effective From</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.benefits.plan' | translate }}</th><th>{{ 'ess.benefits.effectiveFrom' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (b of benefits(); track b.id) {
-                        <tr><td>{{ b.benefitPlanName }}</td><td>{{ b.effectiveFrom }}</td><td>{{ b.status }}</td></tr>
+                        <tr><td>{{ b.benefitPlanName }}</td><td>{{ b.effectiveFrom }}</td><td>{{ benefitStatusLabel(b.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -600,16 +606,16 @@ const TICKET_STATUS_OPTIONS = [
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">My Dependents</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.benefits.dependentsTitle' | translate }}</h2>
               @if (dependents().length === 0) {
-                <p class="master-data-page__empty">No dependents on file.</p>
+                <p class="master-data-page__empty">{{ 'ess.benefits.dependentsEmpty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Name</th><th>Relationship</th><th>Date of Birth</th></tr></thead>
+                    <thead><tr><th>{{ 'common.name' | translate }}</th><th>{{ 'ess.benefits.relationship' | translate }}</th><th>{{ 'ess.benefits.dateOfBirth' | translate }}</th></tr></thead>
                     <tbody>
                       @for (d of dependents(); track d.id) {
-                        <tr><td>{{ d.fullName }}</td><td>{{ d.relationship }}</td><td>{{ d.dateOfBirth ?? '—' }}</td></tr>
+                        <tr><td>{{ d.fullName }}</td><td>{{ dependentRelationshipLabel(d.relationship) }}</td><td>{{ d.dateOfBirth ?? '—' }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -624,24 +630,24 @@ const TICKET_STATUS_OPTIONS = [
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">My Loans & Advances</h2>
+                <h2 class="master-data-page__card-title">{{ 'ess.loans.title' | translate }}</h2>
                 <label class="master-data-page__field">
-                  Status
+                  {{ 'common.status' | translate }}
                   <select class="master-data-page__select" [ngModel]="loanStatusFilter()" (ngModelChange)="onLoanStatusChange($event)">
-                    <option [ngValue]="null">All statuses</option>
-                    @for (s of loanStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                    <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                    @for (s of loanStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                   </select>
                 </label>
               </div>
               @if (loans().length === 0) {
-                <p class="master-data-page__empty">No loans on file.</p>
+                <p class="master-data-page__empty">{{ 'ess.loans.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Type</th><th>Principal</th><th>Balance</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.loans.principal' | translate }}</th><th>{{ 'ess.loans.balance' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (l of loans(); track l.id) {
-                        <tr><td>{{ l.loanType }}</td><td>{{ l.principal }}</td><td>{{ l.balance }}</td><td>{{ l.status }}</td></tr>
+                        <tr><td>{{ loanTypeLabel(l.loanType) }}</td><td>{{ l.principal }}</td><td>{{ l.balance }}</td><td>{{ loanStatusLabel(l.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -655,42 +661,42 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'expenses') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Expense Claim</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.expenses.newClaimTitle' | translate }}</h2>
               <form (ngSubmit)="createExpenseClaim()" class="master-data-page__form">
-                <gl-input label="Currency" [(ngModel)]="expenseCurrency" [ngModelOptions]="{ standalone: true }" placeholder="e.g. USD" />
+                <gl-input [label]="'ess.common.currency' | translate" [(ngModel)]="expenseCurrency" [ngModelOptions]="{ standalone: true }" placeholder="e.g. USD" />
                 <label class="master-data-page__field">
-                  Cost Center (optional)
+                  {{ 'ess.expenses.costCenterOptional' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="expenseCostCenterId" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">— (none)</option>
+                    <option [ngValue]="null">{{ 'ess.common.none' | translate }}</option>
                     @for (c of costCenters(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
                   </select>
                 </label>
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="submittingExpenseClaim()" [disabled]="!expenseCurrency" (pressed)="createExpenseClaim()">Create Claim</gl-button>
+                  <gl-button [loading]="submittingExpenseClaim()" [disabled]="!expenseCurrency" (pressed)="createExpenseClaim()">{{ 'ess.expenses.createClaim' | translate }}</gl-button>
                 </div>
               </form>
 
-              <h2 class="master-data-page__card-title">Add Line to Claim</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.expenses.addLineTitle' | translate }}</h2>
               <form (ngSubmit)="addExpenseLine()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Claim <span aria-hidden="true">*</span>
+                  {{ 'ess.expenses.claim' | translate }} <span aria-hidden="true">*</span>
                   <select class="master-data-page__select" [(ngModel)]="expenseLineClaimId" [ngModelOptions]="{ standalone: true }">
-                    <option [ngValue]="null">Select a draft claim...</option>
+                    <option [ngValue]="null">{{ 'ess.expenses.selectDraftClaim' | translate }}</option>
                     @for (c of draftExpenseClaims(); track c.id) { <option [ngValue]="c.id">{{ c.claimNumber }}</option> }
                   </select>
                 </label>
                 <label class="master-data-page__field">
-                  Category
+                  {{ 'ess.common.category' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="expenseLineCategory" [ngModelOptions]="{ standalone: true }">
-                    @for (c of expenseCategories; track c.value) { <option [ngValue]="c.value">{{ c.label }}</option> }
+                    @for (c of expenseCategoryOptions(); track c.value) { <option [ngValue]="c.value">{{ c.label }}</option> }
                   </select>
                 </label>
-                <gl-input label="Amount" type="number" [(ngModel)]="expenseLineAmount" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Currency" [(ngModel)]="expenseLineCurrency" [ngModelOptions]="{ standalone: true }" placeholder="e.g. USD" />
-                <gl-input label="Description" [(ngModel)]="expenseLineDescription" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input [label]="'ess.expenses.amount' | translate" type="number" [(ngModel)]="expenseLineAmount" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'ess.common.currency' | translate" [(ngModel)]="expenseLineCurrency" [ngModelOptions]="{ standalone: true }" placeholder="e.g. USD" />
+                <gl-input [label]="'ess.common.description' | translate" [(ngModel)]="expenseLineDescription" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="addingExpenseLine()" [disabled]="!expenseLineClaimId || expenseLineAmount <= 0 || !expenseLineCurrency" (pressed)="addExpenseLine()">
-                    Add Line
+                    {{ 'ess.expenses.addLine' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -698,26 +704,26 @@ const TICKET_STATUS_OPTIONS = [
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">My Expense Claims</h2>
+                <h2 class="master-data-page__card-title">{{ 'ess.expenses.myClaimsTitle' | translate }}</h2>
                 <label class="master-data-page__field">
-                  Status
+                  {{ 'common.status' | translate }}
                   <select class="master-data-page__select" [ngModel]="expenseStatusFilter()" (ngModelChange)="onExpenseStatusChange($event)">
-                    <option [ngValue]="null">All statuses</option>
-                    @for (s of expenseClaimStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                    <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                    @for (s of expenseClaimStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                   </select>
                 </label>
               </div>
               @if (expenseClaims().length === 0) {
-                <p class="master-data-page__empty">No expense claims.</p>
+                <p class="master-data-page__empty">{{ 'ess.expenses.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Number</th><th>Total</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'ess.expenses.total' | translate }}</th><th>{{ 'common.status' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (c of expenseClaims(); track c.id) {
                         <tr>
-                          <td class="master-data-page__code">{{ c.claimNumber }}</td><td>{{ c.totalAmount }} {{ c.currency }}</td><td>{{ c.status }}</td>
-                          <td>@if (c.status === 'Draft') { <gl-button variant="ghost" (pressed)="submitExpenseClaim(c)">Submit</gl-button> }</td>
+                          <td class="master-data-page__code">{{ c.claimNumber }}</td><td>{{ c.totalAmount }} {{ c.currency }}</td><td>{{ expenseClaimStatusLabel(c.status) }}</td>
+                          <td>@if (c.status === 'Draft') { <gl-button variant="ghost" (pressed)="submitExpenseClaim(c)">{{ 'ess.expenses.submit' | translate }}</gl-button> }</td>
                         </tr>
                       }
                     </tbody>
@@ -726,9 +732,9 @@ const TICKET_STATUS_OPTIONS = [
               }
               @if (expenseTotalCount() > 0) {
                 <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
-                  <gl-button variant="secondary" [disabled]="expensePageNumber() === 1" (pressed)="pageExpenses(-1)">Previous</gl-button>
-                  <span>Page {{ expensePageNumber() }} of {{ expenseTotalPages() }}</span>
-                  <gl-button variant="secondary" [disabled]="expensePageNumber() >= expenseTotalPages()" (pressed)="pageExpenses(1)">Next</gl-button>
+                  <gl-button variant="secondary" [disabled]="expensePageNumber() === 1" (pressed)="pageExpenses(-1)">{{ 'common.previous' | translate }}</gl-button>
+                  <span>{{ translate.instant('common.pageOf', { page: expensePageNumber(), total: expenseTotalPages() }) }}</span>
+                  <gl-button variant="secondary" [disabled]="expensePageNumber() >= expenseTotalPages()" (pressed)="pageExpenses(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
             </section>
@@ -740,24 +746,24 @@ const TICKET_STATUS_OPTIONS = [
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">My Training</h2>
+                <h2 class="master-data-page__card-title">{{ 'ess.training.title' | translate }}</h2>
                 <label class="master-data-page__field">
-                  Status
+                  {{ 'common.status' | translate }}
                   <select class="master-data-page__select" [ngModel]="trainingStatusFilter()" (ngModelChange)="onTrainingStatusChange($event)">
-                    <option [ngValue]="null">All statuses</option>
-                    @for (s of trainingStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                    <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                    @for (s of trainingStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                   </select>
                 </label>
               </div>
               @if (trainingEnrollments().length === 0) {
-                <p class="master-data-page__empty">No training enrollments.</p>
+                <p class="master-data-page__empty">{{ 'ess.training.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Course</th><th>Enrolled</th><th>Completion</th><th>Score</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.training.course' | translate }}</th><th>{{ 'ess.training.enrolled' | translate }}</th><th>{{ 'ess.training.completion' | translate }}</th><th>{{ 'ess.training.score' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (t of trainingEnrollments(); track t.id) {
-                        <tr><td>{{ t.courseName }}</td><td>{{ t.enrolledAt.substring(0, 10) }}</td><td>{{ t.completionDate ?? '—' }}</td><td>{{ t.score ?? '—' }}</td><td>{{ t.status }}</td></tr>
+                        <tr><td>{{ t.courseName }}</td><td>{{ t.enrolledAt.substring(0, 10) }}</td><td>{{ t.completionDate ?? '—' }}</td><td>{{ t.score ?? '—' }}</td><td>{{ trainingStatusLabel(t.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -771,16 +777,16 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'credentials') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <h2 class="master-data-page__card-title">My Credentials</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.credentials.title' | translate }}</h2>
               @if (credentials().length === 0) {
-                <p class="master-data-page__empty">No credentials on file.</p>
+                <p class="master-data-page__empty">{{ 'ess.credentials.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Category</th><th>Number</th><th>Issuing Authority</th><th>Expiry</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.category' | translate }}</th><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'ess.credentials.issuingAuthority' | translate }}</th><th>{{ 'ess.documents.expiry' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (c of credentials(); track c.id) {
-                        <tr><td>{{ c.category }}</td><td>{{ c.credentialNumber }}</td><td>{{ c.issuingAuthority }}</td><td>{{ c.expiryDate ?? '—' }}</td><td>{{ c.status }}</td></tr>
+                        <tr><td>{{ credentialCategoryLabel(c.category) }}</td><td>{{ c.credentialNumber }}</td><td>{{ c.issuingAuthority }}</td><td>{{ c.expiryDate ?? '—' }}</td><td>{{ credentialStatusLabel(c.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -794,16 +800,16 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'goals') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <h2 class="master-data-page__card-title">My Goals</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.goals.title' | translate }}</h2>
               @if (goals().length === 0) {
-                <p class="master-data-page__empty">No goals assigned.</p>
+                <p class="master-data-page__empty">{{ 'ess.goals.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Description</th><th>Due</th><th>Progress</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.goals.description' | translate }}</th><th>{{ 'ess.goals.due' | translate }}</th><th>{{ 'ess.goals.progress' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (g of goals(); track g.id) {
-                        <tr><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td>{{ g.status }}</td></tr>
+                        <tr><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td>{{ goalStatusLabel(g.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -817,16 +823,16 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'performance') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <h2 class="master-data-page__card-title">My Performance Reviews</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.performance.title' | translate }}</h2>
               @if (performanceReviews().length === 0) {
-                <p class="master-data-page__empty">No performance reviews.</p>
+                <p class="master-data-page__empty">{{ 'ess.performance.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Cycle</th><th>Type</th><th>Reviewer</th><th>Overall Score</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.performance.cycle' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.performance.reviewer' | translate }}</th><th>{{ 'ess.performance.overallScore' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (r of performanceReviews(); track r.id) {
-                        <tr><td>{{ r.cycleName }}</td><td>{{ r.reviewType }}</td><td>{{ r.reviewerName }}</td><td>{{ r.overallScore ?? '—' }}</td><td>{{ r.status }}</td></tr>
+                        <tr><td>{{ r.cycleName }}</td><td>{{ performanceReviewTypeLabel(r.reviewType) }}</td><td>{{ r.reviewerName }}</td><td>{{ r.overallScore ?? '—' }}</td><td>{{ performanceReviewStatusLabel(r.status) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -840,16 +846,16 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'letters') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <h2 class="master-data-page__card-title">My Letters</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.letters.title' | translate }}</h2>
               @if (letters().length === 0) {
-                <p class="master-data-page__empty">No letters generated yet.</p>
+                <p class="master-data-page__empty">{{ 'ess.letters.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Number</th><th>Type</th><th>Generated</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.letters.generated' | translate }}</th></tr></thead>
                     <tbody>
                       @for (l of letters(); track l.id) {
-                        <tr><td class="master-data-page__code">{{ l.letterNumber }}</td><td>{{ l.letterType }}</td><td>{{ l.createdAt.substring(0, 10) }}</td></tr>
+                        <tr><td class="master-data-page__code">{{ l.letterNumber }}</td><td>{{ letterTypeLabel(l.letterType) }}</td><td>{{ l.createdAt.substring(0, 10) }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -863,21 +869,21 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'surveys') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <h2 class="master-data-page__card-title">Surveys Open for Response</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.surveys.openTitle' | translate }}</h2>
               @if (activeSurveys().length === 0) {
-                <p class="master-data-page__empty">No surveys are currently open for you to respond to.</p>
+                <p class="master-data-page__empty">{{ 'ess.surveys.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Title</th><th>Type</th><th>Anonymous</th><th>Closes</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'ess.surveys.surveyTitle' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.surveys.anonymous' | translate }}</th><th>{{ 'ess.surveys.closes' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (s of activeSurveys(); track s.id) {
                         <tr>
                           <td>{{ s.title }}</td>
-                          <td>{{ s.surveyType }}</td>
-                          <td>{{ s.isAnonymous ? 'Yes' : 'No' }}</td>
+                          <td>{{ surveyTypeLabel(s.surveyType) }}</td>
+                          <td>{{ (s.isAnonymous ? 'ess.common.yes' : 'ess.common.no') | translate }}</td>
                           <td>{{ s.closesAt ? s.closesAt.substring(0, 10) : '—' }}</td>
-                          <td><gl-button variant="ghost" (pressed)="selectSurvey(s)">Respond</gl-button></td>
+                          <td><gl-button variant="ghost" (pressed)="selectSurvey(s)">{{ 'ess.surveys.respond' | translate }}</gl-button></td>
                         </tr>
                       }
                     </tbody>
@@ -886,12 +892,12 @@ const TICKET_STATUS_OPTIONS = [
               }
 
               @if (loadingSurveyDetail()) {
-                <p class="master-data-page__empty">Loading survey questions...</p>
+                <p class="master-data-page__empty">{{ 'ess.surveys.loadingQuestions' | translate }}</p>
               }
 
               @if (surveyDetailUnavailable()) {
                 <p class="master-data-page__empty">
-                  This survey's questions couldn't be loaded for your account right now. Contact HR if this keeps happening.
+                  {{ 'ess.surveys.unavailable' | translate }}
                 </p>
               }
 
@@ -908,7 +914,7 @@ const TICKET_STATUS_OPTIONS = [
                           [ngModelOptions]="{ standalone: true }"
                           (ngModelChange)="setSurveyAnswer(q.id, $event)"
                         >
-                          <option [ngValue]="null">Select a rating...</option>
+                          <option [ngValue]="null">{{ 'ess.surveys.selectRating' | translate }}</option>
                           @for (n of ratingOptions; track n) {
                             <option [ngValue]="n">{{ n }}</option>
                           }
@@ -923,9 +929,9 @@ const TICKET_STATUS_OPTIONS = [
                           [ngModelOptions]="{ standalone: true }"
                           (ngModelChange)="setSurveyAnswer(q.id, $event)"
                         >
-                          <option [ngValue]="null">Select...</option>
-                          <option [ngValue]="'Yes'">Yes</option>
-                          <option [ngValue]="'No'">No</option>
+                          <option [ngValue]="null">{{ 'ess.common.select' | translate }}</option>
+                          <option [ngValue]="'Yes'">{{ 'ess.common.yes' | translate }}</option>
+                          <option [ngValue]="'No'">{{ 'ess.common.no' | translate }}</option>
                         </select>
                       </label>
                     } @else {
@@ -938,9 +944,9 @@ const TICKET_STATUS_OPTIONS = [
                     }
                   }
                   <div class="master-data-page__form-actions" style="gap: var(--gl-space-3);">
-                    <gl-button type="button" variant="secondary" (pressed)="cancelSurveyResponse()">Cancel</gl-button>
+                    <gl-button type="button" variant="secondary" (pressed)="cancelSurveyResponse()">{{ 'common.cancel' | translate }}</gl-button>
                     <gl-button [loading]="submittingSurveyResponse()" [disabled]="!canSubmitSurveyResponse()" (pressed)="submitSurveyResponse()">
-                      Submit Response
+                      {{ 'ess.surveys.submitResponse' | translate }}
                     </gl-button>
                   </div>
                 </form>
@@ -953,38 +959,38 @@ const TICKET_STATUS_OPTIONS = [
         @if (activeTab() === 'tickets') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Submit a Ticket</h2>
+              <h2 class="master-data-page__card-title">{{ 'ess.tickets.submitTitle' | translate }}</h2>
               <form (ngSubmit)="submitTicket()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  Category
+                  {{ 'ess.common.category' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="ticketCategory" [ngModelOptions]="{ standalone: true }">
-                    @for (c of ticketCategories; track c.value) { <option [ngValue]="c.value">{{ c.label }}</option> }
+                    @for (c of ticketCategoryOptions(); track c.value) { <option [ngValue]="c.value">{{ c.label }}</option> }
                   </select>
                 </label>
                 <label class="master-data-page__field">
-                  Priority
+                  {{ 'ess.tickets.priority' | translate }}
                   <select class="master-data-page__select" [(ngModel)]="ticketPriority" [ngModelOptions]="{ standalone: true }">
-                    @for (p of ticketPriorities; track p.value) { <option [ngValue]="p.value">{{ p.label }}</option> }
+                    @for (p of ticketPriorityOptions(); track p.value) { <option [ngValue]="p.value">{{ p.label }}</option> }
                   </select>
                 </label>
-                <gl-input label="Subject" [(ngModel)]="ticketSubject" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Description" [(ngModel)]="ticketDescription" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'ess.tickets.subject' | translate" [(ngModel)]="ticketSubject" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'ess.common.description' | translate" [(ngModel)]="ticketDescription" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingTicket()" [disabled]="!ticketSubject || !ticketDescription" (pressed)="submitTicket()">
-                    Submit Ticket
+                    {{ 'ess.tickets.submitTicket' | translate }}
                   </gl-button>
                 </div>
               </form>
 
               @if (selectedTicket(); as t) {
-                <h2 class="master-data-page__card-title">{{ t.ticketNumber }} — {{ t.status }}</h2>
-                <p class="master-data-page__empty">{{ t.category }} · {{ t.priority }} · Due {{ t.dueBy }}</p>
+                <h2 class="master-data-page__card-title">{{ t.ticketNumber }} — {{ ticketStatusLabel(t.status) }}</h2>
+                <p class="master-data-page__empty">{{ ticketCategoryLabel(t.category) }} · {{ ticketPriorityLabel(t.priority) }} · {{ 'ess.tickets.due' | translate }} {{ t.dueBy }}</p>
                 <p>{{ t.description }}</p>
-                @if (t.resolutionNotes) { <p>Resolution: {{ t.resolutionNotes }}</p> }
+                @if (t.resolutionNotes) { <p>{{ 'ess.tickets.resolution' | translate }}: {{ t.resolutionNotes }}</p> }
                 <form (ngSubmit)="addTicketComment(t)" class="master-data-page__form">
-                  <gl-input label="Add a comment" [(ngModel)]="newTicketCommentInput" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'ess.tickets.addComment' | translate" [(ngModel)]="newTicketCommentInput" [ngModelOptions]="{ standalone: true }" />
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="addingTicketComment()" [disabled]="!newTicketCommentInput" (pressed)="addTicketComment(t)">Add Comment</gl-button>
+                    <gl-button [loading]="addingTicketComment()" [disabled]="!newTicketCommentInput" (pressed)="addTicketComment(t)">{{ 'ess.tickets.addComment' | translate }}</gl-button>
                   </div>
                 </form>
               }
@@ -992,25 +998,25 @@ const TICKET_STATUS_OPTIONS = [
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">My Tickets</h2>
+                <h2 class="master-data-page__card-title">{{ 'ess.tickets.myTicketsTitle' | translate }}</h2>
                 <label class="master-data-page__field">
-                  Status
+                  {{ 'common.status' | translate }}
                   <select class="master-data-page__select" [ngModel]="ticketStatusFilter()" (ngModelChange)="onTicketStatusChange($event)">
-                    <option [ngValue]="null">All statuses</option>
-                    @for (s of ticketStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                    <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                    @for (s of ticketStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                   </select>
                 </label>
               </div>
               @if (tickets().length === 0) {
-                <p class="master-data-page__empty">No tickets submitted yet.</p>
+                <p class="master-data-page__empty">{{ 'ess.tickets.empty' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Number</th><th>Subject</th><th>Status</th></tr></thead>
+                    <thead><tr><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'ess.tickets.subject' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (t of tickets(); track t.id) {
                         <tr (click)="openTicket(t)" class="master-data-page__row">
-                          <td class="master-data-page__code">{{ t.ticketNumber }}</td><td>{{ t.subject }}</td><td>{{ t.status }}</td>
+                          <td class="master-data-page__code">{{ t.ticketNumber }}</td><td>{{ t.subject }}</td><td>{{ ticketStatusLabel(t.status) }}</td>
                         </tr>
                       }
                     </tbody>
@@ -1019,9 +1025,9 @@ const TICKET_STATUS_OPTIONS = [
               }
               @if (ticketTotalCount() > 0) {
                 <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
-                  <gl-button variant="secondary" [disabled]="ticketPageNumber() === 1" (pressed)="pageTickets(-1)">Previous</gl-button>
-                  <span>Page {{ ticketPageNumber() }} of {{ ticketTotalPages() }}</span>
-                  <gl-button variant="secondary" [disabled]="ticketPageNumber() >= ticketTotalPages()" (pressed)="pageTickets(1)">Next</gl-button>
+                  <gl-button variant="secondary" [disabled]="ticketPageNumber() === 1" (pressed)="pageTickets(-1)">{{ 'common.previous' | translate }}</gl-button>
+                  <span>{{ translate.instant('common.pageOf', { page: ticketPageNumber(), total: ticketTotalPages() }) }}</span>
+                  <gl-button variant="secondary" [disabled]="ticketPageNumber() >= ticketTotalPages()" (pressed)="pageTickets(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
             </section>
@@ -1037,23 +1043,60 @@ export class EssPage {
   private readonly essService = inject(EssService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly tabs = TABS;
   protected readonly activeTab = signal<EssTab>('profile');
   private readonly loadedTabs = new Set<EssTab>();
 
-  protected readonly documentTypes = DOCUMENT_TYPES;
-  protected readonly adjustmentTypes = ADJUSTMENT_TYPES;
-  protected readonly correctionStatuses = CORRECTION_STATUSES;
-  protected readonly leaveRequestStatuses = LEAVE_REQUEST_STATUSES;
-  protected readonly overtimeTypes = OVERTIME_TYPES;
-  protected readonly loanStatuses = LOAN_STATUSES;
-  protected readonly expenseCategories = EXPENSE_CATEGORIES;
-  protected readonly expenseClaimStatuses = EXPENSE_CLAIM_STATUSES;
-  protected readonly trainingStatuses = TRAINING_ENROLLMENT_STATUSES;
-  protected readonly ticketCategories = TICKET_CATEGORIES;
-  protected readonly ticketPriorities = TICKET_PRIORITIES;
-  protected readonly ticketStatuses = TICKET_STATUS_OPTIONS;
+  protected readonly documentTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return DOCUMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`documents.types.${t.translationKey}`) }));
+  });
+  protected readonly adjustmentTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return ADJUSTMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`attendanceAdjustments.types.${t.translationKey}`) }));
+  });
+  protected readonly correctionStatusOptions = computed(() => {
+    this.translate.currentLang();
+    return CORRECTION_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`attendanceAdjustments.statuses.${s.translationKey}`) }));
+  });
+  protected readonly leaveRequestStatusOptions = computed(() => {
+    this.translate.currentLang();
+    return LEAVE_REQUEST_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`leaveRequests.statuses.${s.translationKey}`) }));
+  });
+  protected readonly overtimeTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return OVERTIME_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`overtime.types.${t.translationKey}`) }));
+  });
+  protected readonly loanStatusOptions = computed(() => {
+    this.translate.currentLang();
+    return LOAN_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`loans.statuses.${s.translationKey}`) }));
+  });
+  protected readonly expenseCategoryOptions = computed(() => {
+    this.translate.currentLang();
+    return EXPENSE_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`expenseClaims.categories.${c.translationKey}`) }));
+  });
+  protected readonly expenseClaimStatusOptions = computed(() => {
+    this.translate.currentLang();
+    return EXPENSE_CLAIM_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`expenseClaims.statuses.${s.translationKey}`) }));
+  });
+  protected readonly trainingStatusOptions = computed(() => {
+    this.translate.currentLang();
+    return TRAINING_ENROLLMENT_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`training.sessions.enrollmentStatuses.${s.translationKey}`) }));
+  });
+  protected readonly ticketCategoryOptions = computed(() => {
+    this.translate.currentLang();
+    return TICKET_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`hrTickets.categories.${c.translationKey}`) }));
+  });
+  protected readonly ticketPriorityOptions = computed(() => {
+    this.translate.currentLang();
+    return TICKET_PRIORITIES.map((p) => ({ value: p.value, label: this.translate.instant(`hrTickets.priorities.${p.translationKey}`) }));
+  });
+  protected readonly ticketStatusOptions = computed(() => {
+    this.translate.currentLang();
+    return TICKET_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`hrTickets.statuses.${s.translationKey}`) }));
+  });
 
   protected readonly employees = signal<Employee[]>([]);
 
@@ -1193,6 +1236,159 @@ export class EssPage {
     this.loadProfile();
   }
 
+  // ---- Enum/status display lookups: each maps a raw API string onto the same i18n namespace the
+  // owning feature's own converted page already uses (see the comments on each imported enum array). ----
+
+  protected documentTypeLabel(name: string): string {
+    const match = DOCUMENT_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`documents.types.${match.translationKey}`) : name;
+  }
+
+  protected verificationStatusLabel(name: string): string {
+    const match = VERIFICATION_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`documents.verificationStatuses.${match.translationKey}`) : name;
+  }
+
+  protected contractTypeLabel(name: string): string {
+    const match = CONTRACT_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`contracts.types.${match.translationKey}`) : name;
+  }
+
+  protected contractStatusLabel(name: string): string {
+    const match = CONTRACT_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`contracts.statuses.${match.translationKey}`) : name;
+  }
+
+  protected adjustmentTypeLabel(name: string): string {
+    const match = ADJUSTMENT_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`attendanceAdjustments.types.${match.translationKey}`) : name;
+  }
+
+  protected correctionStatusLabel(name: string): string {
+    const match = CORRECTION_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`attendanceAdjustments.statuses.${match.translationKey}`) : name;
+  }
+
+  protected rosterPeriodStatusLabel(status: string): string {
+    if (!ROSTER_PERIOD_STATUSES.includes(status)) {
+      return status;
+    }
+    const key = status.charAt(0).toLowerCase() + status.slice(1);
+    return this.translate.instant(`ess.roster.periodStatuses.${key}`);
+  }
+
+  protected shiftSwapTypeLabel(name: string): string {
+    const match = SHIFT_SWAP_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`shiftMarketplace.types.${match.translationKey}`) : name;
+  }
+
+  protected shiftSwapStatusLabel(name: string): string {
+    const match = SHIFT_SWAP_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`shiftMarketplace.statuses.${match.translationKey}`) : name;
+  }
+
+  protected leaveRequestStatusLabel(name: string): string {
+    const match = LEAVE_REQUEST_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`leaveRequests.statuses.${match.translationKey}`) : name;
+  }
+
+  protected overtimeTypeLabel(label: string): string {
+    const match = OVERTIME_TYPES.find((t) => t.label === label);
+    return match ? this.translate.instant(`overtime.types.${match.translationKey}`) : label;
+  }
+
+  protected overtimeStatusLabel(name: string): string {
+    const match = OVERTIME_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`overtime.statuses.${match.translationKey}`) : name;
+  }
+
+  protected payslipStatusLabel(name: string): string {
+    const match = PAYSLIP_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`payslips.statuses.${match.translationKey}`) : name;
+  }
+
+  protected benefitStatusLabel(name: string): string {
+    const match = BENEFIT_ENROLLMENT_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`benefits.enrollmentStatuses.${match.translationKey}`) : name;
+  }
+
+  protected dependentRelationshipLabel(name: string): string {
+    const match = DEPENDENT_RELATIONSHIPS.find((r) => r.name === name);
+    return match ? this.translate.instant(`employeeDependents.relationshipTypes.${match.translationKey}`) : name;
+  }
+
+  protected loanTypeLabel(name: string): string {
+    const match = LOAN_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`loans.types.${match.translationKey}`) : name;
+  }
+
+  protected loanStatusLabel(name: string): string {
+    const match = LOAN_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`loans.statuses.${match.translationKey}`) : name;
+  }
+
+  protected expenseClaimStatusLabel(name: string): string {
+    const match = EXPENSE_CLAIM_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`expenseClaims.statuses.${match.translationKey}`) : name;
+  }
+
+  protected trainingStatusLabel(name: string): string {
+    const match = TRAINING_ENROLLMENT_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`training.sessions.enrollmentStatuses.${match.translationKey}`) : name;
+  }
+
+  protected credentialCategoryLabel(name: string): string {
+    const match = CREDENTIAL_CATEGORIES.find((c) => c.name === name);
+    return match ? this.translate.instant(`privileges.credentialCategories.${match.translationKey}`) : name;
+  }
+
+  protected credentialStatusLabel(name: string): string {
+    const match = CREDENTIAL_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`credentials.verificationStatuses.${match.translationKey}`) : name;
+  }
+
+  protected goalStatusLabel(name: string): string {
+    const match = GOAL_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`goals.statuses.${match.translationKey}`) : name;
+  }
+
+  protected performanceReviewTypeLabel(name: string): string {
+    const match = PERFORMANCE_REVIEW_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`performanceReviews.types.${match.translationKey}`) : name;
+  }
+
+  protected performanceReviewStatusLabel(name: string): string {
+    const match = PERFORMANCE_REVIEW_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`performanceReviews.statuses.${match.translationKey}`) : name;
+  }
+
+  protected letterTypeLabel(name: string): string {
+    const match = LETTER_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`letters.types.${match.translationKey}`) : name;
+  }
+
+  protected surveyTypeLabel(name: string): string {
+    const match = SURVEY_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`surveys.types.${match.translationKey}`) : name;
+  }
+
+  protected ticketCategoryLabel(name: string): string {
+    return this.translate.instant(`hrTickets.categories.${ticketCategoryTranslationKey(name)}`);
+  }
+
+  protected ticketPriorityLabel(name: string): string {
+    return this.translate.instant(`hrTickets.priorities.${ticketPriorityTranslationKey(name)}`);
+  }
+
+  protected ticketStatusLabel(name: string): string {
+    return this.translate.instant(`hrTickets.statuses.${ticketStatusTranslationKey(name)}`);
+  }
+
+  protected employmentStatusLabel(name: string): string {
+    const match = EMPLOYMENT_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`employees.types.employmentStatuses.${match.translationKey}`) : name;
+  }
+
   protected setTab(tab: EssTab): void {
     this.activeTab.set(tab);
 
@@ -1292,7 +1488,7 @@ export class EssPage {
           return;
         }
 
-        this.toastService.error('Failed to load your profile.');
+        this.toastService.error(this.translate.instant('ess.profile.toast.loadFailed'));
       },
     });
   }
@@ -1312,11 +1508,11 @@ export class EssPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Contact information updated.');
+          this.toastService.success(this.translate.instant('ess.profile.toast.contactUpdated'));
           this.savingContact.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to update contact information.');
+          this.toastService.error(this.translate.instant('ess.profile.toast.contactUpdateFailed'));
           this.savingContact.set(false);
         },
       });
@@ -1368,7 +1564,7 @@ export class EssPage {
     }
 
     if (!this.correctionCheckIn && !this.correctionCheckOut) {
-      this.toastService.error('Enter a requested check-in and/or check-out time.');
+      this.toastService.error(this.translate.instant('ess.attendance.toast.checkInOrOutRequired'));
       return;
     }
 
@@ -1384,7 +1580,7 @@ export class EssPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Correction submitted.');
+          this.toastService.success(this.translate.instant('ess.attendance.toast.correctionSubmitted'));
           this.correctionDate = '';
           this.correctionCheckIn = '';
           this.correctionCheckOut = '';
@@ -1393,7 +1589,7 @@ export class EssPage {
           this.loadCorrections();
         },
         error: () => {
-          this.toastService.error('Failed to submit correction.');
+          this.toastService.error(this.translate.instant('ess.attendance.toast.correctionSubmitFailed'));
           this.submittingCorrection.set(false);
         },
       });
@@ -1417,12 +1613,12 @@ export class EssPage {
 
     this.essService.claimOpenShift(entry.id, this.claimReasonInput || null).subscribe({
       next: () => {
-        this.toastService.success('Shift claimed.');
+        this.toastService.success(this.translate.instant('ess.roster.toast.shiftClaimed'));
         this.claimingId.set(null);
         this.onPeriodChange(this.selectedPeriodId());
       },
       error: () => {
-        this.toastService.error('Failed to claim shift.');
+        this.toastService.error(this.translate.instant('ess.roster.toast.claimFailed'));
         this.claimingId.set(null);
       },
     });
@@ -1448,7 +1644,7 @@ export class EssPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Swap request submitted.');
+          this.toastService.success(this.translate.instant('ess.roster.toast.swapSubmitted'));
           this.swapRequesterEntryId = null;
           this.swapTargetEmployeeId = null;
           this.swapTargetEntryId = '';
@@ -1457,7 +1653,7 @@ export class EssPage {
           this.loadShiftSwapRequests();
         },
         error: () => {
-          this.toastService.error('Failed to submit swap request.');
+          this.toastService.error(this.translate.instant('ess.roster.toast.swapSubmitFailed'));
           this.submittingSwap.set(false);
         },
       });
@@ -1466,10 +1662,10 @@ export class EssPage {
   protected cancelSwap(request: ShiftSwapRequest): void {
     this.essService.cancelMyShiftSwapRequest(request.id).subscribe({
       next: () => {
-        this.toastService.success('Swap request cancelled.');
+        this.toastService.success(this.translate.instant('ess.roster.toast.swapCancelled'));
         this.loadShiftSwapRequests();
       },
-      error: () => this.toastService.error('Failed to cancel swap request.'),
+      error: () => this.toastService.error(this.translate.instant('ess.roster.toast.swapCancelFailed')),
     });
   }
 
@@ -1512,7 +1708,7 @@ export class EssPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Leave request submitted.');
+          this.toastService.success(this.translate.instant('ess.leave.toast.submitted'));
           this.leaveTypeId = null;
           this.leaveStartDate = '';
           this.leaveEndDate = '';
@@ -1523,7 +1719,7 @@ export class EssPage {
           this.essService.listMyLeaveBalances(null, null).subscribe((balances) => this.leaveBalances.set([...balances]));
         },
         error: () => {
-          this.toastService.error('Failed to submit leave request.');
+          this.toastService.error(this.translate.instant('ess.leave.toast.submitFailed'));
           this.submittingLeave.set(false);
         },
       });
@@ -1532,10 +1728,10 @@ export class EssPage {
   protected cancelLeaveRequest(request: LeaveRequest): void {
     this.essService.cancelLeaveRequest(request.id, null).subscribe({
       next: () => {
-        this.toastService.success('Leave request cancelled.');
+        this.toastService.success(this.translate.instant('ess.leave.toast.cancelled'));
         this.loadLeaveRequests();
       },
-      error: () => this.toastService.error('Failed to cancel leave request.'),
+      error: () => this.toastService.error(this.translate.instant('ess.leave.toast.cancelFailed')),
     });
   }
 
@@ -1557,7 +1753,7 @@ export class EssPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Overtime request submitted.');
+          this.toastService.success(this.translate.instant('ess.overtime.toast.submitted'));
           this.overtimeDate = '';
           this.overtimeHours = 0;
           this.overtimeReason = '';
@@ -1565,7 +1761,7 @@ export class EssPage {
           this.essService.listMyOvertimeRequests(null).subscribe((requests) => this.overtimeRequests.set([...requests]));
         },
         error: () => {
-          this.toastService.error('Failed to submit overtime request.');
+          this.toastService.error(this.translate.instant('ess.overtime.toast.submitFailed'));
           this.submittingOvertime.set(false);
         },
       });
@@ -1614,13 +1810,13 @@ export class EssPage {
 
     this.essService.createExpenseClaim({ currency: this.expenseCurrency, costCenterId: this.expenseCostCenterId }).subscribe({
       next: () => {
-        this.toastService.success('Expense claim created.');
+        this.toastService.success(this.translate.instant('ess.expenses.toast.claimCreated'));
         this.expenseCostCenterId = null;
         this.submittingExpenseClaim.set(false);
         this.loadExpenseClaims();
       },
       error: () => {
-        this.toastService.error('Failed to create expense claim.');
+        this.toastService.error(this.translate.instant('ess.expenses.toast.claimCreateFailed'));
         this.submittingExpenseClaim.set(false);
       },
     });
@@ -1642,14 +1838,14 @@ export class EssPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Line added.');
+          this.toastService.success(this.translate.instant('ess.expenses.toast.lineAdded'));
           this.expenseLineAmount = 0;
           this.expenseLineDescription = '';
           this.addingExpenseLine.set(false);
           this.loadExpenseClaims();
         },
         error: () => {
-          this.toastService.error('Failed to add line.');
+          this.toastService.error(this.translate.instant('ess.expenses.toast.lineAddFailed'));
           this.addingExpenseLine.set(false);
         },
       });
@@ -1658,10 +1854,10 @@ export class EssPage {
   protected submitExpenseClaim(claim: ExpenseClaim): void {
     this.essService.submitExpenseClaim(claim.id).subscribe({
       next: () => {
-        this.toastService.success('Expense claim submitted.');
+        this.toastService.success(this.translate.instant('ess.expenses.toast.claimSubmitted'));
         this.loadExpenseClaims();
       },
-      error: () => this.toastService.error('Failed to submit expense claim.'),
+      error: () => this.toastService.error(this.translate.instant('ess.expenses.toast.claimSubmitFailed')),
     });
   }
 
@@ -1755,13 +1951,13 @@ export class EssPage {
 
     this.essService.submitSurveyResponse(detail.survey.id, { answers }).subscribe({
       next: () => {
-        this.toastService.success('Response submitted. Thank you.');
+        this.toastService.success(this.translate.instant('ess.surveys.toast.responseSubmitted'));
         this.selectedSurvey.set(null);
         this.surveyAnswerValues = {};
         this.submittingSurveyResponse.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to submit your response.');
+        this.toastService.error(this.translate.instant('ess.surveys.toast.responseSubmitFailed'));
         this.submittingSurveyResponse.set(false);
       },
     });
@@ -1804,7 +2000,7 @@ export class EssPage {
       })
       .subscribe({
         next: (id) => {
-          this.toastService.success('Ticket submitted.');
+          this.toastService.success(this.translate.instant('ess.tickets.toast.submitted'));
           this.ticketSubject = '';
           this.ticketDescription = '';
           this.submittingTicket.set(false);
@@ -1812,7 +2008,7 @@ export class EssPage {
           this.essService.getMyTicketById(id).subscribe((t) => this.selectedTicket.set(t));
         },
         error: () => {
-          this.toastService.error('Failed to submit ticket.');
+          this.toastService.error(this.translate.instant('ess.tickets.toast.submitFailed'));
           this.submittingTicket.set(false);
         },
       });
@@ -1831,12 +2027,12 @@ export class EssPage {
 
     this.essService.addMyTicketComment(ticket.id, this.newTicketCommentInput).subscribe({
       next: () => {
-        this.toastService.success('Comment added.');
+        this.toastService.success(this.translate.instant('ess.tickets.toast.commentAdded'));
         this.newTicketCommentInput = '';
         this.addingTicketComment.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to add comment.');
+        this.toastService.error(this.translate.instant('ess.tickets.toast.commentAddFailed'));
         this.addingTicketComment.set(false);
       },
     });

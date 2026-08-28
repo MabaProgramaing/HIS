@@ -1,8 +1,10 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.DependentRelationship enum member exactly -- the API returns Relationship.ToString().
+ * `translationKey` maps to `employeeDependents.relationshipTypes.*` in the i18n catalogs. */
 export const DEPENDENT_RELATIONSHIPS = [
-  { value: 0, label: 'Spouse' },
-  { value: 1, label: 'Child' },
-  { value: 2, label: 'Parent' },
-  { value: 3, label: 'Other' },
+  { value: 0, name: 'Spouse', translationKey: 'spouse' },
+  { value: 1, name: 'Child', translationKey: 'child' },
+  { value: 2, name: 'Parent', translationKey: 'parent' },
+  { value: 3, name: 'Other', translationKey: 'other' },
 ] as const;
 
 export interface EmployeeDependent {

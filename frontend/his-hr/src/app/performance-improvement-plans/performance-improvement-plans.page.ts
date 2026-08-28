@@ -4,16 +4,17 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { PerformanceImprovementPlan } from './performance-improvement-plans.models';
+import { PIP_OUTCOMES, PerformanceImprovementPlan } from './performance-improvement-plans.models';
 import { PerformanceImprovementPlanService } from './performance-improvement-plans.service';
 
 @Component({
   selector: 'his-hr-performance-improvement-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,82 +22,86 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
       </div>
 
       <div class="master-data-page">
-        <h1>Performance Improvement Plans</h1>
+        <h1>{{ 'performanceImprovementPlans.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Improvement Plan</h2>
+            <h2 class="master-data-page__card-title">{{ 'performanceImprovementPlans.list.newPlan' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="pip-employee-id">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'performanceImprovementPlans.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="pip-employee-id"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'performanceImprovementPlans.list.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="pip-manager-id">
-                Manager <span aria-hidden="true">*</span>
+                {{ 'performanceImprovementPlans.manager' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="pip-manager-id"
                   formControlName="managerId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select manager..."
+                  [placeholder]="'performanceImprovementPlans.list.selectManager' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="pip-hr-representative-id">
-                HR Representative (optional)
+                {{ 'performanceImprovementPlans.list.hrRepresentativeLabel' | translate }}
                 <p-select
                   inputId="pip-hr-representative-id"
                   formControlName="hrRepresentativeId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="— (none)"
+                  [placeholder]="'performanceImprovementPlans.list.noneOption' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
                 />
               </label>
 
-              <gl-input label="Issue" formControlName="issue" [required]="true" />
-              <gl-input label="Expected Improvement" formControlName="expectedImprovement" [required]="true" />
-              <gl-input label="Support Provided" formControlName="supportProvided" placeholder="optional" />
+              <gl-input [label]="'performanceImprovementPlans.issue' | translate" formControlName="issue" [required]="true" />
+              <gl-input [label]="'performanceImprovementPlans.expectedImprovement' | translate" formControlName="expectedImprovement" [required]="true" />
+              <gl-input
+                [label]="'performanceImprovementPlans.supportProvided' | translate"
+                formControlName="supportProvided"
+                [placeholder]="'performanceImprovementPlans.optionalPlaceholder' | translate"
+              />
 
               <div class="eval-page__row">
-                <gl-input type="date" label="Start Date" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" label="End Date" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'performanceImprovementPlans.list.startDate' | translate" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'performanceImprovementPlans.list.endDate' | translate" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
               </div>
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Plan</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'performanceImprovementPlans.list.createPlan' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Plans</h2>
+            <h2 class="master-data-page__card-title">{{ 'performanceImprovementPlans.list.sectionPlans' | translate }}</h2>
 
             <p-table [value]="plans()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Manager</th>
-                  <th>Issue</th>
-                  <th>Period</th>
-                  <th>Outcome</th>
+                  <th>{{ 'performanceImprovementPlans.employee' | translate }}</th>
+                  <th>{{ 'performanceImprovementPlans.manager' | translate }}</th>
+                  <th>{{ 'performanceImprovementPlans.issue' | translate }}</th>
+                  <th>{{ 'performanceImprovementPlans.period' | translate }}</th>
+                  <th>{{ 'performanceImprovementPlans.outcome' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
@@ -105,11 +110,11 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
                   <td>{{ p.managerName }}</td>
                   <td>{{ p.issue }}</td>
                   <td>{{ p.startDate }} – {{ p.endDate }}</td>
-                  <td>{{ p.outcome }}</td>
+                  <td>{{ outcomeLabels()[p.outcome] || p.outcome }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">No improvement plans yet.</td></tr>
+                <tr><td colspan="5" class="master-data-page__empty">{{ 'performanceImprovementPlans.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -125,6 +130,12 @@ export class PerformanceImprovementPlansPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
+
+  protected readonly outcomeLabels = computed<Record<string, string>>(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(PIP_OUTCOMES.map((o) => [o.name, this.translate.instant(`performanceImprovementPlans.outcomes.${o.translationKey}`)]));
+  });
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
@@ -176,12 +187,12 @@ export class PerformanceImprovementPlansPage {
       )
       .subscribe({
         next: (id) => {
-          this.toastService.success('Improvement plan created.');
+          this.toastService.success(this.translate.instant('performanceImprovementPlans.toast.created'));
           this.creating.set(false);
           this.router.navigate(['/performance-improvement-plans', id]);
         },
         error: () => {
-          this.toastService.error('Failed to create improvement plan.');
+          this.toastService.error(this.translate.instant('performanceImprovementPlans.toast.createFailed'));
           this.creating.set(false);
         },
       });

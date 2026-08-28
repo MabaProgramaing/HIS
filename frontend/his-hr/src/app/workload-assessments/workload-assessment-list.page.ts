@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -15,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-workload-assessment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,15 +25,15 @@ const PAGE_SIZE = 20;
 
       <div class="we-list">
         <header class="we-list__header">
-          <h1>Workload Assessments</h1>
-          <gl-button routerLink="/workload-assessments/new">+ New Assessment</gl-button>
+          <h1>{{ 'workloadAssessments.list.title' | translate }}</h1>
+          <gl-button routerLink="/workload-assessments/new">{{ 'workloadAssessments.list.new' | translate }}</gl-button>
         </header>
 
         <div class="we-list__filters">
           <label class="we-list__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="we-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'workloadAssessments.list.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -41,9 +42,9 @@ const PAGE_SIZE = 20;
 
           @if (facilityId()) {
             <label class="we-list__field">
-              Org Unit
+              {{ 'workloadAssessments.list.orgUnit' | translate }}
               <select class="we-list__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'workloadAssessments.list.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -56,18 +57,18 @@ const PAGE_SIZE = 20;
           <table class="we-list__table">
             <thead>
               <tr>
-                <th>Org Unit</th>
-                <th>Period Start</th>
-                <th>Period End</th>
-                <th>Notes</th>
-                <th class="master-data-page__actions-col">Actions</th>
+                <th>{{ 'workloadAssessments.list.orgUnit' | translate }}</th>
+                <th>{{ 'workloadAssessments.list.columnPeriodStart' | translate }}</th>
+                <th>{{ 'workloadAssessments.list.columnPeriodEnd' | translate }}</th>
+                <th>{{ 'workloadAssessments.list.columnNotes' | translate }}</th>
+                <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
               </tr>
             </thead>
             <tbody>
               @if (loading()) {
-                <tr><td colspan="5" class="we-list__loading">Loading...</td></tr>
+                <tr><td colspan="5" class="we-list__loading">{{ 'workloadAssessments.list.loading' | translate }}</td></tr>
               } @else if (assessments().length === 0) {
-                <tr><td colspan="5" class="we-list__loading">No workload assessments found.</td></tr>
+                <tr><td colspan="5" class="we-list__loading">{{ 'workloadAssessments.list.noResults' | translate }}</td></tr>
               } @else {
                 @for (a of assessments(); track a.id) {
                   <tr>
@@ -76,8 +77,8 @@ const PAGE_SIZE = 20;
                     <td>{{ a.periodEnd }}</td>
                     <td>{{ a.notes ?? '—' }}</td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="edit(a)">Edit</gl-button>
-                      <gl-button variant="ghost" (pressed)="viewRequiredStaffing(a)">Required Staffing</gl-button>
+                      <gl-button variant="ghost" (pressed)="edit(a)">{{ 'workloadAssessments.list.edit' | translate }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="viewRequiredStaffing(a)">{{ 'workloadAssessments.list.viewRequiredStaffing' | translate }}</gl-button>
                     </td>
                   </tr>
                 }
@@ -88,9 +89,9 @@ const PAGE_SIZE = 20;
 
         @if (totalCount() > 0) {
           <div class="we-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="we-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="we-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -104,6 +105,7 @@ export class WorkloadAssessmentListPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly assessments = signal<WorkloadAssessment[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
@@ -172,7 +174,7 @@ export class WorkloadAssessmentListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load workload assessments.');
+        this.toastService.error(this.translate.instant('workloadAssessments.toast.loadFailed'));
         this.loading.set(false);
       },
     });

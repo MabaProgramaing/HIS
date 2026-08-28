@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PayrollRun } from '../payroll-runs/payroll-runs.models';
 import { PayrollRunService } from '../payroll-runs/payroll-runs.service';
@@ -11,7 +12,7 @@ import { DashboardsService } from './dashboards.service';
 @Component({
   selector: 'his-hr-payroll-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,13 +20,13 @@ import { DashboardsService } from './dashboards.service';
       </div>
 
       <div class="dashboard-page">
-        <h1>Payroll Dashboard</h1>
+        <h1>{{ 'dashboards.payroll.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Payroll Run <span class="dashboard-page__field-required" aria-hidden="true">*</span>
+            {{ 'dashboards.payroll.payrollRun' | translate }} <span class="dashboard-page__field-required" aria-hidden="true">*</span>
             <select class="dashboard-page__select" [ngModel]="payrollRunId()" (ngModelChange)="onPayrollRunChange($event)">
-              <option [ngValue]="null">Select payroll run...</option>
+              <option [ngValue]="null">{{ 'dashboards.payroll.selectPayrollRun' | translate }}</option>
               @for (run of payrollRuns(); track run.id) {
                 <option [ngValue]="run.id">{{ run.payrollRunNumber }}</option>
               }
@@ -33,61 +34,61 @@ import { DashboardsService } from './dashboards.service';
           </label>
 
           <label class="dashboard-page__field">
-            Trend Run Count
+            {{ 'dashboards.payroll.trendRunCount' | translate }}
             <input class="dashboard-page__select" type="number" [ngModel]="trendRunCount()" (ngModelChange)="onTrendRunCountChange($event)" />
           </label>
         </div>
 
         @if (!payrollRunId()) {
-          <p class="dashboard-page__empty">Select a payroll run to view its dashboard.</p>
+          <p class="dashboard-page__empty">{{ 'dashboards.payroll.selectRunPrompt' | translate }}</p>
         } @else if (loading()) {
-          <p class="dashboard-page__empty">Loading...</p>
+          <p class="dashboard-page__empty">{{ 'dashboards.common.loading' | translate }}</p>
         } @else if (dashboard(); as d) {
           <div class="dashboard-page__kpi-grid">
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Gross Payroll</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.grossPayroll' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ d.grossPayroll | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Net Payroll</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.netPayroll' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ d.netPayroll | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Allowances</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.allowances' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ d.allowances | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Overtime</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.overtime' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ d.overtime | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Employer Contributions</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.employerContributions' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ d.employerContributions | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Gross Variance</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.grossVariance' | translate }}</span>
               <span class="dashboard-page__kpi-value" [class.dashboard-page__kpi-value--danger]="(d.grossVariancePercent ?? 0) < 0">
                 {{ d.grossVariancePercent === null ? '—' : (d.grossVariancePercent | number: '1.1-1') + '%' }}
               </span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Net Variance</span>
+              <span class="dashboard-page__kpi-label">{{ 'dashboards.payroll.kpis.netVariance' | translate }}</span>
               <span class="dashboard-page__kpi-value" [class.dashboard-page__kpi-value--danger]="(d.netVariancePercent ?? 0) < 0">
                 {{ d.netVariancePercent === null ? '—' : (d.netVariancePercent | number: '1.1-1') + '%' }}
               </span>
             </div>
           </div>
 
-          <h2 class="dashboard-page__section-title">Cost by Department</h2>
+          <h2 class="dashboard-page__section-title">{{ 'dashboards.payroll.sections.costByDepartment' | translate }}</h2>
           @if (d.departmentCost.length === 0) {
-            <p class="dashboard-page__empty">No data.</p>
+            <p class="dashboard-page__empty">{{ 'dashboards.common.noData' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Org Unit</th>
-                    <th>Total Cost</th>
+                    <th>{{ 'dashboards.common.orgUnit' | translate }}</th>
+                    <th>{{ 'dashboards.common.totalCost' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -102,16 +103,16 @@ import { DashboardsService } from './dashboards.service';
             </div>
           }
 
-          <h2 class="dashboard-page__section-title">Cost by Cost Center</h2>
+          <h2 class="dashboard-page__section-title">{{ 'dashboards.payroll.sections.costByCostCenter' | translate }}</h2>
           @if (d.costCenterCost.length === 0) {
-            <p class="dashboard-page__empty">No data.</p>
+            <p class="dashboard-page__empty">{{ 'dashboards.common.noData' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Cost Center</th>
-                    <th>Total Cost</th>
+                    <th>{{ 'dashboards.common.costCenter' | translate }}</th>
+                    <th>{{ 'dashboards.common.totalCost' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -126,25 +127,25 @@ import { DashboardsService } from './dashboards.service';
             </div>
           }
 
-          <h2 class="dashboard-page__section-title">Trend</h2>
+          <h2 class="dashboard-page__section-title">{{ 'dashboards.payroll.sections.trend' | translate }}</h2>
           @if (d.trend.length === 0) {
-            <p class="dashboard-page__empty">No trend data.</p>
+            <p class="dashboard-page__empty">{{ 'dashboards.payroll.noTrendData' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Run</th>
-                    <th>Pay Period</th>
-                    <th>Gross Earnings</th>
-                    <th>Net Pay</th>
+                    <th>{{ 'dashboards.payroll.table.run' | translate }}</th>
+                    <th>{{ 'dashboards.payroll.table.payPeriod' | translate }}</th>
+                    <th>{{ 'dashboards.payroll.table.grossEarnings' | translate }}</th>
+                    <th>{{ 'dashboards.payroll.table.netPay' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (point of d.trend; track point.payrollRunNumber) {
                     <tr>
                       <td>{{ point.payrollRunNumber }}</td>
-                      <td>{{ point.payPeriodStart }} to {{ point.payPeriodEnd }}</td>
+                      <td>{{ point.payPeriodStart }} {{ 'dashboards.common.to' | translate }} {{ point.payPeriodEnd }}</td>
                       <td>{{ point.grossEarnings | number: '1.0-2' }}</td>
                       <td>{{ point.netPay | number: '1.0-2' }}</td>
                     </tr>
@@ -154,7 +155,7 @@ import { DashboardsService } from './dashboards.service';
             </div>
           }
         } @else {
-          <p class="dashboard-page__empty">Failed to load payroll dashboard.</p>
+          <p class="dashboard-page__empty">{{ 'dashboards.payroll.toast.loadFailed' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -165,6 +166,7 @@ export class PayrollDashboardPage {
   private readonly dashboardsService = inject(DashboardsService);
   private readonly payrollRunService = inject(PayrollRunService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly payrollRuns = signal<PayrollRun[]>([]);
   protected readonly payrollRunId = signal<string | null>(null);
@@ -202,7 +204,7 @@ export class PayrollDashboardPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load payroll dashboard.');
+        this.toastService.error(this.translate.instant('dashboards.payroll.toast.loadFailed'));
         this.loading.set(false);
       },
     });

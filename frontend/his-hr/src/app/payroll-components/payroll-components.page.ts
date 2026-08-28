@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -33,6 +34,7 @@ import { PayrollComponentService } from './payroll-components.service';
     TableModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -41,35 +43,40 @@ import { PayrollComponentService } from './payroll-components.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Payroll Components</h1>
+        <h1>{{ 'payrollComponents.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Payroll Component</h2>
+            <h2 class="master-data-page__card-title">{{ 'payrollComponents.newTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. BASIC" />
-              <gl-input label="Name (English)" formControlName="name" [required]="true" />
-              <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" />
+              <gl-input
+                [label]="'common.code' | translate"
+                formControlName="code"
+                [required]="true"
+                [placeholder]="'payrollComponents.codePlaceholder' | translate"
+              />
+              <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" />
+              <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" />
 
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="component-type">
-                  Component Type <span aria-hidden="true">*</span>
+                  {{ 'payrollComponents.componentType' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="component-type"
                     formControlName="componentType"
-                    [options]="componentTypes"
+                    [options]="componentTypes()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="component-calculation-method">
-                  Calculation Method <span aria-hidden="true">*</span>
+                  {{ 'payrollComponents.calculationMethod' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="component-calculation-method"
                     formControlName="calculationMethod"
-                    [options]="calculationMethods"
+                    [options]="calculationMethods()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
@@ -79,38 +86,43 @@ import { PayrollComponentService } from './payroll-components.service';
 
               @if (form.controls.calculationMethod.value === sourceEventAmountMethod) {
                 <label class="master-data-page__field" for="component-source-event">
-                  Source Event Type <span aria-hidden="true">*</span>
+                  {{ 'payrollComponents.sourceEventType' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="component-source-event"
                     formControlName="sourceEventType"
-                    [options]="sourceEventTypes"
+                    [options]="sourceEventTypes()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Select source event..."
+                    [placeholder]="'payrollComponents.selectSourceEventPlaceholder' | translate"
                     fluid
                   />
                 </label>
               }
 
               <div class="eval-page__row">
-                <gl-input label="Rate Value" type="number" formControlName="rateValue" placeholder="optional" />
-                <gl-input label="Calculation Order" type="number" formControlName="calculationOrder" [required]="true" />
+                <gl-input
+                  [label]="'payrollComponents.rateValue' | translate"
+                  type="number"
+                  formControlName="rateValue"
+                  [placeholder]="'payrollComponents.optionalPlaceholder' | translate"
+                />
+                <gl-input [label]="'payrollComponents.calculationOrder' | translate" type="number" formControlName="calculationOrder" [required]="true" />
               </div>
 
               <label class="master-data-page__toggle" for="component-manual-amount">
                 <p-checkbox inputId="component-manual-amount" [binary]="true" formControlName="requiresManualAmountPerRun" />
-                Requires manual amount per run
+                {{ 'payrollComponents.requiresManualAmount' | translate }}
               </label>
 
               <label class="master-data-page__field" for="component-facility">
-                Facility (blank = all facilities)
+                {{ 'payrollComponents.facilityLabel' | translate }}
                 <p-select
                   inputId="component-facility"
                   formControlName="facilityId"
                   [options]="facilities()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="All facilities"
+                  [placeholder]="'payrollComponents.allFacilities' | translate"
                   [showClear]="true"
                   fluid
                 />
@@ -118,30 +130,35 @@ import { PayrollComponentService } from './payroll-components.service';
 
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="component-employee-type">
-                  Employee Type (blank = all)
+                  {{ 'payrollComponents.employeeTypeLabel' | translate }}
                   <p-select
                     inputId="component-employee-type"
                     formControlName="employeeType"
-                    [options]="employeeTypes"
+                    [options]="employeeTypes()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="All employee types"
+                    [placeholder]="'payrollComponents.allEmployeeTypes' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Min Job Grade Level" type="number" formControlName="minJobGradeLevel" placeholder="optional" />
+                <gl-input
+                  [label]="'payrollComponents.minJobGradeLevel' | translate"
+                  type="number"
+                  formControlName="minJobGradeLevel"
+                  [placeholder]="'payrollComponents.optionalPlaceholder' | translate"
+                />
               </div>
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Component</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'payrollComponents.addButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Components</h2>
+              <h2 class="master-data-page__card-title">{{ 'payrollComponents.componentsTitle' | translate }}</h2>
               <label class="master-data-page__toggle" for="components-show-inactive">
                 <p-checkbox
                   inputId="components-show-inactive"
@@ -149,37 +166,37 @@ import { PayrollComponentService } from './payroll-components.service';
                   [ngModel]="showInactive()"
                   (onChange)="toggleShowInactive()"
                 />
-                Show inactive
+                {{ 'common.showInactive' | translate }}
               </label>
             </div>
 
             <p-table [value]="components()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Calculation</th>
-                  <th>Scope</th>
-                  <th>Status</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'payrollComponents.columnCalculation' | translate }}</th>
+                  <th>{{ 'payrollComponents.columnScope' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-c>
                 <tr>
                   <td class="master-data-page__code">{{ c.code }}</td>
                   <td>{{ c.name }}</td>
-                  <td>{{ c.componentType }}</td>
-                  <td>{{ c.calculationMethod }}@if (c.sourceEventType) { ({{ c.sourceEventType }}) }</td>
-                  <td>{{ c.facilityName ?? 'All facilities' }}@if (c.employeeType) { / {{ c.employeeType }} }</td>
-                  <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="c.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td>{{ componentTypeLabel(c.componentType) }}</td>
+                  <td>{{ calculationMethodLabel(c.calculationMethod) }}@if (c.sourceEventType) { ({{ sourceEventTypeLabel(c.sourceEventType) }}) }</td>
+                  <td>{{ c.facilityName ?? ('payrollComponents.allFacilities' | translate) }}@if (c.employeeType) { / {{ employeeTypeLabel(c.employeeType) }} }</td>
+                  <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="toggleActive(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                    <gl-button variant="ghost" (pressed)="toggleActive(c)">{{ (c.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="7" class="master-data-page__empty">No payroll components yet.</td></tr>
+                <tr><td colspan="7" class="master-data-page__empty">{{ 'payrollComponents.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -194,12 +211,25 @@ export class PayrollComponentsPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly componentTypes = [...PAYROLL_COMPONENT_TYPES];
-  protected readonly calculationMethods = [...PAYROLL_CALCULATION_METHODS];
-  protected readonly sourceEventTypes = [...PAYROLL_SOURCE_EVENT_TYPES];
+  protected readonly componentTypes = computed(() => {
+    this.translate.currentLang();
+    return PAYROLL_COMPONENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`payrollComponents.types.${t.translationKey}`) }));
+  });
+  protected readonly calculationMethods = computed(() => {
+    this.translate.currentLang();
+    return PAYROLL_CALCULATION_METHODS.map((m) => ({ value: m.value, label: this.translate.instant(`payrollComponents.calculationMethods.${m.translationKey}`) }));
+  });
+  protected readonly sourceEventTypes = computed(() => {
+    this.translate.currentLang();
+    return PAYROLL_SOURCE_EVENT_TYPES.map((s) => ({ value: s.value, label: this.translate.instant(`payrollComponents.sourceEventTypes.${s.translationKey}`) }));
+  });
   protected readonly sourceEventAmountMethod = PAYROLL_SOURCE_EVENT_AMOUNT_METHOD;
-  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
+  protected readonly employeeTypes = computed(() => {
+    this.translate.currentLang();
+    return EMPLOYEE_TYPES.map((e) => ({ value: e.value, label: this.translate.instant(`payrollComponents.employeeTypes.${this.employeeTypeKey(e.name)}`) }));
+  });
 
   protected readonly components = signal<PayrollComponent[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
@@ -226,6 +256,30 @@ export class PayrollComponentsPage {
     this.loadComponents();
   }
 
+  protected componentTypeLabel(name: string): string {
+    const t = PAYROLL_COMPONENT_TYPES.find((x) => x.name === name);
+    return t ? this.translate.instant(`payrollComponents.types.${t.translationKey}`) : name;
+  }
+
+  protected calculationMethodLabel(name: string): string {
+    const m = PAYROLL_CALCULATION_METHODS.find((x) => x.name === name);
+    return m ? this.translate.instant(`payrollComponents.calculationMethods.${m.translationKey}`) : name;
+  }
+
+  protected sourceEventTypeLabel(name: string): string {
+    const s = PAYROLL_SOURCE_EVENT_TYPES.find((x) => x.name === name);
+    return s ? this.translate.instant(`payrollComponents.sourceEventTypes.${s.translationKey}`) : name;
+  }
+
+  protected employeeTypeLabel(name: string): string {
+    const e = EMPLOYEE_TYPES.find((x) => x.name === name);
+    return e ? this.translate.instant(`payrollComponents.employeeTypes.${this.employeeTypeKey(e.name)}`) : name;
+  }
+
+  private employeeTypeKey(name: string): string {
+    return name.charAt(0).toLowerCase() + name.slice(1);
+  }
+
   protected create(): void {
     if (this.form.invalid) {
       return;
@@ -245,13 +299,13 @@ export class PayrollComponentsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Payroll component created.');
+          this.toastService.success(this.translate.instant('payrollComponents.toast.created'));
           this.form.reset({ componentType: 1, calculationMethod: 1, calculationOrder: 1, requiresManualAmountPerRun: false });
           this.creating.set(false);
           this.loadComponents();
         },
         error: () => {
-          this.toastService.error('Failed to create payroll component.');
+          this.toastService.error(this.translate.instant('payrollComponents.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -262,10 +316,10 @@ export class PayrollComponentsPage {
 
     this.componentService.setActive(component.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Component activated.' : 'Component deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'payrollComponents.toast.activated' : 'payrollComponents.toast.deactivated'));
         this.loadComponents();
       },
-      error: () => this.toastService.error('Failed to update component status.'),
+      error: () => this.toastService.error(this.translate.instant('payrollComponents.toast.updateStatusFailed')),
     });
   }
 

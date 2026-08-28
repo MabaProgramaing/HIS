@@ -2,18 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { EmployeeLoan, LOAN_TYPES } from './loans.models';
+import { EmployeeLoan, LOAN_STATUSES, LOAN_TYPES } from './loans.models';
 import { LoanService } from './loans.service';
 
 @Component({
   selector: 'his-hr-loans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,75 +22,80 @@ import { LoanService } from './loans.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Loans &amp; Advances</h1>
+        <h1>{{ 'loans.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Loan / Advance</h2>
+            <h2 class="master-data-page__card-title">{{ 'loans.list.newSectionTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="loan-employee">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'loans.list.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="loan-employee"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'loans.list.selectEmployeePlaceholder' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="loan-type">
-                Loan Type
+                {{ 'loans.list.loanType' | translate }}
                 <p-select
                   inputId="loan-type"
                   formControlName="loanType"
-                  [options]="loanTypes"
+                  [options]="loanTypes()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
 
-              <gl-input label="Principal" type="number" formControlName="principal" [required]="true" />
-              <gl-input label="Interest Rate (%)" type="number" formControlName="interestRate" placeholder="optional" />
-              <gl-input label="Number of Installments" type="number" formControlName="numberOfInstallments" [required]="true" />
-              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input label="Reason" formControlName="reason" placeholder="optional" />
+              <gl-input [label]="'loans.list.principal' | translate" type="number" formControlName="principal" [required]="true" />
+              <gl-input
+                [label]="'loans.list.interestRate' | translate"
+                type="number"
+                formControlName="interestRate"
+                [placeholder]="'loans.list.optionalPlaceholder' | translate"
+              />
+              <gl-input [label]="'loans.list.numberOfInstallments' | translate" type="number" formControlName="numberOfInstallments" [required]="true" />
+              <gl-input [label]="'loans.list.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+              <gl-input [label]="'loans.list.reason' | translate" formControlName="reason" [placeholder]="'loans.list.optionalPlaceholder' | translate" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Request Loan</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'loans.list.requestLoan' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Loans &amp; Advances</h2>
+            <h2 class="master-data-page__card-title">{{ 'loans.list.title' | translate }}</h2>
 
             <p-table [value]="loans()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Type</th>
-                  <th>Principal</th>
-                  <th>Balance</th>
-                  <th>Status</th>
+                  <th>{{ 'loans.list.employee' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'loans.list.principal' | translate }}</th>
+                  <th>{{ 'loans.list.balance' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-l>
                 <tr (click)="open(l)" class="master-data-page__row">
                   <td>{{ l.employeeName }}</td>
-                  <td>{{ l.loanType }}</td>
+                  <td>{{ typeLabels()[l.loanType] ?? l.loanType }}</td>
                   <td>{{ l.principal }}</td>
                   <td>{{ l.balance }}</td>
-                  <td>{{ l.status }}</td>
+                  <td>{{ statusLabels()[l.status] ?? l.status }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">No loans or advances yet.</td></tr>
+                <tr><td colspan="5" class="master-data-page__empty">{{ 'loans.list.noResults' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -105,8 +111,20 @@ export class LoansPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly loanTypes = [...LOAN_TYPES];
+  protected readonly loanTypes = computed(() => {
+    this.translate.currentLang();
+    return LOAN_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`loans.types.${t.translationKey}`) }));
+  });
+  protected readonly typeLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(LOAN_TYPES.map((t) => [t.name, this.translate.instant(`loans.types.${t.translationKey}`)]));
+  });
+  protected readonly statusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(LOAN_STATUSES.map((s) => [s.name, this.translate.instant(`loans.statuses.${s.translationKey}`)]));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly loans = signal<EmployeeLoan[]>([]);
@@ -142,12 +160,12 @@ export class LoansPage {
 
     this.loanService.create({ ...value, employeeId: value.employeeId, reason: value.reason || null }, crypto.randomUUID()).subscribe({
       next: (id) => {
-        this.toastService.success('Loan request created.');
+        this.toastService.success(this.translate.instant('loans.toast.created'));
         this.creating.set(false);
         this.router.navigate(['/loans', id]);
       },
       error: () => {
-        this.toastService.error('Failed to create loan request.');
+        this.toastService.error(this.translate.instant('loans.toast.createFailed'));
         this.creating.set(false);
       },
     });

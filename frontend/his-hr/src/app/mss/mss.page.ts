@@ -1,21 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
-import { EmployeeDocument } from '../documents/document.models';
+import { EmployeeDocument, DOCUMENT_TYPES, VERIFICATION_STATUSES } from '../documents/document.models';
 import { AttendanceRecord } from '../attendance/attendance.models';
-import { AttendanceAdjustmentRequest } from '../attendance-adjustments/attendance-adjustment.models';
+import { AttendanceAdjustmentRequest, ADJUSTMENT_TYPES } from '../attendance-adjustments/attendance-adjustment.models';
 import { RosterEntry, RosterPeriod } from '../rostering/roster.models';
 import { ShiftSwapRequest } from '../shift-marketplace/shift-marketplace.models';
 import { LeaveRequest } from '../leave-requests/leave-requests.models';
 import { OvertimeRequest } from '../overtime/overtime.models';
 import { ProbationRecordSummary } from '../probation/probation.models';
-import { PerformanceReview } from '../performance-reviews/performance-reviews.models';
-import { PerformanceGoal } from '../goals/goals.models';
+import { PerformanceReview, PERFORMANCE_REVIEW_STATUSES } from '../performance-reviews/performance-reviews.models';
+import { PerformanceGoal, GOAL_STATUSES } from '../goals/goals.models';
 import { TrainingComplianceRow } from '../training/training.models';
 import { Credential } from '../credentials/credential.models';
-import { CompensationChangeRequest } from '../compensation-requests/compensation-requests.models';
+import { CompensationChangeRequest, COMPENSATION_CHANGE_TYPES, COMPENSATION_REQUEST_STATUSES } from '../compensation-requests/compensation-requests.models';
 import { Requisition } from '../requisitions/requisition.models';
 import { REQUISITION_STATUSES } from '../requisitions/requisition.models';
 import { WorkforcePlanningSummary } from '../workforce-planning/workforce-planning.models';
@@ -37,28 +38,124 @@ type MssTab =
   | 'requisitions'
   | 'salary-reviews';
 
-const TABS: { id: MssTab; label: string }[] = [
-  { id: 'profile', label: 'Team Profile' },
-  { id: 'attendance', label: 'Team Attendance' },
-  { id: 'roster', label: 'Team Roster' },
-  { id: 'approvals', label: 'Approvals' },
-  { id: 'documents', label: 'Team Documents' },
-  { id: 'probation', label: 'Team Probation' },
-  { id: 'performance', label: 'Team Performance' },
-  { id: 'goals', label: 'Team Goals' },
-  { id: 'training', label: 'Training Compliance' },
-  { id: 'credentials', label: 'Credential Expiry' },
-  { id: 'workforce', label: 'Headcount & Cost' },
-  { id: 'requisitions', label: 'Open Requisitions' },
-  { id: 'salary-reviews', label: 'Salary Reviews' },
+const TAB_IDS: MssTab[] = [
+  'profile',
+  'attendance',
+  'roster',
+  'approvals',
+  'documents',
+  'probation',
+  'performance',
+  'goals',
+  'training',
+  'credentials',
+  'workforce',
+  'requisitions',
+  'salary-reviews',
 ];
 
+/** Maps each tab id to its `mss.tabs.*` translation key -- `salary-reviews` can't be used as a key segment as-is. */
+const TAB_TRANSLATION_KEYS: Record<MssTab, string> = {
+  profile: 'profile',
+  attendance: 'attendance',
+  roster: 'roster',
+  approvals: 'approvals',
+  documents: 'documents',
+  probation: 'probation',
+  performance: 'performance',
+  goals: 'goals',
+  training: 'training',
+  credentials: 'credentials',
+  workforce: 'workforce',
+  requisitions: 'requisitions',
+  'salary-reviews': 'salaryReviews',
+};
+
 const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({ value: index + 1, label }));
+
+/** `name` matches requisition.models.ts REQUISITION_STATUSES (GreenLand.Domain.Entities.Hr.RequisitionStatus.ToString()).
+ * That file has not been converted to the translationKey pattern yet, so this local, MSS-scoped mapping backs the
+ * `mss.requisitions.statuses.*` keys instead of touching the shared model (which is still consumed as raw strings by
+ * the not-yet-converted requisition list/form pages). */
+const REQUISITION_STATUS_ENTRIES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'PendingApproval', translationKey: 'pendingApproval' },
+  { name: 'Approved', translationKey: 'approved' },
+  { name: 'Rejected', translationKey: 'rejected' },
+  { name: 'Published', translationKey: 'published' },
+  { name: 'OnHold', translationKey: 'onHold' },
+  { name: 'Closed', translationKey: 'closed' },
+  { name: 'Cancelled', translationKey: 'cancelled' },
+] as const;
+
+/** `name` matches employee.models.ts EMPLOYMENT_STATUSES. That file has not been converted to the translationKey
+ * pattern yet, so this local mapping backs the `mss.team.employmentStatuses.*` keys. */
+const TEAM_EMPLOYMENT_STATUS_ENTRIES = [
+  { name: 'Active', translationKey: 'active' },
+  { name: 'OnLeave', translationKey: 'onLeave' },
+  { name: 'Suspended', translationKey: 'suspended' },
+  { name: 'Terminated', translationKey: 'terminated' },
+] as const;
+
+/** `name` matches roster.models.ts ROSTER_PERIOD_STATUSES. That file has not been converted to the translationKey
+ * pattern yet, so this local mapping backs the `mss.roster.periodStatuses.*` keys. */
+const ROSTER_PERIOD_STATUS_ENTRIES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'Review', translationKey: 'review' },
+  { name: 'Approval', translationKey: 'approval' },
+  { name: 'Published', translationKey: 'published' },
+  { name: 'Modified', translationKey: 'modified' },
+  { name: 'Locked', translationKey: 'locked' },
+  { name: 'Closed', translationKey: 'closed' },
+] as const;
+
+/** `name` matches credential.models.ts CREDENTIAL_STATUSES. That file has not been converted to the translationKey
+ * pattern yet, so this local mapping backs the `mss.credentials.statuses.*` keys. */
+const CREDENTIAL_STATUS_ENTRIES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'PendingVerification', translationKey: 'pendingVerification' },
+  { name: 'Verified', translationKey: 'verified' },
+  { name: 'Rejected', translationKey: 'rejected' },
+  { name: 'Expiring', translationKey: 'expiring' },
+  { name: 'Expired', translationKey: 'expired' },
+  { name: 'Suspended', translationKey: 'suspended' },
+  { name: 'Revoked', translationKey: 'revoked' },
+] as const;
+
+/** `name` matches credential.models.ts CREDENTIAL_CATEGORIES. That file has not been converted to the translationKey
+ * pattern yet, so this local mapping backs the `mss.credentials.categories.*` keys. */
+const CREDENTIAL_CATEGORY_ENTRIES = [
+  { name: 'ProfessionalLicense', translationKey: 'professionalLicense' },
+  { name: 'ProfessionalRegistration', translationKey: 'professionalRegistration' },
+  { name: 'UniversityDegree', translationKey: 'universityDegree' },
+  { name: 'BoardCertification', translationKey: 'boardCertification' },
+  { name: 'Residency', translationKey: 'residency' },
+  { name: 'Fellowship', translationKey: 'fellowship' },
+  { name: 'Specialty', translationKey: 'specialty' },
+  { name: 'Subspecialty', translationKey: 'subspecialty' },
+  { name: 'Bls', translationKey: 'bls' },
+  { name: 'Acls', translationKey: 'acls' },
+  { name: 'Pals', translationKey: 'pals' },
+  { name: 'Atls', translationKey: 'atls' },
+  { name: 'ProfessionalMembership', translationKey: 'professionalMembership' },
+  { name: 'Other', translationKey: 'other' },
+] as const;
+
+/** `name` matches the computed "status" values from GetTrainingComplianceMatrixQueryHandler (Completed / Expired /
+ * Expiring / Missing / Scheduled). There is no shared enum array for this derived status, so this local mapping
+ * backs the `mss.training.statuses.*` keys. */
+const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
+  { name: 'Completed', translationKey: 'completed' },
+  { name: 'Expired', translationKey: 'expired' },
+  { name: 'Expiring', translationKey: 'expiring' },
+  { name: 'Missing', translationKey: 'missing' },
+  { name: 'Scheduled', translationKey: 'scheduled' },
+] as const;
 
 @Component({
   selector: 'his-hr-mss-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -66,18 +163,15 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
       </div>
 
       <div class="master-data-page">
-        <h1>Manager Self-Service</h1>
+        <h1>{{ 'mss.title' | translate }}</h1>
 
         @if (notLinked()) {
-          <p class="master-data-page__empty">
-            Your account is not yet linked to an employee record, so manager self-service isn't available.
-            Contact HR to get your account linked.
-          </p>
+          <p class="master-data-page__empty">{{ 'mss.notLinked' | translate }}</p>
         }
 
         @if (!notLinked()) {
         <div class="master-data-page__tabs" role="tablist" style="flex-wrap: wrap;">
-          @for (tab of tabs; track tab.id) {
+          @for (tab of tabs(); track tab.id) {
             <button
               type="button"
               role="tab"
@@ -94,16 +188,16 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Profile -->
         @if (activeTab() === 'profile') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">My Team</h2>
-            @if (teamProfile().length === 0) {
-              <p class="master-data-page__empty">No direct reports found.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.team.title' | translate }}</h2>
+            @if (teamProfileRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.team.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Number</th><th>Name</th><th>Position</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.number' | translate }}</th><th>{{ 'common.name' | translate }}</th><th>{{ 'mss.fields.position' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (e of teamProfile(); track e.id) {
-                      <tr><td class="master-data-page__code">{{ e.employeeNumber }}</td><td>{{ e.fullName }}</td><td>{{ e.currentPositionCode }} — {{ e.currentJobName }}</td><td>{{ e.employmentStatus }}</td></tr>
+                    @for (e of teamProfileRows(); track e.id) {
+                      <tr><td class="master-data-page__code">{{ e.employeeNumber }}</td><td>{{ e.fullName }}</td><td>{{ e.currentPositionCode }} — {{ e.currentJobName }}</td><td>{{ e.employmentStatusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -115,24 +209,24 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Attendance -->
         @if (activeTab() === 'attendance') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Attendance</h2>
+            <h2 class="master-data-page__card-title">{{ 'mss.attendance.title' | translate }}</h2>
             <div class="eval-page__row">
-              <gl-input type="date" label="From" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              <gl-input type="date" label="To" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" [label]="'mss.attendance.dateFrom' | translate" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" [label]="'mss.attendance.dateTo' | translate" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
             </div>
             <label class="master-data-page__toggle">
               <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
-              Exceptions only
+              {{ 'mss.attendance.exceptionsOnly' | translate }}
             </label>
             <div class="master-data-page__form-actions">
-              <gl-button [disabled]="!attDateFrom || !attDateTo" (pressed)="loadTeamAttendance()">Load</gl-button>
+              <gl-button [disabled]="!attDateFrom || !attDateTo" (pressed)="loadTeamAttendance()">{{ 'mss.attendance.load' | translate }}</gl-button>
             </div>
             @if (teamAttendance().length === 0) {
-              <p class="master-data-page__empty">No attendance records for this range.</p>
+              <p class="master-data-page__empty">{{ 'mss.attendance.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Date</th><th>Check In</th><th>Check Out</th><th>Late (min)</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'mss.attendance.columnCheckIn' | translate }}</th><th>{{ 'mss.attendance.columnCheckOut' | translate }}</th><th>{{ 'mss.attendance.columnLateMinutes' | translate }}</th></tr></thead>
                   <tbody>
                     @for (a of teamAttendance(); track a.id) {
                       <tr><td>{{ a.employeeName }}</td><td>{{ a.attendanceDate }}</td><td>{{ a.checkInAt ?? '—' }}</td><td>{{ a.checkOutAt ?? '—' }}</td><td>{{ a.lateMinutes }}</td></tr>
@@ -147,20 +241,20 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Roster -->
         @if (activeTab() === 'roster') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Roster</h2>
+            <h2 class="master-data-page__card-title">{{ 'mss.roster.title' | translate }}</h2>
             <label class="master-data-page__field">
-              Period
+              {{ 'mss.roster.period' | translate }}
               <select class="master-data-page__select" [ngModel]="selectedPeriodId()" (ngModelChange)="onPeriodChange($event)">
-                <option [ngValue]="null">Select period...</option>
-                @for (p of rosterPeriods(); track p.id) { <option [ngValue]="p.id">{{ p.periodStart }} → {{ p.periodEnd }} ({{ p.status }})</option> }
+                <option [ngValue]="null">{{ 'mss.roster.selectPeriod' | translate }}</option>
+                @for (p of rosterPeriodOptions(); track p.id) { <option [ngValue]="p.id">{{ p.periodStart }} → {{ p.periodEnd }} ({{ p.statusLabel }})</option> }
               </select>
             </label>
             @if (rosterEntries().length === 0) {
-              <p class="master-data-page__empty">No entries in this period.</p>
+              <p class="master-data-page__empty">{{ 'mss.roster.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Date</th><th>Shift</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'mss.roster.columnShift' | translate }}</th></tr></thead>
                   <tbody>
                     @for (e of rosterEntries(); track e.id) {
                       <tr><td>{{ e.employeeName ?? '—' }}</td><td>{{ e.entryDate }}</td><td>{{ e.shiftName }}</td></tr>
@@ -176,21 +270,21 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         @if (activeTab() === 'approvals') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Pending Leave</h2>
-              <gl-input label="Rejection Reason (required to reject)" [(ngModel)]="leaveRejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingLeaveTitle' | translate }}</h2>
+              <gl-input [label]="'mss.approvals.rejectionReasonLabel' | translate" [(ngModel)]="leaveRejectReasonInput" [ngModelOptions]="{ standalone: true }" />
               @if (pendingLeave().length === 0) {
-                <p class="master-data-page__empty">Nothing pending.</p>
+                <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'mss.approvals.columnDates' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (r of pendingLeave(); track r.id) {
                         <tr>
                           <td>{{ r.employeeName }}</td><td>{{ r.leaveTypeName }}</td><td>{{ r.startDate }} → {{ r.endDate }}</td>
                           <td>
-                            <gl-button variant="ghost" (pressed)="approveLeave(r)">Approve</gl-button>
-                            <gl-button variant="ghost" [disabled]="!leaveRejectReasonInput" (pressed)="rejectLeave(r)">Reject</gl-button>
+                            <gl-button variant="ghost" (pressed)="approveLeave(r)">{{ 'mss.approvals.approve' | translate }}</gl-button>
+                            <gl-button variant="ghost" [disabled]="!leaveRejectReasonInput" (pressed)="rejectLeave(r)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
                         </tr>
                       }
@@ -199,20 +293,20 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
                 </div>
               }
 
-              <h2 class="master-data-page__card-title">Pending Overtime</h2>
+              <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingOvertimeTitle' | translate }}</h2>
               @if (pendingOvertime().length === 0) {
-                <p class="master-data-page__empty">Nothing pending.</p>
+                <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Employee</th><th>Date</th><th>Hours</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'mss.approvals.columnHours' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (o of pendingOvertime(); track o.id) {
                         <tr>
                           <td>{{ o.employeeName }}</td><td>{{ o.overtimeDate }}</td><td>{{ o.requestedHours }}</td>
                           <td>
-                            <gl-button variant="ghost" (pressed)="approveOvertime(o)">Approve</gl-button>
-                            <gl-button variant="ghost" (pressed)="rejectOvertime(o)">Reject</gl-button>
+                            <gl-button variant="ghost" (pressed)="approveOvertime(o)">{{ 'mss.approvals.approve' | translate }}</gl-button>
+                            <gl-button variant="ghost" (pressed)="rejectOvertime(o)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
                         </tr>
                       }
@@ -223,20 +317,20 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Pending Attendance Corrections</h2>
-              @if (pendingCorrections().length === 0) {
-                <p class="master-data-page__empty">Nothing pending.</p>
+              <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingCorrectionsTitle' | translate }}</h2>
+              @if (pendingCorrectionRows().length === 0) {
+                <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Employee</th><th>Date</th><th>Type</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'common.type' | translate }}</th><th></th></tr></thead>
                     <tbody>
-                      @for (c of pendingCorrections(); track c.id) {
+                      @for (c of pendingCorrectionRows(); track c.id) {
                         <tr>
-                          <td>{{ c.employeeName }}</td><td>{{ c.attendanceDate }}</td><td>{{ c.adjustmentType }}</td>
+                          <td>{{ c.employeeName }}</td><td>{{ c.attendanceDate }}</td><td>{{ c.adjustmentTypeLabel }}</td>
                           <td>
-                            <gl-button variant="ghost" (pressed)="approveCorrection(c)">Approve</gl-button>
-                            <gl-button variant="ghost" (pressed)="rejectCorrection(c)">Reject</gl-button>
+                            <gl-button variant="ghost" (pressed)="approveCorrection(c)">{{ 'mss.approvals.approve' | translate }}</gl-button>
+                            <gl-button variant="ghost" (pressed)="rejectCorrection(c)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
                         </tr>
                       }
@@ -245,20 +339,20 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
                 </div>
               }
 
-              <h2 class="master-data-page__card-title">Pending Shift Swaps</h2>
+              <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingSwapsTitle' | translate }}</h2>
               @if (pendingSwaps().length === 0) {
-                <p class="master-data-page__empty">Nothing pending.</p>
+                <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>Requester</th><th>Target</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.approvals.columnRequester' | translate }}</th><th>{{ 'mss.approvals.columnTarget' | translate }}</th><th></th></tr></thead>
                     <tbody>
                       @for (s of pendingSwaps(); track s.id) {
                         <tr>
                           <td>{{ s.requesterEmployeeName }}</td><td>{{ s.targetEmployeeName }}</td>
                           <td>
-                            <gl-button variant="ghost" (pressed)="approveSwap(s)">Approve</gl-button>
-                            <gl-button variant="ghost" (pressed)="rejectSwap(s)">Reject</gl-button>
+                            <gl-button variant="ghost" (pressed)="approveSwap(s)">{{ 'mss.approvals.approve' | translate }}</gl-button>
+                            <gl-button variant="ghost" (pressed)="rejectSwap(s)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
                         </tr>
                       }
@@ -273,16 +367,16 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Documents -->
         @if (activeTab() === 'documents') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Documents</h2>
-            @if (teamDocuments().length === 0) {
-              <p class="master-data-page__empty">No documents visible for your team.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.documents.title' | translate }}</h2>
+            @if (teamDocumentRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.documents.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Type</th><th>Expiry</th><th>Verification</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'mss.fields.expiry' | translate }}</th><th>{{ 'mss.documents.columnVerification' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (d of teamDocuments(); track d.id) {
-                      <tr><td>{{ d.employeeName }}</td><td>{{ d.documentType }}</td><td>{{ d.expiryDate ?? '—' }}</td><td>{{ d.verificationStatus }}</td></tr>
+                    @for (d of teamDocumentRows(); track d.id) {
+                      <tr><td>{{ d.employeeName }}</td><td>{{ d.documentTypeLabel }}</td><td>{{ d.expiryDate ?? '—' }}</td><td>{{ d.verificationStatusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -294,16 +388,16 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Probation -->
         @if (activeTab() === 'probation') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Probation</h2>
-            @if (teamProbation().length === 0) {
-              <p class="master-data-page__empty">No probation records for your team.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.probation.title' | translate }}</h2>
+            @if (teamProbationRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.probation.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Start</th><th>Ends</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.probation.columnStart' | translate }}</th><th>{{ 'mss.probation.columnEnds' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (p of teamProbation(); track p.id) {
-                      <tr><td>{{ p.employeeName }}</td><td>{{ p.startDate }}</td><td>{{ p.currentEndDate }}</td><td>{{ p.status }}</td></tr>
+                    @for (p of teamProbationRows(); track p.id) {
+                      <tr><td>{{ p.employeeName }}</td><td>{{ p.startDate }}</td><td>{{ p.currentEndDate }}</td><td>{{ p.statusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -315,16 +409,16 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Performance -->
         @if (activeTab() === 'performance') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Performance Reviews</h2>
-            @if (teamPerformanceReviews().length === 0) {
-              <p class="master-data-page__empty">No performance reviews for your team.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.performance.title' | translate }}</h2>
+            @if (teamPerformanceReviewRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.performance.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Cycle</th><th>Overall Score</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.performance.columnCycle' | translate }}</th><th>{{ 'mss.performance.columnOverallScore' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (r of teamPerformanceReviews(); track r.id) {
-                      <tr><td>{{ r.employeeName }}</td><td>{{ r.cycleName }}</td><td>{{ r.overallScore ?? '—' }}</td><td>{{ r.status }}</td></tr>
+                    @for (r of teamPerformanceReviewRows(); track r.id) {
+                      <tr><td>{{ r.employeeName }}</td><td>{{ r.cycleName }}</td><td>{{ r.overallScore ?? '—' }}</td><td>{{ r.statusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -336,16 +430,16 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Team Goals -->
         @if (activeTab() === 'goals') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Goals</h2>
-            @if (teamGoals().length === 0) {
-              <p class="master-data-page__empty">No goals for your team.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.goals.title' | translate }}</h2>
+            @if (teamGoalRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.goals.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Description</th><th>Due</th><th>Progress</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.goals.columnDescription' | translate }}</th><th>{{ 'mss.goals.columnDue' | translate }}</th><th>{{ 'mss.goals.columnProgress' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (g of teamGoals(); track g.id) {
-                      <tr><td>{{ g.employeeName }}</td><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td>{{ g.status }}</td></tr>
+                    @for (g of teamGoalRows(); track g.id) {
+                      <tr><td>{{ g.employeeName }}</td><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td>{{ g.statusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -357,20 +451,20 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Training Compliance -->
         @if (activeTab() === 'training') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Training Compliance</h2>
-            @if (trainingCompliance().length === 0) {
-              <p class="master-data-page__empty">No compliance data for your team.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.training.title' | translate }}</h2>
+            @if (trainingComplianceRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.training.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Courses</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.training.columnCourses' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (row of trainingCompliance(); track row.employeeId) {
+                    @for (row of trainingComplianceRows(); track row.employeeId) {
                       <tr>
                         <td>{{ row.employeeName }}</td>
                         <td>
                           @for (c of row.courses; track c.courseId) {
-                            <span>{{ c.courseName }}: {{ c.status }}@if (!$last) { , }</span>
+                            <span>{{ c.courseName }}: {{ c.statusLabel }}@if (!$last) { , }</span>
                           }
                         </td>
                       </tr>
@@ -385,20 +479,20 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Credential Expiry -->
         @if (activeTab() === 'credentials') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Team Credential Expiry</h2>
-            <gl-input label="Days Ahead" type="number" [(ngModel)]="credentialDaysAhead" [ngModelOptions]="{ standalone: true }" />
+            <h2 class="master-data-page__card-title">{{ 'mss.credentials.title' | translate }}</h2>
+            <gl-input [label]="'mss.credentials.daysAhead' | translate" type="number" [(ngModel)]="credentialDaysAhead" [ngModelOptions]="{ standalone: true }" />
             <div class="master-data-page__form-actions">
-              <gl-button (pressed)="loadCredentialExpiry()">Refresh</gl-button>
+              <gl-button (pressed)="loadCredentialExpiry()">{{ 'mss.credentials.refresh' | translate }}</gl-button>
             </div>
-            @if (credentialExpiry().length === 0) {
-              <p class="master-data-page__empty">No credentials expiring in this window.</p>
+            @if (credentialExpiryRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.credentials.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Category</th><th>Expiry</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.credentials.columnCategory' | translate }}</th><th>{{ 'mss.fields.expiry' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (c of credentialExpiry(); track c.id) {
-                      <tr><td>{{ c.employeeName }}</td><td>{{ c.category }}</td><td>{{ c.expiryDate }}</td><td>{{ c.status }}</td></tr>
+                    @for (c of credentialExpiryRows(); track c.id) {
+                      <tr><td>{{ c.employeeName }}</td><td>{{ c.categoryLabel }}</td><td>{{ c.expiryDate }}</td><td>{{ c.statusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -412,23 +506,23 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
           <div class="master-data-page__grid">
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
               <div class="eval-page__row">
-                <gl-input type="date" label="Period Start" [(ngModel)]="workforcePeriodStart" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" label="Period End" [(ngModel)]="workforcePeriodEnd" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'mss.workforce.periodStart' | translate" [(ngModel)]="workforcePeriodStart" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input type="date" [label]="'mss.workforce.periodEnd' | translate" [(ngModel)]="workforcePeriodEnd" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               </div>
               <div class="master-data-page__form-actions">
-                <gl-button [disabled]="!workforcePeriodStart || !workforcePeriodEnd" (pressed)="loadWorkforce()">Load</gl-button>
+                <gl-button [disabled]="!workforcePeriodStart || !workforcePeriodEnd" (pressed)="loadWorkforce()">{{ 'mss.workforce.load' | translate }}</gl-button>
               </div>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Headcount</h2>
+              <h2 class="master-data-page__card-title">{{ 'mss.workforce.headcountTitle' | translate }}</h2>
               @if (headcount(); as h) {
                 @if (h.rows.length === 0) {
-                  <p class="master-data-page__empty">No rows for this period.</p>
+                  <p class="master-data-page__empty">{{ 'mss.workforce.headcountEmpty' | translate }}</p>
                 } @else {
                   <div class="master-data-page__table-wrap">
                     <table class="master-data-page__table">
-                      <thead><tr><th>Org Unit</th><th>Headcount</th><th>Vacancies</th></tr></thead>
+                      <thead><tr><th>{{ 'mss.fields.orgUnit' | translate }}</th><th>{{ 'mss.workforce.headcountTitle' | translate }}</th><th>{{ 'mss.fields.vacancies' | translate }}</th></tr></thead>
                       <tbody>
                         @for (r of h.rows; track r.orgUnitId) {
                           <tr><td>{{ r.orgUnitName }}</td><td>{{ r.currentHeadcount }}</td><td>{{ r.vacancies }}</td></tr>
@@ -438,19 +532,19 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
                   </div>
                 }
               } @else {
-                <p class="master-data-page__empty">Load a period to see headcount.</p>
+                <p class="master-data-page__empty">{{ 'mss.workforce.headcountPrompt' | translate }}</p>
               }
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Workforce Cost</h2>
+              <h2 class="master-data-page__card-title">{{ 'mss.workforce.costTitle' | translate }}</h2>
               @if (workforceCost(); as w) {
                 @if (w.rows.length === 0) {
-                  <p class="master-data-page__empty">No rows for this period.</p>
+                  <p class="master-data-page__empty">{{ 'mss.workforce.costEmpty' | translate }}</p>
                 } @else {
                   <div class="master-data-page__table-wrap">
                     <table class="master-data-page__table">
-                      <thead><tr><th>Org Unit</th><th>Salary Cost</th><th>Total Cost</th></tr></thead>
+                      <thead><tr><th>{{ 'mss.fields.orgUnit' | translate }}</th><th>{{ 'mss.workforce.columnSalaryCost' | translate }}</th><th>{{ 'mss.workforce.columnTotalCost' | translate }}</th></tr></thead>
                       <tbody>
                         @for (r of w.rows; track r.orgUnitId) {
                           <tr><td>{{ r.orgUnitName }}</td><td>{{ r.salaryCost }}</td><td>{{ r.totalCost }}</td></tr>
@@ -460,7 +554,7 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
                   </div>
                 }
               } @else {
-                <p class="master-data-page__empty">Load a period to see workforce cost.</p>
+                <p class="master-data-page__empty">{{ 'mss.workforce.costPrompt' | translate }}</p>
               }
             </section>
           </div>
@@ -470,24 +564,24 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         @if (activeTab() === 'requisitions') {
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Open Requisitions</h2>
+              <h2 class="master-data-page__card-title">{{ 'mss.tabs.requisitions' | translate }}</h2>
               <label class="master-data-page__field">
-                Status
+                {{ 'common.status' | translate }}
                 <select class="master-data-page__select" [ngModel]="requisitionStatusFilter()" (ngModelChange)="onRequisitionStatusChange($event)">
-                  <option [ngValue]="null">All statuses</option>
-                  @for (s of requisitionStatuses; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                  <option [ngValue]="null">{{ 'mss.requisitions.allStatuses' | translate }}</option>
+                  @for (s of requisitionStatuses(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
                 </select>
               </label>
             </div>
-            @if (requisitions().length === 0) {
-              <p class="master-data-page__empty">No requisitions found.</p>
+            @if (requisitionRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.requisitions.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Number</th><th>Position</th><th>Vacancies</th><th>Filled</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.number' | translate }}</th><th>{{ 'mss.fields.position' | translate }}</th><th>{{ 'mss.fields.vacancies' | translate }}</th><th>{{ 'mss.requisitions.columnFilled' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (r of requisitions(); track r.id) {
-                      <tr><td class="master-data-page__code">{{ r.requisitionNumber }}</td><td>{{ r.positionCode }} — {{ r.jobName }}</td><td>{{ r.vacancyCount }}</td><td>{{ r.filledCount }}</td><td>{{ r.status }}</td></tr>
+                    @for (r of requisitionRows(); track r.id) {
+                      <tr><td class="master-data-page__code">{{ r.requisitionNumber }}</td><td>{{ r.positionCode }} — {{ r.jobName }}</td><td>{{ r.vacancyCount }}</td><td>{{ r.filledCount }}</td><td>{{ r.statusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -499,16 +593,16 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
         <!-- Salary Reviews -->
         @if (activeTab() === 'salary-reviews') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Pending Salary Reviews</h2>
-            @if (salaryReviews().length === 0) {
-              <p class="master-data-page__empty">No pending salary reviews.</p>
+            <h2 class="master-data-page__card-title">{{ 'mss.salaryReviews.title' | translate }}</h2>
+            @if (salaryReviewRows().length === 0) {
+              <p class="master-data-page__empty">{{ 'mss.salaryReviews.empty' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
-                  <thead><tr><th>Employee</th><th>Change Type</th><th>Current</th><th>Proposed</th><th>Status</th></tr></thead>
+                  <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.salaryReviews.columnChangeType' | translate }}</th><th>{{ 'mss.salaryReviews.columnCurrent' | translate }}</th><th>{{ 'mss.salaryReviews.columnProposed' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
-                    @for (r of salaryReviews(); track r.id) {
-                      <tr><td>{{ r.employeeName }}</td><td>{{ r.changeType }}</td><td>{{ r.currentSalary }}</td><td>{{ r.proposedSalary }}</td><td>{{ r.status }}</td></tr>
+                    @for (r of salaryReviewRows(); track r.id) {
+                      <tr><td>{{ r.employeeName }}</td><td>{{ r.changeTypeLabel }}</td><td>{{ r.currentSalary }}</td><td>{{ r.proposedSalary }}</td><td>{{ r.statusLabel }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -525,15 +619,32 @@ const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({
 export class MssPage {
   private readonly mssService = inject(MssService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly tabs = TABS;
+  protected readonly tabs = computed(() => {
+    this.translate.currentLang();
+    return TAB_IDS.map((id) => ({ id, label: this.translate.instant(`mss.tabs.${TAB_TRANSLATION_KEYS[id]}`) }));
+  });
   protected readonly activeTab = signal<MssTab>('profile');
   private readonly loadedTabs = new Set<MssTab>();
 
-  protected readonly requisitionStatuses = REQUISITION_STATUS_OPTIONS;
+  protected readonly requisitionStatuses = computed(() => {
+    this.translate.currentLang();
+    return REQUISITION_STATUS_OPTIONS.map((o) => ({
+      value: o.value,
+      label: this.lookupLabel(REQUISITION_STATUS_ENTRIES, o.label, 'mss.requisitions.statuses'),
+    }));
+  });
 
   // Team Profile
   protected readonly teamProfile = signal<Employee[]>([]);
+  protected readonly teamProfileRows = computed(() => {
+    this.translate.currentLang();
+    return this.teamProfile().map((e) => ({
+      ...e,
+      employmentStatusLabel: this.lookupLabel(TEAM_EMPLOYMENT_STATUS_ENTRIES, e.employmentStatus, 'mss.team.employmentStatuses'),
+    }));
+  });
   protected readonly notLinked = signal(false);
 
   // Team Attendance
@@ -544,6 +655,13 @@ export class MssPage {
 
   // Team Roster
   protected readonly rosterPeriods = signal<RosterPeriod[]>([]);
+  protected readonly rosterPeriodOptions = computed(() => {
+    this.translate.currentLang();
+    return this.rosterPeriods().map((p) => ({
+      ...p,
+      statusLabel: this.lookupLabel(ROSTER_PERIOD_STATUS_ENTRIES, p.status, 'mss.roster.periodStatuses'),
+    }));
+  });
   protected readonly selectedPeriodId = signal<string | null>(null);
   protected readonly rosterEntries = signal<RosterEntry[]>([]);
 
@@ -552,17 +670,65 @@ export class MssPage {
   protected readonly pendingLeave = signal<LeaveRequest[]>([]);
   protected readonly pendingOvertime = signal<OvertimeRequest[]>([]);
   protected readonly pendingCorrections = signal<AttendanceAdjustmentRequest[]>([]);
+  protected readonly pendingCorrectionRows = computed(() => {
+    this.translate.currentLang();
+    return this.pendingCorrections().map((c) => ({
+      ...c,
+      adjustmentTypeLabel: this.lookupLabel(ADJUSTMENT_TYPES, c.adjustmentType, 'attendanceAdjustments.types'),
+    }));
+  });
   protected readonly pendingSwaps = signal<ShiftSwapRequest[]>([]);
 
   // Team Documents / Probation / Performance / Goals
   protected readonly teamDocuments = signal<EmployeeDocument[]>([]);
+  protected readonly teamDocumentRows = computed(() => {
+    this.translate.currentLang();
+    return this.teamDocuments().map((d) => ({
+      ...d,
+      documentTypeLabel: this.lookupLabel(DOCUMENT_TYPES, d.documentType, 'documents.types'),
+      verificationStatusLabel: this.lookupLabel(VERIFICATION_STATUSES, d.verificationStatus, 'documents.verificationStatuses'),
+    }));
+  });
   protected readonly teamProbation = signal<ProbationRecordSummary[]>([]);
+  protected readonly teamProbationRows = computed(() => {
+    this.translate.currentLang();
+    return this.teamProbation().map((p) => ({ ...p, statusLabel: this.probationStatusLabel(p.status) }));
+  });
   protected readonly teamPerformanceReviews = signal<PerformanceReview[]>([]);
+  protected readonly teamPerformanceReviewRows = computed(() => {
+    this.translate.currentLang();
+    return this.teamPerformanceReviews().map((r) => ({
+      ...r,
+      statusLabel: this.lookupLabel(PERFORMANCE_REVIEW_STATUSES, r.status, 'performanceReviews.statuses'),
+    }));
+  });
   protected readonly teamGoals = signal<PerformanceGoal[]>([]);
+  protected readonly teamGoalRows = computed(() => {
+    this.translate.currentLang();
+    return this.teamGoals().map((g) => ({ ...g, statusLabel: this.lookupLabel(GOAL_STATUSES, g.status, 'goals.statuses') }));
+  });
 
   // Training Compliance / Credential Expiry
   protected readonly trainingCompliance = signal<TrainingComplianceRow[]>([]);
+  protected readonly trainingComplianceRows = computed(() => {
+    this.translate.currentLang();
+    return this.trainingCompliance().map((row) => ({
+      ...row,
+      courses: row.courses.map((c) => ({
+        ...c,
+        statusLabel: this.lookupLabel(TRAINING_COMPLIANCE_STATUS_ENTRIES, c.status, 'mss.training.statuses'),
+      })),
+    }));
+  });
   protected readonly credentialExpiry = signal<Credential[]>([]);
+  protected readonly credentialExpiryRows = computed(() => {
+    this.translate.currentLang();
+    return this.credentialExpiry().map((c) => ({
+      ...c,
+      categoryLabel: this.lookupLabel(CREDENTIAL_CATEGORY_ENTRIES, c.category, 'mss.credentials.categories'),
+      statusLabel: this.lookupLabel(CREDENTIAL_STATUS_ENTRIES, c.status, 'mss.credentials.statuses'),
+    }));
+  });
   protected credentialDaysAhead = 90;
 
   // Headcount & Workforce Cost
@@ -573,8 +739,23 @@ export class MssPage {
 
   // Requisitions / Salary Reviews
   protected readonly requisitions = signal<Requisition[]>([]);
+  protected readonly requisitionRows = computed(() => {
+    this.translate.currentLang();
+    return this.requisitions().map((r) => ({
+      ...r,
+      statusLabel: this.lookupLabel(REQUISITION_STATUS_ENTRIES, r.status, 'mss.requisitions.statuses'),
+    }));
+  });
   protected readonly requisitionStatusFilter = signal<number | null>(null);
   protected readonly salaryReviews = signal<CompensationChangeRequest[]>([]);
+  protected readonly salaryReviewRows = computed(() => {
+    this.translate.currentLang();
+    return this.salaryReviews().map((r) => ({
+      ...r,
+      changeTypeLabel: this.lookupLabel(COMPENSATION_CHANGE_TYPES, r.changeType, 'compensationRequests.changeTypes'),
+      statusLabel: this.lookupLabel(COMPENSATION_REQUEST_STATUSES, r.status, 'compensationRequests.statuses'),
+    }));
+  });
 
   constructor() {
     this.loadTeamProfile();
@@ -640,7 +821,7 @@ export class MssPage {
           return;
         }
 
-        this.toastService.error('Failed to load your team.');
+        this.toastService.error(this.translate.instant('mss.team.toast.loadFailed'));
       },
     });
   }
@@ -672,10 +853,10 @@ export class MssPage {
   protected approveLeave(r: LeaveRequest): void {
     this.mssService.approveLeaveRequest(r.id, null).subscribe({
       next: () => {
-        this.toastService.success('Leave request approved.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.leaveApproved'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to approve leave request.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.leaveApproveFailed')),
     });
   }
 
@@ -686,71 +867,71 @@ export class MssPage {
 
     this.mssService.rejectLeaveRequest(r.id, this.leaveRejectReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Leave request rejected.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.leaveRejected'));
         this.leaveRejectReasonInput = '';
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to reject leave request.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.leaveRejectFailed')),
     });
   }
 
   protected approveOvertime(o: OvertimeRequest): void {
     this.mssService.approveOvertimeRequest(o.id, null).subscribe({
       next: () => {
-        this.toastService.success('Overtime request approved.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.overtimeApproved'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to approve overtime request.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.overtimeApproveFailed')),
     });
   }
 
   protected rejectOvertime(o: OvertimeRequest): void {
     this.mssService.rejectOvertimeRequest(o.id, null).subscribe({
       next: () => {
-        this.toastService.success('Overtime request rejected.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.overtimeRejected'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to reject overtime request.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.overtimeRejectFailed')),
     });
   }
 
   protected approveCorrection(c: AttendanceAdjustmentRequest): void {
     this.mssService.approveAttendanceCorrection(c.id, null).subscribe({
       next: () => {
-        this.toastService.success('Correction approved.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.correctionApproved'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to approve correction.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.correctionApproveFailed')),
     });
   }
 
   protected rejectCorrection(c: AttendanceAdjustmentRequest): void {
     this.mssService.rejectAttendanceCorrection(c.id, null).subscribe({
       next: () => {
-        this.toastService.success('Correction rejected.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.correctionRejected'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to reject correction.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.correctionRejectFailed')),
     });
   }
 
   protected approveSwap(s: ShiftSwapRequest): void {
     this.mssService.approveShiftSwapRequest(s.id, null).subscribe({
       next: () => {
-        this.toastService.success('Shift swap approved.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.swapApproved'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to approve shift swap.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.swapApproveFailed')),
     });
   }
 
   protected rejectSwap(s: ShiftSwapRequest): void {
     this.mssService.rejectShiftSwapRequest(s.id, null).subscribe({
       next: () => {
-        this.toastService.success('Shift swap rejected.');
+        this.toastService.success(this.translate.instant('mss.approvals.toast.swapRejected'));
         this.loadApprovals();
       },
-      error: () => this.toastService.error('Failed to reject shift swap.'),
+      error: () => this.toastService.error(this.translate.instant('mss.approvals.toast.swapRejectFailed')),
     });
   }
 
@@ -774,5 +955,14 @@ export class MssPage {
 
   private loadRequisitions(): void {
     this.mssService.listOpenRequisitions(this.requisitionStatusFilter(), 1, 50).subscribe((page) => this.requisitions.set([...page.items]));
+  }
+
+  private probationStatusLabel(status: string): string {
+    return this.translate.instant(`probation.statuses.${status.charAt(0).toLowerCase()}${status.slice(1)}`);
+  }
+
+  private lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
+    const match = entries.find((e) => e.name === name);
+    return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
   }
 }

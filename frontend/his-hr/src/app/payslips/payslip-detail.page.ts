@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -9,7 +10,7 @@ import { LeaveType } from '../leave-config/leave-config.models';
 import { LeaveTypeService } from '../leave-config/leave-config.service';
 import { PayrollComponent } from '../payroll-components/payroll-components.models';
 import { PayrollComponentService } from '../payroll-components/payroll-components.service';
-import { Payslip, PayslipLine } from './payslips.models';
+import { PAYSLIP_LINE_COMPONENT_TYPES, PAYSLIP_STATUSES, Payslip, PayslipLine } from './payslips.models';
 import { PayslipService } from './payslips.service';
 
 const VOIDABLE_STATUSES = ['Calculated', 'Locked'];
@@ -18,7 +19,7 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
 @Component({
   selector: 'his-hr-payslip-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,62 +31,69 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
           <h1>{{ p.employeeName }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ p.status }}</strong> &middot; Net Pay: {{ p.netPay }}</span>
+            <span>
+              {{ 'common.status' | translate }}: <strong>{{ statusLabels()[p.status] ?? p.status }}</strong> &middot;
+              {{ 'payslips.detail.netPay' | translate }}: {{ p.netPay }}
+            </span>
             <div class="contract-form__status-actions">
               @if (isVoidable(p.status)) {
-                <gl-button variant="danger" [loading]="voidLoading()" [disabled]="!voidReasonInput" (pressed)="voidPayslip()">Void</gl-button>
+                <gl-button variant="danger" [loading]="voidLoading()" [disabled]="!voidReasonInput" (pressed)="voidPayslip()">{{ 'payslips.detail.void' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (isVoidable(p.status)) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Void Reason</div>
-              <gl-input label="Reason" [required]="true" [(ngModel)]="voidReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'payslips.detail.voidReasonSection' | translate }}</div>
+              <gl-input [label]="'payslips.detail.reason' | translate" [required]="true" [(ngModel)]="voidReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Summary</div>
-            <p>Base Salary: {{ p.baseSalarySnapshot }}</p>
-            <p>Gross Earnings: {{ p.grossEarnings }}</p>
-            <p>Total Deductions: {{ p.totalDeductions }}</p>
-            <p>Employer Contributions: {{ p.totalEmployerContributions }}</p>
-            <p>Net Pay: {{ p.netPay }}</p>
-            <p>YTD Gross: {{ p.ytdGrossEarnings }} &middot; YTD Deductions: {{ p.ytdTotalDeductions }} &middot; YTD Net: {{ p.ytdNetPay }}</p>
-            @if (p.voidReason) { <p>Void reason: {{ p.voidReason }}</p> }
-            @if (p.reverseReason) { <p>Reversal reason: {{ p.reverseReason }}</p> }
+            <div class="contract-form__section-title">{{ 'payslips.detail.summary' | translate }}</div>
+            <p>{{ 'payslips.detail.baseSalary' | translate }}: {{ p.baseSalarySnapshot }}</p>
+            <p>{{ 'payslips.detail.grossEarnings' | translate }}: {{ p.grossEarnings }}</p>
+            <p>{{ 'payslips.detail.totalDeductions' | translate }}: {{ p.totalDeductions }}</p>
+            <p>{{ 'payslips.detail.employerContributions' | translate }}: {{ p.totalEmployerContributions }}</p>
+            <p>{{ 'payslips.detail.netPay' | translate }}: {{ p.netPay }}</p>
+            <p>
+              {{ 'payslips.detail.ytdGross' | translate }}: {{ p.ytdGrossEarnings }} &middot;
+              {{ 'payslips.detail.ytdDeductions' | translate }}: {{ p.ytdTotalDeductions }} &middot;
+              {{ 'payslips.detail.ytdNet' | translate }}: {{ p.ytdNetPay }}
+            </p>
+            @if (p.voidReason) { <p>{{ 'payslips.detail.voidReasonPrefix' | translate }}: {{ p.voidReason }}</p> }
+            @if (p.reverseReason) { <p>{{ 'payslips.detail.reversalReasonPrefix' | translate }}: {{ p.reverseReason }}</p> }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Lines</div>
+            <div class="contract-form__section-title">{{ 'payslips.detail.linesSection' | translate }}</div>
             <p-table [value]="lines()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Component</th>
-                  <th>Type</th>
-                  <th>Amount</th>
+                  <th>{{ 'payslips.detail.component' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'payslips.detail.amount' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-l>
                 <tr>
                   <td>{{ l.componentCodeSnapshot }} — {{ l.componentNameSnapshot }}</td>
-                  <td>{{ l.componentType }}</td>
+                  <td>{{ componentTypeLabels()[l.componentType] ?? l.componentType }}</td>
                   <td>{{ l.amount }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="3" class="privilege-detail__empty">No lines yet.</td></tr>
+                <tr><td colspan="3" class="privilege-detail__empty">{{ 'payslips.detail.noLines' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
 
           @if (p.status === 'Calculated') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Add Manual Line</div>
+              <div class="contract-form__section-title">{{ 'payslips.detail.addManualLine' | translate }}</div>
               <div class="contract-form__row">
                 <label class="contract-form__field" for="payslip-line-component">
-                  Component <span aria-hidden="true">*</span>
+                  {{ 'payslips.detail.component' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="payslip-line-component"
                     [(ngModel)]="lineComponentIdInput"
@@ -93,18 +101,18 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
                     [options]="componentOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Select component..."
+                    [placeholder]="'payslips.detail.selectComponent' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Amount" type="number" [required]="true" [(ngModel)]="lineAmountInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'payslips.detail.amount' | translate" type="number" [required]="true" [(ngModel)]="lineAmountInput" [ngModelOptions]="{ standalone: true }" />
               </div>
 
               @if (isLeaveEncashmentSelected()) {
                 <div class="contract-form__row">
                   <label class="contract-form__field" for="payslip-line-leave-type">
-                    Leave Type <span aria-hidden="true">*</span>
+                    {{ 'payslips.detail.leaveType' | translate }} <span aria-hidden="true">*</span>
                     <p-select
                       inputId="payslip-line-leave-type"
                       [(ngModel)]="lineLeaveTypeIdInput"
@@ -112,16 +120,16 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
                       [options]="leaveTypes()"
                       optionLabel="name"
                       optionValue="id"
-                      placeholder="Select leave type..."
+                      [placeholder]="'payslips.detail.selectLeaveType' | translate"
                       fluid
                     />
                   </label>
-                  <gl-input label="Encashed Days" type="number" [(ngModel)]="lineEncashedDaysInput" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'payslips.detail.encashedDays' | translate" type="number" [(ngModel)]="lineEncashedDaysInput" [ngModelOptions]="{ standalone: true }" />
                 </div>
               }
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="addingLine()" [disabled]="!lineComponentIdInput || !lineAmountInput" (pressed)="addLine()">Add Line</gl-button>
+                <gl-button [loading]="addingLine()" [disabled]="!lineComponentIdInput || !lineAmountInput" (pressed)="addLine()">{{ 'payslips.detail.addLine' | translate }}</gl-button>
               </div>
             </section>
           }
@@ -137,6 +145,7 @@ export class PayslipDetailPage {
   private readonly leaveTypeService = inject(LeaveTypeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
   protected readonly payslip = signal<Payslip | null>(null);
   protected readonly lines = signal<PayslipLine[]>([]);
@@ -145,6 +154,18 @@ export class PayslipDetailPage {
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly voidLoading = signal(false);
   protected readonly addingLine = signal(false);
+
+  protected readonly statusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Record<string, string>;
+  });
+
+  protected readonly componentTypeLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(
+      PAYSLIP_LINE_COMPONENT_TYPES.map((t) => [t.name, this.translate.instant(`payslips.lineItems.componentTypes.${t.translationKey}`)]),
+    ) as Record<string, string>;
+  });
 
   protected voidReasonInput = '';
   protected lineComponentIdInput: string | null = null;
@@ -204,12 +225,12 @@ export class PayslipDetailPage {
 
     this.payslipService.voidPayslip(this.payslipId, this.voidReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Payslip voided.');
+        this.toastService.success(this.translate.instant('payslips.toast.voided'));
         this.voidLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('This payslip can no longer be voided.');
+        this.toastService.error(this.translate.instant('payslips.toast.voidFailed'));
         this.voidLoading.set(false);
       },
     });
@@ -235,12 +256,12 @@ export class PayslipDetailPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Line added.');
+          this.toastService.success(this.translate.instant('payslips.toast.lineAdded'));
           this.addingLine.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to add line. The payslip may no longer be editable.');
+          this.toastService.error(this.translate.instant('payslips.toast.lineAddFailed'));
           this.addingLine.set(false);
         },
       });

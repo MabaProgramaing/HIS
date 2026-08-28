@@ -1,20 +1,28 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.SurveyType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.SurveyType enum member exactly.
+ * `translationKey` maps to `surveys.types.*` in the i18n catalogs. */
 export const SURVEY_TYPES = [
-  { value: 1, name: 'Engagement', label: 'Engagement' },
-  { value: 2, name: 'Pulse', label: 'Pulse' },
-  { value: 3, name: 'Exit', label: 'Exit' },
-  { value: 4, name: 'TrainingFeedback', label: 'Training Feedback' },
-  { value: 5, name: 'EmployeeExperience', label: 'Employee Experience' },
+  { value: 1, name: 'Engagement', label: 'Engagement', translationKey: 'engagement' },
+  { value: 2, name: 'Pulse', label: 'Pulse', translationKey: 'pulse' },
+  { value: 3, name: 'Exit', label: 'Exit', translationKey: 'exit' },
+  { value: 4, name: 'TrainingFeedback', label: 'Training Feedback', translationKey: 'trainingFeedback' },
+  { value: 5, name: 'EmployeeExperience', label: 'Employee Experience', translationKey: 'employeeExperience' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.SurveyQuestionType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.SurveyQuestionType enum member exactly.
+ * `translationKey` maps to `surveys.questionTypes.*` in the i18n catalogs. */
 export const SURVEY_QUESTION_TYPES = [
-  { value: 1, name: 'Rating1To5', label: 'Rating (1-5)' },
-  { value: 2, name: 'FreeText', label: 'Free Text' },
-  { value: 3, name: 'YesNo', label: 'Yes / No' },
+  { value: 1, name: 'Rating1To5', label: 'Rating (1-5)', translationKey: 'rating1To5' },
+  { value: 2, name: 'FreeText', label: 'Free Text', translationKey: 'freeText' },
+  { value: 3, name: 'YesNo', label: 'Yes / No', translationKey: 'yesNo' },
 ] as const;
 
-export const SURVEY_STATUSES = ['Draft', 'Active', 'Closed'];
+/** `value` matches the survey status string returned by the API exactly.
+ * `translationKey` maps to `surveys.statuses.*` in the i18n catalogs. */
+export const SURVEY_STATUSES = [
+  { value: 'Draft', translationKey: 'draft' },
+  { value: 'Active', translationKey: 'active' },
+  { value: 'Closed', translationKey: 'closed' },
+] as const;
 
 export interface Survey {
   id: string;

@@ -1,23 +1,26 @@
-/** `name` must match GreenLand.Domain.Entities.Hr.WorkflowApprovalMode exactly -- the API returns ApprovalMode.ToString(). */
+/** `name` must match GreenLand.Domain.Entities.Hr.WorkflowApprovalMode exactly -- the API returns ApprovalMode.ToString().
+ * `translationKey` maps to `workflowDefinitions.detail.approvalModes.*` in the i18n catalogs. */
 export const WORKFLOW_APPROVAL_MODES = [
-  { value: 1, name: 'Sequential', label: 'Sequential' },
-  { value: 2, name: 'Parallel', label: 'Parallel' },
+  { value: 1, name: 'Sequential', translationKey: 'sequential' },
+  { value: 2, name: 'Parallel', translationKey: 'parallel' },
 ] as const;
 
-/** `name` must match GreenLand.Domain.Entities.Hr.WorkflowApproverSourceType exactly. */
+/** `name` must match GreenLand.Domain.Entities.Hr.WorkflowApproverSourceType exactly.
+ * `translationKey` maps to `workflowDefinitions.detail.approverSourceTypes.*` in the i18n catalogs. */
 export const WORKFLOW_APPROVER_SOURCE_TYPES = [
-  { value: 1, name: 'Role', label: 'Role' },
-  { value: 2, name: 'SpecificUser', label: 'Specific Employee' },
-  { value: 3, name: 'ManagerHierarchy', label: 'Manager Hierarchy' },
-  { value: 4, name: 'DepartmentHead', label: 'Department Head' },
+  { value: 1, name: 'Role', translationKey: 'role' },
+  { value: 2, name: 'SpecificUser', translationKey: 'specificEmployee' },
+  { value: 3, name: 'ManagerHierarchy', translationKey: 'managerHierarchy' },
+  { value: 4, name: 'DepartmentHead', translationKey: 'departmentHead' },
 ] as const;
 
-/** `name` must match GreenLand.Domain.Entities.Hr.WorkflowStepConditionEffect exactly. */
+/** `name` must match GreenLand.Domain.Entities.Hr.WorkflowStepConditionEffect exactly.
+ * `translationKey` maps to `workflowDefinitions.detail.conditionEffects.*` in the i18n catalogs. */
 export const WORKFLOW_STEP_CONDITION_EFFECTS = [
-  { value: 0, name: 'None', label: 'None' },
-  { value: 1, name: 'Skip', label: 'Skip' },
-  { value: 2, name: 'AutoApprove', label: 'Auto-Approve' },
-  { value: 3, name: 'AutoReject', label: 'Auto-Reject' },
+  { value: 0, name: 'None', translationKey: 'none' },
+  { value: 1, name: 'Skip', translationKey: 'skip' },
+  { value: 2, name: 'AutoApprove', translationKey: 'autoApprove' },
+  { value: 3, name: 'AutoReject', translationKey: 'autoReject' },
 ] as const;
 
 export interface WorkflowDefinitionSummary {

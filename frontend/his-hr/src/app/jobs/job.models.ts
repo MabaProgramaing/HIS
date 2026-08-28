@@ -1,9 +1,10 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.RiskClassification enum member exactly -- the API returns RiskClassification.ToString(). */
+/** `name` must match the GreenLand.Domain.Entities.Hr.RiskClassification enum member exactly -- the API returns RiskClassification.ToString().
+ * `translationKey` maps to `jobs.riskClassifications.*` in the i18n catalogs. */
 export const RISK_CLASSIFICATIONS = [
-  { value: 0, name: 'NotApplicable', label: 'Not Applicable' },
-  { value: 1, name: 'Low', label: 'Low' },
-  { value: 2, name: 'Medium', label: 'Medium' },
-  { value: 3, name: 'High', label: 'High' },
+  { value: 0, name: 'NotApplicable', translationKey: 'notApplicable' },
+  { value: 1, name: 'Low', translationKey: 'low' },
+  { value: 2, name: 'Medium', translationKey: 'medium' },
+  { value: 3, name: 'High', translationKey: 'high' },
 ] as const;
 
 export interface Job {

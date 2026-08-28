@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -33,6 +34,7 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
     TabsModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -41,72 +43,74 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
       </div>
 
       <div class="master-data-page">
-        <h1>Payroll Accounting</h1>
+        <h1>{{ 'payrollAccounting.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="mappings">Account Mappings</p-tab>
-            <p-tab value="journal-entries">Journal Entries</p-tab>
+            <p-tab value="mappings">{{ 'payrollAccounting.tabs.mappings' | translate }}</p-tab>
+            <p-tab value="journal-entries">{{ 'payrollAccounting.tabs.journalEntries' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'mappings') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Account Mapping</h2>
+              <h2 class="master-data-page__card-title">{{ 'payrollAccounting.mappings.newTitle' | translate }}</h2>
 
               <form [formGroup]="mappingForm" (ngSubmit)="createMapping()" class="master-data-page__form">
                 <label class="master-data-page__field" for="mapping-component-type">
-                  Component Type (blank = applies to a specific component instead)
+                  {{ 'payrollAccounting.mappings.componentTypeLabel' | translate }}
                   <p-select
                     inputId="mapping-component-type"
                     formControlName="componentType"
-                    [options]="componentTypes"
+                    [options]="componentTypes()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="None"
+                    [placeholder]="'payrollAccounting.mappings.none' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="mapping-component">
-                  Payroll Component (blank = applies to a component type instead)
+                  {{ 'payrollAccounting.mappings.componentLabel' | translate }}
                   <p-select
                     inputId="mapping-component"
                     formControlName="payrollComponentId"
                     [options]="componentOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="None"
+                    [placeholder]="'payrollAccounting.mappings.none' | translate"
                     [showClear]="true"
                     [filter]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="mapping-cost-center">
-                  Cost Center (blank = all cost centers)
+                  {{ 'payrollAccounting.mappings.costCenterLabel' | translate }}
                   <p-select
                     inputId="mapping-cost-center"
                     formControlName="costCenterId"
                     [options]="costCenters()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All cost centers"
+                    [placeholder]="'payrollAccounting.mappings.allCostCenters' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Account Code" formControlName="accountCode" [required]="true" />
-                <gl-input label="Account Name" formControlName="accountName" [required]="true" />
+                <gl-input [label]="'payrollAccounting.mappings.accountCode' | translate" formControlName="accountCode" [required]="true" />
+                <gl-input [label]="'payrollAccounting.mappings.accountName' | translate" formControlName="accountName" [required]="true" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingMapping()" [disabled]="mappingForm.invalid" (pressed)="createMapping()">Add Mapping</gl-button>
+                  <gl-button [loading]="creatingMapping()" [disabled]="mappingForm.invalid" (pressed)="createMapping()">
+                    {{ 'payrollAccounting.mappings.addButton' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Mappings</h2>
+                <h2 class="master-data-page__card-title">{{ 'payrollAccounting.mappings.listTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="mappings-show-inactive">
                   <p-checkbox
                     inputId="mappings-show-inactive"
@@ -114,33 +118,33 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
                     [ngModel]="showInactiveMappings()"
                     (onChange)="toggleShowInactiveMappings()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="mappings()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Applies To</th>
-                    <th>Cost Center</th>
-                    <th>Account</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'payrollAccounting.mappings.columnAppliesTo' | translate }}</th>
+                    <th>{{ 'payrollAccounting.mappings.columnCostCenter' | translate }}</th>
+                    <th>{{ 'payrollAccounting.mappings.columnAccount' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-m>
                   <tr>
-                    <td>{{ m.payrollComponentName ?? m.componentType ?? 'All components' }}</td>
-                    <td>{{ m.costCenterName ?? 'All cost centers' }}</td>
+                    <td>{{ appliesToLabel(m) }}</td>
+                    <td>{{ m.costCenterName ?? ('payrollAccounting.mappings.allCostCenters' | translate) }}</td>
                     <td>{{ m.accountCode }} — {{ m.accountName }}</td>
-                    <td><p-tag [severity]="m.isActive ? 'success' : 'secondary'" [value]="m.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="m.isActive ? 'success' : 'secondary'" [value]="(m.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleMappingActive(m)">{{ m.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="toggleMappingActive(m)">{{ (m.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No account mappings yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'payrollAccounting.mappings.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -150,9 +154,9 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
         @if (activeTab() === 'journal-entries') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Generate Journal Entry</h2>
+              <h2 class="master-data-page__card-title">{{ 'payrollAccounting.journalEntries.generateTitle' | translate }}</h2>
               <label class="master-data-page__field" for="journal-run">
-                Payroll Run <span aria-hidden="true">*</span>
+                {{ 'payrollAccounting.journalEntries.payrollRunLabel' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="journal-run"
                   [(ngModel)]="generateRunIdInput"
@@ -160,24 +164,26 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
                   [options]="runs()"
                   optionLabel="payrollRunNumber"
                   optionValue="id"
-                  placeholder="Select payroll run..."
+                  [placeholder]="'payrollAccounting.journalEntries.selectRunPlaceholder' | translate"
                   fluid
                 />
               </label>
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="generatingEntry()" [disabled]="!generateRunIdInput" (pressed)="generateJournalEntry()">Generate</gl-button>
+                <gl-button [loading]="generatingEntry()" [disabled]="!generateRunIdInput" (pressed)="generateJournalEntry()">
+                  {{ 'payrollAccounting.journalEntries.generateButton' | translate }}
+                </gl-button>
               </div>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Journal Entries</h2>
+              <h2 class="master-data-page__card-title">{{ 'payrollAccounting.journalEntries.listTitle' | translate }}</h2>
               <p-table [value]="journalEntries()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Payroll Run</th>
-                    <th>Posted At</th>
-                    <th>Total Debits</th>
-                    <th>Total Credits</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnPayrollRun' | translate }}</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnPostedAt' | translate }}</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnTotalDebits' | translate }}</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnTotalCredits' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-e>
@@ -189,18 +195,18 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">No journal entries yet.</td></tr>
+                  <tr><td colspan="4" class="master-data-page__empty">{{ 'payrollAccounting.journalEntries.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
               @if (selectedEntryId()) {
-                <h3 class="master-data-page__card-title">Lines</h3>
+                <h3 class="master-data-page__card-title">{{ 'payrollAccounting.journalEntries.linesTitle' | translate }}</h3>
                 <p-table [value]="journalLines()" [rowHover]="true">
                   <ng-template #header>
                     <tr>
-                      <th>Account</th>
-                      <th>Debit</th>
-                      <th>Credit</th>
+                      <th>{{ 'payrollAccounting.journalEntries.columnAccount' | translate }}</th>
+                      <th>{{ 'payrollAccounting.journalEntries.columnDebit' | translate }}</th>
+                      <th>{{ 'payrollAccounting.journalEntries.columnCredit' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-l>
@@ -211,7 +217,7 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
-                    <tr><td colspan="3" class="master-data-page__empty">No journal lines.</td></tr>
+                    <tr><td colspan="3" class="master-data-page__empty">{{ 'payrollAccounting.journalEntries.noLines' | translate }}</td></tr>
                   </ng-template>
                 </p-table>
               }
@@ -230,9 +236,13 @@ export class PayrollAccountingPage {
   private readonly runService = inject(PayrollRunService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<PayrollAccountingTab>('mappings');
-  protected readonly componentTypes = [...PAYROLL_COMPONENT_TYPES];
+  protected readonly componentTypes = computed(() => {
+    this.translate.currentLang();
+    return PAYROLL_COMPONENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`payrollComponents.types.${t.translationKey}`) }));
+  });
 
   protected readonly mappings = signal<PayrollAccountMapping[]>([]);
   protected readonly components = signal<PayrollComponent[]>([]);
@@ -265,6 +275,19 @@ export class PayrollAccountingPage {
     this.loadJournalEntries();
   }
 
+  protected componentTypeLabel(name: string): string {
+    const t = PAYROLL_COMPONENT_TYPES.find((x) => x.name === name);
+    return t ? this.translate.instant(`payrollComponents.types.${t.translationKey}`) : name;
+  }
+
+  protected appliesToLabel(mapping: PayrollAccountMapping): string {
+    if (mapping.payrollComponentName) {
+      return mapping.payrollComponentName;
+    }
+
+    return mapping.componentType ? this.componentTypeLabel(mapping.componentType) : this.translate.instant('payrollAccounting.mappings.allComponents');
+  }
+
   protected onTabChange(value: string | number | undefined): void {
     if (value !== undefined) {
       this.activeTab.set(value as PayrollAccountingTab);
@@ -281,13 +304,13 @@ export class PayrollAccountingPage {
 
     this.accountingService.createMapping(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Account mapping created.');
+        this.toastService.success(this.translate.instant('payrollAccounting.toast.mappingCreated'));
         this.mappingForm.reset();
         this.creatingMapping.set(false);
         this.loadMappings();
       },
       error: () => {
-        this.toastService.error('Failed to create account mapping.');
+        this.toastService.error(this.translate.instant('payrollAccounting.toast.mappingCreateFailed'));
         this.creatingMapping.set(false);
       },
     });
@@ -298,10 +321,10 @@ export class PayrollAccountingPage {
 
     this.accountingService.setMappingActive(mapping.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Mapping activated.' : 'Mapping deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'payrollAccounting.toast.mappingActivated' : 'payrollAccounting.toast.mappingDeactivated'));
         this.loadMappings();
       },
-      error: () => this.toastService.error('Failed to update mapping status.'),
+      error: () => this.toastService.error(this.translate.instant('payrollAccounting.toast.mappingUpdateStatusFailed')),
     });
   }
 
@@ -323,13 +346,13 @@ export class PayrollAccountingPage {
 
     this.accountingService.generateJournalEntry(this.generateRunIdInput).subscribe({
       next: () => {
-        this.toastService.success('Journal entry generated.');
+        this.toastService.success(this.translate.instant('payrollAccounting.toast.journalEntryGenerated'));
         this.generateRunIdInput = null;
         this.generatingEntry.set(false);
         this.loadJournalEntries();
       },
       error: () => {
-        this.toastService.error('Failed to generate journal entry.');
+        this.toastService.error(this.translate.instant('payrollAccounting.toast.journalEntryGenerateFailed'));
         this.generatingEntry.set(false);
       },
     });

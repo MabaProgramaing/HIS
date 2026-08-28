@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { COMPLIANCE_EXCEPTION_STATUSES, ComplianceException } from './compliance-exception.models';
+import { COMPLIANCE_EXCEPTION_STATUSES, ComplianceException, complianceExceptionStatusTranslationKey } from './compliance-exception.models';
 import { ComplianceExceptionService } from './compliance-exception.service';
 
 @Component({
   selector: 'his-hr-compliance-exceptions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -18,65 +19,84 @@ import { ComplianceExceptionService } from './compliance-exception.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Compliance Exceptions</h1>
+        <h1>{{ 'complianceExceptions.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Compliance Exception</h2>
+            <h2 class="master-data-page__card-title">{{ 'complianceExceptions.list.newTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input label="Requirement" formControlName="requirement" [required]="true" placeholder="e.g. Annual fire-safety training" />
-              <gl-input label="Reason" formControlName="reason" [required]="true" />
+              <gl-input
+                [label]="'complianceExceptions.list.requirement' | translate"
+                formControlName="requirement"
+                [required]="true"
+                placeholder="e.g. Annual fire-safety training"
+              />
+              <gl-input [label]="'complianceExceptions.list.reason' | translate" formControlName="reason" [required]="true" />
 
               <label class="master-data-page__field">
-                Approver <span class="master-data-page__required" aria-hidden="true">*</span>
+                {{ 'complianceExceptions.list.approver' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                 <select class="master-data-page__select" formControlName="approverEmployeeId">
-                  <option [ngValue]="null">Select employee...</option>
+                  <option [ngValue]="null">{{ 'complianceExceptions.list.selectEmployee' | translate }}</option>
                   @for (employee of employees(); track employee.id) {
                     <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
                   }
                 </select>
               </label>
 
-              <gl-input label="Risk Description" formControlName="riskDescription" />
-              <gl-input label="Compensating Control" formControlName="compensatingControl" />
+              <gl-input [label]="'complianceExceptions.list.riskDescription' | translate" formControlName="riskDescription" />
+              <gl-input [label]="'complianceExceptions.list.compensatingControl' | translate" formControlName="compensatingControl" />
 
-              <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input label="Expiration Date" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" [required]="true" />
+              <gl-input
+                [label]="'complianceExceptions.list.startDate' | translate"
+                type="date"
+                placeholder="YYYY-MM-DD"
+                formControlName="startDate"
+                [required]="true"
+              />
+              <gl-input
+                [label]="'complianceExceptions.list.expirationDate' | translate"
+                type="date"
+                placeholder="YYYY-MM-DD"
+                formControlName="expirationDate"
+                [required]="true"
+              />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Exception</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                  {{ 'complianceExceptions.list.addException' | translate }}
+                </gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Compliance Exceptions</h2>
+              <h2 class="master-data-page__card-title">{{ 'complianceExceptions.list.title' | translate }}</h2>
               <label class="master-data-page__field">
-                Status
+                {{ 'common.status' | translate }}
                 <select class="master-data-page__select" [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
-                  <option [ngValue]="null">All statuses</option>
-                  @for (s of statuses; track s) {
-                    <option [ngValue]="s">{{ s }}</option>
+                  <option [ngValue]="null">{{ 'complianceExceptions.list.allStatuses' | translate }}</option>
+                  @for (s of statusOptions(); track s.value) {
+                    <option [ngValue]="s.value">{{ s.label }}</option>
                   }
                 </select>
               </label>
             </div>
 
             @if (exceptions().length === 0) {
-              <p class="master-data-page__empty">No compliance exceptions found.</p>
+              <p class="master-data-page__empty">{{ 'complianceExceptions.list.noResults' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <thead>
                     <tr>
-                      <th>Requirement</th>
-                      <th>Approver</th>
-                      <th>Start</th>
-                      <th>Expiration</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'complianceExceptions.list.columnRequirement' | translate }}</th>
+                      <th>{{ 'complianceExceptions.list.columnApprover' | translate }}</th>
+                      <th>{{ 'complianceExceptions.list.columnStart' | translate }}</th>
+                      <th>{{ 'complianceExceptions.list.columnExpiration' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -85,7 +105,9 @@ import { ComplianceExceptionService } from './compliance-exception.service';
                         <td>
                           {{ exception.requirement }}
                           @if (exception.riskDescription) {
-                            <br /><span style="color: var(--gl-color-text-muted); font-size: var(--gl-font-size-sm);">Risk: {{ exception.riskDescription }}</span>
+                            <br /><span style="color: var(--gl-color-text-muted); font-size: var(--gl-font-size-sm);">
+                              {{ 'complianceExceptions.list.riskPrefix' | translate }} {{ exception.riskDescription }}
+                            </span>
                           }
                         </td>
                         <td>{{ exception.approverEmployeeName }}</td>
@@ -93,7 +115,7 @@ import { ComplianceExceptionService } from './compliance-exception.service';
                         <td class="master-data-page__code">{{ exception.expirationDate }}</td>
                         <td>
                           <span class="dashboard-page__badge" [class.dashboard-page__badge--danger]="exception.status === 'Active'">
-                            {{ exception.status }}
+                            {{ statusLabel(exception.status) }}
                           </span>
                           @if (exception.status === 'Revoked' && exception.revocationReason) {
                             <br /><span style="color: var(--gl-color-text-muted); font-size: var(--gl-font-size-sm);">{{ exception.revocationReason }}</span>
@@ -104,7 +126,7 @@ import { ComplianceExceptionService } from './compliance-exception.service';
                             @if (revokingId() === exception.id) {
                               <div style="display: flex; align-items: center; gap: var(--gl-space-2);">
                                 <gl-input
-                                  placeholder="Revocation reason"
+                                  [placeholder]="'complianceExceptions.list.revocationReasonPlaceholder' | translate"
                                   [ngModel]="revokeReasonInput()"
                                   [ngModelOptions]="{ standalone: true }"
                                   (ngModelChange)="revokeReasonInput.set($event)"
@@ -115,12 +137,12 @@ import { ComplianceExceptionService } from './compliance-exception.service';
                                   [loading]="revoking()"
                                   (pressed)="confirmRevoke(exception.id)"
                                 >
-                                  Confirm
+                                  {{ 'complianceExceptions.list.confirm' | translate }}
                                 </gl-button>
-                                <gl-button variant="ghost" (pressed)="cancelRevoke()">Cancel</gl-button>
+                                <gl-button variant="ghost" (pressed)="cancelRevoke()">{{ 'common.cancel' | translate }}</gl-button>
                               </div>
                             } @else {
-                              <gl-button variant="ghost" (pressed)="startRevoke(exception.id)">Revoke</gl-button>
+                              <gl-button variant="ghost" (pressed)="startRevoke(exception.id)">{{ 'complianceExceptions.list.revoke' | translate }}</gl-button>
                             }
                           }
                         </td>
@@ -142,8 +164,12 @@ export class ComplianceExceptionsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly statuses = COMPLIANCE_EXCEPTION_STATUSES;
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return COMPLIANCE_EXCEPTION_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`complianceExceptions.statuses.${s.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly exceptions = signal<ComplianceException[]>([]);
   protected readonly status = signal<string | null>(null);
@@ -165,6 +191,10 @@ export class ComplianceExceptionsPage {
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadExceptions();
+  }
+
+  protected statusLabel(value: string): string {
+    return this.translate.instant(`complianceExceptions.statuses.${complianceExceptionStatusTranslationKey(value)}`);
   }
 
   protected create(): void {
@@ -192,13 +222,13 @@ export class ComplianceExceptionsPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Compliance exception created.');
+          this.toastService.success(this.translate.instant('complianceExceptions.toast.created'));
           this.form.reset();
           this.creating.set(false);
           this.loadExceptions();
         },
         error: () => {
-          this.toastService.error('Failed to create compliance exception.');
+          this.toastService.error(this.translate.instant('complianceExceptions.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -230,13 +260,13 @@ export class ComplianceExceptionsPage {
 
     this.complianceExceptionService.revoke(id, reason).subscribe({
       next: () => {
-        this.toastService.success('Compliance exception revoked.');
+        this.toastService.success(this.translate.instant('complianceExceptions.toast.revoked'));
         this.revoking.set(false);
         this.cancelRevoke();
         this.loadExceptions();
       },
       error: () => {
-        this.toastService.error('Failed to revoke compliance exception.');
+        this.toastService.error(this.translate.instant('complianceExceptions.toast.revokeFailed'));
         this.revoking.set(false);
       },
     });
@@ -245,7 +275,7 @@ export class ComplianceExceptionsPage {
   private loadExceptions(): void {
     this.complianceExceptionService.list(this.status(), 1, 100).subscribe({
       next: (page) => this.exceptions.set([...page.items]),
-      error: () => this.toastService.error('Failed to load compliance exceptions.'),
+      error: () => this.toastService.error(this.translate.instant('complianceExceptions.toast.loadFailed')),
     });
   }
 }

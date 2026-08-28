@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -9,13 +10,13 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { PayrollRun } from '../payroll-runs/payroll-runs.models';
 import { PayrollRunService } from '../payroll-runs/payroll-runs.service';
-import { Payslip } from './payslips.models';
+import { PAYSLIP_STATUSES, Payslip } from './payslips.models';
 import { PayslipService } from './payslips.service';
 
 @Component({
   selector: 'his-hr-payslips-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,12 +24,12 @@ import { PayslipService } from './payslips.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Payslips</h1>
+        <h1>{{ 'payslips.list.title' | translate }}</h1>
 
         <section class="master-data-page__card">
           <div class="eval-page__row">
             <label class="master-data-page__field" for="payslip-filter-run">
-              Payroll Run
+              {{ 'payslips.list.payrollRun' | translate }}
               <p-select
                 inputId="payslip-filter-run"
                 [(ngModel)]="filterPayrollRunId"
@@ -37,13 +38,13 @@ import { PayslipService } from './payslips.service';
                 [options]="runs()"
                 optionLabel="payrollRunNumber"
                 optionValue="id"
-                placeholder="All payroll runs"
+                [placeholder]="'payslips.list.allPayrollRuns' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
             <label class="master-data-page__field" for="payslip-filter-employee">
-              Employee
+              {{ 'payslips.list.employee' | translate }}
               <p-select
                 inputId="payslip-filter-employee"
                 [(ngModel)]="filterEmployeeId"
@@ -52,7 +53,7 @@ import { PayslipService } from './payslips.service';
                 [options]="employees()"
                 optionLabel="fullName"
                 optionValue="id"
-                placeholder="All employees"
+                [placeholder]="'payslips.list.allEmployees' | translate"
                 [showClear]="true"
                 [filter]="true"
                 fluid
@@ -63,11 +64,11 @@ import { PayslipService } from './payslips.service';
           <p-table [value]="payslips()" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Employee</th>
-                <th>Gross Earnings</th>
-                <th>Deductions</th>
-                <th>Net Pay</th>
-                <th>Status</th>
+                <th>{{ 'payslips.list.employee' | translate }}</th>
+                <th>{{ 'payslips.list.grossEarnings' | translate }}</th>
+                <th>{{ 'payslips.list.deductions' | translate }}</th>
+                <th>{{ 'payslips.list.netPay' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-p>
@@ -76,11 +77,11 @@ import { PayslipService } from './payslips.service';
                 <td>{{ p.grossEarnings }}</td>
                 <td>{{ p.totalDeductions }}</td>
                 <td>{{ p.netPay }}</td>
-                <td>{{ p.status }}</td>
+                <td>{{ statusLabels()[p.status] ?? p.status }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
-              <tr><td colspan="5" class="master-data-page__empty">No payslips found.</td></tr>
+              <tr><td colspan="5" class="master-data-page__empty">{{ 'payslips.list.noResults' | translate }}</td></tr>
             </ng-template>
           </p-table>
         </section>
@@ -96,10 +97,16 @@ export class PayslipsPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly runs = signal<PayrollRun[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly payslips = signal<Payslip[]>([]);
+
+  protected readonly statusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Record<string, string>;
+  });
 
   protected filterPayrollRunId: string | null = null;
   protected filterEmployeeId: string | null = null;
@@ -117,7 +124,7 @@ export class PayslipsPage {
   protected load(): void {
     this.payslipService.list(this.filterPayrollRunId, this.filterEmployeeId).subscribe({
       next: (payslips) => this.payslips.set([...payslips]),
-      error: () => this.toastService.error('Failed to load payslips.'),
+      error: () => this.toastService.error(this.translate.instant('payslips.toast.loadFailed')),
     });
   }
 

@@ -1,14 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { DISCIPLINARY_ACTION_TYPES, DISCIPLINARY_APPEAL_OUTCOMES, DisciplinaryAction, DisciplinaryCase } from './disciplinary-cases.models';
+import {
+  DISCIPLINARY_ACTION_STATUSES,
+  DISCIPLINARY_ACTION_TYPES,
+  DISCIPLINARY_APPEAL_OUTCOMES,
+  DISCIPLINARY_CASE_STATUSES,
+  DisciplinaryAction,
+  DisciplinaryCase,
+} from './disciplinary-cases.models';
 import { DisciplinaryCaseService } from './disciplinary-cases.service';
 
 type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
@@ -16,7 +24,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
 @Component({
   selector: 'his-hr-disciplinary-case-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,31 +33,37 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
 
       @if (disciplinaryCase(); as c) {
         <div class="contract-form">
-          <h1>{{ c.employeeName }} — Disciplinary Case</h1>
+          <h1>{{ c.employeeName }} — {{ 'disciplinaryCases.detail.caseTitle' | translate }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ c.status }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ statusKey(c.status) | translate }}</strong></span>
             <div class="contract-form__status-actions">
               @if (c.status === 'Reported') {
-                <gl-button [loading]="actionLoading()" [disabled]="!investigatorIdInput" (pressed)="startInvestigation(c)">Start Investigation</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="!investigatorIdInput" (pressed)="startInvestigation(c)">
+                  {{ 'disciplinaryCases.detail.startInvestigation' | translate }}
+                </gl-button>
               }
               @if (c.status === 'UnderInvestigation') {
-                <gl-button [loading]="actionLoading()" [disabled]="!hearingDateInput" (pressed)="scheduleHearing(c)">Schedule Hearing</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="!hearingDateInput" (pressed)="scheduleHearing(c)">
+                  {{ 'disciplinaryCases.detail.scheduleHearing' | translate }}
+                </gl-button>
               }
               @if (c.status === 'HearingScheduled') {
-                <gl-button [loading]="actionLoading()" [disabled]="!decisionSummaryInput || !decisionDateInput" (pressed)="recordDecision(c)">Record Decision</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="!decisionSummaryInput || !decisionDateInput" (pressed)="recordDecision(c)">
+                  {{ 'disciplinaryCases.detail.recordDecision' | translate }}
+                </gl-button>
               }
               @if (c.status === 'DecisionMade') {
-                <gl-button [loading]="actionLoading()" (pressed)="close(c)">Close</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="close(c)">{{ 'disciplinaryCases.detail.close' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (c.status === 'Reported') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Start Investigation</div>
+              <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.startInvestigation' | translate }}</div>
               <label class="master-data-page__field" for="disciplinary-investigator-id-input">
-                Investigator <span aria-hidden="true">*</span>
+                {{ 'disciplinaryCases.detail.investigator' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="disciplinary-investigator-id-input"
                   [(ngModel)]="investigatorIdInput"
@@ -57,7 +71,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select investigator..."
+                  [placeholder]="'disciplinaryCases.detail.selectInvestigator' | translate"
                   [filter]="true"
                   fluid
                 />
@@ -67,150 +81,228 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
 
           @if (c.status === 'UnderInvestigation') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Schedule Hearing</div>
+              <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.scheduleHearing' | translate }}</div>
               <div class="contract-form__row">
-                <gl-input type="date" label="Hearing Date" [(ngModel)]="hearingDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input label="Hearing Notes" [(ngModel)]="hearingNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input
+                  type="date"
+                  [label]="'disciplinaryCases.detail.hearingDate' | translate"
+                  [(ngModel)]="hearingDateInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'disciplinaryCases.detail.datePlaceholder' | translate"
+                />
+                <gl-input
+                  [label]="'disciplinaryCases.detail.hearingNotes' | translate"
+                  [(ngModel)]="hearingNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'disciplinaryCases.detail.optionalPlaceholder' | translate"
+                />
               </div>
             </section>
           }
 
           @if (c.status === 'HearingScheduled') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Record Decision</div>
+              <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.recordDecision' | translate }}</div>
               <div class="contract-form__row">
-                <gl-input label="Decision Summary" [(ngModel)]="decisionSummaryInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input type="date" label="Decision Date" [(ngModel)]="decisionDateInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                <gl-input
+                  [label]="'disciplinaryCases.detail.decisionSummary' | translate"
+                  [(ngModel)]="decisionSummaryInput"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+                <gl-input
+                  type="date"
+                  [label]="'disciplinaryCases.detail.decisionDate' | translate"
+                  [(ngModel)]="decisionDateInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'disciplinaryCases.detail.datePlaceholder' | translate"
+                />
               </div>
             </section>
           }
 
           @if (c.status === 'DecisionMade') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Close Case</div>
-              <gl-input label="Closure Notes" [(ngModel)]="closureNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+              <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.closeCase' | translate }}</div>
+              <gl-input
+                [label]="'disciplinaryCases.detail.closureNotes' | translate"
+                [(ngModel)]="closureNotesInput"
+                [ngModelOptions]="{ standalone: true }"
+                [placeholder]="'disciplinaryCases.detail.optionalPlaceholder' | translate"
+              />
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Reported By: {{ c.reportedBy }} &middot; Incident Date: {{ c.incidentDate }}</p>
+            <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.details' | translate }}</div>
+            <p>
+              {{ 'disciplinaryCases.detail.reportedBy' | translate }}: {{ c.reportedBy }} &middot;
+              {{ 'disciplinaryCases.detail.incidentDate' | translate }}: {{ c.incidentDate }}
+            </p>
             <p>{{ c.description }}</p>
-            @if (c.investigatorName) { <p>Investigator: {{ c.investigatorName }}</p> }
-            @if (c.hearingDate) { <p>Hearing: {{ c.hearingDate }}@if (c.hearingNotes) { — {{ c.hearingNotes }} }</p> }
-            @if (c.decisionSummary) { <p>Decision ({{ c.decisionDate }}): {{ c.decisionSummary }}</p> }
-            @if (c.closureNotes) { <p>Closure Notes: {{ c.closureNotes }}</p> }
+            @if (c.investigatorName) {
+              <p>{{ 'disciplinaryCases.detail.investigator' | translate }}: {{ c.investigatorName }}</p>
+            }
+            @if (c.hearingDate) {
+              <p>{{ 'disciplinaryCases.detail.hearing' | translate }}: {{ c.hearingDate }}@if (c.hearingNotes) { — {{ c.hearingNotes }} }</p>
+            }
+            @if (c.decisionSummary) {
+              <p>{{ 'disciplinaryCases.detail.decision' | translate }} ({{ c.decisionDate }}): {{ c.decisionSummary }}</p>
+            }
+            @if (c.closureNotes) {
+              <p>{{ 'disciplinaryCases.detail.closureNotes' | translate }}: {{ c.closureNotes }}</p>
+            }
           </section>
 
           @if (c.status === 'DecisionMade') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Add Action</div>
+              <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.addAction' | translate }}</div>
               <div class="contract-form__row">
                 <label class="master-data-page__field" for="disciplinary-new-action-type-input">
-                  Action Type
+                  {{ 'disciplinaryCases.detail.actionType' | translate }}
                   <p-select
                     inputId="disciplinary-new-action-type-input"
                     [(ngModel)]="newActionTypeInput"
                     [ngModelOptions]="{ standalone: true }"
-                    [options]="actionTypes"
+                    [options]="actionTypes()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
-                <gl-input label="Description" [(ngModel)]="newActionDescriptionInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
+                <gl-input
+                  [label]="'disciplinaryCases.detail.description' | translate"
+                  [(ngModel)]="newActionDescriptionInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [required]="true"
+                />
               </div>
               @if (newActionTypeInput === 3) {
                 <div class="contract-form__row">
-                  <gl-input type="date" label="Suspension Start" [(ngModel)]="newActionSuspensionStartInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                  <gl-input type="date" label="Suspension End" [(ngModel)]="newActionSuspensionEndInput" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+                  <gl-input
+                    type="date"
+                    [label]="'disciplinaryCases.detail.suspensionStart' | translate"
+                    [(ngModel)]="newActionSuspensionStartInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [placeholder]="'disciplinaryCases.detail.datePlaceholder' | translate"
+                  />
+                  <gl-input
+                    type="date"
+                    [label]="'disciplinaryCases.detail.suspensionEnd' | translate"
+                    [(ngModel)]="newActionSuspensionEndInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [placeholder]="'disciplinaryCases.detail.datePlaceholder' | translate"
+                  />
                 </div>
               }
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="addingAction()" [disabled]="!newActionDescriptionInput" (pressed)="addAction(c)">Add Action</gl-button>
+                <gl-button [loading]="addingAction()" [disabled]="!newActionDescriptionInput" (pressed)="addAction(c)">
+                  {{ 'disciplinaryCases.detail.addAction' | translate }}
+                </gl-button>
               </div>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Actions</div>
+            <div class="contract-form__section-title">{{ 'common.actions' | translate }}</div>
             <p-table [value]="actions()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Type</th>
-                  <th>Description</th>
-                  <th>Status</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'disciplinaryCases.detail.description' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-a>
                 <tr>
-                  <td>{{ a.actionType }}</td>
+                  <td>{{ actionTypeKey(a.actionType) | translate }}</td>
                   <td>
                     {{ a.description }}
                     @if (a.suspensionStartDate) { <br />({{ a.suspensionStartDate }} – {{ a.suspensionEndDate }}) }
-                    @if (a.hrRejectionReason) { <br />Rejected: {{ a.hrRejectionReason }} }
-                    @if (a.appealReason) { <br />Appeal: {{ a.appealReason }} }
-                    @if (a.appealOutcome) { <br />Appeal Outcome: {{ a.appealOutcome }}@if (a.appealNotes) { — {{ a.appealNotes }} } }
+                    @if (a.hrRejectionReason) { <br />{{ 'disciplinaryCases.detail.rejected' | translate }}: {{ a.hrRejectionReason }} }
+                    @if (a.appealReason) { <br />{{ 'disciplinaryCases.detail.appeal' | translate }}: {{ a.appealReason }} }
+                    @if (a.appealOutcome) {
+                      <br />{{ 'disciplinaryCases.detail.appealOutcome' | translate }}: {{ appealOutcomeKey(a.appealOutcome) | translate }}
+                      @if (a.appealNotes) { — {{ a.appealNotes }} }
+                    }
                   </td>
-                  <td>{{ a.status }}</td>
+                  <td>{{ actionStatusKey(a.status) | translate }}</td>
                   <td class="master-data-page__actions-col">
                     @if (activeActionRowId() === a.id && activeActionRowKind() === 'approve') {
                       <div class="contract-form__row">
-                        <gl-input label="Approved By" [(ngModel)]="approvedByInput" [ngModelOptions]="{ standalone: true }" />
-                        <gl-button [loading]="rowActionLoading()" [disabled]="!approvedByInput" (pressed)="approveAction(a)">Confirm</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                        <gl-input [label]="'disciplinaryCases.detail.approvedBy' | translate" [(ngModel)]="approvedByInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button [loading]="rowActionLoading()" [disabled]="!approvedByInput" (pressed)="approveAction(a)">
+                          {{ 'disciplinaryCases.detail.confirm' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'reject') {
                       <div class="contract-form__row">
-                        <gl-input label="Reason" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
-                        <gl-button variant="danger" [loading]="rowActionLoading()" [disabled]="!rejectReasonInput" (pressed)="rejectAction(a)">Confirm</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                        <gl-input [label]="'disciplinaryCases.detail.reason' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                        <gl-button variant="danger" [loading]="rowActionLoading()" [disabled]="!rejectReasonInput" (pressed)="rejectAction(a)">
+                          {{ 'disciplinaryCases.detail.confirm' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'appeal') {
                       <div class="contract-form__row">
-                        <gl-input label="Appeal Reason" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
-                        <gl-button [loading]="rowActionLoading()" [disabled]="!appealReasonInput" (pressed)="appealAction(a)">Confirm</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                        <gl-input
+                          [label]="'disciplinaryCases.detail.appealReason' | translate"
+                          [(ngModel)]="appealReasonInput"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                        <gl-button [loading]="rowActionLoading()" [disabled]="!appealReasonInput" (pressed)="appealAction(a)">
+                          {{ 'disciplinaryCases.detail.confirm' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'resolveAppeal') {
                       <div class="contract-form__row">
                         <label class="master-data-page__field" for="disciplinary-appeal-outcome-input">
-                          Outcome
+                          {{ 'disciplinaryCases.detail.outcome' | translate }}
                           <p-select
                             inputId="disciplinary-appeal-outcome-input"
                             [(ngModel)]="appealOutcomeInput"
                             [ngModelOptions]="{ standalone: true }"
-                            [options]="appealOutcomes"
+                            [options]="appealOutcomes()"
                             optionLabel="label"
                             optionValue="value"
                             fluid
                           />
                         </label>
-                        <gl-input label="Notes" [(ngModel)]="appealNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
-                        <gl-button [loading]="rowActionLoading()" (pressed)="resolveAppeal(a)">Confirm</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRowAction()">Cancel</gl-button>
+                        <gl-input
+                          [label]="'disciplinaryCases.detail.notes' | translate"
+                          [(ngModel)]="appealNotesInput"
+                          [ngModelOptions]="{ standalone: true }"
+                          [placeholder]="'disciplinaryCases.detail.optionalPlaceholder' | translate"
+                        />
+                        <gl-button [loading]="rowActionLoading()" (pressed)="resolveAppeal(a)">{{ 'disciplinaryCases.detail.confirm' | translate }}</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'common.cancel' | translate }}</gl-button>
                       </div>
                     } @else {
                       @if (a.status === 'Proposed') {
-                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'approve')">Approve</gl-button>
-                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'reject')">Reject</gl-button>
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'approve')">{{ 'disciplinaryCases.detail.approve' | translate }}</gl-button>
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'reject')">{{ 'disciplinaryCases.detail.reject' | translate }}</gl-button>
                       }
                       @if (a.status === 'HrApproved') {
-                        <gl-button variant="ghost" [loading]="issuingActionId() === a.id" (pressed)="issueAction(a)">Issue</gl-button>
+                        <gl-button variant="ghost" [loading]="issuingActionId() === a.id" (pressed)="issueAction(a)">
+                          {{ 'disciplinaryCases.detail.issue' | translate }}
+                        </gl-button>
                       }
                       @if (a.status === 'Issued') {
-                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'appeal')">Appeal</gl-button>
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'appeal')">{{ 'disciplinaryCases.detail.appeal' | translate }}</gl-button>
                       }
                       @if (a.status === 'Appealed') {
-                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'resolveAppeal')">Resolve Appeal</gl-button>
+                        <gl-button variant="ghost" (pressed)="startRowAction(a, 'resolveAppeal')">
+                          {{ 'disciplinaryCases.detail.resolveAppeal' | translate }}
+                        </gl-button>
                       }
                     }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">No actions yet.</td></tr>
+                <tr><td colspan="4" class="privilege-detail__empty">{{ 'disciplinaryCases.detail.noActions' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -225,9 +317,19 @@ export class DisciplinaryCaseDetailPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly actionTypes = [...DISCIPLINARY_ACTION_TYPES];
-  protected readonly appealOutcomes = [...DISCIPLINARY_APPEAL_OUTCOMES];
+  protected readonly actionTypes = computed(() => {
+    this.translate.currentLang();
+    return DISCIPLINARY_ACTION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`disciplinaryCases.actionTypes.${t.translationKey}`) }));
+  });
+  protected readonly appealOutcomes = computed(() => {
+    this.translate.currentLang();
+    return DISCIPLINARY_APPEAL_OUTCOMES.map((o) => ({
+      value: o.value,
+      label: this.translate.instant(`disciplinaryCases.appealOutcomes.${o.translationKey}`),
+    }));
+  });
   protected readonly disciplinaryCase = signal<DisciplinaryCase | null>(null);
   protected readonly actions = signal<DisciplinaryAction[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -271,6 +373,26 @@ export class DisciplinaryCaseDetailPage {
     });
   }
 
+  protected statusKey(status: string): string {
+    const match = DISCIPLINARY_CASE_STATUSES.find((s) => s.name === status);
+    return match ? `disciplinaryCases.statuses.${match.translationKey}` : status;
+  }
+
+  protected actionTypeKey(actionType: string): string {
+    const match = DISCIPLINARY_ACTION_TYPES.find((t) => t.name === actionType);
+    return match ? `disciplinaryCases.actionTypes.${match.translationKey}` : actionType;
+  }
+
+  protected actionStatusKey(status: string): string {
+    const match = DISCIPLINARY_ACTION_STATUSES.find((s) => s.name === status);
+    return match ? `disciplinaryCases.actionStatuses.${match.translationKey}` : status;
+  }
+
+  protected appealOutcomeKey(outcome: string): string {
+    const match = DISCIPLINARY_APPEAL_OUTCOMES.find((o) => o.name === outcome);
+    return match ? `disciplinaryCases.appealOutcomes.${match.translationKey}` : outcome;
+  }
+
   private load(): void {
     this.investigatorIdInput = null;
     this.hearingDateInput = '';
@@ -297,7 +419,7 @@ export class DisciplinaryCaseDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('disciplinaryCases.toast.invalidAction'));
         this.actionLoading.set(false);
       },
     });
@@ -308,7 +430,10 @@ export class DisciplinaryCaseDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.caseService.startInvestigation(c.id, this.investigatorIdInput), 'Investigation started.');
+    this.runLifecycleAction(
+      this.caseService.startInvestigation(c.id, this.investigatorIdInput),
+      this.translate.instant('disciplinaryCases.toast.investigationStarted'),
+    );
   }
 
   protected scheduleHearing(c: DisciplinaryCase): void {
@@ -316,7 +441,10 @@ export class DisciplinaryCaseDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.caseService.scheduleHearing(c.id, this.hearingDateInput, this.hearingNotesInput || null), 'Hearing scheduled.');
+    this.runLifecycleAction(
+      this.caseService.scheduleHearing(c.id, this.hearingDateInput, this.hearingNotesInput || null),
+      this.translate.instant('disciplinaryCases.toast.hearingScheduled'),
+    );
   }
 
   protected recordDecision(c: DisciplinaryCase): void {
@@ -324,11 +452,14 @@ export class DisciplinaryCaseDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.caseService.recordDecision(c.id, this.decisionSummaryInput, this.decisionDateInput), 'Decision recorded.');
+    this.runLifecycleAction(
+      this.caseService.recordDecision(c.id, this.decisionSummaryInput, this.decisionDateInput),
+      this.translate.instant('disciplinaryCases.toast.decisionRecorded'),
+    );
   }
 
   protected close(c: DisciplinaryCase): void {
-    this.runLifecycleAction(this.caseService.close(c.id, this.closureNotesInput || null), 'Case closed.');
+    this.runLifecycleAction(this.caseService.close(c.id, this.closureNotesInput || null), this.translate.instant('disciplinaryCases.toast.caseClosed'));
   }
 
   protected addAction(c: DisciplinaryCase): void {
@@ -349,7 +480,7 @@ export class DisciplinaryCaseDetailPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Action added.');
+          this.toastService.success(this.translate.instant('disciplinaryCases.toast.actionAdded'));
           this.addingAction.set(false);
           this.newActionDescriptionInput = '';
           this.newActionSuspensionStartInput = '';
@@ -357,7 +488,7 @@ export class DisciplinaryCaseDetailPage {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to add action.');
+          this.toastService.error(this.translate.instant('disciplinaryCases.toast.addActionFailed'));
           this.addingAction.set(false);
         },
       });
@@ -387,13 +518,13 @@ export class DisciplinaryCaseDetailPage {
 
     this.caseService.approveAction(action.id, this.approvedByInput).subscribe({
       next: () => {
-        this.toastService.success('Action approved.');
+        this.toastService.success(this.translate.instant('disciplinaryCases.toast.actionApproved'));
         this.rowActionLoading.set(false);
         this.cancelRowAction();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to approve action.');
+        this.toastService.error(this.translate.instant('disciplinaryCases.toast.approveActionFailed'));
         this.rowActionLoading.set(false);
       },
     });
@@ -408,13 +539,13 @@ export class DisciplinaryCaseDetailPage {
 
     this.caseService.rejectAction(action.id, this.rejectReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Action rejected.');
+        this.toastService.success(this.translate.instant('disciplinaryCases.toast.actionRejected'));
         this.rowActionLoading.set(false);
         this.cancelRowAction();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to reject action.');
+        this.toastService.error(this.translate.instant('disciplinaryCases.toast.rejectActionFailed'));
         this.rowActionLoading.set(false);
       },
     });
@@ -425,12 +556,12 @@ export class DisciplinaryCaseDetailPage {
 
     this.caseService.issueAction(action.id).subscribe({
       next: () => {
-        this.toastService.success('Action issued.');
+        this.toastService.success(this.translate.instant('disciplinaryCases.toast.actionIssued'));
         this.issuingActionId.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to issue action.');
+        this.toastService.error(this.translate.instant('disciplinaryCases.toast.issueActionFailed'));
         this.issuingActionId.set(null);
       },
     });
@@ -445,13 +576,13 @@ export class DisciplinaryCaseDetailPage {
 
     this.caseService.appealAction(action.id, this.appealReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Appeal filed.');
+        this.toastService.success(this.translate.instant('disciplinaryCases.toast.appealFiled'));
         this.rowActionLoading.set(false);
         this.cancelRowAction();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to file appeal.');
+        this.toastService.error(this.translate.instant('disciplinaryCases.toast.fileAppealFailed'));
         this.rowActionLoading.set(false);
       },
     });
@@ -462,13 +593,13 @@ export class DisciplinaryCaseDetailPage {
 
     this.caseService.resolveAppeal(action.id, this.appealOutcomeInput, this.appealNotesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Appeal resolved.');
+        this.toastService.success(this.translate.instant('disciplinaryCases.toast.appealResolved'));
         this.rowActionLoading.set(false);
         this.cancelRowAction();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to resolve appeal.');
+        this.toastService.error(this.translate.instant('disciplinaryCases.toast.resolveAppealFailed'));
         this.rowActionLoading.set(false);
       },
     });

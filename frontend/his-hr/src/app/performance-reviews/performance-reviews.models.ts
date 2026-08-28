@@ -1,13 +1,23 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.PerformanceReviewType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.PerformanceReviewType enum member exactly -- the API returns
+ * ReviewType.ToString(). `translationKey` maps to `performanceReviews.types.*` in the i18n catalogs. */
 export const PERFORMANCE_REVIEW_TYPES = [
-  { value: 0, name: 'Probation', label: 'Probation' },
-  { value: 1, name: 'Monthly', label: 'Monthly' },
-  { value: 2, name: 'Quarterly', label: 'Quarterly' },
-  { value: 3, name: 'MidYear', label: 'Mid-Year' },
-  { value: 4, name: 'Annual', label: 'Annual' },
-  { value: 5, name: 'Clinical', label: 'Clinical' },
-  { value: 6, name: 'ThreeSixtyFeedback', label: '360 Feedback' },
-  { value: 7, name: 'Project', label: 'Project' },
+  { value: 0, name: 'Probation', translationKey: 'probation' },
+  { value: 1, name: 'Monthly', translationKey: 'monthly' },
+  { value: 2, name: 'Quarterly', translationKey: 'quarterly' },
+  { value: 3, name: 'MidYear', translationKey: 'midYear' },
+  { value: 4, name: 'Annual', translationKey: 'annual' },
+  { value: 5, name: 'Clinical', translationKey: 'clinical' },
+  { value: 6, name: 'ThreeSixtyFeedback', translationKey: 'threeSixtyFeedback' },
+  { value: 7, name: 'Project', translationKey: 'project' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.PerformanceReviewStatus enum member exactly -- the API
+ * returns Status.ToString(). `translationKey` maps to `performanceReviews.statuses.*` in the i18n catalogs. */
+export const PERFORMANCE_REVIEW_STATUSES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'InProgress', translationKey: 'inProgress' },
+  { name: 'Submitted', translationKey: 'submitted' },
+  { name: 'Acknowledged', translationKey: 'acknowledged' },
 ] as const;
 
 export interface PerformanceReview {

@@ -1,19 +1,33 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.ContractType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.ContractType enum member exactly. `label` is a static
+ * English fallback still relied on by unconverted consumers (e.g. applications/offer.models.ts); `translationKey`
+ * maps to `contracts.types.*` in the i18n catalogs. */
 export const CONTRACT_TYPES = [
-  { value: 0, name: 'Permanent', label: 'Permanent' },
-  { value: 1, name: 'FixedTerm', label: 'Fixed-Term' },
-  { value: 2, name: 'Temporary', label: 'Temporary' },
-  { value: 3, name: 'Consultancy', label: 'Consultancy' },
-  { value: 4, name: 'PartTime', label: 'Part-Time' },
-  { value: 5, name: 'Training', label: 'Training' },
-  { value: 6, name: 'Locum', label: 'Locum' },
+  { value: 0, name: 'Permanent', label: 'Permanent', translationKey: 'permanent' },
+  { value: 1, name: 'FixedTerm', label: 'Fixed-Term', translationKey: 'fixedTerm' },
+  { value: 2, name: 'Temporary', label: 'Temporary', translationKey: 'temporary' },
+  { value: 3, name: 'Consultancy', label: 'Consultancy', translationKey: 'consultancy' },
+  { value: 4, name: 'PartTime', label: 'Part-Time', translationKey: 'partTime' },
+  { value: 5, name: 'Training', label: 'Training', translationKey: 'training' },
+  { value: 6, name: 'Locum', label: 'Locum', translationKey: 'locum' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.ContractRevisionType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.ContractRevisionType enum member exactly.
+ * `translationKey` maps to `contracts.revisionTypes.*` in the i18n catalogs. */
 export const CONTRACT_REVISION_TYPES = [
-  { value: 0, name: 'Renewal', label: 'Renewal' },
-  { value: 1, name: 'Amendment', label: 'Amendment' },
-  { value: 2, name: 'Replacement', label: 'Replacement' },
+  { value: 0, name: 'Renewal', translationKey: 'renewal' },
+  { value: 1, name: 'Amendment', translationKey: 'amendment' },
+  { value: 2, name: 'Replacement', translationKey: 'replacement' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.ContractStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `contracts.statuses.*` in the i18n catalogs. */
+export const CONTRACT_STATUSES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'Active', translationKey: 'active' },
+  { name: 'Suspended', translationKey: 'suspended' },
+  { name: 'Terminated', translationKey: 'terminated' },
+  { name: 'Expired', translationKey: 'expired' },
+  { name: 'Superseded', translationKey: 'superseded' },
 ] as const;
 
 export interface Contract {

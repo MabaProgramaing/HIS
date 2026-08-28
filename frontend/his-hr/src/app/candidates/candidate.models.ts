@@ -2,27 +2,29 @@ import { GENDERS } from '../employees/employee.models';
 
 export { GENDERS };
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.RecruitmentSource enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.RecruitmentSource enum member exactly.
+ * `translationKey` maps to `candidates.sources.*` in the i18n catalogs. */
 export const RECRUITMENT_SOURCES = [
-  { value: 1, name: 'JobBoard', label: 'Job Board' },
-  { value: 2, name: 'Referral', label: 'Referral' },
-  { value: 3, name: 'Agency', label: 'Agency' },
-  { value: 4, name: 'Website', label: 'Website' },
-  { value: 5, name: 'SocialMedia', label: 'Social Media' },
-  { value: 6, name: 'CareerFair', label: 'Career Fair' },
-  { value: 7, name: 'WalkIn', label: 'Walk-In' },
-  { value: 8, name: 'Rehire', label: 'Rehire' },
-  { value: 9, name: 'Other', label: 'Other' },
+  { value: 1, name: 'JobBoard', translationKey: 'jobBoard' },
+  { value: 2, name: 'Referral', translationKey: 'referral' },
+  { value: 3, name: 'Agency', translationKey: 'agency' },
+  { value: 4, name: 'Website', translationKey: 'website' },
+  { value: 5, name: 'SocialMedia', translationKey: 'socialMedia' },
+  { value: 6, name: 'CareerFair', translationKey: 'careerFair' },
+  { value: 7, name: 'WalkIn', translationKey: 'walkIn' },
+  { value: 8, name: 'Rehire', translationKey: 'rehire' },
+  { value: 9, name: 'Other', translationKey: 'other' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.CandidateDocumentType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.CandidateDocumentType enum member exactly.
+ * `translationKey` maps to `candidates.documentTypes.*` in the i18n catalogs. */
 export const CANDIDATE_DOCUMENT_TYPES = [
-  { value: 1, name: 'Cv', label: 'CV / Resume' },
-  { value: 2, name: 'Certificate', label: 'Certificate' },
-  { value: 3, name: 'License', label: 'License' },
-  { value: 4, name: 'IdDocument', label: 'ID Document' },
-  { value: 5, name: 'Photo', label: 'Photo' },
-  { value: 6, name: 'Other', label: 'Other' },
+  { value: 1, name: 'Cv', translationKey: 'cv' },
+  { value: 2, name: 'Certificate', translationKey: 'certificate' },
+  { value: 3, name: 'License', translationKey: 'license' },
+  { value: 4, name: 'IdDocument', translationKey: 'idDocument' },
+  { value: 5, name: 'Photo', translationKey: 'photo' },
+  { value: 6, name: 'Other', translationKey: 'other' },
 ] as const;
 
 export interface Candidate {

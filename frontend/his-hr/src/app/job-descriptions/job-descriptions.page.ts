@@ -1,19 +1,20 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { Job } from '../jobs/job.models';
 import { JobService } from '../jobs/job.service';
-import { JobDescription, JobDescriptionAcknowledgement } from './job-description.models';
+import { JOB_DESCRIPTION_STATUSES, JobDescription, JobDescriptionAcknowledgement } from './job-description.models';
 import { JobDescriptionService } from './job-description.service';
 
 @Component({
   selector: 'his-hr-job-descriptions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,10 +22,10 @@ import { JobDescriptionService } from './job-description.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Job Descriptions</h1>
+        <h1>{{ 'jobDescriptions.title' | translate }}</h1>
 
         <label class="master-data-page__field" for="job-description-job">
-          Job
+          {{ 'jobDescriptions.jobLabel' | translate }}
           <p-select
             inputId="job-description-job"
             [options]="jobs()"
@@ -33,7 +34,7 @@ import { JobDescriptionService } from './job-description.service';
             [ngModel]="selectedJobId()"
             (ngModelChange)="onJobChange($event)"
             [ngModelOptions]="{ standalone: true }"
-            placeholder="Select a job..."
+            [placeholder]="'jobDescriptions.selectJobPlaceholder' | translate"
             [showClear]="true"
             [filter]="true"
             fluid
@@ -43,45 +44,45 @@ import { JobDescriptionService } from './job-description.service';
         @if (selectedJobId()) {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Version</h2>
+              <h2 class="master-data-page__card-title">{{ 'jobDescriptions.form.newTitle' | translate }}</h2>
 
               <div class="master-data-page__ai-draft">
                 <gl-input
-                  label="Additional context for AI (optional)"
+                  [label]="'jobDescriptions.form.aiContextLabel' | translate"
                   placeholder="e.g. night-shift ICU role, reports to the Nursing Director"
                   [(ngModel)]="aiContextInput"
                   [ngModelOptions]="{ standalone: true }"
                 />
-                <gl-button variant="secondary" [loading]="generatingDraft()" (pressed)="generateDraft()">Generate with AI</gl-button>
+                <gl-button variant="secondary" [loading]="generatingDraft()" (pressed)="generateDraft()">{{ 'jobDescriptions.form.generateAiButton' | translate }}</gl-button>
               </div>
 
               <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
-                <gl-input label="Purpose" formControlName="purpose" [required]="true" />
-                <gl-input label="Duties" formControlName="duties" />
-                <gl-input label="Responsibilities" formControlName="responsibilities" />
-                <gl-input label="Authorities" formControlName="authorities" />
-                <gl-input label="Reporting Relationships" formControlName="reportingRelationships" />
-                <gl-input label="Required Education" formControlName="requiredEducation" />
-                <gl-input label="Required Experience" formControlName="requiredExperience" />
-                <gl-input label="Required Skills" formControlName="requiredSkills" />
-                <gl-input label="Required Certifications" formControlName="requiredCertifications" />
-                <gl-input label="Required Licenses" formControlName="requiredLicenses" />
-                <gl-input label="Required Competencies" formControlName="requiredCompetencies" />
-                <gl-input label="KPIs" formControlName="kpis" />
-                <gl-input label="Physical Requirements" formControlName="physicalRequirements" />
-                <gl-input label="Working Conditions" formControlName="workingConditions" />
-                <gl-input label="Risk Exposure" formControlName="riskExposure" />
+                <gl-input [label]="'jobDescriptions.form.purpose' | translate" formControlName="purpose" [required]="true" />
+                <gl-input [label]="'jobDescriptions.form.duties' | translate" formControlName="duties" />
+                <gl-input [label]="'jobDescriptions.form.responsibilities' | translate" formControlName="responsibilities" />
+                <gl-input [label]="'jobDescriptions.form.authorities' | translate" formControlName="authorities" />
+                <gl-input [label]="'jobDescriptions.form.reportingRelationships' | translate" formControlName="reportingRelationships" />
+                <gl-input [label]="'jobDescriptions.form.requiredEducation' | translate" formControlName="requiredEducation" />
+                <gl-input [label]="'jobDescriptions.form.requiredExperience' | translate" formControlName="requiredExperience" />
+                <gl-input [label]="'jobDescriptions.form.requiredSkills' | translate" formControlName="requiredSkills" />
+                <gl-input [label]="'jobDescriptions.form.requiredCertifications' | translate" formControlName="requiredCertifications" />
+                <gl-input [label]="'jobDescriptions.form.requiredLicenses' | translate" formControlName="requiredLicenses" />
+                <gl-input [label]="'jobDescriptions.form.requiredCompetencies' | translate" formControlName="requiredCompetencies" />
+                <gl-input [label]="'jobDescriptions.form.kpis' | translate" formControlName="kpis" />
+                <gl-input [label]="'jobDescriptions.form.physicalRequirements' | translate" formControlName="physicalRequirements" />
+                <gl-input [label]="'jobDescriptions.form.workingConditions' | translate" formControlName="workingConditions" />
+                <gl-input [label]="'jobDescriptions.form.riskExposure' | translate" formControlName="riskExposure" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">Create Version</gl-button>
+                  <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'jobDescriptions.form.createButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Versions</h2>
+              <h2 class="master-data-page__card-title">{{ 'jobDescriptions.list.title' | translate }}</h2>
 
               @if (descriptions().length === 0) {
-                <p class="master-data-page__empty">No job description versions yet.</p>
+                <p class="master-data-page__empty">{{ 'jobDescriptions.list.empty' | translate }}</p>
               } @else {
                 <div class="eval-page__list">
                   @for (d of descriptions(); track d.id) {
@@ -90,24 +91,24 @@ import { JobDescriptionService } from './job-description.service';
                         <span>v{{ d.version }}</span>
                         <span>{{ d.purpose }}</span>
                         <span></span>
-                        <span class="eval-page__status-badge">{{ d.status }}</span>
+                        <span class="eval-page__status-badge">{{ jobDescriptionStatusLabel(d.status) }}</span>
                       </button>
 
                       @if (expandedId() === d.id) {
                         <div class="eval-page__item-body">
-                          @if (d.duties) { <p>Duties: {{ d.duties }}</p> }
-                          @if (d.responsibilities) { <p>Responsibilities: {{ d.responsibilities }}</p> }
+                          @if (d.duties) { <p>{{ translate.instant('jobDescriptions.detail.dutiesDisplay', { value: d.duties }) }}</p> }
+                          @if (d.responsibilities) { <p>{{ translate.instant('jobDescriptions.detail.responsibilitiesDisplay', { value: d.responsibilities }) }}</p> }
 
                           @if (d.status === 'Draft') {
                             <div class="eval-page__actions">
-                              <gl-button (pressed)="activate(d)">Activate</gl-button>
+                              <gl-button (pressed)="activate(d)">{{ 'common.activate' | translate }}</gl-button>
                             </div>
                           }
 
                           @if (d.status === 'Active') {
                             <div class="eval-page__row">
                               <label class="master-data-page__field" for="job-description-ack-employee">
-                                Employee
+                                {{ 'jobDescriptions.ack.employeeLabel' | translate }}
                                 <p-select
                                   inputId="job-description-ack-employee"
                                   [(ngModel)]="ackEmployeeIdInput"
@@ -115,20 +116,20 @@ import { JobDescriptionService } from './job-description.service';
                                   [options]="employees()"
                                   optionLabel="fullName"
                                   optionValue="id"
-                                  placeholder="Select employee..."
+                                  [placeholder]="'jobDescriptions.ack.selectEmployeePlaceholder' | translate"
                                   [filter]="true"
                                   fluid
                                 />
                               </label>
-                              <gl-input label="Signed By" [(ngModel)]="ackSignedByInput" [ngModelOptions]="{ standalone: true }" />
+                              <gl-input [label]="'jobDescriptions.ack.signedByLabel' | translate" [(ngModel)]="ackSignedByInput" [ngModelOptions]="{ standalone: true }" />
                             </div>
                             <div class="eval-page__actions">
-                              <gl-button [disabled]="!ackEmployeeIdInput || !ackSignedByInput" (pressed)="acknowledge(d)">Acknowledge</gl-button>
+                              <gl-button [disabled]="!ackEmployeeIdInput || !ackSignedByInput" (pressed)="acknowledge(d)">{{ 'jobDescriptions.ack.acknowledgeButton' | translate }}</gl-button>
                             </div>
                           }
 
                           @if (acknowledgements().length > 0) {
-                            <div class="master-data-page__card-title">Acknowledgements</div>
+                            <div class="master-data-page__card-title">{{ 'jobDescriptions.ack.title' | translate }}</div>
                             @for (a of acknowledgements(); track a.id) {
                               <p>{{ a.employeeName }} — {{ a.signedBy }} ({{ a.acknowledgedAt.substring(0, 10) }})</p>
                             }
@@ -153,6 +154,7 @@ export class JobDescriptionsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly jobs = signal<Job[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -190,6 +192,11 @@ export class JobDescriptionsPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
 
+  protected jobDescriptionStatusLabel(statusName: string): string {
+    const status = JOB_DESCRIPTION_STATUSES.find((s) => s.name === statusName);
+    return status ? this.translate.instant(`jobDescriptions.statuses.${status.translationKey}`) : statusName;
+  }
+
   protected onJobChange(jobId: string | null | undefined): void {
     jobId = jobId ?? null;
     this.selectedJobId.set(jobId);
@@ -225,10 +232,10 @@ export class JobDescriptionsPage {
       next: (draft) => {
         this.createForm.patchValue(draft);
         this.generatingDraft.set(false);
-        this.toastService.success('AI draft generated -- review and edit before creating the version.');
+        this.toastService.success(this.translate.instant('jobDescriptions.toast.draftGenerated'));
       },
       error: () => {
-        this.toastService.error('Failed to generate AI draft.');
+        this.toastService.error(this.translate.instant('jobDescriptions.toast.draftFailed'));
         this.generatingDraft.set(false);
       },
     });
@@ -244,13 +251,13 @@ export class JobDescriptionsPage {
 
     this.jobDescriptionService.create({ jobId: this.selectedJobId() as string, ...value }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Job description version created.');
+        this.toastService.success(this.translate.instant('jobDescriptions.toast.created'));
         this.creating.set(false);
         this.createForm.reset();
         this.load(this.selectedJobId() as string);
       },
       error: () => {
-        this.toastService.error('Failed to create job description version.');
+        this.toastService.error(this.translate.instant('jobDescriptions.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -259,10 +266,10 @@ export class JobDescriptionsPage {
   protected activate(description: JobDescription): void {
     this.jobDescriptionService.activate(description.id).subscribe({
       next: () => {
-        this.toastService.success('Job description activated.');
+        this.toastService.success(this.translate.instant('jobDescriptions.toast.activated'));
         this.load(description.jobId);
       },
-      error: () => this.toastService.error('Failed to activate job description.'),
+      error: () => this.toastService.error(this.translate.instant('jobDescriptions.toast.activateFailed')),
     });
   }
 
@@ -273,12 +280,12 @@ export class JobDescriptionsPage {
 
     this.jobDescriptionService.acknowledge(description.id, this.ackEmployeeIdInput, this.ackSignedByInput, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Acknowledgement recorded.');
+        this.toastService.success(this.translate.instant('jobDescriptions.toast.acknowledged'));
         this.ackEmployeeIdInput = null;
         this.ackSignedByInput = '';
         this.jobDescriptionService.listAcknowledgements(description.id).subscribe((acks) => this.acknowledgements.set([...acks]));
       },
-      error: () => this.toastService.error('Failed to record acknowledgement.'),
+      error: () => this.toastService.error(this.translate.instant('jobDescriptions.toast.acknowledgeFailed')),
     });
   }
 

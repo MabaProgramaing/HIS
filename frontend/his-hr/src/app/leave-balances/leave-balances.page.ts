@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -8,13 +9,13 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { LeaveTypeService } from '../leave-config/leave-config.service';
-import { LeaveBalance, LeaveLedgerEntry } from './leave-balances.models';
+import { LEAVE_LEDGER_ENTRY_TYPES, LeaveBalance, LeaveLedgerEntry } from './leave-balances.models';
 import { LeaveBalanceService } from './leave-balances.service';
 
 @Component({
   selector: 'his-hr-leave-balances-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,14 +23,14 @@ import { LeaveBalanceService } from './leave-balances.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Leave Balances</h1>
+        <h1>{{ 'leaveBalances.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Run Accrual</h2>
-            <p class="master-data-page__empty">Posts any owed accrual (per the matched policy) for one employee, up to a given date.</p>
+            <h2 class="master-data-page__card-title">{{ 'leaveBalances.accrual.title' | translate }}</h2>
+            <p class="master-data-page__empty">{{ 'leaveBalances.accrual.description' | translate }}</p>
             <label class="master-data-page__field" for="accrue-employee">
-              Employee <span aria-hidden="true">*</span>
+              {{ 'leaveBalances.fields.employee' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="accrue-employee"
                 [(ngModel)]="accrueEmployeeId"
@@ -37,19 +38,27 @@ import { LeaveBalanceService } from './leave-balances.service';
                 [options]="employees()"
                 optionLabel="fullName"
                 optionValue="id"
-                placeholder="Select employee..."
+                [placeholder]="'leaveBalances.fields.selectEmployee' | translate"
                 [filter]="true"
                 fluid
               />
             </label>
-            <gl-input label="As Of Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="accrueAsOfDate" [ngModelOptions]="{ standalone: true }" />
+            <gl-input
+              [label]="'leaveBalances.fields.asOfDate' | translate"
+              type="date"
+              placeholder="YYYY-MM-DD"
+              [(ngModel)]="accrueAsOfDate"
+              [ngModelOptions]="{ standalone: true }"
+            />
             <div class="master-data-page__form-actions">
-              <gl-button [loading]="accruing()" [disabled]="!accrueEmployeeId || !accrueAsOfDate" (pressed)="runAccrual()">Run Accrual</gl-button>
+              <gl-button [loading]="accruing()" [disabled]="!accrueEmployeeId || !accrueAsOfDate" (pressed)="runAccrual()">
+                {{ 'leaveBalances.accrual.title' | translate }}
+              </gl-button>
             </div>
 
-            <h2 class="master-data-page__card-title">Manual Adjustment</h2>
+            <h2 class="master-data-page__card-title">{{ 'leaveBalances.adjustment.title' | translate }}</h2>
             <label class="master-data-page__field" for="adjust-employee">
-              Employee <span aria-hidden="true">*</span>
+              {{ 'leaveBalances.fields.employee' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="adjust-employee"
                 [(ngModel)]="adjustEmployeeId"
@@ -57,13 +66,13 @@ import { LeaveBalanceService } from './leave-balances.service';
                 [options]="employees()"
                 optionLabel="fullName"
                 optionValue="id"
-                placeholder="Select employee..."
+                [placeholder]="'leaveBalances.fields.selectEmployee' | translate"
                 [filter]="true"
                 fluid
               />
             </label>
             <label class="master-data-page__field" for="adjust-leave-type">
-              Leave Type <span aria-hidden="true">*</span>
+              {{ 'leaveBalances.fields.leaveType' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="adjust-leave-type"
                 [(ngModel)]="adjustLeaveTypeId"
@@ -71,28 +80,28 @@ import { LeaveBalanceService } from './leave-balances.service';
                 [options]="leaveTypes()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select leave type..."
+                [placeholder]="'leaveBalances.fields.selectLeaveType' | translate"
                 fluid
               />
             </label>
             <div class="eval-page__row">
-              <gl-input label="Policy Year" type="number" [(ngModel)]="adjustPolicyYear" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="Signed Amount (+/-)" type="number" [(ngModel)]="adjustSignedAmount" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'leaveBalances.fields.policyYear' | translate" type="number" [(ngModel)]="adjustPolicyYear" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'leaveBalances.fields.signedAmount' | translate" type="number" [(ngModel)]="adjustSignedAmount" [ngModelOptions]="{ standalone: true }" />
             </div>
-            <gl-input label="Notes" [(ngModel)]="adjustNotes" [ngModelOptions]="{ standalone: true }" [required]="true" />
+            <gl-input [label]="'leaveBalances.fields.notes' | translate" [(ngModel)]="adjustNotes" [ngModelOptions]="{ standalone: true }" [required]="true" />
             <div class="master-data-page__form-actions">
               <gl-button [loading]="adjusting()" [disabled]="!adjustEmployeeId || !adjustLeaveTypeId || !adjustNotes" (pressed)="submitAdjustment()">
-                Post Adjustment
+                {{ 'leaveBalances.adjustment.submitButton' | translate }}
               </gl-button>
             </div>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Balances</h2>
+            <h2 class="master-data-page__card-title">{{ 'leaveBalances.list.sectionTitle' | translate }}</h2>
 
             <div class="eval-page__row">
               <label class="master-data-page__field" for="balance-filter-employee">
-                Employee
+                {{ 'leaveBalances.fields.employee' | translate }}
                 <p-select
                   inputId="balance-filter-employee"
                   [(ngModel)]="filterEmployeeId"
@@ -101,17 +110,23 @@ import { LeaveBalanceService } from './leave-balances.service';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="All employees"
+                  [placeholder]="'leaveBalances.list.allEmployees' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
                 />
               </label>
-              <gl-input label="Policy Year" type="number" [(ngModel)]="filterPolicyYear" [ngModelOptions]="{ standalone: true }" (ngModelChange)="loadBalances()" />
+              <gl-input
+                [label]="'leaveBalances.fields.policyYear' | translate"
+                type="number"
+                [(ngModel)]="filterPolicyYear"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="loadBalances()"
+              />
             </div>
 
             @if (balances().length === 0) {
-              <p class="master-data-page__empty">No leave balances yet.</p>
+              <p class="master-data-page__empty">{{ 'leaveBalances.list.noResults' | translate }}</p>
             } @else {
               <div class="eval-page__list">
                 @for (b of balances(); track b.id) {
@@ -119,40 +134,44 @@ import { LeaveBalanceService } from './leave-balances.service';
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(b)">
                       <span>{{ b.employeeName }}</span>
                       <span>{{ b.leaveTypeName }} ({{ b.policyYear }})</span>
-                      <span>Remaining: {{ b.remainingBalance }}</span>
-                      <span class="eval-page__status-badge">Reserved {{ b.reservedToDate }} / Consumed {{ b.consumedToDate }}</span>
+                      <span>{{ 'leaveBalances.fields.remaining' | translate }}: {{ b.remainingBalance }}</span>
+                      <span class="eval-page__status-badge">
+                        {{ 'leaveBalances.fields.reserved' | translate }} {{ b.reservedToDate }} / {{ 'leaveBalances.fields.consumed' | translate }} {{ b.consumedToDate }}
+                      </span>
                     </button>
 
                     @if (expandedId() === b.id) {
                       <div class="eval-page__item-body">
                         <p>
-                          Opening {{ b.openingBalance }} · Accrued {{ b.accruedToDate }} · Adjusted {{ b.adjustedToDate }} ·
-                          Reserved {{ b.reservedToDate }} · Consumed {{ b.consumedToDate }} · Expired {{ b.expiredToDate }} ·
-                          Encashed {{ b.encashedToDate }} · Remaining {{ b.remainingBalance }}
+                          {{ 'leaveBalances.fields.opening' | translate }} {{ b.openingBalance }} · {{ 'leaveBalances.fields.accrued' | translate }} {{ b.accruedToDate }} ·
+                          {{ 'leaveBalances.fields.adjusted' | translate }} {{ b.adjustedToDate }} ·
+                          {{ 'leaveBalances.fields.reserved' | translate }} {{ b.reservedToDate }} · {{ 'leaveBalances.fields.consumed' | translate }} {{ b.consumedToDate }} ·
+                          {{ 'leaveBalances.fields.expired' | translate }} {{ b.expiredToDate }} ·
+                          {{ 'leaveBalances.fields.encashed' | translate }} {{ b.encashedToDate }} · {{ 'leaveBalances.fields.remaining' | translate }} {{ b.remainingBalance }}
                         </p>
 
-                        <h3>Ledger</h3>
-                        <p-table [value]="ledgerEntries()" [rowHover]="true">
+                        <h3>{{ 'leaveBalances.ledger.title' | translate }}</h3>
+                        <p-table [value]="ledgerRows()" [rowHover]="true">
                           <ng-template #header>
                             <tr>
-                              <th>Date</th>
-                              <th>Type</th>
-                              <th>Amount</th>
-                              <th>Reference</th>
-                              <th>Notes</th>
+                              <th>{{ 'leaveBalances.ledger.columnDate' | translate }}</th>
+                              <th>{{ 'common.type' | translate }}</th>
+                              <th>{{ 'leaveBalances.ledger.columnAmount' | translate }}</th>
+                              <th>{{ 'leaveBalances.ledger.columnReference' | translate }}</th>
+                              <th>{{ 'leaveBalances.fields.notes' | translate }}</th>
                             </tr>
                           </ng-template>
                           <ng-template #body let-entry>
                             <tr>
                               <td>{{ entry.effectiveDate }}</td>
-                              <td>{{ entry.entryType }}</td>
+                              <td>{{ entry.entryTypeLabel }}</td>
                               <td>{{ entry.amount }}</td>
                               <td>{{ entry.referenceType ?? '—' }}</td>
                               <td>{{ entry.notes ?? '—' }}</td>
                             </tr>
                           </ng-template>
                           <ng-template #emptymessage>
-                            <tr><td colspan="5" class="master-data-page__empty">No ledger entries.</td></tr>
+                            <tr><td colspan="5" class="master-data-page__empty">{{ 'leaveBalances.ledger.noResults' | translate }}</td></tr>
                           </ng-template>
                         </p-table>
                       </div>
@@ -173,11 +192,22 @@ export class LeaveBalancesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly leaveTypeService = inject(LeaveTypeService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly balances = signal<LeaveBalance[]>([]);
   protected readonly ledgerEntries = signal<LeaveLedgerEntry[]>([]);
+  protected readonly ledgerRows = computed(() => {
+    this.translate.currentLang();
+    return this.ledgerEntries().map((entry) => {
+      const match = LEAVE_LEDGER_ENTRY_TYPES.find((t) => t.name === entry.entryType);
+      return {
+        ...entry,
+        entryTypeLabel: match ? this.translate.instant(`leaveBalances.ledger.entryTypes.${match.translationKey}`) : entry.entryType,
+      };
+    });
+  });
   protected readonly expandedId = signal<string | null>(null);
   protected readonly accruing = signal(false);
   protected readonly adjusting = signal(false);
@@ -228,12 +258,12 @@ export class LeaveBalancesPage {
 
     this.leaveBalanceService.accrue(this.accrueEmployeeId, this.accrueAsOfDate).subscribe({
       next: (count) => {
-        this.toastService.success(`Accrual run complete: ${count} leave type(s) updated.`);
+        this.toastService.success(this.translate.instant('leaveBalances.toast.accrualComplete', { count }));
         this.accruing.set(false);
         this.loadBalances();
       },
       error: () => {
-        this.toastService.error('Failed to run accrual.');
+        this.toastService.error(this.translate.instant('leaveBalances.toast.accrualFailed'));
         this.accruing.set(false);
       },
     });
@@ -248,14 +278,14 @@ export class LeaveBalancesPage {
 
     this.leaveBalanceService.adjust(this.adjustEmployeeId, this.adjustLeaveTypeId, this.adjustPolicyYear, this.adjustSignedAmount, this.adjustNotes).subscribe({
       next: () => {
-        this.toastService.success('Adjustment posted.');
+        this.toastService.success(this.translate.instant('leaveBalances.toast.adjustmentPosted'));
         this.adjusting.set(false);
         this.adjustSignedAmount = 0;
         this.adjustNotes = '';
         this.loadBalances();
       },
       error: () => {
-        this.toastService.error('Failed to post adjustment.');
+        this.toastService.error(this.translate.instant('leaveBalances.toast.adjustmentFailed'));
         this.adjusting.set(false);
       },
     });

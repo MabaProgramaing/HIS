@@ -1,3 +1,11 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.JobDescriptionStatus enum member exactly.
+ * `translationKey` maps to `jobDescriptions.statuses.*` in the i18n catalogs. */
+export const JOB_DESCRIPTION_STATUSES = [
+  { name: 'Draft', translationKey: 'draft' },
+  { name: 'Active', translationKey: 'active' },
+  { name: 'Superseded', translationKey: 'superseded' },
+] as const;
+
 export interface JobDescription {
   id: string;
   jobId: string;

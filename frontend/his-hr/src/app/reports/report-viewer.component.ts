@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { ButtonComponent, DataTableComponent, type DataTableColumn } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportColumn } from './report.models';
 
 type ReportRow = Record<string, string | number | boolean | null>;
 
-function formatReportCellValue(value: string | number | boolean | null | undefined): string {
+function formatReportCellValue(value: string | number | boolean | null | undefined, yesLabel: string, noLabel: string): string {
   if (value === null || value === undefined) {
     return '—';
   }
 
   if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
+    return value ? yesLabel : noLabel;
   }
 
   if (typeof value === 'number') {
@@ -29,12 +30,12 @@ function formatReportCellValue(value: string | number | boolean | null | undefin
 @Component({
   selector: 'his-hr-report-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, ButtonComponent],
+  imports: [DataTableComponent, ButtonComponent, TranslatePipe],
   template: `
     <div class="report-viewer">
       <div class="report-viewer__toolbar">
-        <span class="report-viewer__count">{{ totalCount() }} row(s)</span>
-        <gl-button variant="secondary" [disabled]="totalCount() === 0" (pressed)="exportCsv.emit()">Export CSV</gl-button>
+        <span class="report-viewer__count">{{ translate.instant('reports.viewer.rowCount', { count: totalCount() }) }}</span>
+        <gl-button variant="secondary" [disabled]="totalCount() === 0" (pressed)="exportCsv.emit()">{{ 'reports.viewer.exportCsv' | translate }}</gl-button>
       </div>
 
       <gl-data-table
@@ -51,6 +52,8 @@ function formatReportCellValue(value: string | number | boolean | null | undefin
   styleUrl: './report-viewer.component.scss',
 })
 export class ReportViewerComponent {
+  protected readonly translate = inject(TranslateService);
+
   readonly columns = input<readonly ReportColumn[]>([]);
   readonly rows = input<readonly ReportRow[]>([]);
   readonly totalCount = input(0);
@@ -63,13 +66,17 @@ export class ReportViewerComponent {
 
   protected readonly pageIndexZeroBased = computed(() => Math.max(this.pageNumber() - 1, 0));
 
-  protected readonly tableColumns = computed<DataTableColumn<ReportRow>[]>(() =>
-    this.columns().map((column) => ({
+  protected readonly tableColumns = computed<DataTableColumn<ReportRow>[]>(() => {
+    this.translate.currentLang();
+    const yesLabel = this.translate.instant('reports.viewer.yes');
+    const noLabel = this.translate.instant('reports.viewer.no');
+
+    return this.columns().map((column) => ({
       key: column.key,
       header: column.label,
-      cell: (row: ReportRow) => formatReportCellValue(row[column.key]),
-    })),
-  );
+      cell: (row: ReportRow) => formatReportCellValue(row[column.key], yesLabel, noLabel),
+    }));
+  });
 
   protected onPageChange(pageIndex: number): void {
     this.pageChange.emit(pageIndex + 1);

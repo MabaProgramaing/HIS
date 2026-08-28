@@ -1,7 +1,18 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.InsuranceCoverageType enum member exactly -- the API returns CoverageType.ToString().
+ * `translationKey` maps to `insurance.coverageTypes.*` in the i18n catalogs. */
 export const INSURANCE_COVERAGE_TYPES = [
-  { value: 0, label: 'Medical' },
-  { value: 1, label: 'Life' },
-  { value: 2, label: 'Family' },
+  { value: 0, name: 'Medical', translationKey: 'medical' },
+  { value: 1, name: 'Life', translationKey: 'life' },
+  { value: 2, name: 'Family', translationKey: 'family' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.InsuranceEnrollmentStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `insurance.enrollmentStatuses.*` in the i18n catalogs. */
+export const INSURANCE_ENROLLMENT_STATUSES = [
+  { name: 'PendingApproval', translationKey: 'pendingApproval' },
+  { name: 'Approved', translationKey: 'approved' },
+  { name: 'Rejected', translationKey: 'rejected' },
+  { name: 'Terminated', translationKey: 'terminated' },
 ] as const;
 
 export interface InsuranceProvider {

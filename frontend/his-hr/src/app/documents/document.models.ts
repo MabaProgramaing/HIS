@@ -1,24 +1,35 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.DocumentType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.DocumentType enum member exactly -- the API returns Type.ToString().
+ * `translationKey` maps to `documents.types.*` in the i18n catalogs.
+ * `label` is kept (untranslated) for other consumers (e.g. the ESS page) that have not yet been converted to i18n. */
 export const DOCUMENT_TYPES = [
-  { value: 0, name: 'NationalId', label: 'National ID' },
-  { value: 1, name: 'Passport', label: 'Passport' },
-  { value: 2, name: 'EducationalCertificate', label: 'Educational Certificate' },
-  { value: 3, name: 'ProfessionalLicense', label: 'Professional License' },
-  { value: 4, name: 'MedicalReport', label: 'Medical Report' },
-  { value: 5, name: 'VaccinationRecord', label: 'Vaccination Record' },
-  { value: 6, name: 'BackgroundCheck', label: 'Background Check' },
-  { value: 7, name: 'Contract', label: 'Contract' },
-  { value: 8, name: 'Photo', label: 'Photo' },
-  { value: 9, name: 'BankDetails', label: 'Bank Details' },
-  { value: 10, name: 'Other', label: 'Other' },
+  { value: 0, name: 'NationalId', label: 'National ID', translationKey: 'nationalId' },
+  { value: 1, name: 'Passport', label: 'Passport', translationKey: 'passport' },
+  { value: 2, name: 'EducationalCertificate', label: 'Educational Certificate', translationKey: 'educationalCertificate' },
+  { value: 3, name: 'ProfessionalLicense', label: 'Professional License', translationKey: 'professionalLicense' },
+  { value: 4, name: 'MedicalReport', label: 'Medical Report', translationKey: 'medicalReport' },
+  { value: 5, name: 'VaccinationRecord', label: 'Vaccination Record', translationKey: 'vaccinationRecord' },
+  { value: 6, name: 'BackgroundCheck', label: 'Background Check', translationKey: 'backgroundCheck' },
+  { value: 7, name: 'Contract', label: 'Contract', translationKey: 'contract' },
+  { value: 8, name: 'Photo', label: 'Photo', translationKey: 'photo' },
+  { value: 9, name: 'BankDetails', label: 'Bank Details', translationKey: 'bankDetails' },
+  { value: 10, name: 'Other', label: 'Other', translationKey: 'other' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.ConfidentialityLevel enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.ConfidentialityLevel enum member exactly.
+ * `translationKey` maps to `documents.confidentialityLevels.*` in the i18n catalogs. */
 export const CONFIDENTIALITY_LEVELS = [
-  { value: 0, name: 'Public', label: 'Public' },
-  { value: 1, name: 'Internal', label: 'Internal' },
-  { value: 2, name: 'Confidential', label: 'Confidential' },
-  { value: 3, name: 'Restricted', label: 'Restricted' },
+  { value: 0, name: 'Public', translationKey: 'public' },
+  { value: 1, name: 'Internal', translationKey: 'internal' },
+  { value: 2, name: 'Confidential', translationKey: 'confidential' },
+  { value: 3, name: 'Restricted', translationKey: 'restricted' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.DocumentVerificationStatus enum member exactly.
+ * `translationKey` maps to `documents.verificationStatuses.*` in the i18n catalogs. */
+export const VERIFICATION_STATUSES = [
+  { value: 0, name: 'Pending', translationKey: 'pending' },
+  { value: 1, name: 'Verified', translationKey: 'verified' },
+  { value: 2, name: 'Rejected', translationKey: 'rejected' },
 ] as const;
 
 export interface EmployeeDocument {

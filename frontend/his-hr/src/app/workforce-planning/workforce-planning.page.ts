@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -22,7 +23,7 @@ function today(): string {
 @Component({
   selector: 'his-hr-workforce-planning-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,13 +31,13 @@ function today(): string {
       </div>
 
       <div class="dashboard-page">
-        <h1>Workforce Planning</h1>
+        <h1>{{ 'workforcePlanning.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'workforcePlanning.filters.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -45,9 +46,9 @@ function today(): string {
 
           @if (facilityId()) {
             <label class="dashboard-page__field">
-              Org Unit
+              {{ 'workforcePlanning.filters.orgUnit' | translate }}
               <select class="dashboard-page__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'workforcePlanning.filters.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -56,22 +57,22 @@ function today(): string {
           }
 
           <label class="dashboard-page__field">
-            Period Start
+            {{ 'workforcePlanning.filters.periodStart' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="periodStart()" (ngModelChange)="onPeriodStartChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Period End
+            {{ 'workforcePlanning.filters.periodEnd' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="periodEnd()" (ngModelChange)="onPeriodEndChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Retirement Age
+            {{ 'workforcePlanning.filters.retirementAge' | translate }}
             <input class="dashboard-page__select" type="number" [ngModel]="retirementAge()" (ngModelChange)="onRetirementAgeChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Retirement Risk Window (years)
+            {{ 'workforcePlanning.filters.retirementRiskWindowYears' | translate }}
             <input
               class="dashboard-page__select"
               type="number"
@@ -82,75 +83,75 @@ function today(): string {
         </div>
 
         @if (loading()) {
-          <p class="dashboard-page__empty">Loading...</p>
+          <p class="dashboard-page__empty">{{ 'workforcePlanning.loading' | translate }}</p>
         } @else if (summary(); as s) {
           <div class="dashboard-page__kpi-grid">
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Current Headcount</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.currentHeadcount' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().currentHeadcount }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Required Headcount</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.requiredHeadcount' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().requiredHeadcount }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Current FTE</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.currentFte' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().currentFte | number: '1.1-1' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Vacancies</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.vacancies' | translate }}</span>
               <span class="dashboard-page__kpi-value" [class.dashboard-page__kpi-value--danger]="totals().vacancies > 0">{{ totals().vacancies }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Avg. Turnover Rate</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.avgTurnoverRate' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().avgTurnoverRate === null ? '—' : (totals().avgTurnoverRate | number: '1.1-1') + '%' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Avg. Absence Rate</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.avgAbsenceRate' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().avgAbsenceRate === null ? '—' : (totals().avgAbsenceRate | number: '1.1-1') + '%' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Overtime Hours</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.overtimeHours' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().overtimeHours | number: '1.0-1' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Overtime Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.overtimeCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().overtimeCost | number: '1.0-2' }}</span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Retirement Risk Headcount</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.retirementRiskHeadcount' | translate }}</span>
               <span class="dashboard-page__kpi-value" [class.dashboard-page__kpi-value--danger]="totals().retirementRiskHeadcount > 0">
                 {{ totals().retirementRiskHeadcount }}
               </span>
             </div>
             <div class="dashboard-page__kpi-card">
-              <span class="dashboard-page__kpi-label">Labor Cost</span>
+              <span class="dashboard-page__kpi-label">{{ 'workforcePlanning.kpi.laborCost' | translate }}</span>
               <span class="dashboard-page__kpi-value">{{ totals().laborCost | number: '1.0-2' }}</span>
             </div>
           </div>
 
-          <h2 class="dashboard-page__section-title">By Org Unit</h2>
+          <h2 class="dashboard-page__section-title">{{ 'workforcePlanning.sectionByOrgUnit' | translate }}</h2>
 
           @if (s.rows.length === 0) {
-            <p class="dashboard-page__empty">No workforce planning data for this period/scope.</p>
+            <p class="dashboard-page__empty">{{ 'workforcePlanning.empty' | translate }}</p>
           } @else {
             <div class="dashboard-page__table-wrap">
               <table class="dashboard-page__table">
                 <thead>
                   <tr>
-                    <th>Org Unit</th>
-                    <th>Facility</th>
-                    <th>Current HC</th>
-                    <th>Current FTE</th>
-                    <th>Required HC</th>
-                    <th>Required FTE</th>
-                    <th>Vacancies</th>
-                    <th>Turnover %</th>
-                    <th>Absence %</th>
-                    <th>OT Hours</th>
-                    <th>OT Cost</th>
-                    <th>Retirement Risk HC</th>
-                    <th>Labor Cost</th>
+                    <th>{{ 'workforcePlanning.table.orgUnit' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.facility' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.currentHc' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.currentFte' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.requiredHc' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.requiredFte' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.vacancies' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.turnoverPercent' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.absencePercent' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.otHours' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.otCost' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.retirementRiskHc' | translate }}</th>
+                    <th>{{ 'workforcePlanning.table.laborCost' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -176,7 +177,7 @@ function today(): string {
             </div>
           }
         } @else {
-          <p class="dashboard-page__empty">Failed to load workforce planning summary.</p>
+          <p class="dashboard-page__empty">{{ 'workforcePlanning.toast.loadFailed' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -188,6 +189,7 @@ export class WorkforcePlanningPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -273,7 +275,7 @@ export class WorkforcePlanningPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load workforce planning summary.');
+          this.toastService.error(this.translate.instant('workforcePlanning.toast.loadFailed'));
           this.loading.set(false);
         },
       });

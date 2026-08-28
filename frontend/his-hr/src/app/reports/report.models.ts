@@ -11,112 +11,121 @@ export interface ReportResultDto {
   pageSize: number;
 }
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.EmployeeReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.EmployeeReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.employee.types.*` in the i18n catalogs. */
 export const EMPLOYEE_REPORT_TYPES = [
-  { value: 1, label: 'Master' },
-  { value: 2, label: 'New Hires' },
-  { value: 3, label: 'Terminations' },
-  { value: 4, label: 'Status' },
-  { value: 5, label: 'Age Distribution' },
-  { value: 6, label: 'Service Duration' },
-  { value: 7, label: 'Employment Types' },
-  { value: 8, label: 'Department Distribution' },
-  { value: 9, label: 'Grade Distribution' },
+  { value: 1, translationKey: 'master' },
+  { value: 2, translationKey: 'newHires' },
+  { value: 3, translationKey: 'terminations' },
+  { value: 4, translationKey: 'status' },
+  { value: 5, translationKey: 'ageDistribution' },
+  { value: 6, translationKey: 'serviceDuration' },
+  { value: 7, translationKey: 'employmentTypes' },
+  { value: 8, translationKey: 'departmentDistribution' },
+  { value: 9, translationKey: 'gradeDistribution' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.WorkforceReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.WorkforceReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.workforce.types.*` in the i18n catalogs. */
 export const WORKFORCE_REPORT_TYPES = [
-  { value: 1, label: 'Headcount' },
-  { value: 2, label: 'FTE' },
-  { value: 3, label: 'Vacancies' },
-  { value: 4, label: 'Turnover' },
-  { value: 5, label: 'Retention' },
-  { value: 6, label: 'Absenteeism' },
-  { value: 7, label: 'Workforce Demand' },
-  { value: 8, label: 'Skill Gaps' },
-  { value: 9, label: 'Workforce Cost' },
-  { value: 10, label: 'Labor Cost Per Department' },
+  { value: 1, translationKey: 'headcount' },
+  { value: 2, translationKey: 'fte' },
+  { value: 3, translationKey: 'vacancies' },
+  { value: 4, translationKey: 'turnover' },
+  { value: 5, translationKey: 'retention' },
+  { value: 6, translationKey: 'absenteeism' },
+  { value: 7, translationKey: 'workforceDemand' },
+  { value: 8, translationKey: 'skillGaps' },
+  { value: 9, translationKey: 'workforceCost' },
+  { value: 10, translationKey: 'laborCostPerDepartment' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.CredentialingReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.CredentialingReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.credentialing.types.*` in the i18n catalogs. */
 export const CREDENTIALING_REPORT_TYPES = [
-  { value: 1, label: 'Expiring Credentials' },
-  { value: 2, label: 'Expired Licenses' },
-  { value: 3, label: 'Missing Credentials' },
-  { value: 4, label: 'Verification Status' },
-  { value: 5, label: 'Privilege Status' },
-  { value: 6, label: 'Credential Compliance' },
-  { value: 7, label: 'FPPE' },
-  { value: 8, label: 'OPPE' },
+  { value: 1, translationKey: 'expiringCredentials' },
+  { value: 2, translationKey: 'expiredLicenses' },
+  { value: 3, translationKey: 'missingCredentials' },
+  { value: 4, translationKey: 'verificationStatus' },
+  { value: 5, translationKey: 'privilegeStatus' },
+  { value: 6, translationKey: 'credentialCompliance' },
+  { value: 7, translationKey: 'fppe' },
+  { value: 8, translationKey: 'oppe' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.AttendanceReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.AttendanceReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.attendance.types.*` in the i18n catalogs. */
 export const ATTENDANCE_REPORT_TYPES = [
-  { value: 1, label: 'Daily Attendance' },
-  { value: 2, label: 'Late Employees' },
-  { value: 3, label: 'Early Leave' },
-  { value: 4, label: 'Absence' },
-  { value: 5, label: 'Missing Punch' },
-  { value: 6, label: 'Overtime' },
-  { value: 7, label: 'Attendance Adjustments' },
-  { value: 8, label: 'Department Attendance' },
+  { value: 1, translationKey: 'dailyAttendance' },
+  { value: 2, translationKey: 'lateEmployees' },
+  { value: 3, translationKey: 'earlyLeave' },
+  { value: 4, translationKey: 'absence' },
+  { value: 5, translationKey: 'missingPunch' },
+  { value: 6, translationKey: 'overtime' },
+  { value: 7, translationKey: 'attendanceAdjustments' },
+  { value: 8, translationKey: 'departmentAttendance' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.RosterReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.RosterReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.roster.types.*` in the i18n catalogs. */
 export const ROSTER_REPORT_TYPES = [
-  { value: 1, label: 'Staff Coverage' },
-  { value: 2, label: 'Skill Mix' },
-  { value: 3, label: 'Understaffing' },
-  { value: 4, label: 'Overstaffing' },
-  { value: 5, label: 'Open Shifts' },
-  { value: 6, label: 'Shift Swaps' },
-  { value: 7, label: 'Overtime Risk' },
-  { value: 8, label: 'Rest Rule Violations' },
+  { value: 1, translationKey: 'staffCoverage' },
+  { value: 2, translationKey: 'skillMix' },
+  { value: 3, translationKey: 'understaffing' },
+  { value: 4, translationKey: 'overstaffing' },
+  { value: 5, translationKey: 'openShifts' },
+  { value: 6, translationKey: 'shiftSwaps' },
+  { value: 7, translationKey: 'overtimeRisk' },
+  { value: 8, translationKey: 'restRuleViolations' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.LeaveReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.LeaveReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.leave.types.*` in the i18n catalogs. */
 export const LEAVE_REPORT_TYPES = [
-  { value: 1, label: 'Leave Balance' },
-  { value: 2, label: 'Leave Utilization' },
-  { value: 3, label: 'Leave Liability' },
-  { value: 4, label: 'Absence' },
-  { value: 5, label: 'Carry Forward' },
-  { value: 6, label: 'Expiring Leave' },
+  { value: 1, translationKey: 'leaveBalance' },
+  { value: 2, translationKey: 'leaveUtilization' },
+  { value: 3, translationKey: 'leaveLiability' },
+  { value: 4, translationKey: 'absence' },
+  { value: 5, translationKey: 'carryForward' },
+  { value: 6, translationKey: 'expiringLeave' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.PayrollReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.PayrollReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.payroll.types.*` in the i18n catalogs. */
 export const PAYROLL_REPORT_TYPES = [
-  { value: 1, label: 'Payroll Register' },
-  { value: 2, label: 'Payroll Summary' },
-  { value: 3, label: 'Payroll Variance' },
-  { value: 4, label: 'Salary Components' },
-  { value: 5, label: 'Allowances' },
-  { value: 6, label: 'Deductions' },
-  { value: 7, label: 'Overtime' },
-  { value: 8, label: 'Bank Payment' },
-  { value: 9, label: 'Tax' },
-  { value: 10, label: 'Social Security' },
-  { value: 11, label: 'Employer Contributions' },
-  { value: 12, label: 'Cost Center Payroll' },
+  { value: 1, translationKey: 'payrollRegister' },
+  { value: 2, translationKey: 'payrollSummary' },
+  { value: 3, translationKey: 'payrollVariance' },
+  { value: 4, translationKey: 'salaryComponents' },
+  { value: 5, translationKey: 'allowances' },
+  { value: 6, translationKey: 'deductions' },
+  { value: 7, translationKey: 'overtime' },
+  { value: 8, translationKey: 'bankPayment' },
+  { value: 9, translationKey: 'tax' },
+  { value: 10, translationKey: 'socialSecurity' },
+  { value: 11, translationKey: 'employerContributions' },
+  { value: 12, translationKey: 'costCenterPayroll' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.PerformanceReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.PerformanceReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.performance.types.*` in the i18n catalogs. */
 export const PERFORMANCE_REPORT_TYPES = [
-  { value: 1, label: 'Rating Distribution' },
-  { value: 2, label: 'Goal Achievement' },
-  { value: 3, label: 'Department Performance' },
-  { value: 4, label: 'Calibration' },
-  { value: 5, label: 'High Performers' },
-  { value: 6, label: 'Low Performers' },
-  { value: 7, label: 'PIP' },
+  { value: 1, translationKey: 'ratingDistribution' },
+  { value: 2, translationKey: 'goalAchievement' },
+  { value: 3, translationKey: 'departmentPerformance' },
+  { value: 4, translationKey: 'calibration' },
+  { value: 5, translationKey: 'highPerformers' },
+  { value: 6, translationKey: 'lowPerformers' },
+  { value: 7, translationKey: 'pip' },
 ] as const;
 
-/** `value` must match GreenLand.Application.Features.Hr.Reports.TrainingReportType exactly (sent as an integer). */
+/** `value` must match GreenLand.Application.Features.Hr.Reports.TrainingReportType exactly (sent as an integer).
+ * `translationKey` maps to `reports.training.types.*` in the i18n catalogs. */
 export const TRAINING_REPORT_TYPES = [
-  { value: 1, label: 'Mandatory Training Compliance' },
-  { value: 2, label: 'Course Completion' },
-  { value: 3, label: 'Expiring Training' },
-  { value: 4, label: 'Missing Training' },
-  { value: 5, label: 'Training Cost' },
-  { value: 6, label: 'Employee Training History' },
+  { value: 1, translationKey: 'mandatoryTrainingCompliance' },
+  { value: 2, translationKey: 'courseCompletion' },
+  { value: 3, translationKey: 'expiringTraining' },
+  { value: 4, translationKey: 'missingTraining' },
+  { value: 5, translationKey: 'trainingCost' },
+  { value: 6, translationKey: 'employeeTrainingHistory' },
 ] as const;
