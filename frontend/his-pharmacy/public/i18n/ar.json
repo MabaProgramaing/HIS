@@ -35,7 +35,9 @@
     "controlled": "الأدوية الخاضعة للرقابة",
     "compounding": "التركيب الصيدلاني",
     "formulas": "التركيبات الرئيسية",
-    "nutritionProfiles": "إعدادات التغذية"
+    "nutritionProfiles": "إعدادات التغذية",
+    "shortages": "لوحة النقص",
+    "recalls": "الاستدعاءات"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -404,7 +406,14 @@
     },
     "lasaWarning": "خطر التشابه في الاسم أو الشكل — قد يُخلط مع",
     "doubleCheck": "التدقيق المستقل بواسطة",
-    "doubleCheckHint": "الدواء عالي الخطورة أو الخاضع للرقابة أو الخطِر يتطلب صيدلياً ثانياً، ولا يمكن أن يكون أنت."
+    "doubleCheckHint": "الدواء عالي الخطورة أو الخاضع للرقابة أو الخطِر يتطلب صيدلياً ثانياً، ولا يمكن أن يكون أنت.",
+    "substitute": "صرف بديل معتمد بدلاً منه",
+    "alternativeMedication": "الدواء البديل",
+    "substitutionReason": "سبب الاستبدال",
+    "substitutionApprover": "الطبيب الموافق",
+    "substitutionApprovalHint": "هذا البديل ينتقل إلى دواء مختلف، لذا يجب موافقة الطبيب قبل صرفه.",
+    "substitutionReasonRequired": "الاستبدال يتطلب سبباً مُرمّزاً.",
+    "substitutionApprovalRequired": "هذا الاستبدال يتطلب موافقة الطبيب."
   },
   "fulfilment": {
     "title": "الإنجاز",
@@ -764,6 +773,82 @@
       "empty": "لا توجد إعدادات تغذية بعد.",
       "loadError": "تعذّر تحميل إعدادات التغذية.",
       "savedToast": "تم حفظ إعداد التغذية."
+    }
+  },
+  "shortages": {
+    "title": "لوحة النقص",
+    "subtitle": "حالات النقص المعلنة مع ما تبقّى فعلياً، والأوامر التي ستتأثر، وهل يوجد بديل يُصرف.",
+    "declare": "إعلان نقص",
+    "severity": "الشدة",
+    "onHand": "المتوفر",
+    "openOrders": "الأوامر المفتوحة",
+    "patients": "مريض",
+    "alternatives": "البدائل",
+    "noAlternative": "لا يوجد بديل",
+    "alsoShort": "ناقص أيضاً",
+    "needsPrescriber": "يحتاج موافقة الطبيب",
+    "reason": "السبب",
+    "source": "المصدر",
+    "guidance": "التوجيه",
+    "startDate": "تاريخ البدء",
+    "endDate": "تاريخ الانتهاء",
+    "expectedResolution": "الانفراج المتوقع",
+    "resolve": "إنهاء",
+    "empty": "لا توجد حالات نقص معلنة.",
+    "loadError": "تعذّر تحميل لوحة النقص.",
+    "saveError": "تعذّر حفظ التغيير.",
+    "declaredToast": "تم إعلان النقص.",
+    "resolvedToast": "تم إنهاء النقص.",
+    "severities": {
+      "Limited": "محدود",
+      "Critical": "حرج",
+      "Unavailable": "غير متوفر"
+    }
+  },
+  "recalls": {
+    "title": "الاستدعاءات",
+    "subtitle": "المستودع يحجز ما زال على الرف. هذه الشاشة تلاحق الجرعات التي خرجت بالفعل.",
+    "number": "الاستدعاء",
+    "item": "المنتج",
+    "classification": "التصنيف",
+    "announced": "تاريخ الإعلان",
+    "lots": "التشغيلات",
+    "followUps": "المتابعات",
+    "open": "مفتوحة",
+    "trace": "تتبّع ما خرج",
+    "affected": "الجرعات المتأثرة",
+    "source": "الصرف أو الدفعة",
+    "noPatient": "لا يوجد مريض مسجّل",
+    "distributed": "الموزَّع",
+    "returned": "المُرجَع",
+    "destroyed": "المُتلَف",
+    "notRetrievable": "غير قابل للاسترجاع",
+    "reconciled": "جميع الجرعات المتأثرة مُبرّرة.",
+    "notReconciled": "ما زالت هناك جرعات غير مُبرّرة:",
+    "record": "تسجيل النتيجة",
+    "outcome": "النتيجة",
+    "contactReference": "مرجع التواصل",
+    "evidenceReference": "مرجع الإثبات",
+    "evidenceHint": "رقم مستند الإرجاع أو شهادة الإتلاف — ما يُثبت ما حدث.",
+    "notRetrievableHint": "الجرعة التي لا يمكن استرجاعها يجب أن تُوضّح السبب، وإلا صار هذا الخيار مكبّاً لكل ما لم يُحسم.",
+    "empty": "لا توجد استدعاءات نشطة.",
+    "noFollowUps": "لم يُجرَ التتبّع بعد. استخدم «تتبّع ما خرج» لإيجاد الجرعات المصروفة.",
+    "loadError": "تعذّر تحميل الاستدعاءات.",
+    "saveError": "تعذّر حفظ التغيير.",
+    "tracedToast": "اكتمل التتبّع: {{count}} متابعة جديدة.",
+    "recordedToast": "تم تسجيل النتيجة.",
+    "classifications": {
+      "ClassI": "الفئة الأولى",
+      "ClassII": "الفئة الثانية",
+      "ClassIII": "الفئة الثالثة"
+    },
+    "statuses": {
+      "Pending": "معلّقة",
+      "Acknowledged": "مُقرّ بها",
+      "PatientContacted": "تم التواصل مع المريض",
+      "Returned": "مُرجَعة",
+      "Destroyed": "مُتلَفة",
+      "NotRetrievable": "غير قابلة للاسترجاع"
     }
   }
 }

@@ -1,0 +1,493 @@
+using FluentValidation;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Pharmacy.Recalls;
+
+// ---- DTOs ------------------------------------------------------------------------------------
+
+public sealed record RecallFollowUpDto(
+    Guid Id,
+    Guid ProductRecallId,
+    Guid StockLotId,
+    string? LotNumber,
+    Guid? DispenseLineId,
+    string? DispenseNumber,
+    Guid? CompoundedPreparationId,
+    string? BatchNumber,
+    Guid? PatientId,
+    string? PatientName,
+    string? PatientMrn,
+    Guid? PharmacyLocationId,
+    string? PharmacyLocationName,
+    string MedicationName,
+    decimal Quantity,
+    DateTimeOffset? DispensedAt,
+    RecallFollowUpStatus Status,
+    string? PatientContactReference,
+    string? EvidenceReference,
+    string? Notes,
+    Guid? ResolvedByUserId,
+    string? ResolvedByName,
+    DateTimeOffset? ResolvedAt,
+    bool IsClosed);
+
+/// <summary>
+/// Whether a recall can honestly be closed on the pharmacy side (spec §39: closure requires
+/// reconciliation of distributed quantities). Reported rather than enforced here, because the recall
+/// record itself belongs to Inventory.
+/// </summary>
+public sealed record RecallReconciliationDto(
+    Guid ProductRecallId,
+    int TotalFollowUps,
+    int OpenFollowUps,
+    decimal QuantityDistributed,
+    decimal QuantityReturned,
+    decimal QuantityDestroyed,
+    decimal QuantityNotRetrievable,
+    bool IsReconciled);
+
+// ---- Reading -----------------------------------------------------------------------------------
+
+public sealed record ListRecallFollowUpsQuery(Guid ProductRecallId, bool OpenOnly = false)
+    : IQuery<Result<IReadOnlyList<RecallFollowUpDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:recalls:read";
+}
+
+internal static class RecallFollowUpReader
+{
+    internal static async Task<List<RecallFollowUpDto>> BuildAsync(
+        IApplicationDbContext dbContext, IQueryable<RecallFollowUp> query, CancellationToken cancellationToken)
+    {
+        var followUps = await query.ToListAsync(cancellationToken);
+
+        if (followUps.Count == 0)
+            return [];
+
+        var lotIds = followUps.Select(f => f.StockLotId).Distinct().ToList();
+        var lotNumbers = await dbContext.StockLots.AsNoTracking()
+            .Where(l => lotIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id, l => l.LotNumber, cancellationToken);
+
+        var lineIds = followUps.Where(f => f.DispenseLineId is not null)
+            .Select(f => f.DispenseLineId!.Value).Distinct().ToList();
+
+        var lines = lineIds.Count == 0
+            ? []
+            : await dbContext.DispenseLines.AsNoTracking()
+                .Where(l => lineIds.Contains(l.Id))
+                .Select(l => new
+                {
+                    l.Id,
+                    l.DispenseId,
+                    MedicationName = dbContext.MedicationConcepts.Where(c => c.Id == l.MedicationConceptId)
+                        .Select(c => c.GenericNameEn).FirstOrDefault(),
+                })
+                .ToListAsync(cancellationToken);
+
+        var dispenseIds = lines.Select(l => l.DispenseId).Distinct().ToList();
+        var dispenses = dispenseIds.Count == 0
+            ? []
+            : await dbContext.Dispenses.AsNoTracking()
+                .Where(d => dispenseIds.Contains(d.Id))
+                .Select(d => new { d.Id, d.Number, d.PharmacyLocationId, d.FinalizedAt })
+                .ToListAsync(cancellationToken);
+
+        var preparationIds = followUps.Where(f => f.CompoundedPreparationId is not null)
+            .Select(f => f.CompoundedPreparationId!.Value).Distinct().ToList();
+
+        var preparations = preparationIds.Count == 0
+            ? []
+            : await dbContext.CompoundedPreparations.AsNoTracking()
+                .Where(p => preparationIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.BatchNumber, p.PharmacyLocationId, p.PreparedAt })
+                .ToListAsync(cancellationToken);
+
+        var locationIds = dispenses.Select(d => d.PharmacyLocationId)
+            .Concat(preparations.Select(p => p.PharmacyLocationId))
+            .Distinct().ToList();
+
+        var locations = locationIds.Count == 0
+            ? []
+            : await dbContext.PharmacyLocations.AsNoTracking()
+                .Where(l => locationIds.Contains(l.Id))
+                .ToDictionaryAsync(l => l.Id, l => l.NameEn, cancellationToken);
+
+        var patientIds = followUps.Where(f => f.PatientId is not null)
+            .Select(f => f.PatientId!.Value).Distinct().ToList();
+
+        var patients = patientIds.Count == 0
+            ? []
+            : await dbContext.Patients.AsNoTracking()
+                .Where(p => patientIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Mrn, p.Name.FirstName, p.Name.LastName })
+                .ToDictionaryAsync(p => p.Id, p => new { p.Mrn, Name = $"{p.FirstName} {p.LastName}" }, cancellationToken);
+
+        var userIds = followUps.Where(f => f.ResolvedByUserId is not null)
+            .Select(f => f.ResolvedByUserId!.Value).Distinct().ToList();
+
+        var users = userIds.Count == 0
+            ? []
+            : await dbContext.AppUsers.AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.Name.FirstName, u.Name.LastName })
+                .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}", cancellationToken);
+
+        return followUps.Select(followUp =>
+        {
+            var line = followUp.DispenseLineId is { } lineId ? lines.FirstOrDefault(l => l.Id == lineId) : null;
+            var dispense = line is null ? null : dispenses.FirstOrDefault(d => d.Id == line.DispenseId);
+            var preparation = followUp.CompoundedPreparationId is { } preparationId
+                ? preparations.FirstOrDefault(p => p.Id == preparationId)
+                : null;
+
+            var patient = followUp.PatientId is { } patientId ? patients.GetValueOrDefault(patientId) : null;
+            var locationId = dispense?.PharmacyLocationId ?? preparation?.PharmacyLocationId;
+
+            return new RecallFollowUpDto(
+                followUp.Id,
+                followUp.ProductRecallId,
+                followUp.StockLotId,
+                lotNumbers.GetValueOrDefault(followUp.StockLotId),
+                followUp.DispenseLineId,
+                dispense?.Number,
+                followUp.CompoundedPreparationId,
+                preparation?.BatchNumber,
+                followUp.PatientId,
+                patient?.Name,
+                patient?.Mrn,
+                locationId,
+                locationId is { } id ? locations.GetValueOrDefault(id) : null,
+                line?.MedicationName ?? string.Empty,
+                followUp.Quantity,
+                dispense?.FinalizedAt ?? preparation?.PreparedAt,
+                followUp.Status,
+                followUp.PatientContactReference,
+                followUp.EvidenceReference,
+                followUp.Notes,
+                followUp.ResolvedByUserId,
+                followUp.ResolvedByUserId is { } resolver ? users.GetValueOrDefault(resolver) : null,
+                followUp.ResolvedAt,
+                followUp.IsClosed);
+        }).ToList();
+    }
+}
+
+public sealed class ListRecallFollowUpsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListRecallFollowUpsQuery, Result<IReadOnlyList<RecallFollowUpDto>>>
+{
+    public async Task<Result<IReadOnlyList<RecallFollowUpDto>>> Handle(
+        ListRecallFollowUpsQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.RecallFollowUps.AsNoTracking()
+            .Where(f => f.ProductRecallId == request.ProductRecallId);
+
+        if (request.OpenOnly)
+        {
+            query = query.Where(f => f.Status != RecallFollowUpStatus.Returned
+                                     && f.Status != RecallFollowUpStatus.Destroyed
+                                     && f.Status != RecallFollowUpStatus.NotRetrievable);
+        }
+
+        var rows = await RecallFollowUpReader.BuildAsync(dbContext, query, cancellationToken);
+
+        // Open work first, then the newest distribution: sorted after materializing because SQLite
+        // cannot ORDER BY a DateTimeOffset.
+        var sorted = rows
+            .OrderBy(r => r.IsClosed)
+            .ThenByDescending(r => r.DispensedAt ?? DateTimeOffset.MinValue)
+            .ToList();
+
+        return Result.Success<IReadOnlyList<RecallFollowUpDto>>(sorted);
+    }
+}
+
+public sealed record GetRecallReconciliationQuery(Guid ProductRecallId)
+    : IQuery<Result<RecallReconciliationDto>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:recalls:read";
+}
+
+public sealed class GetRecallReconciliationQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<GetRecallReconciliationQuery, Result<RecallReconciliationDto>>
+{
+    public async Task<Result<RecallReconciliationDto>> Handle(
+        GetRecallReconciliationQuery request, CancellationToken cancellationToken)
+    {
+        var followUps = await dbContext.RecallFollowUps.AsNoTracking()
+            .Where(f => f.ProductRecallId == request.ProductRecallId)
+            .Select(f => new { f.Status, f.Quantity })
+            .ToListAsync(cancellationToken);
+
+        var open = followUps.Count(f => f.Status is not (RecallFollowUpStatus.Returned
+            or RecallFollowUpStatus.Destroyed
+            or RecallFollowUpStatus.NotRetrievable));
+
+        return Result.Success(new RecallReconciliationDto(
+            request.ProductRecallId,
+            followUps.Count,
+            open,
+            followUps.Sum(f => f.Quantity),
+            followUps.Where(f => f.Status is RecallFollowUpStatus.Returned).Sum(f => f.Quantity),
+            followUps.Where(f => f.Status is RecallFollowUpStatus.Destroyed).Sum(f => f.Quantity),
+            followUps.Where(f => f.Status is RecallFollowUpStatus.NotRetrievable).Sum(f => f.Quantity),
+            open == 0));
+    }
+}
+
+// ---- Building the chase list ---------------------------------------------------------------------
+
+/// <summary>
+/// Works out who already received the recalled lots and opens a follow-up for each (spec §39).
+///
+/// Inventory owns the recall and has already blocked what is still on the shelf; this reaches what
+/// left. It is idempotent by construction — a follow-up is unique per recall and per thing chased — so
+/// re-running it after more of the lot is dispensed adds the new rows without disturbing work already
+/// done.
+/// </summary>
+public sealed record GenerateRecallFollowUpsCommand(Guid ProductRecallId)
+    : ICommand<Result<int>>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:recalls:manage";
+
+    public string EntityName => "RecallFollowUp";
+
+    public string? EntityId => ProductRecallId.ToString();
+}
+
+public sealed class GenerateRecallFollowUpsCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<GenerateRecallFollowUpsCommand, Result<int>>
+{
+    public async Task<Result<int>> Handle(GenerateRecallFollowUpsCommand request, CancellationToken cancellationToken)
+    {
+        var recall = await dbContext.ProductRecalls.AsNoTracking()
+            .Include(r => r.Lots)
+            .FirstOrDefaultAsync(r => r.Id == request.ProductRecallId, cancellationToken);
+
+        if (recall is null)
+            return Result.Failure<int>(Error.NotFound("Recall.NotFound", "The requested recall does not exist."));
+
+        var lotIds = recall.Lots.Select(l => l.StockLotId).Distinct().ToList();
+
+        if (lotIds.Count == 0)
+        {
+            return Result.Failure<int>(Error.Conflict(
+                "Recall.NoLots", "This recall names no lots yet, so there is nothing to trace."));
+        }
+
+        var existingLineIds = await dbContext.RecallFollowUps.AsNoTracking()
+            .Where(f => f.ProductRecallId == recall.Id && f.DispenseLineId != null)
+            .Select(f => f.DispenseLineId!.Value)
+            .ToListAsync(cancellationToken);
+
+        var existingPreparationIds = await dbContext.RecallFollowUps.AsNoTracking()
+            .Where(f => f.ProductRecallId == recall.Id && f.CompoundedPreparationId != null)
+            .Select(f => f.CompoundedPreparationId!.Value)
+            .ToListAsync(cancellationToken);
+
+        // Dispensed doses: the lot is on the line, which is why it is indexed by lot (spec §39).
+        var lines = await dbContext.DispenseLines.AsNoTracking()
+            .Where(l => l.StockLotId != null && lotIds.Contains(l.StockLotId.Value) && !existingLineIds.Contains(l.Id))
+            .Select(l => new
+            {
+                l.Id,
+                StockLotId = l.StockLotId!.Value,
+                l.Quantity,
+                PatientId = dbContext.Dispenses.Where(d => d.Id == l.DispenseId).Select(d => (Guid?)d.PatientId).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        // Compounded batches: a recalled ingredient reaches the patient through the preparation it went
+        // into, which is why the ingredient use is indexed by lot too.
+        var uses = await dbContext.CompoundingIngredientUses.AsNoTracking()
+            .Where(u => u.StockLotId != null && lotIds.Contains(u.StockLotId.Value))
+            .Select(u => new
+            {
+                u.CompoundedPreparationId,
+                StockLotId = u.StockLotId!.Value,
+                u.Quantity,
+                PatientId = dbContext.CompoundedPreparations.Where(p => p.Id == u.CompoundedPreparationId)
+                    .Select(p => p.PatientId).FirstOrDefault(),
+            })
+            .Where(u => !existingPreparationIds.Contains(u.CompoundedPreparationId))
+            .ToListAsync(cancellationToken);
+
+        var created = 0;
+
+        foreach (var line in lines)
+        {
+            dbContext.RecallFollowUps.Add(RecallFollowUp.ForDispenseLine(
+                recall.Id, line.StockLotId, line.Id, line.Quantity, line.PatientId));
+
+            created++;
+        }
+
+        foreach (var use in uses.DistinctBy(u => u.CompoundedPreparationId))
+        {
+            dbContext.RecallFollowUps.Add(RecallFollowUp.ForPreparation(
+                recall.Id, use.StockLotId, use.CompoundedPreparationId, use.Quantity, use.PatientId));
+
+            created++;
+        }
+
+        if (created > 0)
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(created);
+    }
+}
+
+// ---- Recording an outcome -------------------------------------------------------------------------
+
+public sealed record RecordRecallFollowUpCommand(
+    Guid Id,
+    RecallFollowUpStatus Status,
+    string? PatientContactReference = null,
+    string? EvidenceReference = null,
+    string? Notes = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:recalls:manage";
+
+    public string EntityName => "RecallFollowUp";
+
+    public string? EntityId => Id.ToString();
+}
+
+public sealed class RecordRecallFollowUpCommandValidator : AbstractValidator<RecordRecallFollowUpCommand>
+{
+    public RecordRecallFollowUpCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.Status).IsInEnum().NotEqual(RecallFollowUpStatus.Pending);
+        RuleFor(x => x.PatientContactReference).MaximumLength(200);
+        RuleFor(x => x.EvidenceReference).MaximumLength(200);
+        RuleFor(x => x.Notes).MaximumLength(2000);
+    }
+}
+
+public sealed class RecordRecallFollowUpCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    : IRequestHandler<RecordRecallFollowUpCommand, Result>
+{
+    public async Task<Result> Handle(RecordRecallFollowUpCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var followUp = await dbContext.RecallFollowUps.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
+
+        if (followUp is null)
+            return Result.Failure(Error.NotFound("RecallFollowUp.NotFound", "The requested follow-up does not exist."));
+
+        try
+        {
+            followUp.Record(
+                request.Status, userId, clock.UtcNow, request.PatientContactReference,
+                request.EvidenceReference, request.Notes);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure(Error.Validation("RecallFollowUp.InvalidOutcome", ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("RecallFollowUp.AlreadyClosed", ex.Message));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
+// ---- Recalls the pharmacy has to act on ----------------------------------------------------------
+
+public sealed record PharmacyRecallDto(
+    Guid Id,
+    string Number,
+    string ItemName,
+    string Reason,
+    ProductRecallStatus Status,
+    RecallClassification Classification,
+    DateTimeOffset AnnouncedAt,
+    int LotCount,
+    int FollowUpCount,
+    int OpenFollowUpCount);
+
+/// <summary>
+/// The recalls pharmacy has work on (spec §39). This is a **read** of the Inventory recall record --
+/// pharmacy never keeps a second one -- with the pharmacy-side follow-up counts alongside, so the
+/// worklist can be built without asking two systems and joining by eye.
+/// </summary>
+public sealed record ListPharmacyRecallsQuery(bool ActiveOnly = true, int Limit = 100)
+    : IQuery<Result<IReadOnlyList<PharmacyRecallDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:recalls:read";
+}
+
+public sealed class ListPharmacyRecallsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListPharmacyRecallsQuery, Result<IReadOnlyList<PharmacyRecallDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyRecallDto>>> Handle(
+        ListPharmacyRecallsQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.ProductRecalls.AsNoTracking();
+
+        if (request.ActiveOnly)
+            query = query.Where(r => r.Status == ProductRecallStatus.Active);
+
+        var recalls = await query
+            .Take(Math.Clamp(request.Limit, 1, 500))
+            .Select(r => new
+            {
+                r.Id,
+                r.Number,
+                r.Reason,
+                r.Status,
+                r.Classification,
+                r.AnnouncedAt,
+                LotCount = r.Lots.Count,
+                ItemName = dbContext.Items.Where(i => i.Id == r.ItemId).Select(i => i.Name).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        if (recalls.Count == 0)
+            return Result.Success<IReadOnlyList<PharmacyRecallDto>>([]);
+
+        var recallIds = recalls.Select(r => r.Id).ToList();
+
+        var followUps = await dbContext.RecallFollowUps.AsNoTracking()
+            .Where(f => recallIds.Contains(f.ProductRecallId))
+            .Select(f => new { f.ProductRecallId, f.Status })
+            .ToListAsync(cancellationToken);
+
+        // Newest first, sorted after materializing: SQLite cannot ORDER BY a DateTimeOffset.
+        var rows = recalls
+            .OrderByDescending(r => r.AnnouncedAt)
+            .Select(r =>
+            {
+                var mine = followUps.Where(f => f.ProductRecallId == r.Id).ToList();
+
+                return new PharmacyRecallDto(
+                    r.Id,
+                    r.Number,
+                    r.ItemName ?? string.Empty,
+                    r.Reason,
+                    r.Status,
+                    r.Classification,
+                    r.AnnouncedAt,
+                    r.LotCount,
+                    mine.Count,
+                    mine.Count(f => !f.Status.IsTerminal()));
+            })
+            .ToList();
+
+        return Result.Success<IReadOnlyList<PharmacyRecallDto>>(rows);
+    }
+}

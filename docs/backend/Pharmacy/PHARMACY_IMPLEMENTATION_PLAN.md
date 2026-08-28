@@ -51,7 +51,7 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 5 — Controlled drugs | Perpetual register, shift reconciliation, discrepancies, witnessed waste/destruction | **Done** |
 | 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | **Done** |
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | **Done** |
-| 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | Not started |
+| 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | **Done** (device adapters deferred — see gaps) |
 | 9 — Analytics | Dashboards, KPIs, read models | Not started |
 
 ## Delivered in phases 0–1
@@ -456,6 +456,67 @@ moves on.
 `preparation-safety-check`, `bsa-formula` and `nutrition-component-type` are seeded bilingually and
 allow-listed on the pharmacy lookup endpoint.
 
+## Delivered in phase 8
+
+### Pharmacy does not own the recall
+
+Inventory already has `ProductRecall`: the record, the classification, the lot blocking, and the impact
+read over `PatientConsumption`. Building a second recall in pharmacy would have been the exact mistake
+the boundaries exist to prevent, so phase 8 adds only the half Inventory cannot reach — what already
+**left** the pharmacy.
+
+`RecallFollowUp` is one row per dispense line or compounded batch that carried a recalled lot. The
+trace reads `DispenseLine.StockLotId` and `CompoundingIngredientUse.StockLotId` — both indexed by lot
+since the phases that created them, for exactly this. It is idempotent by construction (unique per
+recall and per thing chased), so re-running it after more of the lot goes out adds the new rows without
+disturbing the chase already done.
+
+Closing a follow-up demands the evidence:
+
+- **Returned or destroyed** needs the document that proves it — a return number, a destruction
+  certificate. "Destroyed" with nothing to point at is the claim a reconciliation exists to test.
+- **Not retrievable** needs an explanation. It is a real outcome — an administered dose cannot come
+  back — but without one it becomes the drawer everything unresolved gets swept into.
+- **Acknowledged** and **patient contacted** are progress, not closure. A recall whose follow-ups are
+  merely acknowledged has not been reconciled, and `GetRecallReconciliationQuery` says so.
+
+The reconciliation is **reported, not enforced**: the recall record belongs to Inventory, so pharmacy
+states whether its side is accounted for rather than reaching across to close someone else's document.
+
+### A shortage is a decision, not a stock reading
+
+Inventory knows how many units are on the shelf. What it cannot know is that the supplier has stopped
+shipping, that the constraint applies only to one site, or that the pharmacy has decided to restrict
+the medication until it eases. `MedicationShortage` holds that decision (spec §40), scoped to a
+concept and optionally narrowed to one product and one location — "no stock of this brand at the
+outpatient pharmacy" and "this molecule is unobtainable anywhere" are different facts.
+
+The board reads on-hand **live through the stock gateway** and shows it beside the declaration rather
+than in place of it, along with the open orders the shortage will bite and the patients behind them.
+The alternatives column is the one that matters: **an alternative that is itself short is shown as
+unusable**, because a board offering a substitute nobody can dispense is worse than one offering none.
+
+### Substitution finally closes
+
+Phase 2 refused a product whose medication differed from the order with the message "record a
+substitution instead" — and there was no way to record one. There is now (spec §40).
+
+`DispenseLine` keeps **both** medications: what was ordered and what went out, with the relationship
+type, a coded reason and — where the governance row demands it — the prescriber who agreed. The rules
+live in the data, not the code:
+
+- The swap must travel an active `MedicationAlternative` from the ordered medication. Anything else is
+  not a substitution, it is a different medication.
+- `RequiresPrescriberApproval` on that row, not a hard-coded rule about therapeutic interchange,
+  decides whether the prescriber's agreement is required.
+- A substitution without its type and reason is refused by the entity itself.
+
+### Reference data and permissions
+
+`reason-medication-shortage` and `reason-medication-substitution` are seeded bilingually.
+`pharmacy:shortages:{read,manage}` and `pharmacy:recalls:{read,manage}` separate reading a board from
+declaring a shortage or chasing a recall.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -484,6 +545,13 @@ allow-listed on the pharmacy lookup endpoint.
 - **Parameter staleness policy (§35).** `PreparationClinicalContext.IsFreshAt` exists and takes the
   maximum age from its caller, but no configured policy supplies one yet, so a stale weight is visible
   (its measurement time is shown) rather than refused.
+- **Device and automation adapters (§43).** Barcode scanners, label printers, ADCs, carousels and
+  packaging robots are named as integrations "through adapter contracts where deployed". No adapter is
+  built, because an adapter without a device contract is a guess about someone else's protocol — the
+  data every such device needs (patient, medication, lot, expiry, batch, beyond-use date) is already on
+  the dispense line and the preparation.
+- **Recall notification routing (§39).** Follow-ups are created and tracked, but raising tasks for the
+  responsible wards and clinicians belongs to the shared workflow platform and is not wired yet.
 - **Environmental monitoring and clean-room records (§34).** The work area is captured on the
   preparation and the containment checklist is structured, but §34 explicitly allows a dedicated
   quality system to own environmental monitoring; nothing is integrated.
@@ -492,7 +560,6 @@ allow-listed on the pharmacy lookup endpoint.
 
 ## What the next phases have to establish
 
-- **Recall tracing (phase 8).** `DispenseLine` is indexed by `StockLotId` precisely so "which patients
-  received this lot" is a single query (§39). `CompoundingIngredientUse` is indexed the same way, so a
-  recalled ingredient lot reaches the batches it went into. The recall record and its workflow are what
-  remain.
+- **Analytics (phase 9).** Every fact the KPIs need is already recorded — verification outcomes,
+  turnaround timestamps, intervention acceptance, controlled variances, shortage cover. What remains is
+  the read models and the dashboards over them (§46).

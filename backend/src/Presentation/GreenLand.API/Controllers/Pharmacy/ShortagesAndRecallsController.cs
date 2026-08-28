@@ -1,0 +1,143 @@
+using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Pharmacy.Recalls;
+using GreenLand.Application.Features.Pharmacy.Shortages;
+using GreenLand.Domain.Entities.Pharmacy;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Pharmacy;
+
+/// <summary>
+/// The medication shortage board (spec §40). A shortage is a governance decision, not a stock reading:
+/// Inventory knows how many units are left, only the pharmacy knows the supplier has stopped shipping.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/shortages")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class MedicationShortagesController(ISender sender) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? medicationConceptId,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] bool? activeOnly,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var query = new ListShortagesQuery(
+            medicationConceptId, pharmacyLocationId, activeOnly ?? true, limit == 0 ? 100 : limit);
+
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Live shortages with the cover left, the orders they will bite, and whether an alternative exists.</summary>
+    [HttpGet("board")]
+    public async Task<IActionResult> Board([FromQuery] Guid? pharmacyLocationId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetShortageBoardQuery(pharmacyLocationId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Declare(DeclareShortageCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid id, [FromBody] UpdateShortageRequest request, CancellationToken cancellationToken)
+    {
+        var command = new UpdateShortageCommand(
+            id, request.Severity, request.ReasonItemId, request.ExpectedResolutionDate, request.Source, request.Guidance);
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/resolve")]
+    public async Task<IActionResult> Resolve(
+        Guid id, [FromBody] ResolveShortageRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ResolveShortageCommand(id, request.EndDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+public sealed record UpdateShortageRequest(
+    ShortageSeverity Severity,
+    Guid ReasonItemId,
+    DateOnly? ExpectedResolutionDate,
+    string? Source,
+    string? Guidance);
+
+public sealed record ResolveShortageRequest(DateOnly EndDate);
+
+/// <summary>
+/// The clinical half of a recall (spec §39). Inventory owns the recall record and blocks what is still
+/// on the shelf; this reaches what already left — the dispensed doses and the compounded batches — and
+/// tracks the chase to a documented end.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/recalls")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PharmacyRecallsController(ISender sender) : ControllerBase
+{
+    /// <summary>The recalls pharmacy has work on, with the follow-up counts alongside.</summary>
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] bool? activeOnly, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var query = new ListPharmacyRecallsQuery(activeOnly ?? true, limit == 0 ? 100 : limit);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{productRecallId:guid}/follow-ups")]
+    public async Task<IActionResult> FollowUps(
+        Guid productRecallId, [FromQuery] bool openOnly, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListRecallFollowUpsQuery(productRecallId, openOnly), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Whether the pharmacy side of this recall can honestly be reported as reconciled.</summary>
+    [HttpGet("{productRecallId:guid}/reconciliation")]
+    public async Task<IActionResult> Reconciliation(Guid productRecallId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetRecallReconciliationQuery(productRecallId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Traces the recalled lots to what already left the pharmacy. Safe to re-run.</summary>
+    [HttpPost("{productRecallId:guid}/follow-ups")]
+    public async Task<IActionResult> Generate(Guid productRecallId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GenerateRecallFollowUpsCommand(productRecallId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("follow-ups/{id:guid}")]
+    public async Task<IActionResult> RecordOutcome(
+        Guid id, [FromBody] RecallFollowUpOutcomeRequest request, CancellationToken cancellationToken)
+    {
+        var command = new RecordRecallFollowUpCommand(
+            id, request.Status, request.PatientContactReference, request.EvidenceReference, request.Notes);
+
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+public sealed record RecallFollowUpOutcomeRequest(
+    RecallFollowUpStatus Status,
+    string? PatientContactReference,
+    string? EvidenceReference,
+    string? Notes);

@@ -773,6 +773,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<NutritionComponentProfile> NutritionComponentProfiles => Set<NutritionComponentProfile>();
 
     public DbSet<NutritionOrderComponent> NutritionOrderComponents => Set<NutritionOrderComponent>();
+
+    public DbSet<MedicationShortage> MedicationShortages => Set<MedicationShortage>();
+
+    public DbSet<RecallFollowUp> RecallFollowUps => Set<RecallFollowUp>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

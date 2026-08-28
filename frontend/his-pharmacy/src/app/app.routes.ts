@@ -45,6 +45,14 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./compounding/nutrition-profiles.page').then((m) => m.NutritionProfilesPage),
       },
       {
+        path: 'shortages',
+        loadComponent: () => import('./shortages/shortage-board.page').then((m) => m.ShortageBoardPage),
+      },
+      {
+        path: 'recalls',
+        loadComponent: () => import('./recalls/recalls.page').then((m) => m.RecallsPage),
+      },
+      {
         path: 'medications',
         loadComponent: () => import('./medications/medication-list.page').then((m) => m.MedicationListPage),
       },

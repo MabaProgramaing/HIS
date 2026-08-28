@@ -62,6 +62,8 @@ public static class PharmacyLookupCatalogs
         "reason-controlled-discrepancy",
         "reason-preparation-rejection",
         "preparation-safety-check",
+        "reason-medication-shortage",
+        "reason-medication-substitution",
         "bsa-formula",
         "nutrition-component-type",
     };

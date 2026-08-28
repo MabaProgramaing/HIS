@@ -1,0 +1,485 @@
+using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Pharmacy.Recalls;
+using GreenLand.Application.Features.Pharmacy.Shortages;
+using GreenLand.Application.Features.Pharmacy.Verification;
+using GreenLand.Application.Tests.TestDoubles;
+using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
+using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Tests.Features.Pharmacy;
+
+/// <summary>
+/// Shortages, governed substitution and the clinical half of a recall (spec §39, §40): the board reads
+/// live stock through the gateway, a substitution only travels an approved alternative relationship,
+/// and a recall reaches the doses that already left.
+/// </summary>
+public class ShortageAndRecallPipelineTests : IDisposable
+{
+    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
+    private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
+
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+
+    private DeclareShortageCommandHandler DeclareShortage() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+
+    private ShortageLifecycleHandler ShortageLifecycle() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+
+    private GetShortageBoardQueryHandler ShortageBoard() => new(_fixture.DbContext, Gateway());
+
+    private FinalizeDispenseCommandHandler DispenseHandler() =>
+        new(
+            _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
+            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+
+    private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+
+    private GenerateRecallFollowUpsCommandHandler GenerateFollowUps() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext);
+
+    private RecordRecallFollowUpCommandHandler RecordFollowUp() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+
+    private GetRecallReconciliationQueryHandler Reconciliation() => new(_fixture.DbContext);
+
+    // ---- Shortages ------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task DeclareShortage_TwiceForTheSameScope_IsRefused()
+    {
+        var world = await BuildWorldAsync();
+
+        var first = await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Critical, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        Assert.True(first.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var duplicate = await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Limited, new DateOnly(2026, 6, 2), world.ShortageReasonId),
+            CancellationToken.None);
+
+        Assert.True(duplicate.IsFailure);
+        Assert.Equal("MedicationShortage.AlreadyDeclared", duplicate.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task ShortageBoard_ReadsLiveStockAndTheOrdersTheShortageWillBite()
+    {
+        var world = await BuildWorldAsync(onHandQuantity: 40m);
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Critical, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var row = Assert.Single(result.Value);
+
+        Assert.Equal(40m, row.OnHandQuantity);
+        Assert.Equal(1, row.OpenOrderCount);
+        Assert.Equal(1, row.AffectedPatientCount);
+        Assert.True(row.HasUsableAlternative);
+    }
+
+    [Fact]
+    public async Task ShortageBoard_WhenTheAlternativeIsAlsoShort_SaysThereIsNoUsableOne()
+    {
+        var world = await BuildWorldAsync();
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Critical, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.AlternativeConceptId, ShortageSeverity.Unavailable, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None);
+
+        var affected = result.Value.First(r => r.Shortage.MedicationConceptId == world.ConceptId);
+
+        Assert.False(affected.HasUsableAlternative);
+        Assert.True(affected.Shortage.Alternatives.Single().IsAlsoShort);
+    }
+
+    [Fact]
+    public async Task ResolveShortage_DropsItOffTheBoard()
+    {
+        var world = await BuildWorldAsync();
+
+        var declared = await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Critical, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var resolved = await ShortageLifecycle().Handle(
+            new ResolveShortageCommand(declared.Value, new DateOnly(2026, 6, 20)), CancellationToken.None);
+
+        Assert.True(resolved.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var board = await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None);
+
+        Assert.Empty(board.Value);
+    }
+
+    // ---- Substitution ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Dispense_AnUngovernedAlternative_IsRefused()
+    {
+        var world = await BuildWorldAsync(withAlternative: false);
+        await VerifyAsync(world);
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [new DispenseLineInput(world.AlternativeProductId, 10m, world.AlternativeLotId, SubstitutionReasonItemId: world.SubstitutionReasonId)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Dispense.SubstitutionNotGoverned", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Dispense_AGovernedAlternativeWithoutAReason_IsRefused()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [new DispenseLineInput(world.AlternativeProductId, 10m, world.AlternativeLotId)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Dispense.SubstitutionReasonRequired", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Dispense_AGovernedSubstitution_KeepsWhatWasOrdered()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [new DispenseLineInput(world.AlternativeProductId, 10m, world.AlternativeLotId, SubstitutionReasonItemId: world.SubstitutionReasonId)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var line = await _fixture.DbContext.DispenseLines.AsNoTracking().FirstAsync(l => l.DispenseId == result.Value);
+
+        Assert.True(line.IsSubstitution);
+        Assert.Equal(world.ConceptId, line.SubstitutedForMedicationConceptId);
+        Assert.Equal(world.AlternativeConceptId, line.MedicationConceptId);
+        Assert.Equal(MedicationAlternativeType.ShortageSubstitute, line.SubstitutionType);
+    }
+
+    [Fact]
+    public async Task Dispense_ASubstitutionThatNeedsThePrescriber_IsRefusedWithoutTheirAgreement()
+    {
+        var world = await BuildWorldAsync(alternativeRequiresApproval: true);
+        await VerifyAsync(world);
+
+        var refused = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [new DispenseLineInput(world.AlternativeProductId, 10m, world.AlternativeLotId, SubstitutionReasonItemId: world.SubstitutionReasonId)]),
+            CancellationToken.None);
+
+        Assert.True(refused.IsFailure);
+        Assert.Equal("Dispense.SubstitutionApprovalRequired", refused.FirstError.Code);
+
+        var approved = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [
+                    new DispenseLineInput(
+                        world.AlternativeProductId, 10m, world.AlternativeLotId,
+                        SubstitutionReasonItemId: world.SubstitutionReasonId,
+                        SubstitutionApprovedByUserId: world.PrescriberId),
+                ]),
+            CancellationToken.None);
+
+        Assert.True(approved.IsSuccess);
+    }
+
+    // ---- Recall follow-up -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task GenerateFollowUps_ReachesTheDosesThatAlreadyLeft()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        var dispensed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(dispensed.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recallId = await RecallLotAsync(world.LotId, world.ItemId);
+
+        var generated = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+
+        Assert.True(generated.IsSuccess);
+        Assert.Equal(1, generated.Value);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var followUp = await _fixture.DbContext.RecallFollowUps.AsNoTracking().FirstAsync(f => f.ProductRecallId == recallId);
+
+        Assert.Equal(20m, followUp.Quantity);
+        Assert.Equal(RecallFollowUpStatus.Pending, followUp.Status);
+        Assert.NotNull(followUp.PatientId);
+    }
+
+    [Fact]
+    public async Task GenerateFollowUps_RunTwice_DoesNotDuplicateWork()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recallId = await RecallLotAsync(world.LotId, world.ItemId);
+
+        await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var second = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+
+        Assert.Equal(0, second.Value);
+        Assert.Equal(1, await _fixture.DbContext.RecallFollowUps.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task Reconciliation_IsNotCompleteUntilEveryFollowUpIsClosed()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recallId = await RecallLotAsync(world.LotId, world.ItemId);
+        await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var pending = await Reconciliation().Handle(new GetRecallReconciliationQuery(recallId), CancellationToken.None);
+
+        Assert.False(pending.Value.IsReconciled);
+        Assert.Equal(1, pending.Value.OpenFollowUps);
+
+        var followUpId = await _fixture.DbContext.RecallFollowUps.AsNoTracking()
+            .Where(f => f.ProductRecallId == recallId).Select(f => f.Id).FirstAsync();
+
+        var recorded = await RecordFollowUp().Handle(
+            new RecordRecallFollowUpCommand(followUpId, RecallFollowUpStatus.Returned, EvidenceReference: "PHRET-0001"),
+            CancellationToken.None);
+
+        Assert.True(recorded.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var closed = await Reconciliation().Handle(new GetRecallReconciliationQuery(recallId), CancellationToken.None);
+
+        Assert.True(closed.Value.IsReconciled);
+        Assert.Equal(20m, closed.Value.QuantityReturned);
+        Assert.Equal(0, closed.Value.OpenFollowUps);
+    }
+
+    [Fact]
+    public async Task GenerateFollowUps_ForARecallWithNoLots_IsRefused()
+    {
+        var world = await BuildWorldAsync();
+
+        var recall = ProductRecall.Create(
+            _ => "REC-EMPTY", world.ItemId, RecallSource.Supplier, RecallClassification.ClassII,
+            "Test recall", _clock.UtcNow);
+
+        _fixture.DbContext.ProductRecalls.Add(recall);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recall.Id), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Recall.NoLots", result.FirstError.Code);
+    }
+
+    // ---- Helpers ---------------------------------------------------------------------------------
+
+    private async Task<Guid> RecallLotAsync(Guid stockLotId, Guid itemId)
+    {
+        var recall = ProductRecall.Create(
+            _ => "REC-0001", itemId, RecallSource.Supplier, RecallClassification.ClassI,
+            "Particulate matter found in the batch", _clock.UtcNow);
+
+        recall.Activate(_currentUser.UserId, _clock.UtcNow);
+        recall.RecordAffectedLot(stockLotId, "LOT-A", 100m);
+
+        _fixture.DbContext.ProductRecalls.Add(recall);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return recall.Id;
+    }
+
+    private async Task VerifyAsync(World world)
+    {
+        var result = await VerifyHandler().Handle(
+            new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private async Task<World> BuildWorldAsync(
+        decimal onHandQuantity = 200m,
+        bool withAlternative = true,
+        bool alternativeRequiresApproval = false)
+    {
+        var catalogs = await PharmacyTestData.SeedCatalogsAsync(_fixture);
+
+        var shortageCatalog = ClinicalCatalog.Create("reason-medication-shortage", "Shortage Reasons", null, null, isSystem: true);
+        var substitutionCatalog = ClinicalCatalog.Create(
+            "reason-medication-substitution", "Substitution Reasons", null, null, isSystem: true);
+
+        _fixture.DbContext.ClinicalCatalogs.AddRange(shortageCatalog, substitutionCatalog);
+
+        var shortageReason = ClinicalCatalogItem.Create(shortageCatalog.Id, "SUPPLY-INTERRUPTION", "Supply interruption");
+        var substitutionReason = ClinicalCatalogItem.Create(substitutionCatalog.Id, "SHORTAGE", "Ordered medication is short");
+
+        _fixture.DbContext.ClinicalCatalogItems.AddRange(shortageReason, substitutionReason);
+
+        var pharmacist = AppUser.Create(
+            "pharmacist", "hash", PersonName.Create("Pat", "Pharm"), ContactInfo.Create("pharmacist@example.test"));
+        var prescriber = AppUser.Create(
+            "prescriber", "hash", PersonName.Create("Dr", "Presc"), ContactInfo.Create("prescriber@example.test"));
+
+        _fixture.DbContext.AppUsers.AddRange(pharmacist, prescriber);
+        _currentUser.UserId = pharmacist.Id;
+
+        var patient = Patient.Create(PersonName.Create("Test", "Patient"), new DateOnly(1990, 1, 1), BiologicalSex.Female);
+        _fixture.DbContext.Patients.Add(patient);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var encounter = Encounter.Create(
+            patient.Id, EncounterType.Outpatient, "Medication review", "Main", _clock.UtcNow, providerId: pharmacist.Id);
+        _fixture.DbContext.Encounters.Add(encounter);
+
+        var warehouse = Warehouse.Create("PH-MAIN", "Main Pharmacy Store");
+        _fixture.DbContext.Warehouses.Add(warehouse);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var location = PharmacyLocation.Create("OPD", "Outpatient Pharmacy", PharmacyServiceType.Outpatient, warehouse.Id);
+        _fixture.DbContext.PharmacyLocations.Add(location);
+
+        var concept = MedicationConcept.Create("AMOX-500", "Amoxicillin 500 mg", catalogs.DoseFormId, catalogs.RouteId);
+        var alternativeConcept = MedicationConcept.Create(
+            "AMPI-500", "Ampicillin 500 mg", catalogs.DoseFormId, catalogs.RouteId);
+
+        _fixture.DbContext.MedicationConcepts.AddRange(concept, alternativeConcept);
+
+        var item = await PharmacyTestData.SeedDrugItemAsync(_fixture);
+        var alternativeItem = await PharmacyTestData.SeedDrugItemAsync(_fixture, "DRUG-2");
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var product = MedicationProduct.Create(concept.Id, "AMOX-A", "Amoxil", item.Id, 20m);
+        var alternativeProduct = MedicationProduct.Create(
+            alternativeConcept.Id, "AMPI-A", "Penbritin", alternativeItem.Id, 20m);
+
+        _fixture.DbContext.MedicationProducts.AddRange(product, alternativeProduct);
+
+        if (withAlternative)
+        {
+            _fixture.DbContext.MedicationAlternatives.Add(MedicationAlternative.Create(
+                concept.Id, alternativeConcept.Id, MedicationAlternativeType.ShortageSubstitute,
+                rank: 1, requiresPrescriberApproval: alternativeRequiresApproval));
+        }
+
+        var lot = StockLot.Create(item.Id, "LOT-A", new DateOnly(2027, 1, 31));
+        var alternativeLot = StockLot.Create(alternativeItem.Id, "LOT-B", new DateOnly(2027, 1, 31));
+        _fixture.DbContext.StockLots.AddRange(lot, alternativeLot);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        _fixture.DbContext.StockBalances.AddRange(
+            StockBalance.Create(item.Id, warehouse.Id, null, lot.Id, StockStatus.Available, onHandQuantity),
+            StockBalance.Create(alternativeItem.Id, warehouse.Id, null, alternativeLot.Id, StockStatus.Available, onHandQuantity));
+
+        var medicationOrder = MedicationOrder.Create(
+            patient.Id, encounter.Id, "Amoxicillin", "500 mg", MedicationRoute.Oral, "TDS",
+            new DateOnly(2026, 6, 1), prescriber.Id, MedicationSource.Outpatient);
+        _fixture.DbContext.MedicationOrders.Add(medicationOrder);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var pharmacyOrder = PharmacyOrder.Create(
+            medicationOrder.Id, patient.Id, encounter.Id, "Amoxicillin 500 mg",
+            MedicationRoute.Oral, new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id);
+        pharmacyOrder.AssignToLocation(location.Id);
+        _fixture.DbContext.PharmacyOrders.Add(pharmacyOrder);
+
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return new World(
+            pharmacyOrder.Id, concept.Id, alternativeConcept.Id, product.Id, alternativeProduct.Id,
+            item.Id, warehouse.Id, location.Id, lot.Id, alternativeLot.Id,
+            shortageReason.Id, substitutionReason.Id, prescriber.Id);
+    }
+
+    private sealed record World(
+        Guid OrderId,
+        Guid ConceptId,
+        Guid AlternativeConceptId,
+        Guid ProductId,
+        Guid AlternativeProductId,
+        Guid ItemId,
+        Guid WarehouseId,
+        Guid LocationId,
+        Guid LotId,
+        Guid AlternativeLotId,
+        Guid ShortageReasonId,
+        Guid SubstitutionReasonId,
+        Guid PrescriberId);
+
+    public void Dispose()
+    {
+        _fixture.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

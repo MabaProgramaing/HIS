@@ -35,7 +35,9 @@
     "controlled": "Controlled drugs",
     "compounding": "Compounding",
     "formulas": "Master formulas",
-    "nutritionProfiles": "Nutrition configuration"
+    "nutritionProfiles": "Nutrition configuration",
+    "shortages": "Shortage board",
+    "recalls": "Recalls"
   },
   "navGroup": {
     "overview": "Overview",
@@ -404,7 +406,14 @@
     },
     "lasaWarning": "Look-alike / sound-alike risk — could be confused with",
     "doubleCheck": "Independent check by",
-    "doubleCheckHint": "A high-alert, controlled or hazardous medication needs a second pharmacist, and it cannot be you."
+    "doubleCheckHint": "A high-alert, controlled or hazardous medication needs a second pharmacist, and it cannot be you.",
+    "substitute": "Dispense an approved alternative instead",
+    "alternativeMedication": "Alternative medication",
+    "substitutionReason": "Substitution reason",
+    "substitutionApprover": "Prescriber who agreed",
+    "substitutionApprovalHint": "This alternative crosses to a different medication, so the prescriber has to agree before it can be dispensed.",
+    "substitutionReasonRequired": "A substitution requires a coded reason.",
+    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement."
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -764,6 +773,82 @@
       "empty": "No nutrition profiles are configured yet.",
       "loadError": "The nutrition configuration could not be loaded.",
       "savedToast": "Nutrition profile saved."
+    }
+  },
+  "shortages": {
+    "title": "Shortage board",
+    "subtitle": "Declared shortages with what is actually left, the orders they will bite, and whether there is anywhere to send them.",
+    "declare": "Declare a shortage",
+    "severity": "Severity",
+    "onHand": "On hand",
+    "openOrders": "Open orders",
+    "patients": "patients",
+    "alternatives": "Alternatives",
+    "noAlternative": "No alternative",
+    "alsoShort": "Also short",
+    "needsPrescriber": "Needs the prescriber",
+    "reason": "Reason",
+    "source": "Source",
+    "guidance": "Guidance",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "expectedResolution": "Expected to resolve",
+    "resolve": "Resolve",
+    "empty": "Nothing is declared short.",
+    "loadError": "The shortage board could not be loaded.",
+    "saveError": "The change could not be saved.",
+    "declaredToast": "Shortage declared.",
+    "resolvedToast": "Shortage resolved.",
+    "severities": {
+      "Limited": "Limited",
+      "Critical": "Critical",
+      "Unavailable": "Unavailable"
+    }
+  },
+  "recalls": {
+    "title": "Recalls",
+    "subtitle": "Inventory blocks what is still on the shelf. This reaches the doses that already left.",
+    "number": "Recall",
+    "item": "Product",
+    "classification": "Class",
+    "announced": "Announced",
+    "lots": "Lots",
+    "followUps": "Follow-ups",
+    "open": "open",
+    "trace": "Trace what left",
+    "affected": "Affected doses",
+    "source": "Dispense or batch",
+    "noPatient": "No patient recorded",
+    "distributed": "Distributed",
+    "returned": "Returned",
+    "destroyed": "Destroyed",
+    "notRetrievable": "Not retrievable",
+    "reconciled": "Every affected dose is accounted for.",
+    "notReconciled": "Doses are still unaccounted for:",
+    "record": "Record outcome",
+    "outcome": "Outcome",
+    "contactReference": "Contact reference",
+    "evidenceReference": "Evidence reference",
+    "evidenceHint": "A return document number or a destruction certificate — the thing that proves it.",
+    "notRetrievableHint": "A dose that cannot come back has to say why; otherwise this is where everything unresolved gets swept.",
+    "empty": "No active recalls.",
+    "noFollowUps": "Nothing traced yet. Use \"Trace what left\" to find the doses that were already dispensed.",
+    "loadError": "The recalls could not be loaded.",
+    "saveError": "The change could not be saved.",
+    "tracedToast": "Tracing complete: {{count}} new follow-ups.",
+    "recordedToast": "Outcome recorded.",
+    "classifications": {
+      "ClassI": "Class I",
+      "ClassII": "Class II",
+      "ClassIII": "Class III"
+    },
+    "statuses": {
+      "Pending": "Pending",
+      "Acknowledged": "Acknowledged",
+      "PatientContacted": "Patient contacted",
+      "Returned": "Returned",
+      "Destroyed": "Destroyed",
+      "NotRetrievable": "Not retrievable"
     }
   }
 }

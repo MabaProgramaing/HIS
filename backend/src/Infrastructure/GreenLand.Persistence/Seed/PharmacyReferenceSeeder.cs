@@ -127,6 +127,27 @@ public static class PharmacyReferenceSeeder
                 ("EXPIRED-INGREDIENT", "Expired ingredient used", "استخدام مكوّن منتهي"),
                 ("ENVIRONMENTAL-EXCURSION", "Environmental excursion", "خروج عن الظروف البيئية"),
             }),
+            ("reason-medication-shortage", "Shortage Reasons", "أسباب النقص", new (string, string, string?)[]
+            {
+                ("MANUFACTURING", "Manufacturing problem", "مشكلة في التصنيع"),
+                ("SUPPLY-INTERRUPTION", "Supply interruption", "انقطاع التوريد"),
+                ("DISCONTINUED", "Product discontinued", "إيقاف المنتج"),
+                ("DEMAND-SURGE", "Surge in demand", "ارتفاع مفاجئ في الطلب"),
+                ("RAW-MATERIAL", "Raw material unavailable", "عدم توفر المادة الخام"),
+                ("REGULATORY-HOLD", "Regulatory hold", "إيقاف تنظيمي"),
+                ("RECALL", "Withdrawn by a recall", "سُحب بموجب استدعاء"),
+                ("IMPORT-DELAY", "Import or customs delay", "تأخير الاستيراد أو الجمارك"),
+            }),
+            ("reason-medication-substitution", "Substitution Reasons", "أسباب الاستبدال", new (string, string, string?)[]
+            {
+                ("SHORTAGE", "Ordered medication is short", "الدواء المطلوب غير متوفر"),
+                ("NOT-STOCKED", "Ordered product is not stocked here", "المنتج المطلوب غير مخزّن هنا"),
+                ("FORMULARY", "Formulary preference", "تفضيل دليل الأدوية"),
+                ("GENERIC-POLICY", "Generic substitution policy", "سياسة الاستبدال بالجنيس"),
+                ("PATIENT-INTOLERANCE", "Patient intolerance to the ordered product", "عدم تحمّل المريض للمنتج المطلوب"),
+                ("COST", "Cost-effective equivalent", "بديل أوفر بنفس الفاعلية"),
+                ("PRESCRIBER-REQUEST", "Prescriber requested the change", "طلب الطبيب التغيير"),
+            }),
             ("preparation-safety-check", "Hazardous Preparation Checks", "فحوص التحضير الخطر", new (string, string, string?)[]
             {
                 ("PPE-WORN", "Personal protective equipment worn", "ارتداء معدات الوقاية الشخصية"),

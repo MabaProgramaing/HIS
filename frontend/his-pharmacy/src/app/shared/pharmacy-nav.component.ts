@@ -39,6 +39,8 @@ export class PharmacyNavComponent {
     { key: 'nav.interventions', icon: 'pi-comments', routerLink: '/interventions' },
     { key: 'nav.controlled', icon: 'pi-lock', routerLink: '/controlled' },
     { key: 'nav.compounding', icon: 'pi-percentage', routerLink: '/compounding' },
+    { key: 'nav.shortages', icon: 'pi-exclamation-triangle', routerLink: '/shortages' },
+    { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
 
     { key: 'nav.medications', icon: 'pi-book', routerLink: '/medications', groupKey: 'navGroup.catalog' },
     { key: 'nav.products', icon: 'pi-box', routerLink: '/products' },

@@ -774,6 +774,10 @@ public interface IApplicationDbContext
 
     DbSet<NutritionOrderComponent> NutritionOrderComponents { get; }
 
+    DbSet<MedicationShortage> MedicationShortages { get; }
+
+    DbSet<RecallFollowUp> RecallFollowUps { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Detaches every currently tracked entity. Needed by callers that invoke more than one

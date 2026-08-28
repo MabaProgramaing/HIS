@@ -526,7 +526,11 @@ public static class IdentitySeeder
         ("pharmacy:compounding:author", "Draft and edit compounding formula versions."),
         ("pharmacy:compounding:publish", "Publish or retire a compounding formula version -- only a published version may be produced from, so this is a governance grant."),
         ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
-        ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check.")
+        ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
+        ("pharmacy:shortages:read", "View the medication shortage board and its alternatives."),
+        ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
+        ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
+        ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

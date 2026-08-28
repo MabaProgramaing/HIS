@@ -47,6 +47,22 @@ public sealed class DispenseLine : AuditableEntity
 
     public Guid? LotOverrideReasonItemId { get; private set; }
 
+    /// <summary>
+    /// The medication that was actually ordered, when this line dispensed a different one (spec §40:
+    /// "preserve original ordered medication and dispensed/substituted medication relationship").
+    /// Null on an ordinary line, where the ordered and dispensed medication are the same.
+    /// </summary>
+    public Guid? SubstitutedForMedicationConceptId { get; private set; }
+
+    /// <summary>How the substitution relates to what was ordered -- generic, brand or a therapeutic swap.</summary>
+    public MedicationAlternativeType? SubstitutionType { get; private set; }
+
+    /// <summary>Why the substitution was made ("reason-medication-substitution" catalog).</summary>
+    public Guid? SubstitutionReasonItemId { get; private set; }
+
+    /// <summary>The prescriber who agreed to it, when the substitution needed their agreement.</summary>
+    public Guid? SubstitutionApprovedByUserId { get; private set; }
+
     private DispenseLine()
     {
     }
@@ -61,7 +77,11 @@ public sealed class DispenseLine : AuditableEntity
         string? lotNumber = null,
         DateOnly? expiryDate = null,
         bool isLotOverride = false,
-        Guid? lotOverrideReasonItemId = null)
+        Guid? lotOverrideReasonItemId = null,
+        Guid? substitutedForMedicationConceptId = null,
+        MedicationAlternativeType? substitutionType = null,
+        Guid? substitutionReasonItemId = null,
+        Guid? substitutionApprovedByUserId = null)
     {
         if (dispenseId == Guid.Empty)
             throw new ArgumentException("A dispense is required.", nameof(dispenseId));
@@ -75,6 +95,22 @@ public sealed class DispenseLine : AuditableEntity
         if (quantity <= 0)
             throw new ArgumentException("Quantity must be greater than zero.", nameof(quantity));
 
+        // A substitution has to say what it replaced, how, and why. Any one of the three missing turns
+        // it into an unexplained change of medication (spec §40).
+        if (substitutedForMedicationConceptId is not null
+            && (substitutionType is null || substitutionReasonItemId is null))
+        {
+            throw new ArgumentException(
+                "A substitution must record its type and a coded reason.", nameof(substitutionType));
+        }
+
+        if (substitutedForMedicationConceptId == medicationConceptId)
+        {
+            throw new ArgumentException(
+                "A line is only a substitution when the dispensed medication differs from the ordered one.",
+                nameof(substitutedForMedicationConceptId));
+        }
+
         var line = new DispenseLine
         {
             DispenseId = dispenseId,
@@ -87,6 +123,10 @@ public sealed class DispenseLine : AuditableEntity
             ExpiryDate = expiryDate,
             IsLotOverride = isLotOverride,
             LotOverrideReasonItemId = lotOverrideReasonItemId,
+            SubstitutedForMedicationConceptId = substitutedForMedicationConceptId,
+            SubstitutionType = substitutionType,
+            SubstitutionReasonItemId = substitutionReasonItemId,
+            SubstitutionApprovedByUserId = substitutionApprovedByUserId,
         };
 
         // Derived from the line's own id so the key is stable across retries without the caller
@@ -120,4 +160,7 @@ public sealed class DispenseLine : AuditableEntity
 
         InventoryTransactionId = inventoryTransactionId;
     }
+
+    /// <summary>True when this line dispensed something other than what was ordered.</summary>
+    public bool IsSubstitution => SubstitutedForMedicationConceptId is not null;
 }
