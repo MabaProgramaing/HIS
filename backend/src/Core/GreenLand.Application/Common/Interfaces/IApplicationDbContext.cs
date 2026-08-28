@@ -345,6 +345,8 @@ public interface IApplicationDbContext
 
     DbSet<EmployeeLoan> EmployeeLoans { get; }
 
+    DbSet<LoanLedgerEntry> LoanLedgerEntries { get; }
+
     DbSet<ExpenseClaim> ExpenseClaims { get; }
 
     DbSet<ExpenseClaimLine> ExpenseClaimLines { get; }

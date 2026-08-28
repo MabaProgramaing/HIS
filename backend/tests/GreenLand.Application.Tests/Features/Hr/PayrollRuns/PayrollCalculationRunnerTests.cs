@@ -268,6 +268,40 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
         var reloadedLoan = _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id);
         Assert.Equal(1100.00m, reloadedLoan.Balance); // exactly one installment applied
         Assert.Equal(LoanStatus.Active, reloadedLoan.Status);
+
+        // P1 gap-analysis finding: loans/advances had no append-only ledger, only this one mutable
+        // Balance field -- every real balance movement must now also leave a LoanLedgerEntry row.
+        var ledgerEntry = Assert.Single(
+            _fixture.DbContext.LoanLedgerEntries.AsNoTracking().Where(e => e.LoanId == loan.Id));
+        Assert.Equal(LoanLedgerEntryType.Repayment, ledgerEntry.EntryType);
+        Assert.Equal(100.00m, ledgerEntry.Amount);
+        Assert.Equal(run.PayPeriodEnd, ledgerEntry.EffectiveDate);
+        Assert.Equal("PayrollRun", ledgerEntry.ReferenceType);
+        Assert.Equal(run.Id, ledgerEntry.ReferenceId);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_RecalculatingTheSameOpenRun_DoesNotPostASecondLedgerEntry()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("LOANRECALC", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+
+        var loan = EmployeeLoan.Create(employeeId, LoanType.EmployeeLoan, 1200m, 0m, 12, new DateOnly(2026, 1, 1), null);
+        loan.Approve("HR Officer", DateTimeOffset.UtcNow);
+        loan.Disburse(DateTimeOffset.UtcNow);
+        _fixture.DbContext.EmployeeLoans.Add(loan);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await CalculateAndSaveAsync(run, employeeId);
+        await CalculateAndSaveAsync(run, employeeId); // recalculation of the same still-open run
+
+        var reloadedLoan = _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id);
+        Assert.Equal(1100.00m, reloadedLoan.Balance); // still exactly one installment, not two
+
+        var repaymentEntries = _fixture.DbContext.LoanLedgerEntries.AsNoTracking()
+            .Where(e => e.LoanId == loan.Id && e.EntryType == LoanLedgerEntryType.Repayment).ToList();
+        Assert.Single(repaymentEntries);
     }
 
     // Covers the P0 gap-analysis finding (docs/backend/HR/2026-08-28-hr-spec-gap-analysis-and-execution-plan.md)

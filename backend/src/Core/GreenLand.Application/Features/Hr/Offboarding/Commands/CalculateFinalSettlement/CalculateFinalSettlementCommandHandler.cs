@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.LeaveBalances;
+using GreenLand.Application.Features.Hr.LoansAndAdvances;
 using GreenLand.Application.Features.Hr.Offboarding.DTOs;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -116,6 +117,10 @@ public sealed class CalculateFinalSettlementCommandHandler(IUnitOfWork unitOfWor
 
             var appliedAmount = loan.ApplyInstallment(loan.Balance);
             loanRepository.Update(loan);
+
+            await LoanLedgerPoster.PostAsync(
+                unitOfWork, loan, LoanLedgerEntryType.Repayment, appliedAmount, offboardingCase.LastWorkingDate,
+                "OffboardingCase", offboardingCase.Id, "Final settlement payoff.", cancellationToken);
 
             await lineRepository.AddAsync(
                 PayslipLine.Create(payslip.Id, null, "LOAN", $"Loan Payoff ({loanSummary.LoanType}) - {loanSummary.Id:N}", PayrollComponentType.Deduction, appliedAmount),

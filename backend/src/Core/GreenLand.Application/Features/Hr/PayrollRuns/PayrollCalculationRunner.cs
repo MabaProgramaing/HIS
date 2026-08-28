@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Hr.LoansAndAdvances;
 using GreenLand.Application.Features.Hr.Payslips.Specifications;
 using GreenLand.Domain.Entities.Hr;
 using Microsoft.EntityFrameworkCore;
@@ -342,6 +343,10 @@ public static class PayrollCalculationRunner
 
                     appliedAmount = trackedLoan.ApplyInstallment(trackedLoan.MonthlyInstallment);
                     loanRepository.Update(trackedLoan);
+
+                    await LoanLedgerPoster.PostAsync(
+                        unitOfWork, trackedLoan, LoanLedgerEntryType.Repayment, appliedAmount, run.PayPeriodEnd,
+                        "PayrollRun", run.Id, null, cancellationToken);
                 }
 
                 lines.Add((null, LoanRepaymentCode, $"Loan Repayment ({loanSnapshot.LoanType}) - {loanSnapshot.Id:N}", PayrollComponentType.Deduction, appliedAmount));

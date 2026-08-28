@@ -349,6 +349,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<EmployeeLoan> EmployeeLoans => Set<EmployeeLoan>();
 
+    public DbSet<LoanLedgerEntry> LoanLedgerEntries => Set<LoanLedgerEntry>();
+
     public DbSet<ExpenseClaim> ExpenseClaims => Set<ExpenseClaim>();
 
     public DbSet<ExpenseClaimLine> ExpenseClaimLines => Set<ExpenseClaimLine>();
