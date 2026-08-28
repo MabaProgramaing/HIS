@@ -487,6 +487,39 @@ public static class IdentitySeeder
             ["module:hr", "hr:privileges:read", "hr:privileges:write"])
     ];
 
+    /// <summary>
+    /// Spec §33.2 Segregation of Duties: "System administrators must not automatically gain business access
+    /// to payroll/health/disciplinary content merely because they administer infrastructure" -- and §33.1
+    /// separately names payroll, occupational health, employee relations/investigation, and credentialing as
+    /// permission categories requiring separation from general HR administration. The seeded
+    /// <see cref="AdministratorRoleName"/> role therefore excludes every permission code prefix in these four
+    /// categories; everything else (org structure, employee records, recruitment, scheduling, leave, reports,
+    /// module access, admin/audit/workflow capability, etc.) remains automatically granted, since none of
+    /// that is "payroll/health/disciplinary business content." A real hospital would assign "HR Manager/Director,"
+    /// "Payroll Officer/Finalizer," "Credentialing Officer," etc. (spec §51) to whoever actually needs these
+    /// four categories -- Administrator is deliberately not one of those roles.
+    /// </summary>
+    private static readonly string[] RestrictedFromAdministratorPermissionPrefixes =
+    [
+        // Payroll (§33.1 "Payroll permissions separated from general HR administration") -- includes the
+        // compensation/benefits/loans/expense-claims permissions that feed into or are paid through payroll.
+        "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
+        "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
+        "hr:facility-bank-accounts", "hr:end-of-service-policies",
+
+        // Occupational health (§33.1 "Occupational health permissions separated from general HR").
+        "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
+
+        // Employee relations / investigation (§33.1 "Employee relations/investigation permissions tightly restricted").
+        "hr:disciplinary", "hr:grievances",
+
+        // Credentialing (§33.1 "Credentialing permissions separated where required").
+        "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+    ];
+
+    private static bool IsRestrictedFromAdministrator(string permissionCode) =>
+        RestrictedFromAdministratorPermissionPrefixes.Any(prefix => permissionCode.StartsWith(prefix + ":", StringComparison.Ordinal));
+
     public static async Task SeedAsync(
         ApplicationDbContext dbContext,
         IPasswordHasher passwordHasher,
@@ -515,14 +548,22 @@ public static class IdentitySeeder
 
         if (administrator is null)
         {
-            administrator = Role.Create(AdministratorRoleName, "Full access to every GreenLand HIS module and admin capability.");
+            administrator = Role.Create(
+                AdministratorRoleName,
+                "Full access to every GreenLand HIS module and admin capability, except the sensitive business-content permissions listed in RestrictedFromAdministratorPermissionPrefixes.");
             dbContext.Roles.Add(administrator);
         }
 
         var allPermissions = await dbContext.Permissions.ToListAsync(cancellationToken);
 
-        foreach (var permission in allPermissions)
+        foreach (var permission in allPermissions.Where(p => !IsRestrictedFromAdministrator(p.Code)))
             administrator.AddPermission(permission);
+
+        // Idempotent self-correction, not just a one-time grant: re-running this seeder (it runs on every
+        // startup) against a database seeded before this restriction existed must actually revoke these
+        // codes from Administrator, not just stop adding new ones.
+        foreach (var permission in administrator.Permissions.Where(p => IsRestrictedFromAdministrator(p.Code)).ToList())
+            administrator.RemovePermission(permission.Id);
 
         var permissionsByCode = allPermissions.ToDictionary(p => p.Code);
 
