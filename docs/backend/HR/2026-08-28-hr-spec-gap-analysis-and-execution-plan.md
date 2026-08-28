@@ -34,6 +34,17 @@ The codebase already contains the reference pattern to copy: `Features/Workflow/
 
 **This is a genuinely large, cross-cutting refactor touching live approval flows for Leave, Payroll, Privileges, Requisitions, Expenses, and Attendance.** Recommend doing it as its own dedicated, sequenced piece of work (Leave first, since the integration scaffolding already exists for it) rather than folding it into the general punch list below — and confirming with the user before starting, since it changes how real approvals behave end-to-end.
 
+### Progress
+
+**Step 1 (Leave) — done.** Investigation found the `hr-leave-approval` definition is already seeded/published (`WorkflowDefinitionSeeder.cs`) and the `HrLeave` integration seam (`StartLeaveApprovalWorkflowHandler` / `ApplyLeaveWorkflowOutcomeHandler`) already exists and is well-built — the platform genuinely does start and resolve leave approvals today. The actual defect was that HR's own direct `ApproveLeaveRequestCommandHandler`/`RejectLeaveRequestCommandHandler` had no awareness of this, so a manager could decide a leave request directly (via MSS or the leave-requests admin screen) while the platform still had an active, undecided task open for the same request — leaving the platform's task permanently orphaned. Fixed by:
+- New `LeaveWorkflowRoutingGuard` (`Features/Workflow/Integration/HrLeave/`): both direct handlers now refuse a decision (`LeaveRequest.RoutedThroughWorkflowPlatform`) while an active platform `WorkflowInstance` owns the request — but the check still passes for `ApplyLeaveWorkflowOutcomeHandler`'s own call, since by then the instance is already terminal. Requests for which no instance was ever started (unlinked manager, etc.) are completely unaffected — HR's own screens remain the fallback exactly as designed.
+- MSS's `listPendingLeaveApprovals` now excludes requests an active platform instance owns, so managers only ever see an Approve/Reject button they can actually act on; the (lower-traffic) HR admin leave-requests list was not filtered the same way yet — noted below.
+- 4 new tests added to `HrLeaveWorkflowIntegrationTests.cs`; full Application test suite (1043 tests) passes.
+
+**Still open for Leave:** filter the HR-admin leave-requests screen the same way MSS was filtered (low traffic, so lower priority — today an HR officer would get a clear conflict error rather than a silent failure, which is acceptable but not ideal).
+
+**Not started:** porting `CompensationChangeRequest` off the HR-local engine onto the same pattern; deleting the ~65-file HR-local generic engine; porting `PayrollRun`/`PrivilegeRequest`/`RecruitmentRequisition`/`ExpenseClaim`/`AttendanceAdjustmentRequest`.
+
 ---
 
 ## 2. Everything else: prioritized punch list

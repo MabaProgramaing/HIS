@@ -13,7 +13,8 @@ public sealed record MssRejectLeaveRequestCommand(Guid LeaveRequestId, string Re
 }
 
 public sealed class MssRejectLeaveRequestCommandHandler(
-    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider, INotificationService notificationService)
+    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider,
+    INotificationService notificationService)
     : IRequestHandler<MssRejectLeaveRequestCommand, Result>
 {
     public async Task<Result> Handle(MssRejectLeaveRequestCommand request, CancellationToken cancellationToken)
@@ -33,6 +34,6 @@ public sealed class MssRejectLeaveRequestCommandHandler(
 
         var command = new RejectLeaveRequestCommand(request.LeaveRequestId, teamResult.Value.Manager.Id, request.Reason);
 
-        return await new RejectLeaveRequestCommandHandler(unitOfWork, dateTimeProvider, notificationService).Handle(command, cancellationToken);
+        return await new RejectLeaveRequestCommandHandler(unitOfWork, dbContext, dateTimeProvider, notificationService).Handle(command, cancellationToken);
     }
 }
