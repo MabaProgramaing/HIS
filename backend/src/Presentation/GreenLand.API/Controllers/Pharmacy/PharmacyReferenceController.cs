@@ -31,4 +31,12 @@ public sealed class PharmacyReferenceController(ISender sender) : ControllerBase
     /// <summary>The catalog codes this endpoint serves, so a client does not have to hard-code the list.</summary>
     [HttpGet("catalogs")]
     public IActionResult Catalogs() => Ok(PharmacyLookupCatalogs.All);
+
+    /// <summary>Users who can witness a controlled-drug movement or a destruction. Excludes the caller.</summary>
+    [HttpGet("staff")]
+    public async Task<IActionResult> Staff([FromQuery] string? search, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SearchPharmacyStaffQuery(search, limit == 0 ? 20 : limit), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }

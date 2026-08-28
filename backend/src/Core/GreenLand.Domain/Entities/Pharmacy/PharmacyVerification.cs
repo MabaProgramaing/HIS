@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -77,4 +78,12 @@ public sealed class PharmacyVerification : AuditableEntity
     /// <summary>Whether this outcome clears the order to be prepared and dispensed (spec §16, §24).</summary>
     public bool ClearsForDispensing =>
         Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention;
+
+    /// <summary>
+    /// Announces the decision on the integration boundary (spec §49.2). Raised by the application
+    /// layer, which knows the patient the order belongs to.
+    /// </summary>
+    public void RaiseVerified(Guid patientId) =>
+        AddDomainEvent(new PharmacyOrderVerifiedDomainEvent(
+            Id, PharmacyOrderId, patientId, OrderVersion, Outcome.ToString(), ClearsForDispensing));
 }

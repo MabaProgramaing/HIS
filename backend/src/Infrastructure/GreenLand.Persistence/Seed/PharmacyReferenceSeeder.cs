@@ -85,6 +85,27 @@ public static class PharmacyReferenceSeeder
                 ("NEONATE", "Neonate", "حديث الولادة"),
                 ("PEDIATRIC", "Pediatric", "طفل"),
             }),
+            ("reason-pharmacy-return", "Medication Return Reasons", "أسباب إرجاع الأدوية", new (string, string, string?)[]
+            {
+                ("DISCONTINUED", "Order discontinued", "أُوقف الأمر الدوائي"),
+                ("DOSE-CHANGED", "Dose changed", "تغيّرت الجرعة"),
+                ("PATIENT-DISCHARGED", "Patient discharged", "خروج المريض"),
+                ("PATIENT-REFUSED", "Patient refused", "رفض المريض"),
+                ("DOSE-HELD", "Dose held", "تعليق الجرعة"),
+                ("TRANSFERRED", "Patient transferred", "نقل المريض"),
+                ("SURPLUS", "Surplus ward stock", "فائض مخزون القسم"),
+            }),
+            ("reason-pharmacy-waste", "Medication Waste Reasons", "أسباب إتلاف الأدوية", new (string, string, string?)[]
+            {
+                ("EXPIRED", "Expired", "منتهي الصلاحية"),
+                ("DAMAGED", "Damaged packaging", "تلف العبوة"),
+                ("CONTAMINATED", "Contaminated", "ملوّث"),
+                ("TEMPERATURE-EXCURSION", "Temperature excursion", "خروج عن نطاق الحرارة"),
+                ("PARTIAL-DOSE", "Partial dose remainder", "متبقي جرعة جزئية"),
+                ("PREPARED-NOT-USED", "Prepared but not administered", "حُضّر ولم يُعطَ"),
+                ("RECALLED", "Recalled lot", "تشغيلة مسحوبة"),
+                ("SPILLED", "Spilled or broken", "مسكوب أو مكسور"),
+            }),
             ("medication-ingredient", "Medication Ingredients", "المكونات الدوائية", new (string, string, string?)[]
             {
                 ("PARACETAMOL", "Paracetamol", "باراسيتامول"),

@@ -397,5 +397,45 @@
       "ProductUnavailable": "المنتج غير متوفر",
       "Other": "أخرى"
     }
+  },
+  "fulfilment": {
+    "title": "الإنجاز",
+    "hint": "المصروف والمرتجع والمُعطى تأتي من ثلاثة سجلات مختلفة وتُعرض جنباً إلى جنب لا مدموجة.",
+    "dispensed": "مصروف",
+    "returned": "مرتجع",
+    "wasted": "متلف",
+    "administered": "أُعطي",
+    "missedOrHeld": "فائت أو معلّق",
+    "nextDue": "الجرعة القادمة",
+    "delivery": "التسليم",
+    "delivered": "سُلّم",
+    "inPharmacy": "في الصيدلية",
+    "undelivered": "يوجد صرف منتهٍ لم يُسلَّم للقسم بعد.",
+    "markDelivered": "تسجيل التسليم",
+    "receivedBy": "استلمه",
+    "deliveredToast": "تم تسجيل تسليم القسم.",
+    "deliverError": "تعذّر تسجيل التسليم."
+  },
+  "returns": {
+    "record": "تسجيل إرجاع",
+    "historyTitle": "سجل المرتجعات",
+    "number": "الرقم",
+    "disposition": "التصرف",
+    "witness": "الشاهد",
+    "witnessHint": "الدواء الخاضع للرقابة وأي إتلاف يتطلبان شاهداً ثانياً، ولا يمكن أن يكون أنت.",
+    "receivedBy": "استلمه",
+    "outstanding": "المتبقي",
+    "notRestockable": "لا يمكن إعادته للمخزون",
+    "wasteReason": "سبب الإتلاف",
+    "nothingOutstanding": "كل ما في هذا الصرف رجع بالفعل.",
+    "hint": "إعادة المخزون تُرجع الكمية للمخزون. الإتلاف والحجر لا يفعلان — يُسجَّل الدواء كمُتلف أو محجوز.",
+    "recordedToast": "تم تسجيل الإرجاع.",
+    "saveError": "تعذّر تسجيل الإرجاع.",
+    "loadError": "تعذّر تحميل ما يمكن إرجاعه.",
+    "dispositions": {
+      "Restock": "إعادة للمخزون",
+      "Waste": "إتلاف",
+      "Quarantine": "حجر"
+    }
   }
 }

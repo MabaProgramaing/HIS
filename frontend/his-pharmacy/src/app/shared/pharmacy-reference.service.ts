@@ -27,7 +27,9 @@ export type PharmacyLookupCatalog =
   | 'medication-ingredient'
   | 'specialty'
   | 'reason-alert-override'
-  | 'reason-cancellation';
+  | 'reason-cancellation'
+  | 'reason-pharmacy-waste'
+  | 'reason-pharmacy-return';
 
 @Injectable({ providedIn: 'root' })
 export class PharmacyReferenceService {

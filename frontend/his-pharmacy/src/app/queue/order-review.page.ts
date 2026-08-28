@@ -3,6 +3,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -22,7 +23,12 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   Dispense,
   DispensableLot,
+  OrderFulfilmentReconciliation,
   PharmacyQueueItem,
+  PharmacyReturn,
+  ReturnDisposition,
+  ReturnableLine,
+  PharmacyStaffMember,
   VerificationContext,
   VerificationIssueInput,
   VerificationIssueSeverity,
@@ -64,6 +70,8 @@ const ISSUE_TYPES: VerificationIssueType[] = [
 
 const SEVERITIES: VerificationIssueSeverity[] = ['Informational', 'Monitor', 'Significant', 'Contraindicated'];
 
+const DISPOSITIONS: ReturnDisposition[] = ['Restock', 'Waste', 'Quarantine'];
+
 interface IssueRow {
   issueType: VerificationIssueType;
   severity: VerificationIssueSeverity;
@@ -90,6 +98,7 @@ interface IssueRow {
     RouterLink,
     PharmacyNavComponent,
     PharmacyLookupComponent,
+    AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -440,6 +449,44 @@ interface IssueRow {
             </section>
           }
 
+          @if (fulfilment(); as summary) {
+            <section class="review__section">
+              <h2>{{ 'fulfilment.title' | translate }}</h2>
+              <p class="review__hint">{{ 'fulfilment.hint' | translate }}</p>
+
+              <div class="review__grid">
+                <div>
+                  <span class="review__label">{{ 'fulfilment.dispensed' | translate }}</span>
+                  <div>{{ summary.dispensedQuantity }}</div>
+                </div>
+                <div>
+                  <span class="review__label">{{ 'fulfilment.returned' | translate }}</span>
+                  <div>{{ summary.returnedQuantity }}</div>
+                </div>
+                <div>
+                  <span class="review__label">{{ 'fulfilment.wasted' | translate }}</span>
+                  <div>{{ summary.wastedQuantity }}</div>
+                </div>
+                <div>
+                  <span class="review__label">{{ 'fulfilment.administered' | translate }}</span>
+                  <div>{{ summary.givenAdministrations }} / {{ summary.givenAdministrations + summary.scheduledAdministrations }}</div>
+                </div>
+                <div>
+                  <span class="review__label">{{ 'fulfilment.missedOrHeld' | translate }}</span>
+                  <div>{{ summary.missedOrHeldAdministrations }}</div>
+                </div>
+                <div>
+                  <span class="review__label">{{ 'fulfilment.nextDue' | translate }}</span>
+                  <div>{{ summary.nextScheduledAt || '—' }}</div>
+                </div>
+              </div>
+
+              @if (summary.hasUndeliveredDispense) {
+                <p-message severity="warn" [closable]="false">{{ 'fulfilment.undelivered' | translate }}</p-message>
+              }
+            </section>
+          }
+
           @if (dispenses().length) {
             <section class="review__section">
               <h2>{{ 'review.dispenseHistory' | translate }}</h2>
@@ -451,6 +498,8 @@ interface IssueRow {
                     <th>{{ 'review.quantity' | translate }}</th>
                     <th>{{ 'review.lot' | translate }}</th>
                     <th>{{ 'review.dispensedBy' | translate }}</th>
+                    <th>{{ 'fulfilment.delivery' | translate }}</th>
+                    <th>{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-dispense>
@@ -460,6 +509,47 @@ interface IssueRow {
                     <td>{{ totalQuantity(dispense) }}</td>
                     <td>{{ lotSummary(dispense) }}</td>
                     <td>{{ dispense.dispensedByName }}</td>
+                    <td>
+                      @if (dispense.deliveredAt) {
+                        <p-tag severity="success" [value]="'fulfilment.delivered' | translate" />
+                      } @else {
+                        <span class="review__meta">{{ 'fulfilment.inPharmacy' | translate }}</span>
+                      }
+                    </td>
+                    <td>
+                      @if (!dispense.deliveredAt && canDeliver()) {
+                        <p-button [text]="true" [label]="'fulfilment.markDelivered' | translate" (onClick)="openDelivery(dispense)" />
+                      }
+                      @if (canReturn()) {
+                        <p-button [text]="true" [label]="'returns.record' | translate" (onClick)="openReturn(dispense)" />
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </section>
+          }
+
+          @if (returns().length) {
+            <section class="review__section">
+              <h2>{{ 'returns.historyTitle' | translate }}</h2>
+              <p-table [value]="returns()" dataKey="id" styleClass="pharmacy-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'returns.number' | translate }}</th>
+                    <th>{{ 'review.quantity' | translate }}</th>
+                    <th>{{ 'returns.disposition' | translate }}</th>
+                    <th>{{ 'returns.witness' | translate }}</th>
+                    <th>{{ 'returns.receivedBy' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-pharmacyReturn>
+                  <tr>
+                    <td>{{ pharmacyReturn.number }}</td>
+                    <td>{{ returnTotal(pharmacyReturn) }}</td>
+                    <td>{{ dispositionSummary(pharmacyReturn) }}</td>
+                    <td>{{ pharmacyReturn.witnessName || '—' }}</td>
+                    <td>{{ pharmacyReturn.receivedByName }}</td>
                   </tr>
                 </ng-template>
               </p-table>
@@ -489,6 +579,134 @@ interface IssueRow {
               <p-button type="submit" [disabled]="clarifyForm.invalid" [label]="'common.save' | translate" />
             </div>
           </form>
+        </p-dialog>
+
+        <p-dialog
+          [(visible)]="deliveryVisible"
+          (onHide)="resetDelivery()"
+          [modal]="true"
+          [style]="{ width: '32rem' }"
+          [header]="'fulfilment.markDelivered' | translate"
+        >
+          <div class="review__form">
+            <label class="review__field" for="delivery-receiver">
+              {{ 'fulfilment.receivedBy' | translate }} <span aria-hidden="true">*</span>
+              <p-autocomplete
+                inputId="delivery-receiver"
+                [ngModel]="receiver()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="onReceiverChange($event)"
+                [suggestions]="witnessSuggestions()"
+                (completeMethod)="searchWitnesses($event)"
+                [forceSelection]="true"
+                [delay]="250"
+                [showClear]="true"
+                fluid
+                optionLabel="name"
+              />
+            </label>
+            <div class="review__actions">
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="deliveryVisible.set(false)" />
+              <p-button [disabled]="!receiver()" [label]="'common.save' | translate" (onClick)="markDelivered()" />
+            </div>
+          </div>
+        </p-dialog>
+
+        <p-dialog
+          [(visible)]="returnVisible"
+          (onHide)="resetReturn()"
+          [modal]="true"
+          [style]="{ width: '44rem' }"
+          [header]="'returns.record' | translate"
+        >
+          <div class="review__form">
+            <p-message severity="info" [closable]="false">{{ 'returns.hint' | translate }}</p-message>
+
+            @if (returnableLines().length) {
+              @for (line of returnableLines(); track line.dispenseLineId) {
+                <div class="review__issue">
+                  <div>
+                    <span class="review__label">{{ line.medicationName }}</span>
+                    <div class="review__meta">
+                      {{ 'returns.outstanding' | translate }}: {{ line.returnableQuantity }} ·
+                      {{ 'review.lot' | translate }} {{ line.lotNumber || '—' }}
+                    </div>
+                    @if (line.isControlled) {
+                      <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
+                    }
+                    @if (!line.canRestock) {
+                      <p-tag severity="warn" [value]="'returns.notRestockable' | translate" />
+                    }
+                  </div>
+                  <label class="review__field" [for]="'return-qty-' + line.dispenseLineId">
+                    {{ 'review.quantity' | translate }}
+                    <p-inputnumber
+                      [inputId]="'return-qty-' + line.dispenseLineId"
+                      [ngModel]="returnQuantity(line.dispenseLineId)"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="setReturnQuantity(line.dispenseLineId, $event)"
+                      [min]="0"
+                      [max]="line.returnableQuantity"
+                      [maxFractionDigits]="4"
+                    />
+                  </label>
+                  <label class="review__field" [for]="'return-disp-' + line.dispenseLineId">
+                    {{ 'returns.disposition' | translate }}
+                    <p-select
+                      [inputId]="'return-disp-' + line.dispenseLineId"
+                      [ngModel]="returnDisposition(line.dispenseLineId)"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="setReturnDisposition(line.dispenseLineId, $event)"
+                      [options]="dispositionOptions(line)"
+                      optionLabel="label"
+                      optionValue="value"
+                      appendTo="body"
+                    />
+                  </label>
+                  @if (returnDisposition(line.dispenseLineId) === 'Waste') {
+                    <his-pharmacy-lookup
+                      catalog="reason-pharmacy-waste"
+                      [label]="'returns.wasteReason' | translate"
+                      [required]="true"
+                      [selected]="returnReason(line.dispenseLineId)"
+                      (selectedChange)="setReturnReason(line.dispenseLineId, $event)"
+                    />
+                  }
+                </div>
+              }
+            } @else {
+              <p class="review__meta">{{ 'returns.nothingOutstanding' | translate }}</p>
+            }
+
+            @if (returnNeedsWitness()) {
+              <label class="review__field" for="return-witness">
+                {{ 'returns.witness' | translate }} <span aria-hidden="true">*</span>
+                <p-autocomplete
+                  inputId="return-witness"
+                  [ngModel]="witness()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onWitnessChange($event)"
+                  [suggestions]="witnessSuggestions()"
+                  (completeMethod)="searchWitnesses($event)"
+                  [forceSelection]="true"
+                  [delay]="250"
+                  [showClear]="true"
+                  fluid
+                  optionLabel="name"
+                />
+                <span class="review__hint">{{ 'returns.witnessHint' | translate }}</span>
+              </label>
+            }
+
+            @if (returnError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+
+            <div class="review__actions">
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="returnVisible.set(false)" />
+              <p-button [loading]="returning()" [disabled]="!canSubmitReturn()" [label]="'common.save' | translate" (onClick)="recordReturn()" />
+            </div>
+          </div>
         </p-dialog>
 
         <p-dialog [(visible)]="answerVisible" [modal]="true" [style]="{ width: '32rem' }" [header]="'review.answer' | translate">
@@ -542,8 +760,82 @@ export class OrderReviewPage {
 
   private readonly answeringId = signal<string | null>(null);
 
+  protected readonly fulfilment = signal<OrderFulfilmentReconciliation | null>(null);
+  protected readonly returns = signal<PharmacyReturn[]>([]);
+  protected readonly returnableLines = signal<ReturnableLine[]>([]);
+  protected readonly returnVisible = signal(false);
+  protected readonly returning = signal(false);
+  protected readonly returnError = signal<string | null>(null);
+  protected readonly witness = signal<PharmacyStaffMember | null>(null);
+  protected readonly witnessSuggestions = signal<PharmacyStaffMember[]>([]);
+
+  private readonly returningDispenseId = signal<string | null>(null);
+  private readonly returnQuantities = signal<Record<string, number>>({});
+  private readonly returnDispositions = signal<Record<string, ReturnDisposition>>({});
+  private readonly returnReasons = signal<Record<string, PharmacyLookupItem | null>>({});
+
   protected readonly canVerify = computed(() => this.permissionService.hasPermission('pharmacy:verification:perform'));
   protected readonly canDispense = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:dispense'));
+  protected readonly canReturn = computed(() => this.permissionService.hasPermission('pharmacy:returns:record'));
+  protected readonly canDeliver = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:deliver'));
+
+  protected readonly deliveryVisible = signal(false);
+  protected readonly receiver = signal<PharmacyStaffMember | null>(null);
+
+  private readonly deliveringDispenseId = signal<string | null>(null);
+
+  protected readonly dispositionOptions = (line: ReturnableLine) => {
+    this.translate.currentLang();
+
+    // A lot the server will refuse to restock is not offered as a choice; the row already says why.
+    return DISPOSITIONS.filter((value) => value !== 'Restock' || line.canRestock).map((value) => ({
+      value,
+      label: this.translate.instant(`returns.dispositions.${value}`),
+    }));
+  };
+
+  /**
+   * The server requires a witness for controlled medication and for any waste. Mirrored here so the
+   * field appears before the user submits, not after a rejection.
+   */
+  protected readonly returnNeedsWitness = computed(() => {
+    const quantities = this.returnQuantities();
+    const dispositions = this.returnDispositions();
+
+    return this.returnableLines().some((line) => {
+      const quantity = quantities[line.dispenseLineId] ?? 0;
+      if (quantity <= 0) {
+        return false;
+      }
+
+      return line.isControlled || dispositions[line.dispenseLineId] === 'Waste';
+    });
+  });
+
+  protected readonly canSubmitReturn = computed(() => {
+    const quantities = this.returnQuantities();
+    const hasQuantity = Object.values(quantities).some((quantity) => quantity > 0);
+
+    if (!hasQuantity) {
+      return false;
+    }
+
+    if (this.returnNeedsWitness() && !this.witness()) {
+      return false;
+    }
+
+    const dispositions = this.returnDispositions();
+    const reasons = this.returnReasons();
+
+    return this.returnableLines().every((line) => {
+      const quantity = quantities[line.dispenseLineId] ?? 0;
+      if (quantity <= 0) {
+        return true;
+      }
+
+      return dispositions[line.dispenseLineId] !== 'Waste' || !!reasons[line.dispenseLineId];
+    });
+  });
 
   protected readonly verifyForm = this.formBuilder.nonNullable.group({
     outcome: ['Verified' as VerificationOutcome, Validators.required],
@@ -620,6 +912,158 @@ export class OrderReviewPage {
 
   protected totalQuantity(dispense: Dispense): number {
     return dispense.lines.reduce((sum, line) => sum + line.quantity, 0);
+  }
+
+  protected returnTotal(pharmacyReturn: PharmacyReturn): number {
+    return pharmacyReturn.lines.reduce((sum, line) => sum + line.quantity, 0);
+  }
+
+  protected dispositionSummary(pharmacyReturn: PharmacyReturn): string {
+    return [...new Set(pharmacyReturn.lines.map((line) => line.disposition))]
+      .map((disposition) => this.translate.instant(`returns.dispositions.${disposition}`))
+      .join(', ');
+  }
+
+  protected returnQuantity(dispenseLineId: string): number {
+    return this.returnQuantities()[dispenseLineId] ?? 0;
+  }
+
+  protected setReturnQuantity(dispenseLineId: string, quantity: number | null): void {
+    this.returnQuantities.update((current) => ({ ...current, [dispenseLineId]: quantity ?? 0 }));
+  }
+
+  protected returnDisposition(dispenseLineId: string): ReturnDisposition {
+    return this.returnDispositions()[dispenseLineId] ?? 'Restock';
+  }
+
+  protected setReturnDisposition(dispenseLineId: string, disposition: ReturnDisposition): void {
+    this.returnDispositions.update((current) => ({ ...current, [dispenseLineId]: disposition }));
+  }
+
+  protected returnReason(dispenseLineId: string): PharmacyLookupItem | null {
+    return this.returnReasons()[dispenseLineId] ?? null;
+  }
+
+  protected setReturnReason(dispenseLineId: string, reason: PharmacyLookupItem | null): void {
+    this.returnReasons.update((current) => ({ ...current, [dispenseLineId]: reason }));
+  }
+
+  protected openDelivery(dispense: Dispense): void {
+    this.resetDelivery();
+    this.deliveringDispenseId.set(dispense.id);
+    this.deliveryVisible.set(true);
+  }
+
+  protected resetDelivery(): void {
+    this.receiver.set(null);
+    this.deliveringDispenseId.set(null);
+  }
+
+  protected onReceiverChange(value: PharmacyStaffMember | string | null): void {
+    this.receiver.set(typeof value === 'string' ? null : value);
+  }
+
+  protected markDelivered(): void {
+    const dispenseId = this.deliveringDispenseId();
+    const receiver = this.receiver();
+
+    if (!dispenseId || !receiver) {
+      return;
+    }
+
+    this.queueService.markDelivered(dispenseId, receiver.id, null).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('fulfilment.deliveredToast'));
+        this.deliveryVisible.set(false);
+        this.resetDelivery();
+        this.load();
+      },
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('fulfilment.deliverError')),
+    });
+  }
+
+  protected searchWitnesses(event: AutoCompleteCompleteEvent): void {
+    this.queueService.searchStaff(event.query).subscribe({
+      next: (rows) => this.witnessSuggestions.set(rows),
+      error: () => this.witnessSuggestions.set([]),
+    });
+  }
+
+  protected onWitnessChange(value: PharmacyStaffMember | string | null): void {
+    this.witness.set(typeof value === 'string' ? null : value);
+  }
+
+  protected openReturn(dispense: Dispense): void {
+    this.resetReturn();
+    this.returningDispenseId.set(dispense.id);
+
+    this.queueService.returnableLines(dispense.id).subscribe({
+      next: (lines) => {
+        this.returnableLines.set(lines);
+        // Default each line to the disposition the server would actually accept.
+        this.returnDispositions.set(
+          Object.fromEntries(lines.map((line) => [line.dispenseLineId, line.canRestock ? 'Restock' : 'Waste'])),
+        );
+        this.returnVisible.set(true);
+      },
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('returns.loadError')),
+    });
+  }
+
+  protected resetReturn(): void {
+    this.returnError.set(null);
+    this.returnableLines.set([]);
+    this.returnQuantities.set({});
+    this.returnDispositions.set({});
+    this.returnReasons.set({});
+    this.witness.set(null);
+    this.witnessSuggestions.set([]);
+    this.returningDispenseId.set(null);
+  }
+
+  protected recordReturn(): void {
+    const dispenseId = this.returningDispenseId();
+    if (!dispenseId || !this.canSubmitReturn()) {
+      return;
+    }
+
+    const quantities = this.returnQuantities();
+    const dispositions = this.returnDispositions();
+    const reasons = this.returnReasons();
+
+    const lines = this.returnableLines()
+      .filter((line) => (quantities[line.dispenseLineId] ?? 0) > 0)
+      .map((line) => ({
+        dispenseLineId: line.dispenseLineId,
+        quantity: quantities[line.dispenseLineId],
+        disposition: dispositions[line.dispenseLineId] ?? 'Restock',
+        dispositionReasonItemId: reasons[line.dispenseLineId]?.id ?? null,
+        notes: null,
+      }));
+
+    this.returnError.set(null);
+    this.returning.set(true);
+
+    this.queueService
+      .recordReturn(
+        { dispenseId, lines, witnessUserId: this.witness()?.id ?? null, reasonItemId: null, notes: null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('returns.recordedToast'));
+          this.returning.set(false);
+          this.returnVisible.set(false);
+          this.resetReturn();
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          this.returnError.set(error?.message || this.translate.instant('returns.saveError'));
+          this.returning.set(false);
+        },
+      });
   }
 
   protected lotSummary(dispense: Dispense): string {
@@ -794,6 +1238,16 @@ export class OrderReviewPage {
     this.queueService.dispenses({ pharmacyOrderId: this.orderId }).subscribe({
       next: (rows) => this.dispenses.set(rows),
       error: () => this.dispenses.set([]),
+    });
+
+    this.queueService.fulfilment(this.orderId).subscribe({
+      next: (summary) => this.fulfilment.set(summary),
+      error: () => this.fulfilment.set(null),
+    });
+
+    this.queueService.returns({ patientId: undefined }).subscribe({
+      next: (rows) => this.returns.set(rows.filter((row) => row.pharmacyOrderId === this.orderId)),
+      error: () => this.returns.set([]),
     });
   }
 

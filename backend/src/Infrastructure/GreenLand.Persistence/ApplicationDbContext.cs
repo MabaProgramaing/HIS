@@ -725,6 +725,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Dispense> Dispenses => Set<Dispense>();
 
     public DbSet<DispenseLine> DispenseLines => Set<DispenseLine>();
+    public DbSet<PharmacyReturn> PharmacyReturns => Set<PharmacyReturn>();
+
+    public DbSet<PharmacyReturnLine> PharmacyReturnLines => Set<PharmacyReturnLine>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

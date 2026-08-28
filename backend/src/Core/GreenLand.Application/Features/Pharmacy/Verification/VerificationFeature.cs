@@ -137,15 +137,17 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
             .Take(25)
             .ToListAsync(cancellationToken);
 
-        var otherMedications = await dbContext.PharmacyOrders.AsNoTracking()
-            .Where(o => o.PatientId == order.PatientId
-                        && o.Id != order.Id
-                        && o.Status != PharmacyOrderStatus.Cancelled
-                        && o.Status != PharmacyOrderStatus.Rejected)
+        var otherMedications = (await dbContext.PharmacyOrders.AsNoTracking()
+                .Where(o => o.PatientId == order.PatientId
+                            && o.Id != order.Id
+                            && o.Status != PharmacyOrderStatus.Cancelled
+                            && o.Status != PharmacyOrderStatus.Rejected)
+                .Select(o => new { o.ReceivedAt, o.MedicationDisplay })
+                .ToListAsync(cancellationToken))
             .OrderByDescending(o => o.ReceivedAt)
             .Select(o => o.MedicationDisplay)
             .Take(25)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var latest = await VerificationReader.LatestForOrderAsync(dbContext, order.Id, cancellationToken);
 
@@ -189,10 +191,13 @@ internal static class VerificationReader
     internal static async Task<List<PharmacyVerificationDto>> ForOrderAsync(
         IApplicationDbContext dbContext, Guid pharmacyOrderId, CancellationToken cancellationToken)
     {
-        var verifications = await dbContext.PharmacyVerifications.AsNoTracking()
-            .Where(v => v.PharmacyOrderId == pharmacyOrderId)
+        // Newest-first is applied after materializing: SQLite cannot ORDER BY a DateTimeOffset, and a
+        // single order's verification history is a handful of rows.
+        var verifications = (await dbContext.PharmacyVerifications.AsNoTracking()
+                .Where(v => v.PharmacyOrderId == pharmacyOrderId)
+                .ToListAsync(cancellationToken))
             .OrderByDescending(v => v.VerifiedAt)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         if (verifications.Count == 0)
             return [];
@@ -264,16 +269,17 @@ internal static class VerificationReader
         if (openOnly)
             query = query.Where(c => c.Status == ClarificationStatus.Open);
 
-        var rows = await query
-            .OrderByDescending(c => c.RaisedAt)
-            .Select(c => new
-            {
-                Clarification = c,
-                RaisedBy = dbContext.AppUsers.Where(u => u.Id == c.RaisedByUserId)
-                    .Select(u => u.Name.FirstName + " " + u.Name.LastName).FirstOrDefault(),
-            })
-            .Take(200)
-            .ToListAsync(cancellationToken);
+        var rows = (await query
+                .Select(c => new
+                {
+                    Clarification = c,
+                    RaisedBy = dbContext.AppUsers.Where(u => u.Id == c.RaisedByUserId)
+                        .Select(u => u.Name.FirstName + " " + u.Name.LastName).FirstOrDefault(),
+                })
+                .Take(200)
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(r => r.Clarification.RaisedAt)
+            .ToList();
 
         return rows.Select(r => new PrescriberClarificationDto(
             r.Clarification.Id,
@@ -417,6 +423,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         dbContext.VerificationIssues.AddRange(issueResult.Value);
 
         ApplyOutcomeToOrder(order, request.Outcome);
+        verification.RaiseVerified(order.PatientId);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -542,6 +549,7 @@ public sealed class RaiseClarificationCommandHandler(
             order.Id, order.OrderVersion, request.IssueType, request.Question, userId, clock.UtcNow, prescriberId);
 
         await unitOfWork.Repository<PrescriberClarification>().AddAsync(clarification, cancellationToken);
+        clarification.RaiseRaised(order.PatientId);
 
         // An order waiting on the prescriber is not dispensable, and the queue has to say so.
         order.MarkAwaitingClarification();
@@ -602,14 +610,14 @@ public sealed class AnswerClarificationCommandHandler(
                            && c.Id != clarification.Id
                            && c.Status == ClarificationStatus.Open, cancellationToken);
 
-        if (!stillOpen)
-        {
-            var order = await dbContext.PharmacyOrders
-                .FirstOrDefaultAsync(o => o.Id == clarification.PharmacyOrderId, cancellationToken);
+        var order = await dbContext.PharmacyOrders
+            .FirstOrDefaultAsync(o => o.Id == clarification.PharmacyOrderId, cancellationToken);
 
-            if (order is { Status: PharmacyOrderStatus.WaitingForClarification })
-                order.MarkUnderReview();
-        }
+        if (order is not null)
+            clarification.RaiseResolved(order.PatientId);
+
+        if (!stillOpen && order is { Status: PharmacyOrderStatus.WaitingForClarification })
+            order.MarkUnderReview();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

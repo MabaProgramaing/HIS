@@ -57,6 +57,8 @@ public static class PharmacyLookupCatalogs
         "specialty",
         "reason-alert-override",
         "reason-cancellation",
+        "reason-pharmacy-waste",
+        "reason-pharmacy-return",
     };
 
     public static bool IsAllowed(string? catalogCode) =>
@@ -106,5 +108,56 @@ public sealed class SearchPharmacyLookupQueryHandler(IApplicationDbContext dbCon
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<PharmacyLookupItemDto>>(items);
+    }
+}
+
+public sealed record PharmacyStaffMemberDto(Guid Id, string Name, string Username);
+
+/// <summary>
+/// Users who can act as a witness on a controlled-drug movement or a destruction (spec §22, §28).
+/// Deliberately narrow: id and display name only, gated by the permission that actually needs it, so
+/// recording a witnessed waste does not require handing pharmacists the user directory.
+/// </summary>
+public sealed record SearchPharmacyStaffQuery(string? Search, int Limit = 20)
+    : IQuery<Result<IReadOnlyList<PharmacyStaffMemberDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:returns:record";
+}
+
+public sealed class SearchPharmacyStaffQueryValidator : AbstractValidator<SearchPharmacyStaffQuery>
+{
+    public SearchPharmacyStaffQueryValidator()
+    {
+        RuleFor(x => x.Search).MaximumLength(200);
+        RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+    }
+}
+
+public sealed class SearchPharmacyStaffQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
+    : IRequestHandler<SearchPharmacyStaffQuery, Result<IReadOnlyList<PharmacyStaffMemberDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyStaffMemberDto>>> Handle(
+        SearchPharmacyStaffQuery request, CancellationToken cancellationToken)
+    {
+        // The caller can never witness their own action, so they are not offered as a choice.
+        var query = dbContext.AppUsers.AsNoTracking()
+            .Where(u => u.IsActive && (currentUser.UserId == null || u.Id != currentUser.UserId));
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(u =>
+                u.Username.ToLower().Contains(term)
+                || u.Name.FirstName.ToLower().Contains(term)
+                || u.Name.LastName.ToLower().Contains(term));
+        }
+
+        var rows = await query
+            .OrderBy(u => u.Name.FirstName).ThenBy(u => u.Name.LastName)
+            .Take(request.Limit)
+            .Select(u => new PharmacyStaffMemberDto(u.Id, u.Name.FirstName + " " + u.Name.LastName, u.Username))
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyStaffMemberDto>>(rows);
     }
 }

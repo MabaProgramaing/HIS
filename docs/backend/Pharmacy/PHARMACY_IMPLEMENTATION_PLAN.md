@@ -45,8 +45,8 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | --- | --- | --- |
 | 0 — Foundation | Module skeleton, permissions, pharmacy locations, boundaries documented | **Done** |
 | 1 — Medication master & formulary | Concepts, ingredients, routes, synonyms, products, formulary decisions + restrictions, alternatives, structured search | **Done** |
-| 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, finalize dispense, Inventory issue | **Done** (Billing charge events deferred — see gaps) |
-| 3 — Inpatient advanced | Unit dose, partial fills, ward delivery, returns, eMAR/BCMA integration | Not started |
+| 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, finalize dispense, Inventory issue, Billing events | **Done** |
+| 3 — Inpatient advanced | Partial fills, ward delivery, returns/waste, eMAR reconciliation | **Done** (unit-dose cycle fill deferred — see gaps) |
 | 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA, renal/pediatric review, stewardship | Not started |
 | 5 — Controlled drugs | Register, reconciliation, discrepancies, witnessed waste/destruction | Not started |
 | 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | Not started |
@@ -165,7 +165,8 @@ not authorized for a controlled or hazardous medication.
 ### Permissions
 
 `pharmacy:orders:{read,manage}`, `pharmacy:verification:{read,perform}`,
-`pharmacy:dispensing:{read,dispense}`. Dispensing is separate from reading because it issues stock.
+`pharmacy:dispensing:{read,dispense,deliver}`, `pharmacy:returns:{read,record}`. Dispensing and
+recording a return are separate from reading, because both move stock.
 
 ### Frontend
 
@@ -174,20 +175,72 @@ carrying the safety context, the verification form with structured findings and 
 prescriber conversation, and the dispense panel with FEFO-suggested lots. The dispense panel only
 renders once the order is actually dispensable, so the UI never offers an action the server refuses.
 
+## Delivered in phase 3
+
+### Integration events through the outbox
+
+`PharmacyEventTypes` names the versioned contract (§49.2) and the handlers in
+`Features/Pharmacy/Integration` stage an outbox row in the *same transaction* as the business change,
+so a charge can never be lost because Billing was down (§24, §49.3). Published today:
+
+| Event | Purpose |
+| --- | --- |
+| `Pharmacy.Medication.Verified.v1` | The pharmacist's decision |
+| `Pharmacy.Medication.ClarificationRequested.v1` / `.ClarificationResolved.v1` | The prescriber conversation — the shared platform turns the first into the prescriber's task |
+| `Pharmacy.Dispense.Finalized.v1` | Header-level fulfilment fact |
+| `Pharmacy.DispenseLine.Charged.v1` | **The charge Billing consumes** — one per line, keyed by line id so Billing dedupes on source identity (§41) |
+| `Pharmacy.Dispense.Delivered.v1` | Ward hand-off |
+| `Pharmacy.Medication.Returned.v1` | **The credit Billing consumes** — references the original dispense line |
+| `Pharmacy.Medication.Wasted.v1` | Destruction, with its witness |
+
+Payloads carry identifiers and quantities only: no clinical narrative, no chart, no pharmacist notes.
+
+### Returns, waste and destruction (§28)
+
+`PharmacyReturn` / `PharmacyReturnLine`, append-only against the dispense they reference — the original
+dispense is never edited, because the doses did leave the shelf.
+
+- **Restock and waste take different Inventory paths.** A restock returns quantity to available stock
+  through the gateway; waste and quarantine post no return, so "returned" never quietly means "back on
+  the shelf". Only restocked quantity frees the order's remainder.
+- **An expired or recalled lot may come back but never into available stock.** The screen shows the
+  reason rather than hiding the option.
+- **A witness is required** for any controlled medication and for any destruction, and cannot be the
+  pharmacist recording the return.
+- Returning more than is still outstanding on the line is refused, including across several returns.
+
+### Ward delivery (§12) and eMAR reconciliation (§27)
+
+`Dispense.MarkDelivered` records the hand-off and who took it — the fact, not a courier engine. The
+fulfilment view puts **dispensed / returned / wasted / administered** side by side, reading the MAR
+from the EMR. It is deliberately not reconciled into one number: the three come from three owners, and
+pharmacy does not get to overwrite Nursing's record of what was actually given.
+
+### Two correctness fixes found while building this
+
+- **Queue priority was sorting alphabetically.** `OrderPriority` persists as its name, so
+  `OrderByDescending(o => o.Priority)` put *Urgent* ahead of *STAT*. Now ranked explicitly via a CASE
+  expression, with a regression test.
+- **`ORDER BY` on `DateTimeOffset` does not translate on SQLite** (the test provider), so several
+  pharmacy reads would have thrown under test while working on Postgres. Those now order after
+  materializing, matching the existing convention in `GetIssuesListQueryHandler`.
+
 ## Known gaps and deferrals
 
-- **Billing charge events.** Phase 2 emits no `Pharmacy.Dispense.Finalized` charge event yet. The
-  transactional outbox exists (`OutboxMessage`/`InboxMessage`); wiring pharmacy's event catalog (§49.2)
-  through it is the first task of the next pass, along with the reversal/credit path (§41).
+- **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
+  next N hours" fill-window helper yet. It needs the eMAR schedule, which is now readable through the
+  fulfilment view — so the data is in place, the workflow is not.
+- **Labels and barcodes (§26).** No label template or print path yet; `DispenseLine` already carries
+  everything a label needs (patient, medication, lot, expiry, dispense id).
 - **Order priority.** The EMR `MedicationOrder` carries no priority field, so orders arrive Routine and
   the pharmacy re-grades them (`SetOrderPriorityCommand`). Prescriber-set urgency needs an EMR change.
 - **Requested quantity.** `MedicationOrder` expresses dose and frequency but not a dispense quantity,
   so inpatient orders arrive with `RequestedQuantity = null` and are treated as continuing supply —
   every dispense is a partial fill. Outpatient prescriptions need a quantity on the clinical order
   before "fully dispensed" can mean anything for them.
-- **Returns and reversals.** `Dispense.MarkReversed`, `PharmacyOrder.ReverseDispensed` and
-  `IInventoryStockGateway.ReturnAsync` exist and are tested at the unit level, but the return/waste
-  business flow (§28) is phase 3.
+- **Dispense reversal.** Returns are implemented; reversing a whole dispense as a correction
+  (`Dispense.MarkReversed`) exists on the entity but has no command yet — a return covers the real
+  clinical case, and a full reversal is a correction path that needs its own audit rules.
 - **Decision support.** Verification findings are the pharmacist's own judgement. The
   `DecisionSupportDegraded` flag and the `RuleSource`/`RuleVersion` columns are in place for a real
   knowledge source, but nothing computes interactions or dose ranges yet — the spec forbids implying
@@ -195,8 +248,6 @@ renders once the order is actually dispensable, so the UI never offers an action
 
 ## What the next phases have to establish
 
-- **Outbox events.** Pharmacy events (§49.2) publish through the transactional outbox in the same
-  transaction as the business state; consumers deduplicate by `EventId`.
 - **Controlled-drug register.** Phase 5 adds the custody layer on top of the Inventory movement — the
   physical quantity stays reconciled to Inventory while pharmacy keeps the legally required register,
   reconciliation and witnessed-waste records (§22).

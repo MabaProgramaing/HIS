@@ -497,7 +497,10 @@ public static class IdentitySeeder
         ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
         ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
         ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
-        ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses.")
+        ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
+        ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),
+        ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
+        ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

@@ -241,3 +241,125 @@ export interface FinalizeDispenseRequest {
   checkedByUserId: string | null;
   notes: string | null;
 }
+
+export type ReturnDisposition = 'Restock' | 'Waste' | 'Quarantine';
+
+export type PharmacyReturnStatus = 'Draft' | 'PendingStockCommit' | 'FailedStockCommit' | 'Completed' | 'Cancelled';
+
+/** A dispense line with quantity still outstanding, and whether it may go back on the shelf. */
+export interface ReturnableLine {
+  dispenseLineId: string;
+  dispenseId: string;
+  dispenseNumber: string;
+  medicationConceptId: string;
+  medicationName: string;
+  medicationProductId: string;
+  productBrandName: string;
+  dispensedQuantity: number;
+  alreadyReturnedQuantity: number;
+  returnableQuantity: number;
+  stockLotId: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  isControlled: boolean;
+  isExpired: boolean;
+  canRestock: boolean;
+  restockBlockedReason: string | null;
+}
+
+export interface PharmacyReturnLine {
+  id: string;
+  dispenseLineId: string;
+  medicationConceptId: string;
+  medicationName: string;
+  quantity: number;
+  disposition: ReturnDisposition;
+  dispositionReasonItemId: string | null;
+  dispositionReasonName: string | null;
+  lotNumber: string | null;
+  inventoryTransactionId: string | null;
+  notes: string | null;
+}
+
+export interface PharmacyReturn {
+  id: string;
+  number: string;
+  dispenseId: string;
+  dispenseNumber: string;
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  pharmacyLocationId: string;
+  pharmacyLocationName: string;
+  status: PharmacyReturnStatus;
+  receivedByUserId: string;
+  receivedByName: string;
+  witnessUserId: string | null;
+  witnessName: string | null;
+  reasonItemId: string | null;
+  reasonName: string | null;
+  notes: string | null;
+  returnedAt: string;
+  completedAt: string | null;
+  stockCommitError: string | null;
+  lines: PharmacyReturnLine[];
+}
+
+export interface RecordReturnRequest {
+  dispenseId: string;
+  lines: {
+    dispenseLineId: string;
+    quantity: number;
+    disposition: ReturnDisposition;
+    dispositionReasonItemId: string | null;
+    notes: string | null;
+  }[];
+  witnessUserId: string | null;
+  reasonItemId: string | null;
+  notes: string | null;
+}
+
+export type MedicationAdministrationStatus =
+  | 'Scheduled'
+  | 'Given'
+  | 'NotGiven'
+  | 'Held'
+  | 'Refused'
+  | 'Missed'
+  | 'Delayed';
+
+export interface AdministrationSummary {
+  id: string;
+  scheduledAt: string;
+  administeredAt: string | null;
+  status: MedicationAdministrationStatus;
+  dose: string | null;
+  notGivenReason: string | null;
+}
+
+/** Dispensed vs administered vs returned, side by side -- three owners, never merged into one total. */
+export interface OrderFulfilmentReconciliation {
+  pharmacyOrderId: string;
+  medicationOrderId: string;
+  patientId: string;
+  medicationDisplay: string;
+  status: PharmacyOrderStatus;
+  requestedQuantity: number | null;
+  dispensedQuantity: number;
+  returnedQuantity: number;
+  wastedQuantity: number;
+  remainingQuantity: number | null;
+  scheduledAdministrations: number;
+  givenAdministrations: number;
+  missedOrHeldAdministrations: number;
+  nextScheduledAt: string | null;
+  hasUndeliveredDispense: boolean;
+  administrations: AdministrationSummary[];
+}
+
+/** A user who can witness a controlled-drug movement or a destruction (spec §22, §28). */
+export interface PharmacyStaffMember {
+  id: string;
+  name: string;
+  username: string;
+}

@@ -205,11 +205,13 @@ public sealed class ListDispensesQueryHandler(IApplicationDbContext dbContext)
         if (request.Status is { } status)
             query = query.Where(d => d.Status == status);
 
-        var ordered = query.OrderByDescending(d => d.CreatedAt).Take(Math.Clamp(request.Limit, 1, 500));
+        var rows = await DispenseReader.BuildAsync(
+            dbContext, query.Take(Math.Clamp(request.Limit, 1, 500)), cancellationToken);
 
-        var rows = await DispenseReader.BuildAsync(dbContext, ordered, cancellationToken);
+        // Newest-first after materializing: SQLite cannot ORDER BY a DateTimeOffset.
+        var sorted = rows.OrderByDescending(d => d.FinalizedAt ?? DateTimeOffset.MinValue).ThenBy(d => d.Number).ToList();
 
-        return Result.Success<IReadOnlyList<DispenseDto>>(rows);
+        return Result.Success<IReadOnlyList<DispenseDto>>(sorted);
     }
 }
 
@@ -383,6 +385,16 @@ public sealed class FinalizeDispenseCommandHandler(
 
         dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
 
+        // One chargeable fact per line, keyed by the line, so Billing dedupes on source identity
+        // rather than guessing (spec §41). Staged in the outbox inside this same transaction.
+        foreach (var line in lines)
+        {
+            var product = products[line.MedicationProductId];
+            dispense.RaiseLineCharged(
+                line.Id, line.MedicationConceptId, product.MedicationCode, line.MedicationProductId,
+                line.InventoryItemId, line.Quantity, line.InventoryTransactionId);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(dispense.Id);
@@ -443,7 +455,7 @@ public sealed class FinalizeDispenseCommandHandler(
         var products = await dbContext.MedicationProducts.AsNoTracking()
             .Where(p => productIds.Contains(p.Id) && p.IsActive)
             .Join(dbContext.MedicationConcepts.AsNoTracking(), p => p.MedicationConceptId, c => c.Id,
-                (p, c) => new ProductRow(p.Id, p.MedicationConceptId, p.InventoryItemId, c.IsControlled, c.IsHazardous))
+                (p, c) => new ProductRow(p.Id, p.MedicationConceptId, c.Code, p.InventoryItemId, c.IsControlled, c.IsHazardous))
             .ToDictionaryAsync(p => p.Id, cancellationToken);
 
         foreach (var productId in productIds)
@@ -499,5 +511,6 @@ public sealed class FinalizeDispenseCommandHandler(
         }
     }
 
-    private sealed record ProductRow(Guid Id, Guid MedicationConceptId, Guid InventoryItemId, bool IsControlled, bool IsHazardous);
+    private sealed record ProductRow(
+        Guid Id, Guid MedicationConceptId, string MedicationCode, Guid InventoryItemId, bool IsControlled, bool IsHazardous);
 }

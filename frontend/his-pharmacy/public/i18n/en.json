@@ -397,5 +397,45 @@
       "ProductUnavailable": "Product unavailable",
       "Other": "Other"
     }
+  },
+  "fulfilment": {
+    "title": "Fulfilment",
+    "hint": "Dispensed, returned and administered come from three different records and are shown side by side rather than merged.",
+    "dispensed": "Dispensed",
+    "returned": "Returned",
+    "wasted": "Wasted",
+    "administered": "Administered",
+    "missedOrHeld": "Missed or held",
+    "nextDue": "Next dose due",
+    "delivery": "Delivery",
+    "delivered": "Delivered",
+    "inPharmacy": "In pharmacy",
+    "undelivered": "A finalized dispense has not been handed over to the ward yet.",
+    "markDelivered": "Mark delivered",
+    "receivedBy": "Received by",
+    "deliveredToast": "Ward hand-off recorded.",
+    "deliverError": "Could not record the hand-off."
+  },
+  "returns": {
+    "record": "Record return",
+    "historyTitle": "Return history",
+    "number": "Number",
+    "disposition": "Disposition",
+    "witness": "Witness",
+    "witnessHint": "A controlled medication or any destruction needs a second pair of eyes; the witness cannot be you.",
+    "receivedBy": "Received by",
+    "outstanding": "Outstanding",
+    "notRestockable": "Cannot be restocked",
+    "wasteReason": "Waste reason",
+    "nothingOutstanding": "Everything on this dispense has already come back.",
+    "hint": "Restock puts the quantity back into Inventory. Waste and quarantine do not — the medication is recorded as destroyed or held.",
+    "recordedToast": "Return recorded.",
+    "saveError": "Could not record the return.",
+    "loadError": "Could not load what is returnable.",
+    "dispositions": {
+      "Restock": "Restock",
+      "Waste": "Waste",
+      "Quarantine": "Quarantine"
+    }
   }
 }
