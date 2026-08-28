@@ -128,6 +128,7 @@ public static class InventorySeeder
         await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
+        await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
     }
 
     /// <summary>
@@ -215,6 +216,69 @@ public static class InventorySeeder
                 dbContext.StockBalances.Add(StockBalance.Create(
                     key.Item, key.Warehouse, key.Location, key.Lot, key.Status, quantity));
         }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds scannable codes and the label layouts that print them. Every item gets a unit code so the
+    /// scanner screens are usable at all; the two cold-chain items also get a carton code with a real
+    /// pack size, which is the case that goes wrong silently when a receipt books 1 instead of 24.
+    /// </summary>
+    private static async Task SeedBarcodesAndLabelsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (!await dbContext.ItemBarcodes.AnyAsync(ct))
+        {
+            var sequence = 1;
+
+            foreach (var (code, itemId) in itemsByCode.OrderBy(kv => kv.Key))
+            {
+                // A synthetic but well-formed 13-digit code, so the scanner screens have something
+                // that behaves like a real EAN rather than an obviously fake string.
+                var unitCode = $"629{sequence:D10}";
+                dbContext.ItemBarcodes.Add(ItemBarcode.Create(
+                    itemId, unitCode, BarcodeType.Ean13, unitsPerScan: 1m, isPrimary: true,
+                    notes: "Seeded unit barcode."));
+
+                if (code is "ITM-INSUL" or "ITM-CBC-REA")
+                {
+                    dbContext.ItemBarcodes.Add(ItemBarcode.Create(
+                        itemId, $"1{unitCode}", BarcodeType.Ean13, unitsPerScan: 24m,
+                        notes: "Seeded carton barcode: one scan is 24 units."));
+                }
+
+                sequence++;
+            }
+
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        if (await dbContext.LabelTemplates.AnyAsync(ct))
+            return;
+
+        var stockLabel = LabelTemplate.Create(
+            "STK-GS1", "Stock label (GS1)", LabelPurpose.StockLabel, LabelSymbology.Gs1DataMatrix,
+            widthMm: 50m, heightMm: 30m, arabicName: "ملصق مخزون (GS1)",
+            includeLotNumber: true, includeExpiryDate: true,
+            footerText: "GreenLand Hospital");
+        stockLabel.MarkDefault();
+
+        var locationLabel = LabelTemplate.Create(
+            "LOC-C128", "Location label", LabelPurpose.LocationLabel, LabelSymbology.Code128,
+            widthMm: 70m, heightMm: 20m, arabicName: "ملصق موقع",
+            includeItemName: false);
+        locationLabel.MarkDefault();
+
+        var pickLabel = LabelTemplate.Create(
+            "PICK-C128", "Pick label", LabelPurpose.PickLabel, LabelSymbology.Code128,
+            widthMm: 60m, heightMm: 40m, arabicName: "ملصق تجهيز",
+            includeQuantity: true, footerText: "GreenLand Hospital");
+        pickLabel.MarkDefault();
+
+        dbContext.LabelTemplates.AddRange(stockLabel, locationLabel, pickLabel);
 
         await dbContext.SaveChangesAsync(ct);
     }

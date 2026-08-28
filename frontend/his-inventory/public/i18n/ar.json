@@ -518,7 +518,8 @@
     "recalls": "عمليات السحب",
     "consignment": "الأمانة",
     "replenishment": "التزويد",
-    "classification": "تصنيف ABC / VED"
+    "classification": "تصنيف ABC / VED",
+    "barcodes": "الرموز والملصقات"
   },
   "navSearch": {
     "placeholder": "ابحث في القائمة…",
@@ -2165,6 +2166,71 @@
       "Vital": "حيوي — نفاده قد يكلف حياة",
       "Essential": "أساسي — تتدهور الرعاية جوهرياً",
       "Desirable": "مرغوب — مجرد إزعاج"
+    }
+  },
+  "barcodes": {
+    "subtitle": "المسحة الواحدة يجب أن تحدد الصنف والدفعة وتاريخ الانتهاء — لا المنتج وحده.",
+    "scan": "المسح",
+    "registeredCodes": "الرموز المسجلة",
+    "labelTemplates": "قوالب الملصقات",
+    "scanPlaceholder": "امسح أو اكتب الرمز ثم اضغط Enter",
+    "scanHint": "رمز GS1 يحمل المنتج والدفعة وتاريخ الانتهاء معاً. الدفعة المسحوبة أو المنتهية تُعلَّم هنا بدل أن تمر بصمت.",
+    "resolve": "تحليل",
+    "notRecognised": "الرمز \"{{code}}\" غير مسجل لأي صنف.",
+    "code": "الرمز",
+    "type": "النوع",
+    "unitsPerScan": "الوحدات لكل مسحة",
+    "unitsHint": "رمز الكرتونة يمثل أكثر من وحدة. الخطأ هنا يسجل الاستلام كوحدة واحدة بدل كرتونة كاملة.",
+    "isPrimary": "الرمز الأساسي (المطبوع على الصنف)",
+    "primary": "أساسي",
+    "addCode": "تسجيل رمز",
+    "gtin": "GTIN",
+    "serial": "الرقم التسلسلي",
+    "expiry": "تاريخ الانتهاء",
+    "recalled": "مسحوب",
+    "expired": "منتهي",
+    "purpose": "الغرض",
+    "symbology": "الترميز",
+    "size": "المقاس",
+    "carries": "يحمل",
+    "widthMm": "العرض (مم)",
+    "heightMm": "الارتفاع (مم)",
+    "includeLot": "طباعة رقم الدفعة",
+    "includeExpiry": "طباعة تاريخ الانتهاء",
+    "includeQuantity": "طباعة الكمية",
+    "addTemplate": "قالب جديد",
+    "makeDefault": "تعيين كافتراضي",
+    "default": "افتراضي",
+    "templateHint": "القالب يسجل الحقول التي يحملها الملصق ومقاسه. أما الإخراج فمن مهمة تعريف الطابعة، حتى لا يتجمد التصميم على طابعة واحدة.",
+    "gs1Hint": "ملصق مخزون بترميز GS1 يجب أن يحمل الدفعة أو تاريخ الانتهاء — وإلا فرمز المنتج البسيط يؤدي الغرض نفسه.",
+    "codeAddedToast": "تم تسجيل الرمز.",
+    "deactivatedToast": "تم سحب الرمز من الخدمة.",
+    "templateAddedToast": "تم إنشاء القالب.",
+    "defaultSetToast": "تم تعيين القالب الافتراضي.",
+    "scanError": "تعذر تحليل الرمز.",
+    "saveError": "تعذر حفظ التغيير.",
+    "loadError": "تعذر تحميل بيانات الرموز.",
+    "emptyTitle": "لا توجد رموز مسجلة",
+    "emptySubtitle": "سجّل الرموز المطبوعة على الوحدات والكراتين ليشير كلاهما إلى الصنف نفسه.",
+    "noTemplates": "لا توجد قوالب ملصقات بعد.",
+    "typeValue": {
+      "Ean13": "EAN-13",
+      "Upc": "UPC",
+      "Gs1": "GS1",
+      "Internal": "داخلي",
+      "Other": "أخرى"
+    },
+    "purposeValue": {
+      "StockLabel": "ملصق مخزون",
+      "LocationLabel": "ملصق موقع",
+      "PickLabel": "ملصق تجهيز",
+      "PatientLabel": "ملصق مريض"
+    },
+    "symbologyValue": {
+      "Ean13": "EAN-13",
+      "Code128": "Code 128",
+      "Gs1DataMatrix": "GS1 DataMatrix",
+      "QrCode": "رمز QR"
     }
   }
 }

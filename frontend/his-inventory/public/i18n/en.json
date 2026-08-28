@@ -518,7 +518,8 @@
     "recalls": "Recalls",
     "consignment": "Consignment",
     "replenishment": "Replenishment",
-    "classification": "ABC / VED"
+    "classification": "ABC / VED",
+    "barcodes": "Barcodes & Labels"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2165,6 +2166,71 @@
       "Vital": "Vital — stockout can cost a life",
       "Essential": "Essential — care is materially degraded",
       "Desirable": "Desirable — an inconvenience"
+    }
+  },
+  "barcodes": {
+    "subtitle": "One scan should identify the item, the batch and the expiry — not just the product.",
+    "scan": "Scan",
+    "registeredCodes": "Registered codes",
+    "labelTemplates": "Label templates",
+    "scanPlaceholder": "Scan or type a barcode, then press Enter",
+    "scanHint": "A GS1 code carries the product, batch and expiry together. A recalled or expired batch is flagged here rather than resolving silently.",
+    "resolve": "Resolve",
+    "notRecognised": "\"{{code}}\" is not registered against any item.",
+    "code": "Code",
+    "type": "Type",
+    "unitsPerScan": "Units per scan",
+    "unitsHint": "A carton code stands for more than one unit. Getting this wrong books a receipt as 1 instead of a full carton.",
+    "isPrimary": "Primary code (printed on the item)",
+    "primary": "Primary",
+    "addCode": "Register code",
+    "gtin": "GTIN",
+    "serial": "Serial",
+    "expiry": "Expiry",
+    "recalled": "Recalled",
+    "expired": "Expired",
+    "purpose": "Purpose",
+    "symbology": "Symbology",
+    "size": "Size",
+    "carries": "Carries",
+    "widthMm": "Width (mm)",
+    "heightMm": "Height (mm)",
+    "includeLot": "Print the batch number",
+    "includeExpiry": "Print the expiry date",
+    "includeQuantity": "Print the quantity",
+    "addTemplate": "New template",
+    "makeDefault": "Make default",
+    "default": "Default",
+    "templateHint": "A template records which fields a label carries and at what size. Rendering belongs to the printer driver, so the layout is not frozen against one printer.",
+    "gs1Hint": "A GS1 stock label should carry the batch or the expiry — otherwise a plain product code would do the same job.",
+    "codeAddedToast": "Code registered.",
+    "deactivatedToast": "Code retired.",
+    "templateAddedToast": "Template created.",
+    "defaultSetToast": "Default template set.",
+    "scanError": "The code could not be resolved.",
+    "saveError": "The change could not be saved.",
+    "loadError": "Barcode data could not be loaded.",
+    "emptyTitle": "No registered codes",
+    "emptySubtitle": "Register the codes printed on units and cartons so both scan to the same item.",
+    "noTemplates": "No label templates yet.",
+    "typeValue": {
+      "Ean13": "EAN-13",
+      "Upc": "UPC",
+      "Gs1": "GS1",
+      "Internal": "Internal",
+      "Other": "Other"
+    },
+    "purposeValue": {
+      "StockLabel": "Stock label",
+      "LocationLabel": "Location label",
+      "PickLabel": "Pick label",
+      "PatientLabel": "Patient label"
+    },
+    "symbologyValue": {
+      "Ean13": "EAN-13",
+      "Code128": "Code 128",
+      "Gs1DataMatrix": "GS1 DataMatrix",
+      "QrCode": "QR code"
     }
   }
 }

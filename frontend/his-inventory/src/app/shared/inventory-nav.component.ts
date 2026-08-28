@@ -49,6 +49,7 @@ export class InventoryNavComponent {
 
     { key: 'nav.items', icon: 'pi-box', routerLink: '/items', groupKey: 'navGroup.masterData' },
     { key: 'nav.categoriesAndUom', icon: 'pi-tags', routerLink: '/item-master-data' },
+    { key: 'nav.barcodes', icon: 'pi-qrcode', routerLink: '/barcodes' },
     { key: 'nav.warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
     { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
     { key: 'nav.manufacturers', icon: 'pi-building', routerLink: '/manufacturers' },

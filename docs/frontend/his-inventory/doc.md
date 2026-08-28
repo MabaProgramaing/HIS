@@ -1,6 +1,45 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 67: ABC/VED classification)_
+_Last updated: 2026-08-28 (Phase 68: barcodes and labels)_
+
+- **P68 (2026-08-28): barcodes, GS1 parsing and label templates (spec §26).**
+
+  `Item.Barcode` was a single string, which is not how stock arrives: the same product carries a
+  manufacturer GTIN on the unit, a different code on the carton, and often a hospital-printed label on
+  top of both. A one-string field silently makes two of the three unscannable. `ItemBarcode` holds as
+  many as an item needs, each unique across the catalogue — one code cannot mean two things at a
+  scanner — and each recording **how many units it stands for**, because a carton code that resolves
+  without saying it means 24 is how a receipt gets booked as 1.
+
+  **The GS1 parser is the substance of the phase.** A DataMatrix on a drug carton encodes product,
+  batch and expiry in one scan; reading only the product number and asking a nurse to key the batch by
+  hand throws away the part that makes scanning safer than typing. The parser handles the distinction
+  that trips naive implementations: fixed-length AIs run straight into the next field, variable-length
+  ones terminate at the FNC1 separator, and getting that wrong reads a lot number as part of a date.
+  Day `00` is treated as end-of-month (standard on drug packaging, not an invalid date), unknown AIs are
+  **reported rather than dropped**, and truncated input is reported rather than read past. 18 domain
+  tests pin those rules.
+
+  **Resolution flags rather than resolves silently.** A recalled or expired batch comes back with a
+  warning, and a scanned expiry that disagrees with the recorded one is surfaced loudly — one of the two
+  is wrong, and acting on either without noticing is the failure mode. A scan that returns clean on
+  recalled stock is worse than no scan, because it carries the authority of the machine. Lookup is
+  layered: GTIN, then the raw string, then the legacy `Item.Barcode` so pre-existing items still scan.
+  An unknown code returns `resolved: false` rather than a 404 — an unrecognised scan is an ordinary
+  outcome at a scanner, not an error.
+
+  **Label templates record fields and dimensions, not a rendered image**; rendering belongs to the
+  printer driver, and baking a bitmap here would freeze the layout against every printer the hospital
+  ever buys. Lot and expiry are opt-in per template, because a location label has neither and a blank
+  date field reads as "no expiry checked" rather than "not applicable". A GS1 stock label carrying
+  neither is refused: it would pay for the complexity and get none of the benefit. Defaults are scoped
+  per purpose, since a stock label and a location label are never interchangeable.
+
+  Backend: `ItemBarcode`, `LabelTemplate`, `Gs1Parser` + `Gs1ParseResult`, EF configuration,
+  `BarcodeFeature`, `BarcodesController`, the additive `AddBarcodesAndLabels` migration, and 35 tests
+  (18 domain, 17 application). Frontend: `/barcodes` with a scan tab that clears and refocuses between
+  reads, registered codes, and label templates. Seeded with a unit code per item, carton codes at 24
+  units for the two cold-chain items, and three default templates.
 
 - **P67 (2026-08-28): ABC/VED classification (spec §25).**
 

@@ -113,6 +113,10 @@ public interface IApplicationDbContext
 
     DbSet<ItemClassification> ItemClassifications { get; }
 
+    DbSet<ItemBarcode> ItemBarcodes { get; }
+
+    DbSet<LabelTemplate> LabelTemplates { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }
