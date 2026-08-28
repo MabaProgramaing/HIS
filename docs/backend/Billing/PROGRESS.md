@@ -51,7 +51,7 @@ Confirmed by direct codebase inventory:
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) and §118-119 Accruals/Prepayments not started |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet now balances -- its Equity section includes a computed "Current Year Earnings" line (this year's Revenue minus Expense, the same figure the Income Statement already reports) so Assets = Liabilities + Equity holds even before a fiscal year is formally closed, and correctly reads zero for an already-closed year since `CloseFiscalYear`'s real Closing Journal Entry has already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- no branching on the fiscal year's own status needed; Statement of Changes in Equity already reported Net Income as its own field and needed no changes at all, for the same reason. Cash Flow's `BeginningCash` still stays zero (a distinct, not-yet-addressed gap; unlike Balance Sheet's, no clean computed-line fix was found for it) and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -2404,6 +2404,75 @@ This closes every item spec §37 lists. Fixed Assets has no further open disposa
 operation -- only the depreciation-method and category/class gaps noted in the roadmap table above
 remain, both deliberate exclusions from the very first Fixed Assets slice.
 
+## Vertical slice done end-to-end: Year-End Closing + Balance Sheet Current Year Earnings
+
+With Fixed Assets' §37 backlog fully closed, the other standing candidates all still had a real
+blocker (one-to-many bank matching's regression risk to already-tested Match/Unmatch handlers;
+Budget Control's blast radius across every posting handler with no shared abstraction to hook it
+into; Tax's remaining gaps needing line-item tax on invoices first; Inventory needing team ownership
+resolved). Rather than force one of those, looked across the rest of the roadmap table for a real,
+self-contained, non-team-blocked gap and found one already flagged in plain sight: the Reporting
+row's own note that "Balance Sheet won't balance... until Period-End Closing/Opening Balances
+exist" -- and `CloseFiscalYearCommandHandler` already existed as a bare `fiscalYear.Close()` status
+flip, with no test file at all, never having posted spec §117's Revenue Closing/Expense
+Closing/Retained Earnings Transfer.
+
+- **One real Closing Journal Entry, not three named steps** -- `CloseFiscalYearCommand` now takes a
+  caller-chosen `RetainedEarningsAccountId` and `ClosingEntryDate`. If the fiscal year has any
+  Revenue or Expense activity (computed via the year's last fiscal period through the exact same
+  `PeriodToDateActivity` calculator every other Financial Statement already shares), it posts one
+  entry: Dr every Revenue account for its full-year balance (zeroing it), Cr every Expense account
+  for its full-year balance (zeroing it), and a Dr/Cr plug against Retained Earnings for the
+  difference -- Revenue Closing + Expense Closing + Retained Earnings Transfer folded into one
+  entry, the same "simplest version that's still real" reasoning behind every other GL-simplified
+  slice this session (Sale's disposal + gain/loss, Revaluation's own single account). If Revenue
+  exactly offsets Expense, the plug line is skipped entirely (the zeroing lines already balance on
+  their own). If there's no Revenue/Expense activity at all, no entry is posted -- the year simply
+  closes. Only once the entry (if any) is posted does `fiscalYear.Close()` actually run, and
+  everything shares one `SaveChangesAsync`, so a failed close leaves nothing behind.
+- **Balance Sheet's own "won't balance" gap closed without any special-casing** -- added a computed
+  (never stored) "Current Year Earnings" line to the Equity section: this year's Revenue minus
+  Expense, the identical figure the Income Statement already reports for the same period. For a
+  still-Open year this is exactly what makes Assets = Liabilities + Equity hold before any formal
+  closing happens. For an already-Closed year it naturally reads zero -- the real Closing Journal
+  Entry already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- so the
+  same formula produces the right answer in both cases with zero branching on the fiscal year's own
+  status. `GetStatementOfChangesInEquityQueryHandler` needed no changes at all: it already reported
+  Net Income as its own field for the exact same reason.
+- **`FiscalYear.Close()` itself needed zero changes** -- the whole slice is orchestration plus one
+  new report line; the only Domain-layer touch anywhere is nonexistent, since Close() was already a
+  correct, minimal state transition.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046 (no Domain changes), full Application suite 1123/1123 (9 new
+  `CloseFiscalYearCommandHandlerTests` covering profit/loss/exact-offset closing math, no-activity
+  closing, double-close rejection, no-periods/last-period-closed/inactive-account rejections, and 2
+  new `GetBalanceSheetQueryHandlerTests` proving both the Current Year Earnings line's presence when
+  there is Revenue/Expense activity and its absence when there is none -- plus the existing Balance
+  Sheet test's own fixture reworked to isolate a Payable-sign-convention check onto a new Inventory
+  account so it no longer accidentally exercised Revenue). No migration needed -- no new stored
+  fields anywhere. `nx run his-billing:build:production` clean -- extends the existing
+  `fiscal-years` and `balance-sheet` routes (only the backend was restarted), adding a Retained
+  Earnings Account selector and a confirmation dialog (since Close now has a real financial effect)
+  to the Fiscal Years page, and an updated Balance Sheet subtitle explaining the new line.
+  Live end-to-end against the running API and in a real browser session, using a dedicated,
+  isolated test fiscal year (rather than touching the shared FY2026 every other slice's test data
+  lives in): posted a real 5000 Revenue and 2000 Expense entry, confirmed the Balance Sheet balanced
+  (Assets 3000 = Liabilities 0 + Equity 3000, all via the computed Current Year Earnings line) while
+  the year was still Open, closed the year for real, confirmed the posted Closing Journal Entry's
+  exact Dr/Cr lines and 3000 Retained Earnings transfer, confirmed a second close attempt was
+  correctly rejected, and confirmed the Balance Sheet now balanced the same way but through the real
+  Retained Earnings account instead of the computed line -- then confirmed the real FY2026 (with
+  months of accumulated activity from every other slice this session) still rendered a correct,
+  balanced Balance Sheet with zero errors. Also drove the Fiscal Years page's new confirmation
+  dialog through a real browser session (selecting the Retained Earnings account, triggering the
+  dialog, then explicitly Cancelling rather than confirming against the shared FY2026, to avoid
+  posting a real closing entry against every other slice's live test data).
+
+**Not** part of this slice: §116's Period-End Closing Checklist (the broader procedural workflow,
+not GL mechanics), §118-119 Accruals/Prepayments, Cash Flow's own separate `BeginningCash` gap (no
+clean computed-line fix found for it the way Balance Sheet had one), and §68-77's broader Reporting
+Engine.
+
 ## Session log
 
 ### 2026-08-25
@@ -3862,3 +3931,34 @@ remain, both deliberate exclusions from the very first Fixed Assets slice.
 - Next: no specific slice chosen yet -- candidates shift entirely away from Fixed Assets: one-to-many
   bank matching, Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is
   resolved with the team.
+
+### 2026-08-29
+- Re-examined one-to-many bank matching fresh rather than deferring on the same old label: confirmed
+  it genuinely needs `BankStatementLine.MatchedBankTransactionId`'s single-FK model replaced by a
+  join entity, touching the already-tested Match/Unmatch handlers and the adjusted-balance formula's
+  outstanding-item detection -- a real, inherent blast radius (unlike Split's, which turned out to
+  be avoidable with a precondition), so left it deferred. Budget Control and Tax's gaps were
+  reconfirmed genuinely blocked too. Instead of picking from that list, scanned the rest of the
+  roadmap table for a self-contained, non-team-blocked gap and found one already flagged in plain
+  sight: Reporting's own note that Balance Sheet won't balance until Period-End Closing exists, and
+  `CloseFiscalYearCommandHandler` -- already wired end-to-end with a permission, controller route,
+  and frontend button -- turned out to be a bare status flip with no test file, never having posted
+  spec §117's Revenue/Expense Closing or Retained Earnings Transfer.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Year-End Closing +
+  Balance Sheet Current Year Earnings" above): extended `CloseFiscalYearCommand` to post one real
+  Closing Journal Entry when needed, and added a computed "Current Year Earnings" line to
+  `GetBalanceSheetQueryHandler`'s Equity section that reads correctly whether the year is still Open
+  or already Closed with no branching required -- the same live-computed-figure reasoning behind
+  Revaluation's own "zero coordination needed" design earlier this session, applied to a report
+  instead of a domain entity.
+- Verified live end-to-end against the running API and in a real browser session, deliberately using
+  an isolated test fiscal year rather than the shared FY2026 every other slice's test data lives in:
+  proved the Balance Sheet balanced both before and after a real year-end close, confirmed the exact
+  Closing Journal Entry math and the Retained Earnings transfer, confirmed a double-close was
+  rejected, and confirmed the real FY2026 (months of real accumulated activity) still rendered a
+  correct, balanced Balance Sheet afterward with zero errors. Full test suite confirmed clean:
+  Domain 1046/1046 (unchanged), Application 1123/1123.
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), Cash
+  Flow's own `BeginningCash` gap (flagged this slice, no computed-line fix found for it the way
+  Balance Sheet had one), or Step 10 (Inventory) once ownership is resolved with the team.
