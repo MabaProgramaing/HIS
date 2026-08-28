@@ -80,6 +80,31 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
   c2d405a8. Deploy pipeline rebuilt for speed: Docker build-cache retention + docs paths-ignore +
   CI verify job removed — a source-only deploy now takes ~4 minutes end to end (was ~33).
 
+- **P7 — Completion pass** ✅ (2026-08-29, branch `feature/emr-completion`): EMR↔Pharmacy wired
+  end to end — prescribing preflight (`GET /emr/medications/prescribing-preflight`) surfaces the
+  shared decision-support evaluator PLUS pharmacy's formulary status/restrictions, active
+  shortages and stocked alternatives at the moment of prescribing; the evaluator is one
+  implementation shared with the chart-alert handler so the two can never disagree. MAR rows carry
+  pharmacy fulfilment (queue status + dispensed quantity) and recording an undispensed dose warns
+  explicitly in the confirm dialog. Decision-support KB gained import/export (JSON round-trip +
+  per-section CSV), code-resolved server-side, all-or-nothing with row errors, batch provenance
+  (`DecisionSupportImportBatches`) and batch retirement. Clinician directory lookup
+  (`lookup-users`) replaced raw user-id inputs (surgeon, consultant). ICU/HDU board
+  (`/emr/adt/icu-board`) over `Ward.CareLevel`; paediatric growth charts over admin-loaded
+  percentile references (`GrowthReferences`, WHO/national standards imported, never hardcoded);
+  governed physical patient merge (request → second-person review → transactional execution via
+  EF-model-discovered repointing, source chart survives deactivated with `MergedIntoPatientId`);
+  PACS viewer seam (`PacsConfigurations` URL template + imaging-tab link).
+  🅳 embedded DICOM viewer — no PACS exists to integrate with; the seam is the deliverable.
+  🅳 KB and growth-reference CONTENT — licensed/standards data the hospital loads; shipping empty
+  is the recorded safety decision.
+
 ## Section status (§1–107)
 
 Filled in as the audit lands and work proceeds — see the per-phase commits on the branch.
+
+## §108+ — NOT RECEIVED
+
+The functional requirements document ends at §107. Anything numbered §108 or beyond has not been
+re-sent and is **pending receipt** — it is not implemented, not audited, and deliberately not
+invented. When the remaining sections arrive, they enter this tracker as a new phase.

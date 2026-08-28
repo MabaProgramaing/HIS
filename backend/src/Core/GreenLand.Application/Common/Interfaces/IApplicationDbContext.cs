@@ -712,6 +712,14 @@ public interface IApplicationDbContext
 
     DbSet<MedicationDoseRule> MedicationDoseRules { get; }
 
+    DbSet<DecisionSupportImportBatch> DecisionSupportImportBatches { get; }
+
+    DbSet<GrowthReference> GrowthReferences { get; }
+
+    DbSet<PatientMergeRequest> PatientMergeRequests { get; }
+
+    DbSet<PacsConfiguration> PacsConfigurations { get; }
+
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 
     DbSet<MedicationConcept> MedicationConcepts { get; }

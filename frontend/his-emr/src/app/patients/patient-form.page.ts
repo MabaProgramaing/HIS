@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ApiClient, AppShellLayoutComponent, ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -136,8 +136,17 @@ import { DuplicateCandidate } from './patient.models';
                   <li>
                     {{ candidate.fullName }} ({{ candidate.mrn }}) — DOB {{ candidate.dateOfBirth }} ·
                     score {{ candidate.score }} · matched on {{ candidate.matchedOn.join(', ') }}
+                    @if (canRequestMerge()) {
+                      <gl-button variant="secondary" (pressed)="requestMerge(candidate)">
+                        Request merge into this record
+                      </gl-button>
+                    }
                   </li>
                 }
+                <p class="patient-form__merge-note">
+                  A merge moves this chart's records into the selected one and needs a second person's approval —
+                  track it under Patient Merges.
+                </p>
               </ul>
             }
           </section>
@@ -149,6 +158,46 @@ import { DuplicateCandidate } from './patient.models';
 export class PatientFormPage {
   private readonly patientService = inject(PatientService);
   private readonly toastService = inject(ToastService);
+  private readonly apiClient = inject(ApiClient);
+  private readonly permissionService = inject(PermissionService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+
+  protected readonly canRequestMerge = computed(() =>
+    this.permissionService.hasPermission('emr:patient-merge:request'),
+  );
+
+  /** This chart is the duplicate being absorbed; the candidate survives. */
+  protected requestMerge(candidate: DuplicateCandidate): void {
+    const sourceId = this.patientId;
+
+    if (!sourceId) {
+      return;
+    }
+
+    this.confirmDialogService
+      .confirm({
+        title: 'Request a merge?',
+        message: `This chart would be absorbed into ${candidate.fullName} (${candidate.mrn}). Nothing moves until a second person approves and the merge is explicitly executed.`,
+        confirmLabel: 'Request merge',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.apiClient
+          .post<{ id: string }>('/emr/patient-merges', {
+            sourcePatientId: sourceId,
+            targetPatientId: candidate.patientId,
+            reason: `Duplicate detection score ${candidate.score}, matched on ${candidate.matchedOn.join(', ')}.`,
+          }, crypto.randomUUID())
+          .subscribe({
+            next: () => this.toastService.success('Merge requested — it now awaits review by a second person.'),
+            error: () => this.toastService.error('Failed to request the merge. It may already be requested.'),
+          });
+      });
+  }
+
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);

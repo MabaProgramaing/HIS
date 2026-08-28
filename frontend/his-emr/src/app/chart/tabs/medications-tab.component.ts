@@ -14,7 +14,7 @@ import {
   MedicationRoute,
   MedicationSource,
 } from '../../medication-orders/medication-order.models';
-import { MedicationOrderService } from '../../medication-orders/medication-order.service';
+import { MedicationOrderService, PrescribingPreflight } from '../../medication-orders/medication-order.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
@@ -87,7 +87,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 label="Medication"
                 [required]="true"
                 [item]="medicationItem()"
-                (itemChange)="medicationItem.set($event)"
+                (itemChange)="onMedicationPicked($event)"
               />
               @if (!medicationItem()) {
                 <gl-input label="Medication Name (other — not in formulary)" formControlName="medicationName" />
@@ -99,6 +99,65 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <p class="medications-tab__gap-notice">{{ warning }}</p>
               }
 
+              @if (preflight(); as check) {
+                <div class="medications-tab__preflight">
+                  @for (finding of check.findings; track finding.message) {
+                    <p
+                      class="medications-tab__preflight-finding"
+                      [class.medications-tab__preflight-finding--critical]="finding.severity === 'Critical'"
+                    >
+                      <his-emr-status-badge [value]="finding.severity" kind="severity" />
+                      {{ finding.message }} — {{ finding.recommendation }}
+                    </p>
+                  }
+
+                  @if (check.formulary; as formulary) {
+                    @if (formulary.status !== 'Formulary') {
+                      <p class="medications-tab__preflight-finding">
+                        <his-emr-status-badge [value]="formulary.status" />
+                        {{ formularyNotice(formulary.status) }}
+                        @if (formulary.requiresApproval) {
+                          Approval is required before pharmacy will dispense it.
+                        }
+                      </p>
+                      @for (restriction of formulary.restrictions; track restriction.restrictionType) {
+                        <p class="medications-tab__preflight-detail">
+                          Restriction — {{ restriction.restrictionType }}{{ restriction.detail ? ': ' + restriction.detail : '' }}
+                        </p>
+                      }
+                    }
+                  } @else if (check.resolvesToPharmacyConcept) {
+                    <p class="medications-tab__preflight-detail">No formulary decision is recorded for this medication.</p>
+                  }
+
+                  @if (!check.resolvesToPharmacyConcept && medicationItem()) {
+                    <p class="medications-tab__preflight-finding">
+                      <his-emr-status-badge value="Warning" kind="severity" />
+                      Pharmacy has no concept linked to this medication — the order will queue unmapped until a
+                      pharmacist maps it by hand.
+                    </p>
+                  }
+
+                  @if (check.shortage; as shortage) {
+                    <p class="medications-tab__preflight-finding">
+                      <his-emr-status-badge [value]="shortage.severity" kind="severity" />
+                      Active shortage{{ shortage.expectedResolutionDate ? ' — expected back ' + shortage.expectedResolutionDate : '' }}.
+                      {{ shortage.guidance ?? '' }}
+                    </p>
+                  }
+
+                  @if (check.alternatives.length > 0) {
+                    <p class="medications-tab__preflight-detail">
+                      Stocked alternatives:
+                      @for (alternative of check.alternatives; track alternative.name; let last = $last) {
+                        {{ alternative.name }} ({{ alternative.alternativeType
+                        }}{{ alternative.requiresPrescriberApproval ? ', needs approval' : '' }}){{ last ? '' : ', ' }}
+                      }
+                    </p>
+                  }
+                </div>
+              }
+
               <label class="medications-tab__field">
                 Dose Value
                 <input pInputText type="number" min="0" step="any" formControlName="doseValue" />
@@ -107,7 +166,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 [source]="doseUnitSource"
                 label="Dose Unit"
                 [item]="doseUnitItem()"
-                (itemChange)="doseUnitItem.set($event)"
+                (itemChange)="onDoseUnitPicked($event)"
               />
               @if (!doseUnitItem()) {
                 <gl-input label="Dose (other — free text)" formControlName="dose" />
@@ -397,6 +456,10 @@ export class MedicationsTabComponent implements OnInit {
 
   private nextCursor: string | null = null;
 
+  /** The pre-signing verdicts for what is currently typed; null until a medication is named. */
+  protected readonly preflight = signal<PrescribingPreflight | null>(null);
+  private preflightTimer: ReturnType<typeof setTimeout> | null = null;
+
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],
     medicationName: [''],
@@ -425,9 +488,73 @@ export class MedicationsTabComponent implements OnInit {
     return this.discontinueReasonItem() !== null || this.discontinueForm.getRawValue().reason.trim().length > 0;
   }
 
+  protected formularyNotice(status: string): string {
+    switch (status) {
+      case 'Restricted':
+        return 'This medication is restricted on the formulary.';
+      case 'NonFormulary':
+        return 'This medication is not on the hospital formulary.';
+      case 'TemporarilyUnavailable':
+        return 'This medication is temporarily unavailable.';
+      case 'Retired':
+        return 'This medication has been retired from the formulary.';
+      default:
+        return '';
+    }
+  }
+
+  protected onMedicationPicked(item: ClinicalLookupItem | null): void {
+    this.medicationItem.set(item);
+    this.schedulePreflight();
+  }
+
+  protected onDoseUnitPicked(item: ClinicalLookupItem | null): void {
+    this.doseUnitItem.set(item);
+    this.schedulePreflight();
+  }
+
+  private schedulePreflight(): void {
+    if (this.preflightTimer !== null) {
+      clearTimeout(this.preflightTimer);
+    }
+
+    this.preflightTimer = setTimeout(() => this.runPreflight(), 400);
+  }
+
+  private runPreflight(): void {
+    const value = this.form.getRawValue();
+    const name = this.medicationItem()?.nameEn ?? value.medicationName.trim();
+
+    if (!name) {
+      this.preflight.set(null);
+      return;
+    }
+
+    this.medicationService
+      .preflight({
+        patientId: this.patientId,
+        medicationDefinitionId: this.medicationItem()?.id ?? null,
+        medicationName: name,
+        doseValue: value.doseValue,
+        doseUnitItemId: this.doseUnitItem()?.id ?? null,
+        route: value.route,
+      })
+      .subscribe({
+        next: (result) => this.preflight.set(result),
+        // A failed preflight never blocks prescribing -- it just goes silent.
+        error: () => this.preflight.set(null),
+      });
+  }
+
   ngOnInit(): void {
     this.load(true);
     this.loadActive();
+
+    // Re-run the preflight as the prescription takes shape: medication pick, dose, unit, route.
+    // Debounced so a typed dose does not fire a request per keystroke.
+    this.form.controls.doseValue.valueChanges.subscribe(() => this.schedulePreflight());
+    this.form.controls.route.valueChanges.subscribe(() => this.schedulePreflight());
+    this.form.controls.medicationName.valueChanges.subscribe(() => this.schedulePreflight());
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       const encounters = [...page.items];

@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, ApiClient, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   IMAGING_MODALITY_OPTIONS,
   ImagingModality,
@@ -191,6 +191,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="study.modality + ' — ' + study.bodyPart" [subtitle]="reportSubtitle(study)">
           <div section-actions class="imaging-tab__report-actions">
             @if (study.externalImageReference) {
+              @if (pacsLink(study.externalImageReference); as link) {
+                <a class="imaging-tab__image-link" [href]="link" target="_blank" rel="noopener">
+                  Open in {{ pacs()?.displayName || 'PACS' }}
+                </a>
+              }
               <a class="imaging-tab__image-link" [href]="study.externalImageReference" target="_blank" rel="noopener">View images</a>
             }
             <gl-button variant="secondary" (pressed)="selectedStudy.set(null)">Close</gl-button>
@@ -246,6 +251,7 @@ export class ImagingTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   private readonly studyService = inject(ImagingStudyService);
+  private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
@@ -296,7 +302,32 @@ export class ImagingTabComponent implements OnInit {
     findings: [''],
   });
 
+  protected readonly pacs = signal<{ urlTemplate: string; displayName: string | null; isEnabled: boolean } | null>(null);
+
+  /** The configured viewer link for a study, or null when no PACS is configured -- the seam's honest state. */
+  protected pacsLink(reference: string): string | null {
+    const configuration = this.pacs();
+
+    if (!configuration?.isEnabled || !reference) {
+      return null;
+    }
+
+    // A reference that is already a URL is the link itself; the template serves bare accession numbers.
+    if (/^https?:\/\//i.test(reference)) {
+      return null;
+    }
+
+    return configuration.urlTemplate.replace('{reference}', encodeURIComponent(reference));
+  }
+
   ngOnInit(): void {
+    this.apiClient.get<{ urlTemplate: string; displayName: string | null; isEnabled: boolean } | null>(
+      '/emr/imaging-studies/pacs-configuration',
+    ).subscribe({
+      next: (configuration) => this.pacs.set(configuration),
+      error: () => this.pacs.set(null),
+    });
+
     this.load(true);
 
     this.form.controls.modality.valueChanges.subscribe((modality) => {

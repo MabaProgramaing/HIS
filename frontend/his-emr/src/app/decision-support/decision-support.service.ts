@@ -66,6 +66,70 @@ export interface DecisionSupportRules {
 
 export type DecisionSupportRuleType = 'interaction' | 'cross-reactivity' | 'dose';
 
+export interface InteractionImportRow {
+  leftMedicationCode: string | null;
+  leftClassCode: string | null;
+  leftLabel: string | null;
+  rightMedicationCode: string | null;
+  rightClassCode: string | null;
+  rightLabel: string | null;
+  severity: string;
+  effect: string;
+  management: string | null;
+}
+
+export interface CrossReactivityImportRow {
+  allergenCode: string;
+  medicationCode: string | null;
+  classCode: string | null;
+  severity: string;
+  note: string | null;
+}
+
+export interface DoseRuleImportRow {
+  medicationCode: string;
+  doseUnitCode: string;
+  route: string | null;
+  minAgeYears: number | null;
+  maxAgeYears: number | null;
+  minSingleDose: number | null;
+  maxSingleDose: number | null;
+  maxSingleDosePerKg: number | null;
+}
+
+export interface ImportPayload {
+  fileName: string;
+  source: string;
+  mode: 'Merge' | 'Replace';
+  interactions: InteractionImportRow[];
+  crossReactivity: CrossReactivityImportRow[];
+  doseRules: DoseRuleImportRow[];
+}
+
+export interface ImportResult {
+  batchId: string | null;
+  applied: boolean;
+  interactionCount: number;
+  crossReactivityCount: number;
+  doseRuleCount: number;
+  errors: { section: string; rowNumber: number; error: string }[];
+}
+
+export interface ImportBatch {
+  id: string;
+  fileName: string;
+  source: string;
+  mode: string;
+  importedBy: string;
+  importedByName: string | null;
+  importedAt: string;
+  interactionCount: number;
+  crossReactivityCount: number;
+  doseRuleCount: number;
+  isRetired: boolean;
+  retiredAt: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DecisionSupportService {
   private readonly apiClient = inject(ApiClient);
@@ -116,6 +180,22 @@ export class DecisionSupportService {
     maxSingleDosePerKg: number | null;
   }): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/emr/decision-support/dose-rules', request, crypto.randomUUID());
+  }
+
+  exportRules(includeRetired = false): Observable<unknown> {
+    return this.apiClient.get<unknown>('/emr/decision-support/export', { includeRetired });
+  }
+
+  import(payload: ImportPayload): Observable<ImportResult> {
+    return this.apiClient.post<ImportResult>('/emr/decision-support/import', payload, crypto.randomUUID());
+  }
+
+  listBatches(): Observable<ImportBatch[]> {
+    return this.apiClient.get<ImportBatch[]>('/emr/decision-support/import-batches');
+  }
+
+  retireBatch(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/decision-support/import-batches/${id}/retire`, {});
   }
 
   setActive(ruleType: DecisionSupportRuleType, id: string, isActive: boolean): Observable<void> {

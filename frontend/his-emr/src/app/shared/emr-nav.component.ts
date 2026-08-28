@@ -28,6 +28,7 @@ export class EmrNavComponent {
     { label: 'Patient Search', icon: 'pi-users', routerLink: '/patients', permission: 'emr:patients:read' },
     { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board', permission: 'emr:adt:read' },
     { label: 'ED Board', icon: 'pi-truck', routerLink: '/ed-board', permission: 'emr:triage:read' },
+    { label: 'Critical Care', icon: 'pi-heart-fill', routerLink: '/icu-board', permission: 'emr:adt:read' },
     { label: 'Open Encounters', icon: 'pi-calendar-clock', routerLink: '/open-encounters', permission: 'emr:encounters:read' },
 
     {
@@ -59,6 +60,7 @@ export class EmrNavComponent {
       permission: 'emr:record-corrections:read',
       group: 'Governance',
     },
+    { label: 'Patient Merges', icon: 'pi-users', routerLink: '/patient-merges', permission: 'emr:patient-merge:read' },
 
     {
       label: 'Note Templates',
@@ -70,6 +72,8 @@ export class EmrNavComponent {
     { label: 'Order Sets', icon: 'pi-list-check', routerLink: '/order-sets', permission: 'emr:order-sets:manage' },
     { label: 'Decision Support', icon: 'pi-shield', routerLink: '/decision-support', permission: 'emr:decision-support:read' },
     { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data', permission: 'emr:reference-data:read' },
+    { label: 'Growth References', icon: 'pi-chart-line', routerLink: '/growth-references', permission: 'emr:reference-data:read' },
+    { label: 'PACS Viewer', icon: 'pi-images', routerLink: '/pacs-settings', permission: 'emr:reference-data:read' },
     { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/adt-structure', permission: 'emr:adt:manage' },
   ];
 

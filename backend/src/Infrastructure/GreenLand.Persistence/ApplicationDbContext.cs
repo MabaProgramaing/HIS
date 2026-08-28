@@ -712,6 +712,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<MedicationDoseRule> MedicationDoseRules => Set<MedicationDoseRule>();
 
+    public DbSet<DecisionSupportImportBatch> DecisionSupportImportBatches => Set<DecisionSupportImportBatch>();
+
+    public DbSet<GrowthReference> GrowthReferences => Set<GrowthReference>();
+
+    public DbSet<PatientMergeRequest> PatientMergeRequests => Set<PatientMergeRequest>();
+
+    public DbSet<PacsConfiguration> PacsConfigurations => Set<PacsConfiguration>();
+
     public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
 
     public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();

@@ -8,6 +8,7 @@ export interface Ward {
   nameEn: string;
   nameAr: string | null;
   isActive: boolean;
+  careLevel: 'General' | 'HighDependency' | 'IntensiveCare';
 }
 
 export interface Room {
