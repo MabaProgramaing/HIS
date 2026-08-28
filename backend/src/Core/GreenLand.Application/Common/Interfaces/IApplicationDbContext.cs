@@ -3,6 +3,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
@@ -692,5 +693,22 @@ public interface IApplicationDbContext
 
     DbSet<MedicationDoseRule> MedicationDoseRules { get; }
 
+    DbSet<PharmacyLocation> PharmacyLocations { get; }
+
+    DbSet<MedicationConcept> MedicationConcepts { get; }
+
+    DbSet<MedicationConceptIngredient> MedicationConceptIngredients { get; }
+
+    DbSet<MedicationConceptRoute> MedicationConceptRoutes { get; }
+
+    DbSet<MedicationSynonym> MedicationSynonyms { get; }
+
+    DbSet<MedicationProduct> MedicationProducts { get; }
+
+    DbSet<FormularyEntry> FormularyEntries { get; }
+
+    DbSet<FormularyRestriction> FormularyRestrictions { get; }
+
+    DbSet<MedicationAlternative> MedicationAlternatives { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

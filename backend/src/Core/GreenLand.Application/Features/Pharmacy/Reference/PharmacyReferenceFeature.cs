@@ -1,0 +1,108 @@
+using FluentValidation;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Pharmacy.Reference;
+
+public sealed record PharmacyLookupItemDto(Guid Id, string Code, string NameEn, string? NameAr);
+
+/// <summary>
+/// Server-side autocomplete over the shared clinical catalogs the pharmacy forms select from
+/// (dose form, route, dose unit, storage condition, controlled category, LASA group, ingredient).
+/// Gated by a pharmacy permission rather than the EMR reference permission so a pharmacist role can
+/// be granted catalog lookups without any EMR grant (spec §47) -- the underlying vocabulary stays
+/// the one shared with prescribing (spec §7).
+/// </summary>
+public sealed record SearchPharmacyLookupQuery(string CatalogCode, string? Search, int Limit = 20)
+    : IQuery<Result<IReadOnlyList<PharmacyLookupItemDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:reference-data:read";
+}
+
+public sealed class SearchPharmacyLookupQueryValidator : AbstractValidator<SearchPharmacyLookupQuery>
+{
+    public SearchPharmacyLookupQueryValidator()
+    {
+        RuleFor(x => x.CatalogCode).NotEmpty().MaximumLength(100)
+            .Must(PharmacyLookupCatalogs.IsAllowed)
+            .WithMessage("That catalog is not available through the pharmacy lookup endpoint.");
+        RuleFor(x => x.Search).MaximumLength(200);
+        RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+    }
+}
+
+/// <summary>
+/// The catalogs the pharmacy module is allowed to read through its own permission. An allow-list
+/// rather than "any catalog code" so the endpoint cannot be turned into a general reader for
+/// vocabularies that belong to other modules' permission boundaries.
+/// </summary>
+public static class PharmacyLookupCatalogs
+{
+    private static readonly HashSet<string> Allowed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dose-form",
+        "route",
+        "dose-unit",
+        "frequency",
+        "therapeutic-class",
+        "storage-condition",
+        "controlled-category",
+        "lasa-group",
+        "pregnancy-category",
+        "patient-type",
+        "medication-ingredient",
+        "specialty",
+    };
+
+    public static bool IsAllowed(string? catalogCode) =>
+        !string.IsNullOrWhiteSpace(catalogCode) && Allowed.Contains(catalogCode);
+
+    public static IReadOnlyCollection<string> All => [.. Allowed.Order()];
+}
+
+public sealed class SearchPharmacyLookupQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<SearchPharmacyLookupQuery, Result<IReadOnlyList<PharmacyLookupItemDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyLookupItemDto>>> Handle(
+        SearchPharmacyLookupQuery request, CancellationToken cancellationToken)
+    {
+        var catalogId = await dbContext.ClinicalCatalogs.AsNoTracking()
+            .Where(c => c.Code == request.CatalogCode && c.IsActive)
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (catalogId is null)
+        {
+            return Result.Failure<IReadOnlyList<PharmacyLookupItemDto>>(Error.NotFound(
+                "PharmacyLookup.UnknownCatalog", $"No active catalog with code '{request.CatalogCode}' exists."));
+        }
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        var query = dbContext.ClinicalCatalogItems.AsNoTracking()
+            .Where(i => i.CatalogId == catalogId && i.IsActive
+                        && (i.EffectiveFrom == null || i.EffectiveFrom <= today)
+                        && (i.EffectiveTo == null || i.EffectiveTo >= today));
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(i =>
+                i.Code.ToLower().Contains(term)
+                || i.NameEn.ToLower().Contains(term)
+                || (i.NameAr != null && i.NameAr.ToLower().Contains(term))
+                || (i.SynonymsCsv != null && i.SynonymsCsv.ToLower().Contains(term)));
+        }
+
+        var items = await query
+            .OrderBy(i => i.DisplayOrder).ThenBy(i => i.NameEn)
+            .Take(request.Limit)
+            .Select(i => new PharmacyLookupItemDto(i.Id, i.Code, i.NameEn, i.NameAr))
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyLookupItemDto>>(items);
+    }
+}

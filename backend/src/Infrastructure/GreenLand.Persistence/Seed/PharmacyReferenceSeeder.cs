@@ -1,0 +1,158 @@
+using GreenLand.Domain.Entities.Emr;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Persistence.Seed;
+
+/// <summary>
+/// Seeds the controlled vocabularies the pharmacy domain selects from (spec §7). These live in the
+/// shared clinical catalog rather than in pharmacy-private master tables so that a route or dose
+/// unit means the same thing to the prescriber and to the pharmacist -- the spec's structured-data
+/// rule is about one governed vocabulary, not about one per module.
+///
+/// Idempotent per row, like <see cref="ClinicalReferenceSeeder"/>: existing codes are never
+/// overwritten, so a hospital's localizations survive every deploy.
+/// </summary>
+public static class PharmacyReferenceSeeder
+{
+    public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
+    {
+        var catalogs = new (string Code, string NameEn, string NameAr, (string Code, string En, string? Ar)[] Items)[]
+        {
+            ("dose-form", "Dose Forms", "الأشكال الصيدلانية", new (string, string, string?)[]
+            {
+                ("TABLET", "Tablet", "قرص"),
+                ("CAPSULE", "Capsule", "كبسولة"),
+                ("ORAL-SOLUTION", "Oral solution", "محلول فموي"),
+                ("ORAL-SUSPENSION", "Oral suspension", "معلق فموي"),
+                ("SYRUP", "Syrup", "شراب"),
+                ("INJECTION", "Injection", "حقنة"),
+                ("POWDER-INJECTION", "Powder for injection", "مسحوق للحقن"),
+                ("INFUSION", "Infusion", "محلول وريدي"),
+                ("CREAM", "Cream", "كريم"),
+                ("OINTMENT", "Ointment", "مرهم"),
+                ("GEL", "Gel", "جل"),
+                ("EYE-DROPS", "Eye drops", "قطرة عين"),
+                ("EAR-DROPS", "Ear drops", "قطرة أذن"),
+                ("NASAL-SPRAY", "Nasal spray", "بخاخ أنف"),
+                ("INHALER", "Inhaler", "بخاخ استنشاق"),
+                ("NEBULIZER", "Nebulizer solution", "محلول استنشاق"),
+                ("SUPPOSITORY", "Suppository", "تحميلة"),
+                ("PATCH", "Transdermal patch", "لصقة جلدية"),
+                ("SACHET", "Sachet", "كيس"),
+            }),
+            ("storage-condition", "Storage Conditions", "شروط التخزين", new (string, string, string?)[]
+            {
+                ("ROOM-TEMP", "Room temperature (15-25 C)", "حرارة الغرفة (15-25 م)"),
+                ("REFRIGERATED", "Refrigerated (2-8 C)", "مبرد (2-8 م)"),
+                ("FROZEN", "Frozen (-20 C)", "مجمد (-20 م)"),
+                ("PROTECT-LIGHT", "Protect from light", "يحفظ بعيدا عن الضوء"),
+                ("PROTECT-MOISTURE", "Protect from moisture", "يحفظ بعيدا عن الرطوبة"),
+                ("CONTROLLED-AMBIENT", "Controlled ambient", "بيئة محكومة"),
+            }),
+            ("controlled-category", "Controlled Drug Categories", "فئات الأدوية الخاضعة للرقابة", new (string, string, string?)[]
+            {
+                ("NARCOTIC", "Narcotic", "مخدر"),
+                ("PSYCHOTROPIC", "Psychotropic", "مؤثر عقلي"),
+                ("PRECURSOR", "Controlled precursor", "سليفة خاضعة للرقابة"),
+                ("SCHEDULE-1", "Schedule I", "الجدول الأول"),
+                ("SCHEDULE-2", "Schedule II", "الجدول الثاني"),
+                ("SCHEDULE-3", "Schedule III", "الجدول الثالث"),
+                ("SCHEDULE-4", "Schedule IV", "الجدول الرابع"),
+                ("SCHEDULE-5", "Schedule V", "الجدول الخامس"),
+            }),
+            ("lasa-group", "Look-Alike / Sound-Alike Groups", "مجموعات الأدوية المتشابهة", new (string, string, string?)[]
+            {
+                ("INSULIN", "Insulin products", "منتجات الأنسولين"),
+                ("HEPARIN", "Heparin products", "منتجات الهيبارين"),
+                ("CEPHALOSPORIN-CEF", "Cef- cephalosporins", "سيفالوسبورينات"),
+                ("VINCA-ALKALOID", "Vinca alkaloids", "قلويدات الفينكا"),
+            }),
+            ("pregnancy-category", "Pregnancy Categories", "فئات الحمل", new (string, string, string?)[]
+            {
+                ("A", "Category A", "الفئة أ"),
+                ("B", "Category B", "الفئة ب"),
+                ("C", "Category C", "الفئة ج"),
+                ("D", "Category D", "الفئة د"),
+                ("X", "Category X (contraindicated)", "الفئة س (ممنوع)"),
+                ("NOT-ASSIGNED", "Not assigned", "غير محدد"),
+            }),
+            ("patient-type", "Patient Types", "أنواع المرضى", new (string, string, string?)[]
+            {
+                ("INPATIENT", "Inpatient", "مريض مقيم"),
+                ("OUTPATIENT", "Outpatient", "مريض عيادة"),
+                ("EMERGENCY", "Emergency", "طوارئ"),
+                ("DAY-CASE", "Day case", "حالة يومية"),
+                ("NEONATE", "Neonate", "حديث الولادة"),
+                ("PEDIATRIC", "Pediatric", "طفل"),
+            }),
+            ("medication-ingredient", "Medication Ingredients", "المكونات الدوائية", new (string, string, string?)[]
+            {
+                ("PARACETAMOL", "Paracetamol", "باراسيتامول"),
+                ("IBUPROFEN", "Ibuprofen", "إيبوبروفين"),
+                ("AMOXICILLIN", "Amoxicillin", "أموكسيسيلين"),
+                ("CLAVULANIC-ACID", "Clavulanic acid", "حمض الكلافولانيك"),
+                ("AZITHROMYCIN", "Azithromycin", "أزيثرومايسين"),
+                ("CEFTRIAXONE", "Ceftriaxone", "سيفترياكسون"),
+                ("CIPROFLOXACIN", "Ciprofloxacin", "سيبروفلوكساسين"),
+                ("METRONIDAZOLE", "Metronidazole", "ميترونيدازول"),
+                ("OMEPRAZOLE", "Omeprazole", "أوميبرازول"),
+                ("METFORMIN", "Metformin", "ميتفورمين"),
+                ("INSULIN-GLARGINE", "Insulin glargine", "إنسولين غلارجين"),
+                ("ATORVASTATIN", "Atorvastatin", "أتورفاستاتين"),
+                ("AMLODIPINE", "Amlodipine", "أملوديبين"),
+                ("LISINOPRIL", "Lisinopril", "ليزينوبريل"),
+                ("FUROSEMIDE", "Furosemide", "فوروسيميد"),
+                ("WARFARIN", "Warfarin", "وارفارين"),
+                ("ENOXAPARIN", "Enoxaparin", "إينوكسابارين"),
+                ("MORPHINE", "Morphine", "مورفين"),
+                ("FENTANYL", "Fentanyl", "فنتانيل"),
+                ("MIDAZOLAM", "Midazolam", "ميدازولام"),
+                ("ONDANSETRON", "Ondansetron", "أوندانسيترون"),
+                ("HYDROCORTISONE", "Hydrocortisone", "هيدروكورتيزون"),
+                ("SALBUTAMOL", "Salbutamol", "سالبوتامول"),
+                ("SODIUM-CHLORIDE", "Sodium chloride", "كلوريد الصوديوم"),
+                ("POTASSIUM-CHLORIDE", "Potassium chloride", "كلوريد البوتاسيوم"),
+            }),
+        };
+
+        var existingCatalogs = await dbContext.ClinicalCatalogs.AsNoTracking()
+            .Select(c => c.Code)
+            .ToListAsync(cancellationToken);
+
+        foreach (var (code, nameEn, nameAr, items) in catalogs)
+        {
+            Guid catalogId;
+            if (!existingCatalogs.Contains(code))
+            {
+                var catalog = ClinicalCatalog.Create(code, nameEn, nameAr, null, isSystem: true);
+                dbContext.ClinicalCatalogs.Add(catalog);
+                catalogId = catalog.Id;
+            }
+            else
+            {
+                catalogId = await dbContext.ClinicalCatalogs.AsNoTracking()
+                    .Where(c => c.Code == code)
+                    .Select(c => c.Id)
+                    .FirstAsync(cancellationToken);
+            }
+
+            var existingItemCodes = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => i.CatalogId == catalogId)
+                .Select(i => i.Code)
+                .ToListAsync(cancellationToken);
+
+            var order = 0;
+            foreach (var (itemCode, itemEn, itemAr) in items)
+            {
+                order += 10;
+                if (existingItemCodes.Contains(itemCode))
+                    continue;
+
+                dbContext.ClinicalCatalogItems.Add(ClinicalCatalogItem.Create(
+                    catalogId, itemCode, itemEn, itemAr, displayOrder: order));
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+}

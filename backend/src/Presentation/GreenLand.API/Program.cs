@@ -196,6 +196,8 @@ try
 
         await ClinicalReferenceSeeder.SeedAsync(dbContext);
 
+        await PharmacyReferenceSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())

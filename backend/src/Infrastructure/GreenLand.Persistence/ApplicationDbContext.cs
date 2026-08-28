@@ -6,6 +6,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
@@ -688,6 +689,23 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<MedicationDoseRule> MedicationDoseRules => Set<MedicationDoseRule>();
 
+    public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
+
+    public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();
+
+    public DbSet<MedicationConceptIngredient> MedicationConceptIngredients => Set<MedicationConceptIngredient>();
+
+    public DbSet<MedicationConceptRoute> MedicationConceptRoutes => Set<MedicationConceptRoute>();
+
+    public DbSet<MedicationSynonym> MedicationSynonyms => Set<MedicationSynonym>();
+
+    public DbSet<MedicationProduct> MedicationProducts => Set<MedicationProduct>();
+
+    public DbSet<FormularyEntry> FormularyEntries => Set<FormularyEntry>();
+
+    public DbSet<FormularyRestriction> FormularyRestrictions => Set<FormularyRestriction>();
+
+    public DbSet<MedicationAlternative> MedicationAlternatives => Set<MedicationAlternative>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

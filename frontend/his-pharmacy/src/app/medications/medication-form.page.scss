@@ -1,0 +1,71 @@
+@use '../shared/pharmacy-page' as page;
+
+.medication-form {
+  @include page.shell;
+}
+
+.medication-form__header {
+  @include page.page-header;
+}
+
+.medication-form__subtitle {
+  @include page.page-subtitle;
+}
+
+.medication-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+}
+
+.medication-form__section {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-5);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-lg);
+    font-weight: 700;
+  }
+}
+
+.medication-form__hint {
+  @include page.field-hint;
+}
+
+.medication-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+.medication-form__row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) minmax(8rem, 1fr) minmax(10rem, 1fr) auto;
+  gap: var(--gl-space-3);
+  align-items: end;
+}
+
+.medication-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.medication-form__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.medication-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}

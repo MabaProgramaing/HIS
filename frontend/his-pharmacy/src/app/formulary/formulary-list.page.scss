@@ -1,0 +1,80 @@
+@use '../shared/pharmacy-page' as page;
+
+.formulary {
+  @include page.shell;
+}
+
+.formulary__header {
+  @include page.page-header;
+}
+
+.formulary__subtitle {
+  @include page.page-subtitle;
+}
+
+.formulary__filters {
+  @include page.filter-bar;
+}
+
+.formulary__search {
+  display: block;
+  min-width: 20rem;
+}
+
+.formulary__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.formulary__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.formulary__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.formulary__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.formulary__hint {
+  @include page.field-hint;
+}
+
+.formulary__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.formulary__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.formulary__restrictions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.formulary__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.formulary__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
