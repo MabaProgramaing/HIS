@@ -87,6 +87,7 @@
     "biometricDevices": "Biometric Devices",
     "attendance": "Attendance",
     "attendanceAdjustments": "Attendance Adjustments",
+    "attendancePeriods": "Attendance Periods",
     "rosterRequirements": "Roster Requirements",
     "rosterPeriods": "Roster Periods",
     "shiftMarketplace": "Shift Marketplace",
@@ -2723,6 +2724,55 @@
       "missingPunchCorrection": "Missing Punch Correction",
       "timeCorrection": "Time Correction",
       "manualAddition": "Manual Addition"
+    }
+  },
+  "attendancePeriods": {
+    "title": "Attendance Periods",
+    "newTitle": "New Attendance Period",
+    "listTitle": "Periods",
+    "selectFacilityPlaceholder": "Select facility...",
+    "periodStart": "Period Start",
+    "periodEnd": "Period End",
+    "createButton": "Create Period",
+    "empty": "No attendance periods yet.",
+    "columns": {
+      "start": "Start",
+      "end": "End"
+    },
+    "statuses": {
+      "open": "Open",
+      "review": "Review",
+      "closed": "Closed",
+      "exported": "Exported"
+    },
+    "toast": {
+      "created": "Attendance period created.",
+      "createFailed": "Failed to create attendance period."
+    },
+    "detail": {
+      "title": "{{facility}}: {{start}} – {{end}}",
+      "exceptionsSectionTitle": "Unresolved Exceptions",
+      "noExceptions": "No unresolved exceptions for this period.",
+      "missingPunch": "Missing punch",
+      "absent": "Absent",
+      "columns": {
+        "employeeNumber": "Employee #",
+        "employeeName": "Employee",
+        "date": "Date",
+        "reason": "Reason"
+      },
+      "actions": {
+        "submitForReview": "Submit for Review",
+        "close": "Close Period",
+        "markExported": "Mark Exported"
+      },
+      "toast": {
+        "submittedForReview": "Period submitted for review.",
+        "closed": "Period closed.",
+        "closedWithExceptions": "Period closed with {{count}} unresolved exception(s).",
+        "exported": "Period marked exported.",
+        "actionInvalid": "That action is not valid for this period right now."
+      }
     }
   },
   "biometricDevices": {

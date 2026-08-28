@@ -168,6 +168,10 @@ import { TranslatePipe } from '@ngx-translate/core';
         <i class="hr-nav__icon pi pi-pencil" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.attendanceAdjustments' | translate }}</span>
       </a>
+      <a class="hr-nav__link" routerLink="/attendance-periods" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-calendar-times" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.attendancePeriods' | translate }}</span>
+      </a>
 
       <span class="hr-nav__group-title">{{ 'navGroup.rostering' | translate }}</span>
       <a class="hr-nav__link" routerLink="/roster-requirements" routerLinkActive="hr-nav__link--active">

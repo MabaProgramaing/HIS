@@ -261,6 +261,8 @@ public interface IApplicationDbContext
 
     DbSet<AttendanceRecord> AttendanceRecords { get; }
 
+    DbSet<AttendancePeriod> AttendancePeriods { get; }
+
     DbSet<PublicHoliday> PublicHolidays { get; }
 
     DbSet<BiometricDevice> BiometricDevices { get; }

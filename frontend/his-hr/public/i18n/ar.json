@@ -87,6 +87,7 @@
     "biometricDevices": "أجهزة البصمة",
     "attendance": "الحضور",
     "attendanceAdjustments": "تعديلات الحضور",
+    "attendancePeriods": "فترات الحضور",
     "rosterRequirements": "متطلبات الجدولة",
     "rosterPeriods": "فترات الجدولة",
     "shiftMarketplace": "سوق تبادل المناوبات",
@@ -2723,6 +2724,55 @@
       "missingPunchCorrection": "تصحيح بصمة مفقودة",
       "timeCorrection": "تصحيح الوقت",
       "manualAddition": "إضافة يدوية"
+    }
+  },
+  "attendancePeriods": {
+    "title": "فترات الحضور",
+    "newTitle": "فترة حضور جديدة",
+    "listTitle": "الفترات",
+    "selectFacilityPlaceholder": "اختر المنشأة...",
+    "periodStart": "بداية الفترة",
+    "periodEnd": "نهاية الفترة",
+    "createButton": "إنشاء فترة",
+    "empty": "لا توجد فترات حضور بعد.",
+    "columns": {
+      "start": "البداية",
+      "end": "النهاية"
+    },
+    "statuses": {
+      "open": "مفتوحة",
+      "review": "قيد المراجعة",
+      "closed": "مغلقة",
+      "exported": "مُصدَّرة"
+    },
+    "toast": {
+      "created": "تم إنشاء فترة الحضور.",
+      "createFailed": "فشل إنشاء فترة الحضور."
+    },
+    "detail": {
+      "title": "{{facility}}: {{start}} – {{end}}",
+      "exceptionsSectionTitle": "الاستثناءات غير المحلولة",
+      "noExceptions": "لا توجد استثناءات غير محلولة لهذه الفترة.",
+      "missingPunch": "بصمة مفقودة",
+      "absent": "غياب",
+      "columns": {
+        "employeeNumber": "رقم الموظف",
+        "employeeName": "الموظف",
+        "date": "التاريخ",
+        "reason": "السبب"
+      },
+      "actions": {
+        "submitForReview": "إرسال للمراجعة",
+        "close": "إغلاق الفترة",
+        "markExported": "تمييز كمُصدَّرة"
+      },
+      "toast": {
+        "submittedForReview": "تم إرسال الفترة للمراجعة.",
+        "closed": "تم إغلاق الفترة.",
+        "closedWithExceptions": "تم إغلاق الفترة مع {{count}} استثناء غير محلول.",
+        "exported": "تم تمييز الفترة كمُصدَّرة.",
+        "actionInvalid": "هذا الإجراء غير صالح لهذه الفترة الآن."
+      }
     }
   },
   "biometricDevices": {

@@ -221,6 +221,16 @@ export const appRoutes: Route[] = [
       },
 
       {
+        path: 'attendance-periods',
+        loadComponent: () => import('./attendance-periods/attendance-periods.page').then((m) => m.AttendancePeriodsPage),
+      },
+      {
+        path: 'attendance-periods/:id',
+        loadComponent: () =>
+          import('./attendance-periods/attendance-period-detail.page').then((m) => m.AttendancePeriodDetailPage),
+      },
+
+      {
         path: 'roster-requirements',
         loadComponent: () => import('./rostering/roster-requirements.page').then((m) => m.RosterRequirementsPage),
       },
