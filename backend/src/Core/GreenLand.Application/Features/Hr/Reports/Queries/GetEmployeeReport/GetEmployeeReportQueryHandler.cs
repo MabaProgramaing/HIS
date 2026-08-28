@@ -94,7 +94,9 @@ public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContex
 
     private static ReportResultDto BuildTerminations(List<EmployeeRow> rows, GetEmployeeReportQuery request)
     {
-        var filtered = rows.Where(x => x.EmploymentStatus == EmploymentStatus.Terminated && x.UpdatedAt is not null)
+        var filtered = rows
+            .Where(x => x.EmploymentStatus is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased
+                && x.UpdatedAt is not null)
             .Where(x =>
                 (request.PeriodStart is null || DateOnly.FromDateTime(x.UpdatedAt!.Value.UtcDateTime) >= request.PeriodStart) &&
                 (request.PeriodEnd is null || DateOnly.FromDateTime(x.UpdatedAt!.Value.UtcDateTime) <= request.PeriodEnd));

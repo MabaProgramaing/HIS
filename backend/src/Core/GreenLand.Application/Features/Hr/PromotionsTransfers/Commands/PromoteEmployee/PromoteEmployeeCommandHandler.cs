@@ -32,8 +32,8 @@ public sealed class PromoteEmployeeCommandHandler(IUnitOfWork unitOfWork, IAppli
         if (employee is null)
             return Result.Failure<PromoteEmployeeResultDto>(Error.NotFound("Employee.NotFound", $"Employee '{request.EmployeeId}' was not found."));
 
-        if (employee.EmploymentStatus is EmploymentStatus.Terminated)
-            return Result.Failure<PromoteEmployeeResultDto>(Error.Conflict("Employee.Terminated", "Cannot promote a terminated employee."));
+        if (employee.EmploymentStatus is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased)
+            return Result.Failure<PromoteEmployeeResultDto>(Error.Conflict("Employee.Terminated", "Cannot promote an employee who has already left the organization."));
 
         if (request.NewPositionId == employee.CurrentPositionId)
             return Result.Failure<PromoteEmployeeResultDto>(Error.Validation("Promotion.SamePosition", "The new position must differ from the employee's current position."));

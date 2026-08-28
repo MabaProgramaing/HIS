@@ -16654,6 +16654,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("EmploymentType")
                         .IsRequired()
                         .HasMaxLength(20)

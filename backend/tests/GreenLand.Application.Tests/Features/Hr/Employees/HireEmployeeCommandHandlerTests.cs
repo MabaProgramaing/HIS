@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Hr;
@@ -39,10 +40,11 @@ public sealed class HireEmployeeCommandHandlerTests : IDisposable
         _positionId = position.Id;
     }
 
-    private HireEmployeeCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
+    private HireEmployeeCommandHandler CreateHandler(IDateTimeProvider? dateTimeProvider = null) =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, dateTimeProvider ?? new FakeDateTimeProvider());
 
-    private static HireEmployeeCommand BuildCommand(string? employeeNumber, Guid positionId) => new(
-        employeeNumber, "Sara", "Youssef", null, Gender.Female, new DateOnly(1990, 1, 1), new DateOnly(2026, 1, 1),
+    private static HireEmployeeCommand BuildCommand(string? employeeNumber, Guid positionId, DateOnly? hireDate = null) => new(
+        employeeNumber, "Sara", "Youssef", null, Gender.Female, new DateOnly(1990, 1, 1), hireDate ?? new DateOnly(2026, 1, 1),
         EmployeeType.FullTime, positionId, 1.0m, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
     [Fact]
@@ -112,6 +114,32 @@ public sealed class HireEmployeeCommandHandlerTests : IDisposable
 
         var reloadedSequence = await _fixture.UnitOfWork.Repository<NumberingSequence>().GetByIdAsync(sequence.Id, CancellationToken.None);
         Assert.Equal(1, reloadedSequence!.NextValue);
+    }
+
+    [Fact]
+    public async Task Handle_FutureDatedHire_StartsPreHireAndInactive()
+    {
+        var clock = new MutableDateTimeProvider(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
+
+        var result = await CreateHandler(clock).Handle(BuildCommand("PREHIRE-001", _positionId, new DateOnly(2026, 3, 15)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var employee = await _fixture.UnitOfWork.Repository<Employee>().GetByIdAsync(result.Value, CancellationToken.None);
+        Assert.Equal(EmploymentStatus.PreHire, employee!.EmploymentStatus);
+        Assert.False(employee.IsActive);
+    }
+
+    [Fact]
+    public async Task Handle_SameDayHire_StartsActiveAsBefore()
+    {
+        var clock = new MutableDateTimeProvider(new DateTimeOffset(2026, 3, 15, 0, 0, 0, TimeSpan.Zero));
+
+        var result = await CreateHandler(clock).Handle(BuildCommand("SAMEDAY-001", _positionId, new DateOnly(2026, 3, 15)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var employee = await _fixture.UnitOfWork.Repository<Employee>().GetByIdAsync(result.Value, CancellationToken.None);
+        Assert.Equal(EmploymentStatus.Active, employee!.EmploymentStatus);
+        Assert.True(employee.IsActive);
     }
 
     public void Dispose() => _fixture.Dispose();

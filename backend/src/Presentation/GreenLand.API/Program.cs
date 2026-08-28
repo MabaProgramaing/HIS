@@ -6,7 +6,9 @@ using GreenLand.API.Middleware;
 using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
+using GreenLand.Application.Features.Hr.Employees.Jobs;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
+using GreenLand.Application.Features.Hr.Positions.Jobs;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
 using GreenLand.Infrastructure.Services;
@@ -219,6 +221,17 @@ try
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // P1 gap-analysis finding: a future-dated hire now starts PreHire (see HireEmployeeCommandHandler)
+        // -- this is what actually brings them onto Active once the hire date arrives, gated by the same
+        // mandatory-onboarding check every other activation goes through.
+        recurringJobManager.AddOrUpdate<ActivatePreHireEmployeesJob>(
+            "hr-activate-pre-hire-employees", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // P1 gap-analysis finding: opens PositionStatus.Future positions once their effective date arrives
+        // (see Position.ScheduleForFuture / CreatePositionCommandHandler).
+        recurringJobManager.AddOrUpdate<OpenFuturePositionsJob>(
+            "hr-open-future-positions", job => job.RunAsync(CancellationToken.None), Cron.Daily());
     }
 
     app.UseSerilogRequestLogging();

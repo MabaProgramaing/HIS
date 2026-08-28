@@ -224,6 +224,100 @@ public class EmployeeTests
         Assert.Empty(employee.DomainEvents);
     }
 
+    [Theory]
+    [InlineData(EmploymentStatus.Retired)]
+    [InlineData(EmploymentStatus.Deceased)]
+    public void ChangeStatus_ToRetiredOrDeceased_RaisesEmployeeTerminatedDomainEvent(EmploymentStatus status)
+    {
+        var employee = CreateValidEmployee();
+        employee.ClearDomainEvents();
+
+        employee.ChangeStatus(status);
+
+        var domainEvent = Assert.Single(employee.DomainEvents);
+        var terminated = Assert.IsType<EmployeeTerminatedDomainEvent>(domainEvent);
+        Assert.Equal(EmploymentStatus.Active, terminated.PreviousStatus);
+    }
+
+    [Fact]
+    public void ChangeStatus_FromTerminatedToRetired_DoesNotRaiseEventAgain()
+    {
+        var employee = CreateValidEmployee();
+        employee.ChangeStatus(EmploymentStatus.Terminated);
+        employee.ClearDomainEvents();
+
+        employee.ChangeStatus(EmploymentStatus.Retired);
+
+        Assert.Empty(employee.DomainEvents);
+    }
+
+    [Fact]
+    public void MarkAsPreHire_SetsStatusAndDeactivates()
+    {
+        var employee = CreateValidEmployee();
+
+        employee.MarkAsPreHire();
+
+        Assert.Equal(EmploymentStatus.PreHire, employee.EmploymentStatus);
+        Assert.False(employee.IsActive);
+    }
+
+    [Fact]
+    public void ActivateFromPreHire_WhenPreHire_ActivatesAndSetsStatusActive()
+    {
+        var employee = CreateValidEmployee();
+        employee.MarkAsPreHire();
+        employee.ClearDomainEvents();
+
+        employee.ActivateFromPreHire();
+
+        Assert.Equal(EmploymentStatus.Active, employee.EmploymentStatus);
+        Assert.True(employee.IsActive);
+        var domainEvent = Assert.Single(employee.DomainEvents);
+        Assert.IsType<EmployeeActivatedDomainEvent>(domainEvent);
+    }
+
+    [Fact]
+    public void ActivateFromPreHire_WhenNotPreHire_Throws()
+    {
+        var employee = CreateValidEmployee();
+
+        Assert.Throws<InvalidOperationException>(() => employee.ActivateFromPreHire());
+    }
+
+    [Fact]
+    public void Transfer_WithSecondmentChangeType_SetsStatusToSeconded()
+    {
+        var employee = CreateValidEmployee();
+        var newPositionId = Guid.NewGuid();
+
+        employee.Transfer(newPositionId, null, 1.0m, AssignmentChangeType.Secondment);
+
+        Assert.Equal(EmploymentStatus.Seconded, employee.EmploymentStatus);
+    }
+
+    [Fact]
+    public void Transfer_FromSecondedWithNonSecondmentChangeType_RevertsToActive()
+    {
+        var employee = CreateValidEmployee();
+        employee.Transfer(Guid.NewGuid(), null, 1.0m, AssignmentChangeType.Secondment);
+
+        employee.Transfer(Guid.NewGuid(), null, 1.0m, AssignmentChangeType.DepartmentTransfer);
+
+        Assert.Equal(EmploymentStatus.Active, employee.EmploymentStatus);
+    }
+
+    [Fact]
+    public void Transfer_WhileOnLeave_DoesNotOverrideUnrelatedStatus()
+    {
+        var employee = CreateValidEmployee();
+        employee.ChangeStatus(EmploymentStatus.OnLeave);
+
+        employee.Transfer(Guid.NewGuid(), null, 1.0m, AssignmentChangeType.DepartmentTransfer);
+
+        Assert.Equal(EmploymentStatus.OnLeave, employee.EmploymentStatus);
+    }
+
     private static Employee CreateValidEmployee() =>
         Employee.Create(
             "EMP-0001", PersonName.Create("Jane", "Doe"), Gender.Female, DateOfBirth, HireDate,

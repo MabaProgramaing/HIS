@@ -41,6 +41,12 @@ public sealed class Position : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Set only while <see cref="Status"/> is <see cref="PositionStatus.Future"/> -- the date
+    /// the daily <c>OpenFuturePositionsJob</c> compares against to decide when to call
+    /// <see cref="OpenForHiring"/>. Null the rest of the time (a position is never "future" without this,
+    /// and never keeps a stale date once it opens).</summary>
+    public DateOnly? EffectiveDate { get; private set; }
+
     private Position()
     {
     }
@@ -175,6 +181,42 @@ public sealed class Position : AuditableEntity
             throw new InvalidOperationException("Cannot abolish a filled position -- vacate it first.");
 
         Status = PositionStatus.Abolished;
+    }
+
+    /// <summary>An explicit HR classification (P1 gap-analysis finding) -- not derived automatically
+    /// from any FTE calculation. Callable from <see cref="PositionStatus.Vacant"/> or
+    /// <see cref="PositionStatus.Filled"/>; <see cref="MarkFilled"/>/<see cref="MarkVacant"/> already
+    /// transition freely out of it again with no change needed.</summary>
+    public void MarkPartiallyFilled()
+    {
+        if (Status is not (PositionStatus.Vacant or PositionStatus.Filled))
+            throw new InvalidOperationException("Only a vacant or filled position can be marked partially filled.");
+
+        Status = PositionStatus.PartiallyFilled;
+    }
+
+    /// <summary>Budgets this newly-created position for a future effective date instead of opening it
+    /// for hiring immediately (P1 gap-analysis finding) -- called right after <see cref="Create"/>, so
+    /// the position is guaranteed still <see cref="PositionStatus.Vacant"/>.</summary>
+    public void ScheduleForFuture(DateOnly effectiveDate)
+    {
+        if (Status != PositionStatus.Vacant)
+            throw new InvalidOperationException("Only a vacant position can be scheduled for the future.");
+
+        Status = PositionStatus.Future;
+        EffectiveDate = effectiveDate;
+    }
+
+    /// <summary>The one way out of <see cref="PositionStatus.Future"/> -- called once the scheduled
+    /// effective date arrives (see the daily <c>OpenFuturePositionsJob</c>), or manually by HR ahead of
+    /// schedule.</summary>
+    public void OpenForHiring()
+    {
+        if (Status != PositionStatus.Future)
+            throw new InvalidOperationException("Only a future-dated position can be opened for hiring.");
+
+        Status = PositionStatus.Vacant;
+        EffectiveDate = null;
     }
 
     public void Activate() => IsActive = true;

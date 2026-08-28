@@ -144,12 +144,29 @@ public sealed class EmploymentContract : AuditableEntity
         Clauses = string.IsNullOrWhiteSpace(clauses) ? null : clauses.Trim();
     }
 
+    /// <summary>A contract can still be activated straight from <see cref="ContractStatus.Draft"/> with
+    /// no signature requirement, exactly as before -- but one that went through
+    /// <see cref="SendForSignature"/> must actually have both signatures recorded first (P1
+    /// gap-analysis finding: signing previously had no real effect on activation either way).</summary>
     public void Activate()
     {
-        if (Status != ContractStatus.Draft)
-            throw new InvalidOperationException("Only a draft contract can be activated.");
+        if (Status is not (ContractStatus.Draft or ContractStatus.PendingSignature))
+            throw new InvalidOperationException("Only a draft or pending-signature contract can be activated.");
+
+        if (Status == ContractStatus.PendingSignature && (EmployeeSignedAt is null || HrSignedAt is null))
+            throw new InvalidOperationException("Both the employee and HR must sign before this contract can be activated.");
 
         Status = ContractStatus.Active;
+    }
+
+    /// <summary>Moves a draft out for signature (P1 gap-analysis finding) -- optional; a contract that
+    /// never calls this can still be activated directly from <see cref="ContractStatus.Draft"/>.</summary>
+    public void SendForSignature()
+    {
+        if (Status != ContractStatus.Draft)
+            throw new InvalidOperationException("Only a draft contract can be sent for signature.");
+
+        Status = ContractStatus.PendingSignature;
     }
 
     public void Suspend()
@@ -205,14 +222,17 @@ public sealed class EmploymentContract : AuditableEntity
 
     public void MarkSuperseded()
     {
-        if (Status is not (ContractStatus.Draft or ContractStatus.Active or ContractStatus.Suspended))
-            throw new InvalidOperationException("Only a draft, active, or suspended contract can be superseded.");
+        if (Status is not (ContractStatus.Draft or ContractStatus.PendingSignature or ContractStatus.Active or ContractStatus.Suspended))
+            throw new InvalidOperationException("Only a draft, pending-signature, active, or suspended contract can be superseded.");
 
         Status = ContractStatus.Superseded;
     }
 
     public void SignByEmployee(string signedBy, DateTimeOffset signedAt)
     {
+        if (Status != ContractStatus.PendingSignature)
+            throw new InvalidOperationException("Only a contract pending signature can be signed.");
+
         if (string.IsNullOrWhiteSpace(signedBy))
             throw new ArgumentException("Signed-by is required.", nameof(signedBy));
 
@@ -222,6 +242,9 @@ public sealed class EmploymentContract : AuditableEntity
 
     public void SignByHr(string signedBy, DateTimeOffset signedAt)
     {
+        if (Status != ContractStatus.PendingSignature)
+            throw new InvalidOperationException("Only a contract pending signature can be signed.");
+
         if (string.IsNullOrWhiteSpace(signedBy))
             throw new ArgumentException("Signed-by is required.", nameof(signedBy));
 

@@ -104,7 +104,8 @@ public static class WorkforcePlanningCalculator
 
         var terminations = await (
             from e in dbContext.Employees.AsNoTracking()
-            where e.EmploymentStatus == EmploymentStatus.Terminated
+            where (e.EmploymentStatus == EmploymentStatus.Terminated || e.EmploymentStatus == EmploymentStatus.Retired
+                    || e.EmploymentStatus == EmploymentStatus.Deceased)
                 && e.UpdatedAt != null && e.UpdatedAt >= periodStartInstant
                 && e.UpdatedAt <= periodEndInstant
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
