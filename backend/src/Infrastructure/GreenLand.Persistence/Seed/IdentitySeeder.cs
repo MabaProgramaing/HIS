@@ -440,7 +440,17 @@ public static class IdentitySeeder
     private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
     [
         ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
-        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"])
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"]),
+
+        // Not automatically granted to anyone (spec §90 role model, §51 representative role list): these
+        // exist only so an administrator can assign them to real payroll/finance staff, which is what lets
+        // the "hr-payroll-run-approval" shared workflow definition actually resolve a task assignee for its
+        // two maker/checker stages -- see HrPayrollWorkflowCodes' doc comments. Deliberately excludes any
+        // occupational-health/disciplinary/unrelated-HR permission per the spec's role-boundary table.
+        ("Payroll Officer", "Reviews a calculated payroll run before it goes to Finance for final authorization.",
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read"]),
+        ("Payroll Finalizer", "Gives the final authorization on a payroll run before it becomes immutable -- segregated from routine data entry.",
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read", "hr:bank-payments:read", "hr:bank-payments:write"])
     ];
 
     public static async Task SeedAsync(

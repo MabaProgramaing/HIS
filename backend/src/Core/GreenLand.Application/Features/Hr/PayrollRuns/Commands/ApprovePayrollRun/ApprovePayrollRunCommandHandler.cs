@@ -1,11 +1,12 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Workflow.Integration.HrPayroll;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.PayrollRuns.Commands.ApprovePayrollRun;
 
-public sealed class ApprovePayrollRunCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class ApprovePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<ApprovePayrollRunCommand, Result>
 {
     public async Task<Result> Handle(ApprovePayrollRunCommand request, CancellationToken cancellationToken)
@@ -18,6 +19,14 @@ public sealed class ApprovePayrollRunCommandHandler(IUnitOfWork unitOfWork, IDat
 
         if (run.Status != PayrollRunStatus.PendingApproval || run.CurrentApprovalStage is null)
             return Result.Failure(Error.Conflict("PayrollRun.NotPendingApproval", "This run is not awaiting approval."));
+
+        // Once the shared workflow platform has actually started an instance for this run, it owns the
+        // decision until a terminal outcome comes back through ApplyPayrollWorkflowOutcomeHandler (which
+        // calls this same handler directly -- by then the instance is terminal and this check passes).
+        if (await PayrollWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, run.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "PayrollRun.RoutedThroughWorkflowPlatform",
+                "This run is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("PayrollRun.InvalidApprover", "The specified approver does not exist."));

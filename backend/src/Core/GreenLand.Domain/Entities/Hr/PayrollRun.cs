@@ -6,7 +6,12 @@ namespace GreenLand.Domain.Entities.Hr;
 /// <summary>The Payroll processing lifecycle header (spec §54-55) -- one run per pay period/facility/type.
 /// Every transition is guard-then-fail on <see cref="Status"/>, matching <see cref="EmploymentContract"/>'s
 /// state machine; the 2-stage HR-then-Finance approval (<see cref="AdvanceApproval"/>) mirrors
-/// <see cref="LeaveRequest"/>'s exact shape. <see cref="Cancel"/> only works pre-<see cref="PayrollRunStatus.Finalized"/>
+/// <see cref="LeaveRequest"/>'s exact shape and remains the fallback path when the shared workflow
+/// platform can't route a decision. Routing normally happens through the platform's "hr-payroll-run-approval"
+/// definition (Payroll Officer role, then Payroll Finalizer role) -- see
+/// <c>Features/Workflow/Integration/HrPayroll/ApplyPayrollWorkflowOutcomeHandler</c>, which replays both
+/// stage decisions through <c>ApprovePayrollRunCommandHandler</c> once the platform instance completes.
+/// <see cref="Cancel"/> only works pre-<see cref="PayrollRunStatus.Finalized"/>
 /// -- nothing consequential has happened yet. Once <see cref="Lock"/>ed, a run (and every child
 /// <see cref="Payslip"/>) has no numeric-edit path at all: the only ways to correct it are a brand-new run
 /// referencing this one via <see cref="AdjustsPayrollRunId"/>, or <see cref="Reverse"/> -- spec §128's
@@ -130,6 +135,8 @@ public sealed class PayrollRun : AuditableEntity
     {
         if (Status != PayrollRunStatus.ExceptionReview)
             throw new InvalidOperationException("Only a run that has completed exception review can be submitted for approval.");
+
+        AddDomainEvent(new PayrollRunSubmittedForApprovalDomainEvent(Id, FacilityId));
 
         Status = PayrollRunStatus.PendingApproval;
         CurrentApprovalStage = PayrollApprovalStage.HrApproval;

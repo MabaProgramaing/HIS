@@ -634,4 +634,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     async Task<int> IApplicationDbContext.SaveChangesAsync(CancellationToken cancellationToken) =>
         await base.SaveChangesAsync(cancellationToken);
+
+    void IApplicationDbContext.DetachAllTracked() => ChangeTracker.Clear();
 }

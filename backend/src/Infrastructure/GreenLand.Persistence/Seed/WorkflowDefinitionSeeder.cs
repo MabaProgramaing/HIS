@@ -63,6 +63,50 @@ public static class WorkflowDefinitionSeeder
         """;
 
     /// <summary>
+    /// HR payroll run approval: a genuine 2-department sequential chain (Payroll Officer role reviews the
+    /// calculated run, then Payroll Finalizer role gives the final authorization before it becomes
+    /// immutable) -- replacing the earlier hardcoded HR-then-Finance stage enum on
+    /// <c>PayrollRun.AdvanceApproval</c> with a real maker/checker boundary the platform enforces
+    /// structurally (a role-resolved task assignee, not a client-supplied approver id; the requester is
+    /// excluded from the candidate pool by <c>disallowSelfApproval</c>). Neither role is granted to any
+    /// AppUser by this seeder -- an administrator must assign them to actual payroll/finance staff (see
+    /// <c>HrPayrollWorkflowCodes.HrReviewerRole</c>'s doc comment) before this can route; until then HR's
+    /// own Approve/Reject screens remain the path.
+    /// </summary>
+    private const string HrPayrollRunApprovalSteps = """
+        {
+          "start": "hrReview",
+          "steps": [
+            {
+              "key": "hrReview",
+              "type": "Approval",
+              "name": "Payroll Officer review",
+              "taskTitle": "Review payroll run {{payrollRunNumber}} ({{payPeriodStart}} to {{payPeriodEnd}})",
+              "assignee": { "resolver": "Role", "roleName": "Payroll Officer" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "financeApproval"
+            },
+            {
+              "key": "financeApproval",
+              "type": "Approval",
+              "name": "Payroll Finalizer authorization",
+              "taskTitle": "Finalize payroll run {{payrollRunNumber}} ({{payPeriodStart}} to {{payPeriodEnd}})",
+              "assignee": { "resolver": "Role", "roleName": "Payroll Finalizer" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
     /// Inventory adjustment approval (spec §24): the proposing user's supervisor (supplied by
     /// Inventory in the start context as the "proposerUserId" — the module computes the approver
     /// identity, keeping the engine out of Inventory's org tables) approves any adjustment that
@@ -145,6 +189,12 @@ public static class WorkflowDefinitionSeeder
 
         await SeedDefinitionAsync(
             dbContext, publisher.Value,
+            "hr-payroll-run-approval", "HR Payroll Run Approval", "hr", "PayrollRun",
+            "Routes a submitted payroll run through Payroll Officer review, then Payroll Finalizer authorization, before it is finalized.",
+            HrPayrollRunApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
             "inventory-adjustment-approval", "Inventory Adjustment Approval", "inventory", "InventoryAdjustment",
             "Routes a proposed inventory adjustment to the proposer's supervisor for authorization before it is posted.",
             InventoryAdjustmentApprovalSteps, cancellationToken);
@@ -182,6 +232,7 @@ public static class WorkflowDefinitionSeeder
             ("hr", "OvertimeRequest", "Overtime Request"),
             ("hr", "EmployeeTransfer", "Employee Transfer"),
             ("hr", "CompensationChangeRequest", "Compensation Change Request"),
+            ("hr", "PayrollRun", "Payroll Run"),
             ("inventory", "PurchaseOrder", "Purchase Order"),
             ("inventory", "PurchaseRequisition", "Purchase Requisition"),
             ("inventory", "WarehouseTransfer", "Warehouse Transfer"),
