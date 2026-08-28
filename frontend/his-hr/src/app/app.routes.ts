@@ -511,16 +511,6 @@ export const appRoutes: Route[] = [
       { path: 'mss', loadComponent: () => import('./mss/mss.page').then((m) => m.MssPage) },
 
       {
-        path: 'workflow-definitions',
-        loadComponent: () => import('./workflow-definitions/workflow-definitions.page').then((m) => m.WorkflowDefinitionsPage),
-      },
-      {
-        path: 'workflow-definitions/:id',
-        loadComponent: () =>
-          import('./workflow-definitions/workflow-definition-detail.page').then((m) => m.WorkflowDefinitionDetailPage),
-      },
-
-      {
         path: 'business-rules',
         loadComponent: () => import('./business-rules/business-rule-list.page').then((m) => m.BusinessRuleListPage),
       },
@@ -532,8 +522,6 @@ export const appRoutes: Route[] = [
         path: 'business-rules/:id',
         loadComponent: () => import('./business-rules/business-rule-form.page').then((m) => m.BusinessRuleFormPage),
       },
-
-      { path: 'my-approvals', loadComponent: () => import('./my-approvals/my-approvals.page').then((m) => m.MyApprovalsPage) },
 
       { path: 'notifications', loadComponent: () => import('./notifications/notifications.page').then((m) => m.NotificationsPage) },
 

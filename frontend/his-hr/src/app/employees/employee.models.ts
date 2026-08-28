@@ -198,10 +198,3 @@ export interface EmployeeCredentialCompliance {
   jobCode: string;
   requiredCredentials: CredentialComplianceItem[];
 }
-
-/** Minimal picker entry from `GET /hr/employees/directory` -- no position/contact/salary/PII fields. */
-export interface EmployeeDirectoryEntry {
-  id: string;
-  employeeNumber: string;
-  fullName: string;
-}

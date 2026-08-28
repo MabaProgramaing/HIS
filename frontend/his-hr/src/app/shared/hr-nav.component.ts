@@ -43,7 +43,6 @@ export class HrNavComponent {
   private readonly entries: HrNavEntry[] = [
     { key: 'nav.myEss', icon: 'pi-user', routerLink: '/ess', groupKey: 'navGroup.selfService' },
     { key: 'nav.mss', icon: 'pi-users', routerLink: '/mss' },
-    { key: 'nav.myApprovals', icon: 'pi-check-square', routerLink: '/my-approvals', permission: 'hr:workflows:access' },
     { key: 'nav.notifications', icon: 'pi-bell', routerLink: '/notifications', permission: 'hr:ess:access' },
 
     { key: 'nav.organizations', icon: 'pi-building', routerLink: '/organizations', groupKey: 'navGroup.organization' },
@@ -181,16 +180,10 @@ export class HrNavComponent {
     { key: 'nav.employeeAssets', icon: 'pi-desktop', routerLink: '/employee-assets' },
 
     {
-      key: 'nav.workflowDefinitions',
-      icon: 'pi-sitemap',
-      routerLink: '/workflow-definitions',
-      groupKey: 'navGroup.automation',
-      permission: 'hr:workflows:manage',
-    },
-    {
       key: 'nav.businessRules',
       icon: 'pi-list-check',
       routerLink: '/business-rules',
+      groupKey: 'navGroup.automation',
       permission: 'hr:business-rules:manage',
     },
   ];

@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.CompensationManagement.DTOs;
+using GreenLand.Application.Features.Workflow.Integration.HrCompensation;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -8,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Hr.CompensationManagement.Queries.ListCompensationChangeRequests;
 
 /// <summary>
-/// CurrentStage is now derived from each Pending request's running WorkflowInstance current step name,
-/// batched in one follow-up query for the page rather than per-row, to avoid N+1.
+/// CurrentStage is derived from each Pending request's active shared-platform WorkflowInstance current step
+/// name, batched in one follow-up resolve for the page rather than per-row, to avoid N+1.
 /// </summary>
 public sealed class ListCompensationChangeRequestsQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<ListCompensationChangeRequestsQuery, Result<PagedResult<CompensationChangeRequestDto>>>
@@ -39,14 +40,7 @@ public sealed class ListCompensationChangeRequestsQueryHandler(IApplicationDbCon
 
         var pendingIds = page.Where(x => x.r.Status == CompensationRequestStatus.Pending).Select(x => x.r.Id).ToList();
 
-        var currentStepNamesByRequestId = pendingIds.Count == 0
-            ? new Dictionary<Guid, string>()
-            : await (
-                from wi in dbContext.WorkflowInstances.AsNoTracking()
-                where wi.EntityType == "CompensationChangeRequest" && pendingIds.Contains(wi.EntityId) && wi.Status == WorkflowInstanceStatus.Running
-                join sd in dbContext.WorkflowStepDefinitions.AsNoTracking() on wi.CurrentStepDefinitionId equals (Guid?)sd.Id
-                select new { wi.EntityId, StepName = sd.Name })
-                .ToDictionaryAsync(x => x.EntityId, x => x.StepName, cancellationToken);
+        var currentStepNamesByRequestId = await CompensationWorkflowStepNameResolver.ResolveAsync(dbContext, pendingIds, cancellationToken);
 
         var items = page
             .Select(x => new CompensationChangeRequestDto(
