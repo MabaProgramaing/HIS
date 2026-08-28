@@ -29,6 +29,7 @@ public sealed class FixedAssetConfiguration : IEntityTypeConfiguration<FixedAsse
         builder.HasOne<Account>().WithMany().HasForeignKey(a => a.AssetAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(a => a.AccumulatedDepreciationAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(a => a.DepreciationExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CostCenter>().WithMany().HasForeignKey(a => a.CostCenterId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(a => a.Code).IsUnique();
     }

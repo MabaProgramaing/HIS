@@ -10,7 +10,12 @@ namespace GreenLand.Domain.Entities.Billing;
 /// incoming <see cref="Cheque"/> stays unposted until actually deposited. The first real GL event is
 /// a depreciation run (<see cref="DepreciationEntry"/>, application-layer orchestrated).
 /// <see cref="MonthlyDepreciationAmount"/> is derived, never stored, the same "derive, don't store"
-/// precedent this session's other ledger-backed balances already follow.</summary>
+/// precedent this session's other ledger-backed balances already follow. <see cref="CostCenterId"/>
+/// is assigned after the fact via <c>TransferFixedAsset</c> (spec §37 Transfer), not at
+/// <see cref="Create"/> time -- the same after-the-fact-dimension pattern
+/// <c>Salesperson.SalesTerritoryId</c>/<c>SalesTeamId</c> already established; only the current
+/// location is tracked, no separate transfer-history ledger, the simplest version that's still real.
+/// </summary>
 public sealed class FixedAsset : AuditableEntity
 {
     public string Code { get; private set; } = null!;
@@ -18,6 +23,8 @@ public sealed class FixedAsset : AuditableEntity
     public string Name { get; private set; } = null!;
 
     public string? SerialNumber { get; private set; }
+
+    public Guid? CostCenterId { get; private set; }
 
     public Guid AssetAccountId { get; private set; }
 
@@ -108,4 +115,6 @@ public sealed class FixedAsset : AuditableEntity
 
         Status = FixedAssetStatus.Disposed;
     }
+
+    public void TransferToCostCenter(Guid? costCenterId) => CostCenterId = costCenterId;
 }

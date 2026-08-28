@@ -1391,6 +1391,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<Guid?>("CostCenterId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1457,6 +1460,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("CostCenterId");
 
                     b.HasIndex("DepreciationExpenseAccountId");
 
@@ -24635,6 +24640,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("AssetAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.CostCenter", null)
+                        .WithMany()
+                        .HasForeignKey("CostCenterId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
                         .WithMany()

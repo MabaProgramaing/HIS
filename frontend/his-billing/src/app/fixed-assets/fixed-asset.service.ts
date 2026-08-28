@@ -10,6 +10,7 @@ import {
   RecordAssetImpairmentRequest,
   RunDepreciationRequest,
   SellFixedAssetRequest,
+  TransferFixedAssetRequest,
 } from './fixed-asset.models';
 
 @Injectable({ providedIn: 'root' })
@@ -46,5 +47,9 @@ export class FixedAssetService {
 
   recordImpairment(fixedAssetId: string, request: RecordAssetImpairmentRequest, idempotencyKey: string): Observable<{ journalEntryId: string }> {
     return this.apiClient.post<{ journalEntryId: string }>(`/billing/fixed-assets/${fixedAssetId}/impairments`, request, idempotencyKey);
+  }
+
+  transfer(fixedAssetId: string, request: TransferFixedAssetRequest): Observable<void> {
+    return this.apiClient.put<void>(`/billing/fixed-assets/${fixedAssetId}/cost-center`, request);
   }
 }

@@ -5,6 +5,8 @@ public sealed record FixedAssetDto(
     string Code,
     string Name,
     string? SerialNumber,
+    Guid? CostCenterId,
+    string? CostCenterCode,
     Guid AssetAccountId,
     string AssetAccountCode,
     Guid AccumulatedDepreciationAccountId,

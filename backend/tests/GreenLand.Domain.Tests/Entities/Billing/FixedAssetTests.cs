@@ -123,4 +123,34 @@ public class FixedAssetTests
 
         Assert.Throws<InvalidOperationException>(() => asset.MarkDisposed());
     }
+
+    [Fact]
+    public void Create_LeavesCostCenterIdNull()
+    {
+        var asset = CreateAsset();
+
+        Assert.Null(asset.CostCenterId);
+    }
+
+    [Fact]
+    public void TransferToCostCenter_SetsCostCenterId()
+    {
+        var asset = CreateAsset();
+        var costCenterId = Guid.NewGuid();
+
+        asset.TransferToCostCenter(costCenterId);
+
+        Assert.Equal(costCenterId, asset.CostCenterId);
+    }
+
+    [Fact]
+    public void TransferToCostCenter_Null_ClearsCostCenterId()
+    {
+        var asset = CreateAsset();
+        asset.TransferToCostCenter(Guid.NewGuid());
+
+        asset.TransferToCostCenter(null);
+
+        Assert.Null(asset.CostCenterId);
+    }
 }

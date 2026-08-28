@@ -61,7 +61,7 @@ Confirmed by direct codebase inventory:
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp (Revaluation/Transfer/Split/Merge still not built) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger) (Revaluation/Split/Merge still not built) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
@@ -2177,6 +2177,47 @@ deliberately left for a dedicated slice given its regression risk to already-shi
 Excel/OFX/QIF/live Bank API statement import (still CSV-only, unchanged from the Bank Statement
 Import slice's own note).
 
+## Vertical slice done end-to-end: Fixed Assets (Transfer)
+
+Picked up the next of Fixed Assets' own remaining §37 items after Sale and Impairment: Transfer.
+Deliberately kept to the simplest version that's still real -- just the asset's *current* cost
+center, assigned after the fact, no separate transfer-history ledger -- rather than mirroring
+`DepreciationEntry`/`AssetImpairment`'s immutable-ledger shape, since unlike depreciation and
+impairment, a location change is not itself a GL event and has no arithmetic that needs proving; it
+is, structurally, exactly the "after-the-fact dimension" pattern `Salesperson.SalesTerritoryId`/
+`SalesTeamId` already established, just applied to `FixedAsset` and `CostCenter` instead.
+
+- **Nothing posts to the GL** -- `TransferFixedAssetCommandHandler` is the only Fixed Assets command
+  this session that never touches `JournalEntry` at all; it validates the asset is Active and (if
+  non-null) that the target cost center exists and is active, then calls
+  `FixedAsset.TransferToCostCenter`, the same one-line mutator shape `AssignTerritory`/`AssignTeam`
+  already use on `Salesperson`.
+- **New FK, not a new entity** -- added `FixedAsset.CostCenterId` (nullable) directly rather than a
+  join/ledger table, since only the current location needs tracking, not a full move-by-move history
+  -- the same "nothing yet needs the extra indirection" reasoning `FixedAsset`'s own doc comment
+  already gives for not splitting Asset Categories/Depreciation Schedules into their own entities.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1031/1031 (3 new `FixedAssetTests`: assign/reassign/clear), Application 1084/1084 (3 new
+  `TransferFixedAssetLifecycleTests`: a full assign -> reassign -> clear cycle asserted against the
+  list query's own `CostCenterId`/`CostCenterCode` fields each time, an inactive-cost-center
+  rejection, and a disposed-asset rejection). Migration `AddFixedAssetCostCenter` (one new nullable
+  FK column, no changes to any existing column) applied to the live database; `has-pending-model-
+  changes` confirmed clean afterward. `nx run his-billing:build:production` clean -- extends the
+  existing `fixed-assets` route (only the backend was restarted), adding a Cost Center column to the
+  table and a Transfer card with a searchable cost-center dropdown to the existing selected-asset
+  detail area. Live end-to-end against the running API: registered a real asset, assigned it to a
+  real cost center (confirmed `costCenterCode` in the list response), reassigned it to a different
+  one, cleared it back to unassigned, and confirmed a nonexistent cost center id was correctly
+  rejected with `FixedAsset.InvalidCostCenter` -- since Transfer posts nothing to the GL, there was
+  no journal entry to reverse as cleanup, so the test asset was simply left in its final (cleared)
+  state, the same way other harmless test master data has been left in prior slices. Confirmed the
+  Cost Center column, the Transfer card, and its dropdown (populated with the same two real cost
+  centers the API returned) rendering correctly in a real browser session.
+
+**Not** part of this slice: Revaluation and Split/Merge (the two remaining §37 items), Declining/
+Double-Declining Balance and Units of Production depreciation methods, and Asset Categories/
+Depreciation Schedules as their own entities -- all unchanged from the original slice's own note.
+
 ## Session log
 
 ### 2026-08-25
@@ -3487,3 +3528,32 @@ Import slice's own note).
   its Goods Receipt step), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation`
   journalEntryId bug fix (already spun off as its own task), or Step 10 (Inventory) once ownership is
   resolved with the team.
+
+### 2026-08-28 (continued a further time once more)
+- Took Fixed Asset Transfer next -- the next of Fixed Assets' own remaining §37 items after Sale and
+  Impairment. Deliberately kept it to the simplest version that's still real: just the asset's
+  current cost center, assigned after the fact via a one-line domain mutator, no separate transfer-
+  history ledger -- since unlike depreciation/impairment, a location change isn't a GL event and has
+  no arithmetic needing proof. Structurally the same after-the-fact-dimension pattern
+  `Salesperson.SalesTerritoryId`/`SalesTeamId` already established, just applied to `FixedAsset` and
+  `CostCenter`.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Transfer)" above): a new nullable `FixedAsset.CostCenterId` FK (not a new ledger entity), a new
+  `TransferFixedAssetCommand`/Handler -- the only Fixed Assets command that never touches
+  `JournalEntry` -- a new `/fixed-assets/{id}/cost-center` endpoint, domain + Application test
+  coverage, the `AddFixedAssetCostCenter` migration, and a Cost Center column plus a Transfer card
+  with a searchable cost-center dropdown added to the existing Fixed Assets page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1031/1031 -- 3 new; Application
+  1084/1084 -- 3 new). Migration applied to the live database, confirmed clean via `has-pending-
+  model-changes`. `nx run his-billing:build:production` clean; only the backend needed restarting
+  (existing route). Live end-to-end against the running API: registered a real asset, assigned it to
+  a real cost center, reassigned it to a different one, cleared it back to unassigned, and confirmed
+  a nonexistent cost center was correctly rejected -- since Transfer posts nothing to the GL, no
+  journal entry needed reversing as cleanup. Confirmed the Cost Center column, the Transfer card, and
+  its dropdown (populated with the same real cost centers the API returned) rendering correctly in a
+  real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' last two §37 items
+  (Revaluation, Split/Merge), one-to-many bank matching, Purchasing (still Not Started, blocked on
+  Inventory), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation` journalEntryId bug
+  fix (already spun off as its own task), or Step 10 (Inventory) once ownership is resolved with the
+  team.

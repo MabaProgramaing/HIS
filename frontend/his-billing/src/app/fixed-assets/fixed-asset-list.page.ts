@@ -10,6 +10,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { CostCenter } from '../cost-centers/cost-center.models';
+import { CostCenterService } from '../cost-centers/cost-center.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -46,7 +48,7 @@ function today(): string {
         <header class="fa-page__header">
           <div>
             <h1>Fixed Assets</h1>
-            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value; <strong>Record Impairment</strong> writes down net book value directly when it's fallen below recoverable value, without disposing the asset (spec §36-38).</p>
+            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value; <strong>Record Impairment</strong> writes down net book value directly when it's fallen below recoverable value, without disposing the asset; <strong>Transfer</strong> reassigns the asset's current cost center -- a location change only, nothing posts to the GL (spec §36-38).</p>
           </div>
         </header>
 
@@ -157,6 +159,7 @@ function today(): string {
                 <tr>
                   <th>Code</th>
                   <th>Name</th>
+                  <th>Cost Center</th>
                   <th>Cost</th>
                   <th>Monthly Dep.</th>
                   <th>Accum. Dep.</th>
@@ -170,6 +173,7 @@ function today(): string {
                 <tr [pSelectableRow]="asset">
                   <td class="fa-page__code">{{ asset.code }}</td>
                   <td>{{ asset.name }}</td>
+                  <td>{{ asset.costCenterCode || '—' }}</td>
                   <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.monthlyDepreciationAmount | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
@@ -181,6 +185,7 @@ function today(): string {
                       <p-button severity="secondary" [text]="true" label="Run Depreciation" (onClick)="runDepreciation(asset)" />
                       <p-button severity="warn" [text]="true" label="Sell" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="warn" [text]="true" label="Impair" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" label="Transfer" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
                     }
                   </td>
@@ -280,6 +285,16 @@ function today(): string {
               </form>
             </p-card>
           }
+
+          <p-card [header]="'Transfer -- ' + selectedAsset()!.code">
+            <p class="fa-page__subtitle">Reassigns the asset's current cost center. Nothing posts to the GL -- this is a location change only.</p>
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Cost Center
+                <p-select [options]="costCenterOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedAsset()!.costCenterId" (ngModelChange)="transfer($event)" [ngModelOptions]="{ standalone: true }" [disabled]="selectedAsset()!.status !== 'Active'" />
+              </label>
+            </div>
+          </p-card>
         }
       </div>
     </gl-app-shell-layout>
@@ -289,6 +304,7 @@ function today(): string {
 export class FixedAssetListPage {
   private readonly fixedAssetService = inject(FixedAssetService);
   private readonly accountService = inject(AccountService);
+  private readonly costCenterService = inject(CostCenterService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -296,6 +312,8 @@ export class FixedAssetListPage {
 
   protected readonly assets = signal<FixedAsset[]>([]);
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly costCenterOptions = computed(() => this.costCenters().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedAsset = signal<FixedAsset | null>(null);
@@ -339,6 +357,7 @@ export class FixedAssetListPage {
   constructor() {
     this.loadAssets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+    this.costCenterService.list().subscribe((costCenters) => this.costCenters.set(costCenters));
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);
       if (years.length > 0) {
@@ -578,6 +597,23 @@ export class FixedAssetListPage {
           this.impairing.set(false);
         },
       });
+  }
+
+  protected transfer(costCenterId: string | null): void {
+    const asset = this.selectedAsset();
+
+    if (asset === null) {
+      return;
+    }
+
+    this.fixedAssetService.transfer(asset.id, { costCenterId }).subscribe({
+      next: () => {
+        this.toastService.success(costCenterId ? 'Asset transferred.' : 'Asset cleared of its cost center.');
+        this.loadAssets();
+        this.selectedAsset.update((current) => (current === null ? null : { ...current, costCenterId }));
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to transfer asset.'),
+    });
   }
 
   private loadAssets(): void {

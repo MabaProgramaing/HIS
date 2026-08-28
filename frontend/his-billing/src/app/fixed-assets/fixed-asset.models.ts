@@ -3,6 +3,8 @@ export interface FixedAsset {
   code: string;
   name: string;
   serialNumber: string | null;
+  costCenterId: string | null;
+  costCenterCode: string | null;
   assetAccountId: string;
   assetAccountCode: string;
   accumulatedDepreciationAccountId: string;
@@ -79,4 +81,8 @@ export interface RecordAssetImpairmentRequest {
   impairmentAmount: number;
   impairmentLossAccountId: string;
   description: string | null;
+}
+
+export interface TransferFixedAssetRequest {
+  costCenterId: string | null;
 }

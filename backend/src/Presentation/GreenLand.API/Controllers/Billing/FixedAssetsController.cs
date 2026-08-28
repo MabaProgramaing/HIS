@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAs
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImpairment;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.TransferFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListAssetImpairments;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
@@ -129,4 +130,18 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record RecordAssetImpairmentRequest(Guid FiscalPeriodId, DateOnly ImpairmentDate, decimal ImpairmentAmount, Guid ImpairmentLossAccountId, string? Description);
+
+    /// <summary>Assigns (or, with a null body value, clears) which cost center this asset currently
+    /// belongs to.</summary>
+    [HttpPut("{id:guid}/cost-center")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Transfer(Guid id, [FromBody] TransferFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new TransferFixedAssetCommand(id, request.CostCenterId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record TransferFixedAssetRequest(Guid? CostCenterId);
 }
