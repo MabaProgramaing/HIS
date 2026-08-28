@@ -2784,6 +2784,9 @@
       "selectOrgUnit": "Select org unit...",
       "scheduledStart": "Scheduled Start (UTC)",
       "scheduledEnd": "Scheduled End (UTC)",
+      "priority": "Priority",
+      "backupEmployee": "Backup Employee",
+      "selectBackupEmployee": "Select backup employee...",
       "submit": "Schedule On-Call"
     },
     "list": {
@@ -2791,6 +2794,7 @@
       "from": "From",
       "to": "To",
       "applyFilter": "Apply Filter",
+      "backup": "Backup",
       "noResults": "No on-call assignments for this range.",
       "noActivations": "No calls recorded yet.",
       "call": "Call",

@@ -2784,6 +2784,9 @@
       "selectOrgUnit": "اختر الوحدة التنظيمية...",
       "scheduledStart": "بداية المناوبة المجدولة (UTC)",
       "scheduledEnd": "نهاية المناوبة المجدولة (UTC)",
+      "priority": "الأولوية",
+      "backupEmployee": "الموظف الاحتياطي",
+      "selectBackupEmployee": "اختر الموظف الاحتياطي...",
       "submit": "جدولة الطوارئ"
     },
     "list": {
@@ -2791,6 +2794,7 @@
       "from": "من",
       "to": "إلى",
       "applyFilter": "تطبيق التصفية",
+      "backup": "احتياطي",
       "noResults": "لا توجد تكليفات طوارئ لهذا النطاق.",
       "noActivations": "لا توجد مكالمات مسجلة بعد.",
       "call": "المكالمة",

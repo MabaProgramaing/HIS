@@ -248,8 +248,18 @@ Organized by risk, not by spec section number, since "implement point by point" 
 - No retention/archival/legal-hold concept at all.
 - Health checks only cover DB/Redis — no visibility into outbox backlog, background-job health, or attendance-ingestion backlog.
 - Rest-period/max-consecutive-hours roster rules are hardcoded constants, not policy-configurable.
-- On-call assignments are missing priority/backup-person/location fields.
+- ✅ **Fixed** (see P2 Progress below) — On-call assignments are missing priority/backup-person/location fields.
 - No multi-calendar model (weekend definitions live per-shift, not per-facility); no holiday effective-dating/versioning.
+
+### P2 Progress
+
+**Item (on-call assignments missing priority/backup-person/location) — fixed, first P2 item closed.** Spec §12.4's exact line: "On-call assignment, period, service, location, priority and backup person." `OnCallAssignment` already had assignment/period (`ScheduledStart`/`ScheduledEnd`) and service (`OrgUnitId`); `Priority` and a named backup were genuinely absent.
+- **`Location` deliberately not added as a new field**: `OnCallType` (`Primary`/`Secondary`/`Backup`/`Home`/`Hospital`) already conflates a priority-like label with a location signal (Home vs. Hospital) -- an existing, if imperfect, design predating this pass. Adding a second, independent `Location` field alongside it would create two competing ways to say the same thing on one entity, which is worse than the status quo, not better. Properly untangling `OnCallType` into a clean orthogonal Priority+Location pair is a real, separate schema-and-data migration decision (it changes the meaning of existing `Type` values and every caller that reads them) that deserves its own review, not a side effect of adding two new fields overnight.
+- `Priority` (plain `int`, 1 = called first) and `BackupEmployeeId` (nullable FK to `Employee`) added -- both genuinely new concepts with no existing representation, so no ambiguity risk. `CreateOnCallAssignmentCommandHandler` validates the backup employee exists and refuses an employee being their own backup (enforced in `OnCallAssignment.Create` itself).
+- **Also closed in the same pass, from the same spec line's own next sentence ("prevent overlapping incompatible assignments")**: confirmed via grep this handler had no overlap check of any kind -- an employee could be double-booked onto two time-overlapping on-call windows. Now refused with `OnCallAssignment.OverlapsExistingAssignment`.
+- New EF migration `AddOnCallPriorityAndBackup`; the required `Priority` column backfills any pre-existing row to `1` (not `0`, which would violate the entity's own `Priority >= 1` invariant) -- documented in the migration as a placeholder, not a recovered fact. **Not yet applied to a real database**, same Docker-unavailable caveat as every other migration this session.
+- Frontend (`on-call.page.ts`) gained Priority and Backup Employee fields on the create form and both values on the assignment list row, with full i18n coverage.
+- 4 new tests in `CreateOnCallAssignmentCommandHandlerTests.cs` (the first coverage this handler has ever had): priority/backup recorded on success, a nonexistent backup employee rejected, an overlapping window rejected, and a back-to-back non-overlapping window correctly allowed (proving the overlap check isn't overly strict at the boundary). Full Application test suite: 1149 tests pass (net +4), zero regressions.
 
 ---
 
