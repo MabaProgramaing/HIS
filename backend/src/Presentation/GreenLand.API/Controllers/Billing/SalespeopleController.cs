@@ -1,9 +1,12 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateSalesperson;
+using GreenLand.Application.Features.Billing.Salespeople.Commands.CreateSalesTarget;
 using GreenLand.Application.Features.Billing.Salespeople.Commands.SetSalespersonActive;
 using GreenLand.Application.Features.Billing.Salespeople.Queries.GetSalespersonPerformance;
+using GreenLand.Application.Features.Billing.Salespeople.Queries.GetTargetAchievement;
 using GreenLand.Application.Features.Billing.Salespeople.Queries.ListSalespeople;
+using GreenLand.Application.Features.Billing.Salespeople.Queries.ListSalesTargets;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -61,6 +64,40 @@ public sealed class SalespeopleController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetPerformance(Guid id, [FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetSalespersonPerformanceQuery(id, fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Lists every sales target set for this salesperson.</summary>
+    [HttpGet("{id:guid}/targets")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListTargets(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListSalesTargetsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Sets this salesperson's revenue target for one fiscal period.</summary>
+    [HttpPost("{id:guid}/targets")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CreateTarget(Guid id, [FromBody] CreateSalesTargetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CreateSalesTargetCommand(id, request.FiscalPeriodId, request.TargetAmount), cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record CreateSalesTargetRequest(Guid FiscalPeriodId, decimal TargetAmount);
+
+    /// <summary>Compares this salesperson's target against their actual revenue for the same
+    /// fiscal period.</summary>
+    [HttpGet("{id:guid}/target-achievement")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> GetTargetAchievement(Guid id, [FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetTargetAchievementQuery(id, fiscalPeriodId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

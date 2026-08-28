@@ -572,6 +572,8 @@ public interface IApplicationDbContext
 
     DbSet<TaxTransaction> TaxTransactions { get; }
 
+    DbSet<SalesTarget> SalesTargets { get; }
+
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowInstance> PlatformWorkflowInstances { get; }

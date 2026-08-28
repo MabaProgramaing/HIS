@@ -1,7 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateSalespersonRequest, Salesperson, SalespersonPerformance } from './salesperson.models';
+import {
+  CreateSalespersonRequest,
+  CreateSalesTargetRequest,
+  Salesperson,
+  SalespersonPerformance,
+  SalesTarget,
+  TargetAchievement,
+} from './salesperson.models';
 
 @Injectable({ providedIn: 'root' })
 export class SalespersonService {
@@ -21,5 +28,17 @@ export class SalespersonService {
 
   getPerformance(id: string, fiscalPeriodId: string): Observable<SalespersonPerformance> {
     return this.apiClient.get<SalespersonPerformance>(`/billing/salespeople/${id}/performance`, { fiscalPeriodId });
+  }
+
+  listTargets(id: string): Observable<SalesTarget[]> {
+    return this.apiClient.get<SalesTarget[]>(`/billing/salespeople/${id}/targets`);
+  }
+
+  createTarget(id: string, request: CreateSalesTargetRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/salespeople/${id}/targets`, request, idempotencyKey);
+  }
+
+  getTargetAchievement(id: string, fiscalPeriodId: string): Observable<TargetAchievement> {
+    return this.apiClient.get<TargetAchievement>(`/billing/salespeople/${id}/target-achievement`, { fiscalPeriodId });
   }
 }

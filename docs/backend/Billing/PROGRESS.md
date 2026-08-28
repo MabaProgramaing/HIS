@@ -56,7 +56,7 @@ Confirmed by direct codebase inventory:
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q), and Sales Team/Territory/Commission Rules (§19's other listed items) not modeled -- still a flat list of salespeople, each at one flat commission rate. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; no Treasury/Cash Forecasting or one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
@@ -1838,6 +1838,53 @@ needing new matching or forecasting logic.
 implementation once needed), RFC 4180 CSV quoting/escaping, one-to-many bank matching, and
 Treasury/Cash Forecasting (spec §32) -- Cash/Bank's other two still-open roadmap gaps.
 
+## Vertical slice done end-to-end: Sales Targets (Target Achievement)
+
+A pivot back to Sales -- closing one of spec §19's own remaining follow-ups the Sales
+Representatives slice flagged (Sales Team/Territory, Commission Rules, Sales Targets). Picked over
+the other two because it reuses `GetSalespersonPerformanceQueryHandler`'s exact revenue-exclusion
+rules almost verbatim, needing no new dimension modeling the way Team/Territory would.
+
+- **Same single-period grain as its sibling Performance query, deliberately** -- `SalesTarget` is
+  scoped to one salesperson and one fiscal period, matching `GetSalespersonPerformanceQueryHandler`'s
+  own non-cumulative convention exactly (unlike Budget vs Actual/every Financial Statement's
+  cumulative-from-fiscal-year-start convention), so Target Achievement compares like-for-like
+  against that exact same Revenue by Salesperson figure rather than introducing a different
+  convention just for this one metric.
+- **Revenue exclusion rules are duplicated, not shared, on purpose** -- `GetTargetAchievementQueryHandler`
+  re-declares the same `RevenueStatuses` filter (Posted/PartiallyPaid/Paid) `GetSalespersonPerformanceQueryHandler`
+  already has rather than extracting a shared helper for two call sites; a third caller needing the
+  exact same rule would be the right trigger to extract it, not two.
+- **A unique index on `(SalespersonId, FiscalPeriodId)`** backstops one-target-per-salesperson-per-period
+  at the database level, the same DB-level double-run guard `DepreciationEntry`'s own unique index
+  on `(FixedAssetId, PeriodEndDate)` already established for exactly this "don't let the same thing
+  get recorded twice for the same period" shape.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1001/1001 (5 new: `SalesTargetTests` covering `Create` validation), Application 1054/1054 (5 new:
+  a full lifecycle test reusing `GetSalespersonPerformanceQueryHandlerTests`' own realistic invoice
+  mix -- Draft/Posted/PartiallyPaid/Voided -- to prove Target Achievement's variance and percentage
+  arithmetic excludes exactly the right invoices; a revenue-exceeds-target test proving achievement
+  can go over 100%; a no-target-set rejection test; a duplicate-target-for-the-same-period
+  conflict test). Migration `AddSalesTargets` (one new table) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean -- extends the existing `salesperson-list-page` chunk rather than adding a new route.
+  Live end-to-end against the running API: set a real 500 target for a real salesperson in
+  February, confirmed 0% achievement against genuinely zero revenue that month, then posted a real
+  650 Sales Invoice attributed to that salesperson and confirmed achievement recalculated to
+  exactly 130% (150 positive variance) -- also confirmed a second target for the same salesperson/
+  period was correctly rejected as a conflict, and the Trial Balance stayed balanced throughout.
+  Confirmed the identical figures (Performance card and the new Target Achievement card together)
+  rendering correctly in a real browser session at `localhost:8090/billing/salespeople` after
+  logging in as `admin` -- the Browser-pane compositing issue noted in the previous slice had
+  resolved itself by this session, so full interactive click-through (opening the period dropdown,
+  selecting February) was possible again this time.
+
+**Not** part of this slice: Sales Team/Territory rollups and tiered/rule-based Commission Rules
+(spec §19's other two listed follow-ups; still a flat list of salespeople at one flat rate each),
+Gross Profit by Salesperson (needs Inventory Valuation), and a dedicated multi-salesperson/
+multi-period achievement dashboard (achievable today by calling the same endpoint repeatedly, not
+as one response shape).
+
 ## Session log
 
 ### 2026-08-25
@@ -2917,3 +2964,31 @@ Treasury/Cash Forecasting (spec §32) -- Cash/Bank's other two still-open roadma
   remaining two gaps (one-to-many bank matching, Treasury/Cash Forecasting), Purchasing (still Not
   Started), Fixed Assets'/Budget's own flagged follow-ups, or Step 10 (Inventory) once ownership is
   resolved with the team.
+
+### 2026-08-28 (continued further)
+- Took Sales Targets next -- one of Sales Representatives' own three flagged follow-ups (Team/
+  Territory, Commission Rules, Sales Targets), picked because it reuses
+  `GetSalespersonPerformanceQueryHandler`'s exact revenue-exclusion rules almost verbatim rather
+  than needing new dimension modeling.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Sales Targets"
+  above): `SalesTarget` domain entity (same single-period grain as Performance, deliberately),
+  EF configuration (a unique index backstopping one-target-per-salesperson-per-period),
+  CreateSalesTarget command, ListSalesTargets/GetTargetAchievement queries, two new endpoints on
+  the existing `SalespeopleController`, domain + Application test coverage, the `AddSalesTargets`
+  migration, and a Set Sales Target / Sales Targets / Target Achievement UI added to the existing
+  Salespeople frontend page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1001/1001 -- 5 new; Application
+  1054/1054 -- 5 new, including a full lifecycle test reusing the same realistic invoice mix
+  `GetSalespersonPerformanceQueryHandlerTests` already proved, confirming Target Achievement
+  excludes exactly the right invoices too). Migration applied to the live database, confirmed
+  clean via `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live
+  end-to-end against the running API: set a real target, confirmed 0% achievement against genuine
+  zero revenue, posted a real invoice and confirmed achievement recalculated to exactly 130%,
+  confirmed a duplicate target was correctly rejected, and the Trial Balance stayed balanced
+  throughout -- then confirmed the same figures rendering correctly in a real browser session,
+  with full interactive click-through working again (the Browser-pane compositing issue from the
+  previous slice had resolved itself).
+- Next: no specific slice chosen yet -- candidates remain Sales's own remaining two follow-ups
+  (Sales Team/Territory, Commission Rules), Cash/Bank's remaining two gaps (one-to-many bank
+  matching, Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/
+  Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.

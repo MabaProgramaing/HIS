@@ -24,3 +24,27 @@ export interface SalespersonPerformance {
   commissionPercentage: number;
   commission: number;
 }
+
+export interface SalesTarget {
+  id: string;
+  salespersonId: string;
+  fiscalPeriodId: string;
+  fiscalPeriodName: string;
+  targetAmount: number;
+}
+
+export interface CreateSalesTargetRequest {
+  fiscalPeriodId: string;
+  targetAmount: number;
+}
+
+export interface TargetAchievement {
+  salespersonId: string;
+  code: string;
+  name: string;
+  fiscalPeriodId: string;
+  targetAmount: number;
+  actualRevenue: number;
+  variance: number;
+  achievementPercentage: number;
+}

@@ -11,7 +11,7 @@ import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { Salesperson, SalespersonPerformance } from './salesperson.models';
+import { Salesperson, SalespersonPerformance, SalesTarget, TargetAchievement } from './salesperson.models';
 import { SalespersonService } from './salesperson.service';
 
 @Component({
@@ -134,6 +134,75 @@ import { SalespersonService } from './salesperson.service';
               </div>
             }
           </p-card>
+
+          <p-card [header]="'Set Sales Target -- ' + selectedSalesperson()!.code">
+            <form [formGroup]="targetForm" (ngSubmit)="createTarget()" class="sp-page__form">
+              <div class="sp-page__row">
+                <label class="sp-page__field">
+                  Fiscal Period <span class="sp-page__required" aria-hidden="true">*</span>
+                  <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." formControlName="fiscalPeriodId" />
+                </label>
+                <label class="sp-page__field">
+                  Target Amount <span class="sp-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.01" step="0.01" formControlName="targetAmount" />
+                </label>
+              </div>
+              <div class="sp-page__form-actions">
+                <span></span>
+                <p-button type="submit" [loading]="creatingTarget()" [disabled]="targetForm.invalid" label="Set Target" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+
+          <p-card [header]="'Sales Targets -- ' + selectedSalesperson()!.code">
+            @if (targets().length === 0) {
+              <div class="sp-page__empty">
+                <p class="billing-empty__subtitle">No targets set yet -- use the form above.</p>
+              </div>
+            } @else {
+              <p-table [value]="targets()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Period</th>
+                    <th class="sp-page__amount-col">Target</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-target>
+                  <tr>
+                    <td>{{ target.fiscalPeriodName }}</td>
+                    <td class="sp-page__amount-col">{{ target.targetAmount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          @if (selectedFiscalPeriodId() !== null) {
+            <p-card [header]="'Target Achievement -- ' + selectedSalesperson()!.code">
+              @if (targetAchievement() !== null) {
+                <div class="sp-page__performance">
+                  <div class="sp-page__stat">
+                    <span class="sp-page__stat-label">Target</span>
+                    <span class="sp-page__stat-value">{{ targetAchievement()!.targetAmount | number: '1.2-2' }}</span>
+                  </div>
+                  <div class="sp-page__stat">
+                    <span class="sp-page__stat-label">Actual Revenue</span>
+                    <span class="sp-page__stat-value">{{ targetAchievement()!.actualRevenue | number: '1.2-2' }}</span>
+                  </div>
+                  <div class="sp-page__stat">
+                    <span class="sp-page__stat-label">Variance</span>
+                    <span class="sp-page__stat-value">{{ targetAchievement()!.variance | number: '1.2-2' }}</span>
+                  </div>
+                  <div class="sp-page__stat">
+                    <span class="sp-page__stat-label">Achievement %</span>
+                    <span class="sp-page__stat-value">{{ targetAchievement()!.achievementPercentage | number: '1.2-2' }}%</span>
+                  </div>
+                </div>
+              } @else {
+                <p class="billing-empty__subtitle">No target set for the selected period yet.</p>
+              }
+            </p-card>
+          }
         }
       </div>
     </gl-app-shell-layout>
@@ -152,13 +221,21 @@ export class SalespersonListPage {
   protected readonly selectedSalesperson = signal<Salesperson | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
   protected readonly performance = signal<SalespersonPerformance | null>(null);
+  protected readonly targets = signal<SalesTarget[]>([]);
+  protected readonly targetAchievement = signal<TargetAchievement | null>(null);
   protected readonly creating = signal(false);
+  protected readonly creatingTarget = signal(false);
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
     email: [''],
     commissionPercentage: [null as number | null, [Validators.required, Validators.min(0), Validators.max(100)]],
+  });
+
+  protected readonly targetForm = this.formBuilder.nonNullable.group({
+    fiscalPeriodId: [null as string | null, Validators.required],
+    targetAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
   });
 
   constructor() {
@@ -178,20 +255,25 @@ export class SalespersonListPage {
 
     this.selectedSalesperson.set(salesperson);
     this.performance.set(null);
+    this.targetAchievement.set(null);
+    this.loadTargets(salesperson.id);
 
     const fiscalPeriodId = this.selectedFiscalPeriodId();
     if (fiscalPeriodId !== null) {
       this.loadPerformance(salesperson.id, fiscalPeriodId);
+      this.loadTargetAchievement(salesperson.id, fiscalPeriodId);
     }
   }
 
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
     this.performance.set(null);
+    this.targetAchievement.set(null);
 
     const salesperson = this.selectedSalesperson();
     if (salesperson !== null && fiscalPeriodId !== null) {
       this.loadPerformance(salesperson.id, fiscalPeriodId);
+      this.loadTargetAchievement(salesperson.id, fiscalPeriodId);
     }
   }
 
@@ -234,10 +316,55 @@ export class SalespersonListPage {
       });
   }
 
+  protected createTarget(): void {
+    const salesperson = this.selectedSalesperson();
+
+    if (this.targetForm.invalid || salesperson === null) {
+      return;
+    }
+
+    const value = this.targetForm.getRawValue();
+    const fiscalPeriodId = value.fiscalPeriodId;
+    const targetAmount = value.targetAmount;
+
+    if (fiscalPeriodId === null || targetAmount === null) {
+      return;
+    }
+
+    this.creatingTarget.set(true);
+
+    this.salespersonService.createTarget(salesperson.id, { fiscalPeriodId, targetAmount }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Sales target set.');
+        this.targetForm.reset({ fiscalPeriodId: null, targetAmount: null });
+        this.creatingTarget.set(false);
+        this.loadTargets(salesperson.id);
+        if (this.selectedFiscalPeriodId() === fiscalPeriodId) {
+          this.loadTargetAchievement(salesperson.id, fiscalPeriodId);
+        }
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to set sales target.');
+        this.creatingTarget.set(false);
+      },
+    });
+  }
+
   private loadPerformance(salespersonId: string, fiscalPeriodId: string): void {
     this.salespersonService.getPerformance(salespersonId, fiscalPeriodId).subscribe({
       next: (performance) => this.performance.set(performance),
       error: () => this.toastService.error('Failed to load performance.'),
+    });
+  }
+
+  private loadTargets(salespersonId: string): void {
+    this.salespersonService.listTargets(salespersonId).subscribe((targets) => this.targets.set(targets));
+  }
+
+  private loadTargetAchievement(salespersonId: string, fiscalPeriodId: string): void {
+    this.salespersonService.getTargetAchievement(salespersonId, fiscalPeriodId).subscribe({
+      next: (achievement) => this.targetAchievement.set(achievement),
+      error: () => this.targetAchievement.set(null),
     });
   }
 
