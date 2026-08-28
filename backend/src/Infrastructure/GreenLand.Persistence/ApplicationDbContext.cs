@@ -634,6 +634,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
 
+    public DbSet<OrderSet> OrderSets => Set<OrderSet>();
+
+    public DbSet<OrderSetItem> OrderSetItems => Set<OrderSetItem>();
+
+    public DbSet<ClinicianOrderFavourite> ClinicianOrderFavourites => Set<ClinicianOrderFavourite>();
+
+    public DbSet<SurgeryCase> SurgeryCases => Set<SurgeryCase>();
+
+    public DbSet<AnaesthesiaRecord> AnaesthesiaRecords => Set<AnaesthesiaRecord>();
+
+    public DbSet<AnaesthesiaEvent> AnaesthesiaEvents => Set<AnaesthesiaEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

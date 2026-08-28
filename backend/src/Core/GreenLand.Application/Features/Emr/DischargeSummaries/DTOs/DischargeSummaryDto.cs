@@ -26,4 +26,8 @@ public sealed record DischargeSummaryDto(
     Guid PreparedBy,
     DateTimeOffset PreparedAt,
     Guid? FinalizedBy,
-    DateTimeOffset? FinalizedAt);
+    DateTimeOffset? FinalizedAt,
+    DateTimeOffset? SubmittedForReviewAt = null,
+    DateTimeOffset? ReviewedAt = null,
+    string? ReturnedForChangesReason = null,
+    string? Amendments = null);

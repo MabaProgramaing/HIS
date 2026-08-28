@@ -638,5 +638,17 @@ public interface IApplicationDbContext
 
     DbSet<TriageAssessment> TriageAssessments { get; }
 
+    DbSet<OrderSet> OrderSets { get; }
+
+    DbSet<OrderSetItem> OrderSetItems { get; }
+
+    DbSet<ClinicianOrderFavourite> ClinicianOrderFavourites { get; }
+
+    DbSet<SurgeryCase> SurgeryCases { get; }
+
+    DbSet<AnaesthesiaRecord> AnaesthesiaRecords { get; }
+
+    DbSet<AnaesthesiaEvent> AnaesthesiaEvents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

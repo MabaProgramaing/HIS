@@ -46,5 +46,9 @@ internal static class DischargeSummaryProjection
         s.FinalDiagnosisId, s.FinalDiagnosisText, s.RelevantHistory, s.KeyFindings, s.ProceduresSummary,
         s.SurgerySummary, s.LaboratorySummary, s.RadiologySummary, s.HospitalCourse, s.ConditionAtDischarge,
         s.DischargeMedications, s.FollowUpInstructions, s.Diet, s.Activity, s.WarningSigns,
-        s.Status.ToString(), s.PreparedBy, s.PreparedAt, s.FinalizedBy, s.FinalizedAt);
+        s.Status.ToString(), s.PreparedBy, s.PreparedAt, s.FinalizedBy, s.FinalizedAt,
+                s.SubmittedForReviewAt,
+                s.ReviewedAt,
+                s.ReturnedForChangesReason,
+                s.Amendments);
 }
