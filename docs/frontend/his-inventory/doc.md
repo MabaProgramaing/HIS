@@ -1,6 +1,55 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-29 (Phase 71: inventory KPIs — final phase of the P45–P71 plan)_
+_Last updated: 2026-08-29 (UI pass over the P62–P71 pages)_
+
+- **UI pass (2026-08-29): bringing the P62–P71 pages up to the module standard.**
+
+  Ten pages were added across P62–P71. Each built and linted green, so what follows never surfaced as
+  an error — but measured against the pages that came before, all ten diverged the same ways.
+
+  **Every empty state was rendering unstyled.** The pages emit `.inventory-empty` markup, but that
+  class is only a *mixin* in `shared/inventory-page.scss` — without a local `@include page.empty-state`
+  there is no centring, no padding, no muted colour and no icon circle, so it degraded to left-aligned
+  stacked text. All ~29 older pages include it; none of the ten did. One rule per stylesheet fixes it.
+
+  **Four dead `getById` endpoints are now live.** `returns`, `disposals`, `recalls` and `consignment`
+  are transactional records with lifecycle state and approval trails — the same shape as
+  supplier-returns and adjustments, which both have detail pages. Their services had `getById` methods
+  called by *zero* pages: dead code on both ends of the wire. They now have `:id` routes, clickable
+  rows and `[rowHover]`, and the read-heavy content (audit trail, evidence, linked ledger entry) moved
+  onto the detail page. The recall impact report moved there too — a list of patients to contact is
+  work to be done, not something to glance at in a dialog and dismiss.
+
+  **Consignment dropped from 1005 to 855 lines** by moving its agreement-line table and editing form
+  onto the detail page. Mature *list* pages run 238–375 lines; complexity belongs on a detail page,
+  which is where the 1038-line purchase-order detail sits.
+
+  **Banners cut from 65 to 22.** Ten pages carried nearly double the banner density of five mature
+  ones, stacking two or three explainers above the data. Tab-level explainers that restated what the
+  page is for — the subtitle already says that — became quiet hint lines via the `field-hint` mixin.
+  Banners that warn about consequence at the point of decision stayed: the disposal write-off warning,
+  the cold-chain stability assessment, the returns disposition rule.
+
+  **Summary tiles** on returns, disposals, recalls, cold-chain and replenishment, using the existing
+  `.inventory-kpi-grid` classes that eight mature pages already use. Cold-chain's two alert banners
+  became tiles rather than being duplicated.
+
+  **Barcode retirement now asks first.** It had three deactivate paths and no confirmation, while
+  replenishment confirmed for the same class of action — an inconsistency in my own work. On a scanner
+  the failure is silent: the code simply stops resolving with nothing to say why.
+
+  **Navigation rebalanced.** 46 links sat in sections of 2/8/4/4/**15**/**13**. Stock Operations split
+  into Stock Movement and Stock Control, Monitoring into Monitoring and Analysis, giving
+  2/8/4/4/7/7/5/8 — no section is a wall.
+
+  **The i18n parity spec was failing and I had not run it.** It flagged 10 keys as untranslated, all
+  false positives: "ABC", "VED", "GTIN", "EAN-13", "UPC", "Code 128" and "GS1 DataMatrix" are
+  standards-body identifiers written identically in Arabic. Fixed the *test* with a documented
+  allowlist rather than mistranslating them; the check stays strict for everything else.
+
+  Deliberately out of scope, because measurement showed they are app-wide traits rather than
+  regressions from these phases: inline validation errors (one file in 65 displays validation state)
+  and skeleton loaders (no page uses them).
 
 - **P71 (2026-08-29): inventory KPIs and analytics (spec §30). Final phase of the plan.**
 

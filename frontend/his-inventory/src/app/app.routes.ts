@@ -235,16 +235,32 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./returns/return-list.page').then((m) => m.ReturnListPage),
       },
       {
+        path: 'returns/:id',
+        loadComponent: () => import('./returns/return-detail.page').then((m) => m.ReturnDetailPage),
+      },
+      {
         path: 'disposals',
         loadComponent: () => import('./disposals/disposal-list.page').then((m) => m.DisposalListPage),
+      },
+      {
+        path: 'disposals/:id',
+        loadComponent: () => import('./disposals/disposal-detail.page').then((m) => m.DisposalDetailPage),
       },
       {
         path: 'recalls',
         loadComponent: () => import('./recalls/recall-list.page').then((m) => m.RecallListPage),
       },
       {
+        path: 'recalls/:id',
+        loadComponent: () => import('./recalls/recall-detail.page').then((m) => m.RecallDetailPage),
+      },
+      {
         path: 'consignment',
         loadComponent: () => import('./consignment/consignment-list.page').then((m) => m.ConsignmentListPage),
+      },
+      {
+        path: 'consignment/:id',
+        loadComponent: () => import('./consignment/consignment-detail.page').then((m) => m.ConsignmentDetailPage),
       },
       {
         path: 'replenishment',

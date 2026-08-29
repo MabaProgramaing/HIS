@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .recall-list {
@@ -91,4 +92,14 @@
 .recall-list__none {
   margin: 0;
   opacity: 0.7;
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.recall-list__row {
+  @include layout.clickable-row;
 }

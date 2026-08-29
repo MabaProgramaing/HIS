@@ -152,3 +152,9 @@
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}

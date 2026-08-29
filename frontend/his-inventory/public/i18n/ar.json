@@ -476,8 +476,10 @@
     "masterData": "البيانات المرجعية",
     "procurement": "المشتريات",
     "receivingQuality": "الاستلام والجودة",
-    "stockOperations": "عمليات المخزون",
-    "monitoringReports": "المتابعة والتقارير"
+    "stockMovement": "حركة المخزون",
+    "stockControl": "ضبط المخزون",
+    "analysis": "التحليل",
+    "monitoring": "المراقبة"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
@@ -1866,7 +1868,21 @@
       "Draft": "مسودة",
       "Posted": "مُرحّل",
       "Cancelled": "ملغى"
-    }
+    },
+    "kpiDraft": "مسودة",
+    "kpiPosted": "مُرحّل",
+    "kpiCancelled": "ملغى",
+    "backToList": "العودة إلى المرتجعات",
+    "whyReturned": "سبب الإرجاع",
+    "auditTrail": "مسار التدقيق",
+    "evidence": "الإثبات",
+    "returnedAt": "تاريخ الإرجاع",
+    "postedAt": "تاريخ الترحيل",
+    "ledgerEntry": "قيد السجل",
+    "notPostedYet": "لم يُرحّل بعد",
+    "originalIssue": "الصرف الأصلي",
+    "notFound": "لم يُعثر على هذا المرتجع.",
+    "ledgerHint": "يبقى الصرف الأصلي كما رُحّل تماماً. يجب أن يرى المدقق أن المخزون خرج ثم عاد، لا أنه لم يخرج قط."
   },
   "disposals": {
     "subtitle": "طلبات إتلاف المخزون وسجل الإتلاف. لا شيء يخرج من الرصيد قبل الموافقة.",
@@ -1941,7 +1957,22 @@
       "Damaged": "تالف",
       "Expired": "منتهي الصلاحية",
       "RecallHold": "محجوز للسحب"
-    }
+    },
+    "kpiAwaiting": "بانتظار الموافقة",
+    "kpiApproved": "مُعتمد ولم يُتلف بعد",
+    "kpiDisposed": "تم الإتلاف",
+    "backToList": "العودة إلى الإتلاف",
+    "justificationSection": "المبرر",
+    "approvalTrail": "مسار الموافقة",
+    "destructionEvidence": "إثبات الإتلاف",
+    "requestedAt": "تاريخ الطلب",
+    "approvedAt": "تاريخ الموافقة",
+    "disposedAt": "تاريخ الإتلاف",
+    "rejectionReason": "سبب الرفض",
+    "notDestroyedYet": "لم يُتلف بعد",
+    "notFound": "لم يُعثر على طلب الإتلاف.",
+    "approvalHint": "الموافقة تأذن بالإتلاف ولا تنفذه. يبقى على شخص ما إتلاف البضاعة وتسجيل ذلك منفصلاً.",
+    "evidenceHint": "لا يوجد قيد عكسي للإتلاف، لذا فالشهادة والشاهد هما ما يطلبه المفتش."
   },
   "recalls": {
     "subtitle": "الدفعات المسحوبة: ما تبقّى على الرف، ومن تلقّاها بالفعل.",
@@ -2002,7 +2033,16 @@
       "Active": "نشط",
       "Closed": "مغلق",
       "Cancelled": "مسحوب"
-    }
+    },
+    "kpiActive": "عمليات سحب نشطة",
+    "kpiBlocked": "الكمية المحجوبة",
+    "kpiLots": "الدفعات المتأثرة",
+    "backToList": "العودة إلى عمليات السحب",
+    "announcedAt": "تاريخ الإعلان",
+    "activatedAt": "تاريخ التفعيل",
+    "closedAt": "تاريخ الإغلاق",
+    "noBlockedLots": "لم تُحجب أي دفعات.",
+    "notFound": "لم يُعثر على عملية السحب."
   },
   "consignment": {
     "subtitle": "مخزون المورد على رفوفنا. لا ندفع عنه شيئاً حتى يُستخدم.",
@@ -2083,7 +2123,9 @@
       "Invoiced": "مفوترة",
       "Settled": "مدفوعة",
       "Disputed": "معترض عليها"
-    }
+    },
+    "backToList": "العودة إلى الاتفاقيات",
+    "notFound": "لم يُعثر على الاتفاقية."
   },
   "replenishment": {
     "subtitle": "مستويات المخزون لكل مستودع، وحلقات الصندوقين التي لا تحتاج أحداً ليقرأ تقريراً.",
@@ -2133,7 +2175,10 @@
       "InUse": "قيد الاستخدام",
       "Empty": "فارغ",
       "Replenishing": "قيد التزويد"
-    }
+    },
+    "kpiBreached": "مستويات مخترقة",
+    "kpiEmptyBins": "صناديق للتعبئة",
+    "kpiLevels": "المستويات المحددة"
   },
   "classification": {
     "subtitle": "محوران: ما يكلفه الصنف، وما يحدث للمريض حين لا يكون متوفراً.",
@@ -2234,7 +2279,9 @@
       "Code128": "Code 128",
       "Gs1DataMatrix": "GS1 DataMatrix",
       "QrCode": "رمز QR"
-    }
+    },
+    "deactivateConfirmTitle": "سحب هذا الرمز من الخدمة؟",
+    "deactivateConfirmMessage": "الرمز \"{{code}}\" لن يعود يُقرأ على الماسح. يبقى السجل محفوظاً ليمكن قراءة الاستلامات السابقة المسجلة عليه."
   },
   "coldChain": {
     "subtitle": "هل حافظت الثلاجة عليه، لا هل وصل بارداً فقط.",
@@ -2289,7 +2336,10 @@
       "UnderReview": "بانتظار التقييم",
       "ResolvedStockUsable": "المخزون صالح",
       "ResolvedStockCompromised": "المخزون متضرر"
-    }
+    },
+    "kpiFailing": "خارج المدى الآن",
+    "kpiNeverRead": "لم تُقرأ قط",
+    "kpiInRange": "ضمن المدى"
   },
   "scorecards": {
     "subtitle": "أداء الموردين الفعلي — مقيس من الطلبات والاستلامات والفحوصات، لا مخزَّن.",

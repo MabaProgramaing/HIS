@@ -80,17 +80,33 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
           }
         </header>
 
-        @if (failingCount() > 0) {
-          <p-message severity="error" [closable]="false">
-            {{ 'coldChain.failingNow' | translate: { count: failingCount() } }}
-          </p-message>
-        }
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card inventory-kpi-card--danger">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+              {{ 'coldChain.kpiFailing' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ failingCount() }}</span>
+          </div>
 
-        @if (unreadCount() > 0) {
-          <p-message severity="warn" [closable]="false">
-            {{ 'coldChain.neverRead' | translate: { count: unreadCount() } }}
-          </p-message>
-        }
+          <div class="inventory-kpi-card inventory-kpi-card--warning">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-question-circle" aria-hidden="true"></i></span>
+              {{ 'coldChain.kpiNeverRead' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ unreadCount() }}</span>
+          </div>
+
+          <div class="inventory-kpi-card inventory-kpi-card--success">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+              {{ 'coldChain.kpiInRange' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ inRangeCount() }}</span>
+          </div>
+        </div>
+
+
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
           <p-tablist>
@@ -101,9 +117,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
 
           <p-tabpanels>
             <p-tabpanel value="status">
-              <p-message severity="info" [closable]="false">
-                {{ 'coldChain.statusHint' | translate }}
-              </p-message>
+              <p class="cold-chain__hint">{{ 'coldChain.statusHint' | translate }}</p>
 
               <div class="cold-chain__card">
                 <p-table [value]="status()" [loading]="loading()" dataKey="locationId" styleClass="inventory-table">
@@ -422,6 +436,12 @@ export class ColdChainPage {
   protected readonly failingCount = computed(() => this.status().filter((s) => s.isCurrentlyOutOfRange).length);
 
   protected readonly unreadCount = computed(() => this.status().filter((s) => s.hasNeverBeenRead).length);
+
+
+  /** Locations reading in range right now — the reassuring half of the same picture. */
+  protected readonly inRangeCount = computed(
+    () => this.status().filter((s) => !s.isCurrentlyOutOfRange && !s.hasNeverBeenRead).length,
+  );
 
   protected readonly readingForm = this.formBuilder.nonNullable.group({
     warehouseId: ['', [Validators.required]],
