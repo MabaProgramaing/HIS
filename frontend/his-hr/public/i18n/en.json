@@ -2649,6 +2649,10 @@
     },
     "requirements": {
       "title": "Roster Requirements",
+      "tabs": {
+        "requirements": "Requirements",
+        "policies": "Scheduling Policies"
+      },
       "newTitle": "New Requirement",
       "selectFacilityPlaceholder": "Select facility...",
       "orgUnit": "Org Unit",
@@ -2676,6 +2680,28 @@
         "activated": "Requirement activated.",
         "deactivated": "Requirement deactivated.",
         "updateStatusFailed": "Failed to update requirement status."
+      }
+    },
+    "policies": {
+      "newTitle": "New Scheduling Policy",
+      "editTitle": "Revise Scheduling Policy",
+      "allFacilitiesGlobal": "All facilities (company-wide)",
+      "allFacilities": "All facilities",
+      "minimumRestHours": "Minimum Rest Hours",
+      "maxConsecutiveDays": "Maximum Consecutive Days",
+      "effectiveFrom": "Effective From",
+      "reviseButton": "Save Revision",
+      "listTitle": "Scheduling Policies",
+      "columnMinimumRestHours": "Min. Rest Hours",
+      "columnMaxConsecutiveDays": "Max. Consecutive Days",
+      "empty": "No scheduling policies defined yet -- the built-in defaults (11 hours rest, 6 consecutive days) apply everywhere.",
+      "toast": {
+        "created": "Scheduling policy created.",
+        "revised": "A new scheduling policy version was created.",
+        "saveFailed": "Failed to save scheduling policy.",
+        "activated": "Scheduling policy activated.",
+        "deactivated": "Scheduling policy deactivated.",
+        "updateStatusFailed": "Failed to update scheduling policy status."
       }
     }
   },

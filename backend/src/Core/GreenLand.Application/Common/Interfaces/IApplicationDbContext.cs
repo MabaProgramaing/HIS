@@ -516,6 +516,8 @@ public interface IApplicationDbContext
 
     DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
 
+    DbSet<SchedulingPolicy> SchedulingPolicies { get; }
+
     DbSet<WorkAuthorization> WorkAuthorizations { get; }
 
     DbSet<Committee> Committees { get; }

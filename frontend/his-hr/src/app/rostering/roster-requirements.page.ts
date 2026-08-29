@@ -6,6 +6,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -17,9 +18,13 @@ import { Shift } from '../shifts/shift.models';
 import { ShiftService } from '../shifts/shift.service';
 import { RosterRequirement, WEEKDAYS } from './roster.models';
 import { RosterRequirementService } from './roster.service';
+import { SchedulingPolicy } from './scheduling-policy.models';
+import { SchedulingPolicyService } from './scheduling-policy.service';
 
 /** `WEEKDAYS[].value` matches System.DayOfWeek (Sunday = 0); index maps positionally to `rostering.days.*`. */
 const DAY_TRANSLATION_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+type RosterRequirementsTab = 'requirements' | 'policies';
 
 @Component({
   selector: 'his-hr-roster-requirements-page',
@@ -46,6 +51,30 @@ const DAY_TRANSLATION_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thurs
       <div class="master-data-page">
         <h1>{{ 'rostering.requirements.title' | translate }}</h1>
 
+        <div class="master-data-page__tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="master-data-page__tab"
+            [class.master-data-page__tab--active]="activeTab() === 'requirements'"
+            [attr.aria-selected]="activeTab() === 'requirements'"
+            (click)="activeTab.set('requirements')"
+          >
+            {{ 'rostering.requirements.tabs.requirements' | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="master-data-page__tab"
+            [class.master-data-page__tab--active]="activeTab() === 'policies'"
+            [attr.aria-selected]="activeTab() === 'policies'"
+            (click)="activeTab.set('policies')"
+          >
+            {{ 'rostering.requirements.tabs.policies' | translate }}
+          </button>
+        </div>
+
+        @if (activeTab() === 'requirements') {
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'rostering.requirements.newTitle' | translate }}</h2>
@@ -177,6 +206,93 @@ const DAY_TRANSLATION_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thurs
             </p-table>
           </section>
         </div>
+        }
+
+        @if (activeTab() === 'policies') {
+        <div class="master-data-page__grid">
+          <section class="master-data-page__card">
+            <h2 class="master-data-page__card-title">
+              {{ (editingPolicyId() ? 'rostering.policies.editTitle' : 'rostering.policies.newTitle') | translate }}
+            </h2>
+
+            <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="master-data-page__form">
+              <label class="master-data-page__field">
+                {{ 'common.facility' | translate }}
+                <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingPolicyId()">
+                  <option [ngValue]="null">{{ 'rostering.policies.allFacilitiesGlobal' | translate }}</option>
+                  @for (facility of facilities(); track facility.id) {
+                    <option [ngValue]="facility.id">{{ facility.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <gl-input [label]="'rostering.policies.minimumRestHours' | translate" type="number" formControlName="minimumRestHours" [required]="true" placeholder="e.g. 11" />
+              <gl-input [label]="'rostering.policies.maxConsecutiveDays' | translate" type="number" formControlName="maxConsecutiveDays" [required]="true" placeholder="e.g. 6" />
+              <gl-input
+                [label]="'rostering.policies.effectiveFrom' | translate"
+                type="date"
+                placeholder="YYYY-MM-DD"
+                formControlName="effectiveFrom"
+                [required]="true"
+              />
+
+              <div class="master-data-page__form-actions">
+                @if (editingPolicyId()) {
+                  <gl-button type="button" variant="secondary" (pressed)="cancelEditPolicy()">{{ 'common.cancel' | translate }}</gl-button>
+                }
+                <gl-button [loading]="savingPolicy()" [disabled]="policyForm.invalid" (pressed)="savePolicy()">
+                  {{ (editingPolicyId() ? 'rostering.policies.reviseButton' : 'common.create') | translate }}
+                </gl-button>
+              </div>
+            </form>
+          </section>
+
+          <section class="master-data-page__card">
+            <div class="master-data-page__card-header">
+              <h2 class="master-data-page__card-title">{{ 'rostering.policies.listTitle' | translate }}</h2>
+              <label class="master-data-page__toggle">
+                <input type="checkbox" [checked]="showInactivePolicies()" (change)="toggleShowInactivePolicies()" />
+                {{ 'common.showInactive' | translate }}
+              </label>
+            </div>
+
+            @if (policies().length === 0) {
+              <p class="master-data-page__empty">{{ 'rostering.policies.empty' | translate }}</p>
+            } @else {
+              <div class="master-data-page__table-wrap">
+                <table class="master-data-page__table">
+                  <thead>
+                    <tr>
+                      <th>{{ 'common.facility' | translate }}</th>
+                      <th>{{ 'rostering.policies.columnMinimumRestHours' | translate }}</th>
+                      <th>{{ 'rostering.policies.columnMaxConsecutiveDays' | translate }}</th>
+                      <th>{{ 'rostering.policies.effectiveFrom' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (policy of policies(); track policy.id) {
+                      <tr (click)="editPolicy(policy)" class="master-data-page__row">
+                        <td>{{ policy.facilityName ?? ('rostering.policies.allFacilities' | translate) }}</td>
+                        <td>{{ policy.minimumRestHours }}</td>
+                        <td>{{ policy.maxConsecutiveDays }}</td>
+                        <td>{{ policy.effectiveFrom }}</td>
+                        <td>{{ (policy.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
+                        <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
+                          <gl-button variant="ghost" (pressed)="togglePolicyActive(policy)">
+                            {{ (policy.isActive ? 'common.deactivate' : 'common.activate') | translate }}
+                          </gl-button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        </div>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -188,9 +304,24 @@ export class RosterRequirementsPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly shiftService = inject(ShiftService);
   private readonly jobService = inject(JobService);
+  private readonly schedulingPolicyService = inject(SchedulingPolicyService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+
+  protected readonly activeTab = signal<RosterRequirementsTab>('requirements');
+
+  protected readonly policies = signal<SchedulingPolicy[]>([]);
+  protected readonly showInactivePolicies = signal(false);
+  protected readonly savingPolicy = signal(false);
+  protected readonly editingPolicyId = signal<string | null>(null);
+
+  protected readonly policyForm = this.formBuilder.nonNullable.group({
+    facilityId: [null as string | null],
+    minimumRestHours: [11, [Validators.required, Validators.min(0.01)]],
+    maxConsecutiveDays: [6, [Validators.required, Validators.min(1)]],
+    effectiveFrom: ['', Validators.required],
+  });
 
   protected readonly weekdays = computed(() => {
     this.translate.currentLang();
@@ -220,6 +351,7 @@ export class RosterRequirementsPage {
     this.shiftService.listShifts(null, false).subscribe((shifts) => this.shifts.set([...shifts]));
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
     this.loadRequirements();
+    this.loadPolicies();
   }
 
   protected dayLabel(dayName: string | null): string {
@@ -301,5 +433,80 @@ export class RosterRequirementsPage {
 
   private loadRequirements(): void {
     this.requirementService.list(null, this.showInactive()).subscribe((requirements) => this.requirements.set([...requirements]));
+  }
+
+  // --- Scheduling Policies (P2 gap-analysis finding: rest/consecutive-days rules were hardcoded
+  // constants) --- Editing a policy means revising it (a new, later-effective row), never mutating the
+  // one being "edited", the same convention already established for end-of-service policies.
+
+  protected editPolicy(policy: SchedulingPolicy): void {
+    this.editingPolicyId.set(policy.id);
+    this.policyForm.patchValue({
+      facilityId: policy.facilityId,
+      minimumRestHours: policy.minimumRestHours,
+      maxConsecutiveDays: policy.maxConsecutiveDays,
+      effectiveFrom: '',
+    });
+    this.policyForm.controls.facilityId.disable();
+  }
+
+  protected cancelEditPolicy(): void {
+    this.editingPolicyId.set(null);
+    this.policyForm.controls.facilityId.enable();
+    this.policyForm.reset({ facilityId: null, minimumRestHours: 11, maxConsecutiveDays: 6, effectiveFrom: '' });
+  }
+
+  protected toggleShowInactivePolicies(): void {
+    this.showInactivePolicies.update((value) => !value);
+    this.loadPolicies();
+  }
+
+  protected togglePolicyActive(policy: SchedulingPolicy): void {
+    const nextActive = !policy.isActive;
+
+    this.schedulingPolicyService.setActive(policy.id, nextActive).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(nextActive ? 'rostering.policies.toast.activated' : 'rostering.policies.toast.deactivated'));
+        this.loadPolicies();
+      },
+      error: () => this.toastService.error(this.translate.instant('rostering.policies.toast.updateStatusFailed')),
+    });
+  }
+
+  protected savePolicy(): void {
+    if (this.policyForm.invalid) {
+      return;
+    }
+
+    const value = this.policyForm.getRawValue();
+    const editingId = this.editingPolicyId();
+    this.savingPolicy.set(true);
+
+    const request$: Observable<unknown> = editingId
+      ? this.schedulingPolicyService.revise(
+          { previousPolicyId: editingId, effectiveFrom: value.effectiveFrom, minimumRestHours: value.minimumRestHours, maxConsecutiveDays: value.maxConsecutiveDays },
+          crypto.randomUUID(),
+        )
+      : this.schedulingPolicyService.create(
+          { facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, minimumRestHours: value.minimumRestHours, maxConsecutiveDays: value.maxConsecutiveDays },
+          crypto.randomUUID(),
+        );
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(editingId ? 'rostering.policies.toast.revised' : 'rostering.policies.toast.created'));
+        this.savingPolicy.set(false);
+        this.cancelEditPolicy();
+        this.loadPolicies();
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('rostering.policies.toast.saveFailed'));
+        this.savingPolicy.set(false);
+      },
+    });
+  }
+
+  private loadPolicies(): void {
+    this.schedulingPolicyService.list(null, this.showInactivePolicies()).subscribe((policies) => this.policies.set([...policies]));
   }
 }

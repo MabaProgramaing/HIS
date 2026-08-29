@@ -2649,6 +2649,10 @@
     },
     "requirements": {
       "title": "متطلبات الجدولة",
+      "tabs": {
+        "requirements": "المتطلبات",
+        "policies": "سياسات الجدولة"
+      },
       "newTitle": "متطلب جديد",
       "selectFacilityPlaceholder": "اختر المرفق...",
       "orgUnit": "الوحدة التنظيمية",
@@ -2676,6 +2680,28 @@
         "activated": "تم تفعيل المتطلب.",
         "deactivated": "تم إلغاء تفعيل المتطلب.",
         "updateStatusFailed": "تعذّر تحديث حالة المتطلب."
+      }
+    },
+    "policies": {
+      "newTitle": "سياسة جدولة جديدة",
+      "editTitle": "إصدار نسخة جديدة من سياسة الجدولة",
+      "allFacilitiesGlobal": "كل المنشآت (على مستوى الشركة)",
+      "allFacilities": "كل المنشآت",
+      "minimumRestHours": "الحد الأدنى لساعات الراحة",
+      "maxConsecutiveDays": "الحد الأقصى للأيام المتتالية",
+      "effectiveFrom": "ساري اعتباراً من",
+      "reviseButton": "حفظ النسخة الجديدة",
+      "listTitle": "سياسات الجدولة",
+      "columnMinimumRestHours": "الحد الأدنى لساعات الراحة",
+      "columnMaxConsecutiveDays": "الحد الأقصى للأيام المتتالية",
+      "empty": "لا توجد سياسات جدولة معرّفة بعد — القيم الافتراضية المضمّنة (11 ساعة راحة، 6 أيام متتالية) مطبّقة بكل مكان.",
+      "toast": {
+        "created": "تم إنشاء سياسة الجدولة.",
+        "revised": "تم إنشاء نسخة جديدة من سياسة الجدولة.",
+        "saveFailed": "فشل حفظ سياسة الجدولة.",
+        "activated": "تم تفعيل سياسة الجدولة.",
+        "deactivated": "تم إلغاء تفعيل سياسة الجدولة.",
+        "updateStatusFailed": "فشل تحديث حالة سياسة الجدولة."
       }
     }
   },

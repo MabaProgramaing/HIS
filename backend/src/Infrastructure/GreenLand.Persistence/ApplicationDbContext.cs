@@ -513,6 +513,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
 
+    public DbSet<SchedulingPolicy> SchedulingPolicies => Set<SchedulingPolicy>();
+
     public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
 
     public DbSet<Committee> Committees => Set<Committee>();

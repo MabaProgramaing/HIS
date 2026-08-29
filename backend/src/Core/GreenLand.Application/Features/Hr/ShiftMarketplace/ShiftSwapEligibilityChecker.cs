@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Application.Features.Hr.Credentials.Queries.GetEmployeeCredentialCompliance;
 using GreenLand.Application.Features.Hr.Rostering;
+using GreenLand.Application.Features.Hr.SchedulingPolicies;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.ShiftMarketplace;
@@ -14,8 +15,9 @@ namespace GreenLand.Application.Features.Hr.ShiftMarketplace;
 /// (docs/backend/HR/2026-08-28-hr-spec-gap-analysis-and-execution-plan.md) confirmed it never actually did.
 /// Reuses the same building blocks <see cref="RosterConflictDetector"/> already uses for ordinary roster
 /// publishing rather than a second, independent implementation: <see cref="GetEmployeeCredentialComplianceQueryHandler"/>
-/// for the mandatory-credential check, and <see cref="RosterConflictDetector"/>'s own minimum-rest constant
-/// and shift-boundary math for the rest-period check.
+/// for the mandatory-credential check, <see cref="RosterConflictDetector"/>'s own shift-boundary math, and
+/// <see cref="SchedulingPolicyResolver"/> (P2 gap-analysis finding: the minimum-rest rule is now a real
+/// per-facility policy, not a hardcoded constant) for the rest-period check.
 /// </summary>
 public static class ShiftSwapEligibilityChecker
 {
@@ -30,17 +32,18 @@ public static class ShiftSwapEligibilityChecker
         CancellationToken cancellationToken)
     {
         // Job match: whoever ends up doing the work must hold the same job as whoever it was scheduled for
-        // -- a swap/offer/pickup changes who does the shift, never what job it's staffed under.
+        // -- a swap/offer/pickup changes who does the shift, never what job it's staffed under. Also carries
+        // each employee's facility along for the rest-period policy lookup below.
         var jobsByEmployee = await (
             from e in dbContext.Employees.AsNoTracking()
             where e.Id == givingUpEmployeeId || e.Id == receivingEmployeeId
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
-            select new { e.Id, p.JobId })
-            .ToDictionaryAsync(x => x.Id, x => x.JobId, cancellationToken);
+            select new { e.Id, p.JobId, p.FacilityId })
+            .ToDictionaryAsync(x => x.Id, x => x, cancellationToken);
 
-        if (jobsByEmployee.TryGetValue(givingUpEmployeeId, out var givingUpJobId)
-            && jobsByEmployee.TryGetValue(receivingEmployeeId, out var receivingJobId)
-            && givingUpJobId != receivingJobId)
+        if (jobsByEmployee.TryGetValue(givingUpEmployeeId, out var givingUp)
+            && jobsByEmployee.TryGetValue(receivingEmployeeId, out var receiving)
+            && givingUp.JobId != receiving.JobId)
         {
             return Result.Failure(Error.Conflict(
                 "ShiftSwapRequest.JobMismatch", "The receiving employee does not hold the same job as the shift being given up."));
@@ -88,6 +91,10 @@ public static class ShiftSwapEligibilityChecker
         var candidateStart = RosterConflictDetector.ComputeShiftStart(entryDate, shift);
         var candidateEnd = RosterConflictDetector.ComputeShiftEnd(entryDate, shift);
 
+        var receivingFacilityId = jobsByEmployee.TryGetValue(receivingEmployeeId, out var receivingInfo) ? (Guid?)receivingInfo.FacilityId : null;
+        var (minimumRestHoursForFacility, _) = await SchedulingPolicyResolver.ResolveAsync(dbContext, receivingFacilityId, entryDate, cancellationToken);
+        var minimumRestBetweenShifts = TimeSpan.FromHours((double)minimumRestHoursForFacility);
+
         foreach (var nearbyEntry in nearbyEntries)
         {
             if (!otherShiftsById.TryGetValue(nearbyEntry.ShiftId, out var otherShift))
@@ -98,12 +105,12 @@ public static class ShiftSwapEligibilityChecker
 
             var rest = otherStart >= candidateEnd ? otherStart - candidateEnd : candidateStart - otherEnd;
 
-            if (rest >= TimeSpan.Zero && rest < RosterConflictDetector.MinimumRestBetweenShifts)
+            if (rest >= TimeSpan.Zero && rest < minimumRestBetweenShifts)
             {
                 return Result.Failure(Error.Conflict(
                     "ShiftSwapRequest.InsufficientRest",
                     $"The receiving employee would have only {rest.TotalHours:0.#} hours of rest around this shift " +
-                    $"(minimum {RosterConflictDetector.MinimumRestBetweenShifts.TotalHours:0})."));
+                    $"(minimum {minimumRestBetweenShifts.TotalHours:0})."));
             }
         }
 

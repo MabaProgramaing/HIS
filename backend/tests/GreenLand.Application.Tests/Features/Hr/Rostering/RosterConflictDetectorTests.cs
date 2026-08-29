@@ -330,6 +330,33 @@ public sealed class RosterConflictDetectorTests : IDisposable
         Assert.Empty(conflicts);
     }
 
+    [Fact]
+    public async Task DetectAsync_FacilitySpecificSchedulingPolicyWithShorterMinimumRest_HonorsThePolicyNotTheDefault()
+    {
+        // Same 10h59m gap the default-11h test above correctly flags as a violation -- proves the P2
+        // gap-analysis fix (SchedulingPolicyResolver replacing the hardcoded 11-hour constant) actually
+        // changes detector behavior end-to-end, not just in an isolated resolver unit test.
+        var policy = SchedulingPolicy.Create(_facilityId, new DateOnly(2026, 1, 1), minimumRestHours: 10m, maxConsecutiveDays: 6);
+        _fixture.DbContext.SchedulingPolicies.Add(policy);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var orgUnitId = CreateOrgUnit("OU-REST-POLICY");
+        var eveningShiftId = CreateShift("EVE", new TimeOnly(14, 0), new TimeOnly(22, 0), false);
+        var earlyMorningShiftId = CreateShift("EARLY", new TimeOnly(8, 59), new TimeOnly(16, 59), false);
+
+        var day1 = new DateOnly(2026, 3, 2);
+        var day2 = day1.AddDays(1);
+        var periodId = CreateRosterPeriod(orgUnitId, day1, day2);
+        var employeeId = CreateEmployee("EMP-REST-POLICY", orgUnitId);
+        CreateRosterEntry(periodId, employeeId, eveningShiftId, day1);
+        CreateRosterEntry(periodId, employeeId, earlyMorningShiftId, day2);
+
+        var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.RestViolation);
+
+        Assert.Empty(conflicts);
+    }
+
     // ---------- Max Consecutive Shift Violation (boundary: 6 vs 7 consecutive days) ----------
 
     [Fact]
