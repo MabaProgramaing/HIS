@@ -7,8 +7,7 @@ import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import {
   CANCELLABLE_EXPENSE_CLAIM_STATUSES,
   EXPENSE_CATEGORIES,
@@ -56,26 +55,16 @@ import { ExpenseClaimService } from './expense-claims.service';
           @if (c.status === 'Pending') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'expenseClaims.detail.decisionTitle' | translate }} ({{ c.currentStage }})</div>
+              <p>{{ 'expenseClaims.detail.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'expenseClaims.detail.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="claim-approver">
-                  {{ 'expenseClaims.detail.approvingAs' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="claim-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'expenseClaims.detail.selectEmployeePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input [label]="'expenseClaims.detail.commentsLabel' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'expenseClaims.detail.approve' | translate }}</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'expenseClaims.detail.reject' | translate }}</gl-button>
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'expenseClaims.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'expenseClaims.detail.reject' | translate }}</gl-button>
               </div>
             </section>
           }
@@ -193,7 +182,7 @@ import { ExpenseClaimService } from './expense-claims.service';
 })
 export class ExpenseClaimDetailPage {
   private readonly claimService = inject(ExpenseClaimService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
@@ -220,12 +209,12 @@ export class ExpenseClaimDetailPage {
   protected readonly claim = signal<ExpenseClaim | null>(null);
   protected readonly lines = signal<ExpenseClaimLine[]>([]);
   protected readonly approvals = signal<ExpenseClaimApproval[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
   protected readonly addingLine = signal(false);
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
   protected cancelReasonInput = '';
 
@@ -239,7 +228,16 @@ export class ExpenseClaimDetailPage {
   private claimId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -256,7 +254,6 @@ export class ExpenseClaimDetailPage {
   }
 
   private load(): void {
-    this.approverIdInput = null;
     this.commentsInput = '';
     this.cancelReasonInput = '';
     this.claimService.getById(this.claimId).subscribe((claim) => this.claim.set(claim));
@@ -321,13 +318,15 @@ export class ExpenseClaimDetailPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.claimService.approve(this.claimId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.claimService.approve(this.claimId, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('expenseClaims.toast.approved'));
         this.load();
@@ -340,13 +339,15 @@ export class ExpenseClaimDetailPage {
   }
 
   protected reject(): void {
-    if (!this.approverIdInput || !this.commentsInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId || !this.commentsInput) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.claimService.reject(this.claimId, this.approverIdInput, this.commentsInput).subscribe({
+    this.claimService.reject(this.claimId, approverId, this.commentsInput).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('expenseClaims.toast.rejected'));
         this.load();

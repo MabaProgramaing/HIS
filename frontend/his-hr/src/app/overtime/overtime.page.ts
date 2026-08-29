@@ -6,6 +6,7 @@ import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { OVERTIME_STATUSES, OVERTIME_TYPES, OvertimeRequest } from './overtime.models';
 import { OvertimeService } from './overtime.service';
 
@@ -96,26 +97,16 @@ import { OvertimeService } from './overtime.service';
                         @if (r.validatedActualMinutes !== null) { <p>{{ translate.instant('overtime.list.validatedActual', { minutes: r.validatedActualMinutes }) }}</p> }
 
                         @if (r.status === 'Pending') {
+                          <p>{{ 'overtime.list.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+                          @if (!myEmployeeId()) {
+                            <p>{{ 'overtime.list.approverNotLinked' | translate }}</p>
+                          }
                           <div class="eval-page__row">
-                            <label class="master-data-page__field" for="overtime-approver">
-                              {{ 'overtime.list.approver' | translate }}
-                              <p-select
-                                inputId="overtime-approver"
-                                [(ngModel)]="approverIdInput"
-                                [ngModelOptions]="{ standalone: true }"
-                                [options]="employees()"
-                                optionLabel="fullName"
-                                optionValue="id"
-                                [placeholder]="'overtime.selectEmployee' | translate"
-                                [filter]="true"
-                                fluid
-                              />
-                            </label>
                             <gl-input [label]="'overtime.list.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <div class="eval-page__actions">
-                            <gl-button [disabled]="!approverIdInput" (pressed)="approve(r)">{{ 'overtime.list.approveButton' | translate }}</gl-button>
-                            <gl-button variant="danger" [disabled]="!approverIdInput" (pressed)="reject(r)">{{ 'overtime.list.rejectButton' | translate }}</gl-button>
+                            <gl-button [disabled]="!myEmployeeId()" (pressed)="approve(r)">{{ 'overtime.list.approveButton' | translate }}</gl-button>
+                            <gl-button variant="danger" [disabled]="!myEmployeeId()" (pressed)="reject(r)">{{ 'overtime.list.rejectButton' | translate }}</gl-button>
                           </div>
                         }
 
@@ -140,6 +131,7 @@ import { OvertimeService } from './overtime.service';
 export class OvertimePage {
   private readonly overtimeService = inject(OvertimeService);
   private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
@@ -152,8 +144,9 @@ export class OvertimePage {
   protected readonly requests = signal<OvertimeRequest[]>([]);
   protected readonly creating = signal(false);
   protected readonly expandedId = signal<string | null>(null);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -167,6 +160,16 @@ export class OvertimePage {
 
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
     this.loadRequests();
   }
 
@@ -221,16 +224,17 @@ export class OvertimePage {
 
   protected toggleExpanded(id: string): void {
     this.expandedId.set(this.expandedId() === id ? null : id);
-    this.approverIdInput = null;
     this.commentsInput = '';
   }
 
   protected approve(request: OvertimeRequest): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
-    this.overtimeService.approve(request.id, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.overtimeService.approve(request.id, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('overtime.toast.approved'));
         this.loadRequests();
@@ -240,11 +244,13 @@ export class OvertimePage {
   }
 
   protected reject(request: OvertimeRequest): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
-    this.overtimeService.reject(request.id, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.overtimeService.reject(request.id, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('overtime.toast.rejected'));
         this.expandedId.set(null);

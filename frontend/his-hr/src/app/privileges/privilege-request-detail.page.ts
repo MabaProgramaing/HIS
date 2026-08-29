@@ -3,10 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import {
   PRIVILEGE_APPROVAL_DECISIONS,
   PRIVILEGE_APPROVAL_STAGES,
@@ -22,7 +20,7 @@ import { PrivilegeService } from './privilege.service';
 @Component({
   selector: 'his-hr-privilege-request-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -55,26 +53,16 @@ import { PrivilegeService } from './privilege.service';
               <div class="contract-form__section-title">
                 {{ 'privileges.requestDetail.governanceDecision' | translate }} ({{ approvalStageLabel(req.currentApprovalStage) }})
               </div>
+              <p>{{ 'privileges.requestDetail.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'privileges.requestDetail.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="privilege-approver">
-                  {{ 'privileges.requestDetail.approver' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="privilege-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'privileges.requestDetail.selectApprover' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input [label]="'privileges.requestDetail.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'privileges.requestDetail.approveStage' | translate }}</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'privileges.requestDetail.reject' | translate }}</gl-button>
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'privileges.requestDetail.approveStage' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="reject()">{{ 'privileges.requestDetail.reject' | translate }}</gl-button>
               </div>
             </section>
           }
@@ -144,7 +132,7 @@ import { PrivilegeService } from './privilege.service';
 })
 export class PrivilegeRequestDetailPage {
   private readonly privilegeService = inject(PrivilegeService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
@@ -152,17 +140,26 @@ export class PrivilegeRequestDetailPage {
   protected readonly request = signal<PrivilegeRequest | null>(null);
   protected readonly approvals = signal<PrivilegeApproval[]>([]);
   protected readonly grants = signal<PrivilegeHistory[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
 
   private requestId: string;
 
   constructor() {
     this.requestId = this.route.snapshot.paramMap.get('id') as string;
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
     this.load();
   }
 
@@ -189,23 +186,27 @@ export class PrivilegeRequestDetailPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.runAction(
-      this.privilegeService.approveRequestStage(this.requestId, this.approverIdInput, this.commentsInput || null),
+      this.privilegeService.approveRequestStage(this.requestId, approverId, this.commentsInput || null),
       'privileges.toast.approvalRecorded',
     );
   }
 
   protected reject(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.runAction(
-      this.privilegeService.rejectRequest(this.requestId, this.approverIdInput, this.commentsInput || null),
+      this.privilegeService.rejectRequest(this.requestId, approverId, this.commentsInput || null),
       'privileges.toast.requestRejected',
     );
   }
@@ -276,7 +277,6 @@ export class PrivilegeRequestDetailPage {
       next: () => {
         this.toastService.success(this.translate.instant(successKey));
         this.actionLoading.set(false);
-        this.approverIdInput = null;
         this.commentsInput = '';
         this.load();
       },

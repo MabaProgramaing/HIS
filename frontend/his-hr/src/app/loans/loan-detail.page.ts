@@ -4,17 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { CANCELLABLE_LOAN_STATUSES, EmployeeLoan, LOAN_STATUSES, LOAN_TYPES } from './loans.models';
 import { LoanService } from './loans.service';
 
 @Component({
   selector: 'his-hr-loan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -40,21 +38,11 @@ import { LoanService } from './loans.service';
           @if (l.status === 'PendingApproval') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'loans.detail.decisionTitle' | translate }}</div>
+              <p>{{ 'loans.detail.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'loans.detail.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="loan-approver">
-                  {{ 'loans.detail.approvingAs' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="loan-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'loans.detail.selectEmployeePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input
                   [label]="'loans.detail.rejectionReason' | translate"
                   [(ngModel)]="rejectReasonInput"
@@ -63,7 +51,7 @@ import { LoanService } from './loans.service';
                 />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'loans.detail.approve' | translate }}</gl-button>
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'loans.detail.approve' | translate }}</gl-button>
                 <gl-button variant="danger" [disabled]="!rejectReasonInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'loans.detail.reject' | translate }}</gl-button>
               </div>
             </section>
@@ -105,13 +93,14 @@ import { LoanService } from './loans.service';
 })
 export class LoanDetailPage {
   private readonly loanService = inject(LoanService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   protected readonly translate = inject(TranslateService);
 
   protected readonly loan = signal<EmployeeLoan | null>(null);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
 
@@ -125,14 +114,22 @@ export class LoanDetailPage {
     return Object.fromEntries(LOAN_TYPES.map((t) => [t.name, this.translate.instant(`loans.types.${t.translationKey}`)]));
   });
 
-  protected approverIdInput: string | null = null;
   protected rejectReasonInput = '';
   protected cancelReasonInput = '';
 
   private loanId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -149,7 +146,6 @@ export class LoanDetailPage {
   }
 
   private load(): void {
-    this.approverIdInput = null;
     this.rejectReasonInput = '';
     this.cancelReasonInput = '';
     this.loanService.getById(this.loanId).subscribe((loan) => this.loan.set(loan));
@@ -176,11 +172,13 @@ export class LoanDetailPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
-    this.runLifecycleAction(this.loanService.approve(this.loanId, this.approverIdInput), this.translate.instant('loans.toast.approved'));
+    this.runLifecycleAction(this.loanService.approve(this.loanId, approverId), this.translate.instant('loans.toast.approved'));
   }
 
   protected reject(): void {

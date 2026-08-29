@@ -3,17 +3,15 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { LEAVE_REQUEST_DECISIONS, LEAVE_REQUEST_STAGES, LEAVE_REQUEST_STATUSES, LeaveRequest, LeaveRequestApproval } from './leave-requests.models';
 import { LeaveRequestService } from './leave-requests.service';
 
 @Component({
   selector: 'his-hr-leave-request-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -41,26 +39,16 @@ import { LeaveRequestService } from './leave-requests.service';
           @if (req.status === 'Pending') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ translate.instant('leaveRequests.detail.decisionSection', { stage: stageLabel() }) }}</div>
+              <p>{{ 'leaveRequests.fields.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'leaveRequests.fields.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="leave-request-approver">
-                  {{ 'leaveRequests.fields.approver' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="leave-request-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'leaveRequests.fields.selectApprover' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input [label]="'leaveRequests.fields.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'leaveRequests.detail.approve' | translate }}</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'leaveRequests.detail.reject' | translate }}</gl-button>
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'leaveRequests.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'leaveRequests.detail.reject' | translate }}</gl-button>
               </div>
             </section>
           }
@@ -93,14 +81,15 @@ import { LeaveRequestService } from './leave-requests.service';
 })
 export class LeaveRequestDetailPage {
   private readonly leaveRequestService = inject(LeaveRequestService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   protected readonly translate = inject(TranslateService);
 
   protected readonly request = signal<LeaveRequest | null>(null);
   protected readonly approvals = signal<LeaveRequestApproval[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
 
@@ -125,13 +114,21 @@ export class LeaveRequestDetailPage {
     }));
   });
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
 
   private requestId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -150,20 +147,21 @@ export class LeaveRequestDetailPage {
   private load(): void {
     this.actionLoading.set(false);
     this.cancelLoading.set(false);
-    this.approverIdInput = null;
     this.commentsInput = '';
     this.leaveRequestService.getById(this.requestId).subscribe((request) => this.request.set(request));
     this.leaveRequestService.listApprovals(this.requestId).subscribe((approvals) => this.approvals.set([...approvals]));
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.leaveRequestService.approve(this.requestId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.leaveRequestService.approve(this.requestId, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('leaveRequests.toast.approved'));
         this.load();
@@ -176,13 +174,15 @@ export class LeaveRequestDetailPage {
   }
 
   protected reject(): void {
-    if (!this.approverIdInput || !this.commentsInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId || !this.commentsInput) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.leaveRequestService.reject(this.requestId, this.approverIdInput, this.commentsInput).subscribe({
+    this.leaveRequestService.reject(this.requestId, approverId, this.commentsInput).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('leaveRequests.toast.rejected'));
         this.load();

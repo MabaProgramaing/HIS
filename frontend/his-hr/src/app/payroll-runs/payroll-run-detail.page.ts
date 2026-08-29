@@ -4,11 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { Payslip } from '../payslips/payslips.models';
 import { PayslipService } from '../payslips/payslips.service';
 import {
@@ -27,7 +25,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 @Component({
   selector: 'his-hr-payroll-run-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -85,21 +83,11 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
               <div class="contract-form__section-title">
                 {{ translate.instant('payrollRuns.detail.decisionTitle', { stage: stageLabel(r.currentApprovalStage) }) }}
               </div>
+              <p>{{ 'payrollRuns.detail.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'payrollRuns.detail.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="run-approver">
-                  {{ 'payrollRuns.detail.approvingAs' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="run-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'payrollRuns.detail.selectEmployeePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input
                   [label]="'payrollRuns.detail.commentsLabel' | translate"
                   [(ngModel)]="commentsInput"
@@ -107,8 +95,8 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                 />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'payrollRuns.detail.approve' | translate }}</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'payrollRuns.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
                   {{ 'payrollRuns.detail.reject' | translate }}
                 </gl-button>
               </div>
@@ -210,7 +198,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 export class PayrollRunDetailPage {
   private readonly runService = inject(PayrollRunService);
   private readonly payslipService = inject(PayslipService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -219,12 +207,12 @@ export class PayrollRunDetailPage {
   protected readonly run = signal<PayrollRun | null>(null);
   protected readonly approvals = signal<PayrollRunApproval[]>([]);
   protected readonly payslips = signal<Payslip[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
   protected readonly reverseLoading = signal(false);
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
   protected cancelReasonInput = '';
   protected reversalRunNumberInput = '';
@@ -233,7 +221,16 @@ export class PayrollRunDetailPage {
   private runId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -278,7 +275,6 @@ export class PayrollRunDetailPage {
   }
 
   private load(): void {
-    this.approverIdInput = null;
     this.commentsInput = '';
     this.cancelReasonInput = '';
     this.reversalRunNumberInput = '';
@@ -345,13 +341,15 @@ export class PayrollRunDetailPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.runService.approve(this.runId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.runService.approve(this.runId, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('payrollRuns.toast.approved'));
         this.load();
@@ -364,13 +362,15 @@ export class PayrollRunDetailPage {
   }
 
   protected reject(): void {
-    if (!this.approverIdInput || !this.commentsInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId || !this.commentsInput) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.runService.reject(this.runId, this.approverIdInput, this.commentsInput).subscribe({
+    this.runService.reject(this.runId, approverId, this.commentsInput).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('payrollRuns.toast.rejected'));
         this.load();
