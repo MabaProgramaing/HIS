@@ -529,7 +529,8 @@
     "coldChain": "Cold Chain",
     "supplierScorecards": "Supplier Scorecards",
     "analytics": "Analytics & KPIs",
-    "supplierContracts": "Supplier contracts"
+    "supplierContracts": "Supplier contracts",
+    "specReports": "Analysis reports"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2471,5 +2472,45 @@
       "Active": "Active",
       "Terminated": "Terminated"
     }
+  },
+  "specReports": {
+    "subtitle": "Stock aging, turnover, purchasing and open commitments. Values use the maintained weighted-average cost, and lines with no recorded cost are shown as unknown rather than zero.",
+    "stockAging": "Stock aging",
+    "turnover": "Turnover",
+    "purchaseAnalysis": "Purchase analysis",
+    "openCommitments": "Open commitments",
+    "totalValue": "Total stock value",
+    "valueOverNinety": "Value over 90 days old",
+    "onHand": "On hand",
+    "oldestAge": "Oldest (days)",
+    "value": "Value",
+    "unknownCost": "Cost unknown",
+    "periodStart": "From",
+    "periodEnd": "To",
+    "consumed": "Consumed",
+    "turnoverRatio": "Turnover",
+    "daysOfStock": "Days of stock",
+    "notStocked": "Not stocked",
+    "turnoverExplainer": "Turnover is consumption divided by stock held. A blank ratio means the item was not stocked in the period at all, which is a different finding from a turnover of zero.",
+    "purchaseExplainer": "Lead time here is measured from order to first receipt, not the lead time the supplier record promises.",
+    "orders": "Orders",
+    "orderedQuantity": "Ordered",
+    "receivedQuantity": "Received",
+    "averagePrice": "Average price",
+    "leadTime": "Lead time",
+    "days": "days",
+    "priceVariances": "Price variances",
+    "document": "Document",
+    "remaining": "Remaining",
+    "openOrders": "Open purchase orders",
+    "openRequisitions": "Open requisitions",
+    "remainingValue": "Remaining value",
+    "loadError": "The report could not be loaded.",
+    "emptyTitle": "Nothing to report",
+    "agingEmptySubtitle": "No warehouse is holding stock.",
+    "turnoverEmptySubtitle": "Nothing was stocked or consumed in this period.",
+    "purchaseEmptySubtitle": "No purchase orders were raised in this period.",
+    "noCommitmentsTitle": "Nothing outstanding",
+    "noCommitmentsSubtitle": "Every approved order has been fully received."
   }
 }

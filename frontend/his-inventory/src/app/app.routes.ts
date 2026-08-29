@@ -286,6 +286,10 @@ export const appRoutes: Route[] = [
           import('./supplier-scorecards/scorecard.page').then((m) => m.ScorecardPage),
       },
       {
+        path: 'spec-reports',
+        loadComponent: () => import('./spec-reports/spec-reports.page').then((m) => m.SpecReportsPage),
+      },
+      {
         path: 'analytics',
         loadComponent: () => import('./analytics/kpi.page').then((m) => m.KpiPage),
       },

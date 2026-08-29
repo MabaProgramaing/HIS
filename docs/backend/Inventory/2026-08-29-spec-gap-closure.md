@@ -157,7 +157,74 @@ order does not count as supply, and a transfer out is not counted as consumption
 
 Suite after this phase: **1496 domain + 1691 application**, all passing.
 
-## Phase 4 — Event catalog and reports (§36, §38, §23, §34) — pending
+## Phase 4 — Event catalog, reports, stock count and the negative-stock guard — done
+
+Four independent items, each named in the spec and each with no code.
+
+**Expiry events (§18.2, §36, §42).** `ItemExpiringSoon` and `ItemExpired` are demanded three separate
+times and had no constant. Expiry existed only as a report somebody had to remember to open, which is
+the wrong shape for the problem: stock expires whether or not anyone ran the report, and by the time
+a weekly review notices, the window in which the goods could still have been used, transferred or
+returned has closed. `StockExpiryHostedService` now sweeps hourly and raises events at 90, 30 and 7
+days, and once on the day a lot expires. Three thresholds rather than one because they call for
+different responses — at 90 days stock can be transferred to a site that will use it, at 30 it can be
+prioritised for issue, at 7 the question is whether it can be returned. Each fires only on the day
+the threshold is crossed; a notification that repeats daily is one people learn to ignore. Lots with
+nothing left on hand are skipped, since an expired lot consumed months ago would only bury the ones
+that matter.
+
+**Event catalogue (§36).** Twenty missing constants added, covering the procurement lifecycle
+(requisition created/submitted/approved/rejected, PO created/sent, supplier confirmed), stock control
+(count started, variance detected, disposal requested, recall created, status changed) and the events
+raised by phases 1–3 (cost posted, contract activated, price variance, replenishment suggested).
+Outbox translators written for the six that had a producer.
+
+**Four §38 reports** that had no code:
+
+- **Stock Aging** ages quantity against the receipts that brought it in, oldest first. A warehouse
+  holding 100 units that received 60 last week and 40 a year ago has a problem in the 40, and a
+  single average age would hide it. Quantity no receipt accounts for — an opening balance, a positive
+  adjustment — is aged into the oldest bucket rather than dropped, since unexplained stock is exactly
+  what the report exists to surface. Values at the §25 weighted average, unknown where there is none.
+- **Inventory Turnover** by item and category. A null ratio means the item was not stocked at all,
+  which is a different finding from a turnover of zero — reporting both the same way would let dead
+  stock hide among items the hospital does not carry.
+- **Purchase Analysis** by supplier, with lead time *measured* from order to first receipt rather
+  than read off the supplier record, which is what was promised rather than what happened. The
+  average price is weighted by quantity, so a 1000-unit line moves it more than a 10-unit one.
+- **Open Commitments**: order lines not yet received, with remaining quantity and value. Requisitions
+  are counted rather than itemised — an approved requisition is a stated need, not a quantity anyone
+  has committed to buy, and listing its lines beside real orders would overstate what is on its way.
+
+**Stock count (§23).** `StockCountType` (full / cycle / spot / location / category), a blind-count
+flag, and location, batch, serial and status on the count line. Recount preserves the first count
+beside the second with a mandatory reason: the pair is the evidence, since a recount that agrees
+confirms a real variance and one that does not says the first count was the problem. A count that has
+started cannot be reconfigured — turning it blind halfway through would mean half its lines were
+counted against a visible baseline. Together these make §43's Stock Count scenario runnable.
+
+**Negative stock (§34).** `StockBalance.Adjust` now refuses to take a bucket below zero. Twelve
+handlers already check availability, so it never fires in practice — which is the reason to have it:
+availability checks live in application code, and one new caller that forgets one would breach a core
+invariant silently, leaving a negative balance every downstream report quietly believes. The full
+suite passing unchanged confirms no existing caller relied on the old laxity. `SetQuantity` is
+deliberately exempt: the ledger rebuild restates the projection from the authoritative transactions
+rather than moving stock, and guarding it would leave a damaged projection unrepairable.
+
+`RecallAction` was listed as the lowest-value item and to be dropped rather than rushed. It is
+dropped, and carried into the follow-up plan.
+
+**Migration.** `StockCountAndExpiry` — eight nullable columns. Additive.
+
+**Seed data.** A blind full-inventory count with one line counted short, recounted, and confirmed
+short — the §43 scenario as a worked example, with the other lines counting clean for contrast.
+
+**Frontend.** An analysis-reports page with the four reports as tabs. En/Ar strings added.
+
+**Tests.** 14 domain (`StockCountAndGuardTests`) and 22 application (`StockExpirySweepTests`,
+`SpecReportsTests`).
+
+Suite after this phase: **1510 domain + 1713 application**, all passing.
 
 ## Phases 5-9 — Frontend redesign — pending
 

@@ -23,6 +23,20 @@ public sealed class CycleCount : AuditableEntity
 
     public string? Notes { get; private set; }
 
+    /// <summary>What kind of count this is (spec §23.1). Governs scope, not behaviour.</summary>
+    public StockCountType CountType { get; private set; } = StockCountType.CycleCount;
+
+    /// <summary>
+    /// When true the expected quantity is withheld from whoever is counting (spec §23.2, "support
+    /// blind count where system quantity is hidden from counter"). The point is that a counter who
+    /// can see the expected figure tends to find it -- a blind count is the only kind that
+    /// independently tests the ledger.
+    ///
+    /// The baseline is still snapshotted and still used to compute the variance; it is simply not
+    /// shown until the count is complete.
+    /// </summary>
+    public bool IsBlind { get; private set; }
+
     private readonly List<CycleCountLine> _lines = [];
 
     public IReadOnlyCollection<CycleCountLine> Lines => _lines.AsReadOnly();
@@ -61,7 +75,39 @@ public sealed class CycleCount : AuditableEntity
         return cycleCount;
     }
 
-    public void AddLine(Guid itemId, decimal expectedQuantity) => _lines.Add(CycleCountLine.Create(itemId, expectedQuantity));
+    public void AddLine(
+        Guid itemId,
+        decimal expectedQuantity,
+        Guid? locationId = null,
+        Guid? stockLotId = null,
+        Guid? stockSerialId = null,
+        StockStatus stockStatus = StockStatus.Available) =>
+        _lines.Add(CycleCountLine.Create(itemId, expectedQuantity, locationId, stockLotId, stockSerialId, stockStatus));
+
+    /// <summary>Sets the count type and whether it is blind. Only meaningful before counting starts.</summary>
+    public void Configure(StockCountType countType, bool isBlind)
+    {
+        if (Status != CycleCountStatus.Planned)
+            throw new InvalidOperationException("A count that has started cannot be reconfigured.");
+
+        CountType = countType;
+        IsBlind = isBlind;
+    }
+
+    /// <summary>
+    /// Records a second count of a line (spec §23.2). Allowed only while the count is in progress:
+    /// once it is complete the variances have been read and acted on.
+    /// </summary>
+    public void Recount(Guid lineId, decimal countedQuantity, string reason)
+    {
+        if (Status != CycleCountStatus.InProgress)
+            throw new InvalidOperationException("Only a count in progress can be recounted.");
+
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException("That line does not belong to this count.");
+
+        line.Recount(countedQuantity, reason);
+    }
 
     public void Start(bool resnapshotExpectedQuantities, Func<Guid, decimal>? expectedQuantityLookup = null)
     {

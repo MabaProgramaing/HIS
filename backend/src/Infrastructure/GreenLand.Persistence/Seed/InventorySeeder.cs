@@ -138,6 +138,7 @@ public static class InventorySeeder
 
         // After par levels and stock balances exist, so the planner has something to plan against.
         await SeedReplenishmentSuggestionsAsync(dbContext, cancellationToken);
+        await SeedBlindCountAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedColdChainAsync(dbContext, warehousesByCode, cancellationToken);
@@ -1176,6 +1177,64 @@ public static class InventorySeeder
                 p.LeadTimeDays, p.OnOrderQuantity, p.ReservedQuantity, p.LeadTimeDemand));
         }
 
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds a blind full-inventory count with a line that was recounted (spec §23.1, §23.2), so the
+    /// counting screens open on the scenario §43 actually asks for: a blind count, a variance, a
+    /// recount, and a decision still to make. A pair of full bins and no variance would demonstrate
+    /// nothing.
+    /// </summary>
+    private static async Task SeedBlindCountAsync(
+        ApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Guid> itemsByCode,
+        IReadOnlyDictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.CycleCounts.AnyAsync(c => c.IsBlind, ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var count = CycleCount.Create(
+            _ => "SEED-CC-BLIND-01",
+            mainWarehouseId,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            notes: "Quarter-end blind count of the high-value shelf.");
+
+        count.Configure(StockCountType.FullInventoryCount, isBlind: true);
+
+        (string Code, decimal Expected)[] lines =
+        [
+            ("ITM-PARA500", 2400m),
+            ("ITM-AMOX250", 1200m),
+            ("ITM-CBC-REA", 18m),
+        ];
+
+        foreach (var (code, expected) in lines)
+        {
+            if (itemsByCode.TryGetValue(code, out var itemId))
+                count.AddLine(itemId, expected);
+        }
+
+        if (count.Lines.Count == 0)
+            return;
+
+        count.Start(resnapshotExpectedQuantities: false);
+
+        // First line counts short, gets recounted, and the recount confirms the shortfall -- the case
+        // where a variance is real rather than a counting mistake.
+        var short_line = count.Lines.First();
+        count.RecordCount(short_line.Id, 2385m);
+        count.Recount(short_line.Id, 2385m, "Variance of 15 on a controlled item; recounted with a supervisor.");
+
+        // The rest count clean, so the screen shows the contrast.
+        foreach (var line in count.Lines.Skip(1))
+            count.RecordCount(line.Id, line.ExpectedQuantity);
+
+        dbContext.CycleCounts.Add(count);
         await dbContext.SaveChangesAsync(ct);
     }
 

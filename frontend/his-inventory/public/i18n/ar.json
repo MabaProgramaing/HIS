@@ -529,7 +529,8 @@
     "coldChain": "سلسلة التبريد",
     "supplierScorecards": "بطاقات أداء الموردين",
     "analytics": "التحليلات والمؤشرات",
-    "supplierContracts": "عقود المورّدين"
+    "supplierContracts": "عقود المورّدين",
+    "specReports": "تقارير التحليل"
   },
   "navSearch": {
     "placeholder": "ابحث في القائمة…",
@@ -2471,5 +2472,45 @@
       "Active": "نافذ",
       "Terminated": "منتهٍ"
     }
+  },
+  "specReports": {
+    "subtitle": "تقادم المخزون ومعدّل الدوران والمشتريات والالتزامات المفتوحة. تُحتسب القيم بالمتوسط المرجّح للتكلفة، وتُعرض الأسطر بلا تكلفة مسجّلة كغير معروفة لا كصفر.",
+    "stockAging": "تقادم المخزون",
+    "turnover": "معدّل الدوران",
+    "purchaseAnalysis": "تحليل المشتريات",
+    "openCommitments": "الالتزامات المفتوحة",
+    "totalValue": "إجمالي قيمة المخزون",
+    "valueOverNinety": "القيمة الأقدم من ٩٠ يومًا",
+    "onHand": "الرصيد",
+    "oldestAge": "الأقدم (أيام)",
+    "value": "القيمة",
+    "unknownCost": "التكلفة غير معروفة",
+    "periodStart": "من",
+    "periodEnd": "إلى",
+    "consumed": "المستهلك",
+    "turnoverRatio": "الدوران",
+    "daysOfStock": "أيام التغطية",
+    "notStocked": "غير مخزَّن",
+    "turnoverExplainer": "معدّل الدوران هو الاستهلاك مقسومًا على الرصيد المحتفظ به. النسبة الفارغة تعني أن الصنف لم يكن مخزَّنًا في الفترة أصلًا، وهو أمر مختلف عن دوران يساوي صفرًا.",
+    "purchaseExplainer": "مهلة التوريد هنا مقيسة من تاريخ الطلب حتى أول استلام، لا المهلة المسجّلة على بطاقة المورّد.",
+    "orders": "الأوامر",
+    "orderedQuantity": "المطلوب",
+    "receivedQuantity": "المستلم",
+    "averagePrice": "متوسط السعر",
+    "leadTime": "مهلة التوريد",
+    "days": "يوم",
+    "priceVariances": "انحرافات السعر",
+    "document": "المستند",
+    "remaining": "المتبقي",
+    "openOrders": "أوامر شراء مفتوحة",
+    "openRequisitions": "طلبات شراء مفتوحة",
+    "remainingValue": "القيمة المتبقية",
+    "loadError": "تعذّر تحميل التقرير.",
+    "emptyTitle": "لا توجد بيانات",
+    "agingEmptySubtitle": "لا يوجد مستودع يحتفظ برصيد.",
+    "turnoverEmptySubtitle": "لم يُخزَّن أو يُستهلك شيء في هذه الفترة.",
+    "purchaseEmptySubtitle": "لم تصدر أوامر شراء في هذه الفترة.",
+    "noCommitmentsTitle": "لا يوجد التزام قائم",
+    "noCommitmentsSubtitle": "تم استلام كل أمر معتمد بالكامل."
   }
 }
