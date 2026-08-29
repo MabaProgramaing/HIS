@@ -42,6 +42,10 @@ import { TranslatePipe } from '@ngx-translate/core';
         <i class="hr-nav__icon pi pi-address-book" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.staffDirectory' | translate }}</span>
       </a>
+      <a class="hr-nav__link" routerLink="/hr-request-types" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-list-check" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.hrRequestTypes' | translate }}</span>
+      </a>
       <a class="hr-nav__link" routerLink="/cost-centers" routerLinkActive="hr-nav__link--active">
         <i class="hr-nav__icon pi pi-wallet" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.costCenters' | translate }}</span>
@@ -105,6 +109,10 @@ import { TranslatePipe } from '@ngx-translate/core';
       <a class="hr-nav__link" routerLink="/offboarding-cases" routerLinkActive="hr-nav__link--active">
         <i class="hr-nav__icon pi pi-sign-out" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.offboarding' | translate }}</span>
+      </a>
+      <a class="hr-nav__link" routerLink="/resignation-requests" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-file-export" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.resignationRequests' | translate }}</span>
       </a>
 
       <span class="hr-nav__group-title">{{ 'navGroup.recruitment' | translate }}</span>

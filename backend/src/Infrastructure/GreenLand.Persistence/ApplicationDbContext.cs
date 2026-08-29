@@ -299,6 +299,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
 
+    public DbSet<HrRequestType> HrRequestTypes => Set<HrRequestType>();
+
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
 
     public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
@@ -490,6 +492,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
 
     public DbSet<OffboardingCase> OffboardingCases => Set<OffboardingCase>();
+
+    public DbSet<ResignationRequest> ResignationRequests => Set<ResignationRequest>();
 
     public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
 

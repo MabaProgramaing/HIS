@@ -295,6 +295,8 @@ public interface IApplicationDbContext
 
     DbSet<LeaveType> LeaveTypes { get; }
 
+    DbSet<HrRequestType> HrRequestTypes { get; }
+
     DbSet<LeavePolicy> LeavePolicies { get; }
 
     DbSet<LeaveBalance> LeaveBalances { get; }
@@ -493,6 +495,8 @@ public interface IApplicationDbContext
     DbSet<TicketComment> TicketComments { get; }
 
     DbSet<OffboardingCase> OffboardingCases { get; }
+
+    DbSet<ResignationRequest> ResignationRequests { get; }
 
     DbSet<OffboardingClearance> OffboardingClearances { get; }
 

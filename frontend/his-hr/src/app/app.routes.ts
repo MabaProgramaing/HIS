@@ -32,6 +32,8 @@ export const appRoutes: Route[] = [
 
       { path: 'staff-directory', loadComponent: () => import('./staff-directory/staff-directory.page').then((m) => m.StaffDirectoryPage) },
 
+      { path: 'hr-request-types', loadComponent: () => import('./hr-request-types/hr-request-types.page').then((m) => m.HrRequestTypesPage) },
+
       {
         path: 'cost-centers',
         loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage),
@@ -137,6 +139,10 @@ export const appRoutes: Route[] = [
       {
         path: 'offboarding-cases/:id',
         loadComponent: () => import('./offboarding-cases/offboarding-case-detail.page').then((m) => m.OffboardingCaseDetailPage),
+      },
+      {
+        path: 'resignation-requests',
+        loadComponent: () => import('./resignation-requests/resignation-requests.page').then((m) => m.ResignationRequestsPage),
       },
 
       { path: 'requisitions', loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage) },

@@ -25,6 +25,7 @@ import { HrTicket } from '../hr-tickets/hr-tickets.models';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { Survey, SurveyDetail } from '../surveys/survey.models';
+import { ResignationRequest } from '../resignation-requests/resignation-requests.models';
 import {
   AddMyExpenseClaimLineRequest,
   CreateMyExpenseClaimRequest,
@@ -32,6 +33,7 @@ import {
   CreateMyOvertimeRequestBody,
   CreateShiftSwapRequestBody,
   SubmitAttendanceCorrectionRequest,
+  SubmitMyResignationRequestBody,
   SubmitMySurveyResponseRequest,
   SubmitMyTicketRequest,
   UpdateMyContactInfoRequest,
@@ -158,6 +160,16 @@ export class EssService {
 
   listMyOvertimeRequests(status: number | null): Observable<OvertimeRequest[]> {
     return this.apiClient.get<OvertimeRequest[]>('/hr/ess/overtime-requests', { status: status ?? undefined });
+  }
+
+  // ---- Resignation ----
+
+  submitResignationRequest(request: SubmitMyResignationRequestBody): Observable<string> {
+    return this.apiClient.post<string>('/hr/ess/resignation-requests', request);
+  }
+
+  listMyResignationRequests(): Observable<ResignationRequest[]> {
+    return this.apiClient.get<ResignationRequest[]>('/hr/ess/resignation-requests');
   }
 
   // ---- Payslips / Benefits / Dependents / Loans ----

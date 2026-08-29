@@ -39,6 +39,11 @@ export interface CreateMyOvertimeRequestBody {
   reason: string | null;
 }
 
+export interface SubmitMyResignationRequestBody {
+  requestedLastWorkingDate: string;
+  reason: string | null;
+}
+
 export interface CreateMyExpenseClaimRequest {
   currency: string;
   costCenterId: string | null;

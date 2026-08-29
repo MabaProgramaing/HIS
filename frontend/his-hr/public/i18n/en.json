@@ -29,7 +29,10 @@
     "switchLanguage": "Switch language",
     "switchToEnglish": "Switch to English (LTR)",
     "switchToArabic": "Switch to Arabic (RTL)",
-    "noRecordsFound": "No records found."
+    "noRecordsFound": "No records found.",
+    "description": "Description",
+    "yes": "Yes",
+    "no": "No"
   },
   "navGroup": {
     "selfService": "Self-Service",
@@ -58,6 +61,7 @@
     "facilities": "Facilities",
     "orgUnits": "Org Units",
     "staffDirectory": "Staff Directory",
+    "hrRequestTypes": "Request Types",
     "costCenters": "Cost Centers",
     "multiHospitalSettings": "Multi-Hospital Settings",
     "jobMasterData": "Job Master Data",
@@ -73,6 +77,7 @@
     "policyDocuments": "Policy Documents",
     "letters": "Letters",
     "offboarding": "Offboarding",
+    "resignationRequests": "Resignation Requests",
     "requisitions": "Requisitions",
     "candidates": "Candidates",
     "pipeline": "Pipeline",
@@ -288,6 +293,27 @@
     },
     "toast": {
       "loadFailed": "Failed to load the staff directory."
+    }
+  },
+  "hrRequestTypes": {
+    "title": "Request Types",
+    "newTitle": "New Request Type",
+    "listTitle": "Request Types",
+    "allowedInitiator": "Allowed Initiator",
+    "requiresAttachment": "Requires Attachment",
+    "createButton": "Create",
+    "empty": "No request types yet.",
+    "initiators": {
+      "employee": "Employee",
+      "manager": "Manager",
+      "hrOnly": "HR Only"
+    },
+    "toast": {
+      "created": "Request type created.",
+      "createFailed": "Failed to create request type.",
+      "activated": "Request type activated.",
+      "deactivated": "Request type deactivated.",
+      "updateStatusFailed": "Failed to update request type status."
     }
   },
   "costCenters": {
@@ -5301,6 +5327,7 @@
       "roster": "Roster & Shifts",
       "leave": "Leave",
       "overtime": "Overtime",
+      "resignation": "Resignation",
       "payslips": "Payslips",
       "benefits": "Benefits & Dependents",
       "loans": "Loans",
@@ -5454,6 +5481,18 @@
       "toast": {
         "submitted": "Overtime request submitted.",
         "submitFailed": "Failed to submit overtime request."
+      }
+    },
+    "resignation": {
+      "requestTitle": "Submit Resignation",
+      "lastWorkingDate": "Requested Last Working Date",
+      "submitRequest": "Submit Request",
+      "myRequestsTitle": "My Resignation Requests",
+      "empty": "No resignation requests.",
+      "decisionComments": "Decision Comments",
+      "toast": {
+        "submitted": "Resignation request submitted.",
+        "submitFailed": "Failed to submit resignation request."
       }
     },
     "payslips": {
@@ -6239,6 +6278,39 @@
       "pharmacyClearance": "Pharmacy Clearance",
       "laboratoryClearance": "Laboratory Clearance",
       "libraryClearance": "Library Clearance"
+    }
+  },
+  "resignationRequests": {
+    "list": {
+      "title": "Resignation Requests",
+      "sectionTitle": "Requests",
+      "empty": "No resignation requests found."
+    },
+    "fields": {
+      "employee": "Employee",
+      "lastWorkingDate": "Requested Last Working Date",
+      "reason": "Reason",
+      "decisionComments": "Decision Comments"
+    },
+    "detail": {
+      "comments": "Comments",
+      "confirm": "Confirm",
+      "acknowledge": "Acknowledge",
+      "reject": "Reject",
+      "process": "Process",
+      "viewOffboardingCase": "View Offboarding Case"
+    },
+    "toast": {
+      "acknowledged": "Resignation request acknowledged.",
+      "rejected": "Resignation request rejected.",
+      "processed": "Resignation request processed. Offboarding case created.",
+      "actionFailed": "That action is not valid right now."
+    },
+    "statuses": {
+      "submitted": "Submitted",
+      "acknowledged": "Acknowledged",
+      "rejected": "Rejected",
+      "processed": "Processed"
     }
   },
   "positions": {

@@ -316,7 +316,11 @@ public static class IdentitySeeder
         ("hr:committees:write", "Manage committees and members, schedule/hold/cancel meetings, record attendance, and record decisions."),
         ("hr:surveys:read", "View surveys, their questions, and aggregated (and, where not anonymous, individual) results."),
         ("hr:surveys:write", "Create, publish, and close surveys."),
-        ("hr:surveys:respond", "Submit a response to an open survey.")
+        ("hr:surveys:respond", "Submit a response to an open survey."),
+        ("hr:request-types:read", "View the HR request-type registry (spec §15.3)."),
+        ("hr:request-types:write", "Create, update, and activate/deactivate HR request types."),
+        ("hr:resignation-requests:read", "View employee-submitted resignation requests."),
+        ("hr:resignation-requests:write", "Acknowledge or reject employee-submitted resignation requests.")
     ];
 
     private static readonly (string Code, string Description)[] InventoryPermissions =

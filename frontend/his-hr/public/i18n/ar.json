@@ -29,7 +29,10 @@
     "switchLanguage": "تبديل اللغة",
     "switchToEnglish": "التبديل إلى الإنجليزية (LTR)",
     "switchToArabic": "التبديل إلى العربية (RTL)",
-    "noRecordsFound": "لا توجد سجلات."
+    "noRecordsFound": "لا توجد سجلات.",
+    "description": "الوصف",
+    "yes": "نعم",
+    "no": "لا"
   },
   "navGroup": {
     "selfService": "الخدمة الذاتية",
@@ -58,6 +61,7 @@
     "facilities": "المرافق",
     "orgUnits": "الوحدات التنظيمية",
     "staffDirectory": "دليل الموظفين",
+    "hrRequestTypes": "أنواع الطلبات",
     "costCenters": "مراكز التكلفة",
     "multiHospitalSettings": "إعدادات تعدد المستشفيات",
     "jobMasterData": "بيانات الوظائف الأساسية",
@@ -73,6 +77,7 @@
     "policyDocuments": "وثائق السياسات",
     "letters": "الخطابات",
     "offboarding": "إنهاء الخدمة",
+    "resignationRequests": "طلبات الاستقالة",
     "requisitions": "طلبات التوظيف",
     "candidates": "المرشحون",
     "pipeline": "مسار التوظيف",
@@ -288,6 +293,27 @@
     },
     "toast": {
       "loadFailed": "فشل تحميل دليل الموظفين."
+    }
+  },
+  "hrRequestTypes": {
+    "title": "أنواع الطلبات",
+    "newTitle": "نوع طلب جديد",
+    "listTitle": "أنواع الطلبات",
+    "allowedInitiator": "المُخوَّل بالتقديم",
+    "requiresAttachment": "يتطلب مرفق",
+    "createButton": "إنشاء",
+    "empty": "لا توجد أنواع طلبات بعد.",
+    "initiators": {
+      "employee": "الموظف",
+      "manager": "المدير",
+      "hrOnly": "الموارد البشرية فقط"
+    },
+    "toast": {
+      "created": "تم إنشاء نوع الطلب.",
+      "createFailed": "فشل إنشاء نوع الطلب.",
+      "activated": "تم تفعيل نوع الطلب.",
+      "deactivated": "تم إلغاء تفعيل نوع الطلب.",
+      "updateStatusFailed": "فشل تحديث حالة نوع الطلب."
     }
   },
   "costCenters": {
@@ -5301,6 +5327,7 @@
       "roster": "الجدولة والمناوبات",
       "leave": "الإجازات",
       "overtime": "العمل الإضافي",
+      "resignation": "الاستقالة",
       "payslips": "قسائم الراتب",
       "benefits": "المزايا والمعالون",
       "loans": "القروض",
@@ -5454,6 +5481,18 @@
       "toast": {
         "submitted": "تم تقديم طلب العمل الإضافي.",
         "submitFailed": "فشل تقديم طلب العمل الإضافي."
+      }
+    },
+    "resignation": {
+      "requestTitle": "تقديم استقالة",
+      "lastWorkingDate": "تاريخ آخر يوم عمل المطلوب",
+      "submitRequest": "تقديم الطلب",
+      "myRequestsTitle": "طلبات استقالتي",
+      "empty": "لا توجد طلبات استقالة.",
+      "decisionComments": "ملاحظات القرار",
+      "toast": {
+        "submitted": "تم تقديم طلب الاستقالة.",
+        "submitFailed": "فشل تقديم طلب الاستقالة."
       }
     },
     "payslips": {
@@ -6239,6 +6278,39 @@
       "pharmacyClearance": "براءة ذمة الصيدلية",
       "laboratoryClearance": "براءة ذمة المختبر",
       "libraryClearance": "براءة ذمة المكتبة"
+    }
+  },
+  "resignationRequests": {
+    "list": {
+      "title": "طلبات الاستقالة",
+      "sectionTitle": "الطلبات",
+      "empty": "لا توجد طلبات استقالة."
+    },
+    "fields": {
+      "employee": "الموظف",
+      "lastWorkingDate": "تاريخ آخر يوم عمل المطلوب",
+      "reason": "السبب",
+      "decisionComments": "ملاحظات القرار"
+    },
+    "detail": {
+      "comments": "ملاحظات",
+      "confirm": "تأكيد",
+      "acknowledge": "إقرار",
+      "reject": "رفض",
+      "process": "معالجة",
+      "viewOffboardingCase": "عرض حالة إنهاء الخدمة"
+    },
+    "toast": {
+      "acknowledged": "تم إقرار طلب الاستقالة.",
+      "rejected": "تم رفض طلب الاستقالة.",
+      "processed": "تمت معالجة طلب الاستقالة. تم إنشاء حالة إنهاء خدمة.",
+      "actionFailed": "هذا الإجراء غير صالح في الوقت الحالي."
+    },
+    "statuses": {
+      "submitted": "مُقدَّم",
+      "acknowledged": "مُقَرّ",
+      "rejected": "مرفوض",
+      "processed": "تمت المعالجة"
     }
   },
   "positions": {
