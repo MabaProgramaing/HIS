@@ -234,8 +234,25 @@ drifted apart. The purchase requisitions page is the clearest example — a full
 an unaligned filter bar, a detached "My requisitions only" checkbox label, and a bare "No results
 found" where the empty-state block should be — but it is one of many.
 
-- **Phase 5 — Layout foundation.** A real shared page layout component (header, subtitle, actions,
-  content slots) so pages stop repeating `shell`/`page-header` includes and drifting from each other.
+- **Phase 5 — Layout foundation — done.** `InventoryPageComponent` gives every screen one frame: app
+  shell, sidebar nav, page wrapper, and a header with title, optional subtitle and a projected
+  actions slot.
+
+  The root cause turned out to be worse than drift. `requisitions/` and `rfqs/` **had no stylesheet
+  at all** — six pages rendering as full-bleed unstyled markup, which is exactly the purchase
+  requisitions screenshot: no card, an unaligned filter row, a detached "My requisitions only"
+  checkbox label, and a bare "No results found" where the empty state belongs. Nothing failed; there
+  was simply no way to notice short of opening each page.
+
+  Two structural fixes so it cannot recur: the shared classes templates use directly
+  (`.inventory-kpi-grid`, `.inventory-kpi-card`, `.inventory-table`, `.inventory-empty`) moved from
+  the per-page partial into the global stylesheet, since a class applied from a template should not
+  depend on the page remembering an import; and a component replaces the copied shell markup,
+  because a component cannot be forgotten the way a stylesheet can.
+
+  Both folders got the stylesheet they never had, the list pages moved onto the shared component with
+  real filter bars and empty states, and `stock-overview` was moved off the older generic layout
+  mixins onto the shared inventory ones its neighbours use.
 - **Phase 6 — Tables and empty states.** One table presentation: column alignment, numeric columns,
   row actions, loading, and a real empty state on every table.
 - **Phase 7 — Forms, filters and dialogs.** A consistent filter bar, one field/label/checkbox

@@ -159,6 +159,7 @@ import { RequisitionService } from './requisition.service';
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './requisitions.page.scss',
 })
 export class RequisitionFormPage {
   private readonly requisitionService = inject(RequisitionService);

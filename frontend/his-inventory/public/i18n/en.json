@@ -1185,7 +1185,9 @@
     "createError": "Could not create the requisition.",
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
-    "loadError": "Could not load requisitions."
+    "loadError": "Could not load requisitions.",
+    "emptyTitle": "No requisitions",
+    "emptySubtitle": "Raise a requisition to request items your department needs."
   },
   "rfqStatus": {
     "Draft": "Draft",
@@ -1255,7 +1257,9 @@
     "createError": "Could not create the RFQ.",
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
-    "loadError": "Could not load RFQs."
+    "loadError": "Could not load RFQs.",
+    "emptyTitle": "No requests for quotation",
+    "emptySubtitle": "Raise an RFQ to invite suppliers to quote for items you need."
   },
   "stockStatus": {
     "Available": "Available",

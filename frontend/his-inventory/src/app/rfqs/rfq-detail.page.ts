@@ -239,6 +239,7 @@ import { RfqService } from './rfq.service';
       }
     </gl-app-shell-layout>
   `,
+  styleUrl: './rfqs.page.scss',
 })
 export class RfqDetailPage {
   protected readonly rfqService = inject(RfqService);

@@ -135,6 +135,7 @@ import { RfqService } from './rfq.service';
       </div>
     </gl-app-shell-layout>
   `,
+  styleUrl: './rfqs.page.scss',
 })
 export class RfqFormPage {
   private readonly rfqService = inject(RfqService);

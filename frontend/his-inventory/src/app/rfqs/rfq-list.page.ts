@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { RfqStatus, RfqSummary } from './rfq.models';
 import { RfqService } from './rfq.service';
 
@@ -27,9 +27,8 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
   selector: 'his-inventory-rfq-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -39,24 +38,16 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
+    <his-inventory-page [title]="'rfqs.title' | translate"
+      [subtitle]="'rfqs.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:rfqs:write')) {
+        <p-button actions icon="pi pi-plus" [label]="'rfqs.newButton' | translate" routerLink="/rfqs/new" />
+      }
 
-      <div class="rfq-list">
-        <header class="rfq-list__header">
-          <div>
-            <h1>{{ 'rfqs.title' | translate }}</h1>
-            <p class="rfq-list__subtitle">{{ 'rfqs.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:rfqs:write')) {
-            <p-button icon="pi pi-plus" [label]="'rfqs.newButton' | translate" routerLink="/rfqs/new" />
-          }
-        </header>
-
-        <label class="rfq-list__filter" for="rfq-status">
-          {{ 'common.status' | translate }}
+      <div class="rfqs__filters">
+        <div class="rfqs__field">
+          <label for="rfq-status">{{ 'common.status' | translate }}</label>
           <p-select
             inputId="rfq-status"
             [options]="statusOptions"
@@ -67,8 +58,10 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
             <ng-template #selectedItem let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
             <ng-template #item let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
           </p-select>
-        </label>
+        </div>
+      </div>
 
+      <div class="rfqs__card">
         <p-table [value]="rfqs()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
           <ng-template #header>
             <tr>
@@ -82,8 +75,8 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
             </tr>
           </ng-template>
           <ng-template #body let-r>
-            <tr class="rfq-list__row" (click)="open(r)">
-              <td>{{ r.number }}</td>
+            <tr class="rfqs__row" (click)="open(r)">
+              <td class="rfqs__code">{{ r.number }}</td>
               <td><p-tag [severity]="severity(r.status)" [value]="'rfqStatus.' + r.status | translate" /></td>
               <td>v{{ r.version }}</td>
               <td>{{ r.lineCount }}</td>
@@ -94,13 +87,20 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="7">{{ 'common.noResults' | translate }}</td>
+              <td colspan="7">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-send" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'rfqs.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">{{ 'rfqs.emptySubtitle' | translate }}</p>
+                </div>
+              </td>
             </tr>
           </ng-template>
         </p-table>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
+  styleUrl: './rfqs.page.scss',
 })
 export class RfqListPage {
   private readonly rfqService = inject(RfqService);

@@ -1,0 +1,26 @@
+@use './inventory-page' as page;
+
+.inventory-page {
+  @include page.shell;
+}
+
+.inventory-page__header {
+  @include page.page-header;
+}
+
+.inventory-page__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.inventory-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.inventory-page__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
