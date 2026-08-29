@@ -16,6 +16,4 @@ public sealed record ShiftDto(
     decimal MaximumHours,
     TimeOnly? NightWindowStart,
     TimeOnly? NightWindowEnd,
-    string? WeekendDay1,
-    string? WeekendDay2,
     bool IsActive);

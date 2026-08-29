@@ -518,6 +518,8 @@ public interface IApplicationDbContext
 
     DbSet<SchedulingPolicy> SchedulingPolicies { get; }
 
+    DbSet<WorkCalendar> WorkCalendars { get; }
+
     DbSet<WorkAuthorization> WorkAuthorizations { get; }
 
     DbSet<Committee> Committees { get; }

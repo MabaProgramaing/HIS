@@ -209,6 +209,8 @@ public static class IdentitySeeder
         ("hr:shift-marketplace:write", "Create shift marketplace requests and approve/reject/cancel them."),
         ("hr:scheduling-policies:read", "View minimum-rest and maximum-consecutive-days scheduling policies (spec §12)."),
         ("hr:scheduling-policies:write", "Create, revise, and activate/deactivate scheduling policies."),
+        ("hr:work-calendars:read", "View facility/company-wide weekend calendars (spec §46.1)."),
+        ("hr:work-calendars:write", "Create, revise, and activate/deactivate work calendars."),
         ("hr:on-call:read", "View on-call assignments and activations."),
         ("hr:on-call:write", "Schedule on-call assignments and record activations."),
         ("hr:call-back:read", "View emergency call-back events."),

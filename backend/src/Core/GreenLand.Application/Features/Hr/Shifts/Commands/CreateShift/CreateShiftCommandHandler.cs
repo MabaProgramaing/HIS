@@ -38,9 +38,7 @@ public sealed class CreateShiftCommandHandler(IUnitOfWork unitOfWork)
             request.MinimumHours,
             request.MaximumHours,
             request.NightWindowStart,
-            request.NightWindowEnd,
-            request.WeekendDay1,
-            request.WeekendDay2);
+            request.NightWindowEnd);
 
         await repository.AddAsync(shift, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

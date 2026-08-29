@@ -90,7 +90,7 @@ public sealed class CreateLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IAp
         var totalDays = request.IsHalfDay
             ? 0.5m
             : await LeaveWorkingDaysCalculator.CountWorkingDaysAsync(
-                unitOfWork, dbContext, request.EmployeeId, facilityId, request.StartDate, request.EndDate, cancellationToken);
+                dbContext, facilityId, request.StartDate, request.EndDate, cancellationToken);
 
         if (totalDays <= 0)
             return Result.Failure<Guid>(Error.Validation("LeaveRequest.NoWorkingDays", "The selected date range has no working days to request."));

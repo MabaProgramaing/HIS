@@ -2,7 +2,10 @@ namespace GreenLand.Domain.Entities.Hr;
 
 /// <summary>The Attendance Engine (spec §34) -- a pure, stateless calculation with no repository/I-O
 /// access of its own, so the caller is always responsible for fetching the shift, the raw punches already
-/// scoped to the right window, and whether the date is a holiday. Documented v1 simplifications: break
+/// scoped to the right window, whether the date is a holiday, and which days count as the weekend (spec
+/// §46.1: a real per-facility calendar via <c>WorkCalendarResolver</c>, not a per-shift field -- the
+/// <c>weekendDay1</c>/<c>weekendDay2</c> defaults here only cover callers, such as domain tests, that
+/// never resolve a calendar at all). Documented v1 simplifications: break
 /// duration always uses the shift's configured <see cref="Shift.BreakMinutes"/> rather than measured
 /// Break-Start/Break-End punch pairs, and a day that is a weekend or holiday counts its entire worked
 /// duration toward that bucket rather than splitting minutes at the boundary.
@@ -27,7 +30,9 @@ public static class AttendanceCalculator
         TimeZoneInfo timeZone,
         DateTimeOffset? adjustedCheckInAt,
         DateTimeOffset? adjustedCheckOutAt,
-        bool isOnApprovedLeave = false)
+        bool isOnApprovedLeave = false,
+        DayOfWeek weekendDay1 = DayOfWeek.Friday,
+        DayOfWeek? weekendDay2 = DayOfWeek.Saturday)
     {
         var rawCheckIn = punchesInWindow
             .Where(p => p.PunchType == PunchType.CheckIn)
@@ -47,7 +52,7 @@ public static class AttendanceCalculator
         DateTime? checkInLocal = effectiveCheckInAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckInAt.Value, timeZone).DateTime;
         DateTime? checkOutLocal = effectiveCheckOutAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckOutAt.Value, timeZone).DateTime;
 
-        var isWeekend = shift is not null && (attendanceDate.DayOfWeek == shift.WeekendDay1 || attendanceDate.DayOfWeek == shift.WeekendDay2);
+        var isWeekend = shift is not null && (attendanceDate.DayOfWeek == weekendDay1 || attendanceDate.DayOfWeek == weekendDay2);
         var hasMissingPunch = shift is not null && checkInLocal.HasValue != checkOutLocal.HasValue && !isOnApprovedLeave;
         var isAbsent = shift is not null && checkInLocal is null && checkOutLocal is null && !isOnApprovedLeave;
 

@@ -61,7 +61,7 @@ public sealed class RosterConflictDetectorTests : IDisposable
         var shift = Shift.Create(
             _facilityId, code, code, ShiftType.EightHour, startTime, endTime, crossesMidnight,
             breakMinutes: 30, gracePeriodMinutes: 10, minimumHours: 1m, maximumHours: 16m,
-            nightWindowStart: null, nightWindowEnd: null, weekendDay1: null, weekendDay2: null);
+            nightWindowStart: null, nightWindowEnd: null);
 
         _fixture.DbContext.Shifts.Add(shift);
         _fixture.DbContext.SaveChanges();

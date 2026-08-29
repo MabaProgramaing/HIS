@@ -16,15 +16,13 @@ public sealed class AttendanceCalculatorTests
         Guid.NewGuid(), "SH1", "Day Shift", ShiftType.Morning,
         new TimeOnly(8, 0), new TimeOnly(16, 0), crossesMidnight: false,
         breakMinutes: 0, gracePeriodMinutes: 0, minimumHours: 8m, maximumHours: 12m,
-        nightWindowStart: new TimeOnly(22, 0), nightWindowEnd: new TimeOnly(6, 0),
-        weekendDay1: DayOfWeek.Friday, weekendDay2: DayOfWeek.Saturday);
+        nightWindowStart: new TimeOnly(22, 0), nightWindowEnd: new TimeOnly(6, 0));
 
     private static Shift CreateEveningShift() => Shift.Create(
         Guid.NewGuid(), "SH2", "Evening Shift", ShiftType.Evening,
         new TimeOnly(21, 0), new TimeOnly(23, 0), crossesMidnight: false,
         breakMinutes: 0, gracePeriodMinutes: 0, minimumHours: 2m, maximumHours: 4m,
-        nightWindowStart: new TimeOnly(22, 0), nightWindowEnd: new TimeOnly(6, 0),
-        weekendDay1: DayOfWeek.Friday, weekendDay2: DayOfWeek.Saturday);
+        nightWindowStart: new TimeOnly(22, 0), nightWindowEnd: new TimeOnly(6, 0));
 
     [Fact]
     public void Calculate_HolidayThatIsAlsoAWeekendDay_PaysHolidayOnlyNotBoth()
@@ -95,5 +93,34 @@ public sealed class AttendanceCalculatorTests
         Assert.Equal(result.WorkingMinutes, result.WeekendMinutes);
         Assert.Equal(60, result.NightMinutes);
         Assert.Equal(0, result.HolidayMinutes);
+    }
+
+    [Fact]
+    public void Calculate_WeekendClassificationComesFromExplicitCalendarParametersNotTheShift()
+    {
+        // Spec §46.1: two shifts at the same facility must never disagree on the weekend, so the calculator
+        // no longer reads weekend days off the shift at all -- the caller (AttendanceRecalculationRunner,
+        // via WorkCalendarResolver) always supplies them explicitly. A Friday is only a weekend day here
+        // because it's passed in, not because of anything on the shift itself.
+        var shift = CreateDayShift();
+        var friday = new DateOnly(2026, 10, 2);
+        Assert.Equal(DayOfWeek.Friday, friday.DayOfWeek);
+
+        var checkIn = new DateTimeOffset(friday.ToDateTime(new TimeOnly(8, 0)), TimeSpan.Zero);
+        var checkOut = new DateTimeOffset(friday.ToDateTime(new TimeOnly(16, 0)), TimeSpan.Zero);
+
+        var resultUnderSundayMondayCalendar = AttendanceCalculator.Calculate(
+            friday, shift, [], isHoliday: false, TimeZoneInfo.Utc, checkIn, checkOut,
+            weekendDay1: DayOfWeek.Sunday, weekendDay2: DayOfWeek.Monday);
+
+        Assert.False(resultUnderSundayMondayCalendar.IsWeekend);
+        Assert.Equal(0, resultUnderSundayMondayCalendar.WeekendMinutes);
+
+        var resultUnderFridaySaturdayCalendar = AttendanceCalculator.Calculate(
+            friday, shift, [], isHoliday: false, TimeZoneInfo.Utc, checkIn, checkOut,
+            weekendDay1: DayOfWeek.Friday, weekendDay2: DayOfWeek.Saturday);
+
+        Assert.True(resultUnderFridaySaturdayCalendar.IsWeekend);
+        Assert.Equal(resultUnderFridaySaturdayCalendar.WorkingMinutes, resultUnderFridaySaturdayCalendar.WeekendMinutes);
     }
 }

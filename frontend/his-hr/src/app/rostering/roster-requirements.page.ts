@@ -20,11 +20,13 @@ import { RosterRequirement, WEEKDAYS } from './roster.models';
 import { RosterRequirementService } from './roster.service';
 import { SchedulingPolicy } from './scheduling-policy.models';
 import { SchedulingPolicyService } from './scheduling-policy.service';
+import { WorkCalendar } from './work-calendar.models';
+import { WorkCalendarService } from './work-calendar.service';
 
 /** `WEEKDAYS[].value` matches System.DayOfWeek (Sunday = 0); index maps positionally to `rostering.days.*`. */
 const DAY_TRANSLATION_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-type RosterRequirementsTab = 'requirements' | 'policies';
+type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
 
 @Component({
   selector: 'his-hr-roster-requirements-page',
@@ -71,6 +73,16 @@ type RosterRequirementsTab = 'requirements' | 'policies';
             (click)="activeTab.set('policies')"
           >
             {{ 'rostering.requirements.tabs.policies' | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="master-data-page__tab"
+            [class.master-data-page__tab--active]="activeTab() === 'calendar'"
+            [attr.aria-selected]="activeTab() === 'calendar'"
+            (click)="activeTab.set('calendar')"
+          >
+            {{ 'rostering.requirements.tabs.calendar' | translate }}
           </button>
         </div>
 
@@ -293,6 +305,114 @@ type RosterRequirementsTab = 'requirements' | 'policies';
           </section>
         </div>
         }
+
+        @if (activeTab() === 'calendar') {
+        <div class="master-data-page__grid">
+          <section class="master-data-page__card">
+            <h2 class="master-data-page__card-title">
+              {{ (editingCalendarId() ? 'rostering.workCalendar.editTitle' : 'rostering.workCalendar.newTitle') | translate }}
+            </h2>
+
+            <form [formGroup]="calendarForm" (ngSubmit)="saveCalendar()" class="master-data-page__form">
+              <label class="master-data-page__field">
+                {{ 'common.facility' | translate }}
+                <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingCalendarId()">
+                  <option [ngValue]="null">{{ 'rostering.workCalendar.allFacilitiesGlobal' | translate }}</option>
+                  @for (facility of facilities(); track facility.id) {
+                    <option [ngValue]="facility.id">{{ facility.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="master-data-page__field" for="calendar-weekend-day1">
+                {{ 'rostering.workCalendar.weekendDay1' | translate }} <span aria-hidden="true">*</span>
+                <p-select
+                  inputId="calendar-weekend-day1"
+                  formControlName="weekendDay1"
+                  [options]="weekdays()"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
+              </label>
+              <label class="master-data-page__field" for="calendar-weekend-day2">
+                {{ 'rostering.workCalendar.weekendDay2' | translate }}
+                <p-select
+                  inputId="calendar-weekend-day2"
+                  formControlName="weekendDay2"
+                  [options]="weekdays()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [placeholder]="'rostering.workCalendar.noSecondDay' | translate"
+                  [showClear]="true"
+                  fluid
+                />
+              </label>
+              <gl-input
+                [label]="'rostering.policies.effectiveFrom' | translate"
+                type="date"
+                placeholder="YYYY-MM-DD"
+                formControlName="effectiveFrom"
+                [required]="true"
+              />
+
+              <div class="master-data-page__form-actions">
+                @if (editingCalendarId()) {
+                  <gl-button type="button" variant="secondary" (pressed)="cancelEditCalendar()">{{ 'common.cancel' | translate }}</gl-button>
+                }
+                <gl-button [loading]="savingCalendar()" [disabled]="calendarForm.invalid" (pressed)="saveCalendar()">
+                  {{ (editingCalendarId() ? 'rostering.policies.reviseButton' : 'common.create') | translate }}
+                </gl-button>
+              </div>
+            </form>
+          </section>
+
+          <section class="master-data-page__card">
+            <div class="master-data-page__card-header">
+              <h2 class="master-data-page__card-title">{{ 'rostering.workCalendar.listTitle' | translate }}</h2>
+              <label class="master-data-page__toggle">
+                <input type="checkbox" [checked]="showInactiveCalendars()" (change)="toggleShowInactiveCalendars()" />
+                {{ 'common.showInactive' | translate }}
+              </label>
+            </div>
+
+            @if (calendars().length === 0) {
+              <p class="master-data-page__empty">{{ 'rostering.workCalendar.empty' | translate }}</p>
+            } @else {
+              <div class="master-data-page__table-wrap">
+                <table class="master-data-page__table">
+                  <thead>
+                    <tr>
+                      <th>{{ 'common.facility' | translate }}</th>
+                      <th>{{ 'rostering.workCalendar.weekendDay1' | translate }}</th>
+                      <th>{{ 'rostering.workCalendar.weekendDay2' | translate }}</th>
+                      <th>{{ 'rostering.policies.effectiveFrom' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (calendar of calendars(); track calendar.id) {
+                      <tr (click)="editCalendar(calendar)" class="master-data-page__row">
+                        <td>{{ calendar.facilityName ?? ('rostering.workCalendar.allFacilities' | translate) }}</td>
+                        <td>{{ dayLabel(calendar.weekendDay1) }}</td>
+                        <td>{{ calendar.weekendDay2 ? dayLabel(calendar.weekendDay2) : '—' }}</td>
+                        <td>{{ calendar.effectiveFrom }}</td>
+                        <td>{{ (calendar.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
+                        <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
+                          <gl-button variant="ghost" (pressed)="toggleCalendarActive(calendar)">
+                            {{ (calendar.isActive ? 'common.deactivate' : 'common.activate') | translate }}
+                          </gl-button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        </div>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -305,6 +425,7 @@ export class RosterRequirementsPage {
   private readonly shiftService = inject(ShiftService);
   private readonly jobService = inject(JobService);
   private readonly schedulingPolicyService = inject(SchedulingPolicyService);
+  private readonly workCalendarService = inject(WorkCalendarService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
@@ -320,6 +441,18 @@ export class RosterRequirementsPage {
     facilityId: [null as string | null],
     minimumRestHours: [11, [Validators.required, Validators.min(0.01)]],
     maxConsecutiveDays: [6, [Validators.required, Validators.min(1)]],
+    effectiveFrom: ['', Validators.required],
+  });
+
+  protected readonly calendars = signal<WorkCalendar[]>([]);
+  protected readonly showInactiveCalendars = signal(false);
+  protected readonly savingCalendar = signal(false);
+  protected readonly editingCalendarId = signal<string | null>(null);
+
+  protected readonly calendarForm = this.formBuilder.nonNullable.group({
+    facilityId: [null as string | null],
+    weekendDay1: [5, Validators.required],
+    weekendDay2: [6 as number | null],
     effectiveFrom: ['', Validators.required],
   });
 
@@ -352,6 +485,7 @@ export class RosterRequirementsPage {
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
     this.loadRequirements();
     this.loadPolicies();
+    this.loadCalendars();
   }
 
   protected dayLabel(dayName: string | null): string {
@@ -508,5 +642,81 @@ export class RosterRequirementsPage {
 
   private loadPolicies(): void {
     this.schedulingPolicyService.list(null, this.showInactivePolicies()).subscribe((policies) => this.policies.set([...policies]));
+  }
+
+  // --- Work Calendar (P2 gap-analysis finding, spec §46.1: weekend definitions lived per-shift, so two
+  // shifts at the same facility could disagree on the weekend) --- Editing a calendar means revising it (a
+  // new, later-effective row), never mutating the one being "edited", the same convention as Scheduling
+  // Policies above.
+
+  protected editCalendar(calendar: WorkCalendar): void {
+    this.editingCalendarId.set(calendar.id);
+    this.calendarForm.patchValue({
+      facilityId: calendar.facilityId,
+      weekendDay1: WEEKDAYS.find((d) => d.label === calendar.weekendDay1)?.value ?? 5,
+      weekendDay2: calendar.weekendDay2 ? (WEEKDAYS.find((d) => d.label === calendar.weekendDay2)?.value ?? null) : null,
+      effectiveFrom: '',
+    });
+    this.calendarForm.controls.facilityId.disable();
+  }
+
+  protected cancelEditCalendar(): void {
+    this.editingCalendarId.set(null);
+    this.calendarForm.controls.facilityId.enable();
+    this.calendarForm.reset({ facilityId: null, weekendDay1: 5, weekendDay2: 6, effectiveFrom: '' });
+  }
+
+  protected toggleShowInactiveCalendars(): void {
+    this.showInactiveCalendars.update((value) => !value);
+    this.loadCalendars();
+  }
+
+  protected toggleCalendarActive(calendar: WorkCalendar): void {
+    const nextActive = !calendar.isActive;
+
+    this.workCalendarService.setActive(calendar.id, nextActive).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(nextActive ? 'rostering.workCalendar.toast.activated' : 'rostering.workCalendar.toast.deactivated'));
+        this.loadCalendars();
+      },
+      error: () => this.toastService.error(this.translate.instant('rostering.workCalendar.toast.updateStatusFailed')),
+    });
+  }
+
+  protected saveCalendar(): void {
+    if (this.calendarForm.invalid) {
+      return;
+    }
+
+    const value = this.calendarForm.getRawValue();
+    const editingId = this.editingCalendarId();
+    this.savingCalendar.set(true);
+
+    const request$: Observable<unknown> = editingId
+      ? this.workCalendarService.revise(
+          { previousCalendarId: editingId, effectiveFrom: value.effectiveFrom, weekendDay1: value.weekendDay1, weekendDay2: value.weekendDay2 },
+          crypto.randomUUID(),
+        )
+      : this.workCalendarService.create(
+          { facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, weekendDay1: value.weekendDay1, weekendDay2: value.weekendDay2 },
+          crypto.randomUUID(),
+        );
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(editingId ? 'rostering.workCalendar.toast.revised' : 'rostering.workCalendar.toast.created'));
+        this.savingCalendar.set(false);
+        this.cancelEditCalendar();
+        this.loadCalendars();
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('rostering.workCalendar.toast.saveFailed'));
+        this.savingCalendar.set(false);
+      },
+    });
+  }
+
+  private loadCalendars(): void {
+    this.workCalendarService.list(null, this.showInactiveCalendars()).subscribe((calendars) => this.calendars.set([...calendars]));
   }
 }

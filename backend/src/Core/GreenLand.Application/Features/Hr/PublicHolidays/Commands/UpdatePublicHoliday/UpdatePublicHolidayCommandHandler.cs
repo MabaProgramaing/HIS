@@ -17,7 +17,7 @@ public sealed class UpdatePublicHolidayCommandHandler(IUnitOfWork unitOfWork)
         if (holiday is null)
             return Result.Failure(Error.NotFound("PublicHoliday.NotFound", $"Public holiday '{request.Id}' was not found."));
 
-        holiday.Update(request.HolidayDate, request.Name, request.Type);
+        holiday.Update(request.Name, request.Type);
 
         repository.Update(holiday);
         await unitOfWork.SaveChangesAsync(cancellationToken);

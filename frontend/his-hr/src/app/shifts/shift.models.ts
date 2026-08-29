@@ -13,17 +13,6 @@ export const SHIFT_TYPES = [
   { value: 10, label: 'Custom', translationKey: 'custom' },
 ] as const;
 
-/** `value` matches System.DayOfWeek (Sunday = 0). `translationKey` maps to `shifts.days.*` in the i18n catalogs. */
-export const WEEKDAYS = [
-  { value: 0, label: 'Sunday', translationKey: 'sunday' },
-  { value: 1, label: 'Monday', translationKey: 'monday' },
-  { value: 2, label: 'Tuesday', translationKey: 'tuesday' },
-  { value: 3, label: 'Wednesday', translationKey: 'wednesday' },
-  { value: 4, label: 'Thursday', translationKey: 'thursday' },
-  { value: 5, label: 'Friday', translationKey: 'friday' },
-  { value: 6, label: 'Saturday', translationKey: 'saturday' },
-] as const;
-
 export interface Shift {
   id: string;
   facilityId: string;
@@ -40,8 +29,6 @@ export interface Shift {
   maximumHours: number;
   nightWindowStart: string | null;
   nightWindowEnd: string | null;
-  weekendDay1: string | null;
-  weekendDay2: string | null;
   isActive: boolean;
 }
 
@@ -59,8 +46,6 @@ export interface CreateShiftRequest {
   maximumHours: number;
   nightWindowStart: string | null;
   nightWindowEnd: string | null;
-  weekendDay1: number | null;
-  weekendDay2: number | null;
 }
 
 export interface EmployeeShiftAssignment {

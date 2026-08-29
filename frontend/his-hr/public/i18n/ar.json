@@ -2651,7 +2651,8 @@
       "title": "متطلبات الجدولة",
       "tabs": {
         "requirements": "المتطلبات",
-        "policies": "سياسات الجدولة"
+        "policies": "سياسات الجدولة",
+        "calendar": "التقويم"
       },
       "newTitle": "متطلب جديد",
       "selectFacilityPlaceholder": "اختر المرفق...",
@@ -2702,6 +2703,25 @@
         "activated": "تم تفعيل سياسة الجدولة.",
         "deactivated": "تم إلغاء تفعيل سياسة الجدولة.",
         "updateStatusFailed": "فشل تحديث حالة سياسة الجدولة."
+      }
+    },
+    "workCalendar": {
+      "newTitle": "تقويم عمل جديد",
+      "editTitle": "إصدار نسخة جديدة من تقويم العمل",
+      "allFacilitiesGlobal": "كل المنشآت (على مستوى الشركة)",
+      "allFacilities": "كل المنشآت",
+      "weekendDay1": "يوم الإجازة الأسبوعية 1",
+      "weekendDay2": "يوم الإجازة الأسبوعية 2",
+      "noSecondDay": "بلا",
+      "listTitle": "تقاويم العمل",
+      "empty": "لا توجد تقاويم عمل معرّفة بعد — القيمة الافتراضية المضمّنة (الجمعة/السبت) مطبّقة بكل مكان.",
+      "toast": {
+        "created": "تم إنشاء تقويم العمل.",
+        "revised": "تم إنشاء نسخة جديدة من تقويم العمل.",
+        "saveFailed": "فشل حفظ تقويم العمل.",
+        "activated": "تم تفعيل تقويم العمل.",
+        "deactivated": "تم إلغاء تفعيل تقويم العمل.",
+        "updateStatusFailed": "فشل تحديث حالة تقويم العمل."
       }
     }
   },
@@ -6535,9 +6555,6 @@
       "maximumHours": "الحد الأقصى للساعات",
       "nightWindowStart": "بداية الفترة الليلية",
       "nightWindowEnd": "نهاية الفترة الليلية",
-      "weekendDay1": "يوم الإجازة الأسبوعية 1",
-      "weekendDay2": "يوم الإجازة الأسبوعية 2",
-      "noneOption": "— (بدون)",
       "addButton": "إضافة مناوبة"
     },
     "list": {
@@ -6556,15 +6573,6 @@
       "flexible": "مرنة",
       "split": "مقسّمة",
       "custom": "مخصصة"
-    },
-    "days": {
-      "sunday": "الأحد",
-      "monday": "الاثنين",
-      "tuesday": "الثلاثاء",
-      "wednesday": "الأربعاء",
-      "thursday": "الخميس",
-      "friday": "الجمعة",
-      "saturday": "السبت"
     },
     "assignments": {
       "employee": "الموظف",

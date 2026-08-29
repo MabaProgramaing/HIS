@@ -2651,7 +2651,8 @@
       "title": "Roster Requirements",
       "tabs": {
         "requirements": "Requirements",
-        "policies": "Scheduling Policies"
+        "policies": "Scheduling Policies",
+        "calendar": "Work Calendar"
       },
       "newTitle": "New Requirement",
       "selectFacilityPlaceholder": "Select facility...",
@@ -2702,6 +2703,25 @@
         "activated": "Scheduling policy activated.",
         "deactivated": "Scheduling policy deactivated.",
         "updateStatusFailed": "Failed to update scheduling policy status."
+      }
+    },
+    "workCalendar": {
+      "newTitle": "New Work Calendar",
+      "editTitle": "Revise Work Calendar",
+      "allFacilitiesGlobal": "All facilities (company-wide)",
+      "allFacilities": "All facilities",
+      "weekendDay1": "Weekend Day 1",
+      "weekendDay2": "Weekend Day 2",
+      "noSecondDay": "None",
+      "listTitle": "Work Calendars",
+      "empty": "No work calendars defined yet -- the built-in default (Friday/Saturday) applies everywhere.",
+      "toast": {
+        "created": "Work calendar created.",
+        "revised": "A new work calendar version was created.",
+        "saveFailed": "Failed to save work calendar.",
+        "activated": "Work calendar activated.",
+        "deactivated": "Work calendar deactivated.",
+        "updateStatusFailed": "Failed to update work calendar status."
       }
     }
   },
@@ -6535,9 +6555,6 @@
       "maximumHours": "Maximum Hours",
       "nightWindowStart": "Night Window Start",
       "nightWindowEnd": "Night Window End",
-      "weekendDay1": "Weekend Day 1",
-      "weekendDay2": "Weekend Day 2",
-      "noneOption": "— (none)",
       "addButton": "Add Shift"
     },
     "list": {
@@ -6556,15 +6573,6 @@
       "flexible": "Flexible",
       "split": "Split",
       "custom": "Custom"
-    },
-    "days": {
-      "sunday": "Sunday",
-      "monday": "Monday",
-      "tuesday": "Tuesday",
-      "wednesday": "Wednesday",
-      "thursday": "Thursday",
-      "friday": "Friday",
-      "saturday": "Saturday"
     },
     "assignments": {
       "employee": "Employee",

@@ -12,7 +12,7 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
-import { EmployeeShiftAssignment, SHIFT_TYPES, Shift, WEEKDAYS } from './shift.models';
+import { EmployeeShiftAssignment, SHIFT_TYPES, Shift } from './shift.models';
 import { ShiftService } from './shift.service';
 
 type ShiftsTab = 'templates' | 'assignments';
@@ -100,34 +100,6 @@ type ShiftsTab = 'templates' | 'assignments';
                 <div class="eval-page__row">
                   <gl-input [label]="'shifts.form.nightWindowStart' | translate" type="text" [placeholder]="'shifts.form.timePlaceholderOptional' | translate" formControlName="nightWindowStart" />
                   <gl-input [label]="'shifts.form.nightWindowEnd' | translate" type="text" [placeholder]="'shifts.form.timePlaceholderOptional' | translate" formControlName="nightWindowEnd" />
-                </div>
-                <div class="eval-page__row">
-                  <label class="master-data-page__field" for="shift-weekend-day1">
-                    {{ 'shifts.form.weekendDay1' | translate }}
-                    <p-select
-                      inputId="shift-weekend-day1"
-                      formControlName="weekendDay1"
-                      [options]="weekdays()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'shifts.form.noneOption' | translate"
-                      [showClear]="true"
-                      fluid
-                    />
-                  </label>
-                  <label class="master-data-page__field" for="shift-weekend-day2">
-                    {{ 'shifts.form.weekendDay2' | translate }}
-                    <p-select
-                      inputId="shift-weekend-day2"
-                      formControlName="weekendDay2"
-                      [options]="weekdays()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'shifts.form.noneOption' | translate"
-                      [showClear]="true"
-                      fluid
-                    />
-                  </label>
                 </div>
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingShift()" [disabled]="shiftForm.invalid" (pressed)="createShift()">{{ 'shifts.form.addButton' | translate }}</gl-button>
@@ -266,10 +238,6 @@ export class ShiftsPage {
     this.translate.currentLang();
     return SHIFT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`shifts.types.${t.translationKey}`) }));
   });
-  protected readonly weekdays = computed(() => {
-    this.translate.currentLang();
-    return WEEKDAYS.map((d) => ({ value: d.value, label: this.translate.instant(`shifts.days.${d.translationKey}`) }));
-  });
   protected readonly activeTab = signal<ShiftsTab>('templates');
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -302,8 +270,6 @@ export class ShiftsPage {
     maximumHours: [8, Validators.required],
     nightWindowStart: [null as string | null],
     nightWindowEnd: [null as string | null],
-    weekendDay1: [null as number | null],
-    weekendDay2: [null as number | null],
   });
 
   protected onTabChange(value: string | number | undefined): void {
@@ -352,8 +318,6 @@ export class ShiftsPage {
           maximumHours: value.maximumHours,
           nightWindowStart: value.nightWindowStart ? normalizeTime(value.nightWindowStart) : null,
           nightWindowEnd: value.nightWindowEnd ? normalizeTime(value.nightWindowEnd) : null,
-          weekendDay1: value.weekendDay1,
-          weekendDay2: value.weekendDay2,
         },
         crypto.randomUUID(),
       )

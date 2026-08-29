@@ -2,9 +2,11 @@ using GreenLand.Domain.Common;
 
 namespace GreenLand.Domain.Entities.Hr;
 
-/// <summary>A reusable shift template (spec §36) -- start/end time, break, grace period, and the weekend/
+/// <summary>A reusable shift template (spec §36) -- start/end time, break, grace period, and the
 /// night-differential rules the <see cref="AttendanceRecord"/> calculation reads directly off it, since no
-/// generic rule engine exists yet.</summary>
+/// generic rule engine exists yet. Weekend classification lives on <see cref="WorkCalendar"/> instead of
+/// here -- it used to be a per-shift field, but two shifts at the same facility could then disagree on
+/// which days count as the weekend (spec §46.1).</summary>
 public sealed class Shift : AuditableEntity
 {
     public Guid FacilityId { get; private set; }
@@ -33,10 +35,6 @@ public sealed class Shift : AuditableEntity
 
     public TimeOnly? NightWindowEnd { get; private set; }
 
-    public DayOfWeek? WeekendDay1 { get; private set; }
-
-    public DayOfWeek? WeekendDay2 { get; private set; }
-
     public bool IsActive { get; private set; }
 
     private Shift()
@@ -56,9 +54,7 @@ public sealed class Shift : AuditableEntity
         decimal minimumHours,
         decimal maximumHours,
         TimeOnly? nightWindowStart,
-        TimeOnly? nightWindowEnd,
-        DayOfWeek? weekendDay1,
-        DayOfWeek? weekendDay2)
+        TimeOnly? nightWindowEnd)
     {
         if (facilityId == Guid.Empty)
             throw new ArgumentException("Facility is required.", nameof(facilityId));
@@ -96,8 +92,6 @@ public sealed class Shift : AuditableEntity
             MaximumHours = maximumHours,
             NightWindowStart = nightWindowStart,
             NightWindowEnd = nightWindowEnd,
-            WeekendDay1 = weekendDay1,
-            WeekendDay2 = weekendDay2,
             IsActive = true
         };
     }
@@ -113,9 +107,7 @@ public sealed class Shift : AuditableEntity
         decimal minimumHours,
         decimal maximumHours,
         TimeOnly? nightWindowStart,
-        TimeOnly? nightWindowEnd,
-        DayOfWeek? weekendDay1,
-        DayOfWeek? weekendDay2)
+        TimeOnly? nightWindowEnd)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Shift name is required.", nameof(name));
@@ -143,8 +135,6 @@ public sealed class Shift : AuditableEntity
         MaximumHours = maximumHours;
         NightWindowStart = nightWindowStart;
         NightWindowEnd = nightWindowEnd;
-        WeekendDay1 = weekendDay1;
-        WeekendDay2 = weekendDay2;
     }
 
     public void Activate() => IsActive = true;
