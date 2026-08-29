@@ -21,6 +21,9 @@ namespace GreenLand.API.Controllers.Inventory;
 [Produces("application/json")]
 public sealed class InventoryAdjustmentsController(ISender sender) : ControllerBase
 {
+    /// <summary>Lists adjustments.</summary>
+    /// <param name="status">Restricts results to one lifecycle status.</param>
+    /// <param name="warehouseId">Restricts results to one warehouse.</param>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] Guid? warehouseId, CancellationToken ct)
@@ -29,6 +32,7 @@ public sealed class InventoryAdjustmentsController(ISender sender) : ControllerB
         return result.ToActionResult(this);
     }
 
+    /// <summary>Gets one adjustment with its lines and their before/after quantities.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
@@ -38,6 +42,10 @@ public sealed class InventoryAdjustmentsController(ISender sender) : ControllerB
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Drafts an adjustment. Nothing moves until it is posted, and posting needs authorisation
+    /// first — no business logic ever edits a stock balance directly.
+    /// </summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -47,7 +55,12 @@ public sealed class InventoryAdjustmentsController(ISender sender) : ControllerB
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Puts the adjustment forward for authorisation, emitting the event the workflow platform
+    /// routes. Large variances go to an approver; small ones can be authorised inline.
+    /// </summary>
     [HttpPost("{id:guid}/propose")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Propose(Guid id, CancellationToken ct)
     {
@@ -55,7 +68,12 @@ public sealed class InventoryAdjustmentsController(ISender sender) : ControllerB
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Authorises the correction without applying it. Separate from posting so the person who
+    /// agrees a variance is real need not be the one who writes it to the ledger.
+    /// </summary>
     [HttpPost("{id:guid}/authorize")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Authorize(Guid id, CancellationToken ct)
     {
@@ -63,7 +81,12 @@ public sealed class InventoryAdjustmentsController(ISender sender) : ControllerB
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Writes the adjustment to the ledger. This is the only step that changes stock, and it runs
+    /// only from an authorised adjustment.
+    /// </summary>
     [HttpPost("{id:guid}/post")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Post(Guid id, CancellationToken ct)
     {
@@ -71,7 +94,9 @@ public sealed class InventoryAdjustmentsController(ISender sender) : ControllerB
         return result.ToActionResult(this);
     }
 
+    /// <summary>Withdraws an adjustment that was never posted. A posted one is undone by another adjustment.</summary>
     [HttpPost("{id:guid}/cancel")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {

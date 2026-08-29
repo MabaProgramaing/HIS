@@ -326,17 +326,31 @@ public sealed class CancelProductRecallCommandHandler(
 
         if (wasActive)
         {
-            foreach (var recallLot in recall.Lots)
-            {
-                var lot = await dbContext.StockLots.FirstOrDefaultAsync(l => l.Id == recallLot.StockLotId, cancellationToken);
-                lot?.ReleaseRecallBlock();
+            // Both lookups are fetched once for every affected lot rather than once per lot. A recall
+            // is exactly the case with many lots, so a query per lot in this loop is the shape that
+            // gets slow on the biggest recalls -- the ones where withdrawal matters most.
+            var lotIds = recall.Lots.Select(l => l.StockLotId).ToList();
 
-                var held = await dbContext.StockBalances.AsNoTracking()
-                    .Where(b => b.StockLotId == recallLot.StockLotId
+            var lots = await dbContext.StockLots
+                .Where(l => lotIds.Contains(l.Id))
+                .ToListAsync(cancellationToken);
+
+            var heldByLot = (await dbContext.StockBalances.AsNoTracking()
+                    .Where(b => b.StockLotId != null
+                                && lotIds.Contains(b.StockLotId.Value)
                                 && b.StockStatus == StockStatus.RecallHold
                                 && b.QuantityOnHand > 0)
-                    .Select(b => new { b.WarehouseId, b.LocationId, b.QuantityOnHand })
-                    .ToListAsync(cancellationToken);
+                    .Select(b => new { StockLotId = b.StockLotId!.Value, b.WarehouseId, b.LocationId, b.QuantityOnHand })
+                    .ToListAsync(cancellationToken))
+                .GroupBy(b => b.StockLotId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            foreach (var recallLot in recall.Lots)
+            {
+                lots.FirstOrDefault(l => l.Id == recallLot.StockLotId)?.ReleaseRecallBlock();
+
+                if (!heldByLot.TryGetValue(recallLot.StockLotId, out var held))
+                    continue;
 
                 foreach (var holding in held)
                 {

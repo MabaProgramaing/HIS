@@ -198,6 +198,7 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
 
     /// <summary>Adds a promised delivery instalment to a line (spec 6.5).</summary>
     [HttpPost("{id:guid}/delivery-schedules")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> AddDeliverySchedule(
         Guid id, [FromBody] AddPurchaseOrderDeliveryScheduleCommand command, CancellationToken cancellationToken)
@@ -208,6 +209,7 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
 
     /// <summary>Issues the approved order to the supplier (spec 6.5).</summary>
     [HttpPost("{id:guid}/send")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Send(Guid id, CancellationToken cancellationToken)
     {
@@ -217,6 +219,7 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
 
     /// <summary>Records a post-approval change as a numbered amendment, never a silent overwrite (spec 6.5, 34).</summary>
     [HttpPost("{id:guid}/amendments")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Amend(Guid id, [FromBody] AmendPurchaseOrderCommand command, CancellationToken cancellationToken)
     {
@@ -237,6 +240,7 @@ public sealed class PurchaseOrdersController(ISender sender) : ControllerBase
 
     /// <summary>Closes the order; open quantity requires a recorded explanation (spec 34).</summary>
     [HttpPost("{id:guid}/close")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Close(Guid id, [FromBody] ClosePurchaseOrderCommand command, CancellationToken cancellationToken)
     {

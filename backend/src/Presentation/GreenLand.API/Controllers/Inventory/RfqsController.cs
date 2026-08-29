@@ -21,6 +21,8 @@ namespace GreenLand.API.Controllers.Inventory;
 [Produces("application/json")]
 public sealed class RfqsController(ISender sender) : ControllerBase
 {
+    /// <summary>Lists requests for quotation.</summary>
+    /// <param name="status">Restricts results to one lifecycle status.</param>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] string? status, CancellationToken ct)
@@ -29,6 +31,7 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Gets one RFQ with its lines and the suppliers invited to quote.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
@@ -38,6 +41,7 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Drafts an RFQ. Suppliers see nothing until it is sent.</summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -47,7 +51,12 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Issues the RFQ to its invited suppliers. This is the point the document becomes external, so
+    /// the lines are fixed from here — later changes go through amend, which suppliers are told about.
+    /// </summary>
     [HttpPost("{id:guid}/send")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Send(Guid id, CancellationToken ct)
     {
@@ -55,7 +64,12 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Amends a sent RFQ. Tracked separately from the original issue because suppliers may have
+    /// quoted against the earlier terms and need to know what changed.
+    /// </summary>
     [HttpPost("{id:guid}/amend")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Amend(Guid id, [FromBody] AmendRfqCommand command, CancellationToken ct)
     {
@@ -63,7 +77,9 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Closes the RFQ to further quotes, leaving the ones received to be compared.</summary>
     [HttpPost("{id:guid}/close")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Close(Guid id, CancellationToken ct)
     {
@@ -71,7 +87,9 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Withdraws the RFQ. Distinct from closing: nothing will be awarded from it.</summary>
     [HttpPost("{id:guid}/cancel")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {
@@ -79,7 +97,12 @@ public sealed class RfqsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Records whether an invited supplier intends to quote. A declined invitation is worth holding:
+    /// it explains a thin comparison later, and it feeds supplier responsiveness.
+    /// </summary>
     [HttpPost("{id:guid}/invitations/{supplierId:guid}/response")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RecordInvitationResponse(
         Guid id, Guid supplierId, [FromBody] InvitationResponseRequest request, CancellationToken ct)
@@ -89,6 +112,7 @@ public sealed class RfqsController(ISender sender) : ControllerBase
     }
 
     /// <summary>All quotations captured against this RFQ.</summary>
+    /// <summary>Lists the quotations received against this RFQ.</summary>
     [HttpGet("{id:guid}/quotations")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListQuotations(Guid id, CancellationToken ct)
@@ -98,6 +122,10 @@ public sealed class RfqsController(ISender sender) : ControllerBase
     }
 
     /// <summary>The side-by-side award comparison grid (spec §6.4).</summary>
+    /// <summary>
+    /// Lines up the quotations side by side for award. The comparison is computed on demand rather
+    /// than stored, so it always reflects the quotations as they stand now.
+    /// </summary>
     [HttpGet("{id:guid}/comparison")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetComparison(Guid id, CancellationToken ct)

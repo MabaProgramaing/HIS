@@ -19,6 +19,7 @@ namespace GreenLand.API.Controllers.Inventory;
 [Produces("application/json")]
 public sealed class SupplierQuotationsController(ISender sender) : ControllerBase
 {
+    /// <summary>Gets one quotation with its priced lines.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
@@ -28,6 +29,7 @@ public sealed class SupplierQuotationsController(ISender sender) : ControllerBas
         return result.ToActionResult(this);
     }
 
+    /// <summary>Records a quotation received against an RFQ, as quoted rather than as negotiated.</summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -37,7 +39,12 @@ public sealed class SupplierQuotationsController(ISender sender) : ControllerBas
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Awards specific lines to this supplier. Awarding is per line, not per quotation: a hospital
+    /// routinely takes the best price on each item from a different supplier.
+    /// </summary>
     [HttpPost("{id:guid}/award")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Award(Guid id, [FromBody] AwardQuotationLinesCommand command, CancellationToken ct)
     {

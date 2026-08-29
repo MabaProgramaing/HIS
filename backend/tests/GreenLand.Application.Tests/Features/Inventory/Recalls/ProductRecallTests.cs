@@ -215,6 +215,35 @@ public class ProductRecallTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancel_ReleasesEveryLotWhenSeveralWereBlocked()
+    {
+        // Withdrawal fetches lots and balances in one query each rather than per lot. A single-lot
+        // recall would pass either way, so the batching is only actually exercised here.
+        var lotA = await ReceiveLotAsync("LOT-A", 4m);
+        var lotB = await ReceiveLotAsync("LOT-B", 6m);
+        var lotC = await ReceiveLotAsync("LOT-C", 5m);
+        var id = await RaiseRecallAsync();
+
+        await ActivateHandler().Handle(new ActivateProductRecallCommand(id), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.Equal(15m, await BalanceAsync(StockStatus.RecallHold));
+
+        Assert.True((await CancelHandler().Handle(new CancelProductRecallCommand(id), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.Equal(15m, await BalanceAsync(StockStatus.Available));
+        Assert.Equal(0m, await BalanceAsync(StockStatus.RecallHold));
+
+        var lots = await _fixture.DbContext.StockLots.AsNoTracking()
+            .Where(l => l.Id == lotA || l.Id == lotB || l.Id == lotC)
+            .ToListAsync();
+
+        Assert.Equal(3, lots.Count);
+        Assert.All(lots, l => Assert.False(l.IsRecallBlocked));
+    }
+
+    [Fact]
     public async Task Close_DoesNotReleaseTheHeldStock()
     {
         await ReceiveLotAsync("LOT-A", 10m);
