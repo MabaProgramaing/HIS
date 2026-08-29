@@ -33,6 +33,7 @@ export interface LeavePolicy {
   id: string;
   leaveTypeId: string;
   leaveTypeName: string;
+  effectiveFrom: string;
   facilityId: string | null;
   facilityName: string | null;
   employeeType: string | null;
@@ -59,6 +60,7 @@ export interface LeavePolicy {
 
 export interface LeavePolicyFormValue {
   leaveTypeId: string | null;
+  effectiveFrom: string;
   facilityId: string | null;
   employeeType: number | null;
   gender: number | null;

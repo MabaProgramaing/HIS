@@ -64,6 +64,12 @@ public sealed class IngestDevicePunchesCommandHandler(IUnitOfWork unitOfWork, IA
 
         foreach (var (employeeId, date) in affectedPairs)
         {
+            // The raw punches are always recorded above (immutable historical facts) -- but a closed
+            // attendance period's calculated record must not silently change underneath it. See
+            // AttendancePeriodGate's own doc comment.
+            if (await AttendancePeriodGate.IsClosedAsync(unitOfWork, dbContext, employeeId, date, cancellationToken))
+                continue;
+
             var recalcResult = await AttendanceRecalculationRunner.RecalculateAsync(unitOfWork, dbContext, employeeId, date, now, cancellationToken);
 
             if (recalcResult.IsFailure)

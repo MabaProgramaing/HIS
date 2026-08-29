@@ -49,6 +49,7 @@ export interface Contract {
   baseSalary: number | null;
   allowancesTotal: number | null;
   workHoursPerWeek: number | null;
+  currency: string | null;
   clauses: string | null;
   status: string;
   employeeSignedAt: string | null;
@@ -73,6 +74,7 @@ export interface CreateContractRequest {
   allowancesTotal: number | null;
   workHoursPerWeek: number | null;
   clauses: string | null;
+  currency: string | null;
 }
 
 export interface UpdateContractRequest {
@@ -86,6 +88,7 @@ export interface UpdateContractRequest {
   allowancesTotal: number | null;
   workHoursPerWeek: number | null;
   clauses: string | null;
+  currency: string | null;
 }
 
 export interface ReviseContractRequest {

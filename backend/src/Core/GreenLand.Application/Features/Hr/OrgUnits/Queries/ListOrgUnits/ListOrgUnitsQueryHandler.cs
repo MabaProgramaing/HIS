@@ -34,11 +34,14 @@ public sealed class ListOrgUnitsQueryHandler(IApplicationDbContext dbContext)
             from p in parents.DefaultIfEmpty()
             join cc in dbContext.CostCenters.AsNoTracking() on u.CostCenterId equals cc.Id into costCenters
             from cc in costCenters.DefaultIfEmpty()
+            join h in dbContext.Employees.AsNoTracking() on u.HeadEmployeeId equals h.Id into heads
+            from h in heads.DefaultIfEmpty()
             orderby u.Name
             select new OrgUnitDto(
                 u.Id, u.FacilityId, f.Name, u.ParentId, p != null ? p.Name : null,
                 u.Code, u.Name, u.ArabicName, u.Type.ToString(),
-                u.CostCenterId, cc != null ? cc.Name : null, u.IsActive, u.CreatedAt);
+                u.CostCenterId, cc != null ? cc.Name : null, u.IsActive, u.CreatedAt,
+                u.HeadEmployeeId, h != null ? h.Name.FirstName + " " + h.Name.LastName : null);
 
         var totalCount = await projected.CountAsync(cancellationToken);
 

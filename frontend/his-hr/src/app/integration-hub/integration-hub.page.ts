@@ -208,7 +208,7 @@ export class IntegrationHubPage {
   }
 
   protected isUnhealthy(message: IntegrationMessageLog): boolean {
-    return message.status === 'Failed' || message.status === 'DeadLettered';
+    return message.status === 'Failed';
   }
 
   protected previousPage(): void {

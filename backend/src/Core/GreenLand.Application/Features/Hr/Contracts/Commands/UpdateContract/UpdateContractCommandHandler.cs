@@ -29,7 +29,8 @@ public sealed class UpdateContractCommandHandler(IUnitOfWork unitOfWork)
             request.BaseSalary,
             request.AllowancesTotal,
             request.WorkHoursPerWeek,
-            request.Clauses);
+            request.Clauses,
+            request.Currency);
 
         repository.Update(contract);
         await unitOfWork.SaveChangesAsync(cancellationToken);

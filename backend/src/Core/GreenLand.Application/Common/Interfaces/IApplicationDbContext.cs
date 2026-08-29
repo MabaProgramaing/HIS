@@ -247,6 +247,8 @@ public interface IApplicationDbContext
 
     DbSet<OrgUnit> OrgUnits { get; }
 
+    DbSet<OrgUnitParentHistory> OrgUnitParentHistories { get; }
+
     DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters { get; }
 
     DbSet<JobFamily> JobFamilies { get; }
@@ -347,6 +349,8 @@ public interface IApplicationDbContext
 
     DbSet<AttendanceRecord> AttendanceRecords { get; }
 
+    DbSet<AttendancePeriod> AttendancePeriods { get; }
+
     DbSet<PublicHoliday> PublicHolidays { get; }
 
     DbSet<BiometricDevice> BiometricDevices { get; }
@@ -376,6 +380,8 @@ public interface IApplicationDbContext
     DbSet<OvertimeRequest> OvertimeRequests { get; }
 
     DbSet<LeaveType> LeaveTypes { get; }
+
+    DbSet<HrRequestType> HrRequestTypes { get; }
 
     DbSet<LeavePolicy> LeavePolicies { get; }
 
@@ -430,6 +436,8 @@ public interface IApplicationDbContext
     DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents { get; }
 
     DbSet<EmployeeLoan> EmployeeLoans { get; }
+
+    DbSet<LoanLedgerEntry> LoanLedgerEntries { get; }
 
     DbSet<ExpenseClaim> ExpenseClaims { get; }
 
@@ -578,6 +586,8 @@ public interface IApplicationDbContext
 
     DbSet<OffboardingCase> OffboardingCases { get; }
 
+    DbSet<ResignationRequest> ResignationRequests { get; }
+
     DbSet<OffboardingClearance> OffboardingClearances { get; }
 
     DbSet<KnowledgeTransferTask> KnowledgeTransferTasks { get; }
@@ -590,13 +600,21 @@ public interface IApplicationDbContext
 
     DbSet<Notification> Notifications { get; }
 
-    DbSet<IntegrationMessageLog> IntegrationMessageLogs { get; }
-
     DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
 
     DbSet<NumberingSequence> NumberingSequences { get; }
 
     DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
+
+    DbSet<SchedulingPolicy> SchedulingPolicies { get; }
+
+    DbSet<WorkCalendar> WorkCalendars { get; }
+
+    DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios { get; }
+
+    DbSet<RecordRetentionPolicy> RecordRetentionPolicies { get; }
+
+    DbSet<LegalHold> LegalHolds { get; }
 
     DbSet<WorkAuthorization> WorkAuthorizations { get; }
 

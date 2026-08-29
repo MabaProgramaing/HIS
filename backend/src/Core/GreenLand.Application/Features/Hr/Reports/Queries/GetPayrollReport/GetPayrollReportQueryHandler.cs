@@ -1,5 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Common.Services;
+using GreenLand.Application.Features.Hr.Employees.DTOs;
 using GreenLand.Application.Features.Hr.Reports.DTOs;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -18,8 +20,14 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetPayrollReport;
 /// containing "TAX"/"SOCIAL" (case-insensitive), the only signal this build actually has. Allowances reuses
 /// <see cref="WorkforceCosting.WorkforceCostingCalculator"/>'s exact "Earning, not BASIC, not overtime"
 /// definition; Overtime reuses its "component's CalculationMethod is OvertimeHoursRate" definition.
+///
+/// Every per-employee monetary figure (Register's pay columns, each line-report's Amount, BankPayment's
+/// Amount) is masked to <see cref="ReportResultDto.RedactedPlaceholder"/> unless the caller holds
+/// <see cref="ReportResultDto.SensitiveDataPermissionCode"/> (spec §106 field-level restriction) -- Summary/
+/// Variance/SalaryComponents/CostCenterPayroll are left unmasked since they're aggregated across many
+/// employees, not individually identifying.
 /// </summary>
-public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetPayrollReportQuery, Result<ReportResultDto>>
 {
     private const string BasicComponentCode = "BASIC";
@@ -89,14 +97,23 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
 
         var columns = new List<ReportColumn>
         {
-            new("employee", "Employee"), new("orgUnit", "Department"), new("baseSalary", "Base Salary"),
+            new("employee", "Employee"), new("orgUnit", "Department"), new("baseSalary", "Base Salary"), new("currency", "Currency"),
             new("grossEarnings", "Gross Earnings"), new("totalDeductions", "Total Deductions"),
             new("totalEmployerContributions", "Employer Contributions"), new("netPay", "Net Pay"), new("status", "Status")
         };
 
+        // Masks every individually-identifying pay figure together (spec §106) unless the caller holds
+        // hr:reports:sensitive:read -- masking some but not all would let one be reverse-derived from the
+        // others (e.g. netPay = grossEarnings - totalDeductions + totalEmployerContributions).
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = payslips.OrderBy(p => info.GetValueOrDefault(p.Id).Name).Select(p => Row(columns,
-            info.GetValueOrDefault(p.Id).Name, info.GetValueOrDefault(p.Id).OrgUnitName, p.BaseSalarySnapshot,
-            p.GrossEarnings, p.TotalDeductions, p.TotalEmployerContributions, p.NetPay, p.Status.ToString()));
+            info.GetValueOrDefault(p.Id).Name, info.GetValueOrDefault(p.Id).OrgUnitName,
+            showSensitive ? p.BaseSalarySnapshot : ReportResultDto.RedactedPlaceholder, p.Currency,
+            showSensitive ? p.GrossEarnings : ReportResultDto.RedactedPlaceholder,
+            showSensitive ? p.TotalDeductions : ReportResultDto.RedactedPlaceholder,
+            showSensitive ? p.TotalEmployerContributions : ReportResultDto.RedactedPlaceholder,
+            showSensitive ? p.NetPay : ReportResultDto.RedactedPlaceholder, p.Status.ToString()));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
@@ -108,13 +125,13 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
         var columns = new List<ReportColumn>
         {
             new("payrollRunNumber", "Payroll Run"), new("payPeriodStart", "Period Start"), new("payPeriodEnd", "Period End"),
-            new("payslipCount", "Employees Paid"), new("grossEarnings", "Gross Earnings"), new("totalDeductions", "Total Deductions"),
+            new("payslipCount", "Employees Paid"), new("currency", "Currency"), new("grossEarnings", "Gross Earnings"), new("totalDeductions", "Total Deductions"),
             new("totalEmployerContributions", "Employer Contributions"), new("netPay", "Net Pay")
         };
 
         var row = totals is null
             ? Row(columns)
-            : Row(columns, totals.PayrollRunNumber, totals.PayPeriodStart, totals.PayPeriodEnd, totals.PayslipCount,
+            : Row(columns, totals.PayrollRunNumber, totals.PayPeriodStart, totals.PayPeriodEnd, totals.PayslipCount, totals.Currency,
                 totals.GrossEarnings, totals.TotalDeductions, totals.TotalEmployerContributions, totals.NetPay);
 
         return Paginate(columns, [row], request.PageNumber, request.PageSize);
@@ -183,9 +200,11 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
             new("componentName", "Component Name"), new("amount", "Amount")
         };
 
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = filtered.OrderBy(l => info.GetValueOrDefault(l.PayslipId).Name).Select(l => Row(columns,
             info.GetValueOrDefault(l.PayslipId).Name, info.GetValueOrDefault(l.PayslipId).OrgUnitName,
-            l.ComponentCodeSnapshot, l.ComponentNameSnapshot, l.Amount));
+            l.ComponentCodeSnapshot, l.ComponentNameSnapshot, showSensitive ? l.Amount : ReportResultDto.RedactedPlaceholder));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
@@ -213,9 +232,19 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
             new("bankAccountNumber", "Bank Account"), new("status", "Status"), new("rejectionReason", "Rejection Reason")
         };
 
+        // Masks the bank account number (spec §176/§124) unless the caller holds hr:employees:pii:read --
+        // the same tier EmployeeDto.WithPiiMasked already gates the employee profile's own bank account
+        // number behind, reused here rather than minted as a bespoke permission for this report. The payment
+        // amount itself is a separate, individually-identifying compensation figure (spec §106), gated
+        // behind the report-wide sensitive-data tier instead.
+        var showPii = currentUser.HasPermission(EmployeeDto.PiiPermissionCode);
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = lines.OrderBy(l => employeeNames.GetValueOrDefault(l.EmployeeId, "(unknown)")).Select(l => Row(columns,
             employeeNames.GetValueOrDefault(l.EmployeeId, "(unknown)"), batchNumbers.GetValueOrDefault(l.PayrollBankBatchId, "(unknown)"),
-            l.Amount, l.BankAccountNumberSnapshot, l.Status.ToString(), l.RejectionReason));
+            showSensitive ? l.Amount : ReportResultDto.RedactedPlaceholder,
+            showPii ? l.BankAccountNumberSnapshot : SensitiveDataMasker.MaskExceptLast(l.BankAccountNumberSnapshot),
+            l.Status.ToString(), l.RejectionReason));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }

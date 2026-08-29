@@ -17,7 +17,7 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetPerformanceReport
 /// reviews have a non-null <see cref="PerformanceReview.OverallScore"/>, so every cycle-scoped sub-type is
 /// implicitly restricted to those two statuses.
 /// </summary>
-public sealed class GetPerformanceReportQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetPerformanceReportQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetPerformanceReportQuery, Result<ReportResultDto>>
 {
     private sealed record EmployeeScope(Guid Id, string Name, string EmployeeNumber, Guid OrgUnitId, string OrgUnitName, Guid FacilityId);
@@ -260,12 +260,18 @@ public sealed class GetPerformanceReportQueryHandler(IApplicationDbContext dbCon
             new("objectiveCount", "Objectives"), new("completedObjectiveCount", "Objectives Completed")
         };
 
+        // The Issue narrative is corrective-action detail adjacent to disciplinary territory (spec §106),
+        // gated behind the report-wide sensitive-data tier -- Outcome stays visible as a routine status,
+        // the same distinction DisciplinaryCaseDto draws between its free-text notes and its status enums.
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = plans.OrderByDescending(p => p.StartDate).Select(p =>
         {
             var planObjectives = objectivesByPlan.GetValueOrDefault(p.Id, []);
 
             return Row(columns, scope[p.EmployeeId].Name, scope[p.EmployeeId].OrgUnitName,
-                managerNames.GetValueOrDefault(p.ManagerId, "(unknown)"), p.Issue, p.StartDate, p.EndDate, p.Outcome.ToString(),
+                managerNames.GetValueOrDefault(p.ManagerId, "(unknown)"), showSensitive ? p.Issue : ReportResultDto.RedactedPlaceholder,
+                p.StartDate, p.EndDate, p.Outcome.ToString(),
                 planObjectives.Count, planObjectives.Count(o => o.Status == PipObjectiveStatus.Completed));
         });
 

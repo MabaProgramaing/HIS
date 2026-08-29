@@ -15,6 +15,9 @@ export interface OnCallAssignment {
   orgUnitId: string;
   orgUnitName: string;
   type: string;
+  priority: number;
+  backupEmployeeId: string | null;
+  backupEmployeeName: string | null;
   scheduledStart: string;
   scheduledEnd: string;
 }

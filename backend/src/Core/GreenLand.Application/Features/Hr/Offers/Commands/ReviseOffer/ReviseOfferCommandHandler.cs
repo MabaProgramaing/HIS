@@ -22,7 +22,9 @@ public sealed class ReviseOfferCommandHandler(IUnitOfWork unitOfWork, IDateTimeP
         if (priorOffer.Status is not (OfferStatus.Draft or OfferStatus.PendingApproval or OfferStatus.Approved or OfferStatus.Sent))
             return Result.Failure<Guid>(Error.Conflict("Offer.CannotRevise", "This offer can no longer be revised."));
 
-        var newOfferNumber = $"OFR-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[..8]}".ToUpperInvariant();
+        // Last 8 chars, not first -- a version-7 GUID's leading chars are a millisecond timestamp that stays
+        // identical for ~65 seconds, which would collide for two offers created moments apart.
+        var newOfferNumber = $"OFR-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[^8..]}".ToUpperInvariant();
 
         var existing = await repository.FirstOrDefaultAsync(new OfferByNumberSpec(newOfferNumber), cancellationToken);
 

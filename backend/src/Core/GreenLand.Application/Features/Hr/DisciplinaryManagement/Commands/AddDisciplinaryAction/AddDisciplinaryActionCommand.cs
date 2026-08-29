@@ -9,7 +9,9 @@ public sealed record AddDisciplinaryActionCommand(
     DisciplinaryActionType ActionType,
     string Description,
     DateOnly? SuspensionStartDate,
-    DateOnly? SuspensionEndDate) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly? SuspensionEndDate) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:disciplinary:write";
+
+    public string EntityName => "DisciplinaryAction";
 }

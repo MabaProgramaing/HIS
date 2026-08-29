@@ -19,17 +19,23 @@
     "city": "City",
     "address": "Address",
     "timeZone": "Time Zone",
+    "currency": "Currency",
     "nameEnglish": "Name (English)",
     "nameArabic": "Name (Arabic)",
     "showInactive": "Show inactive",
     "update": "Update",
     "create": "Create",
+    "edit": "Edit",
+    "notes": "Notes",
     "actions": "Actions",
     "logOut": "Log out",
     "switchLanguage": "Switch language",
     "switchToEnglish": "Switch to English (LTR)",
     "switchToArabic": "Switch to Arabic (RTL)",
-    "noRecordsFound": "No records found."
+    "noRecordsFound": "No records found.",
+    "description": "Description",
+    "yes": "Yes",
+    "no": "No"
   },
   "navGroup": {
     "selfService": "Self-Service",
@@ -57,8 +63,12 @@
     "organizations": "Organizations",
     "facilities": "Facilities",
     "orgUnits": "Org Units",
+    "staffDirectory": "Staff Directory",
+    "hrRequestTypes": "Request Types",
     "costCenters": "Cost Centers",
     "multiHospitalSettings": "Multi-Hospital Settings",
+    "bulkImport": "Bulk Import",
+    "recordRetention": "Record Retention & Legal Holds",
     "jobMasterData": "Job Master Data",
     "jobs": "Jobs",
     "workforcePlan": "Workforce Plan",
@@ -72,6 +82,7 @@
     "policyDocuments": "Policy Documents",
     "letters": "Letters",
     "offboarding": "Offboarding",
+    "resignationRequests": "Resignation Requests",
     "requisitions": "Requisitions",
     "candidates": "Candidates",
     "pipeline": "Pipeline",
@@ -87,6 +98,7 @@
     "biometricDevices": "Biometric Devices",
     "attendance": "Attendance",
     "attendanceAdjustments": "Attendance Adjustments",
+    "attendancePeriods": "Attendance Periods",
     "rosterRequirements": "Roster Requirements",
     "rosterPeriods": "Roster Periods",
     "shiftMarketplace": "Shift Marketplace",
@@ -129,6 +141,7 @@
     "staffingStandards": "Staffing Standards",
     "workloadAssessments": "Workload Assessments",
     "workforcePlanning": "Workforce Planning",
+    "workforceOperations": "Workforce Operations",
     "workforceCosting": "Workforce Costing",
     "employeeReports": "Employee Reports",
     "workforceReports": "Workforce Reports",
@@ -146,6 +159,7 @@
     "complianceExceptions": "Compliance Exceptions",
     "hrCalendar": "HR Calendar",
     "predictiveAnalytics": "Predictive Analytics",
+    "kpiDictionary": "KPI Dictionary",
     "integrationHub": "Integration Hub",
     "tickets": "Tickets",
     "employeeAssets": "Employee Assets",
@@ -241,7 +255,12 @@
       "parent": "Parent",
       "noParent": "— (root, no parent)",
       "costCenter": "Cost Center",
-      "noCostCenter": "— (none)"
+      "noCostCenter": "— (none)",
+      "head": "Head",
+      "noHead": "— (none)",
+      "saveHead": "Save Head",
+      "parentEffectiveDate": "Effective Date (blank = immediately)",
+      "parentHistoryTitle": "Parent History"
     },
     "toast": {
       "facilityRequired": "A facility must be selected before creating an org unit.",
@@ -251,7 +270,9 @@
       "updated": "Org unit updated.",
       "created": "Org unit created.",
       "saveFailed": "Failed to save org unit.",
-      "loadFailed": "Failed to load org units."
+      "loadFailed": "Failed to load org units.",
+      "headUpdated": "Org unit head updated.",
+      "headUpdateFailed": "Failed to update org unit head."
     },
     "types": {
       "campus": "Campus",
@@ -263,6 +284,147 @@
       "unit": "Unit",
       "ward": "Ward",
       "team": "Team"
+    }
+  },
+  "staffDirectory": {
+    "title": "Staff Directory",
+    "searchPlaceholder": "Search by name, employee number, or job title...",
+    "allFacilities": "All facilities",
+    "allDepartments": "All departments",
+    "noResults": "No staff found.",
+    "directReportsTitle": "Direct Reports",
+    "noDirectReports": "No direct reports.",
+    "actingOrTemporary": "Acting/Temporary",
+    "present": "present",
+    "columns": {
+      "employeeNumber": "Employee #",
+      "name": "Name",
+      "jobTitle": "Job Title",
+      "department": "Department",
+      "workEmail": "Work Email"
+    },
+    "toast": {
+      "loadFailed": "Failed to load the staff directory."
+    }
+  },
+  "hrRequestTypes": {
+    "title": "Request Types",
+    "newTitle": "New Request Type",
+    "listTitle": "Request Types",
+    "allowedInitiator": "Allowed Initiator",
+    "requiresAttachment": "Requires Attachment",
+    "createButton": "Create",
+    "empty": "No request types yet.",
+    "initiators": {
+      "employee": "Employee",
+      "manager": "Manager",
+      "hrOnly": "HR Only"
+    },
+    "toast": {
+      "created": "Request type created.",
+      "createFailed": "Failed to create request type.",
+      "activated": "Request type activated.",
+      "deactivated": "Request type deactivated.",
+      "updateStatusFailed": "Failed to update request type status."
+    }
+  },
+  "bulkImport": {
+    "title": "Bulk Import",
+    "intro": "Upload a CSV file to create many records at once. Each row is validated exactly like a single-record entry -- a row that fails is reported, the rest still succeed.",
+    "tabs": {
+      "employees": "Employees",
+      "leaveBalances": "Opening Leave Balances",
+      "contracts": "Contracts"
+    },
+    "employees": {
+      "title": "Import Employees",
+      "columns": "Required columns: FirstName, LastName, Gender (Male/Female), DateOfBirth (YYYY-MM-DD), HireDate (YYYY-MM-DD), EmployeeType, PositionCode, Fte. Optional: EmployeeNumber, ManagerEmployeeNumber, ArabicFullName, PreferredName, Nationality, NationalId, PassportNumber, MaritalStatus, PhoneNumber, MobileNumber, PersonalEmail, WorkEmail, AddressLine, City, Country."
+    },
+    "leaveBalances": {
+      "title": "Import Opening Leave Balances",
+      "columns": "Required columns: EmployeeNumber, LeaveTypeCode, PolicyYear, OpeningBalance, EffectiveDate (YYYY-MM-DD). Optional: Notes. Fails if a balance already exists for that employee/leave type/year."
+    },
+    "contracts": {
+      "title": "Import Contracts",
+      "columns": "Required columns: ContractNumber, EmployeeNumber, PositionCode, ContractType, StartDate (YYYY-MM-DD). Optional: EndDate, ProbationMonths, NoticePeriodDays, BaseSalary, AllowancesTotal, WorkHoursPerWeek, Clauses, Currency."
+    },
+    "uploadButton": "Upload and Import",
+    "resultsTitle": "Results",
+    "resultsSummary": "{{total}} rows -- {{success}} succeeded, {{failed}} failed.",
+    "success": "Success",
+    "failed": "Failed",
+    "columns": {
+      "row": "Row",
+      "detail": "Detail"
+    },
+    "toast": {
+      "allSucceeded": "All rows imported successfully.",
+      "someFailed": "{{count}} row(s) failed -- see the results table below.",
+      "uploadFailed": "Failed to upload the file."
+    }
+  },
+  "recordRetention": {
+    "title": "Record Retention & Legal Holds",
+    "tabs": {
+      "policies": "Retention Policies",
+      "legalHolds": "Legal Holds",
+      "complianceReview": "Compliance Review"
+    },
+    "categories": {
+      "EmployeeFile": "Employee File",
+      "PayrollRecords": "Payroll Records",
+      "DisciplinaryRecords": "Disciplinary Records",
+      "CredentialingRecords": "Credentialing Records",
+      "AttendanceRecords": "Attendance Records",
+      "RecruitmentRecords": "Recruitment Records"
+    },
+    "policies": {
+      "newTitle": "New Retention Policy",
+      "editTitle": "Revise Retention Policy",
+      "listTitle": "Retention Policies",
+      "empty": "No retention policies configured yet.",
+      "category": "Record Category",
+      "retentionYears": "Retention Period (years)",
+      "effectiveFrom": "Effective From",
+      "allFacilities": "All facilities",
+      "allFacilitiesGlobal": "All facilities (company-wide)",
+      "reviseButton": "Save as New Version",
+      "toast": {
+        "created": "Retention policy created.",
+        "revised": "Retention policy revised.",
+        "activated": "Retention policy activated.",
+        "deactivated": "Retention policy deactivated.",
+        "saveFailed": "Failed to save the retention policy.",
+        "updateStatusFailed": "Failed to update the retention policy's status."
+      }
+    },
+    "legalHolds": {
+      "newTitle": "Place a Legal Hold",
+      "listTitle": "Legal Holds",
+      "empty": "No legal holds recorded yet.",
+      "employee": "Employee",
+      "selectEmployee": "Select an employee...",
+      "reason": "Reason",
+      "caseReference": "Case Reference",
+      "placedAt": "Placed At",
+      "active": "Active",
+      "lifted": "Lifted",
+      "showLifted": "Show lifted",
+      "placeButton": "Place Hold",
+      "liftButton": "Lift",
+      "toast": {
+        "placed": "Legal hold placed.",
+        "placeFailed": "Failed to place the legal hold.",
+        "lifted": "Legal hold lifted.",
+        "liftFailed": "Failed to lift the legal hold."
+      }
+    },
+    "complianceReview": {
+      "title": "Employee Files Past Retention",
+      "intro": "Terminated employees whose file has passed its configured retention period and carry no active legal hold. This is a review list only -- nothing here is deleted automatically.",
+      "empty": "No employee files are currently past their configured retention period.",
+      "lastWorkingDate": "Last Working Date",
+      "retentionExpiresOn": "Retention Expires On"
     }
   },
   "costCenters": {
@@ -341,11 +503,13 @@
     },
     "eosPolicies": {
       "newTitle": "New End-of-Service Policy",
-      "editTitle": "Edit End-of-Service Policy",
+      "editTitle": "Revise End-of-Service Policy",
       "facility": "Facility",
       "allFacilitiesGlobal": "— All facilities (global) —",
       "allFacilities": "All facilities",
       "daysPerYear": "Days Per Year",
+      "effectiveFrom": "Effective From",
+      "reviseButton": "Save as New Version",
       "listTitle": "End-of-Service Policies",
       "empty": "No end-of-service policies yet.",
       "columnDaysPerYear": "Days / Year",
@@ -353,7 +517,7 @@
         "activated": "Policy activated.",
         "deactivated": "Policy deactivated.",
         "updateStatusFailed": "Failed to update policy status.",
-        "updated": "Policy updated.",
+        "revised": "A new policy version was created.",
         "created": "Policy created.",
         "saveFailed": "Failed to save policy."
       }
@@ -2594,6 +2758,11 @@
     },
     "requirements": {
       "title": "Roster Requirements",
+      "tabs": {
+        "requirements": "Requirements",
+        "policies": "Scheduling Policies",
+        "calendar": "Work Calendar"
+      },
       "newTitle": "New Requirement",
       "selectFacilityPlaceholder": "Select facility...",
       "orgUnit": "Org Unit",
@@ -2621,6 +2790,47 @@
         "activated": "Requirement activated.",
         "deactivated": "Requirement deactivated.",
         "updateStatusFailed": "Failed to update requirement status."
+      }
+    },
+    "policies": {
+      "newTitle": "New Scheduling Policy",
+      "editTitle": "Revise Scheduling Policy",
+      "allFacilitiesGlobal": "All facilities (company-wide)",
+      "allFacilities": "All facilities",
+      "minimumRestHours": "Minimum Rest Hours",
+      "maxConsecutiveDays": "Maximum Consecutive Days",
+      "effectiveFrom": "Effective From",
+      "reviseButton": "Save Revision",
+      "listTitle": "Scheduling Policies",
+      "columnMinimumRestHours": "Min. Rest Hours",
+      "columnMaxConsecutiveDays": "Max. Consecutive Days",
+      "empty": "No scheduling policies defined yet -- the built-in defaults (11 hours rest, 6 consecutive days) apply everywhere.",
+      "toast": {
+        "created": "Scheduling policy created.",
+        "revised": "A new scheduling policy version was created.",
+        "saveFailed": "Failed to save scheduling policy.",
+        "activated": "Scheduling policy activated.",
+        "deactivated": "Scheduling policy deactivated.",
+        "updateStatusFailed": "Failed to update scheduling policy status."
+      }
+    },
+    "workCalendar": {
+      "newTitle": "New Work Calendar",
+      "editTitle": "Revise Work Calendar",
+      "allFacilitiesGlobal": "All facilities (company-wide)",
+      "allFacilities": "All facilities",
+      "weekendDay1": "Weekend Day 1",
+      "weekendDay2": "Weekend Day 2",
+      "noSecondDay": "None",
+      "listTitle": "Work Calendars",
+      "empty": "No work calendars defined yet -- the built-in default (Friday/Saturday) applies everywhere.",
+      "toast": {
+        "created": "Work calendar created.",
+        "revised": "A new work calendar version was created.",
+        "saveFailed": "Failed to save work calendar.",
+        "activated": "Work calendar activated.",
+        "deactivated": "Work calendar deactivated.",
+        "updateStatusFailed": "Failed to update work calendar status."
       }
     }
   },
@@ -2730,6 +2940,55 @@
       "manualAddition": "Manual Addition"
     }
   },
+  "attendancePeriods": {
+    "title": "Attendance Periods",
+    "newTitle": "New Attendance Period",
+    "listTitle": "Periods",
+    "selectFacilityPlaceholder": "Select facility...",
+    "periodStart": "Period Start",
+    "periodEnd": "Period End",
+    "createButton": "Create Period",
+    "empty": "No attendance periods yet.",
+    "columns": {
+      "start": "Start",
+      "end": "End"
+    },
+    "statuses": {
+      "open": "Open",
+      "review": "Review",
+      "closed": "Closed",
+      "exported": "Exported"
+    },
+    "toast": {
+      "created": "Attendance period created.",
+      "createFailed": "Failed to create attendance period."
+    },
+    "detail": {
+      "title": "{{facility}}: {{start}} – {{end}}",
+      "exceptionsSectionTitle": "Unresolved Exceptions",
+      "noExceptions": "No unresolved exceptions for this period.",
+      "missingPunch": "Missing punch",
+      "absent": "Absent",
+      "columns": {
+        "employeeNumber": "Employee #",
+        "employeeName": "Employee",
+        "date": "Date",
+        "reason": "Reason"
+      },
+      "actions": {
+        "submitForReview": "Submit for Review",
+        "close": "Close Period",
+        "markExported": "Mark Exported"
+      },
+      "toast": {
+        "submittedForReview": "Period submitted for review.",
+        "closed": "Period closed.",
+        "closedWithExceptions": "Period closed with {{count}} unresolved exception(s).",
+        "exported": "Period marked exported.",
+        "actionInvalid": "That action is not valid for this period right now."
+      }
+    }
+  },
   "biometricDevices": {
     "list": {
       "title": "Biometric Devices",
@@ -2789,6 +3048,9 @@
       "selectOrgUnit": "Select org unit...",
       "scheduledStart": "Scheduled Start (UTC)",
       "scheduledEnd": "Scheduled End (UTC)",
+      "priority": "Priority",
+      "backupEmployee": "Backup Employee",
+      "selectBackupEmployee": "Select backup employee...",
       "submit": "Schedule On-Call"
     },
     "list": {
@@ -2796,6 +3058,7 @@
       "from": "From",
       "to": "To",
       "applyFilter": "Apply Filter",
+      "backup": "Backup",
       "noResults": "No on-call assignments for this range.",
       "noActivations": "No calls recorded yet.",
       "call": "Call",
@@ -3049,6 +3312,10 @@
   },
   "workforcePlanning": {
     "title": "Workforce Planning",
+    "tabs": {
+      "summary": "Summary",
+      "scenarios": "Scenarios"
+    },
     "filters": {
       "allFacilities": "All facilities",
       "orgUnit": "Org Unit",
@@ -3090,6 +3357,62 @@
     },
     "toast": {
       "loadFailed": "Failed to load workforce planning summary."
+    },
+    "scenarios": {
+      "newTitle": "New Scenario",
+      "editTitle": "Edit Scenario",
+      "periodStart": "Horizon Start",
+      "periodEnd": "Horizon End",
+      "assumedAttritionRate": "Assumed Annual Attrition Rate (%)",
+      "plannedNetHeadcountChange": "Planned Net Headcount Change",
+      "assumedAverageSalary": "Assumed Average Annual Salary",
+      "assumedAverageSalaryPlaceholder": "leave blank to use current average",
+      "listTitle": "Scenarios",
+      "empty": "No scenarios defined yet.",
+      "compareButton": "Compare Selected",
+      "comparisonTitle": "Comparison",
+      "currentHeadcount": "Current Headcount",
+      "projectedHeadcount": "Projected Headcount",
+      "currentLaborCost": "Current Annual Labor Cost",
+      "projectedLaborCost": "Projected Annual Labor Cost",
+      "toast": {
+        "created": "Scenario created.",
+        "updated": "Scenario updated.",
+        "saveFailed": "Failed to save scenario.",
+        "activated": "Scenario activated.",
+        "deactivated": "Scenario deactivated.",
+        "updateStatusFailed": "Failed to update scenario status.",
+        "compareFailed": "Failed to compare scenarios."
+      }
+    }
+  },
+  "workforceOperations": {
+    "title": "Workforce Operations",
+    "loading": "Loading...",
+    "asOfDate": "As of",
+    "sections": {
+      "coverage": "Staffing Coverage",
+      "activeOnCall": "Active On-Call",
+      "unresolvedPunches": "Unresolved Punches Today"
+    },
+    "coverage": {
+      "job": "Job",
+      "metricType": "Metric",
+      "empty": "No staffing coverage data available for this scope."
+    },
+    "onCall": {
+      "priority": "Priority",
+      "backup": "Backup",
+      "until": "Until",
+      "empty": "No one is currently on-call for this scope."
+    },
+    "punches": {
+      "missingPunch": "Missing Punch",
+      "absent": "Absent",
+      "empty": "No unresolved attendance exceptions today."
+    },
+    "toast": {
+      "loadFailed": "Failed to load the workforce operations dashboard."
     }
   },
   "jobMasterData": {
@@ -3678,6 +4001,7 @@
       "reinstate": "Reinstate"
     },
     "toast": {
+      "loadFailed": "Failed to load privileges. You may not have permission to view this data.",
       "privilegeAdded": "Privilege added.",
       "addPrivilegeFailed": "Failed to add privilege.",
       "activated": "Privilege activated.",
@@ -3971,9 +4295,9 @@
       "payrollFinalized": "Payroll Finalized"
     },
     "statuses": {
-      "delivered": "Delivered",
-      "failed": "Failed",
-      "deadLettered": "Dead Lettered"
+      "pending": "Pending",
+      "published": "Published",
+      "failed": "Failed"
     },
     "toast": {
       "loadFailed": "Failed to load integration hub messages."
@@ -4382,6 +4706,11 @@
       "photo": "Photo",
       "other": "Other"
     },
+    "duplicates": {
+      "title": "Possible Duplicates",
+      "empty": "No duplicate candidates detected.",
+      "matchedOn": "Matched on"
+    },
     "toast": {
       "updated": "Candidate updated.",
       "created": "Candidate created.",
@@ -4444,7 +4773,10 @@
     },
     "fields": {
       "competency": "Competency",
-      "selectCompetencyPlaceholder": "Select competency..."
+      "selectCompetencyPlaceholder": "Select competency...",
+      "requiredLevel": "Required Level",
+      "achievedLevel": "Achieved Level",
+      "level": "Level"
     },
     "common": {
       "yes": "Yes",
@@ -4458,6 +4790,11 @@
       "administrative": "Administrative",
       "safety": "Safety",
       "regulatory": "Regulatory"
+    },
+    "levels": {
+      "novice": "Novice",
+      "intermediate": "Intermediate",
+      "expert": "Expert"
     },
     "toast": {
       "added": "Competency added.",
@@ -5041,6 +5378,11 @@
       "rehire": "Rehire",
       "deactivateRecord": "Deactivate Record",
       "activateRecord": "Activate Record",
+      "duplicates": {
+        "title": "Possible Duplicates",
+        "empty": "No duplicate employees detected.",
+        "matchedOn": "Matched on"
+      },
       "personal": {
         "title": "Personal Information",
         "submit": "Save Personal Info"
@@ -5203,6 +5545,7 @@
       "roster": "Roster & Shifts",
       "leave": "Leave",
       "overtime": "Overtime",
+      "resignation": "Resignation",
       "payslips": "Payslips",
       "benefits": "Benefits & Dependents",
       "loans": "Loans",
@@ -5356,6 +5699,18 @@
       "toast": {
         "submitted": "Overtime request submitted.",
         "submitFailed": "Failed to submit overtime request."
+      }
+    },
+    "resignation": {
+      "requestTitle": "Submit Resignation",
+      "lastWorkingDate": "Requested Last Working Date",
+      "submitRequest": "Submit Request",
+      "myRequestsTitle": "My Resignation Requests",
+      "empty": "No resignation requests.",
+      "decisionComments": "Decision Comments",
+      "toast": {
+        "submitted": "Resignation request submitted.",
+        "submitFailed": "Failed to submit resignation request."
       }
     },
     "payslips": {
@@ -5667,6 +6022,7 @@
       "newTitle": "New Leave Policy",
       "leaveTypeLabel": "Leave Type",
       "selectLeaveType": "Select leave type...",
+      "effectiveFrom": "Effective From",
       "facilityLabel": "Facility (blank = all facilities)",
       "allFacilities": "All facilities",
       "employeeTypeLabel": "Employee Type (blank = all)",
@@ -6142,6 +6498,39 @@
       "libraryClearance": "Library Clearance"
     }
   },
+  "resignationRequests": {
+    "list": {
+      "title": "Resignation Requests",
+      "sectionTitle": "Requests",
+      "empty": "No resignation requests found."
+    },
+    "fields": {
+      "employee": "Employee",
+      "lastWorkingDate": "Requested Last Working Date",
+      "reason": "Reason",
+      "decisionComments": "Decision Comments"
+    },
+    "detail": {
+      "comments": "Comments",
+      "confirm": "Confirm",
+      "acknowledge": "Acknowledge",
+      "reject": "Reject",
+      "process": "Process",
+      "viewOffboardingCase": "View Offboarding Case"
+    },
+    "toast": {
+      "acknowledged": "Resignation request acknowledged.",
+      "rejected": "Resignation request rejected.",
+      "processed": "Resignation request processed. Offboarding case created.",
+      "actionFailed": "That action is not valid right now."
+    },
+    "statuses": {
+      "submitted": "Submitted",
+      "acknowledged": "Acknowledged",
+      "rejected": "Rejected",
+      "processed": "Processed"
+    }
+  },
   "positions": {
     "list": {
       "title": "Positions",
@@ -6335,9 +6724,6 @@
       "maximumHours": "Maximum Hours",
       "nightWindowStart": "Night Window Start",
       "nightWindowEnd": "Night Window End",
-      "weekendDay1": "Weekend Day 1",
-      "weekendDay2": "Weekend Day 2",
-      "noneOption": "— (none)",
       "addButton": "Add Shift"
     },
     "list": {
@@ -6356,15 +6742,6 @@
       "flexible": "Flexible",
       "split": "Split",
       "custom": "Custom"
-    },
-    "days": {
-      "sunday": "Sunday",
-      "monday": "Monday",
-      "tuesday": "Tuesday",
-      "wednesday": "Wednesday",
-      "thursday": "Thursday",
-      "friday": "Friday",
-      "saturday": "Saturday"
     },
     "assignments": {
       "employee": "Employee",
@@ -6784,6 +7161,87 @@
         "missing": "Missing",
         "scheduled": "Scheduled"
       }
+    }
+  },
+  "kpiDictionary": {
+    "title": "KPI Dictionary",
+    "intro": "Every KPI this system computes, grouped by the dashboard or report it appears on, with the real formula behind it -- sourced directly from the calculation code, not restated from memory. Several KPIs are computed once and reused across multiple dashboards; where that happens, the same definition appears under each one.",
+    "columns": { "kpi": "KPI", "formula": "Formula / Definition" },
+    "sections": {
+      "executiveHr": "Executive HR Dashboard",
+      "clinicalWorkforce": "Clinical Workforce Dashboard",
+      "payroll": "Payroll Dashboard",
+      "compliance": "Compliance Dashboard",
+      "dataQuality": "Data Quality Dashboard",
+      "turnoverAnalytics": "Turnover Analytics",
+      "workforcePlanning": "Workforce Planning",
+      "workforceCosting": "Workforce Costing",
+      "staffingCoverage": "Staffing Coverage",
+      "predictiveAnalytics": "Predictive Analytics"
+    },
+    "kpis": {
+      "headcount": { "name": "Current Headcount", "formula": "Count of positions currently Filled, summed across the org units in scope." },
+      "fte": { "name": "Current FTE", "formula": "Sum of each filled position's FTE value across the org units in scope." },
+      "vacancyRate": { "name": "Vacancy Rate %", "formula": "(Required Headcount − Current Headcount) × 100 ÷ Required Headcount. Null when Required Headcount is 0." },
+      "turnoverRate": { "name": "Turnover Rate %", "formula": "Terminations in the period ÷ current headcount (not a true start/end-of-period average, since no historical headcount snapshot exists to average against). On multi-unit dashboards this is a headcount-weighted average of each unit's own rate." },
+      "retentionRate": { "name": "Retention Rate %", "formula": "100 − Turnover Rate % (a pure complement, not independently computed)." },
+      "absenteeismRate": { "name": "Absenteeism Rate %", "formula": "Unexcused absence days ÷ (current headcount × calendar days in period). Approved leave is excluded -- that is authorized time off, not absenteeism." },
+      "overtimeHours": { "name": "Overtime Hours", "formula": "Sum of Approved/Validated overtime requests' hours in the period (validated actual minutes when available, else the requested hours)." },
+      "overtimeCost": { "name": "Overtime Cost", "formula": "Sum of payslip line amounts generated by a payroll component configured with the Overtime-Hours-Rate calculation method." },
+      "laborCost": { "name": "Labor Cost", "formula": "Gross Earnings + Employer Contributions across in-scope payslips (voided/reversed excluded) -- the fuller real cost-to-company, not merely net pay." },
+      "payrollCost": { "name": "Payroll Cost", "formula": "Gross Earnings only, summed across non-voided/reversed payslips whose payroll run overlaps the period -- deliberately distinct from Labor Cost." },
+      "openRequisitions": { "name": "Open Requisition Count", "formula": "Count of recruitment requisitions currently Pending Approval, Approved, Published, or On Hold." },
+      "avgPerformanceRating": { "name": "Average Performance Rating", "formula": "Average of each review's Overall Score (or its latest calibrated score, if one exists) across Submitted/Acknowledged reviews whose period overlaps the requested range." },
+      "staffByFacility": { "name": "Staff by Facility", "formula": "Headcount and FTE sum of filled positions, grouped by facility." },
+      "staffByOrgUnit": { "name": "Staff by Department", "formula": "Headcount and FTE sum of filled positions, grouped by department (org unit)." },
+      "skillMix": { "name": "Skill Mix", "formula": "Headcount and % of total per Job among filled positions -- Job is the closest tracked skill proxy this build has; there is no separate structural skill field." },
+      "currentCoverage": { "name": "Current Coverage", "formula": "Required headcount = ceiling(latest workload metric ÷ workload units per staff member); Gap = Required − Current filled headcount. Always reads each org unit's most recently recorded assessment, not a historical period." },
+      "nursePhysicianCoverage": { "name": "Nurse / Physician Coverage", "formula": "The same Current Coverage figure, filtered to coverage rows whose Job name contains \"Nurse\" / \"Physician\" (a case-insensitive name match, since no structural clinical-role field exists on Job)." },
+      "privilegeCompliance": { "name": "Privilege Compliance %", "formula": "Approved clinical privilege requests ÷ every non-Draft privilege request. A completion-rate of the privileging governance queue, not a per-employee \"every required privilege granted\" figure -- no privilege-to-job scoping exists to compute that honestly." },
+      "onCallCount": { "name": "On-Call Assignment Count", "formula": "Count of on-call assignments overlapping the requested period." },
+      "overtimeRiskFindings": { "name": "Overtime Risk Finding Count", "formula": "Count of stored roster conflicts of type Max-Consecutive-Shift-Violation in roster periods overlapping the requested window." },
+      "grossPayroll": { "name": "Gross Payroll", "formula": "Sum of Gross Earnings across the run's non-voided/reversed payslips." },
+      "netPayroll": { "name": "Net Payroll", "formula": "Sum of Net Pay across the run's non-voided/reversed payslips." },
+      "allowances": { "name": "Allowances", "formula": "Every Earning-type payslip line that is neither Basic Salary nor an overtime-rate line -- this schema has no dedicated \"Allowance\" component type, so this is the honest remainder of gross earnings." },
+      "employerContributions": { "name": "Employer Contributions", "formula": "Sum of payslip lines of the Employer-Contribution component type (statutory/employer-side payroll contributions)." },
+      "departmentCost": { "name": "Department Cost", "formula": "Workforce Costing rows (see below) grouped by department (org unit)." },
+      "costCenterCost": { "name": "Cost Center Cost", "formula": "Workforce Costing rows (see below) grouped by cost center." },
+      "grossVariance": { "name": "Gross Variance %", "formula": "(Current run's Gross Payroll − previous run's) × 100 ÷ previous. Null with no prior run for the same facility, or a zero-value baseline." },
+      "netVariance": { "name": "Net Variance %", "formula": "Same formula as Gross Variance %, applied to Net Payroll instead." },
+      "payrollTrend": { "name": "Payroll Trend", "formula": "Gross/Net Payroll for the most recent runs at the same facility, oldest to newest." },
+      "credentialCompliance": { "name": "Credential Compliance %", "formula": "Percent of an active employee's current-version credentials that are Verified." },
+      "trainingCompliance": { "name": "Training Compliance %", "formula": "Percent of every applicable (employee, mandatory course) assignment that is Completed." },
+      "trainingGap": { "name": "Training Gap %", "formula": "Percent of every applicable (employee, mandatory course) assignment that is Missing -- the complement of Training Compliance." },
+      "licenseExpirations": { "name": "License Expirations", "formula": "Count of current-version professional-license credentials (status Verified or Expiring) whose expiry date falls within the configured number of days ahead." },
+      "vaccinationCompliance": { "name": "Vaccination Compliance %", "formula": "Percent of titer-tested vaccination doses confirming immunity. Doses with no recorded titer result are excluded from the denominator -- most administered vaccines never get a titer test, so counting them would misrepresent \"no titer needed\" as \"immunity unconfirmed\"." },
+      "contractExpirations": { "name": "Contract Expirations", "formula": "Count of Active employment contracts whose end date falls within the next 90 days -- the same window the contract-expiry notification job already uses." },
+      "dqMissingNationalId": { "name": "Missing National ID", "formula": "Active employees with no National ID on file." },
+      "dqMissingBankAccount": { "name": "Missing Bank Account Number", "formula": "Active employees with no bank account number on file." },
+      "dqMissingPersonalEmail": { "name": "Missing Personal Email", "formula": "Active employees with no personal email on file." },
+      "dqForeignNationalityMissingWorkAuth": { "name": "Foreign Nationality, No Work Authorization", "formula": "Active employees whose nationality differs from their facility's country, with no current active work authorization on file. A soft signal -- silently skipped when either fact is unset." },
+      "dqPositionFilledNoEmployee": { "name": "Filled Position, No Active Employee", "formula": "Positions marked Filled with no matching active employee record." },
+      "dqContractPastEndDate": { "name": "Contract Past End Date, Still Active", "formula": "Employment contracts past their end date that are still marked Active -- a data-integrity smell distinct from the expiry notification, which only warns ahead of the date." },
+      "totalTerminations": { "name": "Total Terminations", "formula": "Count of employees who left in the period (Terminated, Retired, or Deceased)." },
+      "terminationsByReason": { "name": "Terminations by Reason Category", "formula": "Each termination's real reason (from its closed offboarding case) mapped into one of 4 honest categories -- Voluntary (Resignation), Involuntary (Employer Termination), Retirement, or Contract Expiration (incl. end of training/secondment) -- plus Other (Death) and Unknown (no matching closed case on file)." },
+      "turnoverByDimension": { "name": "Turnover by Facility / Department / Job / Manager / Employee Type / Tenure", "formula": "Per dimension value: termination count in the period ÷ current headcount for that value. A value can show terminations with a null rate when it was fully vacated (zero current headcount to divide by)." },
+      "tenureBucket": { "name": "Tenure Bucket", "formula": "Years of service (hire date to the as-of date) grouped into: under 1 year, 1–3, 3–5, 5–10, and 10+ years." },
+      "requiredHeadcountPlanning": { "name": "Required Headcount", "formula": "Sum of active workforce-establishment rows effective during the period. Required FTE is deliberately left null -- establishment rows track approved headcount and a budgeted salary total, never an FTE figure." },
+      "retirementRiskHeadcount": { "name": "Retirement Risk Headcount", "formula": "Count of active employees whose age falls within the configured number of years of the configured retirement age, inclusive on both ends." },
+      "salaryCost": { "name": "Salary Cost", "formula": "The synthetic \"BASIC\" payslip line every payslip gets (the spec's Basic Salary), for payslips whose payroll run overlaps the requested period." },
+      "workforceCostingOvertimeCost": { "name": "Overtime Cost", "formula": "Payslip line amounts generated by an overtime-rate payroll component -- the same definition as the Payroll Dashboard's Overtime Cost." },
+      "allowanceCost": { "name": "Allowance Cost", "formula": "Every other Earning-type payslip line (not Basic Salary, not overtime) -- the honest remainder of gross earnings, since this schema has no dedicated Allowance component type." },
+      "insuranceCost": { "name": "Insurance Cost", "formula": "Employer Contribution amount of Approved insurance enrollments active during the period." },
+      "benefitCost": { "name": "Benefit Cost", "formula": "A benefit enrollment's own employer-cost override when set, else its plan's standard employer cost, for Active enrollments during the period." },
+      "trainingCost": { "name": "Training Cost", "formula": "Each training session's cost, for sessions overlapping the period, split evenly across its real enrollments and attributed to each enrolled employee's current department. A session with no cost or no enrollments contributes nothing." },
+      "recruitmentCost": { "name": "Recruitment Cost", "formula": "Always null. No recruitment-cost tracking (agency fees, advertising spend, assessment cost) exists on any entity in this build, so this is surfaced as an explicit \"not tracked\" gap rather than a fabricated number." },
+      "totalCost": { "name": "Total Cost", "formula": "The sum of every cost column above except Recruitment Cost (which is never tracked, so never summed)." },
+      "requiredHeadcountCoverage": { "name": "Required Headcount (Coverage)", "formula": "Ceiling(latest recorded workload metric ÷ the staffing standard's workload units per staff member) for the org unit/job." },
+      "coverageGap": { "name": "Coverage Gap", "formula": "Required Headcount − current filled headcount for that org unit/job. A positive value is understaffing." },
+      "turnoverRiskScore": { "name": "Turnover Risk Score (0–100)", "formula": "Tenure Component (50 under 12 months' tenure, 25 for 12–36 months, 0 beyond) + Absence Component (min(50, unexcused absence days in the trailing 90 days × 5)). A heuristic screening signal, not a prediction of any individual's behavior, and never used to trigger an automated action." },
+      "credentialRenewalRisk": { "name": "Credential Renewal Risk Count", "formula": "Count of credentials expiring within the configured number of days ahead -- the same figure as License Expirations, reused directly." },
+      "understaffingRisk": { "name": "Understaffing Risk", "formula": "Staffing Coverage rows (see above) with a positive gap, sorted by gap size descending." },
+      "payrollAnomalies": { "name": "Payroll Anomaly Detection", "formula": "For each cost center: (latest payroll run's gross − trailing average of its prior runs) × 100 ÷ trailing average. Flagged when the deviation exceeds the configured threshold. A cost center with fewer than two runs of history is skipped -- nothing to compare against." },
+      "deferredCapabilitiesNote": { "name": "What Predictive Analytics deliberately does not compute", "formula": "Absenteeism Prediction, Overtime Forecast, Workforce Demand Forecast, and Recruitment Demand are all omitted -- each would need a historical time series this build does not capture (only point-in-time counts are tracked), so a forecast here would be fabricated rather than real." }
     }
   }
 }

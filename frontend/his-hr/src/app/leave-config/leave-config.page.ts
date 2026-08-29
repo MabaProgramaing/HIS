@@ -133,6 +133,13 @@ type LeaveConfigTab = 'types' | 'policies';
                     fluid
                   />
                 </label>
+                <gl-input
+                  [label]="'leaveConfig.policies.effectiveFrom' | translate"
+                  type="date"
+                  placeholder="YYYY-MM-DD"
+                  formControlName="effectiveFrom"
+                  [required]="true"
+                />
                 <label class="master-data-page__field" for="policy-facility">
                   {{ 'leaveConfig.policies.facilityLabel' | translate }}
                   <p-select
@@ -301,6 +308,7 @@ type LeaveConfigTab = 'types' | 'policies';
                 <ng-template #header>
                   <tr>
                     <th>{{ 'leaveConfig.policies.leaveTypeLabel' | translate }}</th>
+                    <th>{{ 'leaveConfig.policies.effectiveFrom' | translate }}</th>
                     <th>{{ 'leaveConfig.policies.columnScope' | translate }}</th>
                     <th>{{ 'leaveConfig.policies.columnEntitlement' | translate }}</th>
                     <th>{{ 'leaveConfig.policies.columnAccrual' | translate }}</th>
@@ -312,6 +320,7 @@ type LeaveConfigTab = 'types' | 'policies';
                 <ng-template #body let-p>
                   <tr>
                     <td>{{ p.leaveTypeName }}</td>
+                    <td>{{ p.effectiveFrom }}</td>
                     <td>
                       {{ p.facilityName ?? ('leaveConfig.policies.allFacilities' | translate) }}
                       @if (p.employeeType) { / {{ employeeTypeLabel(p.employeeType) }} }
@@ -332,7 +341,7 @@ type LeaveConfigTab = 'types' | 'policies';
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="7" class="master-data-page__empty">{{ 'leaveConfig.policies.empty' | translate }}</td></tr>
+                  <tr><td colspan="8" class="master-data-page__empty">{{ 'leaveConfig.policies.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -385,6 +394,7 @@ export class LeaveConfigPage {
 
   protected readonly policyForm = this.formBuilder.nonNullable.group({
     leaveTypeId: [null as string | null, Validators.required],
+    effectiveFrom: ['', Validators.required],
     facilityId: [null as string | null],
     employeeType: [null as number | null],
     gender: [null as number | null],
@@ -493,7 +503,7 @@ export class LeaveConfigPage {
     this.leavePolicyService.create({ ...value, leaveTypeId: value.leaveTypeId } as never, crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('leaveConfig.policies.toast.created'));
-        this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: 1, accrualAmountPerPeriod: 0 });
+        this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: 1, accrualAmountPerPeriod: 0, effectiveFrom: '' });
         this.creatingPolicy.set(false);
         this.loadPolicies();
       },

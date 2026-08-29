@@ -18,7 +18,8 @@ public sealed record CreatePositionCommand(
     Guid? FunctionalManagerPositionId,
     bool IsTemporary,
     bool IsActingRole,
-    bool IsBudgeted) : ICommand<Result<Guid>>, IRequirePermission
+    bool IsBudgeted,
+    DateOnly? EffectiveDate = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "hr:positions:write";
 }

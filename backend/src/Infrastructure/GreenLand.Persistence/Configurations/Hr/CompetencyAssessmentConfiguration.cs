@@ -15,6 +15,7 @@ public sealed class CompetencyAssessmentConfiguration : IEntityTypeConfiguration
         builder.Property(a => a.AssessmentMethod).HasMaxLength(200);
         builder.Property(a => a.Score).HasPrecision(5, 2);
         builder.Property(a => a.Result).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(a => a.Level).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.Evidence).HasMaxLength(2000);
 
         builder.Property(a => a.CreatedAt).IsRequired();

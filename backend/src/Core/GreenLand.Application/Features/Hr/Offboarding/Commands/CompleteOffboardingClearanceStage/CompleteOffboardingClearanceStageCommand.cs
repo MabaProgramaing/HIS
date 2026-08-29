@@ -3,7 +3,11 @@ using GreenLand.Application.Common.Models;
 
 namespace GreenLand.Application.Features.Hr.Offboarding.Commands.CompleteOffboardingClearanceStage;
 
-public sealed record CompleteOffboardingClearanceStageCommand(Guid CaseId) : ICommand<Result>, IRequirePermission
+public sealed record CompleteOffboardingClearanceStageCommand(Guid CaseId) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:offboarding:write";
+
+    public string EntityName => "OffboardingCase";
+
+    public string? EntityId => CaseId.ToString();
 }

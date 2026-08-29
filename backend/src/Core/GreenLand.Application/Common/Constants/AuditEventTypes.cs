@@ -43,6 +43,19 @@ public static class AuditEventTypes
     /// disciplinary case's free-text notes (spec §204 case notes security) -- never recorded for a caller
     /// without that permission, since they never see the notes' real content.</summary>
     public const string HrDisciplinaryCaseNotesViewed = "hr.disciplinary.case-notes.viewed";
+
+    /// <summary>Recorded whenever a caller who holds <c>hr:occupational-health:details:read</c> actually
+    /// reads an occupational health assessment's free-text detail fields (spec §82 minimized-vs-detailed
+    /// access) -- never recorded for a caller without that permission, since they never see the real
+    /// content.</summary>
+    public const string HrOccupationalHealthDetailsViewed = "hr.occupational-health.details.viewed";
+
+    /// <summary>Recorded whenever any HR report (spec §106-115) is exported as a file (<c>?format=csv</c>)
+    /// rather than viewed as JSON -- a report export is data leaving the system in a portable form, the
+    /// specific action the P2 gap-analysis finding "exports are unaudited" calls out, distinct from ordinary
+    /// on-screen report reads which stay out of scope for this log by design (see <c>IAuditableAction</c>'s
+    /// own doc comment).</summary>
+    public const string HrReportExported = "hr.report.exported";
 }
 
 public static class AuditResults

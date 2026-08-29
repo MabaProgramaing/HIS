@@ -47,7 +47,7 @@ public sealed class ReversePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApp
             if (originalPayslip.Status != PayslipStatus.Locked)
                 continue;
 
-            var reversalPayslip = Payslip.Create(reversalRun.Id, originalPayslip.EmployeeId, originalPayslip.PositionId, originalPayslip.BaseSalarySnapshot);
+            var reversalPayslip = Payslip.Create(reversalRun.Id, originalPayslip.EmployeeId, originalPayslip.PositionId, originalPayslip.BaseSalarySnapshot, originalPayslip.Currency);
             await payslipRepository.AddAsync(reversalPayslip, cancellationToken);
 
             var originalLines = await lineRepository.ListAsync(new PayslipLinesByPayslipSpec(originalPayslip.Id), cancellationToken);

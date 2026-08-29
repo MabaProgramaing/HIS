@@ -13,6 +13,7 @@ public sealed class OnCallAssignmentConfiguration : IEntityTypeConfiguration<OnC
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(a => a.Priority).IsRequired();
         builder.Property(a => a.ScheduledStart).IsRequired();
         builder.Property(a => a.ScheduledEnd).IsRequired();
 
@@ -21,6 +22,7 @@ public sealed class OnCallAssignmentConfiguration : IEntityTypeConfiguration<OnC
 
         builder.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrgUnit>().WithMany().HasForeignKey(a => a.OrgUnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Employee>().WithMany().HasForeignKey(a => a.BackupEmployeeId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(a => new { a.EmployeeId, a.ScheduledStart });
         builder.HasIndex(a => a.IsDeleted).HasFilter("\"IsDeleted\" = false");

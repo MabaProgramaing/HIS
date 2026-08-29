@@ -21,7 +21,7 @@ public sealed class GetContractByIdQueryHandler(IApplicationDbContext dbContext)
                 e.Name.MiddleName == null ? e.Name.FirstName + " " + e.Name.LastName : e.Name.FirstName + " " + e.Name.MiddleName + " " + e.Name.LastName,
                 e.EmployeeNumber, c.PositionId, p.Code, c.ContractType.ToString(), c.Version, c.SupersedesContractId,
                 c.RevisionType == null ? null : c.RevisionType.ToString(), c.StartDate, c.EndDate, c.ProbationMonths,
-                c.NoticePeriodDays, c.BaseSalary, c.AllowancesTotal, c.WorkHoursPerWeek, c.SalaryStepId, c.Clauses, c.Status.ToString(),
+                c.NoticePeriodDays, c.BaseSalary, c.AllowancesTotal, c.WorkHoursPerWeek, c.Currency, c.SalaryStepId, c.Clauses, c.Status.ToString(),
                 c.EmployeeSignedAt, c.EmployeeSignedBy, c.HrSignedAt, c.HrSignedBy, c.TerminationDate, c.TerminationReason,
                 c.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);

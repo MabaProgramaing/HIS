@@ -7,13 +7,21 @@ namespace GreenLand.Domain.Entities.Hr;
 /// <see cref="RosterRequirement"/>'s own fields. Scope fields follow <see cref="OnboardingTemplate"/>'s
 /// exact "all null = applies to everyone, most-specific-match wins" convention: callers matching a policy
 /// to an employee for a given <see cref="LeaveType"/> pick the one whose non-null scope fields all agree
-/// with that employee, preferring the policy with the most non-null fields when more than one matches.
-/// Policy edits are prospective only -- they never rewrite an already-posted <see cref="LeaveLedgerEntry"/>
-/// or a <see cref="LeaveRequest"/>'s own snapshotted <see cref="LeaveRequest.RequiresHrApproval"/>, the same
-/// discipline already applied to <see cref="RawAttendanceTransaction"/>/<see cref="RosterEntryChangeLog"/>.</summary>
+/// with that employee, preferring the policy with the most non-null fields when more than one matches, and
+/// among those, the one whose <see cref="EffectiveFrom"/> is the latest that has still arrived by the date
+/// being matched against (see <c>LeavePolicyMatcher</c>). Policy edits are prospective only (P1
+/// gap-analysis finding: this doc comment used to claim it without the code enforcing it) -- a revision is
+/// a brand-new immutable row with a later <see cref="EffectiveFrom"/>, mirroring <c>ExchangeRate</c>'s
+/// own "never edited, a correction is a new row" discipline, so an edit never rewrites an already-posted
+/// <see cref="LeaveLedgerEntry"/> or a <see cref="LeaveRequest"/>'s own snapshotted
+/// <see cref="LeaveRequest.RequiresHrApproval"/>.</summary>
 public sealed class LeavePolicy : AuditableEntity
 {
     public Guid LeaveTypeId { get; private set; }
+
+    /// <summary>The date this specific version of the policy's rules took effect -- see this class's own
+    /// doc comment. Never changes after creation; a rule change is a new row, not an edit of this field.</summary>
+    public DateOnly EffectiveFrom { get; private set; }
 
     public Guid? FacilityId { get; private set; }
 
@@ -67,6 +75,7 @@ public sealed class LeavePolicy : AuditableEntity
 
     public static LeavePolicy Create(
         Guid leaveTypeId,
+        DateOnly effectiveFrom,
         Guid? facilityId,
         EmployeeType? employeeType,
         Gender? gender,
@@ -99,6 +108,7 @@ public sealed class LeavePolicy : AuditableEntity
 
         return new LeavePolicy
         {
+            EffectiveFrom = effectiveFrom,
             LeaveTypeId = leaveTypeId,
             FacilityId = facilityId,
             EmployeeType = employeeType,
@@ -122,56 +132,6 @@ public sealed class LeavePolicy : AuditableEntity
             MaxNegativeBalanceDays = maxNegativeBalanceDays,
             IsActive = true
         };
-    }
-
-    public void Update(
-        Guid? facilityId,
-        EmployeeType? employeeType,
-        Gender? gender,
-        int? minJobGradeLevel,
-        decimal annualEntitlementDays,
-        AccrualFrequency accrualFrequency,
-        decimal accrualAmountPerPeriod,
-        bool requiresProbationComplete,
-        int? minServiceMonths,
-        decimal? minRequestDays,
-        decimal? maxRequestDays,
-        bool carryForwardAllowed,
-        decimal? carryForwardMaxDays,
-        int? expiryMonthsAfterYearEnd,
-        decimal? requiresAttachmentAboveDays,
-        bool requiresHrApproval,
-        bool allowEncashment,
-        decimal? maxEncashmentDaysPerYear,
-        bool allowNegativeBalance,
-        decimal? maxNegativeBalanceDays)
-    {
-        if (annualEntitlementDays < 0)
-            throw new ArgumentException("Annual entitlement cannot be negative.", nameof(annualEntitlementDays));
-
-        if (minRequestDays is not null && maxRequestDays is not null && minRequestDays > maxRequestDays)
-            throw new ArgumentException("Minimum request days cannot exceed maximum request days.", nameof(minRequestDays));
-
-        FacilityId = facilityId;
-        EmployeeType = employeeType;
-        Gender = gender;
-        MinJobGradeLevel = minJobGradeLevel;
-        AnnualEntitlementDays = annualEntitlementDays;
-        AccrualFrequency = accrualFrequency;
-        AccrualAmountPerPeriod = accrualAmountPerPeriod;
-        RequiresProbationComplete = requiresProbationComplete;
-        MinServiceMonths = minServiceMonths;
-        MinRequestDays = minRequestDays;
-        MaxRequestDays = maxRequestDays;
-        CarryForwardAllowed = carryForwardAllowed;
-        CarryForwardMaxDays = carryForwardMaxDays;
-        ExpiryMonthsAfterYearEnd = expiryMonthsAfterYearEnd;
-        RequiresAttachmentAboveDays = requiresAttachmentAboveDays;
-        RequiresHrApproval = requiresHrApproval;
-        AllowEncashment = allowEncashment;
-        MaxEncashmentDaysPerYear = maxEncashmentDaysPerYear;
-        AllowNegativeBalance = allowNegativeBalance;
-        MaxNegativeBalanceDays = maxNegativeBalanceDays;
     }
 
     public void Activate() => IsActive = true;

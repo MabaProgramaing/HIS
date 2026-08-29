@@ -9,7 +9,9 @@ public sealed record CreateDisciplinaryCaseCommand(
     string ReportedBy,
     DateOnly IncidentDate,
     string Description,
-    DisciplinarySeverity Severity) : ICommand<Result<Guid>>, IRequirePermission
+    DisciplinarySeverity Severity) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:disciplinary:write";
+
+    public string EntityName => "DisciplinaryCase";
 }

@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Attendance.Specifications;
 using GreenLand.Application.Features.Hr.EmployeeShiftAssignments.Specifications;
+using GreenLand.Application.Features.Hr.WorkCalendars;
 using GreenLand.Domain.Entities.Hr;
 using Microsoft.EntityFrameworkCore;
 
@@ -67,6 +68,8 @@ public static class AttendanceRecalculationRunner
         var isOnApprovedLeave = await dbContext.LeaveRequests.AsNoTracking()
             .AnyAsync(l => l.EmployeeId == employeeId && l.Status == LeaveRequestStatus.Approved && l.StartDate <= date && l.EndDate >= date, cancellationToken);
 
+        var (weekendDay1, weekendDay2) = await WorkCalendarResolver.ResolveAsync(dbContext, facility?.Id, date, cancellationToken);
+
         var recordRepository = unitOfWork.Repository<AttendanceRecord>();
         var existingRecord = await recordRepository.FirstOrDefaultAsync(new AttendanceRecordByEmployeeAndDateSpec(employeeId, date), cancellationToken);
 
@@ -74,7 +77,8 @@ public static class AttendanceRecalculationRunner
         var effectiveAdjustedCheckOutAt = adjustedCheckOutAt ?? existingRecord?.AdjustedCheckOutAt;
 
         var result = AttendanceCalculator.Calculate(
-            date, shift, punches, isHoliday, timeZone, effectiveAdjustedCheckInAt, effectiveAdjustedCheckOutAt, isOnApprovedLeave);
+            date, shift, punches, isHoliday, timeZone, effectiveAdjustedCheckInAt, effectiveAdjustedCheckOutAt, isOnApprovedLeave,
+            weekendDay1, weekendDay2);
 
         if (existingRecord is null)
         {

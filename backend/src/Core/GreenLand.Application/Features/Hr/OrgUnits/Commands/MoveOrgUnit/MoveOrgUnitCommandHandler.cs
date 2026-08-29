@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.OrgUnits.Commands.MoveOrgUnit;
 
-public sealed class MoveOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class MoveOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<MoveOrgUnitCommand, Result>
 {
     public async Task<Result> Handle(MoveOrgUnitCommand request, CancellationToken cancellationToken)
@@ -34,6 +34,9 @@ public sealed class MoveOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplicati
             // Walk up from the proposed parent to the root, rejecting the move if it would create a cycle.
             // Bounded by depth rather than a visited-set: the set would need seeding with orgUnit.Id to
             // catch a direct hit, which then masks that same direct hit as a false "already visited" exit.
+            // Checked against the current tree even for a future-dated move -- a compound cycle that would
+            // only emerge from several still-pending scheduled moves interacting is a known, accepted edge
+            // case (ApplyScheduledOrgUnitMovesJob re-checks at apply time and refuses to corrupt the tree).
             var ancestorId = newParent.ParentId;
             var depth = 0;
 
@@ -52,9 +55,22 @@ public sealed class MoveOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplicati
             }
         }
 
-        orgUnit.Move(request.NewParentId);
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date);
+        var effectiveDate = request.EffectiveDate ?? today;
 
-        repository.Update(orgUnit);
+        if (effectiveDate <= today)
+        {
+            orgUnit.Move(request.NewParentId);
+            repository.Update(orgUnit);
+        }
+
+        // Always recorded, immediate or scheduled -- P1 gap-analysis finding: org-structure effective
+        // dating. A future-dated row is a real, queryable "this is what the parent will become" fact from
+        // the moment it's requested, even though OrgUnit.ParentId itself doesn't change until
+        // ApplyScheduledOrgUnitMovesJob applies it on the day.
+        await unitOfWork.Repository<OrgUnitParentHistory>().AddAsync(
+            OrgUnitParentHistory.Create(orgUnit.Id, request.NewParentId, effectiveDate), cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

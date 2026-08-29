@@ -96,6 +96,26 @@ import { OnCallService } from './on-call.service';
                 formControlName="scheduledEnd"
                 [required]="true"
               />
+              <gl-input
+                [label]="'onCall.form.priority' | translate"
+                type="number"
+                formControlName="priority"
+                [required]="true"
+              />
+              <label class="master-data-page__field" for="on-call-backup">
+                {{ 'onCall.form.backupEmployee' | translate }}
+                <p-select
+                  inputId="on-call-backup"
+                  formControlName="backupEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  [placeholder]="'onCall.form.selectBackupEmployee' | translate"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
+              </label>
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'onCall.form.submit' | translate }}</gl-button>
               </div>
@@ -132,10 +152,10 @@ import { OnCallService } from './on-call.service';
                 @for (a of assignments(); track a.id) {
                   <div class="eval-page__item">
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(a)">
-                      <span>{{ a.employeeName }}</span>
+                      <span>{{ a.employeeName }} ({{ 'onCall.form.priority' | translate }} {{ a.priority }})</span>
                       <span>{{ onCallTypeLabel(a.type) }} — {{ a.orgUnitName }}</span>
                       <span>{{ a.scheduledStart.substring(0, 16) }} – {{ a.scheduledEnd.substring(11, 16) }}</span>
-                      <span></span>
+                      <span>{{ a.backupEmployeeName ? ('onCall.list.backup' | translate) + ': ' + a.backupEmployeeName : '' }}</span>
                     </button>
 
                     @if (expandedId() === a.id) {
@@ -253,6 +273,8 @@ export class OnCallPage {
     type: [1, Validators.required],
     scheduledStart: ['', Validators.required],
     scheduledEnd: ['', Validators.required],
+    priority: [1, [Validators.required, Validators.min(1)]],
+    backupEmployeeId: [null as string | null],
   });
 
   constructor() {
@@ -304,14 +326,22 @@ export class OnCallPage {
 
     this.onCallService
       .createAssignment(
-        { employeeId: value.employeeId, orgUnitId: value.orgUnitId, type: value.type, scheduledStart: value.scheduledStart, scheduledEnd: value.scheduledEnd },
+        {
+          employeeId: value.employeeId,
+          orgUnitId: value.orgUnitId,
+          type: value.type,
+          scheduledStart: value.scheduledStart,
+          scheduledEnd: value.scheduledEnd,
+          priority: value.priority,
+          backupEmployeeId: value.backupEmployeeId,
+        },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('onCall.toast.created'));
           this.creating.set(false);
-          this.form.reset({ type: 1 });
+          this.form.reset({ type: 1, priority: 1 });
           this.loadAssignments();
         },
         error: () => {

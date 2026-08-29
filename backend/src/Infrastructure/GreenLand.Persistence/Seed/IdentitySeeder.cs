@@ -184,6 +184,7 @@ public static class IdentitySeeder
         ("hr:probation:write", "Start probation and record probation reviews/decisions."),
         ("hr:documents:read", "View and download employee documents."),
         ("hr:documents:write", "Upload, verify, and delete employee documents."),
+        ("hr:documents:restricted:read", "Download an employee document classified Restricted -- a separate tier from the blanket hr:documents:read, since a Restricted document is meant to be gated beyond ordinary HR staff access."),
         ("hr:letters:read", "View letter templates and generated letters."),
         ("hr:letters:write", "Manage letter templates and generate letters."),
         ("hr:requisitions:read", "View job requisitions and their approval history."),
@@ -224,6 +225,10 @@ public static class IdentitySeeder
         ("hr:rostering:write", "Manage roster requirements, build and publish roster periods, and resolve conflicts."),
         ("hr:shift-marketplace:read", "View shift swap/offer/pickup requests."),
         ("hr:shift-marketplace:write", "Create shift marketplace requests and approve/reject/cancel them."),
+        ("hr:scheduling-policies:read", "View minimum-rest and maximum-consecutive-days scheduling policies (spec §12)."),
+        ("hr:scheduling-policies:write", "Create, revise, and activate/deactivate scheduling policies."),
+        ("hr:work-calendars:read", "View facility/company-wide weekend calendars (spec §46.1)."),
+        ("hr:work-calendars:write", "Create, revise, and activate/deactivate work calendars."),
         ("hr:on-call:read", "View on-call assignments and activations."),
         ("hr:on-call:write", "Schedule on-call assignments and record activations."),
         ("hr:call-back:read", "View emergency call-back events."),
@@ -287,6 +292,7 @@ public static class IdentitySeeder
         ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
         ("hr:occupational-health:read", "View occupational health assessments."),
         ("hr:occupational-health:write", "Schedule, complete, and cancel occupational health assessments."),
+        ("hr:occupational-health:details:read", "View the free-text detail fields (notes, restriction details, cancellation reason) on an occupational health assessment -- a separate tier from the blanket hr:occupational-health:read (spec §82 minimized-vs-detailed access)."),
         ("hr:vaccinations:read", "View employee vaccination records."),
         ("hr:vaccinations:write", "Record vaccination doses and titer/immunity results."),
         ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
@@ -298,8 +304,15 @@ public static class IdentitySeeder
         ("hr:staffing-pools:read", "View staffing/float pools, their members, eligible departments, and department eligibility results (spec §163)."),
         ("hr:staffing-pools:write", "Manage staffing/float pools, their members, and their eligible departments."),
         ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
+        ("hr:workforce-planning:write", "Create, edit, and activate/deactivate workforce-planning what-if scenarios."),
+        ("hr:workforce-operations:read", "View the live Workforce Operations dashboard (today's coverage, active on-call, unresolved attendance punches)."),
+        ("hr:record-retention-policies:read", "View configured record-retention periods and the employee-file retention compliance review list (spec §52)."),
+        ("hr:record-retention-policies:write", "Configure and revise record-retention periods per record category."),
+        ("hr:legal-holds:read", "View legal holds placed on employee records (spec §52)."),
+        ("hr:legal-holds:write", "Place and lift legal holds on employee records."),
         ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
         ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
+        ("hr:reports:sensitive:read", "See individually-identifying sensitive figures within reports (per-employee pay amounts, leave liability, peer-review outcomes, PIP details) instead of a redacted placeholder."),
         ("hr:dashboards:read", "View HR dashboards (Executive HR, Clinical Workforce, Payroll, Compliance)."),
         ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection)."),
         ("hr:access-management:read", "View an employee's linked-account (ESS/MSS access) status."),
@@ -332,7 +345,11 @@ public static class IdentitySeeder
         ("hr:committees:write", "Manage committees and members, schedule/hold/cancel meetings, record attendance, and record decisions."),
         ("hr:surveys:read", "View surveys, their questions, and aggregated (and, where not anonymous, individual) results."),
         ("hr:surveys:write", "Create, publish, and close surveys."),
-        ("hr:surveys:respond", "Submit a response to an open survey.")
+        ("hr:surveys:respond", "Submit a response to an open survey."),
+        ("hr:request-types:read", "View the HR request-type registry (spec §15.3)."),
+        ("hr:request-types:write", "Create, update, and activate/deactivate HR request types."),
+        ("hr:resignation-requests:read", "View employee-submitted resignation requests."),
+        ("hr:resignation-requests:write", "Acknowledge or reject employee-submitted resignation requests.")
     ];
 
     private static readonly (string Code, string Description)[] InventoryPermissions =
@@ -622,33 +639,27 @@ public static class IdentitySeeder
     ];
 
     /// <summary>
-    /// Spec §33.2 Segregation of Duties: "System administrators must not automatically gain business access
-    /// to payroll/health/disciplinary content merely because they administer infrastructure" -- and §33.1
-    /// separately names payroll, occupational health, employee relations/investigation, and credentialing as
-    /// permission categories requiring separation from general HR administration. The seeded
-    /// <see cref="AdministratorRoleName"/> role therefore excludes every permission code prefix in these four
-    /// categories; everything else (org structure, employee records, recruitment, scheduling, leave, reports,
-    /// module access, admin/audit/workflow capability, etc.) remains automatically granted, since none of
-    /// that is "payroll/health/disciplinary business content." A real hospital would assign "HR Manager/Director,"
-    /// "Payroll Officer/Finalizer," "Credentialing Officer," etc. (spec §51) to whoever actually needs these
-    /// four categories -- Administrator is deliberately not one of those roles.
+    /// Spec §33.2 Segregation of Duties would normally keep payroll, occupational health, employee
+    /// relations/investigation, and credentialing (§33.1) separated from general HR administration, and this
+    /// codebase enforced exactly that for most of this session. Deliberately reverted to an empty list at the
+    /// user's explicit request (2026-08-29) so their own local Administrator account has unrestricted access
+    /// across every HR area for exploration/demo purposes -- a real access-control policy decision, not a bug
+    /// fix, made the same way the original restriction was: confirmed with the user before changing it. A real
+    /// production deployment that wants the segregation back should repopulate this list with the category
+    /// prefixes below (kept here for that purpose, not because they are currently enforced).
     /// </summary>
     private static readonly string[] RestrictedFromAdministratorPermissionPrefixes =
     [
-        // Payroll (§33.1 "Payroll permissions separated from general HR administration") -- includes the
-        // compensation/benefits/loans/expense-claims permissions that feed into or are paid through payroll.
-        "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
-        "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
-        "hr:facility-bank-accounts", "hr:end-of-service-policies",
-
-        // Occupational health (§33.1 "Occupational health permissions separated from general HR").
-        "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
-
-        // Employee relations / investigation (§33.1 "Employee relations/investigation permissions tightly restricted").
-        "hr:disciplinary", "hr:grievances",
-
-        // Credentialing (§33.1 "Credentialing permissions separated where required").
-        "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+        // Reference list only -- currently unused (see the class remarks above). If segregation-of-duties is
+        // reinstated, these are the four §33.1 categories (plus the report sensitive-data tier that surfaces
+        // the same data through a different door) to restore:
+        // "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
+        // "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
+        // "hr:facility-bank-accounts", "hr:end-of-service-policies",
+        // "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
+        // "hr:disciplinary", "hr:grievances",
+        // "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+        // "hr:reports:sensitive",
     ];
 
     private static bool IsRestrictedFromAdministrator(string permissionCode) =>
@@ -684,7 +695,7 @@ public static class IdentitySeeder
         {
             administrator = Role.Create(
                 AdministratorRoleName,
-                "Full access to every GreenLand HIS module and admin capability, except the sensitive business-content permissions listed in RestrictedFromAdministratorPermissionPrefixes.");
+                "Full access to every GreenLand HIS module, admin capability, and business-content permission.");
             dbContext.Roles.Add(administrator);
         }
 

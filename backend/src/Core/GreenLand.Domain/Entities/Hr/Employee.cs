@@ -246,26 +246,44 @@ public sealed class Employee : AuditableEntity
     /// <summary>The business-semantic counterpart to <see cref="AssignTo"/>, used exclusively by
     /// <c>TransferEmployeeCommandHandler</c> so a real employee transfer raises <see cref="EmployeeTransferredDomainEvent"/>
     /// -- unlike a promotion (which calls <see cref="AssignTo"/> directly and never raises it) -- always,
-    /// even for a transfer that only changes manager/FTE without the position value itself changing.</summary>
-    public void Transfer(Guid positionId, Guid? managerId, decimal fte)
+    /// even for a transfer that only changes manager/FTE without the position value itself changing.
+    /// <paramref name="changeType"/> being <see cref="AssignmentChangeType.Secondment"/> also flips
+    /// <see cref="EmploymentStatus"/> to <see cref="EmploymentStatus.Seconded"/> (P1 gap-analysis finding:
+    /// this classification previously had zero actual effect on the employee's real status); any other
+    /// change type reverts a currently-<see cref="EmploymentStatus.Seconded"/> employee back to
+    /// <see cref="EmploymentStatus.Active"/>, since a new non-secondment transfer means the secondment
+    /// ended. Never touches any other status (a suspended or on-leave employee being transferred keeps
+    /// that status) -- only the Active/Seconded pair toggles here.</summary>
+    public void Transfer(Guid positionId, Guid? managerId, decimal fte, AssignmentChangeType? changeType = null)
     {
         var oldPositionId = CurrentPositionId;
         var oldManagerId = CurrentManagerId;
 
         AssignTo(positionId, managerId, fte);
 
+        if (changeType == AssignmentChangeType.Secondment && EmploymentStatus != EmploymentStatus.Seconded)
+            EmploymentStatus = EmploymentStatus.Seconded;
+        else if (changeType != AssignmentChangeType.Secondment && EmploymentStatus == EmploymentStatus.Seconded)
+            EmploymentStatus = EmploymentStatus.Active;
+
         AddDomainEvent(new EmployeeTransferredDomainEvent(Id, oldPositionId, positionId, oldManagerId, managerId));
     }
 
-    /// <summary>Raises <see cref="EmployeeTerminatedDomainEvent"/> only on the transition that actually
-    /// lands on <see cref="EmploymentStatus.Terminated"/> from a non-Terminated status -- never on a
-    /// no-op re-set of an already-terminated employee, and never on any other transition.</summary>
+    /// <summary>Raises <see cref="EmployeeTerminatedDomainEvent"/> on the transition that actually lands
+    /// on one of the three "left for good" statuses (<see cref="EmploymentStatus.Terminated"/>,
+    /// <see cref="EmploymentStatus.Retired"/>, <see cref="EmploymentStatus.Deceased"/> -- downstream
+    /// systems (Identity/EMR, via <c>EmployeeTerminatedIntegrationEventHandler</c>) only care "this
+    /// employee is no longer actively employed here," not the specific reason) from a status outside that
+    /// set -- never on a no-op re-set already within it, and never on any other transition.</summary>
     public void ChangeStatus(EmploymentStatus status)
     {
         var previousStatus = EmploymentStatus;
         EmploymentStatus = status;
 
-        if (previousStatus is not EmploymentStatus.Terminated && status is EmploymentStatus.Terminated)
+        var wasDeparted = previousStatus is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased;
+        var isDeparted = status is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased;
+
+        if (!wasDeparted && isDeparted)
             AddDomainEvent(new EmployeeTerminatedDomainEvent(Id, previousStatus));
     }
 
@@ -288,6 +306,35 @@ public sealed class Employee : AuditableEntity
     }
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>Flips a freshly-created employee to <see cref="EmploymentStatus.PreHire"/> and
+    /// <see cref="IsActive"/> false -- called by <c>HireEmployeeCommandHandler</c> only when
+    /// <see cref="HireDate"/> is still in the future, so a future-dated hire is never treated as an
+    /// immediately-live employee (P1 gap-analysis finding: "no mandatory-onboarding-gate before employee
+    /// activation" -- <see cref="Create"/> itself always defaulted to Active/true regardless of hire
+    /// timing). A same-day-or-past hire is unaffected and keeps the original Active/true default exactly,
+    /// so this changes behavior only for the specific edge case that was previously undefined, not for
+    /// every existing hire.</summary>
+    public void MarkAsPreHire()
+    {
+        EmploymentStatus = EmploymentStatus.PreHire;
+        IsActive = false;
+    }
+
+    /// <summary>The one real transition out of <see cref="EmploymentStatus.PreHire"/> -- called once the
+    /// hire date arrives, after the caller's own mandatory-onboarding gate has already cleared (this
+    /// method itself has no onboarding awareness; see <c>EmployeeActivationGate</c>, the shared helper
+    /// both <c>SetEmployeeActiveCommandHandler</c> and the daily pre-hire activation job call before
+    /// reaching here). Reuses <see cref="Activate"/> for the actual flip plus its domain event, then also
+    /// lands the status on <see cref="EmploymentStatus.Active"/> since PreHire is not a real working status.</summary>
+    public void ActivateFromPreHire()
+    {
+        if (EmploymentStatus != EmploymentStatus.PreHire)
+            throw new InvalidOperationException("Only a pre-hire employee can be activated this way.");
+
+        Activate();
+        EmploymentStatus = EmploymentStatus.Active;
+    }
 
     /// <summary>Links this employee to an Identity user account. Refuses to relink an employee already linked to a different account -- unlink first.</summary>
     public void LinkUserAccount(Guid userId)

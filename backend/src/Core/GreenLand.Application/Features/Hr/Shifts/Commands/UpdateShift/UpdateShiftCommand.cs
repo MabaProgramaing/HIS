@@ -16,9 +16,7 @@ public sealed record UpdateShiftCommand(
     decimal MinimumHours,
     decimal MaximumHours,
     TimeOnly? NightWindowStart,
-    TimeOnly? NightWindowEnd,
-    DayOfWeek? WeekendDay1,
-    DayOfWeek? WeekendDay2) : ICommand<Result>, IRequirePermission
+    TimeOnly? NightWindowEnd) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "hr:shifts:write";
 }

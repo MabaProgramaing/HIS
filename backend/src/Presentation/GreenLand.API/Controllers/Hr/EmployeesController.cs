@@ -10,6 +10,7 @@ using GreenLand.Application.Features.Hr.Employees.Commands.TransferEmployee;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeBankingInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeeContactInfo;
 using GreenLand.Application.Features.Hr.Employees.Commands.UpdateEmployeePersonalInfo;
+using GreenLand.Application.Features.Hr.Employees.Queries.FindDuplicateEmployees;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployee360Timeline;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetEmployeeById;
 using GreenLand.Application.Features.Hr.Employees.Queries.GetPhysicianClinicalStatus;
@@ -48,6 +49,25 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetEmployeeByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/duplicate-candidates")]
+    public async Task<IActionResult> FindDuplicateEmployees(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new FindDuplicateEmployeesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("duplicate-candidates")]
+    public async Task<IActionResult> ProbeDuplicateEmployees(
+        [FromQuery] string? nationalId, [FromQuery] string? passportNumber, [FromQuery] string? firstName,
+        [FromQuery] string? lastName, [FromQuery] DateOnly? dateOfBirth, [FromQuery] string? phoneNumber, [FromQuery] string? email,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new FindDuplicateEmployeesQuery(null, nationalId, passportNumber, firstName, lastName, dateOfBirth, phoneNumber, email),
+            cancellationToken);
         return result.ToActionResult(this);
     }
 

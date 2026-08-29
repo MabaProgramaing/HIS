@@ -27,7 +27,9 @@ public sealed class ListReviewsQueryHandler(IApplicationDbContext dbContext)
             join e in dbContext.Employees.AsNoTracking() on r.EmployeeId equals e.Id
             join c in dbContext.PerformanceReviewCycles.AsNoTracking() on r.CycleId equals c.Id
             join rv in dbContext.Employees.AsNoTracking() on r.ReviewerId equals rv.Id
-            orderby r.CreatedAt descending
+            // Order by Id (time-ordered GUID v7) not CreatedAt -- the SQLite test fixture cannot
+            // ORDER BY a DateTimeOffset column, and Id preserves creation order anyway.
+            orderby r.Id descending
             select new { r, e, c, rv };
 
         var totalCount = await joined.CountAsync(cancellationToken);

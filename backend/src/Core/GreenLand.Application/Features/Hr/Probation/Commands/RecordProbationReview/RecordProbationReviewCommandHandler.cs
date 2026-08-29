@@ -45,7 +45,7 @@ public sealed class RecordProbationReviewCommandHandler(IUnitOfWork unitOfWork, 
                 var employeeRepository = unitOfWork.Repository<Employee>();
                 var employee = await employeeRepository.GetByIdAsync(record.EmployeeId, cancellationToken);
 
-                if (employee is not null && employee.EmploymentStatus != EmploymentStatus.Terminated)
+                if (employee is not null && employee.EmploymentStatus is not (EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased))
                 {
                     employee.ChangeStatus(EmploymentStatus.Terminated);
                     employeeRepository.Update(employee);

@@ -7,7 +7,11 @@ public sealed record UpdateFacilityBankAccountCommand(
     Guid Id,
     string BankName,
     string AccountNumber,
-    string? Iban) : ICommand<Result>, IRequirePermission
+    string? Iban) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:facility-bank-accounts:write";
+
+    public string EntityName => "FacilityBankAccount";
+
+    public string? EntityId => Id.ToString();
 }

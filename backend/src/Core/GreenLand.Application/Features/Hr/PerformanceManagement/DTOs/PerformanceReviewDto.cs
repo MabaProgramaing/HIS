@@ -1,3 +1,5 @@
+using GreenLand.Domain.Entities.Hr;
+
 namespace GreenLand.Application.Features.Hr.PerformanceManagement.DTOs;
 
 public sealed record PerformanceReviewDto(
@@ -21,4 +23,27 @@ public sealed record PerformanceReviewDto(
     string? EmployeeComments,
     DateTimeOffset? SubmittedAt,
     DateTimeOffset? AcknowledgedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>P1 gap-analysis finding: manager comments/scores had no role/stage-based visibility
+    /// restriction -- an employee viewing their own review via ESS (<c>EssListMyPerformanceReviewsQueryHandler</c>)
+    /// saw the manager's private, still-editable draft scores and comments before the manager ever
+    /// submitted the review. This is a stage gate, not a permission tier (there is no "see draft
+    /// reviews" permission that would make sense here): the review's own <see cref="Status"/> already
+    /// encodes exactly when it stops being the manager's private draft, so that is what gates visibility.</summary>
+    public PerformanceReviewDto WithDraftDetailsMaskedForEmployee()
+    {
+        if (Status is not (nameof(PerformanceReviewStatus.Draft) or nameof(PerformanceReviewStatus.InProgress)))
+            return this;
+
+        return this with
+        {
+            GoalsScore = null,
+            CompetenciesScore = null,
+            BehaviorScore = null,
+            AttendanceScore = null,
+            OverallScore = null,
+            ManagerComments = null,
+        };
+    }
+}

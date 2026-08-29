@@ -12,7 +12,8 @@ public sealed record UpdateFacilityCommand(
     string? Country,
     string? City,
     string? Address,
-    string? TimeZone) : ICommand<Result>, IRequirePermission
+    string? TimeZone,
+    string? Currency) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "hr:facilities:write";
 }

@@ -24,7 +24,7 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetCredentialingRepo
 /// percentage, since compliance criteria vary by role and this build has no per-role required-credential list
 /// to normalize against.
 /// </summary>
-public sealed class GetCredentialingReportQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class GetCredentialingReportQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, ICurrentUserService currentUser)
     : IRequestHandler<GetCredentialingReportQuery, Result<ReportResultDto>>
 {
     private sealed record EmployeeScope(Guid Id, string Name, string EmployeeNumber, Guid OrgUnitId, string OrgUnitName, Guid FacilityId);
@@ -243,9 +243,14 @@ public sealed class GetCredentialingReportQueryHandler(IApplicationDbContext dbC
             new("casesReviewed", "Cases Reviewed"), new("requiredCases", "Required Cases"), new("finalDecision", "Final Decision")
         };
 
+        // FinalDecision is a peer-review outcome judgment (spec §106), gated behind the report-wide
+        // sensitive-data tier -- everything else on this row (dates, case counts, status) is routine
+        // compliance tracking, not an evaluative judgment about the employee.
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = evaluations.OrderByDescending(f => f.PeriodEnd).Select(f => Row(columns,
             scope[f.EmployeeId].Name, scope[f.EmployeeId].OrgUnitName, f.Reason.ToString(), f.PeriodStart, f.PeriodEnd,
-            f.Status.ToString(), f.CasesReviewed, f.RequiredCases, f.FinalDecision.ToString()));
+            f.Status.ToString(), f.CasesReviewed, f.RequiredCases, showSensitive ? f.FinalDecision.ToString() : ReportResultDto.RedactedPlaceholder));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
@@ -265,9 +270,11 @@ public sealed class GetCredentialingReportQueryHandler(IApplicationDbContext dbC
             new("reviewedAt", "Reviewed At")
         };
 
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = evaluations.OrderByDescending(o => o.PeriodEnd).Select(o => Row(columns,
             scope[o.EmployeeId].Name, scope[o.EmployeeId].OrgUnitName, o.PeriodStart, o.PeriodEnd, o.Status.ToString(),
-            o.OverallResult == null ? null : o.OverallResult.Value.ToString(), o.ReviewedAt));
+            o.OverallResult == null ? null : showSensitive ? o.OverallResult.Value.ToString() : ReportResultDto.RedactedPlaceholder, o.ReviewedAt));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }

@@ -35,7 +35,7 @@ public sealed class GetExpiringContractsQueryHandler(IApplicationDbContext dbCon
                 x.e.Name.MiddleName == null ? x.e.Name.FirstName + " " + x.e.Name.LastName : x.e.Name.FirstName + " " + x.e.Name.MiddleName + " " + x.e.Name.LastName,
                 x.e.EmployeeNumber, x.c.PositionId, x.p.Code, x.c.ContractType.ToString(), x.c.Version, x.c.SupersedesContractId,
                 x.c.RevisionType == null ? null : x.c.RevisionType.ToString(), x.c.StartDate, x.c.EndDate, x.c.ProbationMonths,
-                x.c.NoticePeriodDays, x.c.BaseSalary, x.c.AllowancesTotal, x.c.WorkHoursPerWeek, x.c.SalaryStepId, x.c.Clauses, x.c.Status.ToString(),
+                x.c.NoticePeriodDays, x.c.BaseSalary, x.c.AllowancesTotal, x.c.WorkHoursPerWeek, x.c.Currency, x.c.SalaryStepId, x.c.Clauses, x.c.Status.ToString(),
                 x.c.EmployeeSignedAt, x.c.EmployeeSignedBy, x.c.HrSignedAt, x.c.HrSignedBy, x.c.TerminationDate, x.c.TerminationReason,
                 x.c.CreatedAt))
             .ToListAsync(cancellationToken);

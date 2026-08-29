@@ -1,8 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.EndOfServicePolicies.Commands.CreateEndOfServicePolicy;
+using GreenLand.Application.Features.Hr.EndOfServicePolicies.Commands.ReviseEndOfServicePolicy;
 using GreenLand.Application.Features.Hr.EndOfServicePolicies.Commands.SetEndOfServicePolicyActive;
-using GreenLand.Application.Features.Hr.EndOfServicePolicies.Commands.UpdateEndOfServicePolicy;
 using GreenLand.Application.Features.Hr.EndOfServicePolicies.Queries.ListEndOfServicePolicies;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -33,10 +33,11 @@ public sealed class EndOfServicePoliciesController(ISender sender) : ControllerB
         return result.ToActionResult(this);
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateEndOfServicePolicyCommand command, CancellationToken cancellationToken)
+    [HttpPost("{id:guid}/revise")]
+    [Idempotent]
+    public async Task<IActionResult> Revise(Guid id, [FromBody] ReviseEndOfServicePolicyCommand command, CancellationToken cancellationToken)
     {
-        if (id != command.Id)
+        if (id != command.PreviousPolicyId)
             return BadRequest();
 
         var result = await sender.Send(command, cancellationToken);

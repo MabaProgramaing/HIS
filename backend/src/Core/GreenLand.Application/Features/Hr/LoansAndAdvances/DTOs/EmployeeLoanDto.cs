@@ -20,3 +20,14 @@ public sealed record EmployeeLoanDto(
     string? RejectionReason,
     string? CancellationReason,
     DateTimeOffset CreatedAt);
+
+public sealed record LoanLedgerEntryDto(
+    Guid Id,
+    Guid LoanId,
+    string EntryType,
+    decimal Amount,
+    DateOnly EffectiveDate,
+    string? ReferenceType,
+    Guid? ReferenceId,
+    string? Notes,
+    DateTimeOffset CreatedAt);

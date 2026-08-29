@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.HealthChecks;
 using GreenLand.Application.Features.Workflow.Engine;
 
 namespace GreenLand.API.Services;
@@ -9,6 +10,7 @@ namespace GreenLand.API.Services;
 /// </summary>
 public sealed class WorkflowTimerHostedService(
     IServiceScopeFactory scopeFactory,
+    IWorkflowHeartbeat heartbeat,
     ILogger<WorkflowTimerHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
@@ -27,6 +29,7 @@ public sealed class WorkflowTimerHostedService(
                 using var scope = scopeFactory.CreateScope();
                 var processor = scope.ServiceProvider.GetRequiredService<WorkflowTimerProcessor>();
                 await processor.ProcessDueTimersAsync(stoppingToken);
+                heartbeat.RecordSuccess(WorkflowTimerHeartbeatHealthCheck.JobName);
             }
             catch (OperationCanceledException)
             {

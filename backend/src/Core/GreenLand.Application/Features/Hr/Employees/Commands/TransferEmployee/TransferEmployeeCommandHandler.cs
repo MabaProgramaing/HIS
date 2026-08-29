@@ -18,8 +18,8 @@ public sealed class TransferEmployeeCommandHandler(IUnitOfWork unitOfWork, IAppl
         if (employee is null)
             return Result.Failure(Error.NotFound("Employee.NotFound", $"Employee '{request.Id}' was not found."));
 
-        if (employee.EmploymentStatus is EmploymentStatus.Terminated)
-            return Result.Failure(Error.Conflict("Employee.Terminated", "Cannot transfer a terminated employee."));
+        if (employee.EmploymentStatus is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased)
+            return Result.Failure(Error.Conflict("Employee.Terminated", "Cannot transfer an employee who has already left the organization."));
 
         if (request.NewManagerId == request.Id)
             return Result.Failure(Error.Validation("Employee.InvalidManager", "An employee cannot manage themselves."));
@@ -80,7 +80,7 @@ public sealed class TransferEmployeeCommandHandler(IUnitOfWork unitOfWork, IAppl
 
         await unitOfWork.Repository<EmploymentAssignment>().AddAsync(newAssignment, cancellationToken);
 
-        employee.Transfer(request.NewPositionId, request.NewManagerId, request.Fte);
+        employee.Transfer(request.NewPositionId, request.NewManagerId, request.Fte, request.ChangeType);
         employeeRepository.Update(employee);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -27,10 +27,14 @@ public sealed class ListOnCallAssignmentsQueryHandler(IApplicationDbContext dbCo
             from a in query
             join e in dbContext.Employees.AsNoTracking() on a.EmployeeId equals e.Id
             join o in dbContext.OrgUnits.AsNoTracking() on a.OrgUnitId equals o.Id
+            join b in dbContext.Employees.AsNoTracking() on a.BackupEmployeeId equals b.Id into backupJoin
+            from backup in backupJoin.DefaultIfEmpty()
             orderby a.ScheduledStart descending
             select new OnCallAssignmentDto(
                 a.Id, a.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, a.OrgUnitId, o.Name,
-                a.Type.ToString(), a.ScheduledStart, a.ScheduledEnd))
+                a.Type.ToString(), a.Priority, a.BackupEmployeeId,
+                backup == null ? null : backup.Name.FirstName + " " + backup.Name.LastName,
+                a.ScheduledStart, a.ScheduledEnd))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

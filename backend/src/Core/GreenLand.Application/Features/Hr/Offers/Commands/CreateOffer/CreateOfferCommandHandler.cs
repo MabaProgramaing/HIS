@@ -27,7 +27,9 @@ public sealed class CreateOfferCommandHandler(IUnitOfWork unitOfWork, IApplicati
 
         var repository = unitOfWork.Repository<Offer>();
 
-        var offerNumber = $"OFR-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[..8]}".ToUpperInvariant();
+        // Last 8 chars, not first -- a version-7 GUID's leading chars are a millisecond timestamp that stays
+        // identical for ~65 seconds, which would collide for two offers created moments apart.
+        var offerNumber = $"OFR-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[^8..]}".ToUpperInvariant();
 
         var existing = await repository.FirstOrDefaultAsync(new OfferByNumberSpec(offerNumber), cancellationToken);
 

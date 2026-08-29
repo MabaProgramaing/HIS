@@ -27,7 +27,7 @@ public sealed class LinkCompetencyToPositionCommandHandler(IUnitOfWork unitOfWor
         if (alreadyLinked)
             return Result.Failure<Guid>(Error.Conflict("PositionCompetency.AlreadyLinked", "This competency is already linked to this position."));
 
-        var link = PositionCompetency.Create(request.PositionId, request.CompetencyId, request.IsMandatory);
+        var link = PositionCompetency.Create(request.PositionId, request.CompetencyId, request.IsMandatory, request.RequiredLevel);
 
         await unitOfWork.Repository<PositionCompetency>().AddAsync(link, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -4,6 +4,7 @@ public sealed record LeavePolicyDto(
     Guid Id,
     Guid LeaveTypeId,
     string LeaveTypeName,
+    DateOnly EffectiveFrom,
     Guid? FacilityId,
     string? FacilityName,
     string? EmployeeType,

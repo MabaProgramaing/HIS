@@ -17,7 +17,8 @@ public sealed class GetEmployeeCompetenciesQueryHandler(IApplicationDbContext db
             join c in dbContext.Competencies.AsNoTracking() on ec.CompetencyId equals c.Id
             orderby c.Name
             select new EmployeeCompetencyDto(
-                ec.Id, ec.EmployeeId, ec.CompetencyId, c.Name, c.Type.ToString(), ec.Status.ToString(), ec.LastAssessedAt, ec.ExpiryDate, ec.ReassessmentDate))
+                ec.Id, ec.EmployeeId, ec.CompetencyId, c.Name, c.Type.ToString(), ec.Status.ToString(),
+                ec.AchievedLevel == null ? null : ec.AchievedLevel.ToString(), ec.LastAssessedAt, ec.ExpiryDate, ec.ReassessmentDate))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

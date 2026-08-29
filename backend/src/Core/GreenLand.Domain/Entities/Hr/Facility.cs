@@ -23,6 +23,12 @@ public sealed class Facility : AuditableEntity
 
     public string? TimeZone { get; private set; }
 
+    /// <summary>The facility's default currency (3-letter ISO 4217 code), e.g. for <see cref="EmploymentContract"/>/
+    /// <see cref="Payslip"/> rows that don't carry their own explicit override (spec §17/§48.1). Nullable, mirroring
+    /// <see cref="TimeZone"/>'s own "not every deployment needs this yet" precedent -- a single-currency hospital has
+    /// no real reason to set it.</summary>
+    public string? Currency { get; private set; }
+
     public bool IsActive { get; private set; }
 
     private Facility()
@@ -38,7 +44,8 @@ public sealed class Facility : AuditableEntity
         string? country = null,
         string? city = null,
         string? address = null,
-        string? timeZone = null)
+        string? timeZone = null,
+        string? currency = null)
     {
         if (organizationId == Guid.Empty)
             throw new ArgumentException("Organization is required.", nameof(organizationId));
@@ -48,6 +55,9 @@ public sealed class Facility : AuditableEntity
 
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Facility name is required.", nameof(name));
+
+        if (!string.IsNullOrWhiteSpace(currency) && currency.Trim().Length != 3)
+            throw new ArgumentException("Currency must be a 3-letter ISO 4217 code.", nameof(currency));
 
         return new Facility
         {
@@ -60,6 +70,7 @@ public sealed class Facility : AuditableEntity
             City = string.IsNullOrWhiteSpace(city) ? null : city.Trim(),
             Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim(),
             TimeZone = string.IsNullOrWhiteSpace(timeZone) ? null : timeZone.Trim(),
+            Currency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant(),
             IsActive = true
         };
     }
@@ -71,10 +82,14 @@ public sealed class Facility : AuditableEntity
         string? country,
         string? city,
         string? address,
-        string? timeZone)
+        string? timeZone,
+        string? currency)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Facility name is required.", nameof(name));
+
+        if (!string.IsNullOrWhiteSpace(currency) && currency.Trim().Length != 3)
+            throw new ArgumentException("Currency must be a 3-letter ISO 4217 code.", nameof(currency));
 
         Name = name.Trim();
         Type = type;
@@ -83,6 +98,7 @@ public sealed class Facility : AuditableEntity
         City = string.IsNullOrWhiteSpace(city) ? null : city.Trim();
         Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
         TimeZone = string.IsNullOrWhiteSpace(timeZone) ? null : timeZone.Trim();
+        Currency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant();
     }
 
     public void Activate() => IsActive = true;

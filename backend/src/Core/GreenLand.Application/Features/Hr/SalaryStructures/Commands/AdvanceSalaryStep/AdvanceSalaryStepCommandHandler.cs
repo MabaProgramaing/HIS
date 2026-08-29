@@ -66,7 +66,8 @@ public sealed class AdvanceSalaryStepCommandHandler(IUnitOfWork unitOfWork, IApp
             activeContract.Version + 1,
             activeContract.Id,
             ContractRevisionType.Amendment,
-            nextStep.Id);
+            nextStep.Id,
+            currency: activeContract.Currency);
 
         newContract.Activate();
 

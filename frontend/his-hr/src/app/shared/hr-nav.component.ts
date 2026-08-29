@@ -50,6 +50,10 @@ export class HrNavComponent {
     { key: 'nav.orgUnits', icon: 'pi-sitemap', routerLink: '/org-units' },
     { key: 'nav.costCenters', icon: 'pi-wallet', routerLink: '/cost-centers' },
     { key: 'nav.multiHospitalSettings', icon: 'pi-globe', routerLink: '/multi-hospital-settings' },
+    { key: 'nav.staffDirectory', icon: 'pi-address-book', routerLink: '/staff-directory' },
+    { key: 'nav.hrRequestTypes', icon: 'pi-list-check', routerLink: '/hr-request-types' },
+    { key: 'nav.bulkImport', icon: 'pi-upload', routerLink: '/bulk-import' },
+    { key: 'nav.recordRetention', icon: 'pi-lock', routerLink: '/record-retention' },
 
     { key: 'nav.jobMasterData', icon: 'pi-tag', routerLink: '/job-master-data', groupKey: 'navGroup.workforce' },
     { key: 'nav.jobs', icon: 'pi-briefcase', routerLink: '/jobs' },
@@ -65,6 +69,7 @@ export class HrNavComponent {
     { key: 'nav.policyDocuments', icon: 'pi-book', routerLink: '/policy-documents' },
     { key: 'nav.letters', icon: 'pi-envelope', routerLink: '/letters' },
     { key: 'nav.offboarding', icon: 'pi-sign-out', routerLink: '/offboarding-cases' },
+    { key: 'nav.resignationRequests', icon: 'pi-file-export', routerLink: '/resignation-requests' },
 
     { key: 'nav.requisitions', icon: 'pi-megaphone', routerLink: '/requisitions', groupKey: 'navGroup.recruitment' },
     { key: 'nav.candidates', icon: 'pi-user-plus', routerLink: '/candidates' },
@@ -83,6 +88,7 @@ export class HrNavComponent {
     { key: 'nav.biometricDevices', icon: 'pi-mobile', routerLink: '/biometric-devices' },
     { key: 'nav.attendance', icon: 'pi-calendar-clock', routerLink: '/attendance' },
     { key: 'nav.attendanceAdjustments', icon: 'pi-pencil', routerLink: '/attendance-adjustments' },
+    { key: 'nav.attendancePeriods', icon: 'pi-calendar-times', routerLink: '/attendance-periods' },
 
     {
       key: 'nav.rosterRequirements',
@@ -158,6 +164,8 @@ export class HrNavComponent {
     { key: 'nav.workloadAssessments', icon: 'pi-chart-bar', routerLink: '/workload-assessments' },
     { key: 'nav.workforcePlanning', icon: 'pi-map', routerLink: '/workforce-planning' },
     { key: 'nav.workforceCosting', icon: 'pi-calculator', routerLink: '/workforce-costing' },
+    { key: 'nav.workforceOperations', icon: 'pi-th-large', routerLink: '/workforce-operations' },
+    { key: 'nav.kpiDictionary', icon: 'pi-book', routerLink: '/kpi-dictionary' },
     { key: 'nav.employeeReports', icon: 'pi-file', routerLink: '/reports/employee' },
     { key: 'nav.workforceReports', icon: 'pi-users', routerLink: '/reports/workforce' },
     { key: 'nav.credentialingReports', icon: 'pi-file-check', routerLink: '/reports/credentialing' },

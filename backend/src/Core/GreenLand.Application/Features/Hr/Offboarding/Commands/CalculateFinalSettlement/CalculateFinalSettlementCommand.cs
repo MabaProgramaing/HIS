@@ -12,7 +12,11 @@ namespace GreenLand.Application.Features.Hr.Offboarding.Commands.CalculateFinalS
 /// one. Returns the run's id; HR drives it through its own ordinary Draft-through-Posted lifecycle from
 /// there via the existing PayrollRuns commands/controller.
 /// </summary>
-public sealed record CalculateFinalSettlementCommand(Guid CaseId) : ICommand<Result<FinalSettlementResultDto>>, IRequirePermission
+public sealed record CalculateFinalSettlementCommand(Guid CaseId) : ICommand<Result<FinalSettlementResultDto>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:offboarding:write";
+
+    public string EntityName => "OffboardingCase";
+
+    public string? EntityId => CaseId.ToString();
 }

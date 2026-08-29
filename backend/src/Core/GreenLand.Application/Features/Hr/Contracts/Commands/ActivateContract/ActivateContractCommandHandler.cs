@@ -22,8 +22,8 @@ public sealed class ActivateContractCommandHandler(IUnitOfWork unitOfWork)
         if (contract is null)
             return Result.Failure(Error.NotFound("Contract.NotFound", $"Contract '{request.Id}' was not found."));
 
-        if (contract.Status != ContractStatus.Draft)
-            return Result.Failure(Error.Conflict("Contract.NotDraft", "Only a draft contract can be activated."));
+        if (contract.Status is not (ContractStatus.Draft or ContractStatus.PendingSignature))
+            return Result.Failure(Error.Conflict("Contract.NotDraft", "Only a draft or pending-signature contract can be activated."));
 
         if (contract.SupersedesContractId is not null)
         {

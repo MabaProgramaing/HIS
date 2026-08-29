@@ -1,3 +1,5 @@
+using GreenLand.Application.Features.Hr.BusinessRules;
+using GreenLand.Application.Features.Hr.Credentials.Queries.GetJobCredentialRequirements;
 using GreenLand.Application.Features.Hr.Rostering;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Hr;
@@ -59,7 +61,7 @@ public sealed class RosterConflictDetectorTests : IDisposable
         var shift = Shift.Create(
             _facilityId, code, code, ShiftType.EightHour, startTime, endTime, crossesMidnight,
             breakMinutes: 30, gracePeriodMinutes: 10, minimumHours: 1m, maximumHours: 16m,
-            nightWindowStart: null, nightWindowEnd: null, weekendDay1: null, weekendDay2: null);
+            nightWindowStart: null, nightWindowEnd: null);
 
         _fixture.DbContext.Shifts.Add(shift);
         _fixture.DbContext.SaveChanges();
@@ -146,7 +148,7 @@ public sealed class RosterConflictDetectorTests : IDisposable
     {
         var competency = Competency.Create("VENT", "Ventilator Management", null, CompetencyType.Clinical);
         var employeeCompetency = EmployeeCompetency.Create(employeeId, competency.Id);
-        employeeCompetency.ApplyAssessment(status, DateTimeOffset.UtcNow, new DateOnly(2027, 1, 1), null);
+        employeeCompetency.ApplyAssessment(status, CompetencyLevel.Expert, DateTimeOffset.UtcNow, new DateOnly(2027, 1, 1), null);
 
         _fixture.DbContext.AddRange(competency, employeeCompetency);
         _fixture.DbContext.SaveChanges();
@@ -156,7 +158,9 @@ public sealed class RosterConflictDetectorTests : IDisposable
 
     private async Task<List<RosterConflict>> DetectAndGetConflictsOfTypeAsync(Guid periodId, RosterConflictType type)
     {
-        var result = await RosterConflictDetector.DetectAsync(_fixture.UnitOfWork, _fixture.DbContext, periodId, CancellationToken.None);
+        var result = await RosterConflictDetector.DetectAsync(
+            _fixture.UnitOfWork, _fixture.DbContext, new BusinessRuleEvaluationService(_fixture.DbContext), new FakeDateTimeProvider(),
+            periodId, CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
 
         _fixture.DbContext.ChangeTracker.Clear();
@@ -164,6 +168,24 @@ public sealed class RosterConflictDetectorTests : IDisposable
         return await _fixture.DbContext.RosterConflicts.AsNoTracking()
             .Where(c => c.RosterPeriodId == periodId && c.Type == type)
             .ToListAsync(CancellationToken.None);
+    }
+
+    /// <summary>Seeds an active <c>"Credentialing.RequiredForJob"</c> rule mandating <paramref name="credentialCategory"/>
+    /// for the job with the given code -- the same Business Rule Engine mechanism <c>GetJobCredentialRequirementsQueryHandler</c>
+    /// evaluates in production.</summary>
+    private void CreateJobCredentialRequirementRule(string jobCode, CredentialCategory credentialCategory)
+    {
+        var conditionJson = $$"""{"field": "Job.Code", "operator": "Equals", "value": "{{jobCode}}"}""";
+        var actionsJson = $$"""[{"actionType": "RequireCredentialType", "value": "{{credentialCategory}}"}]""";
+
+        var rule = BusinessRuleDefinition.Create(
+            $"REQ-{Guid.NewGuid():N}", "Requires credential", GetJobCredentialRequirementsQueryHandler.RuleCategory,
+            conditionJson, actionsJson, priority: 1, effectiveFrom: new DateOnly(2020, 1, 1), effectiveTo: null);
+        rule.Activate();
+
+        _fixture.DbContext.BusinessRuleDefinitions.Add(rule);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
     }
 
     // ---------- Understaffing ----------
@@ -308,6 +330,33 @@ public sealed class RosterConflictDetectorTests : IDisposable
         Assert.Empty(conflicts);
     }
 
+    [Fact]
+    public async Task DetectAsync_FacilitySpecificSchedulingPolicyWithShorterMinimumRest_HonorsThePolicyNotTheDefault()
+    {
+        // Same 10h59m gap the default-11h test above correctly flags as a violation -- proves the P2
+        // gap-analysis fix (SchedulingPolicyResolver replacing the hardcoded 11-hour constant) actually
+        // changes detector behavior end-to-end, not just in an isolated resolver unit test.
+        var policy = SchedulingPolicy.Create(_facilityId, new DateOnly(2026, 1, 1), minimumRestHours: 10m, maxConsecutiveDays: 6);
+        _fixture.DbContext.SchedulingPolicies.Add(policy);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var orgUnitId = CreateOrgUnit("OU-REST-POLICY");
+        var eveningShiftId = CreateShift("EVE", new TimeOnly(14, 0), new TimeOnly(22, 0), false);
+        var earlyMorningShiftId = CreateShift("EARLY", new TimeOnly(8, 59), new TimeOnly(16, 59), false);
+
+        var day1 = new DateOnly(2026, 3, 2);
+        var day2 = day1.AddDays(1);
+        var periodId = CreateRosterPeriod(orgUnitId, day1, day2);
+        var employeeId = CreateEmployee("EMP-REST-POLICY", orgUnitId);
+        CreateRosterEntry(periodId, employeeId, eveningShiftId, day1);
+        CreateRosterEntry(periodId, employeeId, earlyMorningShiftId, day2);
+
+        var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.RestViolation);
+
+        Assert.Empty(conflicts);
+    }
+
     // ---------- Max Consecutive Shift Violation (boundary: 6 vs 7 consecutive days) ----------
 
     [Fact]
@@ -393,8 +442,11 @@ public sealed class RosterConflictDetectorTests : IDisposable
     // ---------- Invalid Credential ----------
 
     [Fact]
-    public async Task DetectAsync_ScheduledEmployeeWithExpiredCredential_RaisesInvalidCredentialConflict()
+    public async Task DetectAsync_ScheduledEmployeeWithExpiredCredentialNotMandatedByAnyRule_RaisesInformationalConflict()
     {
+        // No "Credentialing.RequiredForJob" rule is configured for this job, so this credential -- however
+        // expired -- isn't actually mandatory for the employee's role. Still worth flagging (spec 12.3), but
+        // must not block roster publication.
         var orgUnitId = CreateOrgUnit("OU-CRED-BAD");
         var shiftId = CreateShift("DAY", new TimeOnly(8, 0), new TimeOnly(16, 0), false);
 
@@ -409,6 +461,52 @@ public sealed class RosterConflictDetectorTests : IDisposable
         var conflict = Assert.Single(conflicts);
         Assert.Equal(RosterConflictSeverity.Information, conflict.Severity);
         Assert.Equal(employeeId, conflict.EmployeeId);
+    }
+
+    [Fact]
+    public async Task DetectAsync_ScheduledEmployeeMissingAMandatoryCredential_RaisesBlockingConflict()
+    {
+        // Covers the P0 gap-analysis finding (docs/backend/HR/2026-08-28-hr-spec-gap-analysis-and-execution-plan.md)
+        // that expired/invalid mandatory credentials were never hard-blocked -- only ever an informational
+        // flag. A "Credentialing.RequiredForJob" rule now makes ProfessionalLicense mandatory for this job,
+        // and the employee's only credential in that category is expired -- PublishRosterPeriodCommandHandler
+        // already refuses to publish while any unresolved Blocking conflict exists, so this is what actually
+        // stops an expired-license clinician from being scheduled.
+        CreateJobCredentialRequirementRule("ICU-RN", CredentialCategory.ProfessionalLicense);
+
+        var orgUnitId = CreateOrgUnit("OU-CRED-MANDATORY");
+        var shiftId = CreateShift("DAY", new TimeOnly(8, 0), new TimeOnly(16, 0), false);
+
+        var date = new DateOnly(2026, 3, 2);
+        var periodId = CreateRosterPeriod(orgUnitId, date, date);
+        var employeeId = CreateEmployee("EMP-CRED-MANDATORY", orgUnitId);
+        CreateRosterEntry(periodId, employeeId, shiftId, date);
+        CreateCredentialWithStatus(employeeId, CredentialVerificationStatus.Expired);
+
+        var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.InvalidCredential);
+
+        var conflict = Assert.Single(conflicts);
+        Assert.Equal(RosterConflictSeverity.Blocking, conflict.Severity);
+        Assert.Equal(employeeId, conflict.EmployeeId);
+    }
+
+    [Fact]
+    public async Task DetectAsync_ScheduledEmployeeWithVerifiedMandatoryCredential_RaisesNoInvalidCredentialConflict()
+    {
+        CreateJobCredentialRequirementRule("ICU-RN", CredentialCategory.ProfessionalLicense);
+
+        var orgUnitId = CreateOrgUnit("OU-CRED-MANDATORY-OK");
+        var shiftId = CreateShift("DAY", new TimeOnly(8, 0), new TimeOnly(16, 0), false);
+
+        var date = new DateOnly(2026, 3, 2);
+        var periodId = CreateRosterPeriod(orgUnitId, date, date);
+        var employeeId = CreateEmployee("EMP-CRED-MANDATORY-OK", orgUnitId);
+        CreateRosterEntry(periodId, employeeId, shiftId, date);
+        CreateCredentialWithStatus(employeeId, CredentialVerificationStatus.Verified);
+
+        var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.InvalidCredential);
+
+        Assert.Empty(conflicts);
     }
 
     [Fact]

@@ -2,7 +2,8 @@ using GreenLand.Domain.Common;
 
 namespace GreenLand.Domain.Entities.Hr;
 
-/// <summary>An employee's current status against one <see cref="Competency"/> (spec §31) -- the "as of now" projection that <see cref="CompetencyAssessment"/> events are folded into, mirroring how <see cref="EmploymentAssignment"/> keeps a current-state summary alongside its history ledger.</summary>
+/// <summary>An employee's current status against one <see cref="Competency"/> (spec §31) -- the "as of now" projection that <see cref="CompetencyAssessment"/> events are folded into, mirroring how <see cref="EmploymentAssignment"/> keeps a current-state summary alongside its history ledger.
+/// <see cref="AchievedLevel"/> (P1 gap-analysis finding) is the employee's current <see cref="CompetencyLevel"/> as of the last assessment -- null until the first assessment, since "achieved a level" implies at least one real assessment happened.</summary>
 public sealed class EmployeeCompetency : AuditableEntity
 {
     public Guid EmployeeId { get; private set; }
@@ -10,6 +11,8 @@ public sealed class EmployeeCompetency : AuditableEntity
     public Guid CompetencyId { get; private set; }
 
     public CompetencyAssessmentResult Status { get; private set; }
+
+    public CompetencyLevel? AchievedLevel { get; private set; }
 
     public DateTimeOffset? LastAssessedAt { get; private set; }
 
@@ -37,9 +40,11 @@ public sealed class EmployeeCompetency : AuditableEntity
         };
     }
 
-    public void ApplyAssessment(CompetencyAssessmentResult result, DateTimeOffset assessedAt, DateOnly? expiryDate, DateOnly? reassessmentDate)
+    public void ApplyAssessment(
+        CompetencyAssessmentResult result, CompetencyLevel level, DateTimeOffset assessedAt, DateOnly? expiryDate, DateOnly? reassessmentDate)
     {
         Status = result;
+        AchievedLevel = level;
         LastAssessedAt = assessedAt;
         ExpiryDate = expiryDate;
         ReassessmentDate = reassessmentDate;

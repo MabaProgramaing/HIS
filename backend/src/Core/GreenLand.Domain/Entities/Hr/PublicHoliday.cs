@@ -7,7 +7,13 @@ namespace GreenLand.Domain.Entities.Hr;
 /// scopes it to that facility only, since different facilities can run different holiday calendars. This
 /// is deliberately just the piece the Attendance Engine needs, not the full HR Calendar (spec §104), which
 /// aggregates unrelated event types (payroll periods, training, contract expirations) that have no
-/// Attendance dependency.</summary>
+/// Attendance dependency.
+///
+/// <see cref="HolidayDate"/> is immutable once created (spec §46.1: "no effective-date range/versioning for
+/// historical reproducibility") -- attendance/payroll already calculated for a date must never have its
+/// holiday classification silently rewritten by a later "correction." <see cref="Update"/> only lets an
+/// admin fix the name/type (e.g. a typo), never the date; a genuinely wrong date must be deactivated and
+/// recreated, leaving the old row visible in history rather than silently mutated.</summary>
 public sealed class PublicHoliday : AuditableEntity
 {
     public Guid? FacilityId { get; private set; }
@@ -39,12 +45,11 @@ public sealed class PublicHoliday : AuditableEntity
         };
     }
 
-    public void Update(DateOnly holidayDate, string name, HolidayType type)
+    public void Update(string name, HolidayType type)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Holiday name is required.", nameof(name));
 
-        HolidayDate = holidayDate;
         Name = name.Trim();
         Type = type;
     }

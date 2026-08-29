@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Hr.Contracts.Commands.CreateContract;
 using GreenLand.Application.Features.Hr.Contracts.Commands.ExtendContract;
 using GreenLand.Application.Features.Hr.Contracts.Commands.ReactivateContract;
 using GreenLand.Application.Features.Hr.Contracts.Commands.ReviseContract;
+using GreenLand.Application.Features.Hr.Contracts.Commands.SendContractForSignature;
 using GreenLand.Application.Features.Hr.Contracts.Commands.SignContractAsEmployee;
 using GreenLand.Application.Features.Hr.Contracts.Commands.SignContractAsHr;
 using GreenLand.Application.Features.Hr.Contracts.Commands.SuspendContract;
@@ -94,6 +95,13 @@ public sealed class ContractsController(ISender sender) : ControllerBase
             return BadRequest();
 
         var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/send-for-signature")]
+    public async Task<IActionResult> SendForSignature(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SendContractForSignatureCommand(id), cancellationToken);
         return result.ToActionResult(this);
     }
 
