@@ -726,6 +726,14 @@ public interface IApplicationDbContext
 
     DbSet<MedicationDoseRule> MedicationDoseRules { get; }
 
+    DbSet<DecisionSupportImportBatch> DecisionSupportImportBatches { get; }
+
+    DbSet<GrowthReference> GrowthReferences { get; }
+
+    DbSet<PatientMergeRequest> PatientMergeRequests { get; }
+
+    DbSet<PacsConfiguration> PacsConfigurations { get; }
+
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 
     DbSet<MedicationConcept> MedicationConcepts { get; }
@@ -758,6 +766,39 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyReturnLine> PharmacyReturnLines { get; }
     DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions { get; }
+
+    DbSet<ControlledDrugRegisterEntry> ControlledDrugRegisterEntries { get; }
+
+    DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations { get; }
+
+    DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies { get; }
+    DbSet<CompoundingFormula> CompoundingFormulas { get; }
+
+    DbSet<CompoundingFormulaVersion> CompoundingFormulaVersions { get; }
+
+    DbSet<CompoundingFormulaIngredient> CompoundingFormulaIngredients { get; }
+
+    DbSet<CompoundingOrder> CompoundingOrders { get; }
+
+    DbSet<CompoundedPreparation> CompoundedPreparations { get; }
+
+    DbSet<CompoundingIngredientUse> CompoundingIngredientUses { get; }
+
+    DbSet<PreparationClinicalContext> PreparationClinicalContexts { get; }
+
+    DbSet<PreparationLabValue> PreparationLabValues { get; }
+
+    DbSet<PreparationSafetyCheck> PreparationSafetyChecks { get; }
+
+    DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
+
+    DbSet<NutritionComponentProfile> NutritionComponentProfiles { get; }
+
+    DbSet<NutritionOrderComponent> NutritionOrderComponents { get; }
+
+    DbSet<MedicationShortage> MedicationShortages { get; }
+
+    DbSet<RecallFollowUp> RecallFollowUps { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

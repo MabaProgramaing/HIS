@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Emr.ImagingStudies;
 using GreenLand.Application.Features.Emr.ImagingStudies.Commands.ChangeImagingStudyStatus;
 using GreenLand.Application.Features.Emr.ImagingStudies.Commands.OrderImagingStudy;
 using GreenLand.Application.Features.Emr.ImagingStudies.Commands.RecordImagingReport;
@@ -15,6 +16,14 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class ImagingStudiesController(ISender sender) : ControllerBase
 {
+    [HttpGet("pacs-configuration")]
+    public async Task<IActionResult> GetPacsConfiguration(CancellationToken cancellationToken)
+        => (await sender.Send(new GetPacsConfigurationQuery(), cancellationToken)).ToActionResult(this);
+
+    [HttpPut("pacs-configuration")]
+    public async Task<IActionResult> SetPacsConfiguration(SetPacsConfigurationCommand command, CancellationToken cancellationToken)
+        => (await sender.Send(command, cancellationToken)).ToActionResult(this);
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
     {

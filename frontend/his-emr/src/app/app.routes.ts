@@ -59,8 +59,20 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./adt/adt-structure.page').then((m) => m.AdtStructurePage),
       },
       {
+        path: 'pacs-settings',
+        loadComponent: () => import('./clinical-reference/pacs-settings.page').then((m) => m.PacsSettingsPage),
+      },
+      {
+        path: 'growth-references',
+        loadComponent: () => import('./clinical-reference/growth-references.page').then((m) => m.GrowthReferencesPage),
+      },
+      {
         path: 'reference-data',
         loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
+      },
+      {
+        path: 'icu-board',
+        loadComponent: () => import('./adt/icu-board.page').then((m) => m.IcuBoardPage),
       },
       {
         path: 'ed-board',
@@ -73,6 +85,10 @@ export const appRoutes: Route[] = [
       {
         path: 'decision-support',
         loadComponent: () => import('./decision-support/decision-support.page').then((m) => m.DecisionSupportPage),
+      },
+      {
+        path: 'patient-merges',
+        loadComponent: () => import('./patients/patient-merges.page').then((m) => m.PatientMergesPage),
       },
       {
         path: 'record-corrections',

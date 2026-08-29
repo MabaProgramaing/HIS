@@ -18,6 +18,11 @@ export interface MedicationAdministration {
   status: MedicationAdministrationStatus;
   notGivenReasonItemId: string | null;
   notGivenReason: string | null;
+  /** Where the order sits in the pharmacy pipeline; null when pharmacy has no record of it. */
+  pharmacyStatus: string | null;
+  dispensedQuantity: number | null;
+  /** Whether the medication has physically left the pharmacy — the go/no-go signal for this dose. */
+  isDispensed: boolean;
   notes: string | null;
 }
 

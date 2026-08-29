@@ -1,6 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.ClinicalReference.Admin;
 using GreenLand.Application.Features.Emr.ClinicalReference.Queries.SearchClinicalLookup;
+using GreenLand.Application.Features.Emr.GrowthCharts;
+using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +26,27 @@ public sealed class ClinicalReferenceController(ISender sender) : ControllerBase
     public async Task<IActionResult> LookupCatalog(string catalogCode, [FromQuery] string? search, [FromQuery] int limit, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SearchClinicalCatalogItemsQuery(catalogCode, search, NormalizeLimit(limit)), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("growth-chart/{patientId:guid}")]
+    public async Task<IActionResult> GetGrowthChart(
+        Guid patientId, [FromQuery] GrowthMeasure measure, CancellationToken cancellationToken)
+        => (await sender.Send(new GetGrowthChartQuery(patientId, measure), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("growth-references/status")]
+    public async Task<IActionResult> GetGrowthReferenceStatus(CancellationToken cancellationToken)
+        => (await sender.Send(new GetGrowthReferenceStatusQuery(), cancellationToken)).ToActionResult(this);
+
+    [HttpPost("growth-references/import")]
+    public async Task<IActionResult> ImportGrowthReferences(
+        ImportGrowthReferenceCommand command, CancellationToken cancellationToken)
+        => (await sender.Send(command, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("lookup-users")]
+    public async Task<IActionResult> LookupUsers([FromQuery] string? search, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SearchUsersQuery(search, NormalizeLimit(limit)), cancellationToken);
         return result.ToActionResult(this);
     }
 

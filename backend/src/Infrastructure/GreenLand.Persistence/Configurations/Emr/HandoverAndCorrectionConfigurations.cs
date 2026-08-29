@@ -57,3 +57,38 @@ public sealed class RecordCorrectionRequestConfiguration : IEntityTypeConfigurat
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }
+
+public sealed class PatientMergeRequestConfiguration : IEntityTypeConfiguration<PatientMergeRequest>
+{
+    public void Configure(EntityTypeBuilder<PatientMergeRequest> builder)
+    {
+        builder.ToTable("PatientMergeRequests", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Reason).IsRequired().HasMaxLength(1000);
+        builder.Property(x => x.ReviewNotes).HasMaxLength(2000);
+        builder.Property(x => x.ExecutionSummary).HasMaxLength(4000);
+        builder.Property(x => x.Status).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.SourcePatientId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.TargetPatientId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.Status);
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class PacsConfigurationConfiguration : IEntityTypeConfiguration<PacsConfiguration>
+{
+    public void Configure(EntityTypeBuilder<PacsConfiguration> builder)
+    {
+        builder.ToTable("PacsConfigurations", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.UrlTemplate).IsRequired().HasMaxLength(1000);
+        builder.Property(x => x.DisplayName).HasMaxLength(100);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}

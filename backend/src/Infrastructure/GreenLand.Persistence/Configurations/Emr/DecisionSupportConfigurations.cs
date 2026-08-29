@@ -7,6 +7,23 @@ namespace GreenLand.Persistence.Configurations.Emr;
 // The decision-support knowledge base (spec §61, §62): pharmacy-owned reference data the rule
 // engine evaluates against.
 
+public sealed class DecisionSupportImportBatchConfiguration : IEntityTypeConfiguration<DecisionSupportImportBatch>
+{
+    public void Configure(EntityTypeBuilder<DecisionSupportImportBatch> builder)
+    {
+        builder.ToTable("DecisionSupportImportBatches", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.FileName).IsRequired().HasMaxLength(300);
+        builder.Property(x => x.Source).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.Mode).IsRequired().HasMaxLength(16);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasIndex(x => x.ImportedAt);
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
 public sealed class DrugInteractionRuleConfiguration : IEntityTypeConfiguration<DrugInteractionRule>
 {
     public void Configure(EntityTypeBuilder<DrugInteractionRule> builder)
@@ -27,6 +44,7 @@ public sealed class DrugInteractionRuleConfiguration : IEntityTypeConfiguration<
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.LeftTherapeuticClassItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.RightTherapeuticClassItemId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<DecisionSupportImportBatch>().WithMany().HasForeignKey(x => x.ImportBatchId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.IsActive);
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
@@ -50,6 +68,7 @@ public sealed class AllergyCrossReactivityRuleConfiguration : IEntityTypeConfigu
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.TherapeuticClassItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<MedicationDefinition>().WithMany().HasForeignKey(x => x.MedicationDefinitionId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<DecisionSupportImportBatch>().WithMany().HasForeignKey(x => x.ImportBatchId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.AllergenItemId, x.IsActive });
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
@@ -74,7 +93,30 @@ public sealed class MedicationDoseRuleConfiguration : IEntityTypeConfiguration<M
         builder.HasOne<MedicationDefinition>().WithMany().HasForeignKey(x => x.MedicationDefinitionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<DecisionSupportImportBatch>().WithMany().HasForeignKey(x => x.ImportBatchId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.MedicationDefinitionId, x.IsActive });
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class GrowthReferenceConfiguration : IEntityTypeConfiguration<GrowthReference>
+{
+    public void Configure(EntityTypeBuilder<GrowthReference> builder)
+    {
+        builder.ToTable("GrowthReferences", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Sex).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.Measure).IsRequired().HasConversion<string>().HasMaxLength(32);
+        builder.Property(x => x.P3).HasPrecision(10, 3);
+        builder.Property(x => x.P15).HasPrecision(10, 3);
+        builder.Property(x => x.P50).HasPrecision(10, 3);
+        builder.Property(x => x.P85).HasPrecision(10, 3);
+        builder.Property(x => x.P97).HasPrecision(10, 3);
+        builder.Property(x => x.Source).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasIndex(x => new { x.Measure, x.Sex, x.IsActive, x.AgeMonths });
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

@@ -144,8 +144,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       @if (acceptingConsultation(); as consultation) {
         <his-emr-section [heading]="'Accept consultation — ' + consultation.requestedSpecialty">
           <form class="consultations-tab__inline-form" [formGroup]="acceptForm" (ngSubmit)="submitAccept(consultation.id)">
-            <gl-input label="Consultant User ID" formControlName="consultantId" />
-            <gl-button [loading]="accepting()" [disabled]="acceptForm.invalid" (pressed)="submitAccept(consultation.id)">Submit</gl-button>
+            <his-emr-clinical-lookup
+              [source]="userSource"
+              label="Consultant"
+              [required]="true"
+              [item]="consultantItem()"
+              (itemChange)="consultantItem.set($event)"
+            />
+            <gl-button [loading]="accepting()" [disabled]="!consultantItem()" (pressed)="submitAccept(consultation.id)">Submit</gl-button>
             <gl-button variant="secondary" (pressed)="acceptingConsultation.set(null)">Cancel</gl-button>
           </form>
         </his-emr-section>
@@ -245,8 +251,11 @@ export class ConsultationsTabComponent implements OnInit {
     reason: [''],
   });
 
+  protected readonly consultantItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly userSource: ClinicalLookupSource = { kind: 'users' };
+
   protected readonly acceptForm = this.formBuilder.nonNullable.group({
-    consultantId: ['', Validators.required],
+    consultantId: [''],
   });
 
   protected canRequest(): boolean {
@@ -309,19 +318,22 @@ export class ConsultationsTabComponent implements OnInit {
 
   protected openAcceptForm(consultation: Consultation): void {
     this.acceptForm.reset({ consultantId: '' });
+    this.consultantItem.set(null);
     this.acceptingConsultation.set(consultation);
     this.reasonTarget.set(null);
     this.completingConsultation.set(null);
   }
 
   protected submitAccept(id: string): void {
-    if (this.acceptForm.invalid) {
+    const consultant = this.consultantItem();
+
+    if (consultant === null) {
       return;
     }
 
     this.accepting.set(true);
 
-    this.consultationService.accept(id, this.acceptForm.getRawValue().consultantId).subscribe({
+    this.consultationService.accept(id, consultant.id).subscribe({
       next: () => {
         this.toastService.success('Consultation accepted.');
         this.accepting.set(false);

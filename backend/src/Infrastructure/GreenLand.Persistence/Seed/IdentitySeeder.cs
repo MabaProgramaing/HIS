@@ -93,6 +93,10 @@ public static class IdentitySeeder
         ("emr:record-corrections:review", "Approve or reject record-correction requests."),
         ("emr:decision-support:read", "View the clinical decision-support rule base."),
         ("emr:decision-support:manage", "Author and retire clinical decision-support rules."),
+        ("emr:patient-merge:read", "View patient merge requests."),
+        ("emr:patient-merge:request", "Request the merge of duplicate patient charts."),
+        ("emr:patient-merge:review", "Approve or reject patient merge requests."),
+        ("emr:patient-merge:execute", "Execute an approved patient merge."),
         ("emr:patients:read", "View patient demographics and search patients."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),
@@ -531,7 +535,20 @@ public static class IdentitySeeder
         ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
         ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
         ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),
-        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response.")
+        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response."),
+        ("pharmacy:controlled:read", "View the controlled-drug register, reconciliations, and discrepancies -- an enhanced-audit read (spec §47)."),
+        ("pharmacy:controlled:reconcile", "Record and close a controlled-drug shift or daily count."),
+        ("pharmacy:controlled:investigate", "Own, escalate, and resolve a controlled-drug discrepancy -- deliberately separate from counting, so the counter cannot close their own variance."),
+        ("pharmacy:compounding:read", "View compounding formulas, orders, and preparation records."),
+        ("pharmacy:compounding:author", "Draft and edit compounding formula versions."),
+        ("pharmacy:compounding:publish", "Publish or retire a compounding formula version -- only a published version may be produced from, so this is a governance grant."),
+        ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
+        ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
+        ("pharmacy:shortages:read", "View the medication shortage board and its alternatives."),
+        ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
+        ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
+        ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact."),
+        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics.")
     ];
 
     private const string AdministratorRoleName = "Administrator";

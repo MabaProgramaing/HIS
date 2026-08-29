@@ -21,8 +21,40 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/order-review.page').then((m) => m.OrderReviewPage),
       },
       {
+        path: 'controlled',
+        loadComponent: () => import('./controlled/controlled.page').then((m) => m.ControlledDrugsPage),
+      },
+      {
         path: 'interventions',
         loadComponent: () => import('./interventions/interventions.page').then((m) => m.InterventionsPage),
+      },
+      {
+        path: 'compounding',
+        loadComponent: () => import('./compounding/compounding.page').then((m) => m.CompoundingPage),
+      },
+      {
+        path: 'compounding/:id',
+        loadComponent: () => import('./compounding/order-detail.page').then((m) => m.CompoundingOrderDetailPage),
+      },
+      {
+        path: 'formulas',
+        loadComponent: () => import('./compounding/formulas.page').then((m) => m.FormulasPage),
+      },
+      {
+        path: 'nutrition-profiles',
+        loadComponent: () => import('./compounding/nutrition-profiles.page').then((m) => m.NutritionProfilesPage),
+      },
+      {
+        path: 'analytics',
+        loadComponent: () => import('./analytics/analytics.page').then((m) => m.PharmacyAnalyticsPage),
+      },
+      {
+        path: 'shortages',
+        loadComponent: () => import('./shortages/shortage-board.page').then((m) => m.ShortageBoardPage),
+      },
+      {
+        path: 'recalls',
+        loadComponent: () => import('./recalls/recalls.page').then((m) => m.RecallsPage),
       },
       {
         path: 'medications',

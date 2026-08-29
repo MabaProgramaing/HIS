@@ -31,3 +31,13 @@
   flex-wrap: wrap;
   gap: var(--gl-space-2);
 }
+
+.pharmacy-dashboard__section {
+  margin: var(--gl-space-4) 0 0;
+  font-size: var(--gl-font-size-md, 1rem);
+}
+
+.pharmacy-dashboard__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}

@@ -29,6 +29,22 @@ public sealed class DecisionSupportController(ISender sender) : ControllerBase
     public async Task<IActionResult> CreateDoseRule(CreateMedicationDoseRuleCommand command, CancellationToken cancellationToken)
         => await Created(sender.Send(command, cancellationToken));
 
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] bool includeRetired, CancellationToken cancellationToken)
+        => (await sender.Send(new ExportDecisionSupportRulesQuery(includeRetired), cancellationToken)).ToActionResult(this);
+
+    [HttpPost("import")]
+    public async Task<IActionResult> Import(ImportDecisionSupportRulesCommand command, CancellationToken cancellationToken)
+        => (await sender.Send(command, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("import-batches")]
+    public async Task<IActionResult> ListBatches(CancellationToken cancellationToken)
+        => (await sender.Send(new ListImportBatchesQuery(), cancellationToken)).ToActionResult(this);
+
+    [HttpPut("import-batches/{id:guid}/retire")]
+    public async Task<IActionResult> RetireBatch(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new RetireImportBatchCommand(id), cancellationToken)).ToActionResult(this);
+
     [HttpPut("{ruleType}/{id:guid}/active")]
     public async Task<IActionResult> SetActive(
         string ruleType, Guid id, [FromBody] SetRuleActiveRequest request, CancellationToken cancellationToken)

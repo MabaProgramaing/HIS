@@ -174,6 +174,18 @@ function localTime(value: string): string {
             <div><dt>Route</dt><dd>{{ administration.route || '—' }}</dd></div>
             <div><dt>Scheduled</dt><dd>{{ administration.scheduledAt | slice: 0 : 16 }}</dd></div>
             <div><dt>Status</dt><dd><his-emr-status-badge [value]="administration.status" /></dd></div>
+            <div>
+              <dt>Pharmacy</dt>
+              <dd>
+                @if (administration.isDispensed) {
+                  Dispensed ({{ administration.dispensedQuantity }})
+                } @else if (administration.pharmacyStatus) {
+                  {{ administration.pharmacyStatus }} — not yet dispensed
+                } @else {
+                  No pharmacy record
+                }
+              </dd>
+            </div>
             @if (administration.administeredAt) {
               <div><dt>Administered</dt><dd>{{ administration.administeredAt | slice: 0 : 16 }}</dd></div>
             }
@@ -386,10 +398,18 @@ export class MarTabComponent implements OnInit {
   }
 
   protected confirmGiven(administration: MedicationAdministration): void {
+    // The five rights include the right drug FROM PHARMACY. A dose pharmacy never dispensed can
+    // still be recorded -- ward stock exists -- but the nurse says so knowingly, not by accident.
+    const dispenseWarning = administration.isDispensed
+      ? ''
+      : administration.pharmacyStatus
+        ? ` PHARMACY HAS NOT DISPENSED THIS MEDICATION (order is ${administration.pharmacyStatus}). Confirm the dose in hand is legitimate ward stock.`
+        : ' PHARMACY HAS NO RECORD OF THIS ORDER. Confirm the dose in hand is legitimate ward stock.';
+
     this.confirmDialogService
       .confirm({
         title: 'Record this dose as given?',
-        message: `${administration.medicationName} ${administration.dose ?? ''} ${administration.route ?? ''}, scheduled ${administration.scheduledAt.slice(11, 16)}, for ${this.patientLabel()}.`,
+        message: `${administration.medicationName} ${administration.dose ?? ''} ${administration.route ?? ''}, scheduled ${administration.scheduledAt.slice(11, 16)}, for ${this.patientLabel()}.${dispenseWarning}`,
         confirmLabel: 'Record as given',
       })
       .then((confirmed) => {

@@ -17,7 +17,7 @@ public sealed class CreateWardCommandHandler(IUnitOfWork unitOfWork, IApplicatio
         if (exists)
             return Result.Failure<Guid>(Error.Conflict("Ward.DuplicateCode", $"A ward with code '{code}' already exists."));
 
-        var ward = Ward.Create(request.Code, request.NameEn, request.NameAr);
+        var ward = Ward.Create(request.Code, request.NameEn, request.NameAr, request.CareLevel);
         await unitOfWork.Repository<Ward>().AddAsync(ward, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

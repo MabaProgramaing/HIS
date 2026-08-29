@@ -13,6 +13,8 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { MedicationAlternative } from '../formulary/formulary.models';
+import { FormularyService } from '../formulary/formulary.service';
 import { MedicationProduct } from '../products/product.models';
 import { ProductService } from '../products/product.service';
 import { PharmacyLocation } from '../locations/location.models';
@@ -433,6 +435,60 @@ interface IssueRow {
                     appendTo="body"
                   />
                 </label>
+                <label class="review__check" for="dispense-substitute">
+                  <p-checkbox
+                    inputId="dispense-substitute"
+                    [binary]="true"
+                    [ngModel]="substituting()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="toggleSubstitution()"
+                    [disabled]="alternatives().length === 0"
+                  />
+                  {{ 'review.substitute' | translate }}
+                </label>
+
+                @if (substituting()) {
+                  <label class="review__field" for="dispense-alternative">
+                    {{ 'review.alternativeMedication' | translate }} <span aria-hidden="true">*</span>
+                    <p-select
+                      inputId="dispense-alternative"
+                      [ngModel]="selectedAlternativeConceptId()"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onAlternativeChange($event)"
+                      [options]="alternatives()"
+                      optionLabel="alternativeGenericName"
+                      optionValue="alternativeConceptId"
+                      appendTo="body"
+                    />
+                  </label>
+                  <his-pharmacy-lookup
+                    catalog="reason-medication-substitution"
+                    [label]="'review.substitutionReason' | translate"
+                    [required]="true"
+                    [selected]="substitutionReason()"
+                    (selectedChange)="substitutionReason.set($event)"
+                  />
+                  @if (selectedAlternative()?.requiresPrescriberApproval) {
+                    <label class="review__field" for="dispense-approver">
+                      {{ 'review.substitutionApprover' | translate }} <span aria-hidden="true">*</span>
+                      <p-autocomplete
+                        inputId="dispense-approver"
+                        [ngModel]="approver()"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onApproverChange($event)"
+                        [suggestions]="witnessSuggestions()"
+                        (completeMethod)="searchWitnesses($event)"
+                        [forceSelection]="true"
+                        [delay]="250"
+                        [showClear]="true"
+                        optionLabel="name"
+                        fluid
+                      />
+                    </label>
+                    <p class="review__hint">{{ 'review.substitutionApprovalHint' | translate }}</p>
+                  }
+                }
+
                 <label class="review__field" for="dispense-product">
                   {{ 'products.title' | translate }} <span aria-hidden="true">*</span>
                   <p-select
@@ -811,6 +867,7 @@ interface IssueRow {
 export class OrderReviewPage {
   private readonly queueService = inject(QueueService);
   private readonly productService = inject(ProductService);
+  private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
@@ -824,6 +881,16 @@ export class OrderReviewPage {
   protected readonly context = signal<VerificationContext | null>(null);
   protected readonly issues = signal<IssueRow[]>([]);
   protected readonly products = signal<MedicationProduct[]>([]);
+  protected readonly alternatives = signal<MedicationAlternative[]>([]);
+  protected readonly substituting = signal(false);
+  protected readonly selectedAlternativeConceptId = signal<string | null>(null);
+  protected readonly substitutionReason = signal<PharmacyLookupItem | null>(null);
+  protected readonly approver = signal<PharmacyStaffMember | null>(null);
+
+  /** The governance row behind the chosen alternative -- it decides whether the prescriber must agree. */
+  protected readonly selectedAlternative = computed(() =>
+    this.alternatives().find((a) => a.alternativeConceptId === this.selectedAlternativeConceptId()) ?? null,
+  );
   protected readonly locations = signal<PharmacyLocation[]>([]);
   protected readonly lots = signal<DispensableLot[]>([]);
   protected readonly dispenses = signal<Dispense[]>([]);
@@ -1293,6 +1360,50 @@ export class OrderReviewPage {
     });
   }
 
+  /**
+   * Switches the product list between the ordered medication and its approved alternatives (spec §40).
+   * Only governed alternatives are offered, because only those can actually be dispensed.
+   */
+  protected toggleSubstitution(): void {
+    const substituting = !this.substituting();
+
+    this.substituting.set(substituting);
+    this.selectedProductId.set(null);
+    this.selectedLotId.set(null);
+    this.substitutionReason.set(null);
+    this.approver.set(null);
+    this.selectedAlternativeConceptId.set(null);
+
+    if (!substituting) {
+      this.loadProductsFor(this.order()?.medicationConceptId ?? null);
+    } else {
+      this.products.set([]);
+    }
+  }
+
+  protected onAlternativeChange(conceptId: string | null): void {
+    this.selectedAlternativeConceptId.set(conceptId);
+    this.selectedProductId.set(null);
+    this.selectedLotId.set(null);
+    this.loadProductsFor(conceptId);
+  }
+
+  protected onApproverChange(value: PharmacyStaffMember | string | null): void {
+    this.approver.set(typeof value === 'string' ? null : value);
+  }
+
+  private loadProductsFor(medicationConceptId: string | null): void {
+    if (!medicationConceptId) {
+      this.products.set([]);
+      return;
+    }
+
+    this.productService.list({ medicationConceptId, isActive: true }).subscribe({
+      next: (rows) => this.products.set(rows),
+      error: () => this.products.set([]),
+    });
+  }
+
   protected finalizeDispense(): void {
     const order = this.order();
     const locationId = this.selectedLocationId();
@@ -1303,6 +1414,20 @@ export class OrderReviewPage {
       return;
     }
 
+    // Mirrors the server rule: a substitution needs a coded reason, and the prescriber's agreement
+    // when the governance row says so.
+    if (this.substituting()) {
+      if (!this.substitutionReason()) {
+        this.dispenseError.set(this.translate.instant('review.substitutionReasonRequired'));
+        return;
+      }
+
+      if (this.selectedAlternative()?.requiresPrescriberApproval && !this.approver()) {
+        this.dispenseError.set(this.translate.instant('review.substitutionApprovalRequired'));
+        return;
+      }
+    }
+
     this.dispenseError.set(null);
     this.dispensing.set(true);
 
@@ -1311,7 +1436,16 @@ export class OrderReviewPage {
         {
           pharmacyOrderId: order.id,
           pharmacyLocationId: locationId,
-          lines: [{ medicationProductId: productId, quantity, stockLotId: this.selectedLotId(), lotOverrideReasonItemId: null }],
+          lines: [
+            {
+              medicationProductId: productId,
+              quantity,
+              stockLotId: this.selectedLotId(),
+              lotOverrideReasonItemId: null,
+              substitutionReasonItemId: this.substituting() ? (this.substitutionReason()?.id ?? null) : null,
+              substitutionApprovedByUserId: this.substituting() ? (this.approver()?.id ?? null) : null,
+            },
+          ],
           checkedByUserId: this.checker()?.id ?? null,
           notes: null,
         },
@@ -1324,6 +1458,10 @@ export class OrderReviewPage {
           this.quantity.set(null);
           this.selectedLotId.set(null);
           this.checker.set(null);
+          this.substituting.set(false);
+          this.selectedAlternativeConceptId.set(null);
+          this.substitutionReason.set(null);
+          this.approver.set(null);
           this.load();
         },
         error: (error: { message?: string }) => {
@@ -1341,6 +1479,11 @@ export class OrderReviewPage {
         this.order.set(order);
 
         if (order.medicationConceptId) {
+          this.formularyService.listAlternatives(order.medicationConceptId).subscribe({
+            next: (rows) => this.alternatives.set(rows.filter((a) => a.isActive)),
+            error: () => this.alternatives.set([]),
+          });
+
           this.productService.list({ medicationConceptId: order.medicationConceptId, isActive: true }).subscribe({
             next: (rows) => {
               this.products.set(rows);

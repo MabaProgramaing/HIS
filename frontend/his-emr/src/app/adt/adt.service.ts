@@ -25,8 +25,8 @@ export class AdtService {
     return this.apiClient.get<Ward[]>('/emr/adt/wards', { includeInactive });
   }
 
-  createWard(code: string, nameEn: string, nameAr: string | null): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/emr/adt/wards', { code, nameEn, nameAr }, crypto.randomUUID());
+  createWard(code: string, nameEn: string, nameAr: string | null, careLevel = 'General'): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/emr/adt/wards', { code, nameEn, nameAr, careLevel }, crypto.randomUUID());
   }
 
   listRooms(wardId: string): Observable<Room[]> {

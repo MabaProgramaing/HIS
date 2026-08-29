@@ -118,7 +118,13 @@ import {
               </label>
             }
 
-            <gl-input label="Primary surgeon (user id)" formControlName="primarySurgeonId" />
+            <his-emr-clinical-lookup
+              [source]="userSource"
+              label="Primary surgeon"
+              placeholder="Yourself unless someone else is picked…"
+              [item]="surgeonItem()"
+              (itemChange)="surgeonItem.set($event)"
+            />
             <gl-input label="Assistants" formControlName="assistants" />
             <gl-input label="Theatre" formControlName="theatreLocation" />
 
@@ -406,6 +412,8 @@ export class SurgeryTabComponent implements OnInit {
   protected readonly preOpDiagnosisItem = signal<ClinicalLookupItem | null>(null);
   protected readonly postOpDiagnosisItem = signal<ClinicalLookupItem | null>(null);
   protected readonly siteItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly surgeonItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly userSource: ClinicalLookupSource = { kind: 'users' };
   protected readonly asaItem = signal<ClinicalLookupItem | null>(null);
 
   /** Only an active consent can be attached; a withdrawn one is not consent. */
@@ -429,7 +437,7 @@ export class SurgeryTabComponent implements OnInit {
     scheduledFor: ['', Validators.required],
     laterality: ['NotApplicable' as Laterality, Validators.required],
     encounterId: [null as string | null],
-    primarySurgeonId: ['', Validators.required],
+    primarySurgeonId: [''],
     assistants: [''],
     theatreLocation: [''],
   });
@@ -544,7 +552,7 @@ export class SurgeryTabComponent implements OnInit {
       .book({
         patientId: this.patientId,
         scheduledFor: new Date(value.scheduledFor).toISOString(),
-        primarySurgeonId: value.primarySurgeonId,
+        primarySurgeonId: this.surgeonItem()?.id ?? this.authService.currentUser()?.userId ?? value.primarySurgeonId,
         laterality: value.laterality,
         plannedProcedureDefinitionId: this.plannedProcedureItem()?.id ?? null,
         plannedProcedureName: null,
@@ -565,6 +573,7 @@ export class SurgeryTabComponent implements OnInit {
           this.plannedProcedureItem.set(null);
           this.preOpDiagnosisItem.set(null);
           this.siteItem.set(null);
+          this.surgeonItem.set(null);
           this.bookForm.reset({
             scheduledFor: '',
             laterality: 'NotApplicable',

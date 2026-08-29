@@ -18,7 +18,8 @@ export type ClinicalLookupSource =
   | { kind: 'medications' }
   | { kind: 'procedures' }
   | { kind: 'lab-tests' }
-  | { kind: 'radiology-studies'; modality?: string | null };
+  | { kind: 'radiology-studies'; modality?: string | null }
+  | { kind: 'users' };
 
 export interface ClinicalCatalog {
   id: string;
@@ -77,6 +78,8 @@ export class ClinicalReferenceService {
         return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-procedures?${query}`);
       case 'lab-tests':
         return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-lab-tests?${query}`);
+      case 'users':
+        return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-users?${query}`);
       case 'radiology-studies': {
         const modality = source.modality ? `&modality=${encodeURIComponent(source.modality)}` : '';
         return this.apiClient.get<ClinicalLookupItem[]>(

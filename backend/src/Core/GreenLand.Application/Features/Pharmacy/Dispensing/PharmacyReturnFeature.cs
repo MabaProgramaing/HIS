@@ -3,13 +3,13 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 
-// Both namespaces define a ReturnDisposition and this file needs types from each: the pharmacy one
-// (Restock/Waste/Quarantine, what the pharmacist decides about a returned dose) and the inventory
-// ledger types. Aliasing the one this file actually means keeps the collision local rather than
-// renaming a public enum either module already exposes.
+// Inventory has a ReturnDisposition of its own for supplier returns. This file means the pharmacy
+// one -- what happens to medication a ward hands back -- so it is named explicitly rather than left
+// to using-order.
 using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -334,8 +334,8 @@ public sealed class RecordPharmacyReturnCommandValidator : AbstractValidator<Rec
             line.RuleFor(l => l.Disposition).IsInEnum();
             line.RuleFor(l => l.Notes).MaximumLength(1000);
             line.RuleFor(l => l.DispositionReasonItemId).NotNull()
-                .When(l => l.Disposition is ReturnDisposition.Waste)
-                .WithMessage("Waste requires a coded reason.");
+                .When(l => l.Disposition is not ReturnDisposition.Restock)
+                .WithMessage("Waste and quarantine require a coded reason.");
         });
     }
 }
@@ -344,6 +344,7 @@ public sealed class RecordPharmacyReturnCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IInventoryStockGateway stockGateway,
+    IControlledDrugRegistrar controlledDrugRegistrar,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
     IDateTimeProvider clock) : IRequestHandler<RecordPharmacyReturnCommand, Result<Guid>>
@@ -464,6 +465,9 @@ public sealed class RecordPharmacyReturnCommandHandler(
         }
 
         pharmacyReturn.CompleteStockCommit(now);
+
+        await controlledDrugRegistrar.RecordReturnAsync(
+            dispense.PharmacyLocationId, returnLines, pharmacistId, request.WitnessUserId, now, cancellationToken);
 
         foreach (var line in returnLines)
         {

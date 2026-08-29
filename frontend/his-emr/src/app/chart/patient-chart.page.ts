@@ -33,6 +33,7 @@ import { AnatomicalMapTabComponent } from './tabs/anatomical-map-tab.component';
 import { ClinicalNotesTabComponent } from './tabs/clinical-notes-tab.component';
 import { AllergiesTabComponent } from './tabs/allergies-tab.component';
 import { VitalsTabComponent } from './tabs/vitals-tab.component';
+import { GrowthTabComponent } from './tabs/growth-tab.component';
 import { AssessmentsTabComponent } from './tabs/assessments-tab.component';
 import { OrdersTabComponent } from './tabs/orders-tab.component';
 import { LabResultsTabComponent } from './tabs/lab-results-tab.component';
@@ -87,6 +88,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
     ClinicalNotesTabComponent,
     AllergiesTabComponent,
     VitalsTabComponent,
+    GrowthTabComponent,
     AssessmentsTabComponent,
     OrdersTabComponent,
     LabResultsTabComponent,
@@ -270,6 +272,9 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
               }
               @case ('vitals') {
                 <his-emr-vitals-tab [patientId]="id" />
+              }
+              @case ('growth') {
+                <his-emr-growth-tab [patientId]="id" />
               }
               @case ('assessments') {
                 <his-emr-assessments-tab [patientId]="id" />

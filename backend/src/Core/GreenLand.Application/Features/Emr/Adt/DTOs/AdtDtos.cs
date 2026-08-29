@@ -1,6 +1,6 @@
 namespace GreenLand.Application.Features.Emr.Adt.DTOs;
 
-public sealed record WardDto(Guid Id, string Code, string NameEn, string? NameAr, bool IsActive);
+public sealed record WardDto(Guid Id, string Code, string NameEn, string? NameAr, bool IsActive, string CareLevel = "General");
 
 public sealed record RoomDto(Guid Id, Guid WardId, string Code, string? NameEn, bool IsActive);
 

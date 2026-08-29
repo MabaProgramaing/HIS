@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.MedicationOrders.Commands.AdvanceMedicationOrderStatus;
 using GreenLand.Application.Features.Emr.MedicationOrders.Commands.DiscontinueMedicationOrder;
+using GreenLand.Application.Features.Emr.MedicationOrders;
 using GreenLand.Application.Features.Emr.MedicationOrders.Commands.PrescribeMedication;
 using GreenLand.Application.Features.Emr.MedicationOrders.Queries.ListMedicationOrdersForPatient;
 using GreenLand.Domain.Entities.Emr;
@@ -22,6 +23,23 @@ public sealed class MedicationOrdersController(ISender sender) : ControllerBase
     {
         var query = new ListMedicationOrdersForPatientQuery(patientId, status, afterId, pageSize == 0 ? 20 : pageSize);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("prescribing-preflight")]
+    public async Task<IActionResult> PrescribingPreflight(
+        [FromQuery] Guid patientId,
+        [FromQuery] Guid? medicationDefinitionId,
+        [FromQuery] string medicationName,
+        [FromQuery] decimal? doseValue,
+        [FromQuery] Guid? doseUnitItemId,
+        [FromQuery] MedicationRoute? route,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetPrescribingPreflightQuery(patientId, medicationDefinitionId, medicationName ?? string.Empty, doseValue, doseUnitItemId, route),
+            cancellationToken);
+
         return result.ToActionResult(this);
     }
 

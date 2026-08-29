@@ -183,6 +183,15 @@ public sealed class DispenseLineConfiguration : IEntityTypeConfiguration<Dispens
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.LotOverrideReasonItemId).OnDelete(DeleteBehavior.Restrict);
 
         // The recall question ("who received this lot") is a lot-first lookup, so the lot leads.
+        builder.Property(x => x.SubstitutionType).HasConversion<string>().HasMaxLength(24);
+
+        builder.HasOne<MedicationConcept>().WithMany()
+            .HasForeignKey(x => x.SubstitutedForMedicationConceptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.SubstitutionReasonItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany()
+            .HasForeignKey(x => x.SubstitutionApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(x => x.StockLotId);
         builder.HasIndex(x => x.DispenseId);
         builder.HasIndex(x => x.StockSourceKey).IsUnique().HasFilter("\"IsDeleted\" = false");

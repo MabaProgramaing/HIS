@@ -106,6 +106,81 @@ public static class PharmacyReferenceSeeder
                 ("RECALLED", "Recalled lot", "تشغيلة مسحوبة"),
                 ("SPILLED", "Spilled or broken", "مسكوب أو مكسور"),
             }),
+            ("reason-controlled-discrepancy", "Controlled Discrepancy Resolutions", "أسباب حسم فروقات الأدوية الخاضعة للرقابة", new (string, string, string?)[]
+            {
+                ("RECORDING-ERROR", "Recording error corrected", "خطأ تسجيل تم تصحيحه"),
+                ("COUNT-ERROR", "Miscount corrected", "خطأ عدّ تم تصحيحه"),
+                ("UNRECORDED-WASTE", "Waste not recorded at the time", "إتلاف لم يُسجّل في حينه"),
+                ("UNRECORDED-RETURN", "Return not recorded at the time", "إرجاع لم يُسجّل في حينه"),
+                ("BREAKAGE", "Breakage or spillage", "كسر أو انسكاب"),
+                ("PENDING-INVESTIGATION", "Referred to compliance", "أُحيل إلى الالتزام"),
+                ("THEFT-SUSPECTED", "Suspected diversion or theft", "اشتباه تحويل أو سرقة"),
+            }),
+            ("reason-preparation-rejection", "Preparation Rejection Reasons", "أسباب رفض التحضير", new (string, string, string?)[]
+            {
+                ("YIELD-OUT-OF-TOLERANCE", "Yield outside tolerance", "الناتج خارج نطاق التفاوت"),
+                ("VISUAL-DEFECT", "Visual defect or particulate", "عيب ظاهري أو جسيمات"),
+                ("WRONG-INGREDIENT", "Wrong ingredient or strength", "مكوّن أو تركيز خاطئ"),
+                ("STERILITY-BREACH", "Sterility breach", "إخلال بالتعقيم"),
+                ("PROCEDURE-DEVIATION", "Procedure deviation", "انحراف عن الإجراء"),
+                ("LABEL-ERROR", "Labelling error", "خطأ في الملصق"),
+                ("EXPIRED-INGREDIENT", "Expired ingredient used", "استخدام مكوّن منتهي"),
+                ("ENVIRONMENTAL-EXCURSION", "Environmental excursion", "خروج عن الظروف البيئية"),
+            }),
+            ("reason-medication-shortage", "Shortage Reasons", "أسباب النقص", new (string, string, string?)[]
+            {
+                ("MANUFACTURING", "Manufacturing problem", "مشكلة في التصنيع"),
+                ("SUPPLY-INTERRUPTION", "Supply interruption", "انقطاع التوريد"),
+                ("DISCONTINUED", "Product discontinued", "إيقاف المنتج"),
+                ("DEMAND-SURGE", "Surge in demand", "ارتفاع مفاجئ في الطلب"),
+                ("RAW-MATERIAL", "Raw material unavailable", "عدم توفر المادة الخام"),
+                ("REGULATORY-HOLD", "Regulatory hold", "إيقاف تنظيمي"),
+                ("RECALL", "Withdrawn by a recall", "سُحب بموجب استدعاء"),
+                ("IMPORT-DELAY", "Import or customs delay", "تأخير الاستيراد أو الجمارك"),
+            }),
+            ("reason-medication-substitution", "Substitution Reasons", "أسباب الاستبدال", new (string, string, string?)[]
+            {
+                ("SHORTAGE", "Ordered medication is short", "الدواء المطلوب غير متوفر"),
+                ("NOT-STOCKED", "Ordered product is not stocked here", "المنتج المطلوب غير مخزّن هنا"),
+                ("FORMULARY", "Formulary preference", "تفضيل دليل الأدوية"),
+                ("GENERIC-POLICY", "Generic substitution policy", "سياسة الاستبدال بالجنيس"),
+                ("PATIENT-INTOLERANCE", "Patient intolerance to the ordered product", "عدم تحمّل المريض للمنتج المطلوب"),
+                ("COST", "Cost-effective equivalent", "بديل أوفر بنفس الفاعلية"),
+                ("PRESCRIBER-REQUEST", "Prescriber requested the change", "طلب الطبيب التغيير"),
+            }),
+            ("preparation-safety-check", "Hazardous Preparation Checks", "فحوص التحضير الخطر", new (string, string, string?)[]
+            {
+                ("PPE-WORN", "Personal protective equipment worn", "ارتداء معدات الوقاية الشخصية"),
+                ("BSC-CERTIFIED", "Biological safety cabinet in date", "خزانة السلامة البيولوجية سارية المعايرة"),
+                ("CSTD-USED", "Closed-system transfer device used", "استخدام جهاز نقل مغلق"),
+                ("SPILL-KIT", "Spill kit available in the area", "توفر عدة معالجة الانسكاب"),
+                ("WASTE-CONTAINER", "Hazardous waste container in place", "توفر حاوية النفايات الخطرة"),
+                ("AREA-CLEARED", "Work area cleared of other products", "إخلاء منطقة العمل من المنتجات الأخرى"),
+            }),
+            ("bsa-formula", "Body Surface Area Formulas", "معادلات مساحة سطح الجسم", new (string, string, string?)[]
+            {
+                ("MOSTELLER", "Mosteller", "موستيلر"),
+                ("DUBOIS", "Du Bois", "دو بوا"),
+                ("HAYCOCK", "Haycock", "هايكوك"),
+                ("BOYD", "Boyd", "بويد"),
+                ("GEHAN-GEORGE", "Gehan and George", "غيهان وجورج"),
+            }),
+            ("nutrition-component-type", "Nutrition Components", "مكونات التغذية", new (string, string, string?)[]
+            {
+                ("AMINO-ACID", "Amino acids", "الأحماض الأمينية"),
+                ("DEXTROSE", "Dextrose", "الدكستروز"),
+                ("LIPID", "Lipid emulsion", "مستحلب الدهون"),
+                ("SODIUM", "Sodium", "الصوديوم"),
+                ("POTASSIUM", "Potassium", "البوتاسيوم"),
+                ("CALCIUM", "Calcium", "الكالسيوم"),
+                ("MAGNESIUM", "Magnesium", "المغنيسيوم"),
+                ("PHOSPHATE", "Phosphate", "الفوسفات"),
+                ("CHLORIDE", "Chloride", "الكلوريد"),
+                ("ACETATE", "Acetate", "الأسيتات"),
+                ("TRACE-ELEMENTS", "Trace elements", "العناصر النزرة"),
+                ("MULTIVITAMIN", "Multivitamins", "الفيتامينات المتعددة"),
+                ("STERILE-WATER", "Sterile water", "ماء معقم"),
+            }),
             ("medication-ingredient", "Medication Ingredients", "المكونات الدوائية", new (string, string, string?)[]
             {
                 ("PARACETAMOL", "Paracetamol", "باراسيتامول"),

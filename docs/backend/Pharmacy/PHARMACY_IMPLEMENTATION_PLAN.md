@@ -48,11 +48,11 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 2 — Core dispensing | Order intake, pharmacy queue, verification, clarification, finalize dispense, Inventory issue, Billing events | **Done** |
 | 3 — Inpatient advanced | Partial fills, ward delivery, returns/waste, eMAR reconciliation | **Done** (unit-dose cycle fill deferred — see gaps) |
 | 4 — Medication safety & clinical pharmacy | CDS integration, interventions, high-alert/LASA double check, stewardship visibility | **Done** |
-| 5 — Controlled drugs | Register, reconciliation, discrepancies, witnessed waste/destruction | Not started |
-| 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | Not started |
-| 7 — Oncology/TPN | Hazardous and nutrition preparation | Not started |
-| 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | Not started |
-| 9 — Analytics | Dashboards, KPIs, read models | Not started |
+| 5 — Controlled drugs | Perpetual register, shift reconciliation, discrepancies, witnessed waste/destruction | **Done** |
+| 6 — Compounding | Non-sterile, sterile/IV admixture, formula versioning, ingredient traceability | **Done** |
+| 7 — Oncology/TPN | Hazardous and nutrition preparation | **Done** |
+| 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | **Done** (device adapters deferred — see gaps) |
+| 9 — Analytics | Dashboards, KPIs, read models | **Done** |
 
 ## Delivered in phases 0–1
 
@@ -166,8 +166,9 @@ not authorized for a controlled or hazardous medication.
 
 `pharmacy:orders:{read,manage}`, `pharmacy:verification:{read,perform}`,
 `pharmacy:dispensing:{read,dispense,deliver}`, `pharmacy:returns:{read,record}`,
-`pharmacy:interventions:{read,record}`. Dispensing and recording a return are separate from reading,
-because both move stock.
+`pharmacy:interventions:{read,record}`, `pharmacy:controlled:{read,reconcile,investigate}`.
+Dispensing and recording a return are separate from reading because both move stock; investigating a
+controlled discrepancy is separate from counting so the counter cannot close their own variance.
 
 ### Frontend
 
@@ -277,6 +278,295 @@ prescriber response stay narrative because that is what they are.
 approval-required antimicrobials. Enforcement of restricted-antimicrobial authorization belongs with
 the shared workflow platform and is not implemented as a pharmacy-local approval chain.
 
+## Delivered in phase 5
+
+### The register is custody, not stock
+
+`ControlledDrugRegisterEntry` is an accountability layer **on top of** Inventory, not a second stock
+ledger (spec §2, §22). Every entry that corresponds to a real movement carries that movement's
+`InventoryTransactionId`, so the register and the ledger reconcile to the same events instead of
+drifting. Entries are posted from inside the dispense and return transactions — a register that could
+lag behind the shelf would be worse than no register.
+
+Design decisions worth knowing:
+
+- **Direction lives in the entry type, not in the sign of the quantity.** `Quantity` is always
+  positive; `SignedQuantity` is derived. A sign error cannot hide in the data.
+- **There is no edit.** No mutator changes a posted entry. A mistake is corrected with a
+  `ReversalAdjustment` that *must* name the entry it reverses — that is what makes it a correction
+  rather than a new event (spec §22 "no silent editing of finalized controlled-drug transactions").
+- **Witness and reason are enforced by entry type.** Waste, destruction and both adjustment types
+  require a witness who is not the performer, plus a coded reason. `CountAdjustment` is in that list
+  deliberately: it is the one entry a single person could otherwise use to make a shortfall disappear.
+- **Nothing is posted for an uncontrolled medication.** The register is a legal layer for one class of
+  medication, not a second audit log for everything.
+- **Quarantine is not destruction.** A quarantined controlled return posts as a transfer out: the
+  quantity still exists, it has just left the dispensable holding. Recording it as destroyed would be
+  a lie in a legal register.
+
+### Shift reconciliation
+
+`ControlledDrugReconciliation` computes the expected closing balance **from the register** — opening
+plus the signed custody events in the period. The counter supplies only what they physically found.
+Letting one person type both numbers would make a variance impossible to have, which is the opposite
+of the point.
+
+- A count is a two-person event; the witness cannot be the counter.
+- A surplus is a discrepancy too. It means something was not recorded.
+- **A discrepant count cannot be closed until its discrepancy is resolved.** Closing it would bury the
+  variance.
+
+### Discrepancy investigation
+
+A variance raises a `ControlledDrugDiscrepancy` **immediately**, in the same transaction as the count.
+Leaving it to a later manual step is how a shortfall goes unexplained.
+
+Resolving requires a coded reason *and* the findings: "resolved" with nothing behind it is exactly the
+outcome the register exists to prevent. Escalation marks the variance for compliance/security review;
+the routing itself belongs to the shared workflow platform, not to a pharmacy-local approval chain.
+
+Investigating is a **separate permission** from counting (`pharmacy:controlled:investigate` vs
+`pharmacy:controlled:reconcile`), so the person who counted cannot close their own variance (spec §47
+segregation of duties).
+
+### Reference data
+
+`reason-controlled-discrepancy` is seeded with the resolutions a real register needs, including
+`THEFT-SUSPECTED` — the system does not pretend diversion never happens.
+
+## Delivered in phase 6
+
+### The recipe is versioned, and a published version never moves
+
+`CompoundingFormula` is the stable identity ("our 1% hydrocortisone cream"); what it contains and how
+it is made lives in `CompoundingFormulaVersion` (spec §33). Only the `Draft` state is editable, and
+only a `Published` one can be produced from. Publishing a new version retires the one it replaces, so
+there is never a question of which recipe to follow — and a batch made a year ago still resolves to
+the exact text it was made from.
+
+- **A version cannot be published without ingredients.** The entity refuses it; the application layer
+  supplies the fact, since it is the side that holds them.
+- **At most one base solution per version.** An admixture has one vehicle; two would be a recipe
+  nobody can follow.
+- **Ingredients are rewritten delete-then-insert with a save between**, the same shape as
+  `MedicationConcept`'s children: soft delete turns a removal into an update, so old and new rows
+  would otherwise collide inside one batch.
+
+### Making a batch is one write, and it moves real stock
+
+`RecordPreparationCommand` creates the `CompoundedPreparation`, records every
+`CompoundingIngredientUse`, and issues each ingredient lot through `IInventoryStockGateway` — the same
+port dispensing uses. Pharmacy still holds no ledger of its own. If any issue fails, the whole command
+fails and nothing is written: a preparation record whose ingredients were never taken off the shelf
+would be a lie about both (spec §51).
+
+- Each use carries the `InventoryTransactionId` that consumed it, plus the lot number and expiry
+  snapshotted **after** the issue, from the lots the gateway actually drew on.
+- `PlannedQuantity` is the scaled recipe quantity, kept beside what was actually used so a deviation
+  stays visible instead of being absorbed into the number.
+- `CompoundingIngredientUse` is indexed by `StockLotId` for the same reason `DispenseLine` is: a recall
+  on an ingredient lot has to reach the finished preparations, and from there the patients (§39).
+- Every ingredient the formula calls for must be recorded. A silently missing one is a different
+  preparation than the formula describes.
+- **Yield variance is surfaced, not blocked.** A yield outside the published tolerance needs an
+  explicit acknowledgement from the preparer; either way the variance is stored (§33).
+
+### Nobody checks their own work
+
+A batch is created `AwaitingCheck`. `CompoundedPreparation.Release` refuses a checker who is the
+preparer outright — a self-check on an IV admixture is not a check (spec §34). Releasing completes the
+compounding order; rejecting returns it to the queue and **keeps** the failed batch, because a rejected
+batch is part of the quality history. Rejection, quarantine and destruction all require a coded reason
+from `reason-preparation-rejection`.
+
+`IsDispensableOn` is the single answer to "may this go out": released, and not past its beyond-use
+date, which is computed from the version's stability rule at preparation time.
+
+### Location gating
+
+A compounding order is refused at a location that is not set up for compounding, and a hazardous
+formula is refused at one not licensed for hazardous handling (§34, §35) — nothing downstream would
+catch it otherwise.
+
+### Reference data
+
+`reason-preparation-rejection` is seeded. Inventory units of measure are readable through
+`/pharmacy/reference/units-of-measure`: an ingredient is consumed from stock, so its quantity has to be
+expressed in the unit Inventory holds it in rather than in a pharmacy-local list.
+
+## Delivered in phase 7
+
+### The system does not calculate a dose
+
+The requirement is explicit that treatment protocols, dose formulas and safety thresholds belong to
+qualified clinical leadership, not to a vendor (spec §35). So body surface area is **recorded, not
+computed**: `PreparationClinicalContext` holds the value together with the governed formula that
+produced it, named from the `bsa-formula` catalog, and refuses a BSA that does not name one — a number
+nobody can check is worse than no number.
+
+The same principle shapes the nutrition side (§36). `NutritionComponentProfile` is admin-managed
+configuration: kilocalories, milliosmoles and millilitres contributed by one unit of one component.
+`NutritionCalculator` does nothing but multiply an amount by a configured factor and add up. No
+constant about dextrose or amino acids exists anywhere in the code.
+
+And when the configuration cannot answer, the system says so. A component with no active profile for
+the unit it was ordered in suppresses **every** figure and is named back to the caller. A partial total
+would read as the whole bag.
+
+### Patient parameters are imported, not retyped
+
+`GetChartParametersQuery` reads the latest height/weight from `VitalSigns` and recent final results
+from `LaboratoryResult`; the import carries the time each reading was **taken**, not the time it was
+copied. A chemotherapy dose calculated against last month's weight is the failure this record exists
+to make visible.
+
+- The parameters are then verified by a pharmacist as a separate, attributed act.
+- **Recording new parameters clears the verification.** A pharmacist verified the numbers they saw.
+- A hazardous batch cannot be recorded until the parameters exist *and* are verified.
+
+### The containment checklist is structured
+
+`PreparationSafetyCheck` gives each hazardous order a row per configured checklist item
+(`preparation-safety-check` catalog), attached when the order is requested so it is in front of the
+preparer rather than produced afterwards as paperwork (§35). "Not applicable" is a real answer and is
+recorded as one — but on a mandatory item it has to say why, because that is how a containment control
+gets skipped quietly. No mandatory item may still be pending when the batch is recorded.
+
+### Six checks, not one flag
+
+Release of a hazardous preparation writes a `PreparationVerificationCheck` row per dimension the
+requirement names — drug, dose, patient, diluent, concentration, calculated volume (§35). The command
+refuses release unless all six are confirmed. Recording them individually is the point: afterwards it
+is visible what the second pharmacist actually checked, and the checker still can never be the
+preparer.
+
+### Admixture and nutrition detail on the order
+
+`CompoundingOrder` gained the patient-specific administration parameters §34 asks for — total volume,
+infusion rate or duration, and the time it is to be administered, which is what the beyond-use date
+has to cover. `NutritionOrderComponent` holds this patient's structured components with coded units;
+the formula version still supplies the procedure, packaging and stability rule.
+
+A nutrition batch snapshots its calculated total volume, kilocalories and osmolarity onto the
+`CompoundedPreparation` at record time, so the batch record stays readable after the configuration
+moves on.
+
+### Reference data
+
+`preparation-safety-check`, `bsa-formula` and `nutrition-component-type` are seeded bilingually and
+allow-listed on the pharmacy lookup endpoint.
+
+## Delivered in phase 8
+
+### Pharmacy does not own the recall
+
+Inventory already has `ProductRecall`: the record, the classification, the lot blocking, and the impact
+read over `PatientConsumption`. Building a second recall in pharmacy would have been the exact mistake
+the boundaries exist to prevent, so phase 8 adds only the half Inventory cannot reach — what already
+**left** the pharmacy.
+
+`RecallFollowUp` is one row per dispense line or compounded batch that carried a recalled lot. The
+trace reads `DispenseLine.StockLotId` and `CompoundingIngredientUse.StockLotId` — both indexed by lot
+since the phases that created them, for exactly this. It is idempotent by construction (unique per
+recall and per thing chased), so re-running it after more of the lot goes out adds the new rows without
+disturbing the chase already done.
+
+Closing a follow-up demands the evidence:
+
+- **Returned or destroyed** needs the document that proves it — a return number, a destruction
+  certificate. "Destroyed" with nothing to point at is the claim a reconciliation exists to test.
+- **Not retrievable** needs an explanation. It is a real outcome — an administered dose cannot come
+  back — but without one it becomes the drawer everything unresolved gets swept into.
+- **Acknowledged** and **patient contacted** are progress, not closure. A recall whose follow-ups are
+  merely acknowledged has not been reconciled, and `GetRecallReconciliationQuery` says so.
+
+The reconciliation is **reported, not enforced**: the recall record belongs to Inventory, so pharmacy
+states whether its side is accounted for rather than reaching across to close someone else's document.
+
+### A shortage is a decision, not a stock reading
+
+Inventory knows how many units are on the shelf. What it cannot know is that the supplier has stopped
+shipping, that the constraint applies only to one site, or that the pharmacy has decided to restrict
+the medication until it eases. `MedicationShortage` holds that decision (spec §40), scoped to a
+concept and optionally narrowed to one product and one location — "no stock of this brand at the
+outpatient pharmacy" and "this molecule is unobtainable anywhere" are different facts.
+
+The board reads on-hand **live through the stock gateway** and shows it beside the declaration rather
+than in place of it, along with the open orders the shortage will bite and the patients behind them.
+The alternatives column is the one that matters: **an alternative that is itself short is shown as
+unusable**, because a board offering a substitute nobody can dispense is worse than one offering none.
+
+### Substitution finally closes
+
+Phase 2 refused a product whose medication differed from the order with the message "record a
+substitution instead" — and there was no way to record one. There is now (spec §40).
+
+`DispenseLine` keeps **both** medications: what was ordered and what went out, with the relationship
+type, a coded reason and — where the governance row demands it — the prescriber who agreed. The rules
+live in the data, not the code:
+
+- The swap must travel an active `MedicationAlternative` from the ordered medication. Anything else is
+  not a substitution, it is a different medication.
+- `RequiresPrescriberApproval` on that row, not a hard-coded rule about therapeutic interchange,
+  decides whether the prescriber's agreement is required.
+- A substitution without its type and reason is refused by the entity itself.
+
+### Reference data and permissions
+
+`reason-medication-shortage` and `reason-medication-substitution` are seeded bilingually.
+`pharmacy:shortages:{read,manage}` and `pharmacy:recalls:{read,manage}` separate reading a board from
+declaring a shortage or chasing a recall.
+
+## Delivered in phase 9
+
+### No separate analytics store
+
+Every figure is computed from the records the earlier phases already keep — orders, verifications,
+dispense lines, returns, interventions, preparations, discrepancies, shortages, recall follow-ups.
+Nothing is copied into a reporting table, so nothing can fall out of step with the operational data it
+claims to describe (spec §46).
+
+### The dashboards count work, not scores
+
+`GetOperationalDashboardQuery` (§46.1) answers "what has to be picked up": orders awaiting
+verification and how long the oldest urgent one has waited, clarifications pending, batches awaiting
+their independent check, dispenses awaiting delivery, the compounding queue and how much of it is
+overdue, live shortages, and open recall follow-ups. A tile that cannot be acted on is furniture.
+
+`GetSafetyDashboardQuery` (§46.2) reports overrides of contraindicated and significant alerts,
+intervention acceptance, open and escalated controlled discrepancies, high-alert dispensing volume,
+and the verifications made while decision support was degraded. The acceptance rate is **null, not
+zero**, when nothing has been decided: an empty denominator is not a rejection.
+
+### Turnaround is reported as a median
+
+`GetTurnaroundReportQuery` (§46.4) measures from `PharmacyOrder.ReceivedAt` to the **first**
+verification and the **first** dispense — a re-verification after an amendment is a new clock, not part
+of this order's turnaround. The median is shown beside the mean because that is what a target is
+actually judged against: a handful of orders stuck behind a clarification drags an average somewhere no
+individual order ever was.
+
+### Consumption keeps returns visible
+
+`GetConsumptionReportQuery` (§46.3) reports dispensed, returned and wasted side by side rather than
+netting them away. "We issued 400" and "we issued 400 and 90 came back" describe very different months,
+and only the second is actionable. Returns are read through `PharmacyReturnLine.DispenseLineId`, which
+is what makes the question answerable at all.
+
+### A real bug the analytics found
+
+Counting dispenses as `Finalized` only would have silently omitted **every inpatient supply**: an order
+with no requested quantity never completes, so its dispenses land in `PartiallyFinalized` by design
+(§25). `DispenseStatus.IsDispensed()` now names the distinction once, and the dashboards, turnaround,
+consumption and workload reads all use it.
+
+### Workload
+
+`GetWorkloadReportQuery` groups by location by default and by staff member only when explicitly asked
+for — a per-person breakdown is a management view, not the accidental default of a workload screen.
+Interventions carry no location (they are raised against a patient, not a counter), so the period total
+is reported once rather than divided between locations on a guess.
+
 ## Known gaps and deferrals
 
 - **Unit-dose cycle fill (§25).** Partial fills work, but there is no "propose the doses due in the
@@ -295,13 +585,35 @@ the shared workflow platform and is not implemented as a pharmacy-local approval
   clinical case, and a full reversal is a correction path that needs its own audit rules.
 - **Renal and paediatric dosing review (§20).** The concept carries `RequiresRenalAdjustment` /
   `RequiresHepaticAdjustment` and the EMR's dose rules support weight-based limits, but pharmacy does
-  not yet pull the patient's weight and renal function into the verification screen. Until it does,
-  those flags are a prompt to the pharmacist, not a calculation.
+  not yet pull the patient's weight and renal function into the *verification* screen. Phase 7 built
+  exactly that import for compounding (`GetChartParametersQuery`), so wiring it into verification is
+  now a screen change rather than a new capability.
+- **Oncology protocol and cycle context (§35).** A preparation can name the pharmacy order it fulfils,
+  but there is no regimen/protocol library and no cycle/day context — the requirement asks for the link
+  "where available", and building an approved-protocol catalogue is a clinical-governance project in
+  its own right rather than a pharmacy screen.
+- **Parameter staleness policy (§35).** `PreparationClinicalContext.IsFreshAt` exists and takes the
+  maximum age from its caller, but no configured policy supplies one yet, so a stale weight is visible
+  (its measurement time is shown) rather than refused.
+- **Expiry and waste *value* (§46.3).** Quantities are reported; costing them needs prices, and
+  pharmacy does not own prices (§41). The figures belong in a Finance report over the same events.
+- **Stock cover in days (§46.3).** Needs consumption rate and lead time, both of which are Inventory
+  planning concerns; the shortage board reports on-hand and the orders it will bite instead.
+- **Device and automation adapters (§43).** Barcode scanners, label printers, ADCs, carousels and
+  packaging robots are named as integrations "through adapter contracts where deployed". No adapter is
+  built, because an adapter without a device contract is a guess about someone else's protocol — the
+  data every such device needs (patient, medication, lot, expiry, batch, beyond-use date) is already on
+  the dispense line and the preparation.
+- **Recall notification routing (§39).** Follow-ups are created and tracked, but raising tasks for the
+  responsible wards and clinicians belongs to the shared workflow platform and is not wired yet.
+- **Environmental monitoring and clean-room records (§34).** The work area is captured on the
+  preparation and the containment checklist is structured, but §34 explicitly allows a dedicated
+  quality system to own environmental monitoring; nothing is integrated.
 - **Restricted-antimicrobial authorization (§23).** The level is visible; routing the authorization
   through the shared workflow platform is not wired yet.
 
 ## What the next phases have to establish
 
-- **Controlled-drug register.** Phase 5 adds the custody layer on top of the Inventory movement — the
-  physical quantity stays reconciled to Inventory while pharmacy keeps the legally required register,
-  reconciliation and witnessed-waste records (§22).
+All nine phases are delivered. What remains is listed under **Known gaps and deferrals** above — each
+one is a deliberate stop, not an oversight, and most wait on something outside pharmacy: an EMR field,
+a device contract, a workflow routing decision, or a clinical-governance project.
