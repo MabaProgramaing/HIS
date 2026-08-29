@@ -76,14 +76,14 @@
 
 .purchase-order-form__error {
   font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-danger, #d32f2f);
+  color: var(--gl-color-danger);
   align-self: center;
 }
 
 .purchase-order-form__field-error {
   font-size: var(--gl-font-size-xs, 0.75rem);
   font-weight: 500;
-  color: var(--gl-color-danger, #d32f2f);
+  color: var(--gl-color-danger);
 }
 
 .purchase-order-form__actions {

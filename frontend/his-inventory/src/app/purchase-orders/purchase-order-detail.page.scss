@@ -90,9 +90,11 @@
 
 .purchase-order-detail__required {
   color: var(--gl-color-danger);
-  margin-left: 0.15em;
+  margin-inline-start: 0.15em;
 }
 
+// Print styles use fixed colours rather than theme tokens on purpose: paper has no theme,
+// and a token tuned for a screen background is not the right ink on a printed sheet.
 .purchase-order-detail__print-meta {
   display: grid;
   grid-template-columns: auto 1fr;

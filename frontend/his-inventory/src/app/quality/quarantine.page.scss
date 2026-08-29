@@ -24,7 +24,7 @@
 .quarantine__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .quarantine__release-target {

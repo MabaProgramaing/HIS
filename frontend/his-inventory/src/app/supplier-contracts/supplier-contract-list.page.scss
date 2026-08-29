@@ -25,7 +25,7 @@
 .contracts__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .contracts__hint {
@@ -46,12 +46,12 @@
 // A variance over contract is a cost problem; one under it usually means the wrong item or unit.
 // Both are worth attention, so both are coloured rather than only the expensive direction.
 .contracts__variance--over {
-  color: var(--gl-color-danger, #b3261e);
+  color: var(--gl-color-danger);
   font-weight: 600;
 }
 
 .contracts__variance--under {
-  color: var(--gl-color-warning, #8a6100);
+  color: var(--gl-color-warning);
   font-weight: 600;
 }
 

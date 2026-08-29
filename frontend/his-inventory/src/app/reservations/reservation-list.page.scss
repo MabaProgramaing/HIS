@@ -32,7 +32,7 @@
 
 .reservation-list__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .reservation-list__load-more {
@@ -43,7 +43,7 @@
 .reservation-list__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .reservation-list__issue-target {

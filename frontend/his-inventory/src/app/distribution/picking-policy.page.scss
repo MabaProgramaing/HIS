@@ -29,13 +29,13 @@
 
 .picking-policy__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .picking-policy__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .inventory-empty {

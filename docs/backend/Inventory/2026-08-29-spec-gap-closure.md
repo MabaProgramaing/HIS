@@ -287,5 +287,17 @@ found" where the empty-state block should be — but it is one of many.
 
   The `no-print` flag on the sidebar moved into the component too. Three printable pages each set it
   themselves; a new printable page now gets it without having to know.
-- **Phase 9 — Visual polish and RTL.** Spacing scale, status and tag colour consistency, KPI cards,
-  RTL correctness, and responsive behaviour.
+- **Phase 9 — Visual polish and RTL — done.** RTL was in better shape than expected: no page used a
+  physical `text-align`, and the shared classes already used logical `end`. The five real breaks were
+  the required-field asterisk, which used `margin-left` and so put its gap on the wrong side in
+  Arabic; those are now `margin-inline-start`.
+
+  Colour fallbacks were the bigger inconsistency. Eleven stylesheets wrote `var(--gl-color-danger,
+  #dc2626)` and friends with three different reds among them. The token is always defined so no
+  fallback ever fired, but three different reds in the source read as three different intentions;
+  they are removed so the token is the only answer. Print styles keep their fixed colours, with a
+  comment saying why — paper has no theme, and a colour tuned for a screen background is not the
+  right ink on a printed sheet.
+
+  Spacing was split roughly evenly between raw rem values and the spacing scale. Every raw value
+  mapped exactly onto an existing token, so 139 of them across 33 stylesheets were converted.

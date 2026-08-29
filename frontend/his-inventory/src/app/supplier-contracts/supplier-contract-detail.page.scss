@@ -28,7 +28,7 @@
 .contract-detail__fact {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .contract-detail__fact-label {
@@ -44,7 +44,7 @@
 
 .contract-detail__actions {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
 }
 
 
@@ -68,7 +68,7 @@
 .contract-detail__breaks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .inventory-empty {

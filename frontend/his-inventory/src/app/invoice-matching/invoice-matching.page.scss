@@ -23,13 +23,13 @@
 
 .invoice-matching__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .invoice-matching__match {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 
   h3 {
     margin: 0;
@@ -40,7 +40,7 @@
 .invoice-matching__totals {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.5rem 1rem;
+  gap: var(--gl-space-2) 1rem;
   margin: 0;
 
   dt {
@@ -55,7 +55,7 @@
 .invoice-matching__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .invoice-matching__capture-target {

@@ -32,7 +32,7 @@
 
 .scorecards__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .scorecards__load-more {
@@ -43,7 +43,7 @@
 .scorecards__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .scorecards__external {
@@ -55,13 +55,13 @@
 .scorecards__impact {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 
   h3 {
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gl-space-2);
   }
 }
 
@@ -78,13 +78,13 @@
 .scorecards__lines {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .scorecards__line-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   align-items: center;
 
   input {
@@ -126,7 +126,7 @@
 .scorecards__problems {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

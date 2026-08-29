@@ -32,7 +32,7 @@
 
 .replenishment__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .replenishment__load-more {
@@ -43,7 +43,7 @@
 .replenishment__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .replenishment__external {
@@ -55,13 +55,13 @@
 .replenishment__impact {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 
   h3 {
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gl-space-2);
   }
 }
 
@@ -78,13 +78,13 @@
 .replenishment__lines {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .replenishment__line-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   align-items: center;
 
   input {

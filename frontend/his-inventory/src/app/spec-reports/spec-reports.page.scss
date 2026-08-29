@@ -34,7 +34,7 @@
 
 // Stock sitting past ninety days is the number a stock controller is actually looking for.
 .reports__aged {
-  color: var(--gl-color-warning, #8a6100);
+  color: var(--gl-color-warning);
   font-weight: 600;
 }
 

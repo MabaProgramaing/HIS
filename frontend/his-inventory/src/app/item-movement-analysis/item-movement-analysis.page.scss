@@ -65,7 +65,7 @@
 .item-movement-analysis__bars {
   display: flex;
   align-items: flex-end;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
   flex: 1;
   width: 100%;
 }

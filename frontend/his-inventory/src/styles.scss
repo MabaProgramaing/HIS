@@ -159,7 +159,7 @@ html, body {
 .inventory-checkbox {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   margin: 0;
   font-size: var(--gl-font-size-sm);
   font-weight: 600;
@@ -192,6 +192,6 @@ html, body {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   flex-wrap: wrap;
 }
