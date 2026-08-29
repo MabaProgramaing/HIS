@@ -160,6 +160,16 @@ function today(): string {
             </p-card>
           }
 
+          @if (reconciliation()!.status === 'InProgress') {
+            <p-card header="Import Statement Lines from CSV">
+              <p class="brec-page__subtitle">Bulk-import lines from a CSV file (spec §35) -- expects a header row followed by <code>Date,Description,Amount,ReferenceNumber</code> rows (Date as YYYY-MM-DD, Amount signed from the bank's point of view, ReferenceNumber optional). All-or-nothing: if any row is invalid, nothing is imported.</p>
+              <div class="brec-page__form-actions">
+                <input type="file" accept=".csv,text/csv" (change)="onCsvFileSelected($event)" />
+                <p-button [loading]="importing()" [disabled]="csvFile() === null" label="Import CSV" severity="secondary" (onClick)="importCsv()" />
+              </div>
+            </p-card>
+          }
+
           <p-card header="Statement Lines">
             @if (reconciliation()!.statementLines.length === 0) {
               <div class="brec-page__empty">
@@ -262,6 +272,8 @@ export class BankReconciliationPage {
   protected readonly creating = signal(false);
   protected readonly addingLine = signal(false);
   protected readonly completing = signal(false);
+  protected readonly importing = signal(false);
+  protected readonly csvFile = signal<File | null>(null);
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     statementDate: [today(), Validators.required],
@@ -363,6 +375,43 @@ export class BankReconciliationPage {
           this.toastService.error(err?.error?.detail ?? 'Failed to add statement line.');
           this.addingLine.set(false);
         },
+      });
+  }
+
+  protected onCsvFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.csvFile.set(input.files?.item(0) ?? null);
+  }
+
+  protected importCsv(): void {
+    const reconciliation = this.reconciliation();
+    const file = this.csvFile();
+
+    if (reconciliation === null || file === null) {
+      return;
+    }
+
+    this.importing.set(true);
+
+    file
+      .text()
+      .then((csvContent) => {
+        this.reconciliationService.importStatementLines(reconciliation.id, csvContent, crypto.randomUUID()).subscribe({
+          next: (result) => {
+            this.toastService.success(`Imported ${result.imported} statement line(s).`);
+            this.csvFile.set(null);
+            this.importing.set(false);
+            this.loadReconciliation(reconciliation.id);
+          },
+          error: (err) => {
+            this.toastService.error(err?.error?.detail ?? 'Failed to import statement lines.');
+            this.importing.set(false);
+          },
+        });
+      })
+      .catch(() => {
+        this.toastService.error('Failed to read the selected file.');
+        this.importing.set(false);
       });
   }
 

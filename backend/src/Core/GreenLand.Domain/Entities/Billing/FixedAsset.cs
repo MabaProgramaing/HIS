@@ -10,7 +10,32 @@ namespace GreenLand.Domain.Entities.Billing;
 /// incoming <see cref="Cheque"/> stays unposted until actually deposited. The first real GL event is
 /// a depreciation run (<see cref="DepreciationEntry"/>, application-layer orchestrated).
 /// <see cref="MonthlyDepreciationAmount"/> is derived, never stored, the same "derive, don't store"
-/// precedent this session's other ledger-backed balances already follow.</summary>
+/// precedent this session's other ledger-backed balances already follow. <see cref="CostCenterId"/>
+/// is assigned after the fact via <c>TransferFixedAsset</c> (spec §37 Transfer), not at
+/// <see cref="Create"/> time -- the same after-the-fact-dimension pattern
+/// <c>Salesperson.SalesTerritoryId</c>/<c>SalesTeamId</c> already established; only the current
+/// location is tracked, no separate transfer-history ledger, the simplest version that's still real.
+/// <see cref="Revalue"/> adjusts <see cref="AcquisitionCost"/> itself (spec §37 Revaluation) --
+/// <see cref="MonthlyDepreciationAmount"/> and every write-off's own "clear the full cost" line both
+/// read this property live, so a revaluation needs no coordinated change anywhere else; unlike
+/// <see cref="AssetImpairment"/> (which reduces net book value via the accumulated-depreciation
+/// account instead), Revaluation changes the cost basis itself. No revaluation-surplus-vs-loss
+/// account split, no reversal-of-a-prior-revaluation tracking, and no separate "original cost" kept
+/// once revalued -- all documented simplifications, the same "simplest version that's still real"
+/// reasoning <see cref="TransferToCostCenter"/> already follows (only the current state matters
+/// here, not a memo of what it used to be).
+/// <see cref="SplitFromFixedAssetId"/> traces a split-created asset back to the original it came
+/// from (spec §37 Asset Split) -- application-layer orchestrated, mirroring
+/// <see cref="JournalEntry.ReversalOfJournalEntryId"/>'s own one-way lineage FK. Splitting an asset
+/// with any depreciation/impairment/revaluation history already posted is deliberately unsupported:
+/// there would be no principled way to reattribute those existing ledger rows across the new child
+/// assets, so a split is only allowed while the original is still exactly as acquired.
+/// <see cref="MergedIntoFixedAssetId"/> is Merge's mirror-image lineage FK (spec §37 Asset Merge,
+/// itself marked optional in the spec) -- set on each source asset once combined into one new
+/// asset, application-layer orchestrated, under the exact same no-history precondition Split
+/// already established (and for the same reason: no principled way to combine each source's own
+/// existing ledger rows into the merged asset's single ledger).
+/// </summary>
 public sealed class FixedAsset : AuditableEntity
 {
     public string Code { get; private set; } = null!;
@@ -18,6 +43,8 @@ public sealed class FixedAsset : AuditableEntity
     public string Name { get; private set; } = null!;
 
     public string? SerialNumber { get; private set; }
+
+    public Guid? CostCenterId { get; private set; }
 
     public Guid AssetAccountId { get; private set; }
 
@@ -39,6 +66,10 @@ public sealed class FixedAsset : AuditableEntity
 
     public FixedAssetStatus Status { get; private set; }
 
+    public Guid? SplitFromFixedAssetId { get; private set; }
+
+    public Guid? MergedIntoFixedAssetId { get; private set; }
+
     /// <summary>Straight-line only this slice -- see <see cref="DepreciationMethod"/>'s own remarks.</summary>
     public decimal MonthlyDepreciationAmount => Math.Round((AcquisitionCost - ResidualValue) / UsefulLifeMonths, 4);
 
@@ -57,7 +88,8 @@ public sealed class FixedAsset : AuditableEntity
         decimal residualValue,
         int usefulLifeMonths,
         DateOnly depreciationStartDate,
-        string? serialNumber = null)
+        string? serialNumber = null,
+        Guid? splitFromFixedAssetId = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Asset code is required.", nameof(code));
@@ -97,7 +129,8 @@ public sealed class FixedAsset : AuditableEntity
             UsefulLifeMonths = usefulLifeMonths,
             DepreciationMethod = DepreciationMethod.StraightLine,
             DepreciationStartDate = depreciationStartDate,
-            Status = FixedAssetStatus.Active
+            Status = FixedAssetStatus.Active,
+            SplitFromFixedAssetId = splitFromFixedAssetId
         };
     }
 
@@ -107,5 +140,36 @@ public sealed class FixedAsset : AuditableEntity
             throw new InvalidOperationException($"Cannot dispose an asset in {Status} status.");
 
         Status = FixedAssetStatus.Disposed;
+    }
+
+    /// <summary>Retires this asset because it was combined into <paramref name="targetFixedAssetId"/>
+    /// (spec §37 Asset Merge) -- disposes it the same way <see cref="MarkDisposed"/> does, plus
+    /// records where its value went.</summary>
+    public void MarkMergedInto(Guid targetFixedAssetId)
+    {
+        MarkDisposed();
+        MergedIntoFixedAssetId = targetFixedAssetId;
+    }
+
+    public void TransferToCostCenter(Guid? costCenterId) => CostCenterId = costCenterId;
+
+    /// <summary>Adjusts <see cref="AcquisitionCost"/> up (positive) or down (negative). The resulting
+    /// cost must stay above <see cref="ResidualValue"/> -- the same invariant <see cref="Create"/>
+    /// itself enforces.</summary>
+    public void Revalue(decimal adjustmentAmount)
+    {
+        if (Status != FixedAssetStatus.Active)
+            throw new InvalidOperationException($"Cannot revalue an asset in {Status} status.");
+
+        if (adjustmentAmount == 0)
+            throw new ArgumentOutOfRangeException(nameof(adjustmentAmount), "Revaluation adjustment cannot be zero.");
+
+        var newAcquisitionCost = AcquisitionCost + adjustmentAmount;
+
+        if (newAcquisitionCost <= ResidualValue)
+            throw new ArgumentException(
+                "Revaluation would leave the acquisition cost at or below the residual value.", nameof(adjustmentAmount));
+
+        AcquisitionCost = newAcquisitionCost;
     }
 }

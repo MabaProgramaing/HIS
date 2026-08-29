@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.BankReconciliations.Commands.AddBankStatementLine;
 using GreenLand.Application.Features.Billing.BankReconciliations.Commands.CompleteBankReconciliation;
 using GreenLand.Application.Features.Billing.BankReconciliations.Commands.CreateBankReconciliation;
+using GreenLand.Application.Features.Billing.BankReconciliations.Commands.ImportBankStatementLines;
 using GreenLand.Application.Features.Billing.BankReconciliations.Commands.MatchBankStatementLine;
 using GreenLand.Application.Features.Billing.BankReconciliations.Commands.UnmatchBankStatementLine;
 using GreenLand.Application.Features.Billing.BankReconciliations.Queries.GetBankReconciliation;
@@ -69,6 +70,20 @@ public sealed class BankReconciliationsController(ISender sender) : ControllerBa
     }
 
     public sealed record AddBankStatementLineRequest(DateOnly TransactionDate, string? Description, decimal Amount, string? ReferenceNumber);
+
+    /// <summary>Bulk-imports statement lines from a CSV file's raw text content (spec §35).</summary>
+    [HttpPost("{id:guid}/statement-lines/import")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> ImportStatementLines(Guid id, [FromBody] ImportBankStatementLinesRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ImportBankStatementLinesCommand(id, request.CsvContent), cancellationToken);
+        return result.IsSuccess ? Ok(new { imported = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record ImportBankStatementLinesRequest(string CsvContent);
 
     /// <summary>Links a statement line to the matching bank transaction.</summary>
     [HttpPost("{id:guid}/statement-lines/{lineId:guid}/match")]

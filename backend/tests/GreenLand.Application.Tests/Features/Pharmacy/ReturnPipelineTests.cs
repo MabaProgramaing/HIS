@@ -10,7 +10,7 @@ using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 // Inventory has a ReturnDisposition of its own for supplier returns; these tests mean the pharmacy
-// one -- what happens to medication a ward hands back.
+// one -- what happens to medication a ward hands back (Restock/Waste/Quarantine).
 using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
 
 namespace GreenLand.Application.Tests.Features.Pharmacy;

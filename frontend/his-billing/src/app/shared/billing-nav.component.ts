@@ -27,6 +27,8 @@ export class BillingNavComponent {
     { label: 'Customer Payments', icon: 'pi-wallet', routerLink: '/customer-payments' },
     { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
     { label: 'Salespeople', icon: 'pi-user', routerLink: '/salespeople' },
+    { label: 'Sales Territories', icon: 'pi-map', routerLink: '/sales-territories' },
+    { label: 'Sales Teams', icon: 'pi-users', routerLink: '/sales-teams' },
 
     { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers', group: 'Payables' },
     { label: 'Purchase Invoices', icon: 'pi-file-import', routerLink: '/purchase-invoices' },
@@ -36,9 +38,11 @@ export class BillingNavComponent {
     { label: 'Bank Reconciliation', icon: 'pi-check-circle', routerLink: '/bank-reconciliations' },
     { label: 'Petty Cash', icon: 'pi-wallet', routerLink: '/petty-cash' },
     { label: 'Cheques', icon: 'pi-file', routerLink: '/cheques' },
+    { label: 'Cash Forecast', icon: 'pi-chart-line', routerLink: '/cash-forecast' },
 
     { label: 'Fixed Assets', icon: 'pi-box', routerLink: '/fixed-assets', group: 'Assets & Budgets' },
     { label: 'Budgets', icon: 'pi-wallet', routerLink: '/budgets' },
+    { label: 'Tax', icon: 'pi-percentage', routerLink: '/tax' },
 
     { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance', group: 'Financial Statements' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
@@ -50,5 +54,6 @@ export class BillingNavComponent {
     { label: 'AP Aging', icon: 'pi-truck', routerLink: '/ap-aging' },
     { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
     { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
+    { label: 'Tax Reconciliation', icon: 'pi-check-circle', routerLink: '/tax-reconciliation' },
   ];
 }

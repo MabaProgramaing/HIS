@@ -26,7 +26,7 @@ import { BalanceSheetService } from './balance-sheet.service';
         <header class="bs-page__header">
           <div>
             <h1>Balance Sheet</h1>
-            <p class="bs-page__subtitle">Assets, Liabilities, and Equity, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). This system has no period-end closing process yet (spec §116-119) -- Assets won't equal Liabilities + Equity until Net Income for the year is manually closed to Equity; the gap between them should exactly equal the Income Statement's Net Income for the same period.</p>
+            <p class="bs-page__subtitle">Assets, Liabilities, and Equity, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Equity includes a computed "Current Year Earnings" line (this year's Revenue minus Expense) so Assets = Liabilities + Equity holds even before the fiscal year is formally closed; once Year-End Closing (spec §117) posts its real Closing Journal Entry, that amount moves into Retained Earnings instead and this line reads zero.</p>
           </div>
         </header>
 
