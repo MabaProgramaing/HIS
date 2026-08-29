@@ -16,4 +16,15 @@ public sealed record ReportResultDto(
     IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows,
     int TotalCount,
     int PageNumber,
-    int PageSize);
+    int PageSize)
+{
+    /// <summary>P2 gap-analysis finding (spec §106): "reports have no field/row-level permission
+    /// restriction." Every report query shares the single flat <c>hr:reports:read</c> permission by design
+    /// (so a report-viewer role never needs every domain permission the underlying data would otherwise
+    /// require -- see <c>GetCredentialingReportQuery</c>'s own doc comment) -- this second, narrower tier
+    /// gates the specific per-employee financial/peer-review-outcome columns that are individually
+    /// identifying, the same way <c>EmployeeDto.PiiPermissionCode</c> gates bank/national-ID fields.</summary>
+    public const string SensitiveDataPermissionCode = "hr:reports:sensitive:read";
+
+    public const string RedactedPlaceholder = "[Redacted -- requires hr:reports:sensitive:read]";
+}

@@ -49,6 +49,13 @@ public static class AuditEventTypes
     /// access) -- never recorded for a caller without that permission, since they never see the real
     /// content.</summary>
     public const string HrOccupationalHealthDetailsViewed = "hr.occupational-health.details.viewed";
+
+    /// <summary>Recorded whenever any HR report (spec §106-115) is exported as a file (<c>?format=csv</c>)
+    /// rather than viewed as JSON -- a report export is data leaving the system in a portable form, the
+    /// specific action the P2 gap-analysis finding "exports are unaudited" calls out, distinct from ordinary
+    /// on-screen report reads which stay out of scope for this log by design (see <c>IAuditableAction</c>'s
+    /// own doc comment).</summary>
+    public const string HrReportExported = "hr.report.exported";
 }
 
 public static class AuditResults

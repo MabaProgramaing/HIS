@@ -1,5 +1,7 @@
 using GreenLand.API.Common;
 using GreenLand.API.Extensions;
+using GreenLand.Application.Common.Constants;
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Reports;
 using GreenLand.Application.Features.Hr.Reports.DTOs;
@@ -26,12 +28,19 @@ namespace GreenLand.API.Controllers.Hr;
 /// CSV file instead of JSON. Report content itself is entirely computed by the underlying MediatR query
 /// handlers under <c>Features/Hr/Reports</c> -- this controller only wires HTTP query parameters to those
 /// queries and picks the response format.
+///
+/// Exports are audited (spec §106 P2 gap-analysis finding "exports are unaudited") directly here, in
+/// <see cref="BuildResponseAsync"/> -- the one place that actually decides "this is leaving the system as a
+/// file," rather than in every report's own query handler (an ordinary on-screen read stays unaudited by
+/// this codebase's existing design, see <c>IAuditableAction</c>'s own doc comment). <see cref="IAuditService"/>/
+/// <see cref="ICurrentUserService"/> are injected directly into this controller rather than an Application
+/// handler since the export/JSON choice is itself an HTTP-layer decision with no natural command of its own.
 /// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v{version:apiVersion}/hr/reports")]
 [Asp.Versioning.ApiVersion(1.0)]
-public sealed class ReportsController(ISender sender) : ControllerBase
+public sealed class ReportsController(ISender sender, ICurrentUserService currentUser, IAuditService auditService) : ControllerBase
 {
     [HttpGet("employee")]
     public async Task<IActionResult> GetEmployeeReport(
@@ -47,7 +56,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var query = new GetEmployeeReportQuery(reportType, facilityId, orgUnitId, periodStart, periodEnd, Page(pageNumber), Size(pageSize));
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "employee-report", format);
+        return await BuildResponseAsync(result, "employee-report", format, cancellationToken);
     }
 
     [HttpGet("workforce")]
@@ -64,7 +73,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var query = new GetWorkforceReportQuery(reportType, periodStart, periodEnd, facilityId, orgUnitId, Page(pageNumber), Size(pageSize));
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "workforce-report", format);
+        return await BuildResponseAsync(result, "workforce-report", format, cancellationToken);
     }
 
     [HttpGet("credentialing")]
@@ -80,7 +89,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var query = new GetCredentialingReportQuery(reportType, orgUnitId, facilityId, daysAhead == 0 ? 90 : daysAhead, Page(pageNumber), Size(pageSize));
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "credentialing-report", format);
+        return await BuildResponseAsync(result, "credentialing-report", format, cancellationToken);
     }
 
     [HttpGet("attendance")]
@@ -97,7 +106,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var query = new GetAttendanceReportQuery(reportType, periodStart, periodEnd, orgUnitId, facilityId, Page(pageNumber), Size(pageSize));
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "attendance-report", format);
+        return await BuildResponseAsync(result, "attendance-report", format, cancellationToken);
     }
 
     [HttpGet("roster")]
@@ -113,7 +122,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var query = new GetRosterReportQuery(reportType, periodStart, periodEnd, orgUnitId, Page(pageNumber), Size(pageSize));
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "roster-report", format);
+        return await BuildResponseAsync(result, "roster-report", format, cancellationToken);
     }
 
     [HttpGet("leave")]
@@ -134,7 +143,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
             reportType, policyYear, orgUnitId, facilityId, periodStart, periodEnd, daysAhead == 0 ? 90 : daysAhead, Page(pageNumber), Size(pageSize));
 
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "leave-report", format);
+        return await BuildResponseAsync(result, "leave-report", format, cancellationToken);
     }
 
     [HttpGet("payroll")]
@@ -149,7 +158,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var query = new GetPayrollReportQuery(reportType, payrollRunId, costCenterId, Page(pageNumber), Size(pageSize));
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "payroll-report", format);
+        return await BuildResponseAsync(result, "payroll-report", format, cancellationToken);
     }
 
     [HttpGet("performance")]
@@ -173,7 +182,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
             openPipsOnly, Page(pageNumber), Size(pageSize));
 
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "performance-report", format);
+        return await BuildResponseAsync(result, "performance-report", format, cancellationToken);
     }
 
     [HttpGet("training")]
@@ -196,20 +205,26 @@ public sealed class ReportsController(ISender sender) : ControllerBase
             daysAhead == 0 ? 90 : daysAhead, Page(pageNumber), Size(pageSize));
 
         var result = await sender.Send(query, cancellationToken);
-        return BuildResponse(result, "training-report", format);
+        return await BuildResponseAsync(result, "training-report", format, cancellationToken);
     }
 
     private static int Page(int pageNumber) => pageNumber == 0 ? 1 : pageNumber;
 
     private static int Size(int pageSize) => pageSize == 0 ? 50 : pageSize;
 
-    private IActionResult BuildResponse(Result<ReportResultDto> result, string reportName, string? format)
+    private async Task<IActionResult> BuildResponseAsync(Result<ReportResultDto> result, string reportName, string? format, CancellationToken cancellationToken)
     {
         if (result.IsFailure)
             return result.ToActionResult(this);
 
         if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
         {
+            await auditService.RecordAsync(
+                AuditEventTypes.HrReportExported, AuditResults.Success,
+                actorUserId: currentUser.UserId, actorUsername: currentUser.Username,
+                metadata: $"{{\"reportName\":\"{reportName}\",\"rowCount\":{result.Value.Rows.Count}}}",
+                cancellationToken: cancellationToken);
+
             var bytes = CsvExportHelper.ToCsvBytes(result.Value);
             return File(bytes, "text/csv", $"{reportName}-{DateTime.UtcNow:yyyyMMddHHmmss}.csv");
         }

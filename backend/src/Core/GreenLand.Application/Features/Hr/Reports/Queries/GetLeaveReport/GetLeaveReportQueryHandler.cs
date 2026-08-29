@@ -24,7 +24,7 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetLeaveReport;
 /// absence specifically (an <see cref="AbsenceRecord"/> with a linked <see cref="LeaveRequest"/>), distinct
 /// from the Attendance module's general Absence report which covers unauthorized/no-show absence too.
 /// </summary>
-public sealed class GetLeaveReportQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class GetLeaveReportQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, ICurrentUserService currentUser)
     : IRequestHandler<GetLeaveReportQuery, Result<ReportResultDto>>
 {
     private sealed record EmployeeScope(
@@ -147,17 +147,23 @@ public sealed class GetLeaveReportQueryHandler(IApplicationDbContext dbContext, 
             new("remainingDays", "Remaining Days"), new("dailyRate", "Daily Rate"), new("liability", "Liability")
         };
 
+        // dailyRate/liability are both derived directly from the employee's own base salary (spec §106) --
+        // masked together behind the report-wide sensitive-data tier, same as Payroll's monetary columns.
+        var showSensitive = currentUser.HasPermission(ReportResultDto.SensitiveDataPermissionCode);
+
         var data = balances
             .Where(b => baseSalaries.ContainsKey(b.EmployeeId))
             .Select(b =>
             {
                 var dailyRate = Math.Round(baseSalaries[b.EmployeeId] / daysInMonth, 2);
                 var liability = Math.Round(dailyRate * b.RemainingBalance, 2);
-
-                return Row(columns, scope[b.EmployeeId].Name, scope[b.EmployeeId].OrgUnitName,
-                    leaveTypeNames.GetValueOrDefault(b.LeaveTypeId, "(unknown)"), b.RemainingBalance, dailyRate, liability);
+                return (Liability: liability, Row: Row(columns, scope[b.EmployeeId].Name, scope[b.EmployeeId].OrgUnitName,
+                    leaveTypeNames.GetValueOrDefault(b.LeaveTypeId, "(unknown)"), b.RemainingBalance,
+                    showSensitive ? dailyRate : ReportResultDto.RedactedPlaceholder,
+                    showSensitive ? liability : (object)ReportResultDto.RedactedPlaceholder));
             })
-            .OrderByDescending(r => r["liability"] as decimal? ?? 0);
+            .OrderByDescending(x => x.Liability)
+            .Select(x => x.Row);
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }

@@ -288,6 +288,7 @@ public static class IdentitySeeder
         ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
         ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
         ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
+        ("hr:reports:sensitive:read", "See individually-identifying sensitive figures within reports (per-employee pay amounts, leave liability, peer-review outcomes, PIP details) instead of a redacted placeholder."),
         ("hr:dashboards:read", "View HR dashboards (Executive HR, Clinical Workforce, Payroll, Compliance)."),
         ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection)."),
         ("hr:access-management:read", "View an employee's linked-account (ESS/MSS access) status."),
@@ -525,6 +526,12 @@ public static class IdentitySeeder
 
         // Credentialing (§33.1 "Credentialing permissions separated where required").
         "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+
+        // Cross-cutting: the report-level sensitive-data tier (spec §106) surfaces individually-identifying
+        // figures drawn from exactly these same four restricted categories (pay, leave liability, PIP,
+        // peer-review outcomes) through a different door -- restricted for the identical reason, not a fifth
+        // category of its own. Deliberately does NOT restrict the base "hr:reports:read" permission itself.
+        "hr:reports:sensitive",
     ];
 
     private static bool IsRestrictedFromAdministrator(string permissionCode) =>
