@@ -107,7 +107,11 @@
     "unknown": "غير معروف",
     "emptyTitle": "لا يوجد مخزون متوفر",
     "emptySubtitle": "لا يوجد حاليًا مخزون لتقييمه وفق عوامل التصفية هذه.",
-    "loadError": "فشل تحميل تقييم المخزون."
+    "loadError": "فشل تحميل تقييم المخزون.",
+    "weightedAverageValuation": "تقييم بالمتوسط المرجّح.",
+    "costBasis": "أساس التكلفة",
+    "basisWeightedAverage": "المتوسط المرجّح",
+    "basisLastReceipt": "سعر آخر استلام"
   },
   "expiringStock": {
     "title": "المخزون قريب الانتهاء",

@@ -169,6 +169,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
 
+    public DbSet<ItemCostState> ItemCostStates => Set<ItemCostState>();
+
     public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();
 
     public DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines => Set<InventoryAdjustmentLine>();

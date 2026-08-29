@@ -50,8 +50,17 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </div>
         </header>
 
-        <p-message severity="warn" [closable]="false" styleClass="stock-valuation__disclaimer">
-          <strong>{{ 'stockValuation.approximateValuation' | translate }}</strong>
+        <p-message
+          [severity]="report()?.isApproximate === false ? 'info' : 'warn'"
+          [closable]="false"
+          styleClass="stock-valuation__disclaimer"
+        >
+          <strong>
+            {{
+              (report()?.isApproximate === false ? 'stockValuation.weightedAverageValuation' : 'stockValuation.approximateValuation')
+                | translate
+            }}
+          </strong>
           {{ report()?.approximationNote ?? ('stockValuation.approximationNoteDefault' | translate) }}
         </p-message>
 
@@ -108,6 +117,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <th>{{ 'common.warehouse' | translate }}</th>
                 <th class="stock-valuation__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
                 <th class="stock-valuation__qty-col">{{ 'stockValuation.unitCost' | translate }}</th>
+                <th>{{ 'stockValuation.costBasis' | translate }}</th>
                 <th class="stock-valuation__qty-col">{{ 'stockValuation.estimatedValue' | translate }}</th>
               </tr>
             </ng-template>
@@ -126,6 +136,15 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                     <p-tag severity="warn" [value]="'stockValuation.unknown' | translate" />
                   }
                 </td>
+                <td>
+                  @if (line.costMethod === 'WeightedAverage') {
+                    <p-tag severity="success" [value]="'stockValuation.basisWeightedAverage' | translate" />
+                  } @else if (line.costMethod === 'ReceiptCost') {
+                    <p-tag severity="info" [value]="'stockValuation.basisLastReceipt' | translate" />
+                  } @else {
+                    <span class="stock-valuation__unknown">—</span>
+                  }
+                </td>
                 <td class="stock-valuation__qty-col">
                   @if (line.hasKnownCost) {
                     {{ line.estimatedValue | number: '1.2-2' }}
@@ -137,7 +156,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="5">
+                <td colspan="6">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">{{ 'stockValuation.emptyTitle' | translate }}</p>

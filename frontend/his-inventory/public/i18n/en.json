@@ -107,7 +107,11 @@
     "unknown": "Unknown",
     "emptyTitle": "No stock on hand",
     "emptySubtitle": "There is currently no stock to valuate for this filter.",
-    "loadError": "Failed to load stock valuation."
+    "loadError": "Failed to load stock valuation.",
+    "weightedAverageValuation": "Weighted-average valuation.",
+    "costBasis": "Cost basis",
+    "basisWeightedAverage": "Weighted average",
+    "basisLastReceipt": "Last receipt price"
   },
   "expiringStock": {
     "title": "Expiring Stock",

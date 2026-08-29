@@ -8,12 +8,14 @@ using MediatR;
 namespace GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
 
 /// <summary>
-/// Approximates stock value as last-known-unit-cost x current-on-hand-quantity, NOT true FIFO or
-/// weighted-average costing (see StockValuationReportDto's doc comment and ApproximationNote --
-/// this is a deliberate, disclosed limitation, not an oversight). Cost comes from the most recent
-/// GoodsReceiptLine.UnitCost for the item (what was actually paid on arrival), never
-/// PurchaseOrderLine.UnitCost (only the agreed/quoted price) and never defaulted to zero when
-/// unknown -- an unpriced item is flagged HasKnownCost=false, not silently valued at 0.
+/// Values stock at the maintained weighted-average cost per (item, warehouse) -- the same figure the
+/// ledger rows were costed at (spec §25.1). Falls back to the most recent goods-receipt price only
+/// for items received before costing existed, and never defaults an unknown cost to zero: an
+/// unpriced item is flagged HasKnownCost=false rather than silently valued at 0.
+///
+/// The fallback is per item and warehouse, and each line reports which basis it used, so the summary
+/// can state how much of the total still rests on the old approximation.
+///
 /// Stock is derived from the ledger (same rule as GetStockOverviewQueryHandler/
 /// GetWarehouseShortagesQueryHandler): materialize to a list before GroupBy/Sum because the
 /// conditional IsInbound(...) ? Quantity : -Quantity expression cannot be translated by Npgsql
@@ -48,7 +50,7 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
         if (balances.Count == 0)
         {
             return Result.Success(StockValuationReportDto.Create(
-                new StockValuationSummaryDto(0, 0, 0, 0), []));
+                new StockValuationSummaryDto(0, 0, 0, 0, 0, 0), []));
         }
 
         var itemIds = balances.Select(b => b.ItemId).Distinct().ToList();
@@ -64,8 +66,17 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
             .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
-        // Most recent receipt (by ReceivedAt) with a recorded UnitCost, per item -- materialize first
-        // since we need to pick the max-by-date row per item in memory, same reasoning as above.
+        // The maintained average, keyed by the pair it is maintained for. This is the primary basis.
+        var costStates = await dbContext.ItemCostStates.AsNoTracking()
+            .Where(c => itemIds.Contains(c.ItemId) && c.AverageUnitCost > 0)
+            .Select(c => new { c.ItemId, c.WarehouseId, c.AverageUnitCost })
+            .ToListAsync(cancellationToken);
+
+        var averageByPair = costStates.ToDictionary(c => (c.ItemId, c.WarehouseId), c => c.AverageUnitCost);
+
+        // Fallback for stock received before costing existed: most recent receipt (by ReceivedAt) with
+        // a recorded UnitCost, per item -- materialized first since the max-by-date pick per item
+        // happens in memory, same reasoning as above.
         var costRows = await dbContext.GoodsReceiptLines.AsNoTracking()
             .Where(l => itemIds.Contains(l.ItemId) && l.UnitCost != null)
             .Join(dbContext.GoodsReceipts.AsNoTracking(), l => l.GoodsReceiptId, r => r.Id, (l, r) => new
@@ -87,7 +98,21 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
             {
                 var item = items[b.ItemId];
                 var warehouse = warehouses[b.WarehouseId];
-                var hasKnownCost = latestCostByItem.TryGetValue(b.ItemId, out var unitCost);
+                decimal? unitCost = null;
+                CostMethod? costMethod = null;
+
+                if (averageByPair.TryGetValue((b.ItemId, b.WarehouseId), out var average))
+                {
+                    unitCost = average;
+                    costMethod = CostMethod.WeightedAverage;
+                }
+                else if (latestCostByItem.TryGetValue(b.ItemId, out var receiptCost))
+                {
+                    unitCost = receiptCost;
+                    costMethod = CostMethod.ReceiptCost;
+                }
+
+                var hasKnownCost = unitCost is not null;
 
                 return new StockValuationLineDto(
                     item.Id,
@@ -99,9 +124,10 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
                     warehouse.Name,
                     warehouse.ArabicName,
                     b.QuantityOnHand,
-                    hasKnownCost ? unitCost : null,
-                    hasKnownCost ? unitCost * b.QuantityOnHand : null,
-                    hasKnownCost);
+                    unitCost,
+                    unitCost * b.QuantityOnHand,
+                    hasKnownCost,
+                    costMethod);
             });
 
         if (!string.IsNullOrWhiteSpace(request.Search))
@@ -120,7 +146,9 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
             result.Count,
             result.Count(l => l.HasKnownCost),
             result.Count(l => !l.HasKnownCost),
-            result.Sum(l => l.EstimatedValue ?? 0));
+            result.Sum(l => l.EstimatedValue ?? 0),
+            result.Count(l => l.CostMethod == CostMethod.WeightedAverage),
+            result.Count(l => l.CostMethod == CostMethod.ReceiptCost));
 
         return Result.Success(StockValuationReportDto.Create(summary, result));
     }

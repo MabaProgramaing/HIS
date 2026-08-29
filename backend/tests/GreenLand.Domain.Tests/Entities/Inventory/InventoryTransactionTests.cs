@@ -113,4 +113,51 @@ public class InventoryTransactionTests
 
         Assert.Null(transaction.LotNumber);
     }
+
+    // ---- Cost basis (spec §25.2) ---------------------------------------------------------------
+
+    [Fact]
+    public void ANewTransaction_CarriesNoCostUntilOneIsStamped()
+    {
+        var tx = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt, Guid.NewGuid(), Guid.NewGuid(), 10m);
+
+        // Null is "not known", not zero. A report that read it as zero would silently understate stock.
+        Assert.Null(tx.UnitCost);
+        Assert.Null(tx.TotalCost);
+        Assert.Null(tx.CostMethod);
+    }
+
+    [Fact]
+    public void ApplyCost_ExtendsTheUnitCostOverTheQuantity()
+    {
+        var tx = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt, Guid.NewGuid(), Guid.NewGuid(), 10m);
+
+        tx.ApplyCost(2.5m, CostMethod.ReceiptCost);
+
+        Assert.Equal(2.5m, tx.UnitCost);
+        Assert.Equal(25m, tx.TotalCost);
+        Assert.Equal(CostMethod.ReceiptCost, tx.CostMethod);
+    }
+
+    [Fact]
+    public void ApplyCost_RefusesToRevalueARowThatIsAlreadyCosted()
+    {
+        // The ledger is append-only. A cost that could be revised later is not evidence of anything.
+        var tx = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt, Guid.NewGuid(), Guid.NewGuid(), 10m);
+        tx.ApplyCost(2m, CostMethod.ReceiptCost);
+
+        Assert.Throws<InvalidOperationException>(() => tx.ApplyCost(3m, CostMethod.WeightedAverage));
+    }
+
+    [Fact]
+    public void ApplyCost_RejectsANegativeUnitCost()
+    {
+        var tx = InventoryTransaction.Create(
+            InventoryTransactionType.Receipt, Guid.NewGuid(), Guid.NewGuid(), 10m);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tx.ApplyCost(-1m, CostMethod.ReceiptCost));
+    }
 }

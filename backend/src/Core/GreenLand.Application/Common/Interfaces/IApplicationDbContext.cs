@@ -165,6 +165,8 @@ public interface IApplicationDbContext
 
     DbSet<StockBalance> StockBalances { get; }
 
+    DbSet<ItemCostState> ItemCostStates { get; }
+
     DbSet<InventoryAdjustment> InventoryAdjustments { get; }
 
     DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines { get; }

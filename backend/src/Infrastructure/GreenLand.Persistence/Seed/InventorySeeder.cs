@@ -1065,6 +1065,10 @@ public static class InventorySeeder
 
         var grNumber = 1;
 
+        // One running cost state per item and warehouse, carried across the whole seeding loop so a
+        // second delivery of the same item blends into the average rather than starting a new one.
+        var costStatesByPair = new Dictionary<(Guid ItemId, Guid WarehouseId), ItemCostState>();
+
         foreach (var (supplierCode, poNumber, lines) in PurchaseOrders)
         {
             if (existingPoNumbers.Contains(poNumber))
@@ -1128,7 +1132,7 @@ public static class InventorySeeder
                         lotNumber: lotNumber, expiryDate: batchExpiry,
                         manufacturingDate: batchExpiry?.AddYears(-2));
 
-                    dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                    var receiptTransaction = InventoryTransaction.Create(
                         InventoryTransactionType.Receipt,
                         poLine.ItemId,
                         mainWarehouseId,
@@ -1136,7 +1140,24 @@ public static class InventorySeeder
                         referenceNumber: receipt.Number,
                         lotNumber: lotNumber,
                         expiryDate: batchExpiry,
-                        stockStatus: StockStatus.PendingInspection));
+                        stockStatus: StockStatus.PendingInspection);
+
+                    dbContext.InventoryTransactions.Add(receiptTransaction);
+
+                    // Cost the seeded receipts (spec §25) so the valuation report opens on a real
+                    // weighted average rather than on the last-receipt-price fallback. Items ordered
+                    // across two POs at different prices produce a genuinely blended cost here, which
+                    // is the case worth being able to see on a demo database.
+                    if (poLine.UnitCost is { } seededUnitCost and > 0)
+                    {
+                        var costState = costStatesByPair.TryGetValue((poLine.ItemId, mainWarehouseId), out var existing)
+                            ? existing
+                            : costStatesByPair[(poLine.ItemId, mainWarehouseId)] =
+                                ItemCostState.Create(poLine.ItemId, mainWarehouseId, po.Currency ?? "JOD");
+
+                        costState.ReceiveAt(batch.Quantity, seededUnitCost);
+                        receiptTransaction.ApplyCost(seededUnitCost, CostMethod.ReceiptCost);
+                    }
                 }
             }
 
@@ -1160,6 +1181,10 @@ public static class InventorySeeder
             }
 
             dbContext.GoodsReceipts.Add(receipt);
+
+            foreach (var costState in costStatesByPair.Values.Where(c => dbContext.Entry(c).State == EntityState.Detached))
+                dbContext.ItemCostStates.Add(costState);
+
             await dbContext.SaveChangesAsync(ct);
 
             await SeedQualityOutcomeAsync(dbContext, receipt, mainWarehouseId, suppliersByCode[supplierCode], po.Id, isProblemDelivery, ct);

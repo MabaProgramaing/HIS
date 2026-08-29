@@ -221,6 +221,7 @@ public sealed class ActivateProductRecallCommandHandler(
                 {
                     await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
                     await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+                    await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
                 }
 
                 blocked += holding.QuantityOnHand;
@@ -384,6 +385,7 @@ public sealed class CancelProductRecallCommandHandler(
                     {
                         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
                         await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+                        await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
                     }
                 }
             }
