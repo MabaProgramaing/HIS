@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
@@ -9,7 +9,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import {
@@ -24,8 +24,7 @@ import { SpecReportService } from './spec-report.service';
   selector: 'his-inventory-spec-reports-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    InventoryNavComponent,
+    InventoryPageComponent,
     FormsModule,
     DatePipe,
     DecimalPipe,
@@ -39,18 +38,9 @@ import { SpecReportService } from './spec-report.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="reports">
-        <header class="reports__header">
-          <div>
-            <h1>{{ 'nav.specReports' | translate }}</h1>
-            <p class="reports__subtitle">{{ 'specReports.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.specReports' | translate"
+      [subtitle]="'specReports.subtitle' | translate"
+    >
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
           <p-tablist>
@@ -345,8 +335,7 @@ import { SpecReportService } from './spec-report.service';
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './spec-reports.page.scss',
 })

@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -20,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -50,10 +44,9 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
   selector: 'his-inventory-reservation-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -71,22 +64,13 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="reservation-list">
-        <header class="reservation-list__header">
-          <div>
-            <h1>{{ 'nav.reservations' | translate }}</h1>
-            <p class="reservation-list__subtitle">{{ 'reservations.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:reservations:write')) {
-            <p-button [label]="'reservations.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.reservations' | translate"
+      [subtitle]="'reservations.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:reservations:write')) {
+            <p-button
+          actions [label]="'reservations.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <p-tabs value="list">
           <p-tablist>
@@ -239,7 +223,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="creating()"
@@ -376,8 +360,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './reservation-list.page.scss',
 })
 export class ReservationListPage {

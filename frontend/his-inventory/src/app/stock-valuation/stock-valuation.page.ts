@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -10,7 +10,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { StockValuationReport } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,8 +20,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   selector: 'his-inventory-stock-valuation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     FormsModule,
     IconFieldModule,
@@ -35,20 +34,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="stock-valuation">
-        <header class="stock-valuation__header">
-          <div>
-            <h1>{{ 'stockValuation.title' | translate }}</h1>
-            <p class="stock-valuation__subtitle">
-              {{ 'stockValuation.subtitle' | translate }}
-            </p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'stockValuation.title' | translate"
+      [subtitle]="'stockValuation.subtitle' | translate"
+    >
 
         <p-message
           [severity]="report()?.isApproximate === false ? 'info' : 'warn'"
@@ -167,8 +155,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             </ng-template>
           </p-table>
         </div>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './stock-valuation.page.scss',
 })

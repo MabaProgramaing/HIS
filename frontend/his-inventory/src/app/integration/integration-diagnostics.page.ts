@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { IntegrationDiagnostics } from './integration.models';
 import { IntegrationService } from './integration.service';
 
@@ -19,8 +19,7 @@ import { IntegrationService } from './integration.service';
   selector: 'his-inventory-integration-diagnostics-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     ButtonModule,
     TableModule,
@@ -29,19 +28,11 @@ import { IntegrationService } from './integration.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="integration-diagnostics">
-        <header class="integration-diagnostics__header">
-          <div>
-            <h1>{{ 'integrationDiagnostics.title' | translate }}</h1>
-            <p class="integration-diagnostics__subtitle">{{ 'integrationDiagnostics.subtitle' | translate }}</p>
-          </div>
-          <p-button icon="pi pi-refresh" [label]="'common.refresh' | translate" [text]="true" (onClick)="load()" />
-        </header>
+    <his-inventory-page [title]="'integrationDiagnostics.title' | translate"
+      [subtitle]="'integrationDiagnostics.subtitle' | translate"
+    >
+      <p-button
+          actions icon="pi pi-refresh" [label]="'common.refresh' | translate" [text]="true" (onClick)="load()" />
 
         @if (diagnostics(); as d) {
           <div class="integration-diagnostics__kpis">
@@ -177,8 +168,7 @@ import { IntegrationService } from './integration.service';
         } @else {
           <p>{{ 'common.loading' | translate }}</p>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './integration-diagnostics.page.scss',
 })

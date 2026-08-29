@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { QuarantinedStock } from './quality.models';
 import { QuarantineService } from './quality.service';
 
@@ -18,10 +18,9 @@ import { QuarantineService } from './quality.service';
   selector: 'his-inventory-quarantine-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
@@ -34,18 +33,9 @@ import { QuarantineService } from './quality.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="quarantine">
-        <header class="quarantine__header">
-          <div>
-            <h1>{{ 'nav.quarantine' | translate }}</h1>
-            <p class="quarantine__subtitle">{{ 'quality.quarantine.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.quarantine' | translate"
+      [subtitle]="'quality.quarantine.subtitle' | translate"
+    >
 
         <div class="quarantine__filters">
           <label class="inventory-checkbox" for="quarantine-include-rejected">
@@ -109,7 +99,7 @@ import { QuarantineService } from './quality.service';
             </ng-template>
           </p-table>
         </div>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="!!releasing()"
@@ -157,8 +147,7 @@ import { QuarantineService } from './quality.service';
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './quarantine.page.scss',
 })
 export class QuarantinePage {

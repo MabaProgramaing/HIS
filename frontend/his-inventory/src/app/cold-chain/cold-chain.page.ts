@@ -1,11 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -17,7 +13,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import {
@@ -44,10 +40,9 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
   selector: 'his-inventory-cold-chain-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -63,22 +58,13 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="cold-chain">
-        <header class="cold-chain__header">
-          <div>
-            <h1>{{ 'nav.coldChain' | translate }}</h1>
-            <p class="cold-chain__subtitle">{{ 'coldChain.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:coldchain:record')) {
-            <p-button [label]="'coldChain.recordReading' | translate" (onClick)="openRecord()" />
+    <his-inventory-page [title]="'nav.coldChain' | translate"
+      [subtitle]="'coldChain.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:coldchain:record')) {
+            <p-button
+          actions [label]="'coldChain.recordReading' | translate" (onClick)="openRecord()" />
           }
-        </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card inventory-kpi-card--danger">
@@ -299,7 +285,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="recordOpen()"
@@ -409,8 +395,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './cold-chain.page.scss',
 })
 export class ColdChainPage {

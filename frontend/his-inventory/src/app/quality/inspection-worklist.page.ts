@@ -2,12 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -18,7 +13,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { GoodsReceipt, GoodsReceiptLine } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 import { PendingInspection, REJECTED_MATERIAL_DISPOSITIONS, RejectedMaterialDisposition } from './quality.models';
@@ -28,10 +23,9 @@ import { QualityInspectionService } from './quality.service';
   selector: 'his-inventory-inspection-worklist-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -47,18 +41,9 @@ import { QualityInspectionService } from './quality.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="inspection-worklist">
-        <header class="inspection-worklist__header">
-          <div>
-            <h1>{{ 'nav.qualityInspections' | translate }}</h1>
-            <p class="inspection-worklist__subtitle">{{ 'quality.worklist.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.qualityInspections' | translate"
+      [subtitle]="'quality.worklist.subtitle' | translate"
+    >
 
         <div class="inspection-worklist__card">
           <p-table [value]="pending()" [loading]="loading()" dataKey="goodsReceiptId" styleClass="inventory-table">
@@ -110,7 +95,7 @@ import { QualityInspectionService } from './quality.service';
             </ng-template>
           </p-table>
         </div>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="!!inspecting()"
@@ -224,8 +209,7 @@ import { QualityInspectionService } from './quality.service';
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './inspection-worklist.page.scss',
 })
 export class InspectionWorklistPage {

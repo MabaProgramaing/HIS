@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { ProcedureTemplateSummary } from './procedure.models';
@@ -23,10 +23,9 @@ import { ProcedureTemplateService } from './procedure.service';
   selector: 'his-inventory-procedure-template-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
@@ -41,22 +40,13 @@ import { ProcedureTemplateService } from './procedure.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="procedure-template">
-        <header class="procedure-template__header">
-          <div>
-            <h1>{{ 'nav.procedureTemplates' | translate }}</h1>
-            <p class="procedure-template__subtitle">{{ 'procedures.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:procedure-templates:write')) {
-            <p-button [label]="'procedures.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.procedureTemplates' | translate"
+      [subtitle]="'procedures.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:procedure-templates:write')) {
+            <p-button
+          actions [label]="'procedures.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <div class="procedure-template__filters">
           <p-iconfield class="procedure-template__search">
@@ -126,7 +116,7 @@ import { ProcedureTemplateService } from './procedure.service';
             </ng-template>
           </p-table>
         </div>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="creating()"
@@ -181,8 +171,7 @@ import { ProcedureTemplateService } from './procedure.service';
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './procedure-template.page.scss',
 })
 export class ProcedureTemplatePage {

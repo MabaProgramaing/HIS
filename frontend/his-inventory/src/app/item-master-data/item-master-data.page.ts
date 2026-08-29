@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemCategory, ItemTag, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 
@@ -23,10 +23,9 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
   selector: 'his-inventory-item-master-data-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -40,18 +39,9 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="master-data-page">
-        <header class="master-data-page__header">
-          <div>
-            <h1>{{ 'itemMasterData.title' | translate }}</h1>
-            <p class="master-data-page__subtitle">{{ 'itemMasterData.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'itemMasterData.title' | translate"
+      [subtitle]="'itemMasterData.subtitle' | translate"
+    >
 
         <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
           <p-tablist>
@@ -424,8 +414,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './item-master-data.page.scss',
 })

@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryAdjustmentStatus, InventoryAdjustmentSummary } from './adjustment.models';
 import { AdjustmentService } from './adjustment.service';
 
@@ -38,9 +38,8 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
   selector: 'his-inventory-adjustment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     FormsModule,
@@ -51,21 +50,13 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="adjustment-list">
-        <header class="adjustment-list__header">
-          <div>
-            <h1>{{ 'adjustments.title' | translate }}</h1>
-            <p class="adjustment-list__subtitle">{{ 'adjustments.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:adjustments:write')) {
-            <p-button icon="pi pi-plus" [label]="'adjustments.newButton' | translate" routerLink="/adjustments/new" />
+    <his-inventory-page [title]="'adjustments.title' | translate"
+      [subtitle]="'adjustments.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:adjustments:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'adjustments.newButton' | translate" routerLink="/adjustments/new" />
           }
-        </header>
 
         <label class="adjustment-list__filter" for="adj-status">
           {{ 'common.status' | translate }}
@@ -112,8 +103,7 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
             </tr>
           </ng-template>
         </p-table>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './adjustment-list.page.scss',
 })

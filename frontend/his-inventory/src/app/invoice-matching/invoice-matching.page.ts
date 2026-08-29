@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InvoiceMatchStatus, MatchingWorklistItem, ThreeWayMatch } from './invoice-matching.models';
 import { InvoiceMatchingService } from './invoice-matching.service';
 
@@ -31,11 +31,10 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
   selector: 'his-inventory-invoice-matching-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
@@ -50,18 +49,9 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="invoice-matching">
-        <header class="invoice-matching__header">
-          <div>
-            <h1>{{ 'nav.invoiceMatching' | translate }}</h1>
-            <p class="invoice-matching__subtitle">{{ 'invoiceMatching.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.invoiceMatching' | translate"
+      [subtitle]="'invoiceMatching.subtitle' | translate"
+    >
 
         <div class="invoice-matching__filters">
           <label class="inventory-checkbox" for="matching-variance-only">
@@ -131,7 +121,7 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
             </ng-template>
           </p-table>
         </div>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="!!match()"
@@ -296,8 +286,7 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './invoice-matching.page.scss',
 })
 export class InvoiceMatchingPage {

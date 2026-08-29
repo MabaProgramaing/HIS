@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Supplier } from './supplier.models';
 import { SupplierService } from './supplier.service';
 
@@ -21,11 +21,10 @@ import { SupplierService } from './supplier.service';
   selector: 'his-inventory-supplier-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -39,21 +38,13 @@ import { SupplierService } from './supplier.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="supplier-page">
-        <header class="supplier-page__header">
-          <div>
-            <h1>{{ 'nav.suppliers' | translate }}</h1>
-            <p class="supplier-page__subtitle">{{ 'suppliers.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:suppliers:write')) {
-            <p-button icon="pi pi-plus" [label]="'suppliers.list.newButton' | translate" (onClick)="openNewSupplierDialog()" />
+    <his-inventory-page [title]="'nav.suppliers' | translate"
+      [subtitle]="'suppliers.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:suppliers:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'suppliers.list.newButton' | translate" (onClick)="openNewSupplierDialog()" />
           }
-        </header>
 
         <p-dialog
           [(visible)]="supplierDialogVisible"
@@ -191,8 +182,7 @@ import { SupplierService } from './supplier.service';
               </ng-template>
             </p-table>
           </p-card>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './supplier-list.page.scss',
 })

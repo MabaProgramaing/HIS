@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PatientConsumption } from './traceability.models';
 import { TraceabilityService } from './traceability.service';
 
@@ -21,11 +21,10 @@ import { TraceabilityService } from './traceability.service';
   selector: 'his-inventory-consumption-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -41,20 +40,10 @@ import { TraceabilityService } from './traceability.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="consumption-report">
-        <header class="consumption-report__header">
-          <div>
-            <h1>{{ 'nav.consumptionReport' | translate }}</h1>
-            <p class="consumption-report__subtitle">{{ 'consumption.subtitle' | translate }}</p>
-          </div>
-
-          <a routerLink="/trace" class="consumption-report__trace-link">{{ 'consumption.openTrace' | translate }}</a>
-        </header>
+    <his-inventory-page [title]="'nav.consumptionReport' | translate"
+      [subtitle]="'consumption.subtitle' | translate"
+    >
+      <a routerLink="/trace" class="consumption-report__trace-link">{{ 'consumption.openTrace' | translate }}</a>
 
         <p-message severity="info" [closable]="false">
           {{ 'consumption.identifiersOnlyNotice' | translate }}
@@ -137,7 +126,7 @@ import { TraceabilityService } from './traceability.service';
             />
           </div>
         }
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="!!reversing()"
@@ -184,8 +173,7 @@ import { TraceabilityService } from './traceability.service';
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './consumption-report.page.scss',
 })
 export class ConsumptionReportPage {

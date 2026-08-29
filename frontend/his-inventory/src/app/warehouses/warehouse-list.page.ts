@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import {
   STORAGE_LOCATION_LEVEL_OPTIONS,
   STORAGE_LOCATION_TYPE_OPTIONS,
@@ -31,10 +31,9 @@ import { WarehouseService } from './warehouse.service';
   selector: 'his-inventory-warehouse-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -49,21 +48,13 @@ import { WarehouseService } from './warehouse.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="warehouse-page">
-        <header class="warehouse-page__header">
-          <div>
-            <h1>{{ 'nav.warehouses' | translate }}</h1>
-            <p class="warehouse-page__subtitle">{{ 'warehouses.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:warehouses:write')) {
-            <p-button icon="pi pi-plus" [label]="'warehouses.list.newButton' | translate" (onClick)="openNewWarehouseDialog()" />
+    <his-inventory-page [title]="'nav.warehouses' | translate"
+      [subtitle]="'warehouses.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:warehouses:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'warehouses.list.newButton' | translate" (onClick)="openNewWarehouseDialog()" />
           }
-        </header>
 
         <p-dialog
           [(visible)]="managerDialogVisible"
@@ -417,8 +408,7 @@ import { WarehouseService } from './warehouse.service';
               }
           </p-card>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './warehouse-list.page.scss',
 })

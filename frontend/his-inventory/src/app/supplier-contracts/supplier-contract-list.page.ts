@@ -2,7 +2,7 @@ import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -14,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
 import { PriceVarianceLine, SupplierContract, SupplierContractStatus } from './supplier-contract.models';
@@ -32,8 +32,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-contract-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    InventoryNavComponent,
+    InventoryPageComponent,
     FormsModule,
     ReactiveFormsModule,
     DatePipe,
@@ -52,22 +51,13 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="contracts">
-        <header class="contracts__header">
-          <div>
-            <h1>{{ 'nav.supplierContracts' | translate }}</h1>
-            <p class="contracts__subtitle">{{ 'supplierContracts.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:contracts:write')) {
-            <p-button [label]="'supplierContracts.create' | translate" icon="pi pi-plus" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.supplierContracts' | translate"
+      [subtitle]="'supplierContracts.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:contracts:write')) {
+            <p-button
+          actions [label]="'supplierContracts.create' | translate" icon="pi pi-plus" (onClick)="openCreate()" />
           }
-        </header>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
           <p-tablist>
@@ -227,9 +217,8 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
-    </gl-app-shell-layout>
-
+      </his-inventory-page>
+    
     <p-dialog
       [visible]="createVisible()"
       (visibleChange)="createVisible.set($event)"

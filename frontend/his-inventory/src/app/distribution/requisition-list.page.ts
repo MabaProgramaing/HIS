@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -14,7 +14,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -48,10 +48,9 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
   selector: 'his-inventory-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -68,22 +67,13 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="requisition-list">
-        <header class="requisition-list__header">
-          <div>
-            <h1>{{ 'nav.departmentRequisitions' | translate }}</h1>
-            <p class="requisition-list__subtitle">{{ 'requisitions58.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:department-requisitions:write')) {
-            <p-button [label]="'requisitions58.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.departmentRequisitions' | translate"
+      [subtitle]="'requisitions58.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:department-requisitions:write')) {
+            <p-button
+          actions [label]="'requisitions58.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <div class="requisition-list__filters">
           <p-iconfield class="requisition-list__search">
@@ -176,7 +166,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             />
           </div>
         }
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="creating()"
@@ -264,8 +254,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './requisition-list.page.scss',
 })
 export class RequisitionListPage {

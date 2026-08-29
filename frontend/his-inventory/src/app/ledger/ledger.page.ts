@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -66,11 +66,10 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
   selector: 'his-inventory-ledger-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     ButtonModule,
     CardModule,
@@ -83,20 +82,9 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="ledger-page">
-        <header class="ledger-page__header">
-          <div>
-            <h1>{{ 'ledger.title' | translate }}</h1>
-            <p class="ledger-page__subtitle">
-              {{ 'ledger.subtitle' | translate }}
-            </p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'ledger.title' | translate"
+      [subtitle]="'ledger.subtitle' | translate"
+    >
 
         <section class="ledger-page__filter-card" [attr.aria-label]="'ledger.filtersAriaLabel' | translate">
           <div class="ledger-page__filter-grid">
@@ -400,8 +388,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
             </div>
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './ledger.page.scss',
 })

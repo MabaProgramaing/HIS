@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -17,7 +11,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemCategory } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -29,10 +23,9 @@ import { PickingPolicyService } from './picking-policy.service';
   selector: 'his-inventory-picking-policy-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -45,22 +38,13 @@ import { PickingPolicyService } from './picking-policy.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="picking-policy">
-        <header class="picking-policy__header">
-          <div>
-            <h1>{{ 'nav.pickingPolicies' | translate }}</h1>
-            <p class="picking-policy__subtitle">{{ 'pickingPolicies.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:picking-policies:write')) {
-            <p-button [label]="'pickingPolicies.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.pickingPolicies' | translate"
+      [subtitle]="'pickingPolicies.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:picking-policies:write')) {
+            <p-button
+          actions [label]="'pickingPolicies.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <p-message severity="info" [closable]="false">
           {{ 'pickingPolicies.defaultHint' | translate }}
@@ -149,7 +133,7 @@ import { PickingPolicyService } from './picking-policy.service';
             </ng-template>
           </p-table>
         </div>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="editing() !== null || creating()"
@@ -229,8 +213,7 @@ import { PickingPolicyService } from './picking-policy.service';
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './picking-policy.page.scss',
 })
 export class PickingPolicyPage {
