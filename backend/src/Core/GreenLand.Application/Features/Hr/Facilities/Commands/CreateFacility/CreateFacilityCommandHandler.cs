@@ -36,7 +36,8 @@ public sealed class CreateFacilityCommandHandler(IUnitOfWork unitOfWork, IApplic
             request.Country,
             request.City,
             request.Address,
-            request.TimeZone);
+            request.TimeZone,
+            request.Currency);
 
         await repository.AddAsync(facility, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

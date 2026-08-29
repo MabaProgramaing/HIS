@@ -19,6 +19,7 @@
     "city": "City",
     "address": "Address",
     "timeZone": "Time Zone",
+    "currency": "Currency",
     "nameEnglish": "Name (English)",
     "nameArabic": "Name (Arabic)",
     "showInactive": "Show inactive",

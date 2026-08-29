@@ -24,6 +24,7 @@ export interface Facility {
   city: string | null;
   address: string | null;
   timeZone: string | null;
+  currency: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -38,6 +39,7 @@ export interface CreateFacilityRequest {
   city: string | null;
   address: string | null;
   timeZone: string | null;
+  currency: string | null;
 }
 
 export interface UpdateFacilityRequest {
@@ -49,4 +51,5 @@ export interface UpdateFacilityRequest {
   city: string | null;
   address: string | null;
   timeZone: string | null;
+  currency: string | null;
 }

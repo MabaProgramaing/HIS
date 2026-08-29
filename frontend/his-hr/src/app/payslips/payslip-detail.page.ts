@@ -51,6 +51,7 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
 
           <section class="contract-form__card">
             <div class="contract-form__section-title">{{ 'payslips.detail.summary' | translate }}</div>
+            <p>{{ 'common.currency' | translate }}: {{ p.currency ?? '—' }}</p>
             <p>{{ 'payslips.detail.baseSalary' | translate }}: {{ p.baseSalarySnapshot }}</p>
             <p>{{ 'payslips.detail.grossEarnings' | translate }}: {{ p.grossEarnings }}</p>
             <p>{{ 'payslips.detail.totalDeductions' | translate }}: {{ p.totalDeductions }}</p>

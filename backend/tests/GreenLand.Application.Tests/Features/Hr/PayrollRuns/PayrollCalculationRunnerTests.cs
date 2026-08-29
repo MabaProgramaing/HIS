@@ -50,7 +50,7 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
         _orgUnitId = orgUnit.Id;
     }
 
-    private Guid CreateEmployeeWithActiveContract(string code, decimal baseSalary, DateOnly hireDate, DateOnly contractStartDate)
+    private Guid CreateEmployeeWithActiveContract(string code, decimal baseSalary, DateOnly hireDate, DateOnly contractStartDate, string? currency = null)
     {
         var position = Position.Create($"POS-{code}", _jobId, _facilityId, _orgUnitId, PositionEmploymentType.FullTime);
         position.MarkFilled();
@@ -61,7 +61,7 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
 
         var contract = EmploymentContract.Create(
             $"CTR-{code}", employee.Id, position.Id, ContractType.Permanent, contractStartDate, null,
-            null, null, baseSalary, null, null, null);
+            null, null, baseSalary, null, null, null, currency: currency);
         contract.Activate();
 
         _fixture.DbContext.AddRange(position, employee, contract);
@@ -408,6 +408,44 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
         // must not decrement it a second time for the same standing installment.
         Assert.Equal(1100.00m, _fixture.DbContext.EmployeeLoans.AsNoTracking().Single(l => l.Id == loan.Id).Balance);
         Assert.DoesNotContain(GetLines(GetPayslip(retroactiveRun.Id, employeeId).Id), l => l.ComponentCodeSnapshot == "LOAN");
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_ContractHasCurrency_PayslipUsesContractCurrency()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("CUR1", baseSalary: 3100m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1), currency: "usd");
+
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(run, employeeId)).Success);
+
+        Assert.Equal("USD", GetPayslip(run.Id, employeeId).Currency);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_ContractHasNoCurrency_PayslipFallsBackToFacilityCurrency()
+    {
+        var facility = _fixture.DbContext.Facilities.Single(f => f.Id == _facilityId);
+        facility.Update("Main Hospital", FacilityType.Hospital, null, null, null, null, null, "eur");
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var employeeId = CreateEmployeeWithActiveContract("CUR2", baseSalary: 3100m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(run, employeeId)).Success);
+
+        Assert.Equal("EUR", GetPayslip(run.Id, employeeId).Currency);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_NeitherContractNorFacilityHasCurrency_PayslipCurrencyIsNull()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("CUR3", baseSalary: 3100m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        Assert.True((await CalculateAndSaveAsync(run, employeeId)).Success);
+
+        Assert.Null(GetPayslip(run.Id, employeeId).Currency);
     }
 
     public void Dispose() => _fixture.Dispose();

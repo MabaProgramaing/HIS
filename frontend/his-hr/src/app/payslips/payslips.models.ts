@@ -22,6 +22,7 @@ export interface Payslip {
   employeeName: string;
   positionId: string;
   baseSalarySnapshot: number;
+  currency: string | null;
   grossEarnings: number;
   totalDeductions: number;
   totalEmployerContributions: number;

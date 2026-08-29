@@ -91,13 +91,13 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
 
         var columns = new List<ReportColumn>
         {
-            new("employee", "Employee"), new("orgUnit", "Department"), new("baseSalary", "Base Salary"),
+            new("employee", "Employee"), new("orgUnit", "Department"), new("baseSalary", "Base Salary"), new("currency", "Currency"),
             new("grossEarnings", "Gross Earnings"), new("totalDeductions", "Total Deductions"),
             new("totalEmployerContributions", "Employer Contributions"), new("netPay", "Net Pay"), new("status", "Status")
         };
 
         var data = payslips.OrderBy(p => info.GetValueOrDefault(p.Id).Name).Select(p => Row(columns,
-            info.GetValueOrDefault(p.Id).Name, info.GetValueOrDefault(p.Id).OrgUnitName, p.BaseSalarySnapshot,
+            info.GetValueOrDefault(p.Id).Name, info.GetValueOrDefault(p.Id).OrgUnitName, p.BaseSalarySnapshot, p.Currency,
             p.GrossEarnings, p.TotalDeductions, p.TotalEmployerContributions, p.NetPay, p.Status.ToString()));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
@@ -110,13 +110,13 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
         var columns = new List<ReportColumn>
         {
             new("payrollRunNumber", "Payroll Run"), new("payPeriodStart", "Period Start"), new("payPeriodEnd", "Period End"),
-            new("payslipCount", "Employees Paid"), new("grossEarnings", "Gross Earnings"), new("totalDeductions", "Total Deductions"),
+            new("payslipCount", "Employees Paid"), new("currency", "Currency"), new("grossEarnings", "Gross Earnings"), new("totalDeductions", "Total Deductions"),
             new("totalEmployerContributions", "Employer Contributions"), new("netPay", "Net Pay")
         };
 
         var row = totals is null
             ? Row(columns)
-            : Row(columns, totals.PayrollRunNumber, totals.PayPeriodStart, totals.PayPeriodEnd, totals.PayslipCount,
+            : Row(columns, totals.PayrollRunNumber, totals.PayPeriodStart, totals.PayPeriodEnd, totals.PayslipCount, totals.Currency,
                 totals.GrossEarnings, totals.TotalDeductions, totals.TotalEmployerContributions, totals.NetPay);
 
         return Paginate(columns, [row], request.PageNumber, request.PageSize);

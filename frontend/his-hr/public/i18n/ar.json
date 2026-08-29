@@ -19,6 +19,7 @@
     "city": "المدينة",
     "address": "العنوان",
     "timeZone": "المنطقة الزمنية",
+    "currency": "العملة",
     "nameEnglish": "الاسم (إنجليزي)",
     "nameArabic": "الاسم (عربي)",
     "showInactive": "إظهار غير النشط",

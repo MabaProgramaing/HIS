@@ -13,6 +13,7 @@ public sealed class PayslipConfiguration : IEntityTypeConfiguration<Payslip>
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.BaseSalarySnapshot).HasPrecision(18, 2).IsRequired();
+        builder.Property(p => p.Currency).HasMaxLength(3);
         builder.Property(p => p.GrossEarnings).HasPrecision(18, 2).IsRequired();
         builder.Property(p => p.TotalDeductions).HasPrecision(18, 2).IsRequired();
         builder.Property(p => p.TotalEmployerContributions).HasPrecision(18, 2).IsRequired();

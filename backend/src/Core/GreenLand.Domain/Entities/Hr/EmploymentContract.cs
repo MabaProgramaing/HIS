@@ -39,6 +39,11 @@ public sealed class EmploymentContract : AuditableEntity
 
     public decimal? WorkHoursPerWeek { get; private set; }
 
+    /// <summary>The 3-letter ISO 4217 currency <see cref="BaseSalary"/> is denominated in (spec §17 "Currency
+    /// and pay frequency"). Nullable -- a contract with no explicit override falls back to its <see cref="Facility"/>'s
+    /// own default currency wherever the salary is actually used (e.g. payroll calculation).</summary>
+    public string? Currency { get; private set; }
+
     /// <summary>Set only when this contract's <see cref="BaseSalary"/> is band/step-driven (spec §59) --
     /// null for a contract whose salary was negotiated/entered directly, e.g. at initial hire before any
     /// <see cref="SalaryStep"/> catalog exists for the role.</summary>
@@ -80,7 +85,8 @@ public sealed class EmploymentContract : AuditableEntity
         int version = 1,
         Guid? supersedesContractId = null,
         ContractRevisionType? revisionType = null,
-        Guid? salaryStepId = null)
+        Guid? salaryStepId = null,
+        string? currency = null)
     {
         if (string.IsNullOrWhiteSpace(contractNumber))
             throw new ArgumentException("Contract number is required.", nameof(contractNumber));
@@ -93,6 +99,9 @@ public sealed class EmploymentContract : AuditableEntity
 
         if (endDate is not null && endDate < startDate)
             throw new ArgumentException("End date cannot be before the start date.", nameof(endDate));
+
+        if (!string.IsNullOrWhiteSpace(currency) && currency.Trim().Length != 3)
+            throw new ArgumentException("Currency must be a 3-letter ISO 4217 code.", nameof(currency));
 
         return new EmploymentContract
         {
@@ -111,6 +120,7 @@ public sealed class EmploymentContract : AuditableEntity
             AllowancesTotal = allowancesTotal,
             WorkHoursPerWeek = workHoursPerWeek,
             SalaryStepId = salaryStepId,
+            Currency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant(),
             Clauses = string.IsNullOrWhiteSpace(clauses) ? null : clauses.Trim(),
             Status = ContractStatus.Draft
         };
@@ -125,13 +135,17 @@ public sealed class EmploymentContract : AuditableEntity
         decimal? baseSalary,
         decimal? allowancesTotal,
         decimal? workHoursPerWeek,
-        string? clauses)
+        string? clauses,
+        string? currency = null)
     {
         if (Status != ContractStatus.Draft)
             throw new InvalidOperationException("Only a draft contract's terms can be edited directly.");
 
         if (endDate is not null && endDate < startDate)
             throw new ArgumentException("End date cannot be before the start date.", nameof(endDate));
+
+        if (!string.IsNullOrWhiteSpace(currency) && currency.Trim().Length != 3)
+            throw new ArgumentException("Currency must be a 3-letter ISO 4217 code.", nameof(currency));
 
         ContractType = contractType;
         StartDate = startDate;
@@ -141,6 +155,7 @@ public sealed class EmploymentContract : AuditableEntity
         BaseSalary = baseSalary;
         AllowancesTotal = allowancesTotal;
         WorkHoursPerWeek = workHoursPerWeek;
+        Currency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant();
         Clauses = string.IsNullOrWhiteSpace(clauses) ? null : clauses.Trim();
     }
 

@@ -92,6 +92,51 @@ public class EmploymentContractTests
         Assert.Equal(ContractStatus.Superseded, contract.Status);
     }
 
+    [Fact]
+    public void Create_WithValidCurrency_NormalizesToUpperInvariant()
+    {
+        var contract = EmploymentContract.Create(
+            "CTR-0002", Guid.NewGuid(), Guid.NewGuid(), ContractType.Permanent,
+            new DateOnly(2026, 1, 1), null, 3, 30, 5000m, 500m, 40m, null, currency: "usd");
+
+        Assert.Equal("USD", contract.Currency);
+    }
+
+    [Fact]
+    public void Create_WithInvalidCurrencyLength_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => EmploymentContract.Create(
+            "CTR-0003", Guid.NewGuid(), Guid.NewGuid(), ContractType.Permanent,
+            new DateOnly(2026, 1, 1), null, 3, 30, 5000m, 500m, 40m, null, currency: "US"));
+    }
+
+    [Fact]
+    public void Create_WithNoCurrency_LeavesItNull()
+    {
+        var contract = CreateValidContract();
+
+        Assert.Null(contract.Currency);
+    }
+
+    [Fact]
+    public void UpdateDraftTerms_WithValidCurrency_NormalizesToUpperInvariant()
+    {
+        var contract = CreateValidContract();
+
+        contract.UpdateDraftTerms(ContractType.Permanent, new DateOnly(2026, 1, 1), null, 3, 30, 5000m, 500m, 40m, null, currency: "eur");
+
+        Assert.Equal("EUR", contract.Currency);
+    }
+
+    [Fact]
+    public void UpdateDraftTerms_WithInvalidCurrencyLength_Throws()
+    {
+        var contract = CreateValidContract();
+
+        Assert.Throws<ArgumentException>(() => contract.UpdateDraftTerms(
+            ContractType.Permanent, new DateOnly(2026, 1, 1), null, 3, 30, 5000m, 500m, 40m, null, currency: "EURO"));
+    }
+
     private static EmploymentContract CreateValidContract() =>
         EmploymentContract.Create(
             "CTR-0001", Guid.NewGuid(), Guid.NewGuid(), ContractType.Permanent,

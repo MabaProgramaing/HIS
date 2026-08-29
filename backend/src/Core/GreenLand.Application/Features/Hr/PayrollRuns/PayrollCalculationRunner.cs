@@ -65,6 +65,14 @@ public static class PayrollCalculationRunner
 
         var position = await unitOfWork.Repository<Position>().GetByIdAsync(employee.CurrentPositionId, cancellationToken);
         var facilityId = position?.FacilityId;
+
+        // Spec §17/§48.1 "Currency and pay frequency": the contract's own override wins; a contract with none set
+        // falls back to its facility's default rather than being left ambiguous.
+        var facilityCurrency = facilityId is null
+            ? null
+            : await dbContext.Facilities.AsNoTracking().Where(f => f.Id == facilityId).Select(f => f.Currency).FirstOrDefaultAsync(cancellationToken);
+        var currency = activeContract.Currency ?? facilityCurrency;
+
         int? jobGradeLevel = null;
 
         if (position?.JobGradeId is not null)
@@ -278,7 +286,7 @@ public static class PayrollCalculationRunner
 
         if (existingPayslip is null)
         {
-            payslip = Payslip.Create(run.Id, employeeId, employee.CurrentPositionId, baseSalary);
+            payslip = Payslip.Create(run.Id, employeeId, employee.CurrentPositionId, baseSalary, currency);
             await payslipRepository.AddAsync(payslip, cancellationToken);
         }
         else

@@ -89,6 +89,10 @@ import { FacilityService } from './facility.service';
             }
           </div>
 
+          <div class="facility-form__row">
+            <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
+          </div>
+
           <div class="facility-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
             @if (isEditMode()) {
@@ -135,6 +139,7 @@ export class FacilityFormPage {
     city: [''],
     address: [''],
     timeZone: [''],
+    currency: [''],
   });
 
   constructor() {
@@ -159,6 +164,7 @@ export class FacilityFormPage {
           city: facility.city ?? '',
           address: facility.address ?? '',
           timeZone: facility.timeZone ?? '',
+          currency: facility.currency ?? '',
         });
         this.isActive.set(facility.isActive);
       });
@@ -213,6 +219,7 @@ export class FacilityFormPage {
           city: value.city || null,
           address: value.address || null,
           timeZone: value.timeZone || null,
+          currency: value.currency || null,
         })
       : this.facilityService.create(
           {
@@ -225,6 +232,7 @@ export class FacilityFormPage {
             city: value.city || null,
             address: value.address || null,
             timeZone: value.timeZone || null,
+            currency: value.currency || null,
           },
           crypto.randomUUID(),
         );
