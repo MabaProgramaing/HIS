@@ -144,6 +144,7 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
 
     /// <summary>Rebuilds the StockBalance projection from the authoritative ledger (reconciliation). Scope to one item/warehouse or leave both blank for all.</summary>
     [HttpPost("rebuild-stock-balance")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RebuildStockBalance([FromQuery] Guid? itemId, [FromQuery] Guid? warehouseId, CancellationToken cancellationToken)
     {

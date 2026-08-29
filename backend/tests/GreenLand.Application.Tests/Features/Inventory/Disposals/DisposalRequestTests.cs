@@ -235,7 +235,10 @@ public class DisposalRequestTests : IDisposable
         var result = await DisposeHandler().Handle(new RecordDisposalCommand(id), CancellationToken.None);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("Disposal.InsufficientStock", result.FirstError.Code);
+
+        // Distinct from the creation-time code: the request was satisfiable when it was raised, and
+        // the stock moved afterwards. A caller has to be able to tell a race from a mistake.
+        Assert.Equal("Disposal.StockNoLongerAvailable", result.FirstError.Code);
     }
 
     [Fact]

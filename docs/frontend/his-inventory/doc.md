@@ -1,6 +1,45 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-29 (UI pass over the P62–P71 pages)_
+_Last updated: 2026-08-29 (backend detail pass: validation, an N+1, and mid-era debt)_
+
+- **Backend detail pass (2026-08-29): request validation, one query bug, and older debt.**
+
+  **The headline was a real bug class, not polish.** 18 commands across the P62–P71 features had no
+  FluentValidation validator, and the established validators check things nothing else in the stack
+  checks — string lengths, enum ranges, GUID non-emptiness. Handlers check existence; aggregates check
+  invariants; **nothing checked field length**. `ValidationBehavior` short-circuits when no validator
+  is registered, `ExceptionHandlingBehavior` rethrows, and no source file handles `DbUpdateException`,
+  so an over-length string reached EF and came back as **HTTP 500 rather than 400**.
+
+  The certain crash was `AddConsignmentLineCommand.CurrencyCode`: the domain trimmed and upper-cased
+  it but never checked its length, against a three-character column. Any four-character currency code
+  was a guaranteed 500. 39 validators added across eight features, taking inventory coverage from
+  38/163 to **77/163** and those eight features from 0% to 100%. Lengths were read from the EF
+  configurations rather than from memory — a validator that disagrees with its column is worse than
+  none, because it rejects input the database would have accepted. 18 new tests pin the two together.
+
+  **One N+1, in recall cancellation.** `ProductRecallFeature` ran a query per lot inside a `foreach`
+  — and a recall is exactly the case with many lots, so it was slowest on the biggest withdrawals.
+  Both lookups are now batched with the `Contains` prefetch the module already uses elsewhere. A
+  multi-lot test covers it; a single-lot recall would have passed either way.
+
+  **One error code, two meanings.** `Disposal.InsufficientStock` was returned as both a 400 (at
+  creation) and a 409 (at destruction). The conflict case became `Disposal.StockNoLongerAvailable`:
+  one means the request was never satisfiable, the other that an approved quantity has since moved,
+  and a caller needs to tell a mistake from a race.
+
+  **Then debt that predates these phases**, at the user's request. `[Idempotent]` was missing from 22
+  state-changing POSTs — including `rebuild-stock-balance`, which rebuilds the whole projection. That
+  mattered more than it looks: the filter is opt-in per request and the shared API client *does* send
+  an `Idempotency-Key`, so those retries genuinely re-executed. Every Inventory POST now carries it,
+  and the attribute is a no-op without the header, so nothing existing changed. ~30 endpoints across
+  six mid-era controllers also gained `<summary>` docs; every Inventory endpoint is now documented.
+
+  **Measured clean, so deliberately untouched:** cancellation-token propagation (zero EF calls without
+  a token), `AsNoTracking` on read paths (all 61 query handlers), and multi-prefix error codes (each
+  tracks a distinct aggregate root — the established convention). Worth recording because it corrects
+  my own framing: the recent features were *fully compliant* on those, and the documentation and
+  idempotency debt lived entirely in older controllers.
 
 - **UI pass (2026-08-29): bringing the P62–P71 pages up to the module standard.**
 

@@ -15,6 +15,9 @@ namespace GreenLand.API.Controllers.Inventory;
 [Produces("application/json")]
 public sealed class ManufacturersController(ISender sender) : ControllerBase
 {
+    /// <summary>Lists manufacturers.</summary>
+    /// <param name="includeInactive">Include manufacturers that have been deactivated.</param>
+    /// <param name="search">Case-insensitive substring match against code or name.</param>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] bool includeInactive, [FromQuery] string? search, CancellationToken ct)
@@ -23,6 +26,7 @@ public sealed class ManufacturersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Registers a manufacturer. Referenced by items and by stock lots for traceability.</summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -32,6 +36,7 @@ public sealed class ManufacturersController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>Renames or re-details a manufacturer. The code is the stable identifier and does not change.</summary>
     [HttpPut("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateManufacturerCommand command, CancellationToken ct)
@@ -40,6 +45,10 @@ public sealed class ManufacturersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Activates or deactivates a manufacturer. Deactivating hides it from new selections without
+    /// deleting it, so stock lots that already reference it still resolve.
+    /// </summary>
     [HttpPut("{id:guid}/active")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveManufacturerRequest request, CancellationToken ct)

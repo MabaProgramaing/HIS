@@ -78,6 +78,7 @@ public sealed class CycleCountsController(ISender sender) : ControllerBase
 
     /// <summary>Starts a planned cycle count, moving it to InProgress.</summary>
     [HttpPost("{id:guid}/start")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
@@ -119,6 +120,7 @@ public sealed class CycleCountsController(ISender sender) : ControllerBase
 
     /// <summary>Cancels a planned or in-progress cycle count. No ledger impact.</summary>
     [HttpPost("{id:guid}/cancel")]
+    [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]

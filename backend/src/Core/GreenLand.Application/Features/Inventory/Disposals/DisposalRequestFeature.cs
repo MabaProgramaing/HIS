@@ -305,8 +305,11 @@ public sealed class RecordDisposalCommandHandler(
 
         if (onHand < disposal.Quantity)
         {
+            // Distinct from Disposal.InsufficientStock at creation: that means the request was never
+            // satisfiable, this means an approved quantity has since moved. A client keying off the
+            // code needs to tell those apart -- one is a mistake, the other is a race.
             return Result.Failure(Error.Conflict(
-                "Disposal.InsufficientStock",
+                "Disposal.StockNoLongerAvailable",
                 $"Only {onHand} remains in {disposal.SourceStockStatus} status; the approved {disposal.Quantity} is no longer there to destroy."));
         }
 
