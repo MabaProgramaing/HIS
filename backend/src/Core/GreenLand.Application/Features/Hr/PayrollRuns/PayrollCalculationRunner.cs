@@ -20,7 +20,16 @@ namespace GreenLand.Application.Features.Hr.PayrollRuns;
 ///
 /// Only pays <see cref="OvertimeRequest"/> rows already <see cref="OvertimeStatus.Validated"/> -- an
 /// unvalidated overtime request is a payroll *exception*, not silently-paid overtime, since Phase 6 built
-/// the Validate step specifically so payroll would have an authorized number. <see cref="PayrollSourceEventType.LeaveEncashment"/>
+/// the Validate step specifically so payroll would have an authorized number.
+///
+/// Spec §18.2 premium mutual exclusion, extended to Overtime: a weekend/holiday day's Weekend/Holiday
+/// minutes cover every minute actually worked that day (<c>AttendanceCalculator</c> derives them from the
+/// same raw workingMinutes overtime is measured against), so paying full overtime AND the full weekend/
+/// holiday premium for the same overlapping minutes would double-pay them. Each <see cref="OvertimeRequest.OvertimeDate"/>'s
+/// validated minutes are subtracted from that specific day's Weekend/Holiday minutes before the period
+/// total feeds <c>WeekendMinutesRate</c>/<c>HolidayMinutesRate</c> -- overtime itself is still paid in full
+/// via <c>OvertimeHoursRate</c>, so no minute goes unpaid, it just isn't paid under two premiums at once.
+/// <see cref="PayrollSourceEventType.LeaveEncashment"/>
 /// is deliberately never auto-computed here (see <c>AddManualPayslipLineCommand</c>) -- unlike a call-back or
 /// on-call event, "how many days to encash this run" has no natural period-based trigger; it is always a
 /// discrete, HR-specified amount.
@@ -92,9 +101,13 @@ public static class PayrollCalculationRunner
         var periodStart = run.PayPeriodStart;
         var periodEnd = run.PayPeriodEnd;
 
-        var validatedOvertimeMinutes = await dbContext.OvertimeRequests.AsNoTracking()
+        var validatedOvertimeByDate = await dbContext.OvertimeRequests.AsNoTracking()
             .Where(o => o.EmployeeId == employeeId && o.Status == OvertimeStatus.Validated && o.OvertimeDate >= periodStart && o.OvertimeDate <= periodEnd)
-            .SumAsync(o => (int?)o.ValidatedActualMinutes, cancellationToken) ?? 0;
+            .GroupBy(o => o.OvertimeDate)
+            .Select(g => new { Date = g.Key, Minutes = g.Sum(o => o.ValidatedActualMinutes ?? 0) })
+            .ToDictionaryAsync(x => x.Date, x => x.Minutes, cancellationToken);
+
+        var validatedOvertimeMinutes = validatedOvertimeByDate.Values.Sum();
 
         var unvalidatedOvertimeCount = await dbContext.OvertimeRequests.AsNoTracking()
             .CountAsync(o => o.EmployeeId == employeeId && o.Status == OvertimeStatus.Approved && o.OvertimeDate >= periodStart && o.OvertimeDate <= periodEnd, cancellationToken);
@@ -105,8 +118,18 @@ public static class PayrollCalculationRunner
 
         var lateMinutes = attendanceRecords.Sum(a => a.LateMinutes);
         var nightMinutes = attendanceRecords.Sum(a => a.NightMinutes);
-        var weekendMinutes = attendanceRecords.Sum(a => a.WeekendMinutes);
-        var holidayMinutes = attendanceRecords.Sum(a => a.HolidayMinutes);
+
+        // Spec §18.2 premium mutual exclusion, extended: a day's Weekend/Holiday minutes already count every
+        // minute actually worked that day, overtime included (AttendanceCalculator.Calculate derives both from
+        // the same raw workingMinutes) -- so validated overtime paid for a weekend/holiday day would otherwise
+        // ALSO draw the weekend/holiday premium for the exact same minutes. Each day's own validated overtime
+        // (matched by OvertimeRequest.OvertimeDate, the real per-day linkage that already exists) is subtracted
+        // from that day's Weekend/Holiday minutes before the period total is paid; overtime itself is still paid
+        // in full via OvertimeHoursRate below, so no minute goes unpaid, it just isn't paid twice.
+        var weekendMinutes = attendanceRecords.Sum(a =>
+            Math.Max(0, a.WeekendMinutes - validatedOvertimeByDate.GetValueOrDefault(a.AttendanceDate)));
+        var holidayMinutes = attendanceRecords.Sum(a =>
+            Math.Max(0, a.HolidayMinutes - validatedOvertimeByDate.GetValueOrDefault(a.AttendanceDate)));
 
         var unpaidLeaveRequests = await (
             from l in dbContext.LeaveRequests.AsNoTracking()

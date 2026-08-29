@@ -239,6 +239,50 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task CalculateForEmployeeAsync_ValidatedOvertimeOnAWeekendDay_DoesNotAlsoPayWeekendPremiumForTheSameMinutes()
+    {
+        // Spec §18.2 extended: AttendanceCalculator.Calculate derives WeekendMinutes from the same raw
+        // workingMinutes overtime is measured against, so a weekend day's overtime would otherwise draw both
+        // OvertimeHoursRate and WeekendMinutesRate for the exact same minutes. Employee worked 480 weekend
+        // minutes total that day; 120 of them were validated as overtime -- only the remaining 360 should
+        // still be paid at the weekend rate, while overtime is paid in full regardless.
+        var employeeId = CreateEmployeeWithActiveContract("WKOT", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("OT", PayrollComponentType.Earning, PayrollCalculationMethod.OvertimeHoursRate, rateValue: 25m);
+        CreatePayrollComponent("WKND", PayrollComponentType.Earning, PayrollCalculationMethod.WeekendMinutesRate, rateValue: 1m, order: 20);
+
+        var weekendDate = new DateOnly(2026, 3, 14); // a Saturday in this period, unrelated to the calendar's own weekend definition -- the record's own WeekendMinutes is asserted directly here, not derived
+        var attendanceRecord = AttendanceRecord.Create(
+            employeeId, weekendDate,
+            new AttendanceCalculationResult(
+                null, null, null, WorkingMinutes: 480, RequiredMinutes: 480, LateMinutes: 0, EarlyLeaveMinutes: 0,
+                OvertimeMinutes: 0, NightMinutes: 0, WeekendMinutes: 480, HolidayMinutes: 0, BreakMinutes: 0,
+                HasMissingPunch: false, IsAbsent: false, IsHoliday: false, IsWeekend: true),
+            DateTimeOffset.UtcNow);
+        _fixture.DbContext.AttendanceRecords.Add(attendanceRecord);
+
+        var overtimeRequest = OvertimeRequest.Create(employeeId, employeeId, OvertimeType.Planned, weekendDate, 2m, null);
+        overtimeRequest.Approve(employeeId, null, DateTimeOffset.UtcNow);
+        overtimeRequest.ValidateAgainstAttendance(120, DateTimeOffset.UtcNow); // 2 hours, on the same weekend day
+        _fixture.DbContext.OvertimeRequests.Add(overtimeRequest);
+
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        // 3000 base + 25/hr * 2h (OT, paid in full) + 1/min * (480 - 120) weekend minutes (OT-overlapping minutes excluded)
+        Assert.Equal(3410m, payslip.GrossEarnings);
+
+        var overtimeLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "OT");
+        Assert.Equal(50.00m, overtimeLine.Amount);
+        var weekendLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "WKND");
+        Assert.Equal(360.00m, weekendLine.Amount);
+    }
+
+    [Fact]
     public async Task CalculateForEmployeeAsync_ActiveLoanWithBalance_DeductsExactMonthlyInstallmentAndShrinksBalance()
     {
         var employeeId = CreateEmployeeWithActiveContract("LOAN", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
