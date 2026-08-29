@@ -70,6 +70,7 @@ public sealed class EssListMyPerformanceReviewsQueryHandlerTests : IDisposable
     {
         var review = PerformanceReview.Create(_employeeId, _cycleId, _reviewerId, PerformanceReviewType.Annual, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
         review.Start();
+        review.SkipSelfAssessment();
         review.RecordScores(4.5m, 4.0m, 3.5m, 5.0m, "Confidential draft note -- not ready for the employee yet.");
 
         _fixture.DbContext.PerformanceReviews.Add(review);
@@ -97,7 +98,7 @@ public sealed class EssListMyPerformanceReviewsQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_ReviewSubmitted_RevealsScoresAndManagerComments()
+    public async Task Handle_ReviewInCalibrationAfterSubmit_RevealsScoresAndManagerComments()
     {
         var review = CreateReviewInProgressWithScores();
         var tracked = _fixture.DbContext.PerformanceReviews.Single(r => r.Id == review.Id);
@@ -109,7 +110,7 @@ public sealed class EssListMyPerformanceReviewsQueryHandlerTests : IDisposable
 
         Assert.True(result.IsSuccess);
         var reviewDto = Assert.Single(result.Value.Items);
-        Assert.Equal("Submitted", reviewDto.Status);
+        Assert.Equal("Calibration", reviewDto.Status);
         Assert.NotNull(reviewDto.OverallScore);
         Assert.NotNull(reviewDto.ManagerComments);
         Assert.Equal(4.5m, reviewDto.GoalsScore);

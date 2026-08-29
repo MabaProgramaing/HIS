@@ -1931,7 +1931,13 @@
       "saveScores": "Save Scores",
       "sectionAcknowledge": "Acknowledge",
       "acknowledge": "Acknowledge",
-      "sectionDetails": "Details"
+      "sectionDetails": "Details",
+      "skipSelfAssessment": "Skip Self-Assessment",
+      "completeCalibration": "Complete Calibration",
+      "awaitingSelfAssessment": "Waiting on the employee's self-assessment, or skip it to move straight to manager scoring.",
+      "awaitingCalibration": "Waiting on calibration. Record a score adjustment from the Calibration Sessions page, or complete calibration if no adjustment is needed.",
+      "sectionSelfAssessment": "Self-Assessment",
+      "selfAssessmentSkipped": "Self-assessment was skipped for this review."
     },
     "ratings": {
       "goalsScoreLabel": "Goals Score",
@@ -1957,7 +1963,9 @@
     },
     "statuses": {
       "draft": "Draft",
+      "selfReview": "Self-Review",
       "inProgress": "In Progress",
+      "calibration": "Calibration",
       "submitted": "Submitted",
       "acknowledged": "Acknowledged"
     },
@@ -1969,7 +1977,9 @@
       "recordScoresFailed": "Failed to record scores.",
       "submitted": "Review submitted.",
       "acknowledged": "Review acknowledged.",
-      "actionInvalid": "That action is not valid right now."
+      "actionInvalid": "That action is not valid right now.",
+      "selfAssessmentSkipped": "Self-assessment skipped.",
+      "calibrationCompleted": "Calibration completed."
     }
   },
   "performanceReviewCycles": {
@@ -5781,7 +5791,14 @@
       "empty": "No performance reviews.",
       "cycle": "Cycle",
       "reviewer": "Reviewer",
-      "overallScore": "Overall Score"
+      "overallScore": "Overall Score",
+      "selfAssessmentTitle": "Self-Assessment — {{cycle}}",
+      "selfAssessmentComments": "Comments",
+      "submitSelfAssessment": "Submit Self-Assessment",
+      "toast": {
+        "selfAssessmentSubmitted": "Self-assessment submitted.",
+        "selfAssessmentFailed": "Failed to submit self-assessment."
+      }
     },
     "letters": {
       "title": "My Letters",

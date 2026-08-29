@@ -1931,7 +1931,13 @@
       "saveScores": "حفظ الدرجات",
       "sectionAcknowledge": "الإقرار",
       "acknowledge": "إقرار",
-      "sectionDetails": "التفاصيل"
+      "sectionDetails": "التفاصيل",
+      "skipSelfAssessment": "تخطي التقييم الذاتي",
+      "completeCalibration": "إنهاء المعايرة",
+      "awaitingSelfAssessment": "بانتظار التقييم الذاتي من الموظف، أو يمكن تخطيه للانتقال مباشرة إلى تقييم المدير.",
+      "awaitingCalibration": "بانتظار المعايرة. سجّل تعديل الدرجة من صفحة جلسات المعايرة، أو أنهِ المعايرة إذا لم يكن هناك تعديل مطلوب.",
+      "sectionSelfAssessment": "التقييم الذاتي",
+      "selfAssessmentSkipped": "تم تخطي التقييم الذاتي لهذا التقييم."
     },
     "ratings": {
       "goalsScoreLabel": "درجة الأهداف",
@@ -1957,7 +1963,9 @@
     },
     "statuses": {
       "draft": "مسودة",
+      "selfReview": "تقييم ذاتي",
       "inProgress": "قيد التنفيذ",
+      "calibration": "معايرة",
       "submitted": "مُرسل",
       "acknowledged": "تم الإقرار"
     },
@@ -1969,7 +1977,9 @@
       "recordScoresFailed": "فشل تسجيل الدرجات.",
       "submitted": "تم إرسال التقييم.",
       "acknowledged": "تم الإقرار بالتقييم.",
-      "actionInvalid": "هذا الإجراء غير متاح حاليًا."
+      "actionInvalid": "هذا الإجراء غير متاح حاليًا.",
+      "selfAssessmentSkipped": "تم تخطي التقييم الذاتي.",
+      "calibrationCompleted": "تم إنهاء المعايرة."
     }
   },
   "performanceReviewCycles": {
@@ -5781,7 +5791,14 @@
       "empty": "لا توجد تقييمات أداء.",
       "cycle": "دورة التقييم",
       "reviewer": "المقيّم",
-      "overallScore": "الدرجة الإجمالية"
+      "overallScore": "الدرجة الإجمالية",
+      "selfAssessmentTitle": "التقييم الذاتي — {{cycle}}",
+      "selfAssessmentComments": "ملاحظات",
+      "submitSelfAssessment": "إرسال التقييم الذاتي",
+      "toast": {
+        "selfAssessmentSubmitted": "تم إرسال التقييم الذاتي.",
+        "selfAssessmentFailed": "فشل إرسال التقييم الذاتي."
+      }
     },
     "letters": {
       "title": "خطاباتي",

@@ -15,7 +15,9 @@ export const PERFORMANCE_REVIEW_TYPES = [
  * returns Status.ToString(). `translationKey` maps to `performanceReviews.statuses.*` in the i18n catalogs. */
 export const PERFORMANCE_REVIEW_STATUSES = [
   { name: 'Draft', translationKey: 'draft' },
+  { name: 'SelfReview', translationKey: 'selfReview' },
   { name: 'InProgress', translationKey: 'inProgress' },
+  { name: 'Calibration', translationKey: 'calibration' },
   { name: 'Submitted', translationKey: 'submitted' },
   { name: 'Acknowledged', translationKey: 'acknowledged' },
 ] as const;
@@ -42,6 +44,22 @@ export interface PerformanceReview {
   submittedAt: string | null;
   acknowledgedAt: string | null;
   createdAt: string;
+  selfGoalsScore: number | null;
+  selfCompetenciesScore: number | null;
+  selfBehaviorScore: number | null;
+  selfAttendanceScore: number | null;
+  selfAssessmentComments: string | null;
+  selfAssessmentSkipped: boolean;
+  selfAssessmentSubmittedAt: string | null;
+  calibrationCompletedAt: string | null;
+}
+
+export interface SelfAssessmentRequest {
+  selfGoalsScore: number;
+  selfCompetenciesScore: number;
+  selfBehaviorScore: number;
+  selfAttendanceScore: number;
+  selfComments: string | null;
 }
 
 export interface CreatePerformanceReviewRequest {

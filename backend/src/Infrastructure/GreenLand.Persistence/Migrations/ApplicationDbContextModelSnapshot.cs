@@ -16601,6 +16601,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(4, 2)
                         .HasColumnType("numeric(4,2)");
 
+                    b.Property<DateTimeOffset?>("CalibrationCompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal?>("CompetenciesScore")
                         .HasPrecision(4, 2)
                         .HasColumnType("numeric(4,2)");
@@ -16660,6 +16663,32 @@ namespace GreenLand.Persistence.Migrations
                         .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<string>("SelfAssessmentComments")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("SelfAssessmentSkipped")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("SelfAssessmentSubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("SelfAttendanceScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<decimal?>("SelfBehaviorScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<decimal?>("SelfCompetenciesScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<decimal?>("SelfGoalsScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
 
                     b.Property<string>("Status")
                         .IsRequired()

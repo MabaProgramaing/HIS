@@ -389,6 +389,19 @@ public sealed class EssController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    public sealed record SelfAssessmentRequest(
+        decimal SelfGoalsScore, decimal SelfCompetenciesScore, decimal SelfBehaviorScore, decimal SelfAttendanceScore, string? SelfComments);
+
+    [HttpPut("performance-reviews/{id:guid}/self-assessment")]
+    public async Task<IActionResult> SubmitMyPerformanceReviewSelfAssessment(Guid id, [FromBody] SelfAssessmentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new EssSubmitMyPerformanceReviewSelfAssessmentCommand(
+                id, request.SelfGoalsScore, request.SelfCompetenciesScore, request.SelfBehaviorScore, request.SelfAttendanceScore, request.SelfComments),
+            cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("letters")]
     public async Task<IActionResult> ListMyLetters([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
     {
