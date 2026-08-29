@@ -23,7 +23,10 @@ public sealed class CreateCandidateCommandHandler(IUnitOfWork unitOfWork, IAppli
 
         var repository = unitOfWork.Repository<Candidate>();
 
-        var candidateNumber = $"CAN-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[..8]}".ToUpperInvariant();
+        // The last 8 hex characters of a version-7 GUID fall entirely within its random tail bits -- the
+        // leading characters are a millisecond timestamp and stay identical for ~65 seconds, which made two
+        // candidates created moments apart collide on the exact same number.
+        var candidateNumber = $"CAN-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[^8..]}".ToUpperInvariant();
 
         var existing = await repository.FirstOrDefaultAsync(new CandidateByNumberSpec(candidateNumber), cancellationToken);
 

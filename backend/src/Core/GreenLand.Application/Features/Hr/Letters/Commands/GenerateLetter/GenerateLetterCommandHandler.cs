@@ -83,7 +83,9 @@ public sealed class GenerateLetterCommandHandler(
 
         var renderedContent = GenerateLetterTemplateRenderer.Render(template.BodyTemplate, values);
 
-        var letterNumber = $"LTR-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[..8]}".ToUpperInvariant();
+        // Last 8 chars, not first -- a version-7 GUID's leading chars are a millisecond timestamp that stays
+        // identical for ~65 seconds, which would collide for two letters generated moments apart.
+        var letterNumber = $"LTR-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[^8..]}".ToUpperInvariant();
         var generatedBy = currentUser.Username ?? "system";
 
         var letter = GeneratedLetter.Create(letterNumber, template.Id, request.EmployeeId, renderedContent, generatedBy);
