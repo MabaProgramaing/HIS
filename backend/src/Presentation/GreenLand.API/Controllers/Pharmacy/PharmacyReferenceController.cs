@@ -39,4 +39,14 @@ public sealed class PharmacyReferenceController(ISender sender) : ControllerBase
         var result = await sender.Send(new SearchPharmacyStaffQuery(search, limit == 0 ? 20 : limit), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>Inventory units of measure, for the quantities a compounding formula is written in.</summary>
+    [HttpGet("units-of-measure")]
+    public async Task<IActionResult> UnitsOfMeasure(
+        [FromQuery] string? search, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var query = new SearchPharmacyUnitsOfMeasureQuery(search, limit == 0 ? 20 : limit);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
 }

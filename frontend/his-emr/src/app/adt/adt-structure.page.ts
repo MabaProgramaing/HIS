@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -13,7 +14,7 @@ import { AdtService } from './adt.service';
 @Component({
   selector: 'his-emr-adt-structure-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, AppShellLayoutComponent, EmrNavComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, AppShellLayoutComponent, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -43,6 +44,10 @@ import { AdtService } from './adt.service';
               <gl-input label="Code" formControlName="code" />
               <gl-input label="Name (English)" formControlName="nameEn" />
               <gl-input label="Name (Arabic)" formControlName="nameAr" />
+              <label class="adt-structure__field" for="adt-ward-care-level">
+                Care level
+                <p-select inputId="adt-ward-care-level" formControlName="careLevel" [options]="careLevels" />
+              </label>
               <gl-button [loading]="saving()" [disabled]="wardForm.invalid" (pressed)="createWard()">Add Ward</gl-button>
             </form>
           </section>
@@ -124,7 +129,10 @@ export class AdtStructurePage implements OnInit {
     code: ['', Validators.required],
     nameEn: ['', Validators.required],
     nameAr: [''],
+    careLevel: ['General'],
   });
+
+  protected readonly careLevels = ['General', 'HighDependency', 'IntensiveCare'];
 
   protected readonly roomForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -159,7 +167,7 @@ export class AdtStructurePage implements OnInit {
     const value = this.wardForm.getRawValue();
     this.saving.set(true);
 
-    this.adtService.createWard(value.code, value.nameEn, value.nameAr || null).subscribe({
+    this.adtService.createWard(value.code, value.nameEn, value.nameAr || null, value.careLevel).subscribe({
       next: () => {
         this.toastService.success('Ward created.');
         this.wardForm.reset({ code: '', nameEn: '', nameAr: '' });

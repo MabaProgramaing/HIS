@@ -33,6 +33,7 @@ public static class DependencyInjection
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IInventoryConcurrencyLock, InventoryConcurrencyLock>();
+        services.AddScoped<IPatientMergeExecutor, PatientMergeExecutor>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
         services.AddScoped<IIntegrationEventPublisher, InProcessIntegrationEventPublisher>();
         services.AddScoped<IInboxGuard, InboxGuard>();

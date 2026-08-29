@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
@@ -8,6 +9,9 @@ using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
+// Inventory has a ReturnDisposition of its own for supplier returns; these tests mean the pharmacy
+// one -- what happens to medication a ward hands back.
+using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
 
 // Inventory and Pharmacy each define a ReturnDisposition and this file uses types from both. These
 // tests mean the pharmacy one (Restock/Waste/Quarantine).
@@ -27,8 +31,12 @@ public class ReturnPipelineTests : IDisposable
 
     private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
 
+    private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
+
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock);
+        new(
+            _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
+            _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     [Fact]
     public async Task Restock_PutsQuantityBackAndFreesTheOrderRemainder()

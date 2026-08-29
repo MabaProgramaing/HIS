@@ -726,6 +726,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<MedicationDoseRule> MedicationDoseRules => Set<MedicationDoseRule>();
 
+    public DbSet<DecisionSupportImportBatch> DecisionSupportImportBatches => Set<DecisionSupportImportBatch>();
+
+    public DbSet<GrowthReference> GrowthReferences => Set<GrowthReference>();
+
+    public DbSet<PatientMergeRequest> PatientMergeRequests => Set<PatientMergeRequest>();
+
+    public DbSet<PacsConfiguration> PacsConfigurations => Set<PacsConfiguration>();
+
     public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
 
     public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();
@@ -759,6 +767,38 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<PharmacyReturnLine> PharmacyReturnLines => Set<PharmacyReturnLine>();
     public DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions => Set<ClinicalPharmacyIntervention>();
 
+    public DbSet<ControlledDrugRegisterEntry> ControlledDrugRegisterEntries => Set<ControlledDrugRegisterEntry>();
+
+    public DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations => Set<ControlledDrugReconciliation>();
+
+    public DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies => Set<ControlledDrugDiscrepancy>();
+    public DbSet<CompoundingFormula> CompoundingFormulas => Set<CompoundingFormula>();
+
+    public DbSet<CompoundingFormulaVersion> CompoundingFormulaVersions => Set<CompoundingFormulaVersion>();
+
+    public DbSet<CompoundingFormulaIngredient> CompoundingFormulaIngredients => Set<CompoundingFormulaIngredient>();
+
+    public DbSet<CompoundingOrder> CompoundingOrders => Set<CompoundingOrder>();
+
+    public DbSet<CompoundedPreparation> CompoundedPreparations => Set<CompoundedPreparation>();
+
+    public DbSet<CompoundingIngredientUse> CompoundingIngredientUses => Set<CompoundingIngredientUse>();
+
+    public DbSet<PreparationClinicalContext> PreparationClinicalContexts => Set<PreparationClinicalContext>();
+
+    public DbSet<PreparationLabValue> PreparationLabValues => Set<PreparationLabValue>();
+
+    public DbSet<PreparationSafetyCheck> PreparationSafetyChecks => Set<PreparationSafetyCheck>();
+
+    public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
+
+    public DbSet<NutritionComponentProfile> NutritionComponentProfiles => Set<NutritionComponentProfile>();
+
+    public DbSet<NutritionOrderComponent> NutritionOrderComponents => Set<NutritionOrderComponent>();
+
+    public DbSet<MedicationShortage> MedicationShortages => Set<MedicationShortage>();
+
+    public DbSet<RecallFollowUp> RecallFollowUps => Set<RecallFollowUp>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

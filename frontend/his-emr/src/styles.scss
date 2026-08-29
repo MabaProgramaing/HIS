@@ -3105,3 +3105,434 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   text-align: end;
   white-space: nowrap;
 }
+
+
+// --- Prescribing preflight (spec §30, §86) -----------------------------------
+
+.medications-tab__preflight {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 3px solid var(--gl-color-warning);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.medications-tab__preflight-finding {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.medications-tab__preflight-finding--critical {
+  color: var(--gl-color-danger);
+}
+
+.medications-tab__preflight-detail {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.decision-support__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.decision-support__field--wide {
+  grid-column: 1 / -1;
+}
+
+.decision-support__import-rejected {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  color: var(--gl-color-danger);
+}
+
+.decision-support__import-errors {
+  margin: 0;
+  padding-inline-start: var(--gl-space-5);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.adt-structure__field {
+  @include forms.field-label;
+}
+
+// --- Critical-care board (spec §45) ------------------------------------------
+
+.icu-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.icu-board__header h1 {
+  margin: 0;
+}
+
+.icu-board__hint,
+.icu-board__meta {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 70ch;
+}
+
+.icu-board__filter {
+  min-width: 16rem;
+}
+
+.icu-board__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+}
+
+.icu-board__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-bg);
+}
+
+// Stale observations are the board's whole point: they must be impossible to miss.
+.icu-board__card--stale {
+  border-inline-start: 3px solid var(--gl-color-warning);
+}
+
+.icu-board__card--critical {
+  border-inline-start: 3px solid var(--gl-color-danger);
+}
+
+.icu-board__card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+}
+
+.icu-board__patient {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--gl-color-primary);
+  cursor: pointer;
+  text-align: start;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.icu-board__bed {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  white-space: nowrap;
+}
+
+.icu-board__line {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.icu-board__code {
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.icu-board__vitals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.icu-board__stale {
+  margin: 0;
+  color: var(--gl-color-warning);
+  font-weight: 700;
+}
+
+.icu-board__flags {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  color: var(--gl-color-danger);
+}
+
+.icu-board__empty {
+  padding: var(--gl-space-5);
+}
+
+// --- Growth chart and reference administration (spec §46) --------------------
+
+.growth-tab__chart {
+  width: 100%;
+  max-width: 46rem;
+  height: auto;
+  background: var(--gl-color-bg);
+}
+
+.growth-tab__measure {
+  min-width: 13rem;
+}
+
+.growth-tab__axis {
+  stroke: var(--gl-color-border);
+  stroke-width: 1.5;
+}
+
+.growth-tab__grid {
+  stroke: var(--gl-color-border);
+  stroke-width: 0.5;
+  opacity: 0.5;
+}
+
+.growth-tab__tick {
+  font-size: 10px;
+  fill: var(--gl-color-text-muted);
+}
+
+.growth-tab__band {
+  fill: var(--gl-color-primary);
+  opacity: 0.07;
+}
+
+.growth-tab__curve {
+  fill: none;
+  stroke: var(--gl-color-text-muted);
+  stroke-width: 1;
+  opacity: 0.8;
+}
+
+.growth-tab__curve--median {
+  stroke: var(--gl-color-primary);
+  stroke-width: 1.5;
+}
+
+.growth-tab__curve-label {
+  font-size: 9px;
+  fill: var(--gl-color-text-muted);
+}
+
+.growth-tab__patient-line {
+  fill: none;
+  stroke: var(--gl-color-danger);
+  stroke-width: 2;
+}
+
+.growth-tab__point {
+  fill: var(--gl-color-danger);
+}
+
+.growth-tab__warning {
+  margin: 0 0 var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.growth-refs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.growth-refs__header h1 {
+  margin: 0;
+}
+
+.growth-refs__hint,
+.growth-refs__meta {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 75ch;
+}
+
+.growth-refs section form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+.growth-refs__field {
+  @include forms.field-label;
+}
+
+.growth-refs__name {
+  font-weight: 600;
+}
+
+.growth-refs__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--gl-space-3);
+}
+
+.growth-refs__rejected {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+  color: var(--gl-color-danger);
+}
+
+.growth-refs__errors {
+  margin: 0;
+  padding-inline-start: var(--gl-space-5);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+// --- Patient merges (spec §3) ------------------------------------------------
+
+.patient-merges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.patient-merges__header h1 {
+  margin: 0;
+}
+
+.patient-merges__hint,
+.patient-merges__meta {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 75ch;
+}
+
+.patient-merges__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.patient-merges__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-4) 0;
+  border-bottom: 1px solid var(--gl-color-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.patient-merges__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gl-space-3);
+}
+
+.patient-merges__pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+}
+
+.patient-merges__code {
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-merges__receipt {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.patient-merges__actions {
+  display: flex;
+  gap: var(--gl-space-3);
+}
+
+.patient-merges__review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gl-space-3);
+}
+
+.patient-form__merge-note {
+  margin: var(--gl-space-2) 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.pacs-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.pacs-settings__header h1 {
+  margin: 0;
+}
+
+.pacs-settings__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  max-width: 75ch;
+}
+
+.pacs-settings section form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+.pacs-settings__field {
+  @include forms.field-label;
+}
+
+.pacs-settings__field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.pacs-settings__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--gl-space-3);
+}

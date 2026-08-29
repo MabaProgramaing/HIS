@@ -593,15 +593,113 @@ the screen says so instead:
 3. **The decision-support knowledge base ships empty.** The engine is real; the pharmacology is not
    supplied, because inventing it would be worse than having none. The hospital loads its own rules.
 
+## Completion pass (2026-08-29)
+
+### EMR ↔ Pharmacy: one connected medication pathway (§86)
+
+**What changed.** Prescribing in the EMR was blind: every safety verdict arrived AFTER signing, and
+the formulary said nothing until a pharmacist bounced the order. The pathway now runs connected in
+both directions:
+
+- **Prescribing preflight** (`GET /emr/medications/prescribing-preflight`): as the prescriber picks
+  a medication and types a dose, the form shows — before signing — the decision-support findings
+  (interactions, cross-reactivity, dose range, duplicates, same-class), pharmacy's formulary status
+  and restrictions, any active shortage with its guidance, and the stocked alternatives. An
+  unmapped medication says plainly that pharmacy will queue it unresolved. Advisory, not blocking.
+- **One evaluator, two moments.** The checks were extracted into `PrescribingCheckEvaluator`,
+  shared by the preflight and the chart-alert handler: what the prescriber saw while typing and
+  what landed on the chart can never disagree.
+- **MAR knows what pharmacy did.** Every MAR row carries the pharmacy pipeline status and the
+  dispensed quantity. Recording a dose pharmacy never dispensed still works — ward stock exists —
+  but the confirm dialog says so in capitals, so it happens knowingly. This closes the loop the
+  wristband check opened: right patient, right drug, AND actually from pharmacy.
+- The rest of the pathway already existed on the pharmacy side (verification queue, dispense with
+  stock commit, eMAR reconciliation reading the MAR, ward returns) and is untouched.
+
+**Verification.** PASS — 4 preflight handler tests including the shared-evaluator and
+effective-dated-formulary cases.
+
+### Knowledge base loading dock (§61, §62)
+
+Import/export for the decision-support rules: JSON round-trip plus per-section CSV, rows referencing
+medications and catalog items by CODE (what a pharmacy spreadsheet actually carries), resolved
+server-side, all-or-nothing with row-level errors — half a safety knowledge base is worse than none.
+Every load records a batch (file, source, mode, counts, who, when); Replace retires prior content;
+retiring a batch switches off exactly the rules it loaded. Rules keep batch provenance so an alert
+that fired last March can still say which knowledge it fired from. **The content itself still ships
+empty by design** — licensed pharmacology is loaded, never invented.
+
+**Verification.** PASS — 3 import tests (resolution, all-or-nothing, replace + batch retirement).
+
+### Clinician directory (§80)
+
+`GET /emr/reference/lookup-users` serves the same autocomplete shape as every clinical lookup;
+`{ kind: 'users' }` was added to `ClinicalLookupSource`. The raw user-id inputs are gone: the
+surgeon on a booking (defaults to the signed-in surgeon) and the consultant on an acceptance are
+picked by name.
+
+### Critical-care board (§45)
+
+`Ward` gained a structured `CareLevel` (General / HighDependency / IntensiveCare), settable in
+Wards & Beds. `/icu-board` shows every occupied ICU/HDU bed with what an intensivist rounds on:
+latest observations and HOW STALE they are (the board sorts stalest-first — that is who the round
+goes to see), today's fluid balance from I/O records, devices in place, the latest reading of each
+assessment instrument, active IV infusions, unacknowledged criticals and alerts. Density over new
+capture: everything shown was already being recorded.
+
+### Paediatric growth charts (§46)
+
+`GrowthReferences` stores percentile curves (P3/P15/P50/P85/P97 by sex, measure, age-month) loaded
+from the standard the hospital adopts — WHO or national, imported as CSV under Growth References,
+validated (crossing percentiles reject the file), superseding per-series on re-import, and **never
+hardcoded**: a wrong percentile curve misclassifies every child at once. The Growth chart tab plots
+the child's weight/height/BMI from recorded vitals against the loaded curves as an inline SVG; with
+no reference loaded it plots the child's own trajectory and says the curves are missing.
+
+**Verification.** PASS — 3 tests (validation, per-series supersession, honest empty-reference chart).
+
+### Physical patient merge (§3)
+
+Detection existed; the merge now does. Request (from the duplicates panel, carrying the match
+evidence) → second-person review (nobody approves their own; rejection says why) → explicit
+execution. Execution repoints every clinical record in one transaction — tables are discovered from
+the EF model (any entity with a Guid PatientId, owned types and audit events excluded), so next
+month's clinical domain merges correctly without anyone remembering the merge exists. The duplicate
+chart survives deactivated with `MergedIntoPatientId`; the request keeps a per-table receipt of what
+moved. AuditEvents are deliberately NOT repointed: they are the append-only record of what actually
+happened at the time.
+
+**Verification.** PASS — 6 domain tests + 2 execution tests (records move, receipt written, source
+deactivated; unapproved merge refuses).
+
+### PACS seam (§41)
+
+`PacsConfigurations`: one admin-managed row — URL template with `{reference}`, display name,
+enabled flag — plus a settings page. The imaging tab renders "Open in <PACS>" for studies whose
+external reference is a bare accession number. **The embedded DICOM viewer stays deferred: there is
+no PACS in this deployment to integrate with. The seam is the deliverable.**
+
+### Browser QA pass (first one)
+
+The completion pass ended with the first real browser session over the module: local API on a
+fresh PostgreSQL (full migration chain from zero), seeded admin, `nx serve`, and the in-app
+browser driving the screens with live data. Verified rendering + live API round-trips on: the
+dashboard, the critical-care board (QA bed with observations and staleness), the growth tab (SVG
+percentile curves from an imported reference), the prescribing preflight (typing a duplicate
+medication produced the warning before signing), the ED board, shift handover, patient merges,
+growth references, PACS settings, decision support and the theatre list. The EMR→pharmacy intake
+was observed live: a prescription written in the chart appeared in the pharmacy queue as
+`Received` with the MAR row showing "not yet dispensed".
+
+**One real defect found and fixed**: both PACS frontend call sites used
+`/emr/imaging/pacs-configuration`; the controller lives at `/emr/imaging-studies/…`. Exactly the
+class of bug only a browser pass catches. QA database and fixtures were dropped afterwards.
+
 ## Still open
 
-1. **No PACS image viewer.** A radiology report can carry an external image reference, shown as a
-   link. An embedded viewer needs a PACS to talk to; there is none to integrate with here, so this
-   cannot be built rather than has not been.
-2. **Specialty workspaces are still thin.** No ICU workspace, no paediatric growth charts, and
-   obstetrics remains a pregnancy record. Weight-based dosing is now partly covered by the dose
-   rules. Growth charts additionally need percentile reference data, which is the same
-   load-your-own-reference shape as the decision-support rules.
-3. **No browser QA pass.** Verification has been build, lint, unit tests, route checks, endpoint
-   registration and bundle inspection. No pass has driven the redesigned screens with real data in
-   a real browser session.
+1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.
+2. **Obstetrics remains a pregnancy record** — no partograph or delivery workspace.
+3. **Decision-support and growth-reference CONTENT** — the hospital loads its licensed/adopted
+   data; both engines are complete and empty, and both screens say so.
+4. **§108+ of the specification has not been received** — recorded in the tracker as pending, not
+   invented.

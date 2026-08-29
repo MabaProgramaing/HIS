@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,11 @@ public sealed record DispenseLineDto(
     string? LotNumber,
     DateOnly? ExpiryDate,
     Guid? InventoryTransactionId,
-    bool IsLotOverride);
+    bool IsLotOverride,
+    Guid? SubstitutedForMedicationConceptId,
+    MedicationAlternativeType? SubstitutionType,
+    Guid? SubstitutionReasonItemId,
+    bool IsSubstitution);
 
 public sealed record DispenseDto(
     Guid Id,
@@ -176,7 +181,11 @@ internal static class DispenseReader
                 l.Line.LotNumber,
                 l.Line.ExpiryDate,
                 l.Line.InventoryTransactionId,
-                l.Line.IsLotOverride)).ToList())).ToList();
+                l.Line.IsLotOverride,
+                l.Line.SubstitutedForMedicationConceptId,
+                l.Line.SubstitutionType,
+                l.Line.SubstitutionReasonItemId,
+                l.Line.IsSubstitution)).ToList())).ToList();
     }
 }
 
@@ -240,7 +249,9 @@ public sealed record DispenseLineInput(
     Guid MedicationProductId,
     decimal Quantity,
     Guid? StockLotId = null,
-    Guid? LotOverrideReasonItemId = null);
+    Guid? LotOverrideReasonItemId = null,
+    Guid? SubstitutionReasonItemId = null,
+    Guid? SubstitutionApprovedByUserId = null);
 
 /// <summary>
 /// The single write that moves medication from the shelf to the patient (spec §24). One command
@@ -285,6 +296,7 @@ public sealed class FinalizeDispenseCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IInventoryStockGateway stockGateway,
+    IControlledDrugRegistrar controlledDrugRegistrar,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
     IDateTimeProvider clock) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
@@ -349,9 +361,12 @@ public sealed class FinalizeDispenseCommandHandler(
 
         var lines = new List<DispenseLine>();
 
+        var alternativeTypes = await LoadAlternativeTypesAsync(order, products.Values, cancellationToken);
+
         foreach (var input in request.Lines)
         {
             var product = products[input.MedicationProductId];
+            var isSubstitution = product.MedicationConceptId != order.MedicationConceptId;
 
             var line = DispenseLine.Create(
                 dispense.Id,
@@ -361,7 +376,11 @@ public sealed class FinalizeDispenseCommandHandler(
                 input.Quantity,
                 input.StockLotId,
                 isLotOverride: input.LotOverrideReasonItemId is not null,
-                lotOverrideReasonItemId: input.LotOverrideReasonItemId);
+                lotOverrideReasonItemId: input.LotOverrideReasonItemId,
+                substitutedForMedicationConceptId: isSubstitution ? order.MedicationConceptId : null,
+                substitutionType: isSubstitution ? alternativeTypes.GetValueOrDefault(product.MedicationConceptId) : null,
+                substitutionReasonItemId: isSubstitution ? input.SubstitutionReasonItemId : null,
+                substitutionApprovedByUserId: isSubstitution ? input.SubstitutionApprovedByUserId : null);
 
             lines.Add(line);
         }
@@ -399,6 +418,12 @@ public sealed class FinalizeDispenseCommandHandler(
         order.RecordDispensed(totalQuantity);
 
         dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
+
+        // The controlled-drug register is posted inside this transaction: a custody record that could
+        // lag behind the shelf would be worse than none (spec §22).
+        await controlledDrugRegistrar.RecordDispenseAsync(
+            request.PharmacyLocationId, order.PatientId, order.Id, lines,
+            pharmacistId, request.CheckedByUserId, clock.UtcNow, cancellationToken);
 
         // One chargeable fact per line, keyed by the line, so Billing dedupes on source identity
         // rather than guessing (spec §41). Staged in the outbox inside this same transaction.
@@ -484,9 +509,10 @@ public sealed class FinalizeDispenseCommandHandler(
 
             if (product.MedicationConceptId != order.MedicationConceptId)
             {
-                return Result.Failure<Dictionary<Guid, ProductRow>>(Error.Conflict(
-                    "Dispense.ProductMedicationMismatch",
-                    "A selected product is not a form of the ordered medication. Record a substitution instead."));
+                var substitutionGuard = await CheckSubstitutionAsync(product, order, request, cancellationToken);
+
+                if (substitutionGuard is not null)
+                    return Result.Failure<Dictionary<Guid, ProductRow>>(substitutionGuard);
             }
 
             if (product.IsControlled && !location.AllowsControlledDrugs)
@@ -517,6 +543,52 @@ public sealed class FinalizeDispenseCommandHandler(
         return Result.Success(products);
     }
 
+    /// <summary>
+    /// Dispensing something other than what was ordered (spec §40). Permitted only along a governed
+    /// <see cref="MedicationAlternative"/> relationship, with a coded reason, and — where the
+    /// relationship says so — the prescriber's agreement. Anything else is not a substitution, it is a
+    /// different medication.
+    /// </summary>
+    private async Task<Error?> CheckSubstitutionAsync(
+        ProductRow product, PharmacyOrder order, FinalizeDispenseCommand request, CancellationToken cancellationToken)
+    {
+        var input = request.Lines.First(l => l.MedicationProductId == product.Id);
+
+        var alternative = await dbContext.MedicationAlternatives.AsNoTracking()
+            .FirstOrDefaultAsync(
+                a => a.IsActive
+                     && a.MedicationConceptId == order.MedicationConceptId
+                     && a.AlternativeConceptId == product.MedicationConceptId,
+                cancellationToken);
+
+        if (alternative is null)
+        {
+            return Error.Conflict(
+                "Dispense.SubstitutionNotGoverned",
+                "This product is not an approved alternative for the ordered medication.");
+        }
+
+        if (input.SubstitutionReasonItemId is not { } reasonItemId)
+            return Error.Validation("Dispense.SubstitutionReasonRequired", "A substitution requires a coded reason.");
+
+        var reasonValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+            .AnyAsync(i => i.Id == reasonItemId && i.IsActive, cancellationToken);
+
+        if (!reasonValid)
+            return Error.Validation("Dispense.InvalidSubstitutionReason", "The selected substitution reason is not a valid catalog entry.");
+
+        // A therapeutic interchange crosses molecules, so the relationship usually demands the
+        // prescriber's agreement -- and the governance row, not this code, decides that.
+        if (alternative.RequiresPrescriberApproval && input.SubstitutionApprovedByUserId is null)
+        {
+            return Error.Conflict(
+                "Dispense.SubstitutionApprovalRequired",
+                "This substitution requires the prescriber's agreement before it can be dispensed.");
+        }
+
+        return null;
+    }
+
     private async Task StampLotDetailsAsync(List<DispenseLine> lines, CancellationToken cancellationToken)
     {
         var lotIds = lines.Where(l => l.StockLotId is not null).Select(l => l.StockLotId!.Value).Distinct().ToList();
@@ -535,6 +607,32 @@ public sealed class FinalizeDispenseCommandHandler(
             if (lot is not null)
                 line.StampLot(lot.LotNumber, lot.ExpiryDate);
         }
+    }
+
+    /// <summary>
+    /// How each substituted medication relates to the ordered one, read from the governance rows the
+    /// substitution check already validated so the line records the relationship rather than guessing it.
+    /// </summary>
+    private async Task<Dictionary<Guid, MedicationAlternativeType?>> LoadAlternativeTypesAsync(
+        PharmacyOrder order, IEnumerable<ProductRow> products, CancellationToken cancellationToken)
+    {
+        var substitutedConceptIds = products
+            .Select(p => p.MedicationConceptId)
+            .Where(conceptId => conceptId != order.MedicationConceptId)
+            .Distinct()
+            .ToList();
+
+        if (substitutedConceptIds.Count == 0)
+            return [];
+
+        var rows = await dbContext.MedicationAlternatives.AsNoTracking()
+            .Where(a => a.IsActive
+                        && a.MedicationConceptId == order.MedicationConceptId
+                        && substitutedConceptIds.Contains(a.AlternativeConceptId))
+            .Select(a => new { a.AlternativeConceptId, a.AlternativeType })
+            .ToListAsync(cancellationToken);
+
+        return rows.ToDictionary(a => a.AlternativeConceptId, a => (MedicationAlternativeType?)a.AlternativeType);
     }
 
     private sealed record ProductRow(

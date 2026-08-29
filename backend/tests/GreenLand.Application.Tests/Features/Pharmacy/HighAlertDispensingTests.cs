@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ClinicalPharmacy;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
@@ -26,6 +27,7 @@ public class HighAlertDispensingTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext,
             new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock),
+            new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     [Fact]

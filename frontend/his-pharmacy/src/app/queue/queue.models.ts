@@ -338,7 +338,14 @@ export interface RecordInterventionRequest {
 export interface FinalizeDispenseRequest {
   pharmacyOrderId: string;
   pharmacyLocationId: string;
-  lines: { medicationProductId: string; quantity: number; stockLotId: string | null; lotOverrideReasonItemId: string | null }[];
+  lines: {
+    medicationProductId: string;
+    quantity: number;
+    stockLotId: string | null;
+    lotOverrideReasonItemId: string | null;
+    substitutionReasonItemId?: string | null;
+    substitutionApprovedByUserId?: string | null;
+  }[];
   checkedByUserId: string | null;
   notes: string | null;
 }

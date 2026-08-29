@@ -21,7 +21,11 @@ import {
   DecisionSupportRuleType,
   DecisionSupportRules,
   DecisionSupportService,
+  ImportBatch,
+  ImportPayload,
+  ImportResult,
 } from './decision-support.service';
+import { CsvSection, csvToPayloadSection, downloadFile, exportToCsv } from './knowledge-base-file.util';
 
 const SEVERITIES: AlertSeverity[] = ['Informational', 'Warning', 'Critical'];
 const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical', 'Inhalation', 'Rectal', 'Other'];
@@ -77,6 +81,105 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
             have a therapeutic class, without which class-level rules cannot match them.
           </p>
         }
+
+        <his-emr-section heading="Knowledge base files" subtitle="licensed content in, provenance out">
+          <div class="decision-support__files">
+            <gl-button variant="secondary" (pressed)="exportJson()">Export JSON</gl-button>
+            <gl-button variant="secondary" (pressed)="exportCsv('interactions')">Interactions CSV</gl-button>
+            <gl-button variant="secondary" (pressed)="exportCsv('crossReactivity')">Cross-reactivity CSV</gl-button>
+            <gl-button variant="secondary" (pressed)="exportCsv('doseRules')">Dose rules CSV</gl-button>
+            @if (canManage()) {
+              <gl-button (pressed)="importOpen.set(!importOpen())">{{ importOpen() ? 'Cancel import' : 'Import…' }}</gl-button>
+            }
+          </div>
+
+          @if (importOpen()) {
+            <form [formGroup]="importForm" (ngSubmit)="runImport()">
+              <label class="decision-support__field decision-support__field--wide" for="ds-import-file">
+                File — the exported JSON, or one section's CSV
+                <input id="ds-import-file" type="file" accept=".json,.csv" (change)="onImportFile($event)" />
+              </label>
+
+              @if (pendingCsv()) {
+                <label class="decision-support__field" for="ds-import-section">
+                  Which rules does this CSV carry?
+                  <p-select inputId="ds-import-section" formControlName="csvSection" [options]="csvSections" />
+                </label>
+              }
+
+              <label class="decision-support__field" for="ds-import-mode">
+                Mode
+                <p-select inputId="ds-import-mode" formControlName="mode" [options]="importModes" />
+              </label>
+              <p class="decision-support__meta">
+                Merge adds alongside the active rules. Replace retires every active rule first — how last
+                year's content is switched off when the new load arrives.
+              </p>
+
+              <gl-input label="Content source (publisher, formulary year, committee)" formControlName="source" />
+
+              <div class="decision-support__form-actions">
+                <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
+                  Import{{ pendingFileName() ? ' ' + pendingFileName() : '' }}
+                </gl-button>
+              </div>
+            </form>
+          }
+
+          @if (importResult(); as result) {
+            @if (result.applied) {
+              <p class="decision-support__meta">
+                Applied: {{ result.interactionCount }} interaction(s), {{ result.crossReactivityCount }}
+                cross-reactivity rule(s), {{ result.doseRuleCount }} dose rule(s).
+              </p>
+            } @else {
+              <p class="decision-support__import-rejected">
+                Nothing was applied — the file has {{ result.errors.length }} problem(s). A safety knowledge
+                base loads whole or not at all.
+              </p>
+              <ul class="decision-support__import-errors">
+                @for (error of result.errors; track $index) {
+                  <li>{{ error.section }} row {{ error.rowNumber }}: {{ error.error }}</li>
+                }
+              </ul>
+            }
+          }
+        </his-emr-section>
+
+        <his-emr-section heading="Import history" [count]="batches().length">
+          @if (batches().length === 0) {
+            <his-emr-empty message="Nothing has been imported." hint="Hand-entered rules carry no batch; loaded content appears here with its provenance." />
+          } @else {
+            <p-table [value]="batches()" styleClass="gl-dense">
+              <ng-template #header>
+                <tr>
+                  <th>File</th>
+                  <th>Source</th>
+                  <th>Mode</th>
+                  <th>Loaded</th>
+                  <th>Rules</th>
+                  <th>Status</th>
+                  <th class="decision-support__actions-col">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-batch>
+                <tr [class.gl-row--inactive]="batch.isRetired">
+                  <td class="decision-support__name">{{ batch.fileName }}</td>
+                  <td>{{ batch.source }}</td>
+                  <td>{{ batch.mode }}</td>
+                  <td>{{ batch.importedByName ?? '—' }}<br /><small>{{ batch.importedAt.slice(0, 16).replace('T', ' ') }}</small></td>
+                  <td>{{ batch.interactionCount + batch.crossReactivityCount + batch.doseRuleCount }}</td>
+                  <td><his-emr-status-badge [value]="batch.isRetired ? 'Retired' : 'Active'" /></td>
+                  <td class="decision-support__actions-col">
+                    @if (canManage() && !batch.isRetired) {
+                      <gl-button variant="danger" (pressed)="retireBatch(batch)">Retire batch</gl-button>
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </his-emr-section>
 
         <his-emr-section heading="Drug interactions" [count]="rules()?.interactions?.length ?? null">
           @if (canManage()) {
@@ -409,8 +512,141 @@ export class DecisionSupportPage {
     source: ['', Validators.required],
   });
 
+  protected readonly batches = signal<ImportBatch[]>([]);
+  protected readonly importOpen = signal(false);
+  protected readonly importing = signal(false);
+  protected readonly importResult = signal<ImportResult | null>(null);
+  protected readonly pendingFileName = signal<string | null>(null);
+  protected readonly pendingCsv = signal<string | null>(null);
+  private pendingJson: Partial<ImportPayload> | null = null;
+
+  protected readonly importModes = ['Merge', 'Replace'];
+  protected readonly csvSections: CsvSection[] = ['interactions', 'crossReactivity', 'doseRules'];
+
+  protected readonly importForm = this.formBuilder.nonNullable.group({
+    mode: ['Merge' as 'Merge' | 'Replace', Validators.required],
+    csvSection: ['interactions' as CsvSection, Validators.required],
+    source: ['', Validators.required],
+  });
+
   constructor() {
     this.load();
+    this.loadBatches();
+  }
+
+  protected exportJson(): void {
+    this.decisionSupportService.exportRules(true).subscribe({
+      next: (exported) =>
+        downloadFile('decision-support-rules.json', JSON.stringify(exported, null, 2), 'application/json'),
+      error: () => this.toastService.error('Failed to export the knowledge base.'),
+    });
+  }
+
+  protected exportCsv(section: CsvSection): void {
+    this.decisionSupportService.exportRules(true).subscribe({
+      next: (exported) =>
+        downloadFile(`decision-support-${section}.csv`, exportToCsv(section, exported as never), 'text/csv'),
+      error: () => this.toastService.error('Failed to export the knowledge base.'),
+    });
+  }
+
+  protected onImportFile(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    this.pendingCsv.set(null);
+    this.pendingJson = null;
+    this.pendingFileName.set(null);
+    this.importResult.set(null);
+
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? '');
+      this.pendingFileName.set(file.name);
+
+      if (file.name.toLowerCase().endsWith('.json')) {
+        try {
+          const parsed = JSON.parse(text) as Partial<ImportPayload>;
+          this.pendingJson = parsed;
+        } catch {
+          this.toastService.error('The file is not valid JSON.');
+          this.pendingFileName.set(null);
+        }
+      } else {
+        this.pendingCsv.set(text);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  protected canImport(): boolean {
+    return this.importForm.valid && this.pendingFileName() !== null;
+  }
+
+  protected runImport(): void {
+    if (!this.canImport()) {
+      return;
+    }
+
+    const value = this.importForm.getRawValue();
+    let payload: ImportPayload;
+
+    try {
+      const csv = this.pendingCsv();
+      const sections = csv !== null ? csvToPayloadSection(value.csvSection, csv) : (this.pendingJson ?? {});
+
+      payload = {
+        fileName: this.pendingFileName() ?? 'unnamed',
+        source: value.source,
+        mode: value.mode,
+        interactions: sections.interactions ?? [],
+        crossReactivity: sections.crossReactivity ?? [],
+        doseRules: sections.doseRules ?? [],
+      };
+    } catch (error) {
+      this.toastService.error(error instanceof Error ? error.message : 'The file could not be read.');
+      return;
+    }
+
+    this.importing.set(true);
+
+    this.decisionSupportService.import(payload).subscribe({
+      next: (result) => {
+        this.importing.set(false);
+        this.importResult.set(result);
+
+        if (result.applied) {
+          this.toastService.success('Knowledge base loaded.');
+          this.importOpen.set(false);
+          this.load();
+          this.loadBatches();
+        }
+      },
+      error: () => {
+        this.importing.set(false);
+        this.toastService.error('The import failed. Nothing was applied.');
+      },
+    });
+  }
+
+  protected retireBatch(batch: ImportBatch): void {
+    this.decisionSupportService.retireBatch(batch.id).subscribe({
+      next: () => {
+        this.toastService.success('Batch retired — every rule it loaded is now inactive.');
+        this.load();
+        this.loadBatches();
+      },
+      error: () => this.toastService.error('Failed to retire the batch. No change was saved.'),
+    });
+  }
+
+  private loadBatches(): void {
+    this.decisionSupportService.listBatches().subscribe({
+      next: (batches) => this.batches.set(batches),
+      error: () => this.batches.set([]),
+    });
   }
 
   protected ageBand(rule: { minAgeYears: number | null; maxAgeYears: number | null }): string {

@@ -72,7 +72,9 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
           envs: POSTGRES_PASSWORD,JWT_SECRET,ADMIN_PASSWORD
-          command_timeout: 20m
+          # Cold-cache rebuilds (builder cache evicted by the 12GB prune on busy days) have hit
+          # the 20m limit and killed otherwise-healthy deploys; 35m gives them room to finish.
+          command_timeout: 35m
           script: |
             set -e
             cd "${{ env.APP_DIR }}"

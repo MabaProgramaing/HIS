@@ -16,3 +16,14 @@ public enum DispenseStatus
     Cancelled = 6,
     Reversed = 7,
 }
+
+public static class DispenseStatuses
+{
+    /// <summary>
+    /// Whether the medication actually left the pharmacy. A partial fill counts: the patient has the
+    /// doses in hand, and any report that only looks at <see cref="DispenseStatus.Finalized"/> quietly
+    /// omits every inpatient supply, which is partial by design (spec §25).
+    /// </summary>
+    public static bool IsDispensed(this DispenseStatus status) =>
+        status is DispenseStatus.Finalized or DispenseStatus.PartiallyFinalized;
+}

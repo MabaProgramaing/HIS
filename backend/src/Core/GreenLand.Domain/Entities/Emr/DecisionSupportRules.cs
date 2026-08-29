@@ -40,9 +40,14 @@ public sealed class DrugInteractionRule : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>The import batch that loaded this rule; null for rules entered by hand.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
     private DrugInteractionRule()
     {
     }
+
+    public void AttachToBatch(Guid importBatchId) => ImportBatchId = importBatchId;
 
     public static DrugInteractionRule Create(
         string leftLabel,
@@ -114,9 +119,14 @@ public sealed class AllergyCrossReactivityRule : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>The import batch that loaded this rule; null for rules entered by hand.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
     private AllergyCrossReactivityRule()
     {
     }
+
+    public void AttachToBatch(Guid importBatchId) => ImportBatchId = importBatchId;
 
     public static AllergyCrossReactivityRule Create(
         Guid allergenItemId,
@@ -190,9 +200,14 @@ public sealed class MedicationDoseRule : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>The import batch that loaded this rule; null for rules entered by hand.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
     private MedicationDoseRule()
     {
     }
+
+    public void AttachToBatch(Guid importBatchId) => ImportBatchId = importBatchId;
 
     public static MedicationDoseRule Create(
         Guid medicationDefinitionId,

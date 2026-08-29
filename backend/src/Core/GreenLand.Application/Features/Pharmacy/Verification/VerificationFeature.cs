@@ -76,23 +76,20 @@ public sealed record VerificationContextDto(
     bool RequiresRenalAdjustment,
     bool RequiresHepaticAdjustment,
     Guid? LasaGroupItemId,
-    /// <summary>Other medications in the same look-alike/sound-alike group -- the ones this could be confused with (spec §21).</summary>
+    // Other medications in the same look-alike/sound-alike group -- the ones this could be
+    // confused with (spec §21).
     IReadOnlyList<string> LasaSiblings,
     AntimicrobialRestrictionLevel AntimicrobialLevel,
     FormularyStatus? FormularyStatus,
     bool RequiresFormularyApproval,
     IReadOnlyList<string> ActiveAllergies,
     IReadOnlyList<string> OtherActiveMedications,
-    /// <summary>
-    /// Decision-support findings the EMR knowledge base already produced for this order (spec §17).
-    /// Pharmacy consumes them rather than re-implementing the rules, and carries the rule source and
-    /// version through onto any finding the pharmacist accepts.
-    /// </summary>
+    // Decision-support findings the EMR knowledge base already produced for this order (spec §17).
+    // Pharmacy consumes them rather than re-implementing the rules, and carries the rule source and
+    // version through onto any finding the pharmacist accepts.
     IReadOnlyList<DecisionSupportFindingDto> DecisionSupportFindings,
-    /// <summary>
-    /// True when the knowledge base holds no rules at all. Surfaced rather than hidden: the spec
-    /// forbids implying that checks succeeded when they could not run (§17).
-    /// </summary>
+    // True when the knowledge base holds no rules at all. Surfaced rather than hidden: the spec
+    // forbids implying that checks succeeded when they could not run (§17).
     bool DecisionSupportUnavailable,
     PharmacyVerificationDto? LatestVerification,
     IReadOnlyList<PrescriberClarificationDto> OpenClarifications);
