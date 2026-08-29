@@ -821,3 +821,48 @@ public sealed class TemperatureExcursionReviewedToOutboxHandler(
             cancellationToken);
     }
 }
+
+
+public sealed class InventoryAdjustedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<InventoryAdjustedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<InventoryAdjustedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.InventoryAdjusted, "InventoryAdjustment", e.InventoryAdjustmentId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["lineCount"] = e.LineCount.ToString(CultureInfo.InvariantCulture),
+                    ["totalValueImpact"] = e.TotalValueImpact.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ShipmentDelayedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ShipmentDelayedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ShipmentDelayedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ShipmentDelayed, "PurchaseOrder", e.PurchaseOrderId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["supplierId"] = e.SupplierId.ToString(),
+                    ["purchaseOrderLineId"] = e.PurchaseOrderLineId.ToString(),
+                    ["requestedDate"] = e.RequestedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["confirmedDate"] = e.ConfirmedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["delayDays"] = e.DelayDays.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
