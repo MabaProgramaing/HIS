@@ -520,7 +520,8 @@
     "replenishment": "Replenishment",
     "classification": "ABC / VED",
     "barcodes": "Barcodes & Labels",
-    "coldChain": "Cold Chain"
+    "coldChain": "Cold Chain",
+    "supplierScorecards": "Supplier Scorecards"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2288,5 +2289,26 @@
       "ResolvedStockUsable": "Stock usable",
       "ResolvedStockCompromised": "Stock compromised"
     }
+  },
+  "scorecards": {
+    "subtitle": "How suppliers actually performed — measured from orders, receipts and inspections, not stored.",
+    "run": "Run",
+    "score": "Score",
+    "onTime": "On time",
+    "quality": "Quality",
+    "fillRate": "Fill rate",
+    "orders": "Received / placed",
+    "problems": "Problems",
+    "unrated": "Unrated",
+    "avgDelay": "avg {{days}} days late",
+    "rejected": "{{qty}} rejected",
+    "coldChain": "{{count}} cold-chain failure(s)",
+    "discrepancies": "{{count}} receipt discrepancy(ies)",
+    "openReturns": "{{count}} open return(s)",
+    "methodHint": "On-time is measured against the confirmed delivery date where the supplier gave one, falling back to the date requested — judging them against a date they never agreed to measures the buyer's optimism, not their reliability. The composite weights on-time and quality at 40% each and fill rate at 20%, renormalised over whichever measures have data.",
+    "unratedNote": "{{count}} supplier(s) had no measurable activity in this period and are shown unrated rather than scored zero.",
+    "loadError": "Scorecards could not be loaded.",
+    "emptyTitle": "No suppliers to score",
+    "emptySubtitle": "Place and receive purchase orders, and performance appears here."
   }
 }

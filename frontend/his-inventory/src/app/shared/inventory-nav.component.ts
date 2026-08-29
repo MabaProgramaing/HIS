@@ -52,6 +52,7 @@ export class InventoryNavComponent {
     { key: 'nav.barcodes', icon: 'pi-qrcode', routerLink: '/barcodes' },
     { key: 'nav.warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
     { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
+    { key: 'nav.supplierScorecards', icon: 'pi-star', routerLink: '/supplier-scorecards' },
     { key: 'nav.manufacturers', icon: 'pi-building', routerLink: '/manufacturers' },
     { key: 'nav.procedureTemplates', icon: 'pi-list-check', routerLink: '/procedure-templates' },
 

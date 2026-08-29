@@ -412,6 +412,7 @@ public static class IdentitySeeder
         ("inventory:coldchain:read", "View temperature readings, excursions, and cold-chain status."),
         ("inventory:coldchain:record", "Record temperature readings."),
         ("inventory:coldchain:review", "Assess whether stock survived a temperature excursion."),
+        ("inventory:suppliers:scorecard", "View measured supplier delivery and quality performance."),
         ("inventory:patient-consumption:read", "View patient-level consumption and trace chains (clinical authorization required)."),
         ("inventory:integration:consume", "Accept inbound consumption messages from clinical systems (service-to-service)."),
         ("inventory:procedure-templates:read", "View procedure templates, kits, and material demand."),
