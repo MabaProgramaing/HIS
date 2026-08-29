@@ -90,6 +90,7 @@ export class InventoryNavComponent {
     { key: 'nav.expiringStock', icon: 'pi-calendar-times', routerLink: '/expiring-stock' },
     { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain' },
     { key: 'nav.stockValuation', icon: 'pi-wallet', routerLink: '/stock-valuation' },
+    { key: 'nav.analytics', icon: 'pi-chart-line', routerLink: '/analytics' },
     { key: 'nav.classification', icon: 'pi-sort-amount-down', routerLink: '/classification' },
     { key: 'nav.consumptionReport', icon: 'pi-user', routerLink: '/consumption-report' },
     { key: 'nav.traceExplorer', icon: 'pi-sitemap', routerLink: '/trace' },

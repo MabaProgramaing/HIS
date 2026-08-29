@@ -521,7 +521,8 @@
     "classification": "ABC / VED",
     "barcodes": "Barcodes & Labels",
     "coldChain": "Cold Chain",
-    "supplierScorecards": "Supplier Scorecards"
+    "supplierScorecards": "Supplier Scorecards",
+    "analytics": "Analytics & KPIs"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2310,5 +2311,34 @@
     "loadError": "Scorecards could not be loaded.",
     "emptyTitle": "No suppliers to score",
     "emptySubtitle": "Place and receive purchase orders, and performance appears here."
+  },
+  "analytics": {
+    "subtitle": "How well inventory is being run — not just what moved.",
+    "allWarehouses": "All warehouses",
+    "unmeasured": "Not measured",
+    "basis": "{{numerator}} of {{denominator}}",
+    "basisHint": "Every ratio shows what it is over. A percentage without its basis misleads — 100% availability across two items reads the same as 100% across two thousand — and where nothing was measured you get a dash, not a zero.",
+    "writeOffs": "Where loss concentrates",
+    "writeOffsHint": "Ranked by value rather than quantity: ten expensive units matter more than a hundred cheap ones.",
+    "slowMoving": "Stock that is not moving",
+    "slowMovingHint": "Items never issued at all are listed first — they are the worst case, and an invented \"infinite days of stock\" would sort them among real figures.",
+    "issuedInPeriod": "Issued in period",
+    "daysOfStock": "Days of stock",
+    "neverIssued": "Never issued",
+    "noWriteOffs": "Nothing was written off in this period.",
+    "noStock": "No stock on hand.",
+    "loadError": "KPIs could not be loaded.",
+    "kpi": {
+      "inventoryTurnover": "Inventory turnover",
+      "daysOfStock": "Days of stock",
+      "stockAvailability": "Stock availability",
+      "expiryWriteOffRate": "Expiry write-off rate",
+      "disposalRate": "Total disposal rate",
+      "unusableStockShare": "Unusable stock",
+      "stockValue": "Stock value"
+    },
+    "unit": {
+      "days": "days"
+    }
   }
 }

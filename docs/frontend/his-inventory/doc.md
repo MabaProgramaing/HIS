@@ -1,6 +1,39 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-29 (Phase 70: supplier scorecards + orphan-event sweep)_
+_Last updated: 2026-08-29 (Phase 71: inventory KPIs — final phase of the P45–P71 plan)_
+
+- **P71 (2026-08-29): inventory KPIs and analytics (spec §30). Final phase of the plan.**
+
+  The existing dashboard answers *what happened* — volumes, top items, movement by warehouse. These
+  answer *how well the operation is run*: is stock turning over or sitting, how much is expiring
+  unused, how often is a ward short, how much cash is on the shelves.
+
+  **Every ratio is nullable and ships with its numerator and denominator.** A percentage without its
+  basis is a trap — 100% availability across two items reads identically to 100% across two thousand —
+  and where nothing was measured the value is null rather than zero. The two mean opposite things and
+  only one of them is an achievement. A test caught the corollary mid-build: turnover with nothing
+  consumed was returning `0` (a real collapse) when it should return null (unmeasured), and the fix
+  extends the empty-denominator rule to an empty numerator on rate KPIs.
+
+  **Turnover is annualised.** A quarterly figure compared against an annual benchmark looks like a
+  catastrophe, so the period is normalised to 365 days and the raw window length is not something the
+  reader has to correct for mentally.
+
+  **Concentration lists rank by value, not volume.** Ten expensive units written off matter more than
+  a hundred cheap ones. Among slow movers, items **never issued at all** are listed first with a null
+  days-of-stock: that is the worst case, and inventing an "infinite days" figure would sort them
+  quietly among real numbers.
+
+  Valuation reuses the ABC analysis basis — most recent recorded receipt cost — so the two reports
+  cannot disagree about what an item is worth, and items never received at a recorded cost contribute
+  nothing rather than a guessed price on a finance-facing figure.
+
+  Backend: `InventoryKpiFeature`, `InventoryAnalyticsController`, one permission, 29 application tests.
+  Frontend: `/analytics` with KPI tiles that show their basis under each value, plus write-off
+  concentration and slow-moving tables. No migration, no new table, no seed data — like the scorecards,
+  it reads history the module already records.
+
+  **This completes the P45–P71 plan.**
 
 - **P70 (2026-08-29): supplier performance scorecards (spec §28).**
 
