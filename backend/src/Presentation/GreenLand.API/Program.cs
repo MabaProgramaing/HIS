@@ -96,10 +96,14 @@ try
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+    builder.Services.AddSingleton<GreenLand.Application.Common.HealthChecks.IWorkflowHeartbeat, GreenLand.Application.Common.HealthChecks.WorkflowHeartbeat>();
+
     builder.Services.AddHealthChecks()
         .AddNpgSql(connectionString, name: "postgresql", tags: ["ready"])
         .AddRedis(redisConnectionString, name: "redis", tags: ["ready"])
-        .AddCheck<GreenLand.Application.Common.HealthChecks.OutboxHealthCheck>("outbox", tags: ["ready"]);
+        .AddCheck<GreenLand.Application.Common.HealthChecks.OutboxHealthCheck>("outbox", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowEmailHeartbeatHealthCheck>("workflow-email", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowTimerHeartbeatHealthCheck>("workflow-timer", tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {
