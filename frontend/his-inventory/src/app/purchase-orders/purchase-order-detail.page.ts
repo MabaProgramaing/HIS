@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -14,7 +14,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
@@ -38,10 +38,9 @@ import { PurchaseOrderService } from './purchase-order.service';
   selector: 'his-inventory-purchase-order-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -58,11 +57,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav class="no-print">
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       @if (order(); as order) {
         <div class="purchase-order-detail no-print">
           <p-button
@@ -560,7 +555,7 @@ import { PurchaseOrderService } from './purchase-order.service';
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './purchase-order-detail.page.scss',
 })

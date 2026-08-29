@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ReturnDisposition, ReturnTransaction, ReturnTransactionStatus } from './return.models';
 import { ReturnService } from './return.service';
 
@@ -29,9 +29,8 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
   selector: 'his-inventory-return-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -40,11 +39,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="return-detail">
         <p-button
           severity="secondary"
@@ -131,7 +126,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
           </div>
         }
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './return-detail.page.scss',
 })

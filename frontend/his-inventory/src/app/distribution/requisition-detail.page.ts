@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -17,7 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import {
   DepartmentRequisition,
   DepartmentRequisitionLine,
@@ -45,10 +39,9 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
   selector: 'his-inventory-requisition-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -62,11 +55,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="requisition-detail">
         @if (loading()) {
           <p>{{ 'common.loading' | translate }}</p>
@@ -319,7 +308,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './requisition-detail.page.scss',
 })

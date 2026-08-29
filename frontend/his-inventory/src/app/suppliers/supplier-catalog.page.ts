@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -10,7 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { SupplierItem } from './supplier-item.models';
@@ -21,10 +21,9 @@ import { SupplierService } from './supplier.service';
   selector: 'his-inventory-supplier-catalog-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -35,11 +34,7 @@ import { SupplierService } from './supplier.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="supplier-catalog">
         <p-button
           severity="secondary"
@@ -147,7 +142,7 @@ import { SupplierService } from './supplier.service';
           </p-table>
         </p-card>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
 })
 export class SupplierCatalogPage {

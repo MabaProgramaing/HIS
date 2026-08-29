@@ -18,6 +18,10 @@ import { InventoryNavComponent } from './inventory-nav.component';
  *     <ng-container actions><p-button ... /></ng-container>
  *     ...page content...
  *   </his-inventory-page>
+ *
+ * Detail and form pages render their own heading inside a data guard -- the title is the record's
+ * number, which is not known until it loads -- so they pass `bare` and keep their header where it
+ * is. They still get the frame, which is the part that was being copied.
  */
 @Component({
   selector: 'his-inventory-page',
@@ -25,23 +29,28 @@ import { InventoryNavComponent } from './inventory-nav.component';
   imports: [AppShellLayoutComponent, InventoryNavComponent],
   template: `
     <gl-app-shell-layout>
-      <div gl-sidebar-nav>
+      <!-- no-print: the sidebar is navigation, and a printed page has nowhere to navigate to.
+           Several pages print (receipts, count sheets, purchase orders) and each had set this
+           itself; putting it here means a new printable page gets it without having to know. -->
+      <div gl-sidebar-nav class="no-print">
         <his-inventory-nav />
       </div>
 
       <div class="inventory-page">
-        <header class="inventory-page__header">
-          <div class="inventory-page__heading">
-            <h1>{{ title() }}</h1>
-            @if (subtitle()) {
-              <p class="inventory-page__subtitle">{{ subtitle() }}</p>
-            }
-          </div>
+        @if (!bare()) {
+          <header class="inventory-page__header">
+            <div class="inventory-page__heading">
+              <h1>{{ title() }}</h1>
+              @if (subtitle()) {
+                <p class="inventory-page__subtitle">{{ subtitle() }}</p>
+              }
+            </div>
 
-          <div class="inventory-page__actions">
-            <ng-content select="[actions]" />
-          </div>
-        </header>
+            <div class="inventory-page__actions">
+              <ng-content select="[actions]" />
+            </div>
+          </header>
+        }
 
         <ng-content />
       </div>
@@ -50,8 +59,12 @@ import { InventoryNavComponent } from './inventory-nav.component';
   styleUrl: './inventory-page.component.scss',
 })
 export class InventoryPageComponent {
-  readonly title = input.required<string>();
+  /** Not required: a `bare` page supplies its own heading from data that has yet to load. */
+  readonly title = input<string>('');
 
   /** One line saying what the screen is for. Omitted where the title already says it. */
   readonly subtitle = input<string | undefined>(undefined);
+
+  /** Suppresses this component's header so the page can render its own. */
+  readonly bare = input(false, { transform: (v: unknown) => v === '' || v === true });
 }

@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { CycleCount, CycleCountLine, CycleCountStatus } from './cycle-count.models';
 import { CycleCountService } from './cycle-count.service';
 
@@ -23,9 +23,8 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   selector: 'his-inventory-cycle-count-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -37,11 +36,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav class="no-print">
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       @if (cycleCount(); as cycleCount) {
         <div class="cycle-count-detail no-print">
           <p-button
@@ -191,7 +186,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './cycle-count-detail.page.scss',
 })

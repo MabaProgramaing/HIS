@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -20,7 +14,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -39,11 +33,10 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
   selector: 'his-inventory-procedure-template-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
@@ -59,11 +52,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="procedure-detail">
         @if (loading()) {
           <p>{{ 'common.loading' | translate }}</p>
@@ -382,7 +371,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './procedure-template-detail.page.scss',
 })

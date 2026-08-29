@@ -1,19 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { SupplierReturn, SupplierReturnStatus } from './quality.models';
 import { SupplierReturnService } from './quality.service';
 
@@ -29,9 +23,8 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-return-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -42,11 +35,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="supplier-return-detail">
         @if (loading()) {
           <p>{{ 'common.loading' | translate }}</p>
@@ -165,7 +154,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
           <p>{{ 'quality.supplierReturns.notFound' | translate }}</p>
         }
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './supplier-return-detail.page.scss',
 })

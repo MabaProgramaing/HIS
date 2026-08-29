@@ -274,7 +274,18 @@ found" where the empty-state block should be — but it is one of many.
   The checkbox rule styles its container rather than assuming a child label, because both shapes
   exist in the templates: a `div` holding a checkbox and a sibling label, and a `label` wrapping its
   own checkbox. A rule that handled only one would have left 36 of them unstyled.
-- **Phase 8 — Page-by-page sweep.** Apply the foundation across all inventory pages, fixing the
-  broken styles each one carries. Requisitions is on this list.
+- **Phase 8 — Page-by-page sweep — done.** All 72 inventory pages now sit on the shared layout
+  component; none carries its own copy of the shell markup. That copying is what let the layout drift
+  and what allowed two folders to ship with no stylesheet without anything looking obviously wrong.
+
+  Three shapes needed different handling. List pages with a static header lifted their title and
+  subtitle into the component. Pages that keep dialogs inside the shell needed the wrapper matched by
+  brace depth rather than assumed to sit before the closing tag, so their dialogs now follow the page
+  component rather than nesting in its content. Detail and form pages render their title from data
+  that has not loaded yet, so they pass `bare` and keep their own header — they still lose the copied
+  frame, which is the part that drifted.
+
+  The `no-print` flag on the sidebar moved into the component too. Three printable pages each set it
+  themselves; a new printable page now gets it without having to know.
 - **Phase 9 — Visual polish and RTL.** Spacing scale, status and tag colour consistency, KPI cards,
   RTL correctness, and responsive behaviour.
