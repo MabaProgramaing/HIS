@@ -3536,3 +3536,146 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   display: flex;
   gap: var(--gl-space-3);
 }
+
+/* ---- Labour & delivery workspace (partograph) ---- */
+
+.labor__chart {
+  width: 100%;
+  max-width: 48rem;
+  height: auto;
+  background: var(--gl-color-bg);
+  margin-bottom: var(--gl-space-4);
+}
+
+.labor__head-actions {
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+.labor__panel-label {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--gl-color-text-muted);
+}
+
+.labor__grid {
+  stroke: var(--gl-color-border);
+  stroke-width: 0.5;
+  opacity: 0.5;
+}
+
+.labor__tick {
+  font-size: 10px;
+  fill: var(--gl-color-text-muted);
+}
+
+.labor__fhr-line {
+  fill: none;
+  stroke: var(--gl-color-primary);
+  stroke-width: 1.5;
+}
+
+.labor__fhr-point {
+  fill: var(--gl-color-primary);
+}
+
+.labor__dil-line {
+  fill: none;
+  stroke: var(--gl-color-danger);
+  stroke-width: 2;
+}
+
+.labor__dil-point {
+  fill: var(--gl-color-danger);
+}
+
+.labor__alert-line {
+  fill: none;
+  stroke: var(--gl-color-warning);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+}
+
+.labor__action-line {
+  fill: none;
+  stroke: var(--gl-color-danger);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+}
+
+.labor__alert-label,
+.labor__action-label {
+  font-size: 9px;
+  fill: var(--gl-color-text-muted);
+}
+
+.labor__rom {
+  stroke: var(--gl-color-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.labor__rom-label {
+  font-size: 9px;
+  fill: var(--gl-color-text-muted);
+}
+
+.labor__meta {
+  margin: 0 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.labor__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  margin-bottom: var(--gl-space-4);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  h3 {
+    margin: 0;
+    font-size: var(--gl-font-size-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--gl-color-text-muted);
+  }
+}
+
+.labor__form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.labor__field {
+  @include forms.field-label;
+}
+
+.labor__field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.labor__newborn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  align-items: end;
+  padding: var(--gl-space-3);
+  border: 1px dashed var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.labor__newborn-order {
+  font-weight: 700;
+  align-self: center;
+}
+
+.labor__form-actions {
+  display: flex;
+  gap: var(--gl-space-3);
+}

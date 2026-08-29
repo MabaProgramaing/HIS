@@ -695,10 +695,38 @@ was observed live: a prescription written in the chart appeared in the pharmacy 
 `/emr/imaging/pacs-configuration`; the controller lives at `/emr/imaging-studies/…`. Exactly the
 class of bug only a browser pass catches. QA database and fixtures were dropped afterwards.
 
+## Labour & delivery workspace (2026-08-29, follow-up pass)
+
+**What changed.** The pregnancy tab was an episode register (G/P, EDD, conclude) — labour itself had
+nowhere to live. It now carries the full workspace, inside the existing tab, per active pregnancy:
+
+- **Labour record** (`POST /emr/pregnancy-records/{id}/labor`): one active labour per pregnancy,
+  opened only under an Active pregnancy; closes by delivery or by explicit cancellation with a
+  reason (false labour, transfer) — never silently. Membrane-rupture time is recorded once,
+  separately, because ROM-to-delivery duration drives infection risk.
+- **Partograph** (`POST …/labor/{id}/observations`): structured examination rows — dilation (0–10),
+  descent in fifths, FHR, contractions ×duration, liquor (enum), moulding (0–3), maternal
+  pulse/BP/temp — every field range-validated in the domain, and a row must carry at least one
+  clinical value. The chart is a two-panel SVG: FHR above, cervical dilation against hours below,
+  with the WHO alert line (1 cm/h from the first ≥4 cm examination) and the action line 4 h behind
+  it, plus a ROM marker. The lines are the standard WHO chart construct, clearly labelled; they
+  colour nothing and block nothing — the midwife reads the chart.
+- **Delivery** (`POST …/labor/{id}/delivery`): mode, perineum outcome, placenta, EBL (all
+  enums/numbers), and **each newborn as a row** — birth order, sex, outcome, weight, Apgar 1'/5'/10'
+  (0–10, a stillbirth cannot carry a positive Apgar), resuscitation flag — so twins are first-class
+  data. Recording the delivery closes the labour record and concludes the pregnancy record with a
+  generated outcome summary in one transaction.
+
+Tables `emr.LaborRecords` / `LaborObservations` / `DeliveryRecords` / `NewbornRecords`
+(migration `LaborAndDelivery`), reusing the existing `emr:pregnancy:read/write` permissions.
+14 new tests (8 domain, 6 handler).
+
 ## Still open
 
 1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.
-2. **Obstetrics remains a pregnancy record** — no partograph or delivery workspace.
+2. ~~Obstetrics remains a pregnancy record~~ — **closed 2026-08-29**: partograph, labour record and
+   delivery/newborn capture shipped (see above). Antenatal-visit documentation continues to use the
+   common Encounter/Assessment/ClinicalNote entities by design (spec §67 blueprint).
 3. **Decision-support and growth-reference CONTENT** — the hospital loads its licensed/adopted
    data; both engines are complete and empty, and both screens say so.
 4. **§108+ of the specification has not been received** — recorded in the tracker as pending, not

@@ -1,0 +1,747 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  OnInit,
+  Output,
+  WritableSignal,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TableModule } from 'primeng/table';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { SectionCardComponent } from '../shared/section-card.component';
+import { StatusBadgeComponent } from '../shared/status-badge.component';
+import {
+  BIRTH_OUTCOME_OPTIONS,
+  DELIVERY_MODE_OPTIONS,
+  LIQUOR_OPTIONS,
+  LaborEpisode,
+  NEWBORN_SEX_OPTIONS,
+  PERINEUM_OPTIONS,
+} from './pregnancy-record.models';
+import { PregnancyRecordService } from './pregnancy-record.service';
+
+const WIDTH = 760;
+const PAD = 46;
+const FHR_TOP = 10;
+const FHR_BOTTOM = 96;
+const DIL_TOP = 122;
+const DIL_BOTTOM = 322;
+const HEIGHT = 356;
+
+/**
+ * The labour workspace (spec §67 remainder). The partograph is the WHO chart: cervical dilation
+ * against time with the 1 cm/h alert line and the action line four hours behind it, fetal heart
+ * rate above. Every value plotted is a structured observation the midwife entered -- the chart
+ * renders, it never infers.
+ */
+@Component({
+  selector: 'his-emr-labor-delivery',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    DatePipe,
+    ReactiveFormsModule,
+    SelectModule,
+    InputNumberModule,
+    InputTextModule,
+    CheckboxModule,
+    TableModule,
+    ButtonComponent,
+    InputComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+  ],
+  template: `
+    @if (active(); as episode) {
+      <his-emr-section heading="Labour in progress" [subtitle]="'started ' + (episode.startedAt | date: 'short')">
+        <div section-actions class="labor__head-actions">
+          @if (canWrite()) {
+            @if (!episode.membranesRupturedAt) {
+              <gl-button variant="secondary" [loading]="acting()" (pressed)="recordRupture(episode)">Membranes ruptured now</gl-button>
+            }
+            <gl-button variant="secondary" (pressed)="toggle(showCancelForm)">Cancel labour</gl-button>
+            <gl-button (pressed)="toggle(showDeliveryForm)">Record delivery</gl-button>
+          }
+        </div>
+
+        @if (episode.membranesRupturedAt) {
+          <p class="labor__meta">Membranes ruptured {{ episode.membranesRupturedAt | date: 'short' }}.</p>
+        }
+
+        @if (episode.observations.length > 0) {
+          <svg class="labor__chart" [attr.viewBox]="'0 0 ' + width + ' ' + height" role="img" aria-label="Partograph">
+            <text [attr.x]="pad" y="8" class="labor__panel-label">FHR (bpm)</text>
+            @for (tick of fhrTicks(); track tick.value) {
+              <text [attr.x]="pad - 6" [attr.y]="tick.y + 3" class="labor__tick" text-anchor="end">{{ tick.value }}</text>
+              <line [attr.x1]="pad" [attr.y1]="tick.y" [attr.x2]="width - 8" [attr.y2]="tick.y" class="labor__grid" />
+            }
+            @if (fhrPath(); as path) {
+              <path [attr.d]="path" class="labor__fhr-line" />
+            }
+            @for (point of fhrPoints(); track point.id) {
+              <circle [attr.cx]="point.x" [attr.cy]="point.y" r="3" class="labor__fhr-point">
+                <title>{{ point.value }} bpm at {{ point.at | date: 'HH:mm' }}</title>
+              </circle>
+            }
+
+            <text [attr.x]="pad" [attr.y]="dilTop - 8" class="labor__panel-label">Cervical dilation (cm)</text>
+            @for (tick of dilTicks(); track tick.value) {
+              <text [attr.x]="pad - 6" [attr.y]="tick.y + 3" class="labor__tick" text-anchor="end">{{ tick.value }}</text>
+              <line [attr.x1]="pad" [attr.y1]="tick.y" [attr.x2]="width - 8" [attr.y2]="tick.y" class="labor__grid" />
+            }
+            @for (tick of hourTicks(); track tick.value) {
+              <text [attr.x]="tick.x" [attr.y]="dilBottom + 16" class="labor__tick" text-anchor="middle">{{ tick.value }}h</text>
+            }
+
+            @if (romX(); as x) {
+              <line [attr.x1]="x" [attr.y1]="dilTop" [attr.x2]="x" [attr.y2]="dilBottom" class="labor__rom" />
+              <text [attr.x]="x + 3" [attr.y]="dilTop + 12" class="labor__rom-label">ROM</text>
+            }
+            @if (alertPath(); as path) {
+              <path [attr.d]="path.alert" class="labor__alert-line" />
+              <text [attr.x]="path.labelX" [attr.y]="path.alertLabelY" class="labor__alert-label">Alert (WHO 1 cm/h)</text>
+              <path [attr.d]="path.action" class="labor__action-line" />
+              <text [attr.x]="path.labelX" [attr.y]="path.actionLabelY" class="labor__action-label">Action (+4 h)</text>
+            }
+            @if (dilationPath(); as path) {
+              <path [attr.d]="path" class="labor__dil-line" />
+            }
+            @for (point of dilationPoints(); track point.id) {
+              <circle [attr.cx]="point.x" [attr.cy]="point.y" r="4" class="labor__dil-point">
+                <title>{{ point.value }} cm at {{ point.at | date: 'HH:mm' }}</title>
+              </circle>
+            }
+          </svg>
+        } @else {
+          <p class="labor__meta">No partograph entries yet — record the first examination below.</p>
+        }
+
+        @if (canWrite() && showCancelForm()) {
+          <form class="labor__form" [formGroup]="cancelForm" (ngSubmit)="cancelLabor(episode)">
+            <gl-input label="Reason (false labour, transfer, ...)" formControlName="reason" />
+            <gl-button variant="danger" [loading]="acting()" [disabled]="cancelForm.invalid" (pressed)="cancelLabor(episode)">
+              Cancel labour
+            </gl-button>
+          </form>
+        }
+
+        @if (canWrite() && showDeliveryForm()) {
+          <form class="labor__form labor__form--delivery" [formGroup]="deliveryForm" (ngSubmit)="recordDelivery(episode)">
+            <h3>Delivery</h3>
+            <div class="labor__form-grid">
+              <label class="labor__field">
+                Delivered at (blank = now)
+                <input pInputText type="datetime-local" formControlName="deliveredAt" />
+              </label>
+              <label class="labor__field" for="labor-delivery-mode">
+                Mode
+                <p-select inputId="labor-delivery-mode" [options]="deliveryModeOptions" optionLabel="label" optionValue="value" formControlName="mode" />
+              </label>
+              <label class="labor__field" for="labor-delivery-perineum">
+                Perineum
+                <p-select inputId="labor-delivery-perineum" [options]="perineumOptions" optionLabel="label" optionValue="value" formControlName="perineum" />
+              </label>
+              <label class="labor__field" for="labor-delivery-placenta">
+                Placenta complete
+                <p-select inputId="labor-delivery-placenta" [options]="placentaOptions" optionLabel="label" optionValue="value" formControlName="placenta" />
+              </label>
+              <label class="labor__field" for="labor-delivery-ebl">
+                Estimated blood loss (mL)
+                <p-inputnumber inputId="labor-delivery-ebl" formControlName="estimatedBloodLossMl" [min]="0" [max]="10000" />
+              </label>
+            </div>
+            <gl-input label="Notes" formControlName="notes" />
+
+            <h3>Newborns</h3>
+            @for (group of newbornGroups(); track $index) {
+              <div class="labor__newborn-row" [formGroup]="group">
+                <span class="labor__newborn-order">#{{ $index + 1 }}</span>
+                <label class="labor__field" [for]="'labor-newborn-sex-' + $index">
+                  Sex
+                  <p-select [inputId]="'labor-newborn-sex-' + $index" [options]="sexOptions" optionLabel="label" optionValue="value" formControlName="sex" />
+                </label>
+                <label class="labor__field" [for]="'labor-newborn-outcome-' + $index">
+                  Outcome
+                  <p-select [inputId]="'labor-newborn-outcome-' + $index" [options]="outcomeOptions" optionLabel="label" optionValue="value" formControlName="outcome" />
+                </label>
+                <label class="labor__field" [for]="'labor-newborn-weight-' + $index">
+                  Weight (g)
+                  <p-inputnumber [inputId]="'labor-newborn-weight-' + $index" formControlName="birthWeightGrams" [min]="100" [max]="9999" />
+                </label>
+                <label class="labor__field" [for]="'labor-newborn-apgar1-' + $index">
+                  Apgar 1'
+                  <p-inputnumber [inputId]="'labor-newborn-apgar1-' + $index" formControlName="apgarAt1Minute" [min]="0" [max]="10" />
+                </label>
+                <label class="labor__field" [for]="'labor-newborn-apgar5-' + $index">
+                  Apgar 5'
+                  <p-inputnumber [inputId]="'labor-newborn-apgar5-' + $index" formControlName="apgarAt5Minutes" [min]="0" [max]="10" />
+                </label>
+                <label class="labor__field labor__field--inline" [for]="'labor-newborn-resus-' + $index">
+                  <p-checkbox [inputId]="'labor-newborn-resus-' + $index" formControlName="resuscitationRequired" [binary]="true" />
+                  Resuscitated
+                </label>
+                @if (newbornGroups().length > 1) {
+                  <gl-button variant="secondary" (pressed)="removeNewborn($index)">Remove</gl-button>
+                }
+              </div>
+            }
+            <div class="labor__form-actions">
+              <gl-button variant="secondary" (pressed)="addNewborn()">Add newborn (twin)</gl-button>
+              <gl-button [loading]="acting()" [disabled]="deliveryForm.invalid" (pressed)="recordDelivery(episode)">
+                Record delivery
+              </gl-button>
+            </div>
+          </form>
+        }
+
+        @if (canWrite() && !showDeliveryForm()) {
+          <form class="labor__form" [formGroup]="obsForm" (ngSubmit)="recordObservation(episode)">
+            <h3>New examination</h3>
+            <div class="labor__form-grid">
+              <label class="labor__field">
+                Observed at (blank = now)
+                <input pInputText type="datetime-local" formControlName="observedAt" />
+              </label>
+              <label class="labor__field" for="labor-obs-dilation">
+                Dilation (cm)
+                <p-inputnumber inputId="labor-obs-dilation" formControlName="cervicalDilationCm" [min]="0" [max]="10" />
+              </label>
+              <label class="labor__field" for="labor-obs-descent">
+                Descent (fifths)
+                <p-inputnumber inputId="labor-obs-descent" formControlName="descentFifthsPalpable" [min]="0" [max]="5" />
+              </label>
+              <label class="labor__field" for="labor-obs-fhr">
+                FHR (bpm)
+                <p-inputnumber inputId="labor-obs-fhr" formControlName="fetalHeartRate" [min]="40" [max]="250" />
+              </label>
+              <label class="labor__field" for="labor-obs-contractions">
+                Contractions /10 min
+                <p-inputnumber inputId="labor-obs-contractions" formControlName="contractionsPerTenMinutes" [min]="0" [max]="10" />
+              </label>
+              <label class="labor__field" for="labor-obs-duration">
+                Duration (s)
+                <p-inputnumber inputId="labor-obs-duration" formControlName="contractionDurationSeconds" [min]="0" [max]="600" />
+              </label>
+              <label class="labor__field" for="labor-obs-liquor">
+                Liquor
+                <p-select inputId="labor-obs-liquor" [options]="liquorOptions" optionLabel="label" optionValue="value" [showClear]="true" formControlName="liquor" />
+              </label>
+              <label class="labor__field" for="labor-obs-moulding">
+                Moulding (0–3)
+                <p-inputnumber inputId="labor-obs-moulding" formControlName="mouldingGrade" [min]="0" [max]="3" />
+              </label>
+              <label class="labor__field" for="labor-obs-pulse">
+                Maternal pulse
+                <p-inputnumber inputId="labor-obs-pulse" formControlName="maternalPulse" [min]="20" [max]="250" />
+              </label>
+              <label class="labor__field" for="labor-obs-sbp">
+                BP systolic
+                <p-inputnumber inputId="labor-obs-sbp" formControlName="maternalSystolicBp" [min]="40" [max]="300" />
+              </label>
+              <label class="labor__field" for="labor-obs-dbp">
+                BP diastolic
+                <p-inputnumber inputId="labor-obs-dbp" formControlName="maternalDiastolicBp" [min]="20" [max]="200" />
+              </label>
+              <label class="labor__field" for="labor-obs-temp">
+                Temp (°C)
+                <p-inputnumber inputId="labor-obs-temp" formControlName="maternalTemperatureCelsius" [min]="30" [max]="45" [minFractionDigits]="0" [maxFractionDigits]="1" />
+              </label>
+            </div>
+            <gl-input label="Notes" formControlName="notes" />
+            <gl-button [loading]="acting()" (pressed)="recordObservation(episode)">Record examination</gl-button>
+          </form>
+        }
+
+        @if (episode.observations.length > 0) {
+          <p-table [value]="reversedObservations()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Time</th>
+                <th>Dilation</th>
+                <th>Descent</th>
+                <th>FHR</th>
+                <th>Contractions</th>
+                <th>Liquor</th>
+                <th>Pulse</th>
+                <th>BP</th>
+                <th>Temp</th>
+                <th>By</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td>{{ row.observedAt | date: 'HH:mm' }}</td>
+                <td>{{ row.cervicalDilationCm ?? '—' }}</td>
+                <td>{{ row.descentFifthsPalpable ?? '—' }}</td>
+                <td>{{ row.fetalHeartRate ?? '—' }}</td>
+                <td>{{ row.contractionsPerTenMinutes ?? '—' }}{{ row.contractionDurationSeconds ? ' × ' + row.contractionDurationSeconds + 's' : '' }}</td>
+                <td>{{ row.liquor ?? '—' }}</td>
+                <td>{{ row.maternalPulse ?? '—' }}</td>
+                <td>{{ row.maternalSystolicBp ?? '—' }}/{{ row.maternalDiastolicBp ?? '—' }}</td>
+                <td>{{ row.maternalTemperatureCelsius ?? '—' }}</td>
+                <td>{{ row.recordedByName ?? '—' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      </his-emr-section>
+    } @else if (activePregnancyId && canWrite()) {
+      <his-emr-section heading="Labour &amp; delivery">
+        <p class="labor__meta">
+          No labour record for the current pregnancy. Starting one opens the partograph.
+        </p>
+        <gl-button [loading]="acting()" (pressed)="startLabor()">Start labour</gl-button>
+      </his-emr-section>
+    }
+
+    @for (episode of pastEpisodes(); track episode.id) {
+      <his-emr-section [heading]="'Labour — ' + (episode.startedAt | date: 'mediumDate')">
+        <div section-actions>
+          <his-emr-status-badge [value]="episode.status" />
+        </div>
+
+        @if (episode.status === 'Cancelled') {
+          <p class="labor__meta">Cancelled: {{ episode.cancelledReason }}</p>
+        }
+
+        @if (episode.delivery; as delivery) {
+          <p class="labor__meta">
+            {{ delivery.mode }} at {{ delivery.deliveredAt | date: 'short' }} · perineum {{ delivery.perineum }}
+            @if (delivery.estimatedBloodLossMl !== null) {
+              · EBL {{ delivery.estimatedBloodLossMl }} mL
+            }
+            @if (delivery.placentaComplete !== null) {
+              · placenta {{ delivery.placentaComplete ? 'complete' : 'incomplete' }}
+            }
+            · attended by {{ delivery.attendedByName ?? '—' }}
+          </p>
+
+          <p-table [value]="delivery.newborns" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>#</th>
+                <th>Sex</th>
+                <th>Outcome</th>
+                <th>Weight</th>
+                <th>Apgar 1' / 5' / 10'</th>
+                <th>Resuscitated</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-newborn>
+              <tr>
+                <td>{{ newborn.birthOrder }}</td>
+                <td>{{ newborn.sex }}</td>
+                <td>{{ newborn.outcome }}</td>
+                <td>{{ newborn.birthWeightGrams !== null ? newborn.birthWeightGrams + ' g' : '—' }}</td>
+                <td>{{ newborn.apgarAt1Minute ?? '—' }} / {{ newborn.apgarAt5Minutes ?? '—' }} / {{ newborn.apgarAt10Minutes ?? '—' }}</td>
+                <td>{{ newborn.resuscitationRequired ? 'Yes' : 'No' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+
+        <p class="labor__meta">{{ episode.observations.length }} partograph entr{{ episode.observations.length === 1 ? 'y' : 'ies' }} recorded.</p>
+      </his-emr-section>
+    }
+  `,
+})
+export class LaborDeliveryComponent implements OnInit {
+  @Input({ required: true }) patientId!: string;
+  @Input() activePregnancyId: string | null = null;
+  @Output() changed = new EventEmitter<void>();
+
+  private readonly pregnancyService = inject(PregnancyRecordService);
+  private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly width = WIDTH;
+  protected readonly height = HEIGHT;
+  protected readonly pad = PAD;
+  protected readonly dilTop = DIL_TOP;
+  protected readonly dilBottom = DIL_BOTTOM;
+
+  protected readonly deliveryModeOptions = DELIVERY_MODE_OPTIONS;
+  protected readonly perineumOptions = PERINEUM_OPTIONS;
+  protected readonly liquorOptions = LIQUOR_OPTIONS;
+  protected readonly sexOptions = NEWBORN_SEX_OPTIONS;
+  protected readonly outcomeOptions = BIRTH_OUTCOME_OPTIONS;
+  protected readonly placentaOptions = [
+    { label: 'Not assessed', value: '' },
+    { label: 'Complete', value: 'yes' },
+    { label: 'Incomplete', value: 'no' },
+  ];
+
+  protected readonly episodes = signal<LaborEpisode[]>([]);
+  protected readonly acting = signal(false);
+  protected readonly showCancelForm = signal(false);
+  protected readonly showDeliveryForm = signal(false);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:pregnancy:write'));
+  protected readonly active = computed(() => this.episodes().find((episode) => episode.status === 'Active') ?? null);
+  protected readonly pastEpisodes = computed(() => this.episodes().filter((episode) => episode.status !== 'Active'));
+
+  protected readonly reversedObservations = computed(() => [...(this.active()?.observations ?? [])].reverse());
+
+  protected readonly obsForm = this.formBuilder.nonNullable.group({
+    observedAt: [''],
+    cervicalDilationCm: [null as number | null],
+    descentFifthsPalpable: [null as number | null],
+    fetalHeartRate: [null as number | null],
+    contractionsPerTenMinutes: [null as number | null],
+    contractionDurationSeconds: [null as number | null],
+    liquor: [null as string | null],
+    mouldingGrade: [null as number | null],
+    maternalPulse: [null as number | null],
+    maternalSystolicBp: [null as number | null],
+    maternalDiastolicBp: [null as number | null],
+    maternalTemperatureCelsius: [null as number | null],
+    notes: [''],
+  });
+
+  protected readonly cancelForm = this.formBuilder.nonNullable.group({
+    reason: ['', [Validators.required, Validators.maxLength(1000)]],
+  });
+
+  protected readonly deliveryForm = this.formBuilder.nonNullable.group({
+    deliveredAt: [''],
+    mode: ['SpontaneousVaginal', Validators.required],
+    perineum: ['Intact', Validators.required],
+    placenta: [''],
+    estimatedBloodLossMl: [null as number | null],
+    notes: [''],
+    newborns: this.formBuilder.array([this.buildNewbornGroup()]),
+  });
+
+  // -- partograph geometry --------------------------------------------------
+
+  private readonly maxHours = computed(() => {
+    const episode = this.active();
+
+    if (!episode) {
+      return 12;
+    }
+
+    const start = new Date(episode.startedAt).getTime();
+    const hours = episode.observations.map((o) => (new Date(o.observedAt).getTime() - start) / 3600000);
+    return Math.max(12, Math.ceil(Math.max(0, ...hours)) + 2);
+  });
+
+  protected readonly hourTicks = computed(() => {
+    const max = this.maxHours();
+    const step = max <= 14 ? 2 : 4;
+    const ticks: { value: number; x: number }[] = [];
+
+    for (let hour = 0; hour <= max; hour += step) {
+      ticks.push({ value: hour, x: this.x(hour) });
+    }
+
+    return ticks;
+  });
+
+  protected readonly dilTicks = computed(() =>
+    [0, 2, 4, 6, 8, 10].map((value) => ({ value, y: this.yDil(value) })));
+
+  protected readonly fhrTicks = computed(() =>
+    [80, 120, 160, 200].map((value) => ({ value, y: this.yFhr(value) })));
+
+  protected readonly dilationPoints = computed(() => {
+    const episode = this.active();
+
+    if (!episode) {
+      return [];
+    }
+
+    const start = new Date(episode.startedAt).getTime();
+
+    return episode.observations
+      .filter((o) => o.cervicalDilationCm !== null)
+      .map((o) => ({
+        id: o.id,
+        at: o.observedAt,
+        value: o.cervicalDilationCm as number,
+        x: this.x((new Date(o.observedAt).getTime() - start) / 3600000),
+        y: this.yDil(o.cervicalDilationCm as number),
+      }));
+  });
+
+  protected readonly dilationPath = computed(() => {
+    const points = this.dilationPoints();
+
+    if (points.length < 2) {
+      return null;
+    }
+
+    return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  });
+
+  protected readonly fhrPoints = computed(() => {
+    const episode = this.active();
+
+    if (!episode) {
+      return [];
+    }
+
+    const start = new Date(episode.startedAt).getTime();
+
+    return episode.observations
+      .filter((o) => o.fetalHeartRate !== null)
+      .map((o) => ({
+        id: o.id,
+        at: o.observedAt,
+        value: o.fetalHeartRate as number,
+        x: this.x((new Date(o.observedAt).getTime() - start) / 3600000),
+        y: this.yFhr(o.fetalHeartRate as number),
+      }));
+  });
+
+  protected readonly fhrPath = computed(() => {
+    const points = this.fhrPoints();
+
+    if (points.length < 2) {
+      return null;
+    }
+
+    return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  });
+
+  /** WHO alert line: 1 cm/h from the first active-phase (≥4 cm) examination; action line 4 h later. */
+  protected readonly alertPath = computed(() => {
+    const episode = this.active();
+
+    if (!episode) {
+      return null;
+    }
+
+    const start = new Date(episode.startedAt).getTime();
+    const firstActive = episode.observations.find((o) => o.cervicalDilationCm !== null && o.cervicalDilationCm >= 4);
+
+    if (!firstActive) {
+      return null;
+    }
+
+    const t0 = (new Date(firstActive.observedAt).getTime() - start) / 3600000;
+    const line = (offset: number) =>
+      `M${this.x(t0 + offset).toFixed(1)},${this.yDil(4).toFixed(1)} L${this.x(t0 + offset + 6).toFixed(1)},${this.yDil(10).toFixed(1)}`;
+
+    return {
+      alert: line(0),
+      action: line(4),
+      labelX: this.x(t0 + 6) + 4,
+      alertLabelY: this.yDil(10) + 10,
+      actionLabelY: this.yDil(10) + 22,
+    };
+  });
+
+  protected readonly romX = computed(() => {
+    const episode = this.active();
+
+    if (!episode?.membranesRupturedAt) {
+      return null;
+    }
+
+    const hours = (new Date(episode.membranesRupturedAt).getTime() - new Date(episode.startedAt).getTime()) / 3600000;
+    return hours >= 0 && hours <= this.maxHours() ? this.x(hours) : null;
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected toggle(which: WritableSignal<boolean>): void {
+    const opening = !which();
+    this.showCancelForm.set(false);
+    this.showDeliveryForm.set(false);
+    which.set(opening);
+  }
+
+  protected newbornGroups(): FormGroup[] {
+    return (this.deliveryForm.controls.newborns.controls as FormGroup[]);
+  }
+
+  protected addNewborn(): void {
+    this.deliveryForm.controls.newborns.push(this.buildNewbornGroup());
+  }
+
+  protected removeNewborn(index: number): void {
+    this.deliveryForm.controls.newborns.removeAt(index);
+  }
+
+  protected startLabor(): void {
+    if (!this.activePregnancyId) {
+      return;
+    }
+
+    this.acting.set(true);
+
+    this.pregnancyService.startLabor(this.activePregnancyId, null, null).subscribe({
+      next: () => {
+        this.toastService.success('Labour record opened.');
+        this.acting.set(false);
+        this.load();
+      },
+      error: () => {
+        this.toastService.error('Failed to start the labour record.');
+        this.acting.set(false);
+      },
+    });
+  }
+
+  protected recordRupture(episode: LaborEpisode): void {
+    this.acting.set(true);
+
+    this.pregnancyService.recordMembraneRupture(episode.id, null).subscribe({
+      next: () => {
+        this.toastService.success('Membrane rupture recorded.');
+        this.acting.set(false);
+        this.load();
+      },
+      error: () => {
+        this.toastService.error('Failed to record the membrane rupture.');
+        this.acting.set(false);
+      },
+    });
+  }
+
+  protected recordObservation(episode: LaborEpisode): void {
+    const value = this.obsForm.getRawValue();
+    this.acting.set(true);
+
+    this.pregnancyService
+      .recordObservation(episode.id, {
+        observedAt: value.observedAt ? new Date(value.observedAt).toISOString() : null,
+        cervicalDilationCm: value.cervicalDilationCm,
+        descentFifthsPalpable: value.descentFifthsPalpable,
+        fetalHeartRate: value.fetalHeartRate,
+        contractionsPerTenMinutes: value.contractionsPerTenMinutes,
+        contractionDurationSeconds: value.contractionDurationSeconds,
+        liquor: value.liquor,
+        mouldingGrade: value.mouldingGrade,
+        maternalPulse: value.maternalPulse,
+        maternalSystolicBp: value.maternalSystolicBp,
+        maternalDiastolicBp: value.maternalDiastolicBp,
+        maternalTemperatureCelsius: value.maternalTemperatureCelsius,
+        notes: value.notes || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Examination recorded.');
+          this.obsForm.reset({ observedAt: '', notes: '' });
+          this.acting.set(false);
+          this.load();
+        },
+        error: (error) => {
+          this.toastService.error(error?.error?.detail ?? 'Failed to record the examination.');
+          this.acting.set(false);
+        },
+      });
+  }
+
+  protected cancelLabor(episode: LaborEpisode): void {
+    if (this.cancelForm.invalid) {
+      return;
+    }
+
+    this.acting.set(true);
+
+    this.pregnancyService.cancelLabor(episode.id, this.cancelForm.getRawValue().reason).subscribe({
+      next: () => {
+        this.toastService.success('Labour record cancelled.');
+        this.acting.set(false);
+        this.showCancelForm.set(false);
+        this.load();
+        this.changed.emit();
+      },
+      error: () => {
+        this.toastService.error('Failed to cancel the labour record.');
+        this.acting.set(false);
+      },
+    });
+  }
+
+  protected recordDelivery(episode: LaborEpisode): void {
+    if (this.deliveryForm.invalid) {
+      return;
+    }
+
+    const value = this.deliveryForm.getRawValue();
+    this.acting.set(true);
+
+    this.pregnancyService
+      .recordDelivery(episode.id, {
+        deliveredAt: value.deliveredAt ? new Date(value.deliveredAt).toISOString() : null,
+        mode: value.mode,
+        perineum: value.perineum,
+        placentaComplete: value.placenta === '' ? null : value.placenta === 'yes',
+        estimatedBloodLossMl: value.estimatedBloodLossMl,
+        notes: value.notes || null,
+        newborns: value.newborns.map((newborn) => ({
+          sex: newborn.sex,
+          outcome: newborn.outcome,
+          birthWeightGrams: newborn.birthWeightGrams,
+          apgarAt1Minute: newborn.apgarAt1Minute,
+          apgarAt5Minutes: newborn.apgarAt5Minutes,
+          apgarAt10Minutes: newborn.apgarAt10Minutes,
+          resuscitationRequired: newborn.resuscitationRequired,
+          notes: newborn.notes || null,
+        })),
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success('Delivery recorded — the pregnancy record is concluded.');
+          this.acting.set(false);
+          this.showDeliveryForm.set(false);
+          this.load();
+          this.changed.emit();
+        },
+        error: (error) => {
+          this.toastService.error(error?.error?.detail ?? 'Failed to record the delivery.');
+          this.acting.set(false);
+        },
+      });
+  }
+
+  private buildNewbornGroup() {
+    return this.formBuilder.nonNullable.group({
+      sex: ['Female', Validators.required],
+      outcome: ['LiveBirth', Validators.required],
+      birthWeightGrams: [null as number | null],
+      apgarAt1Minute: [null as number | null],
+      apgarAt5Minutes: [null as number | null],
+      apgarAt10Minutes: [null as number | null],
+      resuscitationRequired: [false],
+      notes: [''],
+    });
+  }
+
+  private x(hours: number): number {
+    return PAD + ((WIDTH - PAD - 14) * hours) / this.maxHours();
+  }
+
+  private yDil(cm: number): number {
+    return DIL_BOTTOM - ((DIL_BOTTOM - DIL_TOP) * cm) / 10;
+  }
+
+  private yFhr(bpm: number): number {
+    const min = 60;
+    const max = 220;
+    const clamped = Math.min(max, Math.max(min, bpm));
+    return FHR_BOTTOM - ((FHR_BOTTOM - FHR_TOP) * (clamped - min)) / (max - min);
+  }
+
+  private load(): void {
+    this.pregnancyService.laborWorkspace(this.patientId).subscribe({
+      next: (episodes) => this.episodes.set(episodes),
+      error: () => this.toastService.error('Failed to load the labour workspace.'),
+    });
+  }
+}

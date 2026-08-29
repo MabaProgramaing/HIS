@@ -7,6 +7,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { PREGNANCY_CONCLUDE_STATUS_OPTIONS, PregnancyRecord, PregnancyStatus } from '../../pregnancy-records/pregnancy-record.models';
 import { PregnancyRecordService } from '../../pregnancy-records/pregnancy-record.service';
+import { LaborDeliveryComponent } from '../../pregnancy-records/labor-delivery.component';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -14,7 +15,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-pregnancy-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, LaborDeliveryComponent],
   template: `
     <div class="pregnancy-tab">
       <his-emr-section heading="Current pregnancy" [count]="loading() ? null : activeRecords().length">
@@ -88,6 +89,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           </p-table>
         }
       </his-emr-section>
+
+      <his-emr-labor-delivery
+        [patientId]="patientId"
+        [activePregnancyId]="activeRecords()[0]?.id ?? null"
+        (changed)="reload()"
+      />
 
       @if (pastRecords().length > 0) {
         <his-emr-section heading="Obstetric history" [count]="pastRecords().length">
@@ -173,6 +180,10 @@ export class PregnancyTabComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  protected reload(): void {
     this.load();
   }
 

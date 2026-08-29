@@ -750,6 +750,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PacsConfiguration> PacsConfigurations => Set<PacsConfiguration>();
 
+    public DbSet<LaborRecord> LaborRecords => Set<LaborRecord>();
+
+    public DbSet<LaborObservation> LaborObservations => Set<LaborObservation>();
+
+    public DbSet<DeliveryRecord> DeliveryRecords => Set<DeliveryRecord>();
+
+    public DbSet<NewbornRecord> NewbornRecords => Set<NewbornRecord>();
+
     public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
 
     public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();
