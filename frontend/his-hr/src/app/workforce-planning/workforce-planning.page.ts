@@ -1,15 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
 import { OrgUnit } from '../org-units/org-unit.models';
 import { OrgUnitService } from '../org-units/org-unit.service';
+import { WorkforcePlanningScenario, WorkforcePlanningScenarioComparison } from './scenario.models';
+import { WorkforcePlanningScenarioService } from './scenario.service';
 import { WorkforcePlanningRow, WorkforcePlanningSummary } from './workforce-planning.models';
 import { WorkforcePlanningService } from './workforce-planning.service';
+
+type WorkforcePlanningTab = 'summary' | 'scenarios';
 
 function firstDayOfMonth(): string {
   const now = new Date();
@@ -23,7 +28,16 @@ function today(): string {
 @Component({
   selector: 'his-hr-workforce-planning-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, DecimalPipe, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    ReactiveFormsModule,
+    HrNavComponent,
+    DecimalPipe,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -33,6 +47,30 @@ function today(): string {
       <div class="dashboard-page">
         <h1>{{ 'workforcePlanning.title' | translate }}</h1>
 
+        <div class="master-data-page__tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="master-data-page__tab"
+            [class.master-data-page__tab--active]="activeTab() === 'summary'"
+            [attr.aria-selected]="activeTab() === 'summary'"
+            (click)="activeTab.set('summary')"
+          >
+            {{ 'workforcePlanning.tabs.summary' | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="master-data-page__tab"
+            [class.master-data-page__tab--active]="activeTab() === 'scenarios'"
+            [attr.aria-selected]="activeTab() === 'scenarios'"
+            (click)="activeTab.set('scenarios')"
+          >
+            {{ 'workforcePlanning.tabs.scenarios' | translate }}
+          </button>
+        </div>
+
+        @if (activeTab() === 'summary') {
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
             {{ 'common.facility' | translate }}
@@ -179,17 +217,175 @@ function today(): string {
         } @else {
           <p class="dashboard-page__empty">{{ 'workforcePlanning.toast.loadFailed' | translate }}</p>
         }
+        }
+
+        @if (activeTab() === 'scenarios') {
+        <div class="master-data-page__grid">
+          <section class="master-data-page__card">
+            <h2 class="master-data-page__card-title">
+              {{ (editingScenarioId() ? 'workforcePlanning.scenarios.editTitle' : 'workforcePlanning.scenarios.newTitle') | translate }}
+            </h2>
+
+            <form [formGroup]="scenarioForm" (ngSubmit)="saveScenario()" class="master-data-page__form">
+              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. Baseline 2027" />
+
+              @if (!editingScenarioId()) {
+                <label class="master-data-page__field">
+                  {{ 'common.facility' | translate }}
+                  <select class="master-data-page__select" formControlName="facilityId">
+                    <option [ngValue]="null">{{ 'workforcePlanning.filters.allFacilities' | translate }}</option>
+                    @for (facility of facilities(); track facility.id) {
+                      <option [ngValue]="facility.id">{{ facility.name }}</option>
+                    }
+                  </select>
+                </label>
+              }
+
+              <div class="eval-page__row">
+                <gl-input [label]="'workforcePlanning.scenarios.periodStart' | translate" type="date" formControlName="periodStart" [required]="true" />
+                <gl-input [label]="'workforcePlanning.scenarios.periodEnd' | translate" type="date" formControlName="periodEnd" [required]="true" />
+              </div>
+              <gl-input
+                [label]="'workforcePlanning.scenarios.assumedAttritionRate' | translate"
+                type="number"
+                formControlName="assumedAnnualAttritionRatePercent"
+                [required]="true"
+              />
+              <gl-input
+                [label]="'workforcePlanning.scenarios.plannedNetHeadcountChange' | translate"
+                type="number"
+                formControlName="plannedNetHeadcountChange"
+                [required]="true"
+              />
+              <gl-input
+                [label]="'workforcePlanning.scenarios.assumedAverageSalary' | translate"
+                type="number"
+                formControlName="assumedAverageAnnualSalary"
+                [placeholder]="'workforcePlanning.scenarios.assumedAverageSalaryPlaceholder' | translate"
+              />
+              <gl-input [label]="'common.notes' | translate" formControlName="notes" />
+
+              <div class="master-data-page__form-actions">
+                @if (editingScenarioId()) {
+                  <gl-button type="button" variant="secondary" (pressed)="cancelEditScenario()">{{ 'common.cancel' | translate }}</gl-button>
+                }
+                <gl-button [loading]="savingScenario()" [disabled]="scenarioForm.invalid" (pressed)="saveScenario()">
+                  {{ (editingScenarioId() ? 'common.save' : 'common.create') | translate }}
+                </gl-button>
+              </div>
+            </form>
+          </section>
+
+          <section class="master-data-page__card">
+            <div class="master-data-page__card-header">
+              <h2 class="master-data-page__card-title">{{ 'workforcePlanning.scenarios.listTitle' | translate }}</h2>
+              <gl-button
+                variant="secondary"
+                [loading]="comparing()"
+                [disabled]="selectedScenarioIds().length === 0"
+                (pressed)="compareSelected()"
+              >
+                {{ 'workforcePlanning.scenarios.compareButton' | translate }} ({{ selectedScenarioIds().length }})
+              </gl-button>
+            </div>
+
+            @if (scenarios().length === 0) {
+              <p class="master-data-page__empty">{{ 'workforcePlanning.scenarios.empty' | translate }}</p>
+            } @else {
+              <div class="master-data-page__table-wrap">
+                <table class="master-data-page__table">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>{{ 'common.name' | translate }}</th>
+                      <th>{{ 'common.facility' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.periodStart' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.periodEnd' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.assumedAttritionRate' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.plannedNetHeadcountChange' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (scenario of scenarios(); track scenario.id) {
+                      <tr>
+                        <td>
+                          <input
+                            type="checkbox"
+                            [checked]="isSelected(scenario.id)"
+                            (change)="toggleSelected(scenario.id)"
+                          />
+                        </td>
+                        <td>{{ scenario.name }}</td>
+                        <td>{{ scenario.facilityName ?? ('workforcePlanning.filters.allFacilities' | translate) }}</td>
+                        <td>{{ scenario.periodStart }}</td>
+                        <td>{{ scenario.periodEnd }}</td>
+                        <td>{{ scenario.assumedAnnualAttritionRatePercent | number: '1.1-1' }}%</td>
+                        <td>{{ scenario.plannedNetHeadcountChange }}</td>
+                        <td class="master-data-page__actions-col">
+                          <gl-button variant="ghost" (pressed)="editScenario(scenario)">{{ 'common.edit' | translate }}</gl-button>
+                          <gl-button variant="ghost" (pressed)="toggleScenarioActive(scenario)">
+                            {{ (scenario.isActive ? 'common.deactivate' : 'common.activate') | translate }}
+                          </gl-button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+
+          @if (comparison().length > 0) {
+            <section class="master-data-page__card">
+              <h2 class="master-data-page__card-title">{{ 'workforcePlanning.scenarios.comparisonTitle' | translate }}</h2>
+              <div class="master-data-page__table-wrap">
+                <table class="master-data-page__table">
+                  <thead>
+                    <tr>
+                      <th>{{ 'common.name' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.assumedAttritionRate' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.plannedNetHeadcountChange' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.currentHeadcount' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.projectedHeadcount' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.currentLaborCost' | translate }}</th>
+                      <th>{{ 'workforcePlanning.scenarios.projectedLaborCost' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of comparison(); track row.scenarioId) {
+                      <tr>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.assumedAnnualAttritionRatePercent | number: '1.1-1' }}%</td>
+                        <td>{{ row.plannedNetHeadcountChange }}</td>
+                        <td>{{ row.currentHeadcount }}</td>
+                        <td>{{ row.projectedHeadcount }}</td>
+                        <td>{{ row.currentAnnualLaborCost | number: '1.0-2' }}</td>
+                        <td>{{ row.projectedAnnualLaborCost | number: '1.0-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        </div>
+        }
       </div>
     </gl-app-shell-layout>
   `,
-  styleUrl: './workforce-planning.page.scss',
+  styleUrls: ['./workforce-planning.page.scss', '../multi-hospital-settings/multi-hospital-settings.page.scss'],
 })
 export class WorkforcePlanningPage {
   private readonly planningService = inject(WorkforcePlanningService);
+  private readonly scenarioService = inject(WorkforcePlanningScenarioService);
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly activeTab = signal<WorkforcePlanningTab>('summary');
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -204,9 +400,28 @@ export class WorkforcePlanningPage {
 
   protected readonly totals = computed(() => this.computeTotals(this.summary()?.rows ?? []));
 
+  protected readonly scenarios = signal<WorkforcePlanningScenario[]>([]);
+  protected readonly savingScenario = signal(false);
+  protected readonly editingScenarioId = signal<string | null>(null);
+  protected readonly selectedScenarioIds = signal<string[]>([]);
+  protected readonly comparison = signal<WorkforcePlanningScenarioComparison[]>([]);
+  protected readonly comparing = signal(false);
+
+  protected readonly scenarioForm = this.formBuilder.nonNullable.group({
+    name: ['', Validators.required],
+    facilityId: [null as string | null],
+    periodStart: ['', Validators.required],
+    periodEnd: ['', Validators.required],
+    assumedAnnualAttritionRatePercent: [8, [Validators.required, Validators.min(0)]],
+    plannedNetHeadcountChange: [0, Validators.required],
+    assumedAverageAnnualSalary: [null as number | null],
+    notes: [''],
+  });
+
   constructor() {
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.load();
+    this.loadScenarios();
   }
 
   protected onFacilityChange(value: string | null): void {
@@ -279,5 +494,119 @@ export class WorkforcePlanningPage {
           this.loading.set(false);
         },
       });
+  }
+
+  // --- Scenarios (P2 gap-analysis finding: no cross-scenario workforce-planning comparison, spec §86) ---
+
+  protected editScenario(scenario: WorkforcePlanningScenario): void {
+    this.editingScenarioId.set(scenario.id);
+    this.scenarioForm.patchValue({
+      name: scenario.name,
+      periodStart: scenario.periodStart,
+      periodEnd: scenario.periodEnd,
+      assumedAnnualAttritionRatePercent: scenario.assumedAnnualAttritionRatePercent,
+      plannedNetHeadcountChange: scenario.plannedNetHeadcountChange,
+      assumedAverageAnnualSalary: scenario.assumedAverageAnnualSalary,
+      notes: scenario.notes ?? '',
+    });
+  }
+
+  protected cancelEditScenario(): void {
+    this.editingScenarioId.set(null);
+    this.scenarioForm.reset({ facilityId: null, assumedAnnualAttritionRatePercent: 8, plannedNetHeadcountChange: 0, assumedAverageAnnualSalary: null, notes: '' });
+  }
+
+  protected saveScenario(): void {
+    if (this.scenarioForm.invalid) {
+      return;
+    }
+
+    const value = this.scenarioForm.getRawValue();
+    const editingId = this.editingScenarioId();
+    this.savingScenario.set(true);
+
+    const request$: Observable<unknown> = editingId
+      ? this.scenarioService.update({
+          id: editingId,
+          name: value.name,
+          periodStart: value.periodStart,
+          periodEnd: value.periodEnd,
+          assumedAnnualAttritionRatePercent: value.assumedAnnualAttritionRatePercent,
+          plannedNetHeadcountChange: value.plannedNetHeadcountChange,
+          assumedAverageAnnualSalary: value.assumedAverageAnnualSalary,
+          notes: value.notes || null,
+        })
+      : this.scenarioService.create(
+          {
+            name: value.name,
+            facilityId: value.facilityId,
+            orgUnitId: null,
+            periodStart: value.periodStart,
+            periodEnd: value.periodEnd,
+            assumedAnnualAttritionRatePercent: value.assumedAnnualAttritionRatePercent,
+            plannedNetHeadcountChange: value.plannedNetHeadcountChange,
+            assumedAverageAnnualSalary: value.assumedAverageAnnualSalary,
+            notes: value.notes || null,
+          },
+          crypto.randomUUID(),
+        );
+
+    request$.subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(editingId ? 'workforcePlanning.scenarios.toast.updated' : 'workforcePlanning.scenarios.toast.created'));
+        this.savingScenario.set(false);
+        this.cancelEditScenario();
+        this.loadScenarios();
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('workforcePlanning.scenarios.toast.saveFailed'));
+        this.savingScenario.set(false);
+      },
+    });
+  }
+
+  protected toggleScenarioActive(scenario: WorkforcePlanningScenario): void {
+    const nextActive = !scenario.isActive;
+
+    this.scenarioService.setActive(scenario.id, nextActive).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(nextActive ? 'workforcePlanning.scenarios.toast.activated' : 'workforcePlanning.scenarios.toast.deactivated'));
+        this.loadScenarios();
+      },
+      error: () => this.toastService.error(this.translate.instant('workforcePlanning.scenarios.toast.updateStatusFailed')),
+    });
+  }
+
+  protected isSelected(id: string): boolean {
+    return this.selectedScenarioIds().includes(id);
+  }
+
+  protected toggleSelected(id: string): void {
+    this.selectedScenarioIds.update((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
+
+  protected compareSelected(): void {
+    const ids = this.selectedScenarioIds();
+
+    if (ids.length === 0) {
+      return;
+    }
+
+    this.comparing.set(true);
+
+    this.scenarioService.compare(ids).subscribe({
+      next: (comparison) => {
+        this.comparison.set(comparison);
+        this.comparing.set(false);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('workforcePlanning.scenarios.toast.compareFailed'));
+        this.comparing.set(false);
+      },
+    });
+  }
+
+  private loadScenarios(): void {
+    this.scenarioService.list(false).subscribe((scenarios) => this.scenarios.set([...scenarios]));
   }
 }

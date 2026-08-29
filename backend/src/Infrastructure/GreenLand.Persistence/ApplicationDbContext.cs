@@ -517,6 +517,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkCalendar> WorkCalendars => Set<WorkCalendar>();
 
+    public DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios => Set<WorkforcePlanningScenario>();
+
     public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
 
     public DbSet<Committee> Committees => Set<Committee>();

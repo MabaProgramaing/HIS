@@ -286,6 +286,8 @@ public static class IdentitySeeder
         ("hr:staffing-pools:read", "View staffing/float pools, their members, eligible departments, and department eligibility results (spec §163)."),
         ("hr:staffing-pools:write", "Manage staffing/float pools, their members, and their eligible departments."),
         ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
+        ("hr:workforce-planning:write", "Create, edit, and activate/deactivate workforce-planning what-if scenarios."),
+        ("hr:workforce-operations:read", "View the live Workforce Operations dashboard (today's coverage, active on-call, unresolved attendance punches)."),
         ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
         ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
         ("hr:reports:sensitive:read", "See individually-identifying sensitive figures within reports (per-employee pay amounts, leave liability, peer-review outcomes, PIP details) instead of a redacted placeholder."),

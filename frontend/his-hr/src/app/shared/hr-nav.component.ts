@@ -366,6 +366,10 @@ import { TranslatePipe } from '@ngx-translate/core';
         <i class="hr-nav__icon pi pi-map" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.workforcePlanning' | translate }}</span>
       </a>
+      <a class="hr-nav__link" routerLink="/workforce-operations" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-th-large" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.workforceOperations' | translate }}</span>
+      </a>
       <a class="hr-nav__link" routerLink="/workforce-costing" routerLinkActive="hr-nav__link--active">
         <i class="hr-nav__icon pi pi-calculator" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.workforceCosting' | translate }}</span>

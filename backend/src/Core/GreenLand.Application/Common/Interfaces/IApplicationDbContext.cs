@@ -520,6 +520,8 @@ public interface IApplicationDbContext
 
     DbSet<WorkCalendar> WorkCalendars { get; }
 
+    DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios { get; }
+
     DbSet<WorkAuthorization> WorkAuthorizations { get; }
 
     DbSet<Committee> Committees { get; }

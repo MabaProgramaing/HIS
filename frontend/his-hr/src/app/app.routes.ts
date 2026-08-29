@@ -447,6 +447,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./workforce-planning/workforce-planning.page').then((m) => m.WorkforcePlanningPage),
       },
       {
+        path: 'workforce-operations',
+        loadComponent: () => import('./workforce-operations/workforce-operations.page').then((m) => m.WorkforceOperationsPage),
+      },
+      {
         path: 'workforce-costing',
         loadComponent: () => import('./workforce-costing/workforce-costing.page').then((m) => m.WorkforceCostingPage),
       },

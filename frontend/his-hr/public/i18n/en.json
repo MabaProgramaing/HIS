@@ -25,6 +25,8 @@
     "showInactive": "Show inactive",
     "update": "Update",
     "create": "Create",
+    "edit": "Edit",
+    "notes": "Notes",
     "actions": "Actions",
     "logOut": "Log out",
     "switchLanguage": "Switch language",
@@ -137,6 +139,7 @@
     "staffingStandards": "Staffing Standards",
     "workloadAssessments": "Workload Assessments",
     "workforcePlanning": "Workforce Planning",
+    "workforceOperations": "Workforce Operations",
     "workforceCosting": "Workforce Costing",
     "employeeReports": "Employee Reports",
     "workforceReports": "Workforce Reports",
@@ -3203,6 +3206,10 @@
   },
   "workforcePlanning": {
     "title": "Workforce Planning",
+    "tabs": {
+      "summary": "Summary",
+      "scenarios": "Scenarios"
+    },
     "filters": {
       "allFacilities": "All facilities",
       "orgUnit": "Org Unit",
@@ -3244,6 +3251,62 @@
     },
     "toast": {
       "loadFailed": "Failed to load workforce planning summary."
+    },
+    "scenarios": {
+      "newTitle": "New Scenario",
+      "editTitle": "Edit Scenario",
+      "periodStart": "Horizon Start",
+      "periodEnd": "Horizon End",
+      "assumedAttritionRate": "Assumed Annual Attrition Rate (%)",
+      "plannedNetHeadcountChange": "Planned Net Headcount Change",
+      "assumedAverageSalary": "Assumed Average Annual Salary",
+      "assumedAverageSalaryPlaceholder": "leave blank to use current average",
+      "listTitle": "Scenarios",
+      "empty": "No scenarios defined yet.",
+      "compareButton": "Compare Selected",
+      "comparisonTitle": "Comparison",
+      "currentHeadcount": "Current Headcount",
+      "projectedHeadcount": "Projected Headcount",
+      "currentLaborCost": "Current Annual Labor Cost",
+      "projectedLaborCost": "Projected Annual Labor Cost",
+      "toast": {
+        "created": "Scenario created.",
+        "updated": "Scenario updated.",
+        "saveFailed": "Failed to save scenario.",
+        "activated": "Scenario activated.",
+        "deactivated": "Scenario deactivated.",
+        "updateStatusFailed": "Failed to update scenario status.",
+        "compareFailed": "Failed to compare scenarios."
+      }
+    }
+  },
+  "workforceOperations": {
+    "title": "Workforce Operations",
+    "loading": "Loading...",
+    "asOfDate": "As of",
+    "sections": {
+      "coverage": "Staffing Coverage",
+      "activeOnCall": "Active On-Call",
+      "unresolvedPunches": "Unresolved Punches Today"
+    },
+    "coverage": {
+      "job": "Job",
+      "metricType": "Metric",
+      "empty": "No staffing coverage data available for this scope."
+    },
+    "onCall": {
+      "priority": "Priority",
+      "backup": "Backup",
+      "until": "Until",
+      "empty": "No one is currently on-call for this scope."
+    },
+    "punches": {
+      "missingPunch": "Missing Punch",
+      "absent": "Absent",
+      "empty": "No unresolved attendance exceptions today."
+    },
+    "toast": {
+      "loadFailed": "Failed to load the workforce operations dashboard."
     }
   },
   "jobMasterData": {

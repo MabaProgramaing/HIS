@@ -25,6 +25,8 @@
     "showInactive": "إظهار غير النشط",
     "update": "تحديث",
     "create": "إنشاء",
+    "edit": "تعديل",
+    "notes": "ملاحظات",
     "actions": "إجراءات",
     "logOut": "تسجيل الخروج",
     "switchLanguage": "تبديل اللغة",
@@ -137,6 +139,7 @@
     "staffingStandards": "معايير التوظيف",
     "workloadAssessments": "تقييمات عبء العمل",
     "workforcePlanning": "تخطيط القوى العاملة",
+    "workforceOperations": "عمليات القوى العاملة",
     "workforceCosting": "تكلفة القوى العاملة",
     "employeeReports": "تقارير الموظفين",
     "workforceReports": "تقارير القوى العاملة",
@@ -3203,6 +3206,10 @@
   },
   "workforcePlanning": {
     "title": "تخطيط القوى العاملة",
+    "tabs": {
+      "summary": "الملخص",
+      "scenarios": "السيناريوهات"
+    },
     "filters": {
       "allFacilities": "كل المرافق",
       "orgUnit": "الوحدة التنظيمية",
@@ -3244,6 +3251,62 @@
     },
     "toast": {
       "loadFailed": "فشل تحميل ملخص تخطيط القوى العاملة."
+    },
+    "scenarios": {
+      "newTitle": "سيناريو جديد",
+      "editTitle": "تعديل السيناريو",
+      "periodStart": "بداية الأفق الزمني",
+      "periodEnd": "نهاية الأفق الزمني",
+      "assumedAttritionRate": "معدل التناقص السنوي المفترض (%)",
+      "plannedNetHeadcountChange": "صافي التغيير المخطط بعدد الموظفين",
+      "assumedAverageSalary": "متوسط الراتب السنوي المفترض",
+      "assumedAverageSalaryPlaceholder": "اتركه فارغاً لاستخدام المتوسط الحالي",
+      "listTitle": "السيناريوهات",
+      "empty": "لا توجد سيناريوهات معرّفة بعد.",
+      "compareButton": "قارن المحدد",
+      "comparisonTitle": "المقارنة",
+      "currentHeadcount": "العدد الحالي للموظفين",
+      "projectedHeadcount": "العدد المتوقّع للموظفين",
+      "currentLaborCost": "تكلفة العمالة السنوية الحالية",
+      "projectedLaborCost": "تكلفة العمالة السنوية المتوقّعة",
+      "toast": {
+        "created": "تم إنشاء السيناريو.",
+        "updated": "تم تحديث السيناريو.",
+        "saveFailed": "فشل حفظ السيناريو.",
+        "activated": "تم تفعيل السيناريو.",
+        "deactivated": "تم إلغاء تفعيل السيناريو.",
+        "updateStatusFailed": "فشل تحديث حالة السيناريو.",
+        "compareFailed": "فشلت مقارنة السيناريوهات."
+      }
+    }
+  },
+  "workforceOperations": {
+    "title": "عمليات القوى العاملة",
+    "loading": "جارٍ التحميل...",
+    "asOfDate": "اعتباراً من",
+    "sections": {
+      "coverage": "تغطية التوظيف",
+      "activeOnCall": "المناوبون حالياً",
+      "unresolvedPunches": "بصمات غير محلولة اليوم"
+    },
+    "coverage": {
+      "job": "الوظيفة",
+      "metricType": "المؤشر",
+      "empty": "لا توجد بيانات تغطية توظيف لهذا النطاق."
+    },
+    "onCall": {
+      "priority": "الأولوية",
+      "backup": "البديل",
+      "until": "حتى",
+      "empty": "لا يوجد أحد مناوب حالياً لهذا النطاق."
+    },
+    "punches": {
+      "missingPunch": "بصمة ناقصة",
+      "absent": "غياب",
+      "empty": "لا توجد استثناءات حضور غير محلولة اليوم."
+    },
+    "toast": {
+      "loadFailed": "فشل تحميل لوحة عمليات القوى العاملة."
     }
   },
   "jobMasterData": {

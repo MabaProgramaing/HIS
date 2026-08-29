@@ -416,7 +416,7 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
       </div>
     </gl-app-shell-layout>
   `,
-  styleUrl: '../privileges/privileges.page.scss',
+  styleUrls: ['../privileges/privileges.page.scss', '../multi-hospital-settings/multi-hospital-settings.page.scss'],
 })
 export class RosterRequirementsPage {
   private readonly requirementService = inject(RosterRequirementService);
