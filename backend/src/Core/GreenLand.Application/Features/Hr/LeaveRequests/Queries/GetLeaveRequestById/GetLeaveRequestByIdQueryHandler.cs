@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.LeaveRequests.DTOs;
+using GreenLand.Application.Features.Workflow.Integration.HrLeave;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,8 +24,15 @@ public sealed class GetLeaveRequestByIdQueryHandler(IApplicationDbContext dbCont
                 r.RejectionReason, r.CancelledAt, r.CancelledReason, r.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
-        return dto is null
-            ? Result.Failure<LeaveRequestDto>(Error.NotFound("LeaveRequest.NotFound", $"Leave request '{request.Id}' was not found."))
-            : Result.Success(dto);
+        if (dto is null)
+            return Result.Failure<LeaveRequestDto>(Error.NotFound("LeaveRequest.NotFound", $"Leave request '{request.Id}' was not found."));
+
+        // Spec §14 follow-up: the HR-admin detail screen must know when the shared workflow platform
+        // already owns this request's decision, so it can show that instead of an Approve/Reject button
+        // LeaveWorkflowRoutingGuard would just refuse -- the same reason MSS's pending-approvals list
+        // already excludes these requests entirely.
+        var isRouted = await LeaveWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, dto.Id, cancellationToken);
+
+        return Result.Success(dto with { IsRoutedThroughWorkflowPlatform = isRouted });
     }
 }

@@ -3,6 +3,8 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.LeaveRequests.Commands.ApproveLeaveRequest;
 using GreenLand.Application.Features.Hr.LeaveRequests.Commands.RejectLeaveRequest;
+using GreenLand.Application.Features.Hr.LeaveRequests.Queries.GetLeaveRequestById;
+using GreenLand.Application.Features.Hr.LeaveRequests.Queries.ListLeaveRequests;
 using GreenLand.Application.Features.Hr.Mss.Approvals;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Workflow.Engine;
@@ -321,6 +323,53 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
 
         public Task<Result<ManagerTeamContext>> ResolveManagerTeamAsync(CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success(new ManagerTeamContext(manager, directReports)));
+    }
+
+    [Fact]
+    public async Task GetById_FlagsWhetherAnActivePlatformInstanceOwnsTheRequest()
+    {
+        // Spec §14 follow-up: the HR-admin detail screen needs to know this so it can show "decide it
+        // from your workflow tasks" instead of an Approve/Reject button LeaveWorkflowRoutingGuard would
+        // just refuse -- the same reason MSS's pending-approvals list already excludes these requests.
+        var routed = SeedPendingLeaveRequest();
+        await StartHandler(_employeeUser.Id).Handle(
+            new DomainEventNotification<LeaveRequestSubmittedDomainEvent>(
+                new LeaveRequestSubmittedDomainEvent(routed.Id, _employee.Id)),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var unrouted = SeedPendingLeaveRequest();
+
+        var handler = new GetLeaveRequestByIdQueryHandler(_fixture.DbContext);
+
+        var routedResult = await handler.Handle(new GetLeaveRequestByIdQuery(routed.Id), CancellationToken.None);
+        var unroutedResult = await handler.Handle(new GetLeaveRequestByIdQuery(unrouted.Id), CancellationToken.None);
+
+        Assert.True(routedResult.IsSuccess);
+        Assert.True(routedResult.Value.IsRoutedThroughWorkflowPlatform);
+        Assert.True(unroutedResult.IsSuccess);
+        Assert.False(unroutedResult.Value.IsRoutedThroughWorkflowPlatform);
+    }
+
+    [Fact]
+    public async Task List_FlagsWhetherAnActivePlatformInstanceOwnsEachRequest()
+    {
+        var routed = SeedPendingLeaveRequest();
+        await StartHandler(_employeeUser.Id).Handle(
+            new DomainEventNotification<LeaveRequestSubmittedDomainEvent>(
+                new LeaveRequestSubmittedDomainEvent(routed.Id, _employee.Id)),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var unrouted = SeedPendingLeaveRequest();
+
+        var handler = new ListLeaveRequestsQueryHandler(_fixture.DbContext);
+
+        var result = await handler.Handle(new ListLeaveRequestsQuery(null, null, 1, 50), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Items.Single(r => r.Id == routed.Id).IsRoutedThroughWorkflowPlatform);
+        Assert.False(result.Value.Items.Single(r => r.Id == unrouted.Id).IsRoutedThroughWorkflowPlatform);
     }
 
     [Fact]

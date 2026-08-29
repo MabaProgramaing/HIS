@@ -36,7 +36,14 @@ import { LeaveRequestService } from './leave-requests.service';
             }
           </div>
 
-          @if (req.status === 'Pending') {
+          @if (req.status === 'Pending' && req.isRoutedThroughWorkflowPlatform) {
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'leaveRequests.detail.decisionSection' | translate: { stage: stageLabel() } }}</div>
+              <p>{{ 'leaveRequests.detail.routedThroughWorkflowPlatform' | translate }}</p>
+            </section>
+          }
+
+          @if (req.status === 'Pending' && !req.isRoutedThroughWorkflowPlatform) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ translate.instant('leaveRequests.detail.decisionSection', { stage: stageLabel() }) }}</div>
               <p>{{ 'leaveRequests.fields.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>

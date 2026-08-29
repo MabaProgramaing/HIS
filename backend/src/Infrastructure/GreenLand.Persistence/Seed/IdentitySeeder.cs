@@ -501,7 +501,41 @@ public static class IdentitySeeder
         ("Credentials Committee Chair", "Decides the Credentials Committee stage of a clinical privilege request on the committee's behalf.",
             ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
         ("Medical Executive Committee Chair", "Gives the final authorization on a clinical privilege request before the grant is created.",
-            ["module:hr", "hr:privileges:read", "hr:privileges:write"])
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+
+        // The remaining seven of spec §51's exact 13-role representative table -- Employee, Direct Manager
+        // (seeded above as "Manager"), HR Officer, Payroll Officer, Payroll Finalizer, and Credentialing
+        // Officer were already covered by name. None of these seven back a workflow-platform resolver step
+        // today (unlike the roles above) -- they exist purely so an administrator can assign the spec's own
+        // named role to real staff, granted to nobody by default like every other role in this list. Each
+        // permission set is scoped to that row's exact "Typical Capabilities" column and deliberately
+        // excludes its "Restricted/Excluded by Default" column.
+        ("HR Manager/Director", "Broader HR administration, policy oversight, and reports -- infrastructure/system admin rights do not automatically follow.",
+            ["module:hr", "hr:employees:read", "hr:employees:write", "hr:org-units:read", "hr:org-units:write",
+             "hr:leave-policies:read", "hr:leave-policies:write", "hr:end-of-service-policies:read", "hr:end-of-service-policies:write",
+             "hr:scheduling-policies:read", "hr:scheduling-policies:write", "hr:reports:read"]),
+        ("Recruiter", "Vacancies, candidates, interviews, and offers -- no employee payroll/disciplinary data.",
+            ["module:hr", "hr:requisitions:read", "hr:candidates:read", "hr:candidates:write", "hr:applications:read", "hr:applications:write",
+             "hr:offers:read", "hr:offers:write"]),
+        ("Scheduler/Workforce Coordinator", "Rosters, coverage, shifts, and on-call -- no salary/bank data or restricted personnel files.",
+            ["module:hr", "hr:shifts:read", "hr:shifts:write", "hr:rostering:read", "hr:rostering:write",
+             "hr:on-call:read", "hr:on-call:write", "hr:call-back:read", "hr:call-back:write",
+             "hr:shift-marketplace:read", "hr:shift-marketplace:write"]),
+        ("Occupational Health User", "Restricted compliance/fitness records -- no payroll or unrelated HR case detail.",
+            ["module:hr", "hr:occupational-health:read", "hr:occupational-health:write", "hr:occupational-health:details:read",
+             "hr:vaccinations:read", "hr:vaccinations:write", "hr:exposure-incidents:read", "hr:exposure-incidents:write"]),
+        ("Employee Relations User", "Restricted cases, grievances, and disciplinary actions -- no occupational health or payroll unless separately authorized.",
+            ["module:hr", "hr:disciplinary:read", "hr:disciplinary:write", "hr:disciplinary:case-notes:read",
+             "hr:grievances:read", "hr:grievances:write"]),
+        ("HR Auditor/Read Only", "Authorized read/report/audit scope -- no mutations anywhere; sensitive fields stay out of scope unless separately granted.",
+            ["module:hr", "hr:employees:read", "hr:org-units:read", "hr:contracts:read", "hr:requisitions:read",
+             "hr:candidates:read", "hr:applications:read", "hr:offers:read", "hr:credentials:read", "hr:privileges:read",
+             "hr:payroll-runs:read", "hr:payslips:read", "hr:disciplinary:read", "hr:grievances:read",
+             "hr:occupational-health:read", "hr:reports:read", "audit:log:read"]),
+        ("Technical Administrator", "Service/infrastructure configuration as assigned -- no implicit business access to payroll, health, discipline, or documents.",
+            ["module:shell", "admin:users:create", "admin:users:read", "admin:users:update",
+             "admin:roles:create", "admin:roles:read", "admin:roles:update", "admin:roles:assign", "admin:audit:read",
+             "module:workflow", "workflow:definitions:manage", "workflow:definitions:publish"])
     ];
 
     /// <summary>

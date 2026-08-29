@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
@@ -16,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-credential-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -45,7 +45,13 @@ const PAGE_SIZE = 20;
             />
           </label>
 
-          <gl-button variant="secondary" (pressed)="loadExpiring()">{{ 'credentials.list.showExpiring' | translate }}</gl-button>
+          <gl-input
+            [label]="'credentials.list.expiringWithinDays' | translate"
+            type="number"
+            [(ngModel)]="expiringWithinDaysInput"
+            [ngModelOptions]="{ standalone: true }"
+          />
+          <gl-button variant="secondary" [disabled]="!expiringWithinDaysInput" (pressed)="loadExpiring()">{{ 'credentials.list.showExpiring' | translate }}</gl-button>
           @if (showingExpiring()) {
             <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'credentials.list.clear' | translate }}</gl-button>
           }
@@ -164,6 +170,7 @@ export class CredentialListPage {
   protected readonly totalCount = signal(0);
   protected readonly totalPages = signal(1);
   protected readonly showingExpiring = signal(false);
+  protected expiringWithinDaysInput = 90;
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly complianceEmployeeId = signal<string | null>(null);
@@ -230,11 +237,15 @@ export class CredentialListPage {
   }
 
   protected loadExpiring(): void {
+    if (!this.expiringWithinDaysInput) {
+      return;
+    }
+
     this.showingExpiring.set(true);
     this.pageNumber.set(1);
     this.loading.set(true);
 
-    this.credentialService.expiring(90, this.pageNumber(), PAGE_SIZE).subscribe({
+    this.credentialService.expiring(this.expiringWithinDaysInput, this.pageNumber(), PAGE_SIZE).subscribe({
       next: (page) => {
         this.credentials.set([...page.items]);
         this.totalCount.set(page.totalCount);
