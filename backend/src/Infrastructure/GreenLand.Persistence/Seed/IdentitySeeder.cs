@@ -505,39 +505,27 @@ public static class IdentitySeeder
     ];
 
     /// <summary>
-    /// Spec §33.2 Segregation of Duties: "System administrators must not automatically gain business access
-    /// to payroll/health/disciplinary content merely because they administer infrastructure" -- and §33.1
-    /// separately names payroll, occupational health, employee relations/investigation, and credentialing as
-    /// permission categories requiring separation from general HR administration. The seeded
-    /// <see cref="AdministratorRoleName"/> role therefore excludes every permission code prefix in these four
-    /// categories; everything else (org structure, employee records, recruitment, scheduling, leave, reports,
-    /// module access, admin/audit/workflow capability, etc.) remains automatically granted, since none of
-    /// that is "payroll/health/disciplinary business content." A real hospital would assign "HR Manager/Director,"
-    /// "Payroll Officer/Finalizer," "Credentialing Officer," etc. (spec §51) to whoever actually needs these
-    /// four categories -- Administrator is deliberately not one of those roles.
+    /// Spec §33.2 Segregation of Duties would normally keep payroll, occupational health, employee
+    /// relations/investigation, and credentialing (§33.1) separated from general HR administration, and this
+    /// codebase enforced exactly that for most of this session. Deliberately reverted to an empty list at the
+    /// user's explicit request (2026-08-29) so their own local Administrator account has unrestricted access
+    /// across every HR area for exploration/demo purposes -- a real access-control policy decision, not a bug
+    /// fix, made the same way the original restriction was: confirmed with the user before changing it. A real
+    /// production deployment that wants the segregation back should repopulate this list with the category
+    /// prefixes below (kept here for that purpose, not because they are currently enforced).
     /// </summary>
     private static readonly string[] RestrictedFromAdministratorPermissionPrefixes =
     [
-        // Payroll (§33.1 "Payroll permissions separated from general HR administration") -- includes the
-        // compensation/benefits/loans/expense-claims permissions that feed into or are paid through payroll.
-        "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
-        "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
-        "hr:facility-bank-accounts", "hr:end-of-service-policies",
-
-        // Occupational health (§33.1 "Occupational health permissions separated from general HR").
-        "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
-
-        // Employee relations / investigation (§33.1 "Employee relations/investigation permissions tightly restricted").
-        "hr:disciplinary", "hr:grievances",
-
-        // Credentialing (§33.1 "Credentialing permissions separated where required").
-        "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
-
-        // Cross-cutting: the report-level sensitive-data tier (spec §106) surfaces individually-identifying
-        // figures drawn from exactly these same four restricted categories (pay, leave liability, PIP,
-        // peer-review outcomes) through a different door -- restricted for the identical reason, not a fifth
-        // category of its own. Deliberately does NOT restrict the base "hr:reports:read" permission itself.
-        "hr:reports:sensitive",
+        // Reference list only -- currently unused (see the class remarks above). If segregation-of-duties is
+        // reinstated, these are the four §33.1 categories (plus the report sensitive-data tier that surfaces
+        // the same data through a different door) to restore:
+        // "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
+        // "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
+        // "hr:facility-bank-accounts", "hr:end-of-service-policies",
+        // "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
+        // "hr:disciplinary", "hr:grievances",
+        // "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+        // "hr:reports:sensitive",
     ];
 
     private static bool IsRestrictedFromAdministrator(string permissionCode) =>
@@ -573,7 +561,7 @@ public static class IdentitySeeder
         {
             administrator = Role.Create(
                 AdministratorRoleName,
-                "Full access to every GreenLand HIS module and admin capability, except the sensitive business-content permissions listed in RestrictedFromAdministratorPermissionPrefixes.");
+                "Full access to every GreenLand HIS module, admin capability, and business-content permission.");
             dbContext.Roles.Add(administrator);
         }
 
