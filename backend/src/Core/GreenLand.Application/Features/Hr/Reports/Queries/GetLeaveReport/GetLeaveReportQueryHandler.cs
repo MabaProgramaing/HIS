@@ -238,7 +238,7 @@ public sealed class GetLeaveReportQueryHandler(IApplicationDbContext dbContext, 
             var emp = scope[balance.EmployeeId];
 
             var policy = await LeavePolicyMatcher.MatchAsync(
-                dbContext, balance.LeaveTypeId, emp.FacilityId, emp.EmployeeType, emp.Gender, emp.JobGradeLevel, cancellationToken);
+                dbContext, balance.LeaveTypeId, emp.FacilityId, emp.EmployeeType, emp.Gender, emp.JobGradeLevel, today, cancellationToken);
 
             if (policy is null || !policy.CarryForwardAllowed || policy.ExpiryMonthsAfterYearEnd is null)
                 continue;

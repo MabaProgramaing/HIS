@@ -1,8 +1,8 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.LeavePolicies.Commands.CreateLeavePolicy;
+using GreenLand.Application.Features.Hr.LeavePolicies.Commands.ReviseLeavePolicy;
 using GreenLand.Application.Features.Hr.LeavePolicies.Commands.SetLeavePolicyActive;
-using GreenLand.Application.Features.Hr.LeavePolicies.Commands.UpdateLeavePolicy;
 using GreenLand.Application.Features.Hr.LeavePolicies.Queries.ListLeavePolicies;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -33,10 +33,11 @@ public sealed class LeavePoliciesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateLeavePolicyCommand command, CancellationToken cancellationToken)
+    [HttpPost("{id:guid}/revise")]
+    [Idempotent]
+    public async Task<IActionResult> Revise(Guid id, [FromBody] ReviseLeavePolicyCommand command, CancellationToken cancellationToken)
     {
-        if (id != command.Id)
+        if (id != command.PreviousPolicyId)
             return BadRequest();
 
         var result = await sender.Send(command, cancellationToken);

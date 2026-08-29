@@ -364,11 +364,13 @@
     },
     "eosPolicies": {
       "newTitle": "New End-of-Service Policy",
-      "editTitle": "Edit End-of-Service Policy",
+      "editTitle": "Revise End-of-Service Policy",
       "facility": "Facility",
       "allFacilitiesGlobal": "— All facilities (global) —",
       "allFacilities": "All facilities",
       "daysPerYear": "Days Per Year",
+      "effectiveFrom": "Effective From",
+      "reviseButton": "Save as New Version",
       "listTitle": "End-of-Service Policies",
       "empty": "No end-of-service policies yet.",
       "columnDaysPerYear": "Days / Year",
@@ -376,7 +378,7 @@
         "activated": "Policy activated.",
         "deactivated": "Policy deactivated.",
         "updateStatusFailed": "Failed to update policy status.",
-        "updated": "Policy updated.",
+        "revised": "A new policy version was created.",
         "created": "Policy created.",
         "saveFailed": "Failed to save policy."
       }
@@ -5761,6 +5763,7 @@
       "newTitle": "New Leave Policy",
       "leaveTypeLabel": "Leave Type",
       "selectLeaveType": "Select leave type...",
+      "effectiveFrom": "Effective From",
       "facilityLabel": "Facility (blank = all facilities)",
       "allFacilities": "All facilities",
       "employeeTypeLabel": "Employee Type (blank = all)",

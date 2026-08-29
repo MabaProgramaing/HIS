@@ -26,7 +26,7 @@ public sealed class CalculateFinalSettlementCommandHandlerTests : IDisposable
         var job = Job.Create("ICU-RN", "ICU Registered Nurse", jobFamily.Id);
         var orgUnit = OrgUnit.Create(facility.Id, "OU1", "ICU", OrgUnitType.Department);
         _fixture.DbContext.AddRange(organization, facility, jobFamily, job, orgUnit);
-        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(facility.Id, 30m));
+        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(facility.Id, new DateOnly(2000, 1, 1), 30m));
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 

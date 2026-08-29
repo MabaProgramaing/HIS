@@ -11297,6 +11297,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("FacilityId")
                         .HasColumnType("uuid");
 
@@ -13663,6 +13666,9 @@ namespace GreenLand.Persistence.Migrations
 
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
 
                     b.Property<string>("EmployeeType")
                         .HasMaxLength(30)

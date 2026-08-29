@@ -13,6 +13,7 @@ public sealed class EndOfServicePolicyConfiguration : IEntityTypeConfiguration<E
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.DaysPerYear).HasPrecision(6, 2).IsRequired();
+        builder.Property(p => p.EffectiveFrom).IsRequired();
         builder.Property(p => p.IsActive).IsRequired();
 
         builder.Property(p => p.CreatedAt).IsRequired();

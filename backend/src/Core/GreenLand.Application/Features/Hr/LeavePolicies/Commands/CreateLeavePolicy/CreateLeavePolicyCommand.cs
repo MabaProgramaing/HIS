@@ -6,6 +6,7 @@ namespace GreenLand.Application.Features.Hr.LeavePolicies.Commands.CreateLeavePo
 
 public sealed record CreateLeavePolicyCommand(
     Guid LeaveTypeId,
+    DateOnly EffectiveFrom,
     Guid? FacilityId,
     EmployeeType? EmployeeType,
     Gender? Gender,

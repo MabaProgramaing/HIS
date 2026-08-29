@@ -364,11 +364,13 @@
     },
     "eosPolicies": {
       "newTitle": "سياسة نهاية خدمة جديدة",
-      "editTitle": "تعديل سياسة نهاية الخدمة",
+      "editTitle": "تعديل سياسة نهاية الخدمة (نسخة جديدة)",
       "facility": "المرفق",
       "allFacilitiesGlobal": "— كل المرافق (عام) —",
       "allFacilities": "كل المرافق",
       "daysPerYear": "عدد الأيام لكل سنة",
+      "effectiveFrom": "سارية اعتباراً من",
+      "reviseButton": "حفظ كنسخة جديدة",
       "listTitle": "سياسات نهاية الخدمة",
       "empty": "لا توجد سياسات نهاية خدمة بعد.",
       "columnDaysPerYear": "الأيام / السنة",
@@ -376,7 +378,7 @@
         "activated": "تم تفعيل السياسة.",
         "deactivated": "تم إلغاء تفعيل السياسة.",
         "updateStatusFailed": "فشل تحديث حالة السياسة.",
-        "updated": "تم تحديث السياسة.",
+        "revised": "تم إنشاء نسخة جديدة من السياسة.",
         "created": "تم إنشاء السياسة.",
         "saveFailed": "فشل حفظ السياسة."
       }
@@ -5761,6 +5763,7 @@
       "newTitle": "سياسة إجازة جديدة",
       "leaveTypeLabel": "نوع الإجازة",
       "selectLeaveType": "اختر نوع الإجازة...",
+      "effectiveFrom": "سارية اعتباراً من",
       "facilityLabel": "المرفق (اتركه فارغًا لكل المرافق)",
       "allFacilities": "كل المرافق",
       "employeeTypeLabel": "نوع الموظف (اتركه فارغًا للكل)",

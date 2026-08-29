@@ -2,10 +2,16 @@ using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Hr;
 
-namespace GreenLand.Application.Features.Hr.LeavePolicies.Commands.UpdateLeavePolicy;
+namespace GreenLand.Application.Features.Hr.LeavePolicies.Commands.ReviseLeavePolicy;
 
-public sealed record UpdateLeavePolicyCommand(
-    Guid Id,
+/// <summary>Replaces the old in-place <c>UpdateLeavePolicyCommand</c> (P1 gap-analysis finding: policy
+/// edits were never actually prospective-only despite the entity's own doc comment claiming it). Creates a
+/// brand-new <see cref="LeavePolicy"/> row effective from <see cref="EffectiveFrom"/> rather than mutating
+/// <see cref="PreviousPolicyId"/> -- that row, and every already-posted <see cref="LeaveLedgerEntry"/> that
+/// used it, is left untouched.</summary>
+public sealed record ReviseLeavePolicyCommand(
+    Guid PreviousPolicyId,
+    DateOnly EffectiveFrom,
     Guid? FacilityId,
     EmployeeType? EmployeeType,
     Gender? Gender,
@@ -26,7 +32,7 @@ public sealed record UpdateLeavePolicyCommand(
     decimal? MaxEncashmentDaysPerYear,
     bool AllowNegativeBalance,
     decimal? MaxNegativeBalanceDays)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "hr:leave-policies:write";
 }

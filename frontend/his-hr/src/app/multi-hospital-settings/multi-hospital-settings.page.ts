@@ -237,7 +237,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
               <form [formGroup]="eosPolicyForm" (ngSubmit)="saveEosPolicy()" class="master-data-page__form">
                 <label class="master-data-page__field">
                   {{ 'common.facility' | translate }}
-                  <select class="master-data-page__select" formControlName="facilityId">
+                  <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingEosPolicyId()">
                     <option [ngValue]="null">{{ 'multiHospitalSettings.eosPolicies.allFacilitiesGlobal' | translate }}</option>
                     @for (facility of facilities(); track facility.id) {
                       <option [ngValue]="facility.id">{{ facility.name }}</option>
@@ -246,13 +246,20 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                 </label>
 
                 <gl-input [label]="'multiHospitalSettings.eosPolicies.daysPerYear' | translate" type="number" formControlName="daysPerYear" [required]="true" placeholder="e.g. 30" />
+                <gl-input
+                  [label]="'multiHospitalSettings.eosPolicies.effectiveFrom' | translate"
+                  type="date"
+                  placeholder="YYYY-MM-DD"
+                  formControlName="effectiveFrom"
+                  [required]="true"
+                />
 
                 <div class="master-data-page__form-actions">
                   @if (editingEosPolicyId()) {
                     <gl-button type="button" variant="secondary" (pressed)="cancelEditEosPolicy()">{{ 'common.cancel' | translate }}</gl-button>
                   }
                   <gl-button [loading]="savingEosPolicy()" [disabled]="eosPolicyForm.invalid" (pressed)="saveEosPolicy()">
-                    {{ (editingEosPolicyId() ? 'common.update' : 'common.create') | translate }}
+                    {{ (editingEosPolicyId() ? 'multiHospitalSettings.eosPolicies.reviseButton' : 'common.create') | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -276,6 +283,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                       <tr>
                         <th>{{ 'common.facility' | translate }}</th>
                         <th>{{ 'multiHospitalSettings.eosPolicies.columnDaysPerYear' | translate }}</th>
+                        <th>{{ 'multiHospitalSettings.eosPolicies.effectiveFrom' | translate }}</th>
                         <th>{{ 'common.status' | translate }}</th>
                         <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                       </tr>
@@ -285,6 +293,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                         <tr (click)="editEosPolicy(policy)" class="master-data-page__row">
                           <td>{{ policy.facilityName ?? ('multiHospitalSettings.eosPolicies.allFacilities' | translate) }}</td>
                           <td>{{ policy.daysPerYear }}</td>
+                          <td>{{ policy.effectiveFrom }}</td>
                           <td>{{ (policy.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
                           <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
                             <gl-button variant="ghost" (pressed)="toggleEosPolicyActive(policy)">
@@ -356,6 +365,7 @@ export class MultiHospitalSettingsPage {
   protected readonly eosPolicyForm = this.formBuilder.nonNullable.group({
     facilityId: [null as string | null],
     daysPerYear: [21, [Validators.required, Validators.min(0)]],
+    effectiveFrom: ['', Validators.required],
   });
 
   constructor() {
@@ -522,12 +532,15 @@ export class MultiHospitalSettingsPage {
   }
 
   // --- End-of-Service Policies ---
+  // Editing a policy means revising it (a new, later-effective row) -- P1 gap-analysis finding: policy
+  // versioning. The row being "edited" is never mutated; a brand-new one supersedes it going forward.
 
   protected editEosPolicy(policy: EndOfServicePolicy): void {
     this.editingEosPolicyId.set(policy.id);
     this.eosPolicyForm.patchValue({
       facilityId: policy.facilityId,
       daysPerYear: policy.daysPerYear,
+      effectiveFrom: '',
     });
     this.eosPolicyForm.controls.facilityId.disable();
   }
@@ -535,7 +548,7 @@ export class MultiHospitalSettingsPage {
   protected cancelEditEosPolicy(): void {
     this.editingEosPolicyId.set(null);
     this.eosPolicyForm.controls.facilityId.enable();
-    this.eosPolicyForm.reset({ facilityId: null, daysPerYear: 21 });
+    this.eosPolicyForm.reset({ facilityId: null, daysPerYear: 21, effectiveFrom: '' });
   }
 
   protected toggleShowInactiveEosPolicies(): void {
@@ -567,15 +580,18 @@ export class MultiHospitalSettingsPage {
     this.savingEosPolicy.set(true);
 
     const request$: Observable<unknown> = editingId
-      ? this.endOfServicePolicyService.update({ id: editingId, daysPerYear: value.daysPerYear })
+      ? this.endOfServicePolicyService.revise(
+          { previousPolicyId: editingId, effectiveFrom: value.effectiveFrom, daysPerYear: value.daysPerYear },
+          crypto.randomUUID(),
+        )
       : this.endOfServicePolicyService.create(
-          { facilityId: value.facilityId, daysPerYear: value.daysPerYear },
+          { facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, daysPerYear: value.daysPerYear },
           crypto.randomUUID(),
         );
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(this.translate.instant(editingId ? 'multiHospitalSettings.eosPolicies.toast.updated' : 'multiHospitalSettings.eosPolicies.toast.created'));
+        this.toastService.success(this.translate.instant(editingId ? 'multiHospitalSettings.eosPolicies.toast.revised' : 'multiHospitalSettings.eosPolicies.toast.created'));
         this.savingEosPolicy.set(false);
         this.cancelEditEosPolicy();
         this.loadEosPolicies();

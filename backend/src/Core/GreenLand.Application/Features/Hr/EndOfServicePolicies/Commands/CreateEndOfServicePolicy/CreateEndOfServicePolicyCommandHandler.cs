@@ -32,7 +32,7 @@ public sealed class CreateEndOfServicePolicyCommandHandler(IUnitOfWork unitOfWor
                     : "An active end-of-service policy already exists for this facility."));
         }
 
-        var policy = EndOfServicePolicy.Create(request.FacilityId, request.DaysPerYear);
+        var policy = EndOfServicePolicy.Create(request.FacilityId, request.EffectiveFrom, request.DaysPerYear);
 
         await unitOfWork.Repository<EndOfServicePolicy>().AddAsync(policy, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -19,7 +19,7 @@ public sealed class CreateLeavePolicyCommandHandler(IUnitOfWork unitOfWork)
             return Result.Failure<Guid>(Error.NotFound("Facility.NotFound", $"Facility '{request.FacilityId}' was not found."));
 
         var policy = LeavePolicy.Create(
-            request.LeaveTypeId, request.FacilityId, request.EmployeeType, request.Gender, request.MinJobGradeLevel,
+            request.LeaveTypeId, request.EffectiveFrom, request.FacilityId, request.EmployeeType, request.Gender, request.MinJobGradeLevel,
             request.AnnualEntitlementDays, request.AccrualFrequency, request.AccrualAmountPerPeriod,
             request.RequiresProbationComplete, request.MinServiceMonths, request.MinRequestDays, request.MaxRequestDays,
             request.CarryForwardAllowed, request.CarryForwardMaxDays, request.ExpiryMonthsAfterYearEnd,

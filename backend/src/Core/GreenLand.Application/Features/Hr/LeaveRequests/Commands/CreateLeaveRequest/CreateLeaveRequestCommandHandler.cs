@@ -58,7 +58,7 @@ public sealed class CreateLeaveRequestCommandHandler(IUnitOfWork unitOfWork, IAp
         }
 
         var policy = await LeavePolicyMatcher.MatchAsync(
-            dbContext, request.LeaveTypeId, facilityId, employee.EmployeeType, employee.Gender, jobGradeLevel, cancellationToken);
+            dbContext, request.LeaveTypeId, facilityId, employee.EmployeeType, employee.Gender, jobGradeLevel, request.StartDate, cancellationToken);
 
         if (policy is null)
             return Result.Failure<Guid>(Error.Conflict(
