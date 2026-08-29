@@ -45,6 +45,7 @@ interface IcuBoardItem {
   responsibleProviderName: string | null;
   latestVitals: IcuVitals | null;
   minutesSinceVitals: number | null;
+  earlyWarningScore: number | null;
   fluidIntakeTodayMl: number;
   fluidOutputTodayMl: number;
   devicesInPlace: string[];
@@ -138,6 +139,9 @@ interface IcuBoardItem {
                       <span [class.icu-board__stale]="(item.minutesSinceVitals ?? 0) > 60">
                         {{ staleness(item.minutesSinceVitals) }}
                       </span>
+                      @if (item.earlyWarningScore !== null) {
+                        <span class="icu-board__ews">EWS {{ item.earlyWarningScore }}</span>
+                      }
                       <span>HR {{ vitals.heartRate ?? '—' }}</span>
                       <span>BP {{ vitals.systolicBloodPressure ?? '—' }}/{{ vitals.diastolicBloodPressure ?? '—' }}</span>
                       <span>RR {{ vitals.respiratoryRate ?? '—' }}</span>

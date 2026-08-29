@@ -734,6 +734,30 @@ longer accepts any well-formed JSON array: the publish validator enforces the fu
 row-precise error messages — 8 validator tests. Notes already written keep the immutable version
 they were authored under, unchanged.
 
+## Interoperability, early warning and reconciliation compare (2026-08-29, follow-up pass)
+
+**FHIR export: 5 → 11 resource types.** Observation (a vitals set exports as the LOINC-coded
+vital-signs panel; a laboratory result with value, unit, interpretation and reference range),
+Immunization, Procedure, DiagnosticReport (pathology and imaging), MedicationAdministration
+(actioned doses only — a scheduled dose is not an event and refuses to export), DocumentReference,
+and `Patient/{id}/summary`: one Bundle assembling patient, recent encounters, diagnoses,
+allergies, medication orders, immunizations, procedures, latest vitals and recent labs. The
+bundle reuses the single-resource queries, so every underlying read permission still gates it.
+The FHIR tab offers the bundle as its first action.
+
+**Early-warning score over loaded bands.** The same discipline as growth references: the adopted
+standard (NEWS2 or national) is imported under Early Warning Bands as CSV — numeric parameters
+band on ranges, consciousness bands on the hospital's own recorded level text — and until a
+standard is loaded, no score is shown anywhere. The calculator reports what it could not score
+("RespiratoryRate (not recorded)") instead of silently zeroing, because an understated score is
+how deterioration hides. Latest score + trend on the vitals tab; a score chip per bed on the
+critical-care board.
+
+**Medication reconciliation: the compare view.** Home/prior medication against active inpatient
+orders, matched by name, side by side — home-only rows with no recorded decision are highlighted
+as exactly the rows reconciliation exists to catch. Built entirely over data the tab already
+loads; each row's Reconcile button prefills the existing decision form.
+
 ## Still open
 
 1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.

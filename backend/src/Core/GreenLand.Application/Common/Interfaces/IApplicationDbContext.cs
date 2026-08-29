@@ -758,6 +758,8 @@ public interface IApplicationDbContext
 
     DbSet<NewbornRecord> NewbornRecords { get; }
 
+    DbSet<EarlyWarningBand> EarlyWarningBands { get; }
+
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 
     DbSet<MedicationConcept> MedicationConcepts { get; }

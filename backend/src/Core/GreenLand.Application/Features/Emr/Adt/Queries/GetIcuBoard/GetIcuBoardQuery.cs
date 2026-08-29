@@ -49,6 +49,8 @@ public sealed record IcuBoardItemDto(
     IcuVitalsDto? LatestVitals,
     /// <summary>Minutes since the last observation set -- the staleness an ICU cares about most.</summary>
     int? MinutesSinceVitals,
+    /// <summary>Computed over the loaded early-warning bands; null when no standard is loaded or no vitals exist.</summary>
+    int? EarlyWarningScore,
     decimal FluidIntakeTodayMl,
     decimal FluidOutputTodayMl,
     IReadOnlyList<string> DevicesInPlace,
@@ -100,16 +102,15 @@ public sealed class GetIcuBoardQueryHandler(IApplicationDbContext dbContext, IDa
         // SQLite test provider, and an ICU census is small by definition.
         var vitals = await dbContext.VitalSigns.AsNoTracking()
             .Where(v => patientIds.Contains(v.PatientId))
-            .Select(v => new
-            {
-                v.PatientId, v.RecordedAt, v.TemperatureCelsius, v.SystolicBloodPressure,
-                v.DiastolicBloodPressure, v.HeartRate, v.RespiratoryRate, v.OxygenSaturation, v.ConsciousnessScore,
-            })
             .ToListAsync(cancellationToken);
 
         var latestVitalsByPatient = vitals
             .GroupBy(v => v.PatientId)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(v => v.RecordedAt).First());
+
+        var earlyWarningBands = await dbContext.EarlyWarningBands.AsNoTracking()
+            .Where(b => b.IsActive)
+            .ToListAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(now.UtcDateTime);
 
@@ -211,6 +212,9 @@ public sealed class GetIcuBoardQueryHandler(IApplicationDbContext dbContext, IDa
                             latest.DiastolicBloodPressure, latest.HeartRate, latest.RespiratoryRate,
                             latest.OxygenSaturation, latest.ConsciousnessScore),
                     latest is null ? null : (int)Math.Max(0, (now - latest.RecordedAt).TotalMinutes),
+                    latest is null || earlyWarningBands.Count == 0
+                        ? null
+                        : Vitals.EarlyWarningCalculator.Compute(latest, earlyWarningBands).Total,
                     balance.Intake,
                     balance.Output,
                     devicesByPatient.GetValueOrDefault(row.PatientId) ?? [],

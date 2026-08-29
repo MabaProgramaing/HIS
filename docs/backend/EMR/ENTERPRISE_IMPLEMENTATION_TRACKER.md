@@ -118,6 +118,21 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
   (unique ids, labels, the seven renderable types, ≥2 options for Dropdown/Radio) instead of
   "any JSON array". No schema/migration change; 8 validator tests.
 
+- **P10 — Interop expansion, EWS, reconciliation compare** ✅ (2026-08-29, branch
+  `feature/emr-100-push`): FHIR export grew from 5 to 11 resource types — Observation (vital-signs
+  panel with LOINC components + laboratory with value/unit/interpretation/reference range),
+  Immunization, Procedure, DiagnosticReport (pathology + imaging share the id space),
+  MedicationAdministration (actioned doses only — a Scheduled row refuses to export as an event),
+  DocumentReference — plus `Patient/{id}/summary`, a Bundle assembling the chart (reusing the
+  single-resource queries so per-resource permissions still gate). Early-warning scoring over
+  LOADED bands (`EarlyWarningBands`, migration of the same name): NEWS2 or a national variant is
+  imported as CSV (all-or-nothing, one coherent standard at a time, Consciousness bands match the
+  hospital's own recorded level text), the calculator reports what it could NOT score instead of
+  silently zeroing, and the score surfaces on the vitals tab and the ICU board. Medication
+  reconciliation gained the side-by-side admission compare (home/prior vs active inpatient orders
+  matched by name, undecided home-only rows flagged) built entirely over existing data.
+  13 new tests (5 FHIR, 7 EWS, +1 designer suite earlier).
+
 ## Section status (§1–107)
 
 Filled in as the audit lands and work proceeds — see the per-phase commits on the branch.

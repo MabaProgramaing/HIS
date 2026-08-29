@@ -73,6 +73,7 @@ export class EmrNavComponent {
     { label: 'Decision Support', icon: 'pi-shield', routerLink: '/decision-support', permission: 'emr:decision-support:read' },
     { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data', permission: 'emr:reference-data:read' },
     { label: 'Growth References', icon: 'pi-chart-line', routerLink: '/growth-references', permission: 'emr:reference-data:read' },
+    { label: 'Early Warning Bands', icon: 'pi-gauge', routerLink: '/early-warning-bands', permission: 'emr:reference-data:read' },
     { label: 'PACS Viewer', icon: 'pi-images', routerLink: '/pacs-settings', permission: 'emr:reference-data:read' },
     { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/adt-structure', permission: 'emr:adt:manage' },
   ];

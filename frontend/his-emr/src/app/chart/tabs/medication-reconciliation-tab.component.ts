@@ -19,6 +19,13 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+interface CompareRow {
+  name: string;
+  home: MedicationOrder | null;
+  hospital: MedicationOrder | null;
+  decision: MedicationReconciliation | null;
+}
+
 @Component({
   selector: 'his-emr-medication-reconciliation-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,6 +91,57 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         }
         }
 
+        @if (compareRows().length > 0) {
+          <h3 class="medication-reconciliation-tab__compare-title">Home / prior medication vs in-hospital, side by side</h3>
+          <p-table [value]="compareRows()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Medication</th>
+                <th>Home / prior</th>
+                <th>In hospital</th>
+                <th>Decision</th>
+                @if (canWrite()) {
+                  <th></th>
+                }
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr [class.medication-reconciliation-tab__row--needs]="!row.decision && row.home && !row.hospital">
+                <td class="medication-reconciliation-tab__name">{{ row.name }}</td>
+                <td>
+                  @if (row.home; as home) {
+                    {{ home.dose }} {{ home.route }} {{ home.frequency }} <small>({{ home.source }}, {{ home.status }})</small>
+                  } @else {
+                    <span class="medication-reconciliation-tab__new">— not on home list</span>
+                  }
+                </td>
+                <td>
+                  @if (row.hospital; as hospital) {
+                    {{ hospital.dose }} {{ hospital.route }} {{ hospital.frequency }} <small>({{ hospital.status }})</small>
+                  } @else {
+                    <span class="medication-reconciliation-tab__gap">not ordered in hospital</span>
+                  }
+                </td>
+                <td>
+                  @if (row.decision; as decision) {
+                    {{ decision.classification }}
+                    <small>{{ decision.performedAt | slice: 0 : 10 }}{{ decision.notes ? ' — ' + decision.notes : '' }}</small>
+                  } @else if (row.home && !row.hospital) {
+                    <strong>no decision recorded</strong>
+                  } @else {
+                    —
+                  }
+                </td>
+                @if (canWrite()) {
+                  <td>
+                    <gl-button variant="ghost" (pressed)="reconcileRow(row)">Reconcile</gl-button>
+                  </td>
+                }
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+
         @if (loading()) {
           <p class="medication-reconciliation-tab__meta">Loading reconciliation records…</p>
         } @else if (reconciliations().length === 0) {
@@ -147,6 +205,47 @@ export class MedicationReconciliationTabComponent implements OnInit {
   protected readonly medicationOptions = computed(() =>
     this.medications().map((medication) => ({ label: `${medication.medicationName} (${medication.status})`, value: medication.id })),
   );
+
+  /** Home/prior list against active hospital orders, matched by name — the admission compare. */
+  protected readonly compareRows = computed<CompareRow[]>(() => {
+    const key = (name: string) => name.trim().toLowerCase();
+    const homeMeds = this.medications().filter((m) => m.source !== 'Inpatient');
+    const hospitalMeds = this.medications().filter(
+      (m) => m.source === 'Inpatient' && (m.status === 'Active' || m.status === 'OnHold'),
+    );
+
+    if (homeMeds.length === 0) {
+      return [];
+    }
+
+    const names = new Map<string, string>();
+
+    for (const medication of [...homeMeds, ...hospitalMeds]) {
+      if (!names.has(key(medication.medicationName))) {
+        names.set(key(medication.medicationName), medication.medicationName);
+      }
+    }
+
+    const latestDecision = (...orderIds: (string | undefined)[]): MedicationReconciliation | null => {
+      const ids = new Set(orderIds.filter(Boolean));
+      const matches = this.reconciliations().filter((r) => ids.has(r.medicationOrderId));
+      return matches.length === 0
+        ? null
+        : matches.reduce((latest, r) => (r.performedAt > latest.performedAt ? r : latest));
+    };
+
+    return [...names.entries()].map(([nameKey, name]) => {
+      const home = homeMeds.find((m) => key(m.medicationName) === nameKey) ?? null;
+      const hospital = hospitalMeds.find((m) => key(m.medicationName) === nameKey) ?? null;
+
+      return { name, home, hospital, decision: latestDecision(home?.id, hospital?.id) };
+    });
+  });
+
+  protected reconcileRow(row: CompareRow): void {
+    this.formOpen.set(true);
+    this.form.patchValue({ medicationOrderId: row.home?.id ?? row.hospital?.id ?? null });
+  }
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],

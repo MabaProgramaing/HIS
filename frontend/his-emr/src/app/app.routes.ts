@@ -67,6 +67,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./clinical-reference/growth-references.page').then((m) => m.GrowthReferencesPage),
       },
       {
+        path: 'early-warning-bands',
+        loadComponent: () => import('./clinical-reference/early-warning-bands.page').then((m) => m.EarlyWarningBandsPage),
+      },
+      {
         path: 'reference-data',
         loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
       },

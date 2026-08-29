@@ -25,10 +25,14 @@ import { SectionCardComponent } from '../../shared/section-card.component';
     <div class="fhir-export-tab">
       <his-emr-section heading="Patient record">
         <p class="fhir-export-tab__hint">
-          Export this chart's data as FHIR R4 resources. Available mappings: Patient, Encounter, Condition (diagnoses),
-          AllergyIntolerance, and MedicationRequest.
+          Export this chart's data as FHIR R4 resources. Mapped: Patient, Encounter, Condition, AllergyIntolerance,
+          MedicationRequest, Observation (vitals &amp; laboratory), Immunization, Procedure, DiagnosticReport
+          (pathology &amp; imaging), MedicationAdministration and DocumentReference. The summary bundle assembles the
+          chart into one FHIR Bundle: patient, recent encounters, diagnoses, allergies, medication orders,
+          immunizations, procedures, latest vitals and recent laboratory results.
         </p>
         <div class="fhir-export-tab__actions">
+          <gl-button (pressed)="exportSummaryBundle()">Export Summary Bundle</gl-button>
           <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, 'Patient record')">
             Export Patient Resource
           </gl-button>
@@ -157,6 +161,18 @@ export class FhirExportTabComponent implements OnInit {
     this.diagnosisService.listForPatient(this.patientId, null, 20).subscribe((page) => this.diagnoses.set([...page.items]));
     this.allergyService.listForPatient(this.patientId).subscribe((allergies) => this.allergies.set(allergies));
     this.medicationOrderService.listForPatient(this.patientId, null, 20).subscribe((page) => this.medications.set([...page.items]));
+  }
+
+  protected exportSummaryBundle(): void {
+    this.fhirExportService.summaryBundle(this.patientId).subscribe({
+      next: (bundle) => {
+        this.exportedJson.set(JSON.stringify(bundle, null, 2));
+        this.exportedTitle.set('FHIR Bundle — patient summary');
+        this.exportedFileName = `fhir-bundle-${this.patientId}.json`;
+      },
+      error: () =>
+        this.toastService.error('Failed to export the summary bundle. It needs read permission on every included resource type.'),
+    });
   }
 
   protected exportResource(resourceType: FhirResourceType, id: string, label: string): void {

@@ -3,6 +3,19 @@ import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { RecordVitalSignsRequest, UpdateVitalSignsRequest, VitalSigns } from './vital-signs.models';
 
+export interface EwsResult {
+  total: number;
+  components: { parameter: string; value: string; points: number }[];
+  unscoredParameters: string[];
+  source: string;
+}
+
+export interface PatientEws {
+  vitalSignsId: string;
+  recordedAt: string;
+  result: EwsResult;
+}
+
 @Injectable({ providedIn: 'root' })
 export class VitalSignsService {
   private readonly apiClient = inject(ApiClient);
@@ -24,5 +37,9 @@ export class VitalSignsService {
 
   update(request: UpdateVitalSignsRequest): Observable<void> {
     return this.apiClient.put<void>(`/emr/vital-signs/${request.id}`, request);
+  }
+
+  earlyWarningTrend(patientId: string, take = 20): Observable<PatientEws[]> {
+    return this.apiClient.get<PatientEws[]>(`/emr/vital-signs/early-warning/${patientId}/trend`, { take });
   }
 }

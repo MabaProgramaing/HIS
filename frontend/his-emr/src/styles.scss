@@ -3738,3 +3738,60 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   font-size: var(--gl-font-size-sm);
   font-weight: 600;
 }
+
+/* ---- Medication reconciliation compare ---- */
+
+.medication-reconciliation-tab__compare-title {
+  margin: 0 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gl-color-text-muted);
+}
+
+.medication-reconciliation-tab__row--needs td {
+  background: color-mix(in srgb, var(--gl-color-warning) 10%, transparent);
+}
+
+.medication-reconciliation-tab__gap {
+  font-weight: 600;
+  color: var(--gl-color-warning);
+}
+
+.medication-reconciliation-tab__new {
+  color: var(--gl-color-text-muted);
+}
+
+/* ---- Early warning score ---- */
+
+.vitals-tab__ews-latest {
+  margin: 0 0 var(--gl-space-2);
+  font-size: var(--gl-font-size-md);
+
+  strong {
+    font-size: 1.4em;
+  }
+}
+
+.vitals-tab__ews-warning {
+  color: var(--gl-color-warning);
+  font-weight: 600;
+  font-size: var(--gl-font-size-sm);
+}
+
+.vitals-tab__ews-history {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vitals-tab__ews-incomplete {
+  text-decoration: underline dotted;
+}
+
+.icu-board__ews {
+  font-weight: 700;
+  padding: 0 var(--gl-space-2);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-primary) 12%, transparent);
+}

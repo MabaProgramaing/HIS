@@ -758,6 +758,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<NewbornRecord> NewbornRecords => Set<NewbornRecord>();
 
+    public DbSet<EarlyWarningBand> EarlyWarningBands => Set<EarlyWarningBand>();
+
     public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
 
     public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();

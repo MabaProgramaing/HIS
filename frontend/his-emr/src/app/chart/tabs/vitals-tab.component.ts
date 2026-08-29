@@ -13,7 +13,7 @@ import {
   ToastService,
 } from '@greenland/his-shared';
 import { VitalSigns } from '../../vital-signs/vital-signs.models';
-import { VitalSignsService } from '../../vital-signs/vital-signs.service';
+import { PatientEws, VitalSignsService } from '../../vital-signs/vital-signs.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -191,6 +191,28 @@ interface LatestReading {
         }
       </his-emr-section>
 
+      @if (ewsTrend().length > 0) {
+        <his-emr-section heading="Early warning score" [subtitle]="ewsTrend()[0].result.source">
+          <p class="vitals-tab__ews-latest">
+            Latest: <strong>{{ ewsTrend()[0].result.total }}</strong>
+            <small>({{ ewsTrend()[0].recordedAt | slice: 0 : 16 }})</small>
+            @if (ewsTrend()[0].result.unscoredParameters.length > 0) {
+              <span class="vitals-tab__ews-warning">
+                — incomplete: {{ ewsTrend()[0].result.unscoredParameters.join('; ') }}
+              </span>
+            }
+          </p>
+          <p class="vitals-tab__ews-history">
+            @for (entry of ewsTrend(); track entry.vitalSignsId; let last = $last) {
+              <span [class.vitals-tab__ews-incomplete]="entry.result.unscoredParameters.length > 0">
+                {{ entry.result.total }}</span
+              >{{ last ? '' : ' · ' }}
+            }
+            <small>(newest first)</small>
+          </p>
+        </his-emr-section>
+      }
+
       <his-emr-section heading="Trend">
         <label section-actions class="vitals-tab__field vitals-tab__trend-metric" for="vitals-tab-trend-metric">
           <p-select
@@ -266,6 +288,7 @@ export class VitalsTabComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly readings = signal<VitalSigns[]>([]);
+  protected readonly ewsTrend = signal<PatientEws[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
@@ -402,6 +425,11 @@ export class VitalsTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+
+    this.vitalSignsService.earlyWarningTrend(this.patientId).subscribe({
+      next: (trend) => this.ewsTrend.set(trend),
+      error: () => this.ewsTrend.set([]),
+    });
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       const encounters = [...page.items];

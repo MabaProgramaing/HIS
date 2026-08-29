@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Emr.Interoperability;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetAllergyIntoleranceFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetConditionFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetEncounterFhir;
@@ -56,6 +57,67 @@ public sealed class InteroperabilityController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetMedicationRequest(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetMedicationRequestFhirQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>One id space, two sources: a vital-signs set exports as a vital-signs panel, a laboratory result as a lab Observation.</summary>
+    [HttpGet("Observation/{id:guid}")]
+    public async Task<IActionResult> GetObservation(Guid id, CancellationToken cancellationToken)
+    {
+        var vitals = await sender.Send(new GetVitalsObservationFhirQuery(id), cancellationToken);
+
+        if (vitals.IsSuccess || vitals.FirstError.Code != "VitalSigns.NotFound")
+            return vitals.ToActionResult(this);
+
+        var lab = await sender.Send(new GetLabObservationFhirQuery(id), cancellationToken);
+        return lab.ToActionResult(this);
+    }
+
+    [HttpGet("Immunization/{id:guid}")]
+    public async Task<IActionResult> GetImmunization(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetImmunizationFhirQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("Procedure/{id:guid}")]
+    public async Task<IActionResult> GetProcedure(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetProcedureFhirQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Pathology reports and imaging studies share the DiagnosticReport resource type.</summary>
+    [HttpGet("DiagnosticReport/{id:guid}")]
+    public async Task<IActionResult> GetDiagnosticReport(Guid id, CancellationToken cancellationToken)
+    {
+        var pathology = await sender.Send(new GetPathologyDiagnosticReportFhirQuery(id), cancellationToken);
+
+        if (pathology.IsSuccess || pathology.FirstError.Code != "PathologyReport.NotFound")
+            return pathology.ToActionResult(this);
+
+        var imaging = await sender.Send(new GetImagingDiagnosticReportFhirQuery(id), cancellationToken);
+        return imaging.ToActionResult(this);
+    }
+
+    [HttpGet("MedicationAdministration/{id:guid}")]
+    public async Task<IActionResult> GetMedicationAdministration(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetMedicationAdministrationFhirQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("DocumentReference/{id:guid}")]
+    public async Task<IActionResult> GetDocumentReference(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetDocumentReferenceFhirQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("Patient/{id:guid}/summary")]
+    public async Task<IActionResult> GetPatientSummaryBundle(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPatientSummaryBundleQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }
