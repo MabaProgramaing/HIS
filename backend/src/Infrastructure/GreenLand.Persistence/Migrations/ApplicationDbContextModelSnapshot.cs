@@ -15259,6 +15259,59 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("OrgUnits", "hr");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.OrgUnitParentHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OrgUnitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("OrgUnitId", "EffectiveFrom");
+
+                    b.ToTable("OrgUnitParentHistories", "hr");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.Organization", b =>
                 {
                     b.Property<Guid>("Id")
@@ -26636,6 +26689,20 @@ namespace GreenLand.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("HeadEmployeeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Hr.OrgUnit", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.OrgUnitParentHistory", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.OrgUnit", null)
+                        .WithMany()
+                        .HasForeignKey("OrgUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("GreenLand.Domain.Entities.Hr.OrgUnit", null)
                         .WithMany()

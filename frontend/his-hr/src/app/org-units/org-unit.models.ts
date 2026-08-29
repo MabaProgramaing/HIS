@@ -47,3 +47,10 @@ export interface UpdateOrgUnitRequest {
   costCenterId: string | null;
   arabicName: string | null;
 }
+
+export interface OrgUnitParentHistoryEntry {
+  id: string;
+  parentId: string | null;
+  parentName: string | null;
+  effectiveFrom: string;
+}

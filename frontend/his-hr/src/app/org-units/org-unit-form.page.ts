@@ -10,7 +10,7 @@ import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { ORG_UNIT_TYPES, OrgUnit } from './org-unit.models';
+import { ORG_UNIT_TYPES, OrgUnit, OrgUnitParentHistoryEntry } from './org-unit.models';
 import { OrgUnitService } from './org-unit.service';
 
 @Component({
@@ -67,6 +67,17 @@ import { OrgUnitService } from './org-unit.service';
               />
             </label>
 
+            @if (isEditMode() && parentChangedFromOriginal()) {
+              <gl-input
+                [label]="'orgUnits.form.parentEffectiveDate' | translate"
+                type="date"
+                placeholder="YYYY-MM-DD"
+                [ngModel]="parentEffectiveDate()"
+                (ngModelChange)="parentEffectiveDate.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            }
+
             <label class="org-unit-form__field" for="org-unit-cost-center">
               {{ 'orgUnits.form.costCenter' | translate }}
 
@@ -82,6 +93,19 @@ import { OrgUnitService } from './org-unit.service';
               />
             </label>
           </div>
+
+          @if (isEditMode() && parentHistory().length > 0) {
+            <div class="org-unit-form__row">
+              <div class="org-unit-form__field">
+                <span>{{ 'orgUnits.form.parentHistoryTitle' | translate }}</span>
+                <ul>
+                  @for (entry of parentHistory(); track entry.id) {
+                    <li>{{ entry.effectiveFrom }}: {{ entry.parentName ?? ('orgUnits.form.noParent' | translate) }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+          }
 
           @if (isEditMode()) {
             <div class="org-unit-form__row">
@@ -141,6 +165,8 @@ export class OrgUnitFormPage {
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly headEmployeeId = signal<string | null>(null);
+  protected readonly parentHistory = signal<OrgUnitParentHistoryEntry[]>([]);
+  protected readonly parentEffectiveDate = signal('');
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);
@@ -186,6 +212,7 @@ export class OrgUnitFormPage {
 
         this.loadFacilityScopedOptions(unit.facilityId, unit.id);
         this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+        this.orgUnitService.listParentHistory(unit.id).subscribe((history) => this.parentHistory.set([...history]));
       });
     } else if (facilityIdParam) {
       this.facilityId = facilityIdParam;
@@ -194,6 +221,10 @@ export class OrgUnitFormPage {
       this.toastService.error(this.translate.instant('orgUnits.toast.facilityRequired'));
       this.router.navigate(['/org-units']);
     }
+  }
+
+  protected parentChangedFromOriginal(): boolean {
+    return this.form.controls.parentId.value !== this.originalParentId;
   }
 
   protected cancel(): void {
@@ -259,7 +290,13 @@ export class OrgUnitFormPage {
           costCenterId: value.costCenterId,
           arabicName: value.arabicName || null,
         })
-        .pipe(switchMap(() => (parentChanged ? this.orgUnitService.move(this.orgUnitId as string, value.parentId) : of(undefined))))
+        .pipe(
+          switchMap(() =>
+            parentChanged
+              ? this.orgUnitService.move(this.orgUnitId as string, value.parentId, this.parentEffectiveDate() || null)
+              : of(undefined),
+          ),
+        )
         .subscribe({
           next: () => {
             this.toastService.success(this.translate.instant('orgUnits.toast.updated'));

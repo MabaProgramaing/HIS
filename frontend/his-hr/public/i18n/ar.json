@@ -241,7 +241,9 @@
       "noCostCenter": "— (بدون)",
       "head": "رئيس الوحدة",
       "noHead": "— (بدون)",
-      "saveHead": "حفظ رئيس الوحدة"
+      "saveHead": "حفظ رئيس الوحدة",
+      "parentEffectiveDate": "تاريخ السريان (فارغ = فوراً)",
+      "parentHistoryTitle": "سجل الوحدة الأم"
     },
     "toast": {
       "facilityRequired": "يجب اختيار مرفق قبل إنشاء وحدة تنظيمية.",

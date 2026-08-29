@@ -8,6 +8,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Employees.Jobs;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
+using GreenLand.Application.Features.Hr.OrgUnits.Jobs;
 using GreenLand.Application.Features.Hr.Positions.Jobs;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
@@ -232,6 +233,11 @@ try
         // (see Position.ScheduleForFuture / CreatePositionCommandHandler).
         recurringJobManager.AddOrUpdate<OpenFuturePositionsJob>(
             "hr-open-future-positions", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // P1 gap-analysis finding: applies an OrgUnit move scheduled via MoveOrgUnitCommand's EffectiveDate
+        // once that date arrives (see OrgUnitParentHistory / MoveOrgUnitCommandHandler).
+        recurringJobManager.AddOrUpdate<ApplyScheduledOrgUnitMovesJob>(
+            "hr-apply-scheduled-org-unit-moves", job => job.RunAsync(CancellationToken.None), Cron.Daily());
     }
 
     app.UseSerilogRequestLogging();

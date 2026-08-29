@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Hr.OrgUnits.Commands.SetOrgUnitActive;
 using GreenLand.Application.Features.Hr.OrgUnits.Commands.SetOrgUnitHead;
 using GreenLand.Application.Features.Hr.OrgUnits.Commands.UpdateOrgUnit;
 using GreenLand.Application.Features.Hr.OrgUnits.Queries.GetOrgUnitById;
+using GreenLand.Application.Features.Hr.OrgUnits.Queries.ListOrgUnitParentHistory;
 using GreenLand.Application.Features.Hr.OrgUnits.Queries.ListOrgUnits;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -21,7 +22,7 @@ public sealed class OrgUnitsController(ISender sender) : ControllerBase
 {
     public sealed record SetActiveRequest(bool IsActive);
 
-    public sealed record MoveRequest(Guid? NewParentId);
+    public sealed record MoveRequest(Guid? NewParentId, DateOnly? EffectiveDate);
 
     public sealed record SetHeadRequest(Guid? EmployeeId);
 
@@ -73,7 +74,14 @@ public sealed class OrgUnitsController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/parent")]
     public async Task<IActionResult> Move(Guid id, [FromBody] MoveRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new MoveOrgUnitCommand(id, request.NewParentId), cancellationToken);
+        var result = await sender.Send(new MoveOrgUnitCommand(id, request.NewParentId, request.EffectiveDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/parent-history")]
+    public async Task<IActionResult> ListParentHistory(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListOrgUnitParentHistoryQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 

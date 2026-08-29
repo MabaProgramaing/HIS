@@ -161,6 +161,8 @@ public interface IApplicationDbContext
 
     DbSet<OrgUnit> OrgUnits { get; }
 
+    DbSet<OrgUnitParentHistory> OrgUnitParentHistories { get; }
+
     DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters { get; }
 
     DbSet<JobFamily> JobFamilies { get; }

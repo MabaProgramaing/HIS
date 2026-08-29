@@ -165,6 +165,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
+    public DbSet<OrgUnitParentHistory> OrgUnitParentHistories => Set<OrgUnitParentHistory>();
+
     public DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters => Set<GreenLand.Domain.Entities.Hr.CostCenter>();
 
     public DbSet<JobFamily> JobFamilies => Set<JobFamily>();

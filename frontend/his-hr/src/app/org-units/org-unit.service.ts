@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, OffsetPagedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateOrgUnitRequest, OrgUnit, UpdateOrgUnitRequest } from './org-unit.models';
+import { CreateOrgUnitRequest, OrgUnit, OrgUnitParentHistoryEntry, UpdateOrgUnitRequest } from './org-unit.models';
 
 @Injectable({ providedIn: 'root' })
 export class OrgUnitService {
@@ -35,8 +35,12 @@ export class OrgUnitService {
     return this.apiClient.put<void>(`/hr/org-units/${request.id}`, request);
   }
 
-  move(id: string, newParentId: string | null): Observable<void> {
-    return this.apiClient.put<void>(`/hr/org-units/${id}/parent`, { newParentId });
+  move(id: string, newParentId: string | null, effectiveDate: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/hr/org-units/${id}/parent`, { newParentId, effectiveDate });
+  }
+
+  listParentHistory(id: string): Observable<OrgUnitParentHistoryEntry[]> {
+    return this.apiClient.get<OrgUnitParentHistoryEntry[]>(`/hr/org-units/${id}/parent-history`);
   }
 
   setActive(id: string, isActive: boolean): Observable<void> {

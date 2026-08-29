@@ -241,7 +241,9 @@
       "noCostCenter": "— (none)",
       "head": "Head",
       "noHead": "— (none)",
-      "saveHead": "Save Head"
+      "saveHead": "Save Head",
+      "parentEffectiveDate": "Effective Date (blank = immediately)",
+      "parentHistoryTitle": "Parent History"
     },
     "toast": {
       "facilityRequired": "A facility must be selected before creating an org unit.",
