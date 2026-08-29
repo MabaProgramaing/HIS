@@ -26,7 +26,7 @@ import { BalanceSheetService } from './balance-sheet.service';
         <header class="bs-page__header">
           <div>
             <h1>Balance Sheet</h1>
-            <p class="bs-page__subtitle">Assets, Liabilities, and Equity, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Equity includes a computed "Current Year Earnings" line (this year's Revenue minus Expense) so Assets = Liabilities + Equity holds even before the fiscal year is formally closed; once Year-End Closing (spec §117) posts its real Closing Journal Entry, that amount moves into Retained Earnings instead and this line reads zero.</p>
+            <p class="bs-page__subtitle">Assets, Liabilities, and Equity (spec §6 Financial Statements), each cumulative since inception through the selected period -- carrying forward across fiscal-year boundaries the way a real balance sheet account does. Equity also includes a computed "Current Year Earnings" line (this year's own Revenue minus Expense, scoped to the selected fiscal year alone) so Assets = Liabilities + Equity holds even before the fiscal year is formally closed; once Year-End Closing (spec §117) posts its real Closing Journal Entry, that amount moves into Retained Earnings instead and this line reads zero.</p>
           </div>
         </header>
 
