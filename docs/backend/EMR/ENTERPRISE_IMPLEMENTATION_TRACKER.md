@@ -99,6 +99,17 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
   🅳 KB and growth-reference CONTENT — licensed/standards data the hospital loads; shipping empty
   is the recorded safety decision.
 
+- **P8 — Labour & delivery** ✅ (2026-08-29, branch `feature/obstetrics-labor-delivery`): the §67
+  remainder — labour records (one active per pregnancy, closed by delivery or reasoned
+  cancellation, ROM captured once), partograph observations (dilation/descent/FHR/contractions/
+  liquor/moulding/maternal vitals, all range-validated, ≥1 clinical value per row), and delivery +
+  per-newborn capture (mode/perineum/placenta/EBL enums+numbers; birth order, sex, outcome, weight,
+  Apgar 1'/5'/10' with stillbirth-Apgar guard, resuscitation flag). Recording a delivery closes the
+  labour and concludes the pregnancy record in one transaction. Frontend: partograph SVG (FHR panel
+  + dilation vs hours with WHO alert/action lines and ROM marker) inside the existing pregnancy
+  tab. Tables `LaborRecords`/`LaborObservations`/`DeliveryRecords`/`NewbornRecords` (migration
+  `LaborAndDelivery`); permissions reuse `emr:pregnancy:*`; 14 new tests.
+
 ## Section status (§1–107)
 
 Filled in as the audit lands and work proceeds — see the per-phase commits on the branch.

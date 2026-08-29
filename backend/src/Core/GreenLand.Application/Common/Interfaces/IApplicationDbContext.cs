@@ -750,6 +750,14 @@ public interface IApplicationDbContext
 
     DbSet<PacsConfiguration> PacsConfigurations { get; }
 
+    DbSet<LaborRecord> LaborRecords { get; }
+
+    DbSet<LaborObservation> LaborObservations { get; }
+
+    DbSet<DeliveryRecord> DeliveryRecords { get; }
+
+    DbSet<NewbornRecord> NewbornRecords { get; }
+
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 
     DbSet<MedicationConcept> MedicationConcepts { get; }
