@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
+using GreenLand.Application.Features.Billing.BankReconciliations.Import;
 using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
@@ -54,6 +55,8 @@ public static class DependencyInjection
         // The controlled-drug register posts inside the dispense/return transaction, so it is a
         // scoped collaborator rather than a background projector.
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();
+
+        services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its
         // constructor anyway, but registering these explicitly keeps them discoverable here alongside

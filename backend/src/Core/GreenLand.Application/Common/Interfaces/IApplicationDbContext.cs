@@ -554,6 +554,10 @@ public interface IApplicationDbContext
 
     DbSet<DepreciationEntry> DepreciationEntries { get; }
 
+    DbSet<AssetImpairment> AssetImpairments { get; }
+
+    DbSet<RevaluationEntry> RevaluationEntries { get; }
+
     DbSet<FiscalYear> FiscalYears { get; }
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }
@@ -633,6 +637,18 @@ public interface IApplicationDbContext
     DbSet<Budget> Budgets { get; }
 
     DbSet<BudgetLine> BudgetLines { get; }
+
+    DbSet<TaxCode> TaxCodes { get; }
+
+    DbSet<TaxTransaction> TaxTransactions { get; }
+
+    DbSet<SalesTarget> SalesTargets { get; }
+
+    DbSet<CommissionRule> CommissionRules { get; }
+
+    DbSet<SalesTerritory> SalesTerritories { get; }
+
+    DbSet<SalesTeam> SalesTeams { get; }
 
     DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions { get; }
 
@@ -733,6 +749,14 @@ public interface IApplicationDbContext
     DbSet<PatientMergeRequest> PatientMergeRequests { get; }
 
     DbSet<PacsConfiguration> PacsConfigurations { get; }
+
+    DbSet<LaborRecord> LaborRecords { get; }
+
+    DbSet<LaborObservation> LaborObservations { get; }
+
+    DbSet<DeliveryRecord> DeliveryRecords { get; }
+
+    DbSet<NewbornRecord> NewbornRecords { get; }
 
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 

@@ -42,7 +42,13 @@ public sealed class DisposeFixedAssetCommandHandler(IApplicationDbContext dbCont
             .Select(e => e.Amount)
             .SumAsync(cancellationToken);
 
-        var netBookValue = asset.AcquisitionCost - accumulatedDepreciation;
+        var accumulatedImpairment = await dbContext.AssetImpairments.AsNoTracking()
+            .Where(e => e.FixedAssetId == request.FixedAssetId)
+            .Select(e => e.Amount)
+            .SumAsync(cancellationToken);
+
+        var accumulatedContra = accumulatedDepreciation + accumulatedImpairment;
+        var netBookValue = asset.AcquisitionCost - accumulatedContra;
 
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
@@ -54,8 +60,8 @@ public sealed class DisposeFixedAssetCommandHandler(IApplicationDbContext dbCont
 
         try
         {
-            if (accumulatedDepreciation > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedDepreciation, 0m, baseCurrency.Code, 1m, accumulatedDepreciation, 0m));
+            if (accumulatedContra > 0)
+                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedContra, 0m, baseCurrency.Code, 1m, accumulatedContra, 0m));
 
             if (netBookValue > 0)
                 journalEntry.AddLine(JournalEntryLine.Create(request.LossOnDisposalAccountId, netBookValue, 0m, baseCurrency.Code, 1m, netBookValue, 0m));

@@ -10,10 +10,12 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { CostCenter } from '../cost-centers/cost-center.models';
+import { CostCenterService } from '../cost-centers/cost-center.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { DepreciationEntry, FixedAsset } from './fixed-asset.models';
+import { AssetImpairment, DepreciationEntry, FixedAsset, RevaluationEntry } from './fixed-asset.models';
 import { FixedAssetService } from './fixed-asset.service';
 
 function today(): string {
@@ -46,7 +48,7 @@ function today(): string {
         <header class="fa-page__header">
           <div>
             <h1>Fixed Assets</h1>
-            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely (spec §36-38).</p>
+            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value; <strong>Record Impairment</strong> writes down net book value directly when it's fallen below recoverable value, without disposing the asset; <strong>Transfer</strong> reassigns the asset's current cost center -- a location change only, nothing posts to the GL (spec §36-38).</p>
           </div>
         </header>
 
@@ -123,6 +125,34 @@ function today(): string {
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
+            <label class="fa-page__field fa-page__toolbar-field">
+              Proceeds Account (used when selling an asset below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="proceedsAccountId()" (ngModelChange)="proceedsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
+            <label class="fa-page__field fa-page__toolbar-field">
+              Gain/Loss on Disposal Account (used when selling an asset below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="gainOrLossAccountId()" (ngModelChange)="gainOrLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
+            <label class="fa-page__field fa-page__toolbar-field">
+              Impairment Loss Account (used when recording an impairment below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="impairmentLossAccountId()" (ngModelChange)="impairmentLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
+            <label class="fa-page__field fa-page__toolbar-field">
+              Revaluation Account (used when revaluing an asset below)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="revaluationAccountId()" (ngModelChange)="revaluationAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
           </div>
           @if (assets().length === 0) {
             <div class="fa-page__empty">
@@ -136,9 +166,11 @@ function today(): string {
                 <tr>
                   <th>Code</th>
                   <th>Name</th>
+                  <th>Cost Center</th>
                   <th>Cost</th>
                   <th>Monthly Dep.</th>
                   <th>Accum. Dep.</th>
+                  <th>Accum. Impair.</th>
                   <th>Net Book Value</th>
                   <th>Status</th>
                   <th></th>
@@ -148,14 +180,21 @@ function today(): string {
                 <tr [pSelectableRow]="asset">
                   <td class="fa-page__code">{{ asset.code }}</td>
                   <td>{{ asset.name }}</td>
+                  <td>{{ asset.costCenterCode || '—' }}</td>
                   <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.monthlyDepreciationAmount | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
+                  <td class="fa-page__amount-col">{{ asset.accumulatedImpairment | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.netBookValue | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="asset.status" /></td>
                   <td class="fa-page__actions">
                     @if (asset.status === 'Active') {
                       <p-button severity="secondary" [text]="true" label="Run Depreciation" (onClick)="runDepreciation(asset)" />
+                      <p-button severity="warn" [text]="true" label="Sell" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="warn" [text]="true" label="Impair" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" label="Transfer" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" label="Revalue" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" label="Split" (onClick)="onSelectAsset(asset)" />
                       <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
                     }
                   </td>
@@ -163,6 +202,58 @@ function today(): string {
               </ng-template>
             </p-table>
           }
+        </p-card>
+
+        <p-card header="Merge Assets">
+          <p class="fa-page__subtitle">Combines two Active assets, neither with any depreciation, impairment, or revaluation history yet, into one new asset. Both sources must share the same three GL accounts; the merged asset inherits them and its own cost is the two sources' costs added together. Posts nothing to the GL. Both sources become Disposed.</p>
+          <form [formGroup]="mergeForm" (ngSubmit)="mergeAssets()" class="fa-page__form">
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Source Asset A <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="sourceAId" [options]="activeAssets()" optionLabel="code" optionValue="id" placeholder="Select asset...">
+                  <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="fa-page__field">
+                Source Asset B <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="sourceBId" [options]="activeAssets()" optionLabel="code" optionValue="id" placeholder="Select asset...">
+                  <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+            </div>
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Merged Asset Code <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+              <label class="fa-page__field">
+                Merged Asset Name <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
+              <label class="fa-page__field">
+                Acquisition Date <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
+              </label>
+              <label class="fa-page__field">
+                Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
+              </label>
+              <label class="fa-page__field">
+                Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
+              </label>
+              <label class="fa-page__field">
+                Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
+              </label>
+            </div>
+            <div class="fa-page__form-actions">
+              <span></span>
+              <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" label="Merge Assets" severity="warn" />
+            </div>
+          </form>
         </p-card>
 
         @if (selectedAsset() !== null) {
@@ -188,6 +279,192 @@ function today(): string {
               </p-table>
             }
           </p-card>
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Sell Asset -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Posts Dr the Proceeds Account above for the sale price, Dr Accumulated Depreciation (if any), Cr the asset's own cost account, and a Dr/Cr plug on the Gain/Loss Account above for the difference against net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
+              <form [formGroup]="sellForm" (ngSubmit)="sell()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Sale Proceeds <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0" step="0.01" formControlName="saleProceeds" />
+                  </label>
+                  <label class="fa-page__field">
+                    Description
+                    <input pInputText formControlName="description" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="selling()" [disabled]="sellForm.invalid" label="Sell Asset" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
+
+          <p-card [header]="'Impairment Ledger -- ' + selectedAsset()!.code">
+            @if (impairments().length === 0) {
+              <div class="fa-page__empty">
+                <p class="billing-empty__subtitle">No impairments have been recorded yet for this asset.</p>
+              </div>
+            } @else {
+              <p-table [value]="impairments()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Date</th>
+                    <th>Amount</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-entry>
+                  <tr>
+                    <td>{{ entry.impairmentDate }}</td>
+                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Record Impairment -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Posts Dr the Impairment Loss Account above, Cr Accumulated Depreciation (the same contra-asset account depreciation uses). Cannot exceed the current net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
+              <form [formGroup]="impairmentForm" (ngSubmit)="recordImpairment()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Impairment Amount <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0.01" step="0.01" formControlName="impairmentAmount" />
+                  </label>
+                  <label class="fa-page__field">
+                    Description
+                    <input pInputText formControlName="description" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" label="Record Impairment" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
+
+          <p-card [header]="'Transfer -- ' + selectedAsset()!.code">
+            <p class="fa-page__subtitle">Reassigns the asset's current cost center. Nothing posts to the GL -- this is a location change only.</p>
+            <div class="fa-page__row">
+              <label class="fa-page__field">
+                Cost Center
+                <p-select [options]="costCenterOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedAsset()!.costCenterId" (ngModelChange)="transfer($event)" [ngModelOptions]="{ standalone: true }" [disabled]="selectedAsset()!.status !== 'Active'" />
+              </label>
+            </div>
+          </p-card>
+
+          <p-card [header]="'Revaluation Ledger -- ' + selectedAsset()!.code">
+            @if (revaluations().length === 0) {
+              <div class="fa-page__empty">
+                <p class="billing-empty__subtitle">No revaluations have been recorded yet for this asset.</p>
+              </div>
+            } @else {
+              <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Date</th>
+                    <th>Amount</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-entry>
+                  <tr>
+                    <td>{{ entry.revaluationDate }}</td>
+                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Revalue Asset -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Adjusts the asset's carrying value. A positive amount posts Dr the asset's own cost account / Cr the Revaluation Account above; a negative amount posts the reverse. Current cost: {{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}.</p>
+              <form [formGroup]="revalueForm" (ngSubmit)="revalueAsset()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Adjustment Amount <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" step="0.01" formControlName="adjustmentAmount" placeholder="Positive to increase, negative to decrease" />
+                  </label>
+                  <label class="fa-page__field">
+                    Description
+                    <input pInputText formControlName="description" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" label="Revalue Asset" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
+
+          @if (selectedAsset()!.status === 'Active') {
+            <p-card [header]="'Split Asset -- ' + selectedAsset()!.code">
+              <p class="fa-page__subtitle">Divides this asset into two independently-tracked assets, each inheriting its GL accounts, acquisition date, and cost center. The two parts' costs must sum exactly to the current cost ({{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}). Only allowed while the asset has no depreciation, impairment, or revaluation history yet -- posts nothing to the GL, since the total booked value is unchanged.</p>
+              <form [formGroup]="splitForm" (ngSubmit)="splitAsset()" class="fa-page__form">
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Part A -- Code <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="codeA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Name <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="nameA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0.01" step="0.01" formControlName="costA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0" step="0.01" formControlName="residualA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="1" step="1" formControlName="usefulLifeA" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part A -- Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="startDateA" placeholder="YYYY-MM-DD" />
+                  </label>
+                </div>
+                <div class="fa-page__row">
+                  <label class="fa-page__field">
+                    Part B -- Code <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="codeB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Name <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="nameB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0.01" step="0.01" formControlName="costB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="0" step="0.01" formControlName="residualB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" min="1" step="1" formControlName="usefulLifeB" />
+                  </label>
+                  <label class="fa-page__field">
+                    Part B -- Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText formControlName="startDateB" placeholder="YYYY-MM-DD" />
+                  </label>
+                </div>
+                <div class="fa-page__form-actions">
+                  <span></span>
+                  <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" label="Split Asset" severity="warn" />
+                </div>
+              </form>
+            </p-card>
+          }
         }
       </div>
     </gl-app-shell-layout>
@@ -197,6 +474,7 @@ function today(): string {
 export class FixedAssetListPage {
   private readonly fixedAssetService = inject(FixedAssetService);
   private readonly accountService = inject(AccountService);
+  private readonly costCenterService = inject(CostCenterService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -204,15 +482,70 @@ export class FixedAssetListPage {
 
   protected readonly assets = signal<FixedAsset[]>([]);
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly costCenterOptions = computed(() => this.costCenters().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedAsset = signal<FixedAsset | null>(null);
   protected readonly depreciationEntries = signal<DepreciationEntry[]>([]);
+  protected readonly impairments = signal<AssetImpairment[]>([]);
+  protected readonly revaluations = signal<RevaluationEntry[]>([]);
   protected readonly loading = signal(false);
   protected readonly creating = signal(false);
+  protected readonly selling = signal(false);
+  protected readonly impairing = signal(false);
+  protected readonly revaluing = signal(false);
+  protected readonly splitting = signal(false);
+  protected readonly merging = signal(false);
   protected readonly lossOnDisposalAccountId = signal<string | null>(null);
+  protected readonly proceedsAccountId = signal<string | null>(null);
+  protected readonly gainOrLossAccountId = signal<string | null>(null);
+  protected readonly impairmentLossAccountId = signal<string | null>(null);
+  protected readonly revaluationAccountId = signal<string | null>(null);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly activeAssets = computed(() => this.assets().filter((a) => a.status === 'Active'));
+
+  protected readonly sellForm = this.formBuilder.nonNullable.group({
+    saleProceeds: [null as number | null, [Validators.required, Validators.min(0)]],
+    description: [''],
+  });
+
+  protected readonly impairmentForm = this.formBuilder.nonNullable.group({
+    impairmentAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    description: [''],
+  });
+
+  protected readonly revalueForm = this.formBuilder.nonNullable.group({
+    adjustmentAmount: [null as number | null, [Validators.required]],
+    description: [''],
+  });
+
+  protected readonly splitForm = this.formBuilder.nonNullable.group({
+    codeA: ['', Validators.required],
+    nameA: ['', Validators.required],
+    costA: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    residualA: [0 as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeA: [null as number | null, [Validators.required, Validators.min(1)]],
+    startDateA: [today(), Validators.required],
+    codeB: ['', Validators.required],
+    nameB: ['', Validators.required],
+    costB: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    residualB: [0 as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeB: [null as number | null, [Validators.required, Validators.min(1)]],
+    startDateB: [today(), Validators.required],
+  });
+
+  protected readonly mergeForm = this.formBuilder.nonNullable.group({
+    sourceAId: [null as string | null, Validators.required],
+    sourceBId: [null as string | null, Validators.required],
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+    acquisitionDate: [today(), Validators.required],
+    residualValue: [0 as number | null, [Validators.required, Validators.min(0)]],
+    usefulLifeMonths: [null as number | null, [Validators.required, Validators.min(1)]],
+    depreciationStartDate: [today(), Validators.required],
+  });
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -231,6 +564,7 @@ export class FixedAssetListPage {
   constructor() {
     this.loadAssets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+    this.costCenterService.list().subscribe((costCenters) => this.costCenters.set(costCenters));
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);
       if (years.length > 0) {
@@ -243,6 +577,10 @@ export class FixedAssetListPage {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
+  protected assetLabel(asset: FixedAsset | undefined): string {
+    return asset ? `${asset.code} -- ${asset.name} (${asset.acquisitionCost.toFixed(2)})` : '';
+  }
+
   protected onSelectAsset(asset: FixedAsset | FixedAsset[] | undefined): void {
     if (!asset || Array.isArray(asset)) {
       return;
@@ -250,6 +588,8 @@ export class FixedAssetListPage {
 
     this.selectedAsset.set(asset);
     this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
+    this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));
+    this.fixedAssetService.listRevaluations(asset.id).subscribe((entries) => this.revaluations.set(entries));
   }
 
   protected createAsset(): void {
@@ -369,6 +709,303 @@ export class FixedAssetListPage {
         },
         error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to dispose asset.'),
       });
+  }
+
+  protected sell(): void {
+    const asset = this.selectedAsset();
+
+    if (this.sellForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.sellForm.getRawValue();
+    const saleProceeds = value.saleProceeds;
+
+    if (saleProceeds === null) {
+      return;
+    }
+
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+    const proceedsAccountId = this.proceedsAccountId();
+    const gainOrLossAccountId = this.gainOrLossAccountId();
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    if (!proceedsAccountId || !gainOrLossAccountId) {
+      this.toastService.error('Select a Proceeds account and a Gain/Loss account first.');
+      return;
+    }
+
+    this.selling.set(true);
+
+    this.fixedAssetService
+      .sell(
+        asset.id,
+        { fiscalPeriodId, disposalDate: today(), saleProceeds, proceedsAccountId, gainOrLossAccountId, description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Asset sold.');
+          this.sellForm.reset({ saleProceeds: null, description: '' });
+          this.selling.set(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to sell asset.');
+          this.selling.set(false);
+        },
+      });
+  }
+
+  protected recordImpairment(): void {
+    const asset = this.selectedAsset();
+
+    if (this.impairmentForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.impairmentForm.getRawValue();
+    const impairmentAmount = value.impairmentAmount;
+
+    if (impairmentAmount === null) {
+      return;
+    }
+
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+    const impairmentLossAccountId = this.impairmentLossAccountId();
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    if (!impairmentLossAccountId) {
+      this.toastService.error('Select an Impairment Loss account first.');
+      return;
+    }
+
+    this.impairing.set(true);
+
+    this.fixedAssetService
+      .recordImpairment(
+        asset.id,
+        { fiscalPeriodId, impairmentDate: today(), impairmentAmount, impairmentLossAccountId, description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Impairment recorded.');
+          this.impairmentForm.reset({ impairmentAmount: null, description: '' });
+          this.impairing.set(false);
+          this.loadAssets();
+          this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to record impairment.');
+          this.impairing.set(false);
+        },
+      });
+  }
+
+  protected revalueAsset(): void {
+    const asset = this.selectedAsset();
+
+    if (this.revalueForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.revalueForm.getRawValue();
+    const adjustmentAmount = value.adjustmentAmount;
+
+    if (adjustmentAmount === null) {
+      return;
+    }
+
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
+    const revaluationAccountId = this.revaluationAccountId();
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('No fiscal period available.');
+      return;
+    }
+
+    if (!revaluationAccountId) {
+      this.toastService.error('Select a Revaluation account first.');
+      return;
+    }
+
+    this.revaluing.set(true);
+
+    this.fixedAssetService
+      .revalue(
+        asset.id,
+        { fiscalPeriodId, revaluationDate: today(), adjustmentAmount, revaluationAccountId, description: value.description || null },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Asset revalued.');
+          this.revalueForm.reset({ adjustmentAmount: null, description: '' });
+          this.revaluing.set(false);
+          this.fixedAssetService.list().subscribe((assets) => {
+            this.assets.set(assets);
+            const refreshed = assets.find((a) => a.id === asset.id);
+            if (refreshed) {
+              this.selectedAsset.set(refreshed);
+            }
+          });
+          this.fixedAssetService.listRevaluations(asset.id).subscribe((entries) => this.revaluations.set(entries));
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to revalue asset.');
+          this.revaluing.set(false);
+        },
+      });
+  }
+
+  protected splitAsset(): void {
+    const asset = this.selectedAsset();
+
+    if (this.splitForm.invalid || asset === null) {
+      return;
+    }
+
+    const value = this.splitForm.getRawValue();
+
+    if (value.costA === null || value.residualA === null || value.usefulLifeA === null || value.costB === null || value.residualB === null || value.usefulLifeB === null) {
+      return;
+    }
+
+    this.splitting.set(true);
+
+    this.fixedAssetService
+      .split(
+        asset.id,
+        {
+          parts: [
+            {
+              code: value.codeA,
+              name: value.nameA,
+              serialNumber: null,
+              acquisitionCost: value.costA,
+              residualValue: value.residualA,
+              usefulLifeMonths: value.usefulLifeA,
+              depreciationStartDate: value.startDateA,
+            },
+            {
+              code: value.codeB,
+              name: value.nameB,
+              serialNumber: null,
+              acquisitionCost: value.costB,
+              residualValue: value.residualB,
+              usefulLifeMonths: value.usefulLifeB,
+              depreciationStartDate: value.startDateB,
+            },
+          ],
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Asset split into two new assets.');
+          this.splitForm.reset({
+            codeA: '',
+            nameA: '',
+            costA: null,
+            residualA: 0,
+            usefulLifeA: null,
+            startDateA: today(),
+            codeB: '',
+            nameB: '',
+            costB: null,
+            residualB: 0,
+            usefulLifeB: null,
+            startDateB: today(),
+          });
+          this.splitting.set(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to split asset.');
+          this.splitting.set(false);
+        },
+      });
+  }
+
+  protected mergeAssets(): void {
+    if (this.mergeForm.invalid) {
+      return;
+    }
+
+    const value = this.mergeForm.getRawValue();
+
+    if (value.sourceAId === null || value.sourceBId === null || value.residualValue === null || value.usefulLifeMonths === null) {
+      return;
+    }
+
+    if (value.sourceAId === value.sourceBId) {
+      this.toastService.error('Select two different source assets.');
+      return;
+    }
+
+    this.merging.set(true);
+
+    this.fixedAssetService
+      .merge(
+        {
+          sourceFixedAssetIds: [value.sourceAId, value.sourceBId],
+          code: value.code,
+          name: value.name,
+          serialNumber: null,
+          acquisitionDate: value.acquisitionDate,
+          residualValue: value.residualValue,
+          usefulLifeMonths: value.usefulLifeMonths,
+          depreciationStartDate: value.depreciationStartDate,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success('Assets merged into a new asset.');
+          this.mergeForm.reset({
+            sourceAId: null,
+            sourceBId: null,
+            code: '',
+            name: '',
+            acquisitionDate: today(),
+            residualValue: 0,
+            usefulLifeMonths: null,
+            depreciationStartDate: today(),
+          });
+          this.merging.set(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.detail ?? 'Failed to merge assets.');
+          this.merging.set(false);
+        },
+      });
+  }
+
+  protected transfer(costCenterId: string | null): void {
+    const asset = this.selectedAsset();
+
+    if (asset === null) {
+      return;
+    }
+
+    this.fixedAssetService.transfer(asset.id, { costCenterId }).subscribe({
+      next: () => {
+        this.toastService.success(costCenterId ? 'Asset transferred.' : 'Asset cleared of its cost center.');
+        this.loadAssets();
+        this.selectedAsset.update((current) => (current === null ? null : { ...current, costCenterId }));
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to transfer asset.'),
+    });
   }
 
   private loadAssets(): void {

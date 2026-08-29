@@ -551,6 +551,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DepreciationEntry> DepreciationEntries => Set<DepreciationEntry>();
 
+    public DbSet<AssetImpairment> AssetImpairments => Set<AssetImpairment>();
+
+    public DbSet<RevaluationEntry> RevaluationEntries => Set<RevaluationEntry>();
+
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
@@ -633,6 +637,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Budget> Budgets => Set<Budget>();
 
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+
+    public DbSet<TaxCode> TaxCodes => Set<TaxCode>();
+
+    public DbSet<TaxTransaction> TaxTransactions => Set<TaxTransaction>();
+
+    public DbSet<SalesTarget> SalesTargets => Set<SalesTarget>();
+
+    public DbSet<CommissionRule> CommissionRules => Set<CommissionRule>();
+
+    public DbSet<SalesTerritory> SalesTerritories => Set<SalesTerritory>();
+
+    public DbSet<SalesTeam> SalesTeams => Set<SalesTeam>();
 
     public DbSet<WorkflowDefinitionVersion> WorkflowDefinitionVersions => Set<WorkflowDefinitionVersion>();
 
@@ -733,6 +749,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<PatientMergeRequest> PatientMergeRequests => Set<PatientMergeRequest>();
 
     public DbSet<PacsConfiguration> PacsConfigurations => Set<PacsConfiguration>();
+
+    public DbSet<LaborRecord> LaborRecords => Set<LaborRecord>();
+
+    public DbSet<LaborObservation> LaborObservations => Set<LaborObservation>();
+
+    public DbSet<DeliveryRecord> DeliveryRecords => Set<DeliveryRecord>();
+
+    public DbSet<NewbornRecord> NewbornRecords => Set<NewbornRecord>();
 
     public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
 

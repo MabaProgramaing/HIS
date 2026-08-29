@@ -26,6 +26,21 @@ public sealed class GetBalanceSheetQueryHandler(IApplicationDbContext dbContext)
         var liabilities = BuildSection(activity.Totals, accountsById, AccountType.Liability, creditNormal: true);
         var equity = BuildSection(activity.Totals, accountsById, AccountType.Equity, creditNormal: true);
 
+        // No stored Equity account carries the current (not-yet-closed) year's Revenue/Expense
+        // activity -- that only happens for real once CloseFiscalYearCommand posts a real Closing
+        // Journal Entry (spec §117). Until then (and for the still-open year a report is usually run
+        // against), this computed line is what makes Assets = Liabilities + Equity hold: it is
+        // exactly the same Net Income figure the Income Statement already reports for this period.
+        // For an already-closed year this naturally reads zero, since the real closing entry already
+        // zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- no branching
+        // on the fiscal year's own status needed.
+        var totalRevenue = activity.Totals.Where(t => accountsById[t.AccountId].Type == AccountType.Revenue).Sum(t => t.TotalCredit - t.TotalDebit);
+        var totalExpenses = activity.Totals.Where(t => accountsById[t.AccountId].Type == AccountType.Expense).Sum(t => t.TotalDebit - t.TotalCredit);
+        var currentYearEarnings = totalRevenue - totalExpenses;
+
+        if (currentYearEarnings != 0)
+            equity = [.. equity, new BalanceSheetLineDto(Guid.Empty, string.Empty, "Current Year Earnings", currentYearEarnings)];
+
         var dto = new BalanceSheetDto(
             activity.FiscalYear.Id, activity.FiscalYear.Name, activity.Period.Id, activity.Period.Name,
             assets, assets.Sum(l => l.Balance),

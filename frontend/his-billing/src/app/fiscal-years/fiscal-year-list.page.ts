@@ -1,27 +1,36 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { Account } from '../accounts/account.models';
+import { AccountService } from '../accounts/account.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { FiscalPeriod, FiscalYear } from './fiscal-year.models';
 import { FiscalYearService } from './fiscal-year.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 @Component({
   selector: 'his-billing-fiscal-year-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
     InputTextModule,
+    SelectModule,
     TableModule,
     TagModule,
   ],
@@ -70,6 +79,14 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
                 <span class="fiscal-page__card-title">Fiscal Years</span>
               </div>
             </ng-template>
+
+            <label class="fiscal-page__field">
+              Retained Earnings Account (used when closing a fiscal year)
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="retainedEarningsAccountId()" (ngModelChange)="retainedEarningsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+                <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+              </p-select>
+            </label>
 
             @if (fiscalYears().length === 0) {
               <div class="fiscal-page__empty">
@@ -184,6 +201,7 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 })
 export class FiscalYearListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly accountService = inject(AccountService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -193,6 +211,9 @@ export class FiscalYearListPage {
   protected readonly selectedYear = signal<FiscalYear | null>(null);
   protected readonly creatingYear = signal(false);
   protected readonly creatingPeriod = signal(false);
+  protected readonly accounts = signal<Account[]>([]);
+  protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly retainedEarningsAccountId = signal<string | null>(null);
 
   protected readonly yearForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -209,6 +230,11 @@ export class FiscalYearListPage {
 
   constructor() {
     this.loadYears();
+    this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
+  }
+
+  protected accountLabel(account: Account | undefined): string {
+    return account ? `${account.code} -- ${account.name}` : '';
   }
 
   protected yearSeverity(status: FiscalYear['status']): 'success' | 'warn' | 'secondary' {
@@ -279,13 +305,31 @@ export class FiscalYearListPage {
       });
   }
 
-  protected closeYear(year: FiscalYear): void {
-    this.fiscalYearService.close(year.id).subscribe({
+  protected async closeYear(year: FiscalYear): Promise<void> {
+    const retainedEarningsAccountId = this.retainedEarningsAccountId();
+
+    if (!retainedEarningsAccountId) {
+      this.toastService.error('Select a Retained Earnings account first.');
+      return;
+    }
+
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Close fiscal year',
+      message: `Close "${year.name}"? If it has any Revenue or Expense activity, this posts a real Closing Journal Entry transferring the year's Net Income to the Retained Earnings account above.`,
+      confirmLabel: 'Close Fiscal Year',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.fiscalYearService.close(year.id, { retainedEarningsAccountId, closingEntryDate: today() }).subscribe({
       next: () => {
         this.toastService.success('Fiscal year closed.');
         this.loadYears();
       },
-      error: () => this.toastService.error('Failed to close fiscal year.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to close fiscal year.'),
     });
   }
 

@@ -4,6 +4,10 @@ export interface Salesperson {
   name: string;
   email: string | null;
   commissionPercentage: number;
+  salesTerritoryId: string | null;
+  salesTerritoryCode: string | null;
+  salesTeamId: string | null;
+  salesTeamCode: string | null;
   isActive: boolean;
 }
 
@@ -23,4 +27,40 @@ export interface SalespersonPerformance {
   revenue: number;
   commissionPercentage: number;
   commission: number;
+}
+
+export interface SalesTarget {
+  id: string;
+  salespersonId: string;
+  fiscalPeriodId: string;
+  fiscalPeriodName: string;
+  targetAmount: number;
+}
+
+export interface CreateSalesTargetRequest {
+  fiscalPeriodId: string;
+  targetAmount: number;
+}
+
+export interface TargetAchievement {
+  salespersonId: string;
+  code: string;
+  name: string;
+  fiscalPeriodId: string;
+  targetAmount: number;
+  actualRevenue: number;
+  variance: number;
+  achievementPercentage: number;
+}
+
+export interface CommissionRule {
+  id: string;
+  salespersonId: string;
+  minimumRevenue: number;
+  commissionPercentage: number;
+}
+
+export interface CreateCommissionRuleRequest {
+  minimumRevenue: number;
+  commissionPercentage: number;
 }

@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetArReconciliation;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetCashForecast;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetStatementOfChangesInEquity;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance;
@@ -122,6 +123,19 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Spec §32 Treasury: current cash position (summed bank account book balances), each
+    /// bank account's own position, and a forward-looking forecast bucketing every open Sales/
+    /// Purchase Invoice balance by days until due -- the mirror of AR/AP Aging's own backward-looking
+    /// overdue buckets. A snapshot as of the given date (defaults to today), not tied to a fiscal
+    /// period.</summary>
+    [HttpGet("cash-forecast")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CashForecast([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetCashForecastQuery(asOfDate), cancellationToken);
         return result.ToActionResult(this);
     }
 }

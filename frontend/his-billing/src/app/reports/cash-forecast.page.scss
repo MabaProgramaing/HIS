@@ -1,0 +1,96 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.cf-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.cf-page__header {
+  @include page.page-header;
+}
+
+.cf-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.cf-page__empty {
+  @include page.empty-state;
+}
+
+.cf-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+  max-width: 12rem;
+}
+
+.cf-page__stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--gl-space-3);
+  margin-bottom: var(--gl-space-4);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cf-page__stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+}
+
+.cf-page__stat-label {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.cf-page__stat-value {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-page__table-wrap {
+  overflow-x: auto;
+}
+
+.cf-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+  white-space: nowrap;
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: left;
+  }
+}
+
+.cf-page__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-page__totals-row {
+  font-weight: 600;
+
+  td {
+    border-top: 2px solid var(--gl-color-border);
+    border-bottom: none;
+  }
+}
