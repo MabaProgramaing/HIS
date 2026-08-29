@@ -59,6 +59,11 @@ import { TranslatePipe } from '@ngx-translate/core';
         <span class="hr-nav__label">{{ 'nav.bulkImport' | translate }}</span>
       </a>
 
+      <a class="hr-nav__link" routerLink="/record-retention" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-lock" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.recordRetention' | translate }}</span>
+      </a>
+
       <span class="hr-nav__group-title">{{ 'navGroup.workforce' | translate }}</span>
       <a class="hr-nav__link" routerLink="/job-master-data" routerLinkActive="hr-nav__link--active">
         <i class="hr-nav__icon pi pi-tag" aria-hidden="true"></i>

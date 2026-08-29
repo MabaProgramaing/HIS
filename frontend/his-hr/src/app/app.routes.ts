@@ -34,6 +34,7 @@ export const appRoutes: Route[] = [
 
       { path: 'hr-request-types', loadComponent: () => import('./hr-request-types/hr-request-types.page').then((m) => m.HrRequestTypesPage) },
       { path: 'bulk-import', loadComponent: () => import('./bulk-import/bulk-import.page').then((m) => m.BulkImportPage) },
+      { path: 'record-retention', loadComponent: () => import('./record-retention/record-retention.page').then((m) => m.RecordRetentionPage) },
 
       {
         path: 'cost-centers',

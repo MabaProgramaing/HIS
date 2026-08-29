@@ -519,6 +519,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios => Set<WorkforcePlanningScenario>();
 
+    public DbSet<RecordRetentionPolicy> RecordRetentionPolicies => Set<RecordRetentionPolicy>();
+
+    public DbSet<LegalHold> LegalHolds => Set<LegalHold>();
+
     public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
 
     public DbSet<Committee> Committees => Set<Committee>();

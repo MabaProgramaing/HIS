@@ -68,6 +68,7 @@
     "costCenters": "مراكز التكلفة",
     "multiHospitalSettings": "إعدادات تعدد المستشفيات",
     "bulkImport": "استيراد جماعي",
+    "recordRetention": "الاحتفاظ بالسجلات والتجميد القانوني",
     "jobMasterData": "بيانات الوظائف الأساسية",
     "jobs": "الوظائف",
     "workforcePlan": "خطة القوى العاملة",
@@ -355,6 +356,70 @@
       "allSucceeded": "تم استيراد كل الصفوف بنجاح.",
       "someFailed": "فشل {{count}} صف — راجع جدول النتائج تحت.",
       "uploadFailed": "فشل رفع الملف."
+    }
+  },
+  "recordRetention": {
+    "title": "الاحتفاظ بالسجلات والتجميد القانوني",
+    "tabs": {
+      "policies": "سياسات الاحتفاظ",
+      "legalHolds": "التجميد القانوني",
+      "complianceReview": "مراجعة الامتثال"
+    },
+    "categories": {
+      "EmployeeFile": "ملف الموظف",
+      "PayrollRecords": "سجلات الرواتب",
+      "DisciplinaryRecords": "السجلات التأديبية",
+      "CredentialingRecords": "سجلات الامتيازات والشهادات",
+      "AttendanceRecords": "سجلات الحضور",
+      "RecruitmentRecords": "سجلات التوظيف"
+    },
+    "policies": {
+      "newTitle": "سياسة احتفاظ جديدة",
+      "editTitle": "تعديل سياسة الاحتفاظ",
+      "listTitle": "سياسات الاحتفاظ",
+      "empty": "ما في سياسات احتفاظ معرَّفة لسا.",
+      "category": "نوع السجل",
+      "retentionYears": "مدة الاحتفاظ (بالسنوات)",
+      "effectiveFrom": "ساري من",
+      "allFacilities": "كل المنشآت",
+      "allFacilitiesGlobal": "كل المنشآت (على مستوى الشركة)",
+      "reviseButton": "حفظ كنسخة جديدة",
+      "toast": {
+        "created": "تم إنشاء سياسة الاحتفاظ.",
+        "revised": "تم تعديل سياسة الاحتفاظ.",
+        "activated": "تم تفعيل سياسة الاحتفاظ.",
+        "deactivated": "تم إلغاء تفعيل سياسة الاحتفاظ.",
+        "saveFailed": "فشل حفظ سياسة الاحتفاظ.",
+        "updateStatusFailed": "فشل تحديث حالة سياسة الاحتفاظ."
+      }
+    },
+    "legalHolds": {
+      "newTitle": "تجميد قانوني جديد",
+      "listTitle": "حالات التجميد القانوني",
+      "empty": "ما في حالات تجميد قانوني مسجّلة لسا.",
+      "employee": "الموظف",
+      "selectEmployee": "اختر موظف...",
+      "reason": "السبب",
+      "caseReference": "رقم القضية",
+      "placedAt": "تاريخ التجميد",
+      "active": "فعّال",
+      "lifted": "مرفوع",
+      "showLifted": "أظهر المرفوعة",
+      "placeButton": "تجميد",
+      "liftButton": "رفع التجميد",
+      "toast": {
+        "placed": "تم وضع التجميد القانوني.",
+        "placeFailed": "فشل وضع التجميد القانوني.",
+        "lifted": "تم رفع التجميد القانوني.",
+        "liftFailed": "فشل رفع التجميد القانوني."
+      }
+    },
+    "complianceReview": {
+      "title": "ملفات الموظفين المتجاوزة لمدة الاحتفاظ",
+      "intro": "الموظفون المنتهية خدمتهم يلي تجاوز ملفهم مدة الاحتفاظ المعرَّفة وما عليهم أي تجميد قانوني فعّال. هاي قائمة مراجعة بس — ما في أي حذف تلقائي.",
+      "empty": "ما في ملفات موظفين تجاوزت مدة الاحتفاظ حالياً.",
+      "lastWorkingDate": "آخر يوم عمل",
+      "retentionExpiresOn": "تنتهي مدة الاحتفاظ بتاريخ"
     }
   },
   "costCenters": {

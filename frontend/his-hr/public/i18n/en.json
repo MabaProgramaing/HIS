@@ -68,6 +68,7 @@
     "costCenters": "Cost Centers",
     "multiHospitalSettings": "Multi-Hospital Settings",
     "bulkImport": "Bulk Import",
+    "recordRetention": "Record Retention & Legal Holds",
     "jobMasterData": "Job Master Data",
     "jobs": "Jobs",
     "workforcePlan": "Workforce Plan",
@@ -355,6 +356,70 @@
       "allSucceeded": "All rows imported successfully.",
       "someFailed": "{{count}} row(s) failed -- see the results table below.",
       "uploadFailed": "Failed to upload the file."
+    }
+  },
+  "recordRetention": {
+    "title": "Record Retention & Legal Holds",
+    "tabs": {
+      "policies": "Retention Policies",
+      "legalHolds": "Legal Holds",
+      "complianceReview": "Compliance Review"
+    },
+    "categories": {
+      "EmployeeFile": "Employee File",
+      "PayrollRecords": "Payroll Records",
+      "DisciplinaryRecords": "Disciplinary Records",
+      "CredentialingRecords": "Credentialing Records",
+      "AttendanceRecords": "Attendance Records",
+      "RecruitmentRecords": "Recruitment Records"
+    },
+    "policies": {
+      "newTitle": "New Retention Policy",
+      "editTitle": "Revise Retention Policy",
+      "listTitle": "Retention Policies",
+      "empty": "No retention policies configured yet.",
+      "category": "Record Category",
+      "retentionYears": "Retention Period (years)",
+      "effectiveFrom": "Effective From",
+      "allFacilities": "All facilities",
+      "allFacilitiesGlobal": "All facilities (company-wide)",
+      "reviseButton": "Save as New Version",
+      "toast": {
+        "created": "Retention policy created.",
+        "revised": "Retention policy revised.",
+        "activated": "Retention policy activated.",
+        "deactivated": "Retention policy deactivated.",
+        "saveFailed": "Failed to save the retention policy.",
+        "updateStatusFailed": "Failed to update the retention policy's status."
+      }
+    },
+    "legalHolds": {
+      "newTitle": "Place a Legal Hold",
+      "listTitle": "Legal Holds",
+      "empty": "No legal holds recorded yet.",
+      "employee": "Employee",
+      "selectEmployee": "Select an employee...",
+      "reason": "Reason",
+      "caseReference": "Case Reference",
+      "placedAt": "Placed At",
+      "active": "Active",
+      "lifted": "Lifted",
+      "showLifted": "Show lifted",
+      "placeButton": "Place Hold",
+      "liftButton": "Lift",
+      "toast": {
+        "placed": "Legal hold placed.",
+        "placeFailed": "Failed to place the legal hold.",
+        "lifted": "Legal hold lifted.",
+        "liftFailed": "Failed to lift the legal hold."
+      }
+    },
+    "complianceReview": {
+      "title": "Employee Files Past Retention",
+      "intro": "Terminated employees whose file has passed its configured retention period and carry no active legal hold. This is a review list only -- nothing here is deleted automatically.",
+      "empty": "No employee files are currently past their configured retention period.",
+      "lastWorkingDate": "Last Working Date",
+      "retentionExpiresOn": "Retention Expires On"
     }
   },
   "costCenters": {

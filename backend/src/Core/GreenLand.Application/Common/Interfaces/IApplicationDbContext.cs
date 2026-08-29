@@ -522,6 +522,10 @@ public interface IApplicationDbContext
 
     DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios { get; }
 
+    DbSet<RecordRetentionPolicy> RecordRetentionPolicies { get; }
+
+    DbSet<LegalHold> LegalHolds { get; }
+
     DbSet<WorkAuthorization> WorkAuthorizations { get; }
 
     DbSet<Committee> Committees { get; }
