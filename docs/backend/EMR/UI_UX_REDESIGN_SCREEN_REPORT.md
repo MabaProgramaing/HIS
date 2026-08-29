@@ -721,6 +721,19 @@ Tables `emr.LaborRecords` / `LaborObservations` / `DeliveryRecords` / `NewbornRe
 (migration `LaborAndDelivery`), reusing the existing `emr:pregnancy:read/write` permissions.
 14 new tests (8 domain, 6 handler).
 
+## Clinical form designer (2026-08-29, follow-up pass)
+
+**What changed.** Publishing a template version meant hand-typing a JSON array into a textarea —
+an admin screen that only a developer could safely use. The Note Templates page now carries a
+field **designer**: fields are composed as rows (label, type from the seven the notes tab renders,
+required flag, comma-separated choices for Dropdown/Radio), reordered with arrows, optionally
+seeded from the active version. Field ids are derived from labels for new fields and preserved for
+fields carried over from the previous version, so values line up across versions. The server no
+longer accepts any well-formed JSON array: the publish validator enforces the full schema contract
+(unique non-empty ids, labels, supported types, ≥2 options where the type needs them) with
+row-precise error messages — 8 validator tests. Notes already written keep the immutable version
+they were authored under, unchanged.
+
 ## Still open
 
 1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.

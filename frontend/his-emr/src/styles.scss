@@ -3679,3 +3679,62 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   display: flex;
   gap: var(--gl-space-3);
 }
+
+/* ---- Note-template field designer ---- */
+
+.note-templates__designer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-4);
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.note-templates__designer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+
+  h3 {
+    margin: 0;
+    margin-right: auto;
+    font-size: var(--gl-font-size-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--gl-color-text-muted);
+  }
+}
+
+.note-templates__designer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  align-items: end;
+  padding: var(--gl-space-3);
+  border: 1px dashed var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.note-templates__designer-order {
+  font-weight: 700;
+  align-self: center;
+}
+
+.note-templates__field--options {
+  flex: 1 1 16rem;
+}
+
+.note-templates__designer-actions {
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+.note-templates__designer-error {
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-danger) 12%, transparent);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}

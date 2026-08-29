@@ -110,6 +110,14 @@ Legend: ✅ done in this task · ☑ already existed and compliant · 🔧 exist
   tab. Tables `LaborRecords`/`LaborObservations`/`DeliveryRecords`/`NewbornRecords` (migration
   `LaborAndDelivery`); permissions reuse `emr:pregnancy:*`; 14 new tests.
 
+- **P9 — Clinical form designer** ✅ (2026-08-29, branch `feature/obstetrics-labor-delivery`
+  continuation): the Note Templates admin page composes field schemas in a designer (label, type,
+  required, choices; reorder; seed from the active version; label-derived ids for new fields,
+  preserved ids for carried-over fields) instead of a raw-JSON textarea, and
+  `PublishClinicalNoteTemplateVersionCommandValidator` now enforces the full schema contract
+  (unique ids, labels, the seven renderable types, ≥2 options for Dropdown/Radio) instead of
+  "any JSON array". No schema/migration change; 8 validator tests.
+
 ## Section status (§1–107)
 
 Filled in as the audit lands and work proceeds — see the per-phase commits on the branch.
