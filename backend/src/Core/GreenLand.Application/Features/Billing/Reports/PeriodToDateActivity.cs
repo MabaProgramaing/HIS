@@ -5,14 +5,21 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Billing.Reports;
 
 /// <summary>Shared by every Financial Statement query (Trial Balance, Balance Sheet, Income
-/// Statement -- spec §6): each one is really just this same per-account, cumulative activity,
-/// filtered or resigned differently for its own presentation. <see cref="ComputeAsync"/> scopes to
-/// the selected period's own fiscal year (correct for temporary Revenue/Expense accounts, which
-/// reset every year); <see cref="ComputeSinceInceptionAsync"/> scopes across every fiscal year up
-/// through the selected period instead (correct for permanent Asset/Liability/Equity accounts, which
-/// carry forward regardless of the fiscal-year boundary -- currently used by Balance Sheet; Trial
-/// Balance and Statement of Changes in Equity still use the fiscal-year-scoped figure for their own
-/// permanent-account lines, a known, not-yet-addressed gap the same shape as this one was).
+/// Statement, Cash Flow Statement, Statement of Changes in Equity -- spec §6): each one is really
+/// just this same per-account, cumulative activity, scoped or resigned differently for its own
+/// presentation. <see cref="ComputeAsync"/> scopes to the selected period's own fiscal year (correct
+/// for temporary Revenue/Expense accounts, and for a report -- like Trial Balance -- that must apply
+/// one uniform scope across every account type or its own debit-equals-credit check would break);
+/// <see cref="ComputeSinceInceptionAsync"/> scopes across every fiscal year up through the selected
+/// period instead (correct for a point-in-time report's own permanent Asset/Liability/Equity lines,
+/// which carry forward regardless of the fiscal-year boundary -- used by Balance Sheet, and by Trial
+/// Balance uniformly since it needs every account, permanent or temporary, over that same wider
+/// window to keep its own totals meaningful); <see cref="ComputeTotalsBeforeDateAsync"/> is the
+/// building block for a real per-account (or per-account-type) beginning balance carried into one
+/// specific fiscal year, for a "changes during the year" report that still needs a real starting
+/// point (Cash Flow Statement's own `BeginningCash`, Statement of Changes in Equity's own
+/// `BeginningBalance` per Equity account) rather than the stored opening balance spec §5 never
+/// otherwise needs, since everything here is derived live from full journal entry history instead.
 /// Materializes journal entries and lines separately, then aggregates by account in memory, rather
 /// than a single EF query -- the natural shape here would need a `GroupBy` across a filtered subset
 /// of <see cref="JournalEntryLine"/> joined back to <see cref="JournalEntry"/> for the status/period
@@ -117,5 +124,42 @@ internal static class PeriodToDateActivity
             .ToList();
 
         return new Result(fiscalYear, targetPeriod, totals);
+    }
+
+    /// <summary>Per-account totals across every fiscal period (any fiscal year) that ended strictly
+    /// before <paramref name="beforeDate"/> -- the "opening balance as of a boundary" building block
+    /// <see cref="ComputeSinceInceptionAsync"/> itself doesn't provide, since that one is always
+    /// anchored to a real fiscal period rather than an arbitrary date. Used for a real per-account
+    /// beginning balance carried into a fiscal year (Cash Flow Statement's own <c>BeginningCash</c>,
+    /// Statement of Changes in Equity's own beginning balance per Equity account) rather than the
+    /// hardcoded zero either used before this method existed. Empty when nothing predates
+    /// <paramref name="beforeDate"/> at all -- the same zero result those two callers already had.</summary>
+    public static async Task<IReadOnlyList<AccountTotals>> ComputeTotalsBeforeDateAsync(IApplicationDbContext dbContext, DateOnly beforeDate, CancellationToken cancellationToken)
+    {
+        var priorPeriodIds = await dbContext.FiscalPeriods.AsNoTracking()
+            .Where(p => p.EndDate < beforeDate)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
+
+        if (priorPeriodIds.Count == 0)
+            return [];
+
+        var priorEntryIds = await dbContext.JournalEntries.AsNoTracking()
+            .Where(e => priorPeriodIds.Contains(e.FiscalPeriodId)
+                && (e.Status == JournalEntryStatus.Posted || e.Status == JournalEntryStatus.Reversed))
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+
+        if (priorEntryIds.Count == 0)
+            return [];
+
+        var lines = await dbContext.JournalEntryLines.AsNoTracking()
+            .Where(l => priorEntryIds.Contains(l.JournalEntryId))
+            .ToListAsync(cancellationToken);
+
+        return lines
+            .GroupBy(l => l.AccountId)
+            .Select(g => new AccountTotals(g.Key, g.Sum(l => l.BaseCurrencyDebitAmount), g.Sum(l => l.BaseCurrencyCreditAmount)))
+            .ToList();
     }
 }

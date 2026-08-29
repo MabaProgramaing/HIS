@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. Both verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed. Trial Balance and Statement of Changes in Equity still use the fiscal-year-scoped figure for their own permanent-account lines -- the same kind of gap, not yet addressed. All of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -2569,6 +2569,61 @@ permanent-account lines -- each would need its own careful look at how it curren
 "beginning balance" before this same fix could be safely applied, so deliberately left as separate,
 not-yet-scoped follow-ups rather than bundled in here.
 
+## Vertical slice done end-to-end: Trial Balance + Statement of Changes in Equity since-inception
+
+The last two "since-inception vs. fiscal-year-scoped" gaps flagged after the Balance Sheet fix,
+closed together since both turned out to need the same `PeriodToDateActivity` building blocks
+already built for Balance Sheet and Cash Flow -- no new architectural pattern needed this time,
+just applying the two already-proven ones to the two remaining reports.
+
+- **Trial Balance: switched to `ComputeSinceInceptionAsync` uniformly, no per-account-type
+  branching** -- unlike Balance Sheet (which needs a genuine split between permanent and temporary
+  accounts), a Trial Balance's entire purpose is proving total debits equal total credits, which
+  requires every account to be summed over the exact same set of posted entries. A mixed scope (as
+  Balance Sheet needs) would silently drop one side of an out-of-range entry's own lines and falsely
+  appear unbalanced -- so the fix here is simpler than Balance Sheet's, not a variant of it.
+- **Statement of Changes in Equity: real per-account `BeginningBalance`, `PeriodActivity` left
+  alone** -- added `PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, a new shared building block
+  for "everything posted before a given date" (generalizing what Cash Flow Statement's own private
+  `ComputeCashBalanceBeforeFiscalYearAsync` already did just for cash accounts). Cash Flow Statement
+  itself was refactored to call the new shared method instead of its own now-redundant private one,
+  removing duplicated period/entry-resolution logic with no behavior change (confirmed by its own
+  existing tests staying green). `PeriodActivity` intentionally stays scoped to just the selected
+  fiscal year -- that is the entire point of a "changes in equity during the year" statement, unlike
+  Balance Sheet's own point-in-time snapshot -- so an Equity account with real prior-year history but
+  no activity this year still gets a correct `BeginningBalance` and `EndingBalance` even though it
+  contributes nothing to `PeriodActivity`.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046, full Application suite 1128/1128 (1 new `GetTrialBalanceQueryHandlerTests`
+  case proving cross-fiscal-year carry-forward while staying balanced, 1 new
+  `GetStatementOfChangesInEquityQueryHandlerTests` case proving a real carried-forward
+  `BeginningBalance`; Cash Flow Statement's own existing tests confirmed unaffected by its refactor).
+  No migration needed. `nx run his-billing:build:production` clean -- only both pages' own outdated
+  subtitle text needed updating (Trial Balance's and Statement of Changes in Equity's both still
+  described the pre-fix, fiscal-year-only behavior, the latter still claiming "no period-end closing
+  process yet" despite `CloseFiscalYearCommand` existing for several slices already).
+  Live end-to-end against the running API using the same two real fiscal years as the Balance Sheet
+  slice: Trial Balance's own report-level totals for the later year matched exactly
+  (122706.6666 debit = 122706.6666 credit) across dozens of real accounts and this session's entire
+  history of postings; Statement of Changes in Equity's own `TotalEndingEquity` for the same period
+  (3800.00) matched Balance Sheet's own `TotalEquity` for that identical period exactly, cross-
+  validating the fix across two independently-computed reports rather than checking either in
+  isolation. **Live browser verification for this slice specifically was blocked by an unrelated
+  local dev-tooling issue** discovered mid-verification: the frontend dev-server stack (his-shell,
+  his-billing, and the dev-proxy unifying them on :8090) had gone down at some point earlier in this
+  long session alongside Redis (both restarted successfully), but `tools/dev-proxy.mjs` itself turned
+  out to have a pre-existing asset-routing bug unrelated to any change in this slice -- confirmed via
+  curl that it forwards `/billing/*.js` requests to the billing dev server with the prefix still
+  attached, which that server's flat-root static file serving can't resolve, silently falling back to
+  serving `index.html` for every JS asset. Flagged as a separate follow-up task rather than fixed
+  here (out of scope for a backend reporting slice); the frontend pages' own templates are unchanged
+  except for plain subtitle text, and render generically over the same DTOs already proven working in
+  a real browser session for the closely related Balance Sheet/Cash Flow pages earlier this session.
+
+**Not** part of this slice: §68-77's broader Reporting Engine, and the dev-proxy asset-routing bug
+found in passing (flagged as its own follow-up task, since it affects every module app's local dev
+workflow, not just Billing).
+
 ## Session log
 
 ### 2026-08-25
@@ -4108,3 +4163,31 @@ not-yet-scoped follow-ups rather than bundled in here.
   since-inception gap for Trial Balance's/Statement of Changes in Equity's own permanent-account
   lines (flagged this slice, not yet scoped), or Step 10 (Inventory) once ownership is resolved with
   the team.
+
+### 2026-08-29 (continued once more)
+- Closed the last two since-inception gaps flagged after Balance Sheet's own fix: Trial Balance
+  (switched to `ComputeSinceInceptionAsync` uniformly, since its own debit-equals-credit check needs
+  one consistent scope across every account, not a permanent/temporary split) and Statement of
+  Changes in Equity (added `PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, a new shared "before a
+  date" building block generalizing what Cash Flow Statement's own private helper already did just
+  for cash accounts -- Cash Flow was refactored to reuse it, removing the duplication with zero
+  behavior change). Statement of Changes in Equity's own `PeriodActivity` deliberately stayed
+  fiscal-year-scoped, since that is the entire point of a "changes during the year" statement.
+- Verified live using the same two real fiscal years as the Balance Sheet slice: Trial Balance's own
+  totals for the later year matched exactly (122706.6666 debit = credit) across this session's entire
+  posting history, and Statement of Changes in Equity's `TotalEndingEquity` (3800.00) matched Balance
+  Sheet's own `TotalEquity` for the identical period exactly -- cross-validated between two
+  independently-computed reports.
+- Discovered mid-verification that the local frontend dev-server stack (his-shell, his-billing, the
+  dev-proxy unifying them on :8090) had gone down at some point earlier in this long session
+  alongside Redis -- both restarted, but `tools/dev-proxy.mjs` itself turned out to have a
+  pre-existing, unrelated asset-routing bug (confirmed via curl: it forwards `/billing/*.js` to the
+  billing dev server with the prefix still attached, which its flat-root static serving can't
+  resolve, silently falling back to `index.html`). Flagged as its own separate follow-up task rather
+  than fixed here, since it's a local-dev-tooling issue affecting every module app, not something
+  introduced by this slice, and out of scope for a backend reporting fix.
+- Full test suite confirmed clean: Domain 1046/1046 (unchanged), Application 1128/1128 (2 new).
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), or Step
+  10 (Inventory) once ownership is resolved with the team. Every since-inception reporting gap
+  flagged this session is now closed.

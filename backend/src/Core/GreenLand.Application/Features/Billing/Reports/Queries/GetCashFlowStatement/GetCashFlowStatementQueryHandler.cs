@@ -65,7 +65,12 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
         // The true cash balance as of the instant before this fiscal year started -- every prior
         // fiscal year's own cash movement, computed the exact same live-derived way as everything
         // else in this handler rather than a stored opening balance (spec §5).
-        var beginningCash = await ComputeCashBalanceBeforeFiscalYearAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken);
+        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken);
+        var priorAccountIds = priorTotals.Select(t => t.AccountId).ToList();
+        var priorAccountsById = priorAccountIds.Count == 0
+            ? new Dictionary<Guid, Account>()
+            : await dbContext.Accounts.AsNoTracking().Where(a => priorAccountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, cancellationToken);
+        var beginningCash = priorTotals.Where(t => priorAccountsById[t.AccountId].IsCashAccount).Sum(t => t.TotalDebit - t.TotalCredit);
         var endingCash = beginningCash + netChangeInCash;
 
         var dto = new CashFlowStatementDto(
@@ -77,43 +82,5 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
             netChangeInCash, beginningCash, endingCash);
 
         return Result.Success(dto);
-    }
-
-    /// <summary>Sums every cash-account line's net debit across every fiscal period that ended
-    /// before <paramref name="fiscalYearStartDate"/> -- across all prior fiscal years, not just the
-    /// current one, since a real cash balance carries forward regardless of the fiscal-year boundary
-    /// <see cref="PeriodToDateActivity"/>'s own within-one-fiscal-year scope stops at. Zero when this
-    /// is the company's very first fiscal year, the same as before this method existed.</summary>
-    private static async Task<decimal> ComputeCashBalanceBeforeFiscalYearAsync(IApplicationDbContext dbContext, DateOnly fiscalYearStartDate, CancellationToken cancellationToken)
-    {
-        var priorPeriodIds = await dbContext.FiscalPeriods.AsNoTracking()
-            .Where(p => p.EndDate < fiscalYearStartDate)
-            .Select(p => p.Id)
-            .ToListAsync(cancellationToken);
-
-        if (priorPeriodIds.Count == 0)
-            return 0m;
-
-        var priorEntryIds = await dbContext.JournalEntries.AsNoTracking()
-            .Where(e => priorPeriodIds.Contains(e.FiscalPeriodId) && (e.Status == JournalEntryStatus.Posted || e.Status == JournalEntryStatus.Reversed))
-            .Select(e => e.Id)
-            .ToListAsync(cancellationToken);
-
-        if (priorEntryIds.Count == 0)
-            return 0m;
-
-        var priorLines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => priorEntryIds.Contains(l.JournalEntryId))
-            .Select(l => new { l.AccountId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
-            .ToListAsync(cancellationToken);
-
-        var priorAccountIds = priorLines.Select(l => l.AccountId).Distinct().ToList();
-        var priorAccountsById = await dbContext.Accounts.AsNoTracking()
-            .Where(a => priorAccountIds.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, cancellationToken);
-
-        return priorLines
-            .Where(l => priorAccountsById[l.AccountId].IsCashAccount)
-            .Sum(l => l.BaseCurrencyDebitAmount - l.BaseCurrencyCreditAmount);
     }
 }
