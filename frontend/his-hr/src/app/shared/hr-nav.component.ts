@@ -38,6 +38,10 @@ import { TranslatePipe } from '@ngx-translate/core';
         <i class="hr-nav__icon pi pi-sitemap" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.orgUnits' | translate }}</span>
       </a>
+      <a class="hr-nav__link" routerLink="/staff-directory" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-address-book" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.staffDirectory' | translate }}</span>
+      </a>
       <a class="hr-nav__link" routerLink="/cost-centers" routerLinkActive="hr-nav__link--active">
         <i class="hr-nav__icon pi pi-wallet" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.costCenters' | translate }}</span>

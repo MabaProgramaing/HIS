@@ -57,6 +57,7 @@
     "organizations": "المؤسسات",
     "facilities": "المرافق",
     "orgUnits": "الوحدات التنظيمية",
+    "staffDirectory": "دليل الموظفين",
     "costCenters": "مراكز التكلفة",
     "multiHospitalSettings": "إعدادات تعدد المستشفيات",
     "jobMasterData": "بيانات الوظائف الأساسية",
@@ -264,6 +265,27 @@
       "unit": "وحدة",
       "ward": "جناح",
       "team": "فريق"
+    }
+  },
+  "staffDirectory": {
+    "title": "دليل الموظفين",
+    "searchPlaceholder": "ابحث بالاسم أو رقم الموظف أو المسمى الوظيفي...",
+    "allFacilities": "كل المرافق",
+    "allDepartments": "كل الأقسام",
+    "noResults": "لا يوجد موظفون.",
+    "directReportsTitle": "المرؤوسون المباشرون",
+    "noDirectReports": "لا يوجد مرؤوسون مباشرون.",
+    "actingOrTemporary": "بالوكالة/مؤقت",
+    "present": "حتى الآن",
+    "columns": {
+      "employeeNumber": "رقم الموظف",
+      "name": "الاسم",
+      "jobTitle": "المسمى الوظيفي",
+      "department": "القسم",
+      "workEmail": "البريد الإلكتروني"
+    },
+    "toast": {
+      "loadFailed": "فشل تحميل دليل الموظفين."
     }
   },
   "costCenters": {

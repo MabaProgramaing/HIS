@@ -30,6 +30,8 @@ export const appRoutes: Route[] = [
       { path: 'org-units/new', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
       { path: 'org-units/:id', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
 
+      { path: 'staff-directory', loadComponent: () => import('./staff-directory/staff-directory.page').then((m) => m.StaffDirectoryPage) },
+
       {
         path: 'cost-centers',
         loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage),

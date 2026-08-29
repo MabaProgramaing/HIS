@@ -57,6 +57,7 @@
     "organizations": "Organizations",
     "facilities": "Facilities",
     "orgUnits": "Org Units",
+    "staffDirectory": "Staff Directory",
     "costCenters": "Cost Centers",
     "multiHospitalSettings": "Multi-Hospital Settings",
     "jobMasterData": "Job Master Data",
@@ -264,6 +265,27 @@
       "unit": "Unit",
       "ward": "Ward",
       "team": "Team"
+    }
+  },
+  "staffDirectory": {
+    "title": "Staff Directory",
+    "searchPlaceholder": "Search by name, employee number, or job title...",
+    "allFacilities": "All facilities",
+    "allDepartments": "All departments",
+    "noResults": "No staff found.",
+    "directReportsTitle": "Direct Reports",
+    "noDirectReports": "No direct reports.",
+    "actingOrTemporary": "Acting/Temporary",
+    "present": "present",
+    "columns": {
+      "employeeNumber": "Employee #",
+      "name": "Name",
+      "jobTitle": "Job Title",
+      "department": "Department",
+      "workEmail": "Work Email"
+    },
+    "toast": {
+      "loadFailed": "Failed to load the staff directory."
     }
   },
   "costCenters": {
