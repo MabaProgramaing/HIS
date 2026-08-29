@@ -521,6 +521,11 @@ export const appRoutes: Route[] = [
       },
 
       {
+        path: 'kpi-dictionary',
+        loadComponent: () => import('./kpi-dictionary/kpi-dictionary.page').then((m) => m.KpiDictionaryPage),
+      },
+
+      {
         path: 'integration-hub',
         loadComponent: () => import('./integration-hub/integration-hub.page').then((m) => m.IntegrationHubPage),
       },

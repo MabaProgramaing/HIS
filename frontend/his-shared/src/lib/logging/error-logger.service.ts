@@ -2,6 +2,7 @@ import { ErrorHandler, Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 import { ApiConfigService } from '../config/api-config.service';
+import { isAppError } from '../http/app-error.model';
 
 export interface ClientErrorReport {
   message: string;
@@ -42,6 +43,16 @@ export class ErrorLoggerService {
   }
 
   private toReport(error: unknown): ClientErrorReport {
+    if (isAppError(error)) {
+      return {
+        message: `${error.title}: ${error.detail}`,
+        stack: undefined,
+        url: window.location.href,
+        moduleCode: this.apiConfig.moduleCode,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
     const isError = error instanceof Error;
 
     return {
@@ -58,9 +69,17 @@ export class ErrorLoggerService {
 export class GlobalErrorHandler implements ErrorHandler {
   private readonly logger = inject(ErrorLoggerService);
 
+  /** A page that forgets an `error` callback on `.subscribe(...)` lets its failed HTTP call (already
+   * normalized into an `AppError` by `errorInterceptor`) reach here -- that is a missing 403/404/500
+   * handler on one API call, not the whole app crashing, so it must never trigger the full-page fatal
+   * boundary the way a genuine uncaught render exception should. Still logged/reported either way. */
   handleError(error: unknown): void {
     this.logger.report(error);
-    this.logger.hasFatalError.set(true);
+
+    if (!isAppError(error)) {
+      this.logger.hasFatalError.set(true);
+    }
+
     console.error(error);
   }
 }

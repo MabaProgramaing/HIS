@@ -434,6 +434,10 @@ import { TranslatePipe } from '@ngx-translate/core';
         <i class="hr-nav__icon pi pi-sparkles" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.predictiveAnalytics' | translate }}</span>
       </a>
+      <a class="hr-nav__link" routerLink="/kpi-dictionary" routerLinkActive="hr-nav__link--active">
+        <i class="hr-nav__icon pi pi-book" aria-hidden="true"></i>
+        <span class="hr-nav__label">{{ 'nav.kpiDictionary' | translate }}</span>
+      </a>
       <a class="hr-nav__link" routerLink="/integration-hub" routerLinkActive="hr-nav__link--active">
         <i class="hr-nav__icon pi pi-share-alt" aria-hidden="true"></i>
         <span class="hr-nav__label">{{ 'nav.integrationHub' | translate }}</span>
