@@ -64,7 +64,7 @@ Confirmed by direct codebase inventory:
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet now balances -- its Equity section includes a computed "Current Year Earnings" line (this year's Revenue minus Expense, the same figure the Income Statement already reports) so Assets = Liabilities + Equity holds even before a fiscal year is formally closed, and correctly reads zero for an already-closed year since `CloseFiscalYear`'s real Closing Journal Entry has already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- no branching on the fiscal year's own status needed; Statement of Changes in Equity already reported Net Income as its own field and needed no changes at all, for the same reason. Cash Flow's `BeginningCash` still stays zero (a distinct, not-yet-addressed gap; unlike Balance Sheet's, no clean computed-line fix was found for it) and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet now balances -- its Equity section includes a computed "Current Year Earnings" line (this year's Revenue minus Expense, the same figure the Income Statement already reports) so Assets = Liabilities + Equity holds even before a fiscal year is formally closed, and correctly reads zero for an already-closed year since `CloseFiscalYear`'s real Closing Journal Entry has already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- no branching on the fiscal year's own status needed; Statement of Changes in Equity already reported Net Income as its own field and needed no changes at all, for the same reason. Cash Flow's `BeginningCash` also now carries forward for real -- every prior fiscal year's own cash activity, summed live across every fiscal period that ended before the selected period's own fiscal year started (not a stored opening balance), so `EndingCash` (Beginning + this year's own Net Change) matches the true cumulative cash position instead of resetting to zero at every fiscal-year boundary; verified live against two real fiscal years of this session's own accumulated data. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -2473,6 +2473,52 @@ not GL mechanics), §118-119 Accruals/Prepayments, Cash Flow's own separate `Beg
 clean computed-line fix found for it the way Balance Sheet had one), and §68-77's broader Reporting
 Engine.
 
+## Vertical slice done end-to-end: Cash Flow's real Beginning Cash
+
+A same-session follow-up to the Balance Sheet fix: that slice's own "Not part of this slice" note
+named Cash Flow's `BeginningCash` (hardcoded to `0m`) as a distinct gap with "no clean computed-line
+fix found for it the way Balance Sheet had one." Looked again rather than leaving it deferred, and
+found the fix was the same shape after all, just aimed at a different boundary.
+
+- **The real bug wasn't really "Beginning Cash is zero"** -- it was that the handler's own
+  `endingCash` local variable was actually computing *net change in cash for the current fiscal year
+  to date*, not the true cumulative ending cash balance, because it reused
+  `PeriodToDateActivity`'s deliberately within-one-fiscal-year scope. That's the correct scope for
+  every other report sharing that calculator (Income Statement, Budget vs Actual, Tax Summary all
+  *should* reset at the fiscal-year boundary, since Revenue/Expense are temporary accounts) but wrong
+  for a real cash balance, which is a permanent-account concept that must carry forward regardless of
+  the fiscal-year boundary.
+- **One new live-computed number, no new stored field** -- added
+  `ComputeCashBalanceBeforeFiscalYearAsync`: sums every cash-account line's net debit across every
+  fiscal period (in any fiscal year) that ended before the current fiscal year's own start date.
+  Renamed the old `endingCash` local to `netChangeInCash` (what it actually was) and now compute the
+  real `EndingCash` as `BeginningCash + netChangeInCash` -- the standard cash-flow-statement identity,
+  finally true rather than coincidentally true only because this session's live data has never had a
+  second fiscal year to expose the gap.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046, full Application suite 1124/1124 (1 new
+  `GetCashFlowStatementQueryHandlerTests` case: a prior fiscal year with its own posted cash activity
+  correctly carries forward as `BeginningCash`, while `NetChangeInCash` stays scoped to the current
+  year alone). No migration needed. `nx run his-billing:build:production` clean -- only the page's
+  own subtitle text needed updating (it previously stated Beginning Cash was "always zero -- correct
+  for a single fiscal year of data"); the reconciliation section itself already rendered the three
+  figures generically and needed no template change.
+  Live end-to-end against the running API and in a real browser session, using two real fiscal years
+  already present from this session's own accumulated work rather than fabricating new fixtures:
+  fetched FY2026's own Cash Flow Statement for its latest period and confirmed its `EndingCash`
+  (7510.00, real accumulated activity from dozens of prior slices) exactly matches the later
+  "Closing Verification Year" fiscal year's own `BeginningCash` -- proof the carry-forward is
+  mathematically exact against real data, not just a synthetic test case. Confirmed the same figures
+  rendering correctly in a real browser session.
+
+**Not** part of this slice: §68-77's broader Reporting Engine, and the same "cumulative since
+inception vs. since this fiscal year's start" question this slice's own fix surfaces for Balance
+Sheet's Asset/Liability/Equity lines themselves (currently still scoped to the same fiscal year as
+the selected period, same as every other `PeriodToDateActivity` consumer) -- unlike Cash Flow, that
+would mean widening the accumulation window for an already-shipped, just-modified report rather than
+adding one new number to it, and is deliberately left as a separate, more invasive follow-up rather
+than bundled in here.
+
 ## Session log
 
 ### 2026-08-25
@@ -3962,3 +4008,28 @@ Engine.
   regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), Cash
   Flow's own `BeginningCash` gap (flagged this slice, no computed-line fix found for it the way
   Balance Sheet had one), or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-29 (continued)
+- Looked again at Cash Flow's own `BeginningCash` gap rather than leaving it deferred on last
+  slice's own "no clean fix found" note. Re-reading `GetCashFlowStatementQueryHandler` found the
+  real issue: its own `endingCash` local was actually "net change in cash within the current fiscal
+  year," not a true cumulative balance, because it reused `PeriodToDateActivity`'s deliberately
+  within-one-fiscal-year scope -- correct for Revenue/Expense-based reports, wrong for a permanent
+  cash balance that must carry forward across fiscal-year boundaries.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Cash Flow's real
+  Beginning Cash" above): `ComputeCashBalanceBeforeFiscalYearAsync` sums cash-account activity across
+  every fiscal period (any fiscal year) ending before the current one starts; `EndingCash` is now
+  `BeginningCash + NetChangeInCash` instead of just the current year's own activity. No stored field,
+  no migration.
+- Verified live end-to-end using two real fiscal years already present from this session's own
+  accumulated work (FY2026 and the earlier Fixed-Asset-slices' "Closing Verification Year"): confirmed
+  FY2026's own `EndingCash` (7510.00, genuine accumulated activity from dozens of prior slices)
+  exactly matches the later year's `BeginningCash` -- an exact match against real data, not a
+  synthetic fixture. Confirmed the same figures in a real browser session. Full test suite confirmed
+  clean: Domain 1046/1046 (unchanged), Application 1124/1124.
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), widening
+  Balance Sheet's own Asset/Liability/Equity accumulation window to since-inception rather than
+  since-this-fiscal-year (flagged as a deliberately-deferred follow-up this slice, more invasive than
+  today's fix since it touches an already-shipped report's existing lines rather than adding one new
+  figure), or Step 10 (Inventory) once ownership is resolved with the team.

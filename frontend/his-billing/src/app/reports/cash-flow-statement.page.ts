@@ -25,7 +25,7 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
         <header class="cf-page__header">
           <div>
             <h1>Cash Flow Statement</h1>
-            <p class="cf-page__subtitle">Direct method, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Every Journal Entry that moved cash is classified by its non-cash counterpart's Cash Flow Category (tag accounts from the Chart of Accounts page); anything not yet tagged shows up under Uncategorized rather than being silently dropped. This system has no Opening Balances yet (spec §5), so Beginning Cash is always zero -- correct for a single fiscal year of data.</p>
+            <p class="cf-page__subtitle">Direct method (spec §6 Financial Statements). Every Journal Entry that moved cash is classified by its non-cash counterpart's Cash Flow Category (tag accounts from the Chart of Accounts page); anything not yet tagged shows up under Uncategorized rather than being silently dropped. Beginning Cash is every prior fiscal year's own cash activity carried forward (computed live, not a stored opening balance -- spec §5); Net Change in Cash covers only the selected fiscal year through the selected period, and Ending Cash is the two added together.</p>
           </div>
         </header>
 
