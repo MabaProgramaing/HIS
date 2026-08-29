@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -87,6 +88,32 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
           }
         </header>
 
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+              {{ 'returns.kpiDraft' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().draft }}</span>
+          </div>
+
+          <div class="inventory-kpi-card inventory-kpi-card--success">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+              {{ 'returns.kpiPosted' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().posted }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-times-circle" aria-hidden="true"></i></span>
+              {{ 'returns.kpiCancelled' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().cancelled }}</span>
+          </div>
+        </div>
+
         <div class="return-list__filters">
           <p-iconfield class="return-list__search">
             <p-inputicon styleClass="pi pi-search" />
@@ -120,7 +147,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
         </div>
 
         <div class="return-list__card">
-          <p-table [value]="returns()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
+          <p-table [value]="returns()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
                 <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
@@ -134,7 +161,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr>
+              <tr (click)="openDetail(row)" class="return-list__row">
                 <td>{{ row.number }}</td>
                 <td>{{ 'returns.typeValue.' + row.returnType | translate }}</td>
                 <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
@@ -149,7 +176,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
                 <td>
                   <p-tag [severity]="statusSeverity(row.status)" [value]="'returns.statusValue.' + row.status | translate" />
                 </td>
-                <td class="return-list__row-actions">
+                <td class="return-list__row-actions" (click)="$event.stopPropagation()">
                   @if (row.status === 'Draft') {
                     @if (permissionService.hasPermission('inventory:returns:post')) {
                       <p-button
@@ -314,6 +341,7 @@ export class ReturnListPage {
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -368,6 +396,16 @@ export class ReturnListPage {
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
 
+  /** At-a-glance state, so the page opens with a summary rather than a raw table. */
+  protected readonly kpis = computed(() => {
+    const rows = this.returns();
+    return {
+      draft: rows.filter((r) => r.status === 'Draft').length,
+      posted: rows.filter((r) => r.status === 'Posted').length,
+      cancelled: rows.filter((r) => r.status === 'Cancelled').length,
+    };
+  });
+
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
 
@@ -375,6 +413,12 @@ export class ReturnListPage {
     this.load(true);
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set([...warehouses]));
+  }
+
+
+  /** Rows open the full record; the action buttons stop propagation so they still act in place. */
+  protected openDetail(row: { id: string }): void {
+    this.router.navigate(['/returns', row.id]);
   }
 
   protected dispositionSeverity(disposition: ReturnDisposition): TagSeverity {
