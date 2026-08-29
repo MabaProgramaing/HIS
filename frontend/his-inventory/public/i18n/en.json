@@ -528,7 +528,8 @@
     "barcodes": "Barcodes & Labels",
     "coldChain": "Cold Chain",
     "supplierScorecards": "Supplier Scorecards",
-    "analytics": "Analytics & KPIs"
+    "analytics": "Analytics & KPIs",
+    "supplierContracts": "Supplier contracts"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2393,6 +2394,58 @@
     },
     "unit": {
       "days": "days"
+    }
+  },
+  "supplierContracts": {
+    "subtitle": "Negotiated prices with suppliers. Purchase orders are priced against the contract in force, and departures are flagged for review rather than blocked.",
+    "create": "New contract",
+    "created": "Contract created.",
+    "createError": "The contract could not be created.",
+    "loadError": "The contracts could not be loaded.",
+    "activate": "Activate",
+    "activated": "Contract activated.",
+    "activateError": "The contract could not be activated.",
+    "tabContracts": "Contracts",
+    "tabVariances": "Price variances",
+    "number": "Contract number",
+    "currency": "Currency",
+    "currencyHint": "Three-letter ISO code, for example JOD or USD.",
+    "effectiveFrom": "Effective from",
+    "effectiveTo": "Effective to",
+    "effectiveToHint": "Leave empty for an open-ended contract.",
+    "effectivePeriod": "Effective period",
+    "openEnded": "Open-ended",
+    "scope": "Scope",
+    "allFacilities": "All facilities",
+    "allSuppliers": "All suppliers",
+    "allStatuses": "All statuses",
+    "inForceToday": "In force today",
+    "pricedItems": "Priced items",
+    "paymentTerms": "Payment terms",
+    "deliveryTerms": "Delivery terms",
+    "contract": "Contract",
+    "contractPrice": "Contract price",
+    "orderedPrice": "Ordered price",
+    "variance": "Variance",
+    "purchaseOrder": "Purchase order",
+    "minimumOrderQuantity": "Minimum order",
+    "volumeBreaks": "Volume breaks",
+    "superseded": "Superseded",
+    "lapsed": "Lapsed",
+    "lapsedExplainer": "This contract's effective period has passed. It stays on record for the orders raised under it, but it no longer prices anything.",
+    "terminatedExplainer": "This contract was terminated.",
+    "pricingExplainer": "A price change closes the current line and opens a successor rather than overwriting it, so an order raised under an earlier price can still explain itself.",
+    "varianceExplainer": "Purchase order lines priced away from the contract in force by more than 5%. These are flagged for review, not blocked — a buyer may have a legitimate reason to order off-contract.",
+    "emptyTitle": "No contracts",
+    "emptySubtitle": "Record a supplier's negotiated prices so purchase orders can be checked against them.",
+    "noVariancesTitle": "No price variances",
+    "noVariancesSubtitle": "Every purchase order priced under a contract is within tolerance.",
+    "noLinesTitle": "No priced items",
+    "noLinesSubtitle": "Add the items this contract covers before activating it.",
+    "status": {
+      "Draft": "Draft",
+      "Active": "Active",
+      "Terminated": "Terminated"
     }
   }
 }

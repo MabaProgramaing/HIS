@@ -57,16 +57,77 @@ worth, and an internal transfer moves value between warehouses without creating 
 
 Suite after this phase: **1465 domain + 1664 application**, all passing.
 
-## Phase 2 — Supplier contracts and pricing (§27) — pending
+## Phase 2 — Supplier contracts and pricing (§27) — done
+
+**The gap.** No contract entity existed anywhere. `SupplierItem` covered §27.1 multi-supplier pricing
+well, but §27.2 contract pricing and §27.3's *"flags PO price variance"* had no counterpart — and §43
+lists **Supplier Contract Variance** as a mandatory end-to-end scenario with zero mentions in the
+test suite.
+
+**What was built.**
+
+- `SupplierContract` (header) with currency, effective window, payment and delivery terms, facility
+  scope and status; `SupplierContractLine` with effective-dated prices, minimum order quantity and a
+  permitted substitute; `SupplierContractVolumeBreak` for §27.2 volume price breaks. Breaks are
+  thresholds rather than bands, so ordering above the highest still earns that price.
+- §27.3 versioning: `Reprice` closes the current line the day before the successor starts and opens
+  a new one. Never an overwrite — a purchase order raised last month still explains its price. The
+  domain refuses to back-date over an existing price for the same reason.
+- §27.3 expiry: `IsActiveOn` is the single place the judgement is made, and it accounts for both
+  termination and a window that has simply passed. Nothing deletes, so an ended contract stays
+  readable while never being treated as active.
+- **PO price variance** — the §43 scenario. `ContractPricingService` prices every purchase order line
+  against the contract in force at creation and records the contract reference, the contract price as
+  at the check, and the percentage departure. Above a 5% tolerance the line is flagged and
+  `PurchaseOrderPriceVarianceDetectedDomainEvent` is raised. It flags and never blocks: a buyer may
+  have a legitimate reason to order off-contract, and refusing the order would push the work outside
+  the system. A facility-scoped contract wins over a group-wide one.
+  The contract price is stored on the line rather than looked up later, because the contract can be
+  repriced tomorrow and the line has to keep explaining the decision actually made.
+- **Supplier standing** (§26.1): `SupplierStanding` (Approved / Restricted / Suspended / Blacklisted)
+  with a mandatory effective date and reason. Deliberately separate from `IsActive` — deactivating a
+  supplier is administrative tidy-up, suspending one is a sanction somebody will be asked to justify.
+  Certifications and licence validity remain out of scope; they are a sub-domain of their own rather
+  than something to half-build here.
+
+**Migration.** `SupplierContracts` — three new tables and eight nullable columns. Additive.
+
+**Seed data.** An active pharmaceutical contract whose price for one item (0.10) is under what the
+seeded purchase order paid (0.11), so a fresh database opens the variance worklist with a real
+flagged line instead of an empty table nobody can evaluate; a second item priced exactly on contract
+for comparison; a volume break; a lapsed contract for the §27.3 case; and one supplier under a
+recorded Restricted standing. The seeder builds purchase orders directly rather than through the
+command handler, so the pricing check is invoked there explicitly.
+
+**Frontend.** A contracts list with a price-variance tab, and a detail page that dims superseded
+prices and warns when a contract has lapsed. En/Ar strings added; nav entry under Procurement, since
+a contract is a commercial instrument rather than master data.
+
+**Tests.** 20 domain (`SupplierContractTests`) and 15 application (`ContractPriceVarianceTests`),
+including the §43 scenario end to end and the §27.3 control that an expired contract is never priced
+against.
+
+Suite after this phase: **1485 domain + 1679 application**, all passing.
 
 ## Phase 3 — Replenishment planning (§19) — pending
 
 ## Phase 4 — Event catalog and reports (§36, §38, §23, §34) — pending
 
-## Phase 5 — UI/UX sweep — pending
+## Phases 5-9 — Frontend redesign — pending
 
-Added at the user's request during Phase 1. Several inventory pages never received the shared
-`inventory-page.scss` treatment the newer pages got: the purchase requisitions page renders as a
-full-bleed unstyled table with an unaligned filter bar, a detached checkbox label, and a bare
-"No results found" instead of the empty-state block. The sweep covers every inventory page against
-the shared mixins rather than fixing them one at a time.
+Added at the user's request during Phases 1 and 2. The problem is structural rather than cosmetic:
+there is no shared page layout component, so every page hand-rolls its own wrapper and they have
+drifted apart. The purchase requisitions page is the clearest example — a full-bleed unstyled table,
+an unaligned filter bar, a detached "My requisitions only" checkbox label, and a bare "No results
+found" where the empty-state block should be — but it is one of many.
+
+- **Phase 5 — Layout foundation.** A real shared page layout component (header, subtitle, actions,
+  content slots) so pages stop repeating `shell`/`page-header` includes and drifting from each other.
+- **Phase 6 — Tables and empty states.** One table presentation: column alignment, numeric columns,
+  row actions, loading, and a real empty state on every table.
+- **Phase 7 — Forms, filters and dialogs.** A consistent filter bar, one field/label/checkbox
+  pattern, and consistent dialog sizing and action alignment.
+- **Phase 8 — Page-by-page sweep.** Apply the foundation across all inventory pages, fixing the
+  broken styles each one carries. Requisitions is on this list.
+- **Phase 9 — Visual polish and RTL.** Spacing scale, status and tag colour consistency, KPI cards,
+  RTL correctness, and responsive behaviour.

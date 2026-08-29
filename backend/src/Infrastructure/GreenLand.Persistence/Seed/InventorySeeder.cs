@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.SupplierContracts;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -109,6 +110,11 @@ public static class InventorySeeder
         var itemsByCode = await SeedItemsAsync(dbContext, unitsByCode, categoriesByCode, tagsByName, cancellationToken);
 
         await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
+        // Before procurement, so the seeded purchase orders are priced against a live contract and
+        // the price-variance worklist opens with something real on it (spec §27.3, §43).
+        await SeedSupplierContractsAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
 
         // The seeders above append ledger rows directly rather than going through the command
@@ -1023,6 +1029,78 @@ public static class InventorySeeder
     /// mirrors CreateGoodsReceiptCommandHandler's sequence: Draft -> Submit -> Approve -> record
     /// receipt per line + post one Receipt ledger transaction per line.
     /// </summary>
+    /// <summary>
+    /// Seeds one active supplier contract (spec §27.2) covering the pharmaceutical supplier's main
+    /// lines, plus a lapsed one so the "expired but still readable" case from §27.3 has an example.
+    ///
+    /// The contract prices ITM-AMOX250 at 0.10 while the seeded purchase order pays 0.11, which is a
+    /// 10% departure -- above tolerance, so a fresh database opens the variance worklist with a real
+    /// flagged line rather than an empty table nobody can evaluate.
+    /// </summary>
+    private static async Task SeedSupplierContractsAsync(
+        ApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Guid> itemsByCode,
+        IReadOnlyDictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.SupplierContracts.AnyAsync(ct))
+            return;
+
+        var supplier = await dbContext.Suppliers.FirstOrDefaultAsync(s => s.Code == "SUP-PHARMA", ct);
+        var gulf = await dbContext.Suppliers.FirstOrDefaultAsync(s => s.Code == "SUP-GULF", ct);
+
+        if (supplier is null || gulf is null)
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var contractStart = today.AddMonths(-6);
+
+        var active = SupplierContract.Create(
+            "SEED-CT-0001", supplier.Id, "JOD", contractStart, today.AddMonths(6),
+            paymentTerms: "Net 60 days from invoice date.",
+            deliveryTerms: "DDP, delivered to the main store loading bay.",
+            notes: "Annual pharmaceutical supply agreement.");
+
+        var contractLines = new List<SupplierContractLine>();
+        var volumeBreaks = new List<SupplierContractVolumeBreak>();
+
+        // Priced under what the seeded PO paid, so the variance is genuine rather than contrived.
+        contractLines.Add(active.AddLine(itemsByCode["ITM-AMOX250"], 0.10m, contractStart, minimumOrderQuantity: 500m));
+
+        // Priced exactly on contract, so the worklist has a comparison and not only exceptions.
+        var paracetamol = active.AddLine(itemsByCode["ITM-PARA500"], 0.04m, contractStart, minimumOrderQuantity: 1000m);
+        contractLines.Add(paracetamol);
+        volumeBreaks.Add(paracetamol.AddVolumeBreak(5000m, 0.035m));
+
+        contractLines.Add(active.AddLine(itemsByCode["ITM-NACL09"], 1.35m, contractStart));
+        active.Activate();
+
+        // An agreement whose window has passed. It stays readable and must never be priced against
+        // (spec §27.3) -- the case worth having on a demo database because it is easy to get wrong.
+        var lapsed = SupplierContract.Create(
+            "SEED-CT-0002", gulf.Id, "JOD", today.AddMonths(-24), today.AddMonths(-6),
+            paymentTerms: "Net 30 days.",
+            facilityWarehouseId: warehousesByCode["MAIN"],
+            notes: "Prior-year consumables agreement; superseded and not renewed.");
+
+        contractLines.Add(lapsed.AddLine(itemsByCode["ITM-GLOVE-M"], 3.90m, today.AddMonths(-24)));
+        lapsed.Activate();
+
+        dbContext.SupplierContracts.Add(active);
+        dbContext.SupplierContracts.Add(lapsed);
+        dbContext.SupplierContractLines.AddRange(contractLines);
+        dbContext.SupplierContractVolumeBreaks.AddRange(volumeBreaks);
+
+        // A supplier under a recorded sanction (spec §26.1), so the standing field is not uniformly
+        // "Approved" on a fresh database.
+        var lab = await dbContext.Suppliers.FirstOrDefaultAsync(s => s.Code == "SUP-LABTEC", ct);
+        lab?.SetStanding(
+            SupplierStanding.Restricted, today.AddMonths(-2),
+            "Two late deliveries in the last quarter; under commercial review.");
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
     private static readonly (string SupplierCode, string PoNumber, (string ItemCode, decimal Qty, decimal UnitCost)[] Lines)[] PurchaseOrders =
     [
         ("SUP-PHARMA", "SEED-PO-0001",
@@ -1081,6 +1159,11 @@ public static class InventorySeeder
 
             po.Submit();
             po.Approve();
+
+            // The seeder builds purchase orders directly rather than through the command handler, so
+            // the contract price check has to be run here too -- otherwise the seeded orders would be
+            // the only ones in the system that were never priced against their contract.
+            await ContractPricingService.ApplyAsync(dbContext, po, DateOnly.FromDateTime(DateTime.UtcNow), ct);
 
             dbContext.PurchaseOrders.Add(po);
             // Persist so PurchaseOrderLine.Id values are generated before the goods receipt

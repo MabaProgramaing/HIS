@@ -383,4 +383,32 @@ public sealed class PurchaseOrder : AuditableEntity
     private PurchaseOrderLine Line(Guid lineId) =>
         _lines.FirstOrDefault(l => l.Id == lineId)
         ?? throw new InvalidOperationException($"Line '{lineId}' does not belong to this purchase order.");
+
+    /// <summary>
+    /// Prices one line against the contract in force and records any variance (spec §27.3: "when an
+    /// active contract applies, the system displays the contract price and flags PO price variance").
+    ///
+    /// Raises an event only when the variance breaches tolerance, so a routine on-contract order
+    /// stays quiet and the ones worth a buyer's attention are the ones that surface.
+    /// </summary>
+    public void RecordContractPriceCheck(
+        Guid lineId, Guid contractId, string contractNumber, decimal contractPrice, decimal tolerancePercent)
+    {
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException("That line does not belong to this purchase order.");
+
+        line.RecordContractPriceCheck(contractId, contractPrice, tolerancePercent);
+
+        if (line.HasPriceVariance)
+        {
+            AddDomainEvent(new PurchaseOrderPriceVarianceDetectedDomainEvent(
+                Id, Number, line.Id, line.ItemId, SupplierId,
+                contractId, contractNumber, contractPrice,
+                line.UnitCost ?? 0m, line.PriceVariancePercent ?? 0m));
+        }
+    }
+
+    /// <summary>Lines whose price departed from the contract by more than tolerance (spec §27.3).</summary>
+    public IReadOnlyCollection<PurchaseOrderLine> LinesWithPriceVariance =>
+        _lines.Where(l => l.HasPriceVariance).ToList().AsReadOnly();
 }

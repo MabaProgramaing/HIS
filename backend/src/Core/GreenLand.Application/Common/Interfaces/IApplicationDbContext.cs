@@ -167,6 +167,12 @@ public interface IApplicationDbContext
 
     DbSet<ItemCostState> ItemCostStates { get; }
 
+    DbSet<SupplierContract> SupplierContracts { get; }
+
+    DbSet<SupplierContractLine> SupplierContractLines { get; }
+
+    DbSet<SupplierContractVolumeBreak> SupplierContractVolumeBreaks { get; }
+
     DbSet<InventoryAdjustment> InventoryAdjustments { get; }
 
     DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines { get; }

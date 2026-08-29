@@ -528,7 +528,8 @@
     "barcodes": "الرموز والملصقات",
     "coldChain": "سلسلة التبريد",
     "supplierScorecards": "بطاقات أداء الموردين",
-    "analytics": "التحليلات والمؤشرات"
+    "analytics": "التحليلات والمؤشرات",
+    "supplierContracts": "عقود المورّدين"
   },
   "navSearch": {
     "placeholder": "ابحث في القائمة…",
@@ -2393,6 +2394,58 @@
     },
     "unit": {
       "days": "يوماً"
+    }
+  },
+  "supplierContracts": {
+    "subtitle": "الأسعار المتفق عليها مع المورّدين. تُسعَّر أوامر الشراء وفق العقد النافذ، وتُعلَّم الانحرافات للمراجعة دون منعها.",
+    "create": "عقد جديد",
+    "created": "تم إنشاء العقد.",
+    "createError": "تعذّر إنشاء العقد.",
+    "loadError": "تعذّر تحميل العقود.",
+    "activate": "تفعيل",
+    "activated": "تم تفعيل العقد.",
+    "activateError": "تعذّر تفعيل العقد.",
+    "tabContracts": "العقود",
+    "tabVariances": "انحرافات الأسعار",
+    "number": "رقم العقد",
+    "currency": "العملة",
+    "currencyHint": "رمز آيزو من ثلاثة أحرف، مثل JOD أو USD.",
+    "effectiveFrom": "ساري من",
+    "effectiveTo": "ساري حتى",
+    "effectiveToHint": "اتركه فارغًا لعقد مفتوح المدة.",
+    "effectivePeriod": "فترة السريان",
+    "openEnded": "مفتوح المدة",
+    "scope": "النطاق",
+    "allFacilities": "جميع المنشآت",
+    "allSuppliers": "جميع المورّدين",
+    "allStatuses": "جميع الحالات",
+    "inForceToday": "نافذ اليوم",
+    "pricedItems": "الأصناف المسعّرة",
+    "paymentTerms": "شروط الدفع",
+    "deliveryTerms": "شروط التسليم",
+    "contract": "العقد",
+    "contractPrice": "سعر العقد",
+    "orderedPrice": "السعر المطلوب",
+    "variance": "الانحراف",
+    "purchaseOrder": "أمر الشراء",
+    "minimumOrderQuantity": "الحد الأدنى للطلب",
+    "volumeBreaks": "خصومات الكمية",
+    "superseded": "مستبدل",
+    "lapsed": "منتهي",
+    "lapsedExplainer": "انتهت فترة سريان هذا العقد. يبقى مسجّلًا للأوامر الصادرة بموجبه، لكنه لم يعد يسعّر شيئًا.",
+    "terminatedExplainer": "تم إنهاء هذا العقد.",
+    "pricingExplainer": "تغيير السعر يُغلق السطر الحالي ويفتح سطرًا خلفًا له بدل الكتابة فوقه، ليبقى بإمكان أمر شراء صادر بسعر سابق أن يفسّر نفسه.",
+    "varianceExplainer": "أسطر أوامر الشراء التي انحرف سعرها عن العقد النافذ بأكثر من ٥٪. تُعلَّم للمراجعة ولا تُمنع — فقد يكون لدى المشتري سبب وجيه للشراء خارج العقد.",
+    "emptyTitle": "لا توجد عقود",
+    "emptySubtitle": "سجّل الأسعار المتفق عليها مع المورّد ليتم فحص أوامر الشراء وفقها.",
+    "noVariancesTitle": "لا توجد انحرافات سعرية",
+    "noVariancesSubtitle": "جميع أوامر الشراء المسعّرة وفق عقد ضمن الحدّ المسموح.",
+    "noLinesTitle": "لا توجد أصناف مسعّرة",
+    "noLinesSubtitle": "أضف الأصناف التي يغطيها العقد قبل تفعيله.",
+    "status": {
+      "Draft": "مسودة",
+      "Active": "نافذ",
+      "Terminated": "منتهٍ"
     }
   }
 }

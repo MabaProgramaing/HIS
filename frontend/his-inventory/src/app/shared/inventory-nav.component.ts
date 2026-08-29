@@ -58,6 +58,7 @@ export class InventoryNavComponent {
 
     { key: 'nav.requisitions', icon: 'pi-file-edit', routerLink: '/requisitions', groupKey: 'navGroup.procurement' },
     { key: 'nav.rfqs', icon: 'pi-send', routerLink: '/rfqs' },
+    { key: 'nav.supplierContracts', icon: 'pi-file-edit', routerLink: '/supplier-contracts' },
     { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
     { key: 'nav.invoiceMatching', icon: 'pi-file-check', routerLink: '/invoice-matching' },
 
