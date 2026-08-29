@@ -6,10 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
 
-/// <summary>Accumulated depreciation and net book value are both derived by summing each asset's
-/// own <c>DepreciationEntry</c> ledger, never stored -- materialized then aggregated in memory
-/// rather than a GroupBy translated to SQL, the same reasoning behind every other reporting
-/// handler's pattern this session.</summary>
+/// <summary>Accumulated depreciation, accumulated impairment, and net book value are all derived by
+/// summing each asset's own <c>DepreciationEntry</c> and <c>AssetImpairment</c> ledgers, never
+/// stored -- materialized then aggregated in memory rather than a GroupBy translated to SQL, the
+/// same reasoning behind every other reporting handler's pattern this session. Net book value is
+/// acquisition cost less both accumulated depreciation and accumulated impairment.</summary>
 public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<ListFixedAssetsQuery, Result<IReadOnlyList<FixedAssetDto>>>
 {
@@ -30,17 +31,31 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
 
         var accumulatedByAsset = entries.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
 
+        var impairments = await dbContext.AssetImpairments.AsNoTracking()
+            .Where(e => assetIds.Contains(e.FixedAssetId))
+            .Select(e => new { e.FixedAssetId, e.Amount })
+            .ToListAsync(cancellationToken);
+
+        var impairedByAsset = impairments.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
+
+        var costCenterIds = assets.Where(a => a.CostCenterId is not null).Select(a => a.CostCenterId!.Value).Distinct().ToList();
+        var costCentersById = await dbContext.BillingCostCenters.AsNoTracking()
+            .Where(c => costCenterIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
         var dtos = assets.Select(a =>
         {
             var accumulated = accumulatedByAsset.GetValueOrDefault(a.Id);
+            var impaired = impairedByAsset.GetValueOrDefault(a.Id);
             return new FixedAssetDto(
                 a.Id, a.Code, a.Name, a.SerialNumber,
+                a.CostCenterId, a.CostCenterId is { } costCenterId ? costCentersById[costCenterId] : null,
                 a.AssetAccountId, accountsById[a.AssetAccountId],
                 a.AccumulatedDepreciationAccountId, accountsById[a.AccumulatedDepreciationAccountId],
                 a.DepreciationExpenseAccountId, accountsById[a.DepreciationExpenseAccountId],
                 a.AcquisitionDate, a.AcquisitionCost, a.ResidualValue, a.UsefulLifeMonths,
                 a.DepreciationMethod.ToString(), a.DepreciationStartDate, a.Status.ToString(),
-                a.MonthlyDepreciationAmount, accumulated, a.AcquisitionCost - accumulated);
+                a.MonthlyDepreciationAmount, accumulated, impaired, a.AcquisitionCost - accumulated - impaired,
+                a.SplitFromFixedAssetId, a.MergedIntoFixedAssetId);
         }).ToList();
 
         return Result.Success<IReadOnlyList<FixedAssetDto>>(dtos);

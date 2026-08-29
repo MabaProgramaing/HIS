@@ -73,6 +73,7 @@ public class FixedAssetLifecycleTests : IDisposable
         Assert.True(run1.IsSuccess);
 
         var run1Entry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).SingleAsync(e => e.SourceType == "Depreciation");
+        Assert.Equal(run1Entry.Id, run1.Value); // the command must return the actual posted journal entry's id, not the ledger row's own id
         Assert.Equal(1000m, run1Entry.Lines.Single(l => l.AccountId == _depreciationExpenseAccountId).DebitAmount);
         Assert.Equal(1000m, run1Entry.Lines.Single(l => l.AccountId == _accumulatedDepreciationAccountId).CreditAmount);
 

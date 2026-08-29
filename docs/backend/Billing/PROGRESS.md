@@ -51,20 +51,20 @@ Confirmed by direct codebase inventory:
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4 only; §5 Opening Balances and §116-119 Period-End Closing Checklist/Accruals/Prepayments not started) |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) and §118-119 Accruals/Prepayments not started |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
-| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q). No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
-| 12 | Purchasing | §20-21, §122-123, §185 | Not Started |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; no Treasury/Cash Forecasting, one-to-many bank matching, or Bank Statement Import (§32, §35) yet |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
+| 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
-| 14 | Tax | §39-41 | Not Started |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely (Write-Off only; Sale/Revaluation/Impairment/Transfer/Split/Merge not built) |
+| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet won't balance, Cash Flow's `BeginningCash` stays zero, and Statement of Changes in Equity shows Net Income as explicitly unclosed until Period-End Closing/Opening Balances (§116-119, §5) exist; Retained Earnings and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet now balances -- its Equity section includes a computed "Current Year Earnings" line (this year's Revenue minus Expense, the same figure the Income Statement already reports) so Assets = Liabilities + Equity holds even before a fiscal year is formally closed, and correctly reads zero for an already-closed year since `CloseFiscalYear`'s real Closing Journal Entry has already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- no branching on the fiscal year's own status needed; Statement of Changes in Equity already reported Net Income as its own field and needed no changes at all, for the same reason. Cash Flow's `BeginningCash` still stays zero (a distinct, not-yet-addressed gap; unlike Balance Sheet's, no clean computed-line fix was found for it) and all of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -1615,6 +1615,119 @@ methods, Asset Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types (
 and Asset Categories/Depreciation Schedules as their own entities (spec §36 mentions both; this
 slice tracks everything directly on `FixedAsset` since nothing yet needs the extra indirection).
 
+## Vertical slice done end-to-end: Fixed Assets (Sale)
+
+Picked up the very first item that Fixed Assets' own "Not part of this slice" note above still had
+open: Sale, the second of §37's six disposal types (Write-Off already built; Revaluation/Impairment/
+Transfer/Split/Merge remain documented follow-ups). A brand-new `SellFixedAssetCommand` alongside
+the existing `DisposeFixedAssetCommand` -- no new domain entity, no new domain method (reuses
+`FixedAsset.MarkDisposed()`, since a sale ends in the same terminal Disposed status a write-off
+does), no migration.
+
+- **Real proceeds plus a gain-or-loss plug, not just a write-off** -- Dispose only ever debits a
+  loss (the whole remaining net book value, since nothing was received for it); Sell can go either
+  way. `gainOrLoss = SaleProceeds - NetBookValue`: positive credits the caller-chosen
+  `GainOrLossAccountId` (a gain), negative debits the same account (a loss), and exactly zero omits
+  the line entirely -- one account serves both directions rather than requiring two separate Gain/
+  Loss accounts, the simplest version that's still real double-entry. Proven algebraically and by
+  test that every branch still balances Dr = Cr: `SaleProceeds + AccumulatedDepreciation` always
+  nets to `AcquisitionCost` plus whichever side the gain/loss plug lands on.
+- **Extends, doesn't touch, Dispose** -- `DisposeFixedAssetCommand`/`Handler` are completely
+  untouched; Sell is a sibling command in its own `SellFixedAsset/` folder, reusing the exact same
+  guard-clause shape (active-asset check, active-posting-account checks, open-fiscal-period check,
+  `accumulatedDepreciation` summed from `DepreciationEntries`) with its own `FixedAssetSale` journal
+  entry `sourceType` to keep the two disposal paths distinguishable in the ledger.
+- **Verified for real**: `dotnet build` clean (0 new warnings, 0 new errors). `dotnet test` clean --
+  Domain unchanged at 1023/1023 (no new domain code), Application 1073/1073 (5 new
+  `FixedAssetSaleLifecycleTests`: proceeds-above-NBV posts a credit gain, proceeds-below-NBV posts a
+  debit loss, proceeds-exactly-at-NBV omits the gain/loss line and drops to exactly 3 JE lines,
+  re-selling an already-disposed asset is blocked, an inactive proceeds account is rejected) --
+  every test also asserts the JE's own debit/credit sums match exactly. No migration needed;
+  `has-pending-model-changes` confirmed clean. `nx run his-billing:build:production` clean --
+  extends the existing `fixed-assets` route (no restart needed, only the backend was restarted for
+  the new endpoint), adding Proceeds/Gain-or-Loss account selectors to the existing toolbar and a
+  new "Sell Asset" form card mirroring the existing "Add Commission Rule"-style scoped-to-selection
+  card pattern. Live end-to-end against the running API: created a real `6910 Gain/Loss on Disposal
+  of Assets` account, registered a real asset (12000 cost, 12-month life), ran one depreciation
+  period (NBV down to 11000), sold it for 13000 -- confirmed the exact JE (Dr Cash 13000, Dr
+  Accumulated Depreciation 1000, Cr Equipment 12000, Cr Gain/Loss 2000, balanced 14000/14000) and the
+  asset flipping to Disposed -- then reversed the JE via the existing `JournalEntriesController`
+  reverse endpoint as cleanup, confirming the 6910 account net back to zero on the Trial Balance
+  afterward. Confirmed the new Proceeds Account / Gain-or-Loss Account toolbar selectors and updated
+  page copy rendering correctly in a real browser session at `localhost:8090/billing/fixed-assets`.
+
+**Not** part of this slice: Declining/Double-Declining Balance and Units of Production depreciation
+methods, Revaluation/Impairment/Transfer/Split/Merge (the four remaining §37 disposal/adjustment
+types), and Asset Categories/Depreciation Schedules as their own entities -- unchanged from the
+original slice's own note.
+
+## Vertical slice done end-to-end: Fixed Assets (Impairment)
+
+Took the next of Fixed Assets' own remaining §37 items after Sale: Impairment, a one-off write-down
+recognizing the asset's recoverable value has fallen below its net book value -- distinct from the
+systematic per-period depreciation charge, and distinct from a disposal (the asset stays Active).
+A new `AssetImpairment` entity (mirroring `DepreciationEntry`'s own immutable-ledger shape exactly),
+its own command/query pair, and updates to three existing handlers so impairment is honored
+everywhere net book value is computed.
+
+- **Shares the asset's own Accumulated Depreciation account rather than adding a second contra-asset
+  account** -- both depreciation and impairment represent the same thing on the balance sheet (value
+  written off the asset's original cost), so `RecordAssetImpairmentCommandHandler` posts Dr the
+  caller-chosen Impairment Loss account, Cr the asset's existing `AccumulatedDepreciationAccountId`.
+  This keeps `FixedAsset` itself unchanged (no new FK) and means `DisposeFixedAssetCommandHandler`
+  and `SellFixedAssetCommandHandler` both needed a small update: the amount they clear from that
+  account, and the residual net book value they write off, must now be
+  `accumulatedDepreciation + accumulatedImpairment` combined, not depreciation alone.
+- **Feeds back into `RunDepreciation`'s own clamp** -- an impairment already wrote part of the book
+  value off outside the systematic schedule, so its own remaining-depreciable ceiling
+  (`AcquisitionCost - ResidualValue - accumulatedDepreciation`) now also subtracts accumulated
+  impairment, otherwise depreciation could keep charging past the asset's real net book value toward
+  (or past) its residual value. Proven by test: an asset impaired down to 500 of remaining book value
+  clamps its next depreciation run to exactly 500, not the usual 1000/month, and is correctly
+  reported `Depreciation.FullyDepreciated` after that.
+- **Cannot impair below zero book value** -- `ImpairmentAmount` is rejected if it exceeds the asset's
+  current net book value (`AssetImpairment.ExceedsNetBookValue`).
+- **A unique index on `(FixedAssetId, ImpairmentDate)`** backstops one-impairment-per-asset-per-date,
+  the same "don't let the same thing get recorded twice" guard `DepreciationEntry` already uses.
+- **Found and fixed a real pre-existing bug while building this**: `RecordAssetImpairmentCommandHandler`
+  was first written mirroring `RunDepreciationCommandHandler`'s own return statement --
+  `Result.Success(entry.Id)`, where `entry` is the ledger row (`AssetImpairment`/`DepreciationEntry`),
+  not the `JournalEntry` actually posted -- but the controller action maps that value to a response
+  field literally named `journalEntryId`. Caught this live: `GET /journal-entries/{id}` 404'd using
+  the id the impairment endpoint had just returned. Fixed here (now returns `journalEntry.Id`,
+  locked in by a test asserting the returned id resolves to the actual posted entry) and flagged the
+  identical pre-existing bug in `RunDepreciationCommandHandler` itself as a separate follow-up task
+  rather than fixing it inside this slice (confirmed live too: reversing a depreciation run's
+  "journal entry id" from its own API response 404'd the same way; had to look the real id up via
+  the depreciation-entries ledger endpoint instead).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1028/1028 (5 new `AssetImpairmentTests`), Application 1079/1079 (6 new
+  `AssetImpairmentLifecycleTests`: a basic impairment reducing net book value and posting the correct
+  JE with the id bug's fix asserted directly, an amount-exceeds-NBV rejection, the depreciation-clamp
+  interaction, Dispose after impairment clearing the combined contra balance, Sell after impairment
+  computing gain/loss against the reduced NBV, and an inactive-asset rejection) -- plus the
+  pre-existing Dispose/Sale lifecycle tests re-ran unmodified to confirm zero regressions with
+  impairment defaulting to zero. Migration `AddAssetImpairments` (one new table, no changes to any
+  existing table) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean -- extends the existing `fixed-assets`
+  route (only the backend was restarted), adding an Impairment Loss account selector, an Impairment
+  Ledger card, and a Record Impairment form to the existing Fixed Assets page. Live end-to-end
+  against the running API: registered a real asset, depreciated it once (NBV 11000), recorded two
+  real impairments (4000 then 500, confirmed NBV stepping down to 7000 then 6500 exactly), confirmed
+  the second impairment's own POST response `journalEntryId` now correctly resolves via
+  `GET /journal-entries/{id}` (the fixed bug), disposed the asset and confirmed the combined
+  write-off (Dr Accumulated Depreciation 5500 = 1000 depreciation + 4500 impairment, Dr Loss on
+  Disposal 6500 for the remaining NBV, Cr Equipment 12000, balanced 12000/12000) -- then reversed
+  all four journal entries (two impairments, the depreciation run, and the disposal) as cleanup,
+  confirming the impairment loss account net back to zero on the Trial Balance. Confirmed the
+  Impairment Ledger card rendering the asset's real impairment history correctly in a real browser
+  session.
+
+**Not** part of this slice: Declining/Double-Declining Balance and Units of Production depreciation
+methods, Revaluation/Transfer/Split/Merge (the four remaining §37 items), and Asset
+Categories/Depreciation Schedules as their own entities -- unchanged from the original slice's own
+note.
+
 ## Vertical slice done end-to-end: Budget (Planning + Budget vs Actual)
 
 The thirty-first slice -- another fresh, Inventory-write-independent module pivot, chosen for the
@@ -1687,6 +1800,678 @@ sidesteps the ongoing risk-avoidance strategy around that module's write path en
 Budget Control (warnings, blocking, required approval, authorized override at posting time), and a
 dedicated side-by-side multi-period comparison view (achievable today by calling Budget vs Actual
 twice, just not as one response shape).
+
+## Vertical slice done end-to-end: Tax (Tax Codes + Tax Transactions + Tax Summary)
+
+The thirty-second slice, and Phase 3's third module (after Fixed Assets and Budget) -- another
+fresh, self-contained pivot chosen for the same reason those two were: no dependency on Inventory,
+and this time deliberately no dependency on Sales/Purchase Invoices either (see below).
+
+- **Tax transactions are deliberately standalone, not wired into Sales/Purchase Invoices** --
+  neither invoice has line items or a tax field yet (a scope boundary this session has held since
+  the very first AR/AP slice), and bolting tax onto them now would mean touching several already-
+  tested command handlers across two modules purely to attach an optional field, a blast-radius-
+  heavy change for a first Tax slice. Instead, `RecordTaxTransactionCommand` records just the tax
+  portion of a transaction whose taxable base is assumed already posted elsewhere (through a normal
+  invoice or manual entry), the same "record just the delta, not the whole document" reasoning
+  `CustomerCreditNote`/`SupplierDebitNote` already established for non-cash balance adjustments.
+- **Output vs Input, not a rate-level property** -- a `TaxCode` is just a named rate over a date
+  range; `TaxDirection` (Output = collected on a sale, a liability; Input = paid on a purchase, an
+  asset) is chosen per-transaction, matching how the same real-world tax code applies to both a
+  sale and a purchase, and letting one `TaxCode` feed both sides of the Tax Summary.
+- **The applied rate is snapshotted onto the transaction, not read live off the tax code** --
+  `TaxTransaction.RateApplied` is a historical copy of `TaxCode.Rate` at record time, the same
+  reasoning `JournalEntryLine.ExchangeRate` captures the rate used at posting time rather than
+  always deferring to whatever the source record currently says (a tax code's rate can change over
+  time via a new code with a new effective range; old transactions must keep reporting the rate
+  that was actually charged).
+- **Zero-rated and tax-exempt transactions are deliberately not recordable here** -- a `TaxCode`
+  can have a `0` rate (Zero Rated, spec §39), but `TaxTransaction.Create` rejects a computed tax
+  amount of zero, since there is no real tax GL event to post; Tax Exempt is modeled by simply not
+  recording a tax transaction at all. Tracking zero-rated/exempt sales for reporting purposes would
+  need line-item-level invoice tax fields, already out of scope above.
+- **Only Tax Date configurability is modeled from spec §40's list** -- Country/Company/Branch/
+  Customer/Supplier/Item/Item Category/Transaction Type-scoped tax rules are not built; most of
+  those dimensions/entities don't exist anywhere in this codebase yet, and Customer/Supplier/Item
+  all belong to modules this session has been keeping change out of.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  853/853 (18 new: `TaxCodeTests` covering `Create` validation, zero-rate allowance, and
+  `IsEffectiveOn`'s open-ended/bounded date-range logic; `TaxTransactionTests` covering `Create`
+  validation including the zero-computed-tax rejection), Application 875/875 (5 new: a full
+  lifecycle test creating a tax code, recording a real Output tax transaction (1000 taxable @ 15% =
+  150) and a real Input tax transaction (400 taxable @ 15% = 60), asserting the exact JE debit/
+  credit amounts for both directions and the resulting Tax Summary (150 output / 60 input / 90 net
+  payable) for a single period and a cumulative two-period view after a second Output transaction;
+  plus inactive-tax-code, not-yet-effective-tax-code, and zero-rated-tax-code rejection tests, and
+  a duplicate-code-conflict test). Migration `AddTax` (two new tables, `TaxCodes` and
+  `TaxTransactions`) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean, new `tax-list-page` lazy chunk. Live
+  end-to-end against the running API: created two real GL accounts (VAT Payable, VAT Receivable)
+  alongside the existing Cash account, created a real tax code at 15%, recorded a real Output tax
+  transaction (1000 @ 15% = 150) and a real Input tax transaction (400 @ 15% = 60) in January, a
+  second Output transaction (300 @ 15% = 45) in February, and confirmed the Tax Summary returned
+  exactly 150/60/90 for January alone and 195/60/135 cumulative through February -- then confirmed
+  deactivating the tax code correctly blocked a further transaction, reactivating it un-blocked it
+  again, and the Trial Balance stayed balanced throughout (34970/34970). Confirmed the identical
+  transactions and tax code rendering correctly in a real browser session at
+  `localhost:8090/billing/tax` after logging in as `admin`.
+- Remembered this session's own lesson from the Budget slice: restarted **both** the backend and
+  the `his-billing:serve` dev server proactively before live-verifying this slice (rather than
+  waiting to hit the `NG04002` new-route error again), since a brand-new top-level route needs the
+  dev server process restarted, not just a file edit, to be picked up.
+
+**Not** part of this slice: tax on Sales/Purchase Invoice line items (neither invoice has line
+items yet), Multiple/Compound Taxes, Withholding Tax, Reverse Charge, Tax Groups, Tax Rules, and
+Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type tax configurability
+(Tax Reconciliation followed immediately after -- see the next section).
+
+## Vertical slice done end-to-end: Tax Reconciliation
+
+A same-day, small follow-up slice closing the one gap the Tax slice above flagged: spec §41's Tax
+Reconciliation, the same "does the subledger match the ledger" internal control AR/AP
+Reconciliation already provides for Customer/Supplier balances.
+
+- **The tax account isn't stored on `TaxTransaction` -- it's derived from its own Journal Entry**
+  each time, the same "derive, don't store" precedent this session's other roll-up figures already
+  follow. Every tax transaction's Journal Entry always has exactly two lines (Dr Offset/Cr
+  TaxAccount for Output, the reverse for Input, per `RecordTaxTransactionCommandHandler`'s own
+  posting logic), so the handler picks the correct line by matching that same Direction convention
+  rather than needing a new column or a migration.
+- **Reuses `AccountReconciliationLineDto`/the exact materialize-then-aggregate handler shape**
+  `GetArReconciliationQueryHandler`/`GetApReconciliationQueryHandler` already established, and the
+  same `billing:journal-entries:read` permission those two use rather than a new Tax-specific one,
+  for consistency -- reconciliation reports are gated by GL read access in this codebase, not by
+  the subledger module's own permission.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Application
+  1037/1037 (2 new: an Output+Input transaction test proving subledger and GL match exactly with
+  zero difference across two different accounts, and a manual-Journal-Entry-bypassing-the-Tax-
+  module test proving a real drift is correctly exposed). No new migration needed (a pure query
+  over existing tables). `nx run his-billing:build:production` clean, new
+  `tax-reconciliation-page` lazy chunk. Live end-to-end against the running API: confirmed the
+  existing live tax transactions (from this session's earlier Tax-slice verification) reconciled
+  with exactly zero difference on both VAT Payable and VAT Receivable, then posted a real manual
+  Journal Entry directly against VAT Payable (bypassing Record Tax Transaction entirely) and
+  confirmed the reconciliation immediately exposed the exact 10.00 discrepancy it caused --
+  reversed that manual entry afterward and confirmed the reconciliation returned to a clean zero
+  difference, rather than leaving a misleading permanent discrepancy in the live demo data.
+  Confirmed the identical figures rendering correctly in a real browser session at
+  `localhost:8090/billing/tax-reconciliation` after logging in as `admin`.
+
+**Not** part of this slice: nothing further flagged -- this closes out every gap the Tax vertical
+slice's own "Not part of this slice" note left open except the tax-configurability and multi-tax
+items already explicitly out of scope there.
+
+## Vertical slice done end-to-end: Bank Statement Import
+
+A same-day pivot back to Cash/Bank -- rather than another fresh Phase 3 module, this closes one of
+the three gaps Bank Reconciliation's own roadmap note has carried since that slice shipped:
+one-to-many bank matching, Treasury/Forecasting, and Bank Statement Import. Import was picked as
+the best-scoped of the three -- a self-contained addition that reuses the existing
+`BankReconciliation.AddStatementLine` domain method and its validation exactly, rather than
+needing new matching or forecasting logic.
+
+- **An extensible parser interface, one real implementation** -- spec §35 explicitly asks for "a
+  parser designed to be extensible" across CSV/Excel/OFX/QIF/live Bank API; `IBankStatementParser`
+  is that seam (`Parse(string content) -> IReadOnlyList<ParsedBankStatementLine>`), with
+  `CsvBankStatementParser` the only implementation this slice. Adding Excel/OFX/QIF later is a new
+  class implementing the same interface -- `ImportBankStatementLinesCommandHandler` never changes.
+- **The same "the manual-entry path IS the validation" reuse this session keeps returning to** --
+  the import handler doesn't duplicate any of `BankReconciliation.AddStatementLine`'s rules (open
+  session required, etc.); it calls that exact same domain method once per parsed row, the same
+  way `RecordTaxTransactionCommandHandler` reuses `JournalEntry`'s own lifecycle methods rather
+  than re-implementing posting rules.
+- **All-or-nothing import** -- if any row fails to parse or fails domain validation, nothing is
+  added to the reconciliation at all (the failure happens before `SaveChangesAsync`, so nothing
+  persists). A partial import would leave an ambiguous, hard-to-audit halfway state; failing the
+  whole batch and pointing at the exact offending row number is simpler to reason about and to fix.
+- **Deliberately no RFC 4180 CSV quoting/escaping** -- the parser expects a simple
+  `Date,Description,Amount,ReferenceNumber` shape with an optional header row, split on commas with
+  no quoted-field handling. A real bank's export format demanding embedded commas or quoted fields
+  is a reasonable follow-up once one actually shows up, not needed to prove the import pipeline
+  end-to-end.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Application
+  1049/1049 (12 new: `CsvBankStatementParserTests` covering header/no-header parsing, optional
+  ReferenceNumber, blank-description-becomes-null, and every malformed-input rejection path;
+  `ImportBankStatementLinesCommandHandlerTests` covering a real multi-row import, the
+  invalid-row-partway-through-imports-nothing case, and a not-found reconciliation). No migration
+  needed (a pure command over the existing `BankStatementLine` table). `nx run
+  his-billing:build:production` clean -- extends the existing `bank-reconciliation-page` chunk
+  rather than adding a new route, so no dev-server-restart lesson applied this time. Live
+  end-to-end against the running API: started a real reconciliation session, imported a real
+  3-row CSV (a deposit, a withdrawal, and an interest credit) and confirmed all three landed with
+  the exact right signed amounts and reference numbers, then attempted a second import with one
+  malformed row and confirmed it was rejected with a precise "Row 3: ... is not a valid amount"
+  error and left the reconciliation's line count completely unchanged (proving the all-or-nothing
+  behavior for real, not just in a unit test). Browser click-through attempted but blocked by an
+  unrelated Browser-pane compositing failure in the tool itself this session (screenshots timed
+  out consistently across a fresh tab too); the page's real content was still confirmed reachable
+  and error-free via direct DOM text extraction.
+
+**Not** part of this slice: Excel/OFX/QIF/live Bank API import (each a new `IBankStatementParser`
+implementation once needed), RFC 4180 CSV quoting/escaping, one-to-many bank matching, and
+Treasury/Cash Forecasting (spec §32) -- Cash/Bank's other two still-open roadmap gaps.
+
+## Vertical slice done end-to-end: Sales Targets (Target Achievement)
+
+A pivot back to Sales -- closing one of spec §19's own remaining follow-ups the Sales
+Representatives slice flagged (Sales Team/Territory, Commission Rules, Sales Targets). Picked over
+the other two because it reuses `GetSalespersonPerformanceQueryHandler`'s exact revenue-exclusion
+rules almost verbatim, needing no new dimension modeling the way Team/Territory would.
+
+- **Same single-period grain as its sibling Performance query, deliberately** -- `SalesTarget` is
+  scoped to one salesperson and one fiscal period, matching `GetSalespersonPerformanceQueryHandler`'s
+  own non-cumulative convention exactly (unlike Budget vs Actual/every Financial Statement's
+  cumulative-from-fiscal-year-start convention), so Target Achievement compares like-for-like
+  against that exact same Revenue by Salesperson figure rather than introducing a different
+  convention just for this one metric.
+- **Revenue exclusion rules are duplicated, not shared, on purpose** -- `GetTargetAchievementQueryHandler`
+  re-declares the same `RevenueStatuses` filter (Posted/PartiallyPaid/Paid) `GetSalespersonPerformanceQueryHandler`
+  already has rather than extracting a shared helper for two call sites; a third caller needing the
+  exact same rule would be the right trigger to extract it, not two.
+- **A unique index on `(SalespersonId, FiscalPeriodId)`** backstops one-target-per-salesperson-per-period
+  at the database level, the same DB-level double-run guard `DepreciationEntry`'s own unique index
+  on `(FixedAssetId, PeriodEndDate)` already established for exactly this "don't let the same thing
+  get recorded twice for the same period" shape.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1001/1001 (5 new: `SalesTargetTests` covering `Create` validation), Application 1054/1054 (5 new:
+  a full lifecycle test reusing `GetSalespersonPerformanceQueryHandlerTests`' own realistic invoice
+  mix -- Draft/Posted/PartiallyPaid/Voided -- to prove Target Achievement's variance and percentage
+  arithmetic excludes exactly the right invoices; a revenue-exceeds-target test proving achievement
+  can go over 100%; a no-target-set rejection test; a duplicate-target-for-the-same-period
+  conflict test). Migration `AddSalesTargets` (one new table) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean -- extends the existing `salesperson-list-page` chunk rather than adding a new route.
+  Live end-to-end against the running API: set a real 500 target for a real salesperson in
+  February, confirmed 0% achievement against genuinely zero revenue that month, then posted a real
+  650 Sales Invoice attributed to that salesperson and confirmed achievement recalculated to
+  exactly 130% (150 positive variance) -- also confirmed a second target for the same salesperson/
+  period was correctly rejected as a conflict, and the Trial Balance stayed balanced throughout.
+  Confirmed the identical figures (Performance card and the new Target Achievement card together)
+  rendering correctly in a real browser session at `localhost:8090/billing/salespeople` after
+  logging in as `admin` -- the Browser-pane compositing issue noted in the previous slice had
+  resolved itself by this session, so full interactive click-through (opening the period dropdown,
+  selecting February) was possible again this time.
+
+**Not** part of this slice: Sales Team/Territory rollups and tiered/rule-based Commission Rules
+(spec §19's other two listed follow-ups; still a flat list of salespeople at one flat rate each),
+Gross Profit by Salesperson (needs Inventory Valuation), and a dedicated multi-salesperson/
+multi-period achievement dashboard (achievable today by calling the same endpoint repeatedly, not
+as one response shape).
+
+## Vertical slice done end-to-end: Commission Rules
+
+Same-day continuation back into Sales -- the last of Sales Representatives' own three flagged
+follow-ups (Team/Territory, Sales Targets already done above, Commission Rules).
+
+- **Tiered, backward-compatible, additive** -- a salesperson with no `CommissionRule`s keeps using
+  their own flat `CommissionPercentage` completely unchanged; the pre-existing
+  `GetSalespersonPerformanceQueryHandlerTests` suite (untouched, not modified for this slice)
+  proves that by still passing exactly as before. Only a salesperson who actually has rules gets
+  the new tiered resolution.
+- **"Highest qualifying tier wins," reused from Price Lists rather than reinvented** -- revenue
+  qualifies for the rule with the largest `MinimumRevenue` at or below it, and that single rate
+  applies to the *whole* revenue figure, not a marginal/graduated bracket calculation. This is the
+  exact same resolution `GetItemPriceQueryHandler` already established for quantity-based price
+  tiers (spec §17-18), reused here for revenue-based commission tiers instead of inventing a new
+  rule.
+- **Purely a reporting resolution rule -- no GL posting of any kind** -- adding, listing, or
+  resolving a `CommissionRule` never touches the ledger; it only changes which rate
+  `GetSalespersonPerformanceQueryHandler` reports for a given revenue figure. Nothing to verify
+  against the Trial Balance for this one, unlike almost every other slice this session.
+- **A unique index on `(SalespersonId, MinimumRevenue)`** backstops one-rule-per-threshold at the
+  database level, the same "don't let the same thing get recorded twice" DB-level guard this
+  session keeps reusing (`DepreciationEntry`, `SalesTarget`, `BudgetLine`'s own indexes).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1007/1007 (6 new: `CommissionRuleTests` covering `Create` validation), Application 1058/1058 (4
+  new: a full lifecycle test proving revenue above the higher of two tiers uses that tier's rate on
+  the *whole* revenue figure rather than a marginal blend, a revenue-below-lowest-threshold test
+  proving the flat-rate fallback still works, a duplicate-threshold conflict test, and an
+  inactive-salesperson rejection test) -- plus re-ran the pre-existing, unmodified
+  `GetSalespersonPerformanceQueryHandlerTests` suite to confirm zero regressions in the no-rules
+  case. Migration `AddCommissionRules` (one new table) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean -- extends the existing `salesperson-list-page` chunk, no new route. Live end-to-end
+  against the running API: confirmed a real salesperson's Feb revenue (650, flat 10% -> 65 flat
+  commission), added two real tiers (8% from 0, 15% from 500), and confirmed Performance
+  immediately recalculated to the 15% tier on the *whole* 650 (97.50, not a blended 8%/15% split)
+  -- also confirmed a duplicate-threshold rule was correctly rejected. Confirmed the identical
+  Commission Rules table and the updated Performance card rendering correctly together in a real
+  browser session at `localhost:8090/billing/salespeople`.
+
+**Not** part of this slice: Sales Team/Territory rollups (spec §19's one remaining item) and
+Gross Profit by Salesperson (needs Inventory Valuation) -- this closes out every other gap Sales
+Representatives' own roadmap note had open.
+
+## Vertical slice done end-to-end: Sales Territory
+
+Closes out Sales Representatives' last remaining flagged follow-up (Team/Territory), leaving only
+Gross Profit by Salesperson (blocked on Inventory Valuation) open in that area. Sales Team (§19's
+other listed dimension, distinct from Territory) is a deliberate, documented follow-up -- not built
+this slice, to keep it well-scoped.
+
+- **A reporting dimension, assigned after the fact -- the same pattern as `SalesTerritoryId`'s own
+  sibling fields** -- `SalesTerritory` is a standalone entity (code/name/active flag, never hard-
+  deleted); `Salesperson.SalesTerritoryId` is a nullable FK set via its own
+  `AssignSalespersonToTerritoryCommand` (nullable to clear), the exact same after-the-fact-
+  assignment shape `AssignSalespersonToSalesInvoiceCommand` already established for attributing an
+  invoice to a salesperson.
+- **Rollup, not a new revenue rule** -- `GetTerritoryPerformanceQueryHandler` sums the exact same
+  Posted/PartiallyPaid/Paid-only revenue `GetSalespersonPerformanceQueryHandler` already uses, just
+  across every salesperson currently assigned to the territory instead of one; `SalespersonCount`
+  counts everyone assigned to the territory (whether or not they invoiced that period), while
+  `InvoiceCount`/`Revenue` only count what actually posted.
+- **A unique index on `SalesTerritories.Code`** backstops one-territory-per-code, the same "don't
+  let the same code get used twice" DB-level guard this session keeps reusing.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1015/1015 (6 new `SalesTerritoryTests` + 3 new `SalespersonTests` for `AssignTerritory`),
+  Application 1063/1063 (5 new `SalesTerritoryLifecycleTests`: two salespeople in a territory with a
+  third salesperson deliberately left outside it, proving the rollup sums only the two in-territory
+  invoices and excludes the outsider's; a clear-assignment test; an inactive-territory rejection
+  test; a duplicate-code conflict test; a not-found test). Migration `AddSalesTerritories` (one new
+  table, one new nullable FK column on `Salespeople`) applied to the live database;
+  `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:production`
+  clean -- new `sales-territories` route, restarted the `his-billing:serve` dev server per the
+  established new-route lesson. Live end-to-end against the running API: created a real territory,
+  created two real salespeople and assigned both to it, posted two real invoices (600 + 400) against
+  them, confirmed the performance rollup returned exactly `salespersonCount: 2, invoiceCount: 2,
+  revenue: 1000`; voided both invoices and confirmed the rollup recalculated to `invoiceCount: 0,
+  revenue: 0` (salesperson count stays 2 -- deactivating/voiding doesn't retroactively unassign);
+  then cleaned up by deactivating both test salespeople and the test territory. Confirmed the same
+  territory (now Inactive, with "Activate" available) and the Territory column/assignment dropdown
+  on the Salespeople page rendering correctly in a real browser session via the shell's `/billing`
+  proxy at `localhost:8090`.
+
+**Not** part of this slice: Sales Team (§19's other listed dimension -- a documented follow-up) and
+Gross Profit by Salesperson (needs Inventory Valuation, unchanged from every prior Sales slice's own
+note).
+
+## Vertical slice done end-to-end: Sales Team
+
+Closes the very last item Sales Representatives' own roadmap note had open (besides Gross Profit by
+Salesperson, blocked on Inventory Valuation). Confirmed against the spec text directly first: §19 is
+a flat bullet list ("Salesperson. Sales Team. Sales Territory. Commission. ...") with zero
+elaboration distinguishing Team from Territory -- no sub-numbering, no hierarchy language anywhere
+in either copy of the architecture doc. So this slice is deliberately a structural clone of Sales
+Territory: same flat (non-hierarchical) shape, same after-the-fact assignment, same rollup query --
+a second, independent grouping dimension a salesperson can belong to at the same time as a
+territory, not a replacement for it.
+
+- **Independent of Territory, not nested under it** -- `Salesperson` carries both `SalesTerritoryId`
+  and `SalesTeamId` as two separate nullable FKs; a salesperson can have a territory, a team, both,
+  or neither, and assigning/clearing one never touches the other (proven live: ATEST1/ATEST2 got a
+  team with no territory, NTEST1/NTEST2 -- from the Territory slice -- kept their territory with no
+  team). `AssignSalespersonToTeamCommand` is a separate command from creation, the same after-the-
+  fact-dimension pattern this session's own Sales Representatives follow-ups keep reusing.
+- **Same rollup shape as Territory, reused verbatim** -- `GetTeamPerformanceQueryHandler` is
+  `GetTerritoryPerformanceQueryHandler` with the FK swapped: sum the same Posted/PartiallyPaid/Paid-
+  only revenue across every salesperson currently in the team.
+- **A unique index on `SalesTeams.Code`**, the same DB-level guard every other named-dimension
+  entity this session has used.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1023/1023 (5 new `SalesTeamTests` + 3 new `SalespersonTests` for `AssignTeam`), Application
+  1068/1068 (5 new `SalesTeamLifecycleTests`, same shape as the Territory lifecycle tests: two
+  salespeople in the team plus a third deliberately left outside it, proving the rollup excludes the
+  outsider; a clear-assignment test; an inactive-team rejection test; a duplicate-code conflict test;
+  a not-found test). Migration `AddSalesTeams` (one new table, one new nullable FK column on
+  `Salespeople`) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean -- new `sales-teams` route, restarted both
+  the backend and the `his-billing:serve` dev server per the established new-route lesson. Live
+  end-to-end against the running API: created a real team, created two real salespeople and assigned
+  both to it (confirmed via the salespeople list that their territory fields stayed null while the
+  team fields populated), posted two real invoices (700 + 300), confirmed the rollup returned exactly
+  `salespersonCount: 2, invoiceCount: 2, revenue: 1000`; voided both invoices and confirmed the
+  rollup recalculated to `invoiceCount: 0, revenue: 0`; then cleaned up by deactivating both test
+  salespeople and the test team. Confirmed the same team (now Inactive, with "Activate" available)
+  and both the Territory and Team columns/assignment cards rendering correctly together on the
+  Salespeople page, in a real browser session via the shell's `/billing` proxy at `localhost:8090`.
+
+**Not** part of this slice: Gross Profit by Salesperson (needs Inventory Valuation) -- the one
+remaining gap in Sales Representatives, unchanged from every prior Sales slice's own note. This
+closes every other item spec §19 lists.
+
+## Vertical slice done end-to-end: Cash Forecast (Treasury)
+
+Pivoted back to Cash/Bank after a run of Fixed Assets slices, picking the better-scoped of its two
+remaining gaps. Checked the spec directly first: §32 Treasury is nine bare bullets (Cash Position,
+Bank Position, Liquidity, Incoming/Outgoing Cash, Future Obligations, Cash Forecasting, Scheduled
+Payments, Scheduled Receipts) with zero data-model hints, while the *other* standing gap --
+one-to-many bank matching -- would mean replacing `BankStatementLine.MatchedBankTransactionId`'s
+single-FK model with a join entity, touching the already-tested Match/Unmatch handlers and the
+adjusted-balance formula's outstanding-item detection. Treasury/Cash Forecasting is purely additive
+(new read-only queries over data already modeled) with zero regression risk to shipped code, so it
+went first; one-to-many matching stays the standing deferred item.
+
+- **One report, all nine bullets** -- `GetCashForecastQueryHandler` computes current cash position
+  (every active `BankAccount`'s own book balance, derived from its linked GL account's Journal Entry
+  lines exactly the way `GetBankReconciliationQueryHandler` already does -- summed, that's Cash
+  Position/Bank Position/Liquidity), then buckets every open Sales Invoice balance (Scheduled
+  Receipts/Incoming Cash) and open Purchase Invoice balance (Scheduled Payments/Outgoing Cash) by
+  days until each invoice's own due date (`InvoiceDate + PaymentTermsDays`) -- Future Obligations --
+  and finally a 30/60/90-day running Projected position (current cash plus every net scheduled flow
+  due within that horizon) for Cash Forecasting itself.
+- **The exact mirror of AR/AP Aging, just facing forward** -- `CashForecastBucketDto` is the same
+  five-bucket shape `AgingBucketsDto` already uses, relabeled from "days past due" to "days until
+  due" (`Overdue`/`Due0To30`/`Due31To60`/`Due61To90`/`DueOver90`), and the bucketing loop is a
+  structural copy of `GetArAgingReportQueryHandler`'s own -- same "materialize then aggregate in
+  memory" pattern, same due-date formula, same `AsOfDate` point-in-time-snapshot shape (not tied to
+  a fiscal period) every other Aging/Reconciliation report in this session already follows.
+- **No new entities, no migration** -- purely additive queries over `BankAccount`, `JournalEntryLine`,
+  `SalesInvoice`, `PurchaseInvoice`, `Customer`, and (Billing's own) `Supplier`, all already modeled.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1028/1028 (no domain code touched), Application 1081/1081 (2 new
+  `GetCashForecastQueryHandlerTests`: a full scenario with real bank-balance postings and open
+  invoices on both sides of the ledger proving every bucket, the net-cash-flow subtraction, and the
+  30/60/90-day projection's exact running-total arithmetic, plus a paid-invoice-exclusion test).
+  `has-pending-model-changes` confirmed clean (no schema change). `nx run his-billing:build:production`
+  clean -- new `cash-forecast` route, restarted both the backend and the `his-billing:serve` dev
+  server per the established new-route lesson. Live end-to-end against the running API: the real dev
+  database's current cash position (7510 = 5460 + 1000 + 1050 across three real bank accounts) cross-
+  checked exactly against those same three accounts' own Trial Balance figures; scheduled
+  receipts/payments/net-cash-flow buckets and the 30/60/90-day projection (9640 across all three
+  horizons, since every open item fell due within 30 days) all confirmed against the raw invoice data.
+  A pure read-only report, so no test data needed creating or cleaning up. Confirmed the same figures
+  rendering correctly in a real browser session at `localhost:8090/billing/cash-forecast`.
+
+**Not** part of this slice: one-to-many/many-to-one bank matching (the other standing Cash/Bank gap,
+deliberately left for a dedicated slice given its regression risk to already-shipped matching logic);
+Excel/OFX/QIF/live Bank API statement import (still CSV-only, unchanged from the Bank Statement
+Import slice's own note).
+
+## Vertical slice done end-to-end: Fixed Assets (Transfer)
+
+Picked up the next of Fixed Assets' own remaining §37 items after Sale and Impairment: Transfer.
+Deliberately kept to the simplest version that's still real -- just the asset's *current* cost
+center, assigned after the fact, no separate transfer-history ledger -- rather than mirroring
+`DepreciationEntry`/`AssetImpairment`'s immutable-ledger shape, since unlike depreciation and
+impairment, a location change is not itself a GL event and has no arithmetic that needs proving; it
+is, structurally, exactly the "after-the-fact dimension" pattern `Salesperson.SalesTerritoryId`/
+`SalesTeamId` already established, just applied to `FixedAsset` and `CostCenter` instead.
+
+- **Nothing posts to the GL** -- `TransferFixedAssetCommandHandler` is the only Fixed Assets command
+  this session that never touches `JournalEntry` at all; it validates the asset is Active and (if
+  non-null) that the target cost center exists and is active, then calls
+  `FixedAsset.TransferToCostCenter`, the same one-line mutator shape `AssignTerritory`/`AssignTeam`
+  already use on `Salesperson`.
+- **New FK, not a new entity** -- added `FixedAsset.CostCenterId` (nullable) directly rather than a
+  join/ledger table, since only the current location needs tracking, not a full move-by-move history
+  -- the same "nothing yet needs the extra indirection" reasoning `FixedAsset`'s own doc comment
+  already gives for not splitting Asset Categories/Depreciation Schedules into their own entities.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1031/1031 (3 new `FixedAssetTests`: assign/reassign/clear), Application 1084/1084 (3 new
+  `TransferFixedAssetLifecycleTests`: a full assign -> reassign -> clear cycle asserted against the
+  list query's own `CostCenterId`/`CostCenterCode` fields each time, an inactive-cost-center
+  rejection, and a disposed-asset rejection). Migration `AddFixedAssetCostCenter` (one new nullable
+  FK column, no changes to any existing column) applied to the live database; `has-pending-model-
+  changes` confirmed clean afterward. `nx run his-billing:build:production` clean -- extends the
+  existing `fixed-assets` route (only the backend was restarted), adding a Cost Center column to the
+  table and a Transfer card with a searchable cost-center dropdown to the existing selected-asset
+  detail area. Live end-to-end against the running API: registered a real asset, assigned it to a
+  real cost center (confirmed `costCenterCode` in the list response), reassigned it to a different
+  one, cleared it back to unassigned, and confirmed a nonexistent cost center id was correctly
+  rejected with `FixedAsset.InvalidCostCenter` -- since Transfer posts nothing to the GL, there was
+  no journal entry to reverse as cleanup, so the test asset was simply left in its final (cleared)
+  state, the same way other harmless test master data has been left in prior slices. Confirmed the
+  Cost Center column, the Transfer card, and its dropdown (populated with the same two real cost
+  centers the API returned) rendering correctly in a real browser session.
+
+**Not** part of this slice: Revaluation and Split/Merge (the two remaining §37 items), Declining/
+Double-Declining Balance and Units of Production depreciation methods, and Asset Categories/
+Depreciation Schedules as their own entities -- all unchanged from the original slice's own note.
+
+## Bug fix: RunDepreciation's own mislabeled journalEntryId response
+
+Found live while building the Impairment slice (which mirrored the same mistake and got fixed
+there first): `RunDepreciationCommandHandler` returned `entry.Id` -- the newly-created
+`DepreciationEntry` ledger row's own id -- but the controller mapped that value to a response field
+literally named `journalEntryId`. Any caller looking up the posted entry via
+`GET /journal-entries/{id}` using that value got a 404. Flagged as a separate follow-up task at the
+time rather than fixed inline, to avoid scope-creeping the Impairment slice; picked up here as its
+own small, self-contained fix once nothing else claimed it.
+
+Fixed by returning `journalEntry.Id` instead, matching the already-correct pattern
+`DisposeFixedAssetCommandHandler`/`SellFixedAssetCommandHandler`/`RecordAssetImpairmentCommandHandler`
+all use. Locked in with a new assertion in the existing `FixedAssetLifecycleTests`
+(`FullLifecycle_CreateDepreciateDispose_TracksBalancesAndPostsCorrectly`) asserting the returned id
+equals the actual posted journal entry's own id. `dotnet build`/`dotnet test` clean (Domain
+unchanged 1031/1031; Application 1084/1084, no new tests, one strengthened). No migration (return-
+value fix only). Verified live: registered a real asset, ran depreciation, confirmed the POST
+response's own `journalEntryId` now resolves via `GET /journal-entries/{id}` (previously a 404) --
+then reversed the test entry as cleanup.
+
+## Vertical slice done end-to-end: Fixed Assets (Revaluation)
+
+Picked up the last of Fixed Assets' own remaining §37 items short of Split/Merge: Revaluation --
+adjusting an asset's carrying value up or down to reflect a fair-value reassessment, without
+disposing it. Kept to the simplest version that's still real: no separate equity-vs-P&L accounts,
+just one caller-chosen "Revaluation Adjustment" account for both directions (Dr the asset's own
+cost account / Cr that account for an increase, the reverse for a decrease) -- the same
+one-shared-account shape Sale's own Gain/Loss account already established, rather than modeling
+IFRS's full revaluation-surplus-in-equity treatment.
+
+- **Zero coordination needed, proven not just asserted**: `Revalue(adjustmentAmount)` is a one-line
+  mutator on `FixedAsset` that adds the adjustment directly onto `AcquisitionCost`. Because
+  `MonthlyDepreciationAmount`, `NetBookValue`, and `RunDepreciation`'s own remaining-depreciable
+  clamp all already read `AcquisitionCost` live off the entity rather than a cached/stored value,
+  none of those three needed a single line changed to pick up a revaluation automatically. This
+  was proven with two dedicated integration tests rather than left as a doc-comment claim: one
+  asserts `MonthlyDepreciationAmount` changes correctly the instant `Revalue` returns (before any
+  other command runs), the other asserts a subsequent `RunDepreciation` posts the new
+  (post-revaluation) monthly amount with no changes needed on that handler.
+- **New immutable ledger entity** -- `RevaluationEntry` mirrors `DepreciationEntry`/
+  `AssetImpairment`'s exact shape (FixedAssetId, RevaluationDate, Amount, JournalEntryId, a unique
+  index on FixedAssetId+RevaluationDate), same as those two. `Amount` is signed (positive for an
+  increase, negative for a decrease) rather than split into two separate ledger types, since the
+  sign alone is enough to reconstruct the JE's Dr/Cr direction.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1042/1042 (11 new: 6 `FixedAsset.Revalue_*` tests, 5 `RevaluationEntryTests`), full Application
+  suite 1091/1091 (7 new `RevalueFixedAssetLifecycleTests`, including the two zero-coordination
+  proofs above). Migration `AddRevaluationEntries` (one new table only) applied to the live
+  database; `has-pending-model-changes` confirmed clean afterward. `nx run his-billing:build:
+  production` clean -- extends the existing `fixed-assets` route (only the backend was restarted),
+  adding a Revaluation Account toolbar selector, a Revalue row action, a Revaluation Ledger card,
+  and a Revalue Asset form to the existing page.
+  Live end-to-end against the running API: created a real "Revaluation Adjustment" GL account
+  (none existed yet), posted a real upward revaluation (+1000: cost 6000 -> 7000, confirmed
+  `MonthlyDepreciationAmount` 500 -> 583.33 and `NetBookValue` recalculated with no other command
+  touched) and a real downward one (-300: cost 7000 -> 6700), confirmed both JEs' Dr/Cr lines
+  against the asset's own cost account and the Revaluation Adjustment account, cross-checked the
+  Trial Balance for the period against both entries, then reversed both test JEs as cleanup (the
+  reversal corrects the GL only -- it does not undo the `AcquisitionCost` mutation or remove the
+  `RevaluationEntry` rows, the same "reversal is a GL correction, not a domain undo" behavior every
+  other posting slice this session already has). Also drove the new Revalue Asset form through a
+  real browser session end-to-end -- selected the Revaluation Account from the toolbar dropdown,
+  entered an adjustment amount, submitted, and confirmed the table's Cost/Monthly Dep./Net Book
+  Value columns updated live from the real API response -- then reversed that JE too.
+
+**Not** part of this slice: Split/Merge (the last remaining §37 item), Declining/Double-Declining
+Balance and Units of Production depreciation methods, and Asset Categories/Depreciation Schedules
+as their own entities -- all unchanged from the original slice's own note.
+
+## Vertical slice done end-to-end: Fixed Assets (Split)
+
+Picked up the last of Fixed Assets' own §37 items short of Merge (which the spec itself marks
+optional -- "إذا لزم", "if needed"): Asset Split, dividing one asset into two or more
+independently-tracked assets. Twice deferred earlier this session as "meaningfully more complex,"
+re-examined properly this time rather than deferred a third time, and found a genuinely simple,
+correct version once one precondition is accepted: **a split is only allowed while the original
+asset has no depreciation, impairment, or revaluation history yet posted.** Without that
+precondition, a split would need a principled way to reattribute existing `DepreciationEntry`/
+`AssetImpairment`/`RevaluationEntry` rows (all FK'd to one `FixedAssetId`) across the new children,
+or a new stored "opening accumulated depreciation" field breaking the "derive, don't store"
+precedent every other ledger-backed balance in this module follows -- neither has a clean precedent
+in this codebase. With the precondition, a split needs no new arithmetic at all: it is exactly
+`FixedAsset.Create` called once per part plus `MarkDisposed()` on the original, both already
+existing, already-tested operations.
+
+- **Zero new Domain methods** -- unlike every other Fixed Assets operation this session, Split adds
+  no new mutator to `FixedAsset`. Each child is created via the exact same `FixedAsset.Create`
+  static factory `CreateFixedAssetCommandHandler` already calls (now with an added optional
+  `splitFromFixedAssetId` parameter, defaulting to `null` so the existing call site is untouched),
+  and the original is retired via the exact same `MarkDisposed()` `DisposeFixedAssetCommandHandler`/
+  `SellFixedAssetCommandHandler` already call. `SplitFixedAssetCommandHandler` is pure
+  orchestration: validate, then reuse.
+- **Nothing posts to the GL** -- the same "location change only" reasoning `TransferFixedAsset`
+  already established, generalized: since every child inherits the original's own GL accounts, the
+  total balance in those accounts is unaffected by a split, only how it is subdivided across asset
+  records in the subledger. The parts' costs are validated to sum exactly to the original's current
+  `AcquisitionCost` specifically so this holds.
+- **One-way lineage FK, not a two-way relationship** -- added `FixedAsset.SplitFromFixedAssetId`
+  (nullable, self-referencing), mirroring `JournalEntry.ReversalOfJournalEntryId`'s own one-way
+  audit-trail pattern. The reverse direction (which children came from a given original) is left
+  derivable via a query rather than also stored, avoiding a redundant list-valued column.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1044/1044 (2 new: split-origin set/unset), full Application suite 1100/1100 (9 new
+  `SplitFixedAssetLifecycleTests`, covering the happy path, GL-account/cost-center inheritance, zero
+  Journal Entry posted, cost-mismatch rejection, and three separate history-precondition rejections
+  -- one each for depreciation, impairment, and revaluation already posted -- plus a not-Active
+  rejection and a code-collision rejection). Migration `AddFixedAssetSplitOrigin` (one nullable FK
+  column, one index) applied to the live database; `has-pending-model-changes` confirmed clean
+  afterward. `nx run his-billing:build:production` clean -- extends the existing `fixed-assets`
+  route (only the backend was restarted), adding a Split row action and a two-part Split Asset form
+  to the existing page (the backend command itself accepts any number of parts; the UI deliberately
+  exposes exactly two, the overwhelmingly common real case, the same "simplest version that's still
+  real" reasoning behind every other UI choice this slice made).
+  Live end-to-end against the running API: registered a real asset (cost 12000), rejected a
+  mismatched-parts split (11000 against a 12000 original) with `FixedAsset.SplitCostMismatch`,
+  then split it for real into two parts (7000 + 5000) and confirmed both children Active with the
+  correct inherited accounts and `SplitFromFixedAssetId`, and the original Disposed. Ran real
+  depreciation on one child, confirmed a further split attempt on it was correctly rejected with
+  `FixedAsset.HasHistory`, then reversed that one test journal entry as cleanup (Split itself posts
+  no journal entry, so nothing else needed reversing). Also drove the Split Asset form through a
+  real browser session end-to-end on a second real asset -- filled both parts, submitted, and
+  confirmed the table showed the original Disposed and both new children Active with the correct
+  costs.
+
+**Not** part of this slice: Merge (spec §37's own "if needed" qualifier), Declining/Double-Declining
+Balance and Units of Production depreciation methods, and Asset Categories/Depreciation Schedules as
+their own entities -- all unchanged from the original slice's own note. Splitting an asset that
+already has depreciation/impairment/revaluation history remains deliberately unsupported.
+
+## Vertical slice done end-to-end: Fixed Assets (Merge)
+
+Picked up spec §37's very last item, Asset Merge -- the mirror image of Split, and the one the spec
+itself marks optional ("إذا لزم", "if needed"). With every other real, well-scoped Billing candidate
+this session currently blocked on something genuine (one-to-many bank matching's regression risk to
+already-tested handlers; Budget Control's blast radius across every posting handler, confirmed by
+grepping for a shared posting abstraction to hook it into and finding none; Tax's remaining gaps
+needing line-item tax on invoices first; Inventory needing team ownership resolved), Merge stood out
+as the one candidate that was both real and cleanly scoped, precisely because Split had already
+proven the design pattern that makes it safe.
+
+Applied the exact same no-history precondition Split established, mirrored in the other direction:
+a merge is only allowed when **none** of the source assets has any depreciation, impairment, or
+revaluation history yet, sidestepping the same hard problem (no principled way to combine multiple
+sources' own separate ledger rows into the merged asset's single ledger) rather than working around
+it. Sources must also share all three GL accounts, since the merged asset can only point at one set
+-- letting the caller pick different accounts per source with no principled way to reconcile them
+was rejected as unnecessary complexity for a first version.
+
+- **Zero new Domain mutators beyond one thin wrapper** -- the merged asset is created via the exact
+  same `FixedAsset.Create` static factory every other slice already calls (merged cost = the
+  sources' costs summed, computed in the handler, never caller-supplied, so it cannot drift from the
+  sources' own totals); each source is retired via a new `MarkMergedInto(targetId)`, which is just
+  `MarkDisposed()` plus recording where its value went -- no independent guard clause duplicated.
+- **`MergedIntoFixedAssetId` is Split's lineage FK in reverse** -- same self-referencing,
+  nullable-Guid, one-way pattern as `SplitFromFixedAssetId`/`JournalEntry.ReversalOfJournalEntryId`,
+  just pointing forward (source -> merged target) instead of backward, since Merge is N sources -> 1
+  target where Split is 1 original -> N children.
+- **Nothing posts to the GL** -- the same reasoning Split and Transfer already established: every
+  source and the merged asset all share the same three accounts, so the total balance in them is
+  unaffected by a merge, only how it is consolidated across asset records in the subledger.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1046/1046 (2 new: `MarkMergedInto` sets status/target, rejects an already-disposed asset), full
+  Application suite 1112/1112 (9 new `MergeFixedAssetsLifecycleTests` covering the happy path, GL
+  no-op, a three-source sum, account-mismatch rejection, depreciation/impairment history rejections,
+  an already-disposed-source rejection, a duplicate-source-id rejection, and a code-collision
+  rejection, plus 3 new `MergeFixedAssetsCommandValidatorTests` for the list-shape rules a
+  handler-level test can't reach). Migration `AddFixedAssetMergeTarget` (one nullable FK column, one
+  index) applied to the live database; `has-pending-model-changes` confirmed clean afterward.
+  `nx run his-billing:build:production` clean -- extends the existing `fixed-assets` route (only the
+  backend was restarted), adding a standalone "Merge Assets" card (not tied to the row-selection
+  detail area, since a merge spans two assets rather than acting on one already-selected one) with
+  two source-asset dropdowns and the merged asset's own fields.
+  Live end-to-end against the running API: rejected a single-source merge (validator), merged two
+  real assets (7000 + 5000) for real and confirmed the merged asset's cost/accounts and both
+  sources' Disposed status and `mergedIntoFixedAssetId`, confirmed the account-mismatch rejection
+  with two sources on different asset accounts, confirmed the history-precondition rejection once a
+  source had real depreciation posted, then reversed that one test journal entry as cleanup (Merge
+  itself posts no journal entry). Also drove the Merge Assets form through a real browser session
+  end-to-end -- selected two real Active assets from the dropdowns, filled the merged asset's
+  fields, submitted, and confirmed the table showed both sources Disposed and the new merged asset
+  Active with the summed cost.
+
+This closes every item spec §37 lists. Fixed Assets has no further open disposal/adjustment
+operation -- only the depreciation-method and category/class gaps noted in the roadmap table above
+remain, both deliberate exclusions from the very first Fixed Assets slice.
+
+## Vertical slice done end-to-end: Year-End Closing + Balance Sheet Current Year Earnings
+
+With Fixed Assets' §37 backlog fully closed, the other standing candidates all still had a real
+blocker (one-to-many bank matching's regression risk to already-tested Match/Unmatch handlers;
+Budget Control's blast radius across every posting handler with no shared abstraction to hook it
+into; Tax's remaining gaps needing line-item tax on invoices first; Inventory needing team ownership
+resolved). Rather than force one of those, looked across the rest of the roadmap table for a real,
+self-contained, non-team-blocked gap and found one already flagged in plain sight: the Reporting
+row's own note that "Balance Sheet won't balance... until Period-End Closing/Opening Balances
+exist" -- and `CloseFiscalYearCommandHandler` already existed as a bare `fiscalYear.Close()` status
+flip, with no test file at all, never having posted spec §117's Revenue Closing/Expense
+Closing/Retained Earnings Transfer.
+
+- **One real Closing Journal Entry, not three named steps** -- `CloseFiscalYearCommand` now takes a
+  caller-chosen `RetainedEarningsAccountId` and `ClosingEntryDate`. If the fiscal year has any
+  Revenue or Expense activity (computed via the year's last fiscal period through the exact same
+  `PeriodToDateActivity` calculator every other Financial Statement already shares), it posts one
+  entry: Dr every Revenue account for its full-year balance (zeroing it), Cr every Expense account
+  for its full-year balance (zeroing it), and a Dr/Cr plug against Retained Earnings for the
+  difference -- Revenue Closing + Expense Closing + Retained Earnings Transfer folded into one
+  entry, the same "simplest version that's still real" reasoning behind every other GL-simplified
+  slice this session (Sale's disposal + gain/loss, Revaluation's own single account). If Revenue
+  exactly offsets Expense, the plug line is skipped entirely (the zeroing lines already balance on
+  their own). If there's no Revenue/Expense activity at all, no entry is posted -- the year simply
+  closes. Only once the entry (if any) is posted does `fiscalYear.Close()` actually run, and
+  everything shares one `SaveChangesAsync`, so a failed close leaves nothing behind.
+- **Balance Sheet's own "won't balance" gap closed without any special-casing** -- added a computed
+  (never stored) "Current Year Earnings" line to the Equity section: this year's Revenue minus
+  Expense, the identical figure the Income Statement already reports for the same period. For a
+  still-Open year this is exactly what makes Assets = Liabilities + Equity hold before any formal
+  closing happens. For an already-Closed year it naturally reads zero -- the real Closing Journal
+  Entry already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- so the
+  same formula produces the right answer in both cases with zero branching on the fiscal year's own
+  status. `GetStatementOfChangesInEquityQueryHandler` needed no changes at all: it already reported
+  Net Income as its own field for the exact same reason.
+- **`FiscalYear.Close()` itself needed zero changes** -- the whole slice is orchestration plus one
+  new report line; the only Domain-layer touch anywhere is nonexistent, since Close() was already a
+  correct, minimal state transition.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046 (no Domain changes), full Application suite 1123/1123 (9 new
+  `CloseFiscalYearCommandHandlerTests` covering profit/loss/exact-offset closing math, no-activity
+  closing, double-close rejection, no-periods/last-period-closed/inactive-account rejections, and 2
+  new `GetBalanceSheetQueryHandlerTests` proving both the Current Year Earnings line's presence when
+  there is Revenue/Expense activity and its absence when there is none -- plus the existing Balance
+  Sheet test's own fixture reworked to isolate a Payable-sign-convention check onto a new Inventory
+  account so it no longer accidentally exercised Revenue). No migration needed -- no new stored
+  fields anywhere. `nx run his-billing:build:production` clean -- extends the existing
+  `fiscal-years` and `balance-sheet` routes (only the backend was restarted), adding a Retained
+  Earnings Account selector and a confirmation dialog (since Close now has a real financial effect)
+  to the Fiscal Years page, and an updated Balance Sheet subtitle explaining the new line.
+  Live end-to-end against the running API and in a real browser session, using a dedicated,
+  isolated test fiscal year (rather than touching the shared FY2026 every other slice's test data
+  lives in): posted a real 5000 Revenue and 2000 Expense entry, confirmed the Balance Sheet balanced
+  (Assets 3000 = Liabilities 0 + Equity 3000, all via the computed Current Year Earnings line) while
+  the year was still Open, closed the year for real, confirmed the posted Closing Journal Entry's
+  exact Dr/Cr lines and 3000 Retained Earnings transfer, confirmed a second close attempt was
+  correctly rejected, and confirmed the Balance Sheet now balanced the same way but through the real
+  Retained Earnings account instead of the computed line -- then confirmed the real FY2026 (with
+  months of accumulated activity from every other slice this session) still rendered a correct,
+  balanced Balance Sheet with zero errors. Also drove the Fiscal Years page's new confirmation
+  dialog through a real browser session (selecting the Retained Earnings account, triggering the
+  dialog, then explicitly Cancelling rather than confirming against the shared FY2026, to avoid
+  posting a real closing entry against every other slice's live test data).
+
+**Not** part of this slice: §116's Period-End Closing Checklist (the broader procedural workflow,
+not GL mechanics), §118-119 Accruals/Prepayments, Cash Flow's own separate `BeginningCash` gap (no
+clean computed-line fix found for it the way Balance Sheet had one), and §68-77's broader Reporting
+Engine.
 
 ## Session log
 
@@ -2673,3 +3458,507 @@ twice, just not as one response shape).
 - Next: same open candidates as before this entry -- Sales's own follow-ups, Cash/Bank's remaining
   pieces, Purchasing (still Not Started), Tax (still Not Started), Fixed Assets' and Budget's own
   flagged follow-ups, or Step 10 (Inventory) once ownership is resolved.
+
+### 2026-08-28
+- Took Tax (§39-41) next -- Phase 3's third module, chosen for the same reason Fixed Assets and
+  Budget were: no dependency on Inventory. Deliberately also kept it independent of Sales/Purchase
+  Invoices (neither has line items or a tax field yet) rather than touching those already-tested
+  handlers, recording tax transactions standalone instead -- see the vertical-slice section above
+  for the full reasoning.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Tax" above):
+  `TaxCode`/`TaxTransaction` domain entities, EF configuration, CreateTaxCode/SetTaxCodeActive/
+  RecordTaxTransaction commands, ListTaxCodes/ListTaxTransactions/GetTaxSummary queries,
+  `TaxCodesController`/`TaxTransactionsController`, four new permissions, domain + Application test
+  coverage, the `AddTax` migration, and a new `tax-list.page` frontend screen wired into routing
+  and nav.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 853/853 -- 18 new; Application
+  875/875 -- 5 new, including a full lifecycle test posting real Output and Input tax Journal
+  Entries and proving the exact Tax Summary arithmetic for both a single period and a cumulative
+  two-period view). Migration applied to the live database, confirmed clean via
+  `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live end-to-end against
+  the running API: created VAT Payable/Receivable accounts, a real 15% tax code, and three real tax
+  transactions across two periods, confirmed the Tax Summary matched exactly (150/60/90 then
+  195/60/135 cumulative), confirmed deactivating/reactivating the tax code correctly blocked/
+  unblocked further recording, and the Trial Balance stayed balanced throughout -- then confirmed
+  the same data rendering correctly in a real browser session at `localhost:8090/billing/tax`.
+  Proactively restarted both dev servers before verifying, applying the lesson logged after the
+  Budget slice about new routes needing a restart.
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
+  remaining pieces, Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own flagged
+  follow-ups (Tax Reconciliation in particular, now that a real Tax module exists to reconcile),
+  or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued)
+- While pushing the Tax slice, found `origin/billing-financial-core-domain-model` had diverged by
+  108 commits -- someone else had merged `main` into the shared branch in the meantime (bringing in
+  roughly a hundred commits of HR/EMR/Inventory work from other sessions). Merged that into the
+  local branch. Most conflicts were the same additive DbSet-property pattern already handled once
+  this session, but `ApplicationDbContextModelSnapshot.cs` itself hit a much harder one this time --
+  7 separate regions where my Tax entity blocks and origin's own new entity blocks (from its own
+  much larger merge) landed at overlapping insertion points, badly interleaved by git's line-level
+  diff. Rather than risk a bad hand-splice across a 24,000-line generated file, resolved it with an
+  EF-native technique instead: accepted origin's snapshot wholesale as a buildable placeholder,
+  generated a throwaway EF migration to force a full, correct regeneration of the snapshot from the
+  live code model, kept only the regenerated snapshot file, and deleted the throwaway migration's
+  two files (the real `AddTax` migration already covers that same table creation on its own).
+  `has-pending-model-changes` confirmed the result was correct.
+- Caught a mistake of my own right after: the first merge commit had staged the snapshot *before*
+  running that regeneration step, so the commit that was supposed to close out the merge actually
+  shipped the stale, pre-Tax snapshot. `git status` showing an unexpected 160-line diff against a
+  commit that was supposed to be clean is what surfaced it. Fixed with a small follow-up commit and
+  re-verified `has-pending-model-changes` clean before moving on -- worth remembering: after any
+  "regenerate a file via a side-channel tool" fix mid-merge, re-stage and re-diff before trusting
+  the commit, don't assume the first `git add` is still valid.
+- Verified Domain 996/996 and Application 1035/1035 after the full merge (both grew from main's own
+  test additions), applied every newly-arrived migration to the local dev database, and reran a
+  live smoke test confirming the Tax data recorded earlier in the session survived the whole
+  merge/migrate/restart cycle intact.
+- Took Tax Reconciliation next -- the one gap the Tax slice's own "Not part of this slice" note had
+  flagged, and a natural, small, same-day follow-up once a real Tax module existed to reconcile
+  against. See "Vertical slice done end-to-end: Tax Reconciliation" above for the full build.
+- Verified for real: `dotnet build`/`dotnet test` clean (Application 1037/1037 -- 2 new). No
+  migration needed. `nx run his-billing:build:production` clean. Live end-to-end against the
+  running API: confirmed the existing live tax transactions reconciled with exactly zero
+  difference, then deliberately posted a manual Journal Entry straight against VAT Payable
+  (bypassing Record Tax Transaction) and confirmed the reconciliation immediately caught the exact
+  10.00 discrepancy it caused -- reversed that entry afterward and confirmed a clean zero
+  difference again, rather than leaving a misleading permanent-looking error in the live demo data.
+  Proactively restarted both dev servers before verifying (the same new-route lesson from the
+  Budget/Tax slices).
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
+  remaining pieces, Purchasing (still Not Started), Fixed Assets'/Budget's own flagged follow-ups,
+  or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued)
+- Took Bank Statement Import next -- picked over Cash/Bank's other two open gaps (one-to-many bank
+  matching, Treasury/Forecasting) because it reuses existing domain validation directly rather than
+  needing new matching or forecasting logic of its own, and spec §35 explicitly calls for "a parser
+  designed to be extensible," giving a clear, well-scoped interface to build.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Bank Statement
+  Import" above): `IBankStatementParser`/`CsvBankStatementParser`, `ImportBankStatementLinesCommand`
+  (reusing `BankReconciliation.AddStatementLine` per row, all-or-nothing), a new controller
+  endpoint, domain + Application test coverage, and a CSV file-upload control added to the
+  existing Bank Reconciliation frontend page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Application 1049/1049 -- 12 new). No
+  migration needed. `nx run his-billing:build:production` clean. Live end-to-end against the
+  running API: started a real reconciliation session, imported a real 3-row CSV and confirmed
+  every line landed with the exact right signed amounts, then confirmed a second import containing
+  one malformed row was rejected with a precise row-numbered error and left the line count
+  completely unchanged -- proving the all-or-nothing behavior for real. Browser click-through
+  attempted but blocked by an unrelated Browser-pane compositing failure in the tool itself
+  (screenshots timed out consistently, including in a fresh tab); confirmed the page's real
+  content was still reachable and error-free via direct DOM text extraction instead.
+- Next: no specific slice chosen yet -- candidates remain Sales's own follow-ups, Cash/Bank's
+  remaining two gaps (one-to-many bank matching, Treasury/Cash Forecasting), Purchasing (still Not
+  Started), Fixed Assets'/Budget's own flagged follow-ups, or Step 10 (Inventory) once ownership is
+  resolved with the team.
+
+### 2026-08-28 (continued further)
+- Took Sales Targets next -- one of Sales Representatives' own three flagged follow-ups (Team/
+  Territory, Commission Rules, Sales Targets), picked because it reuses
+  `GetSalespersonPerformanceQueryHandler`'s exact revenue-exclusion rules almost verbatim rather
+  than needing new dimension modeling.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Sales Targets"
+  above): `SalesTarget` domain entity (same single-period grain as Performance, deliberately),
+  EF configuration (a unique index backstopping one-target-per-salesperson-per-period),
+  CreateSalesTarget command, ListSalesTargets/GetTargetAchievement queries, two new endpoints on
+  the existing `SalespeopleController`, domain + Application test coverage, the `AddSalesTargets`
+  migration, and a Set Sales Target / Sales Targets / Target Achievement UI added to the existing
+  Salespeople frontend page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1001/1001 -- 5 new; Application
+  1054/1054 -- 5 new, including a full lifecycle test reusing the same realistic invoice mix
+  `GetSalespersonPerformanceQueryHandlerTests` already proved, confirming Target Achievement
+  excludes exactly the right invoices too). Migration applied to the live database, confirmed
+  clean via `has-pending-model-changes`. `nx run his-billing:build:production` clean. Live
+  end-to-end against the running API: set a real target, confirmed 0% achievement against genuine
+  zero revenue, posted a real invoice and confirmed achievement recalculated to exactly 130%,
+  confirmed a duplicate target was correctly rejected, and the Trial Balance stayed balanced
+  throughout -- then confirmed the same figures rendering correctly in a real browser session,
+  with full interactive click-through working again (the Browser-pane compositing issue from the
+  previous slice had resolved itself).
+- Next: no specific slice chosen yet -- candidates remain Sales's own remaining two follow-ups
+  (Sales Team/Territory, Commission Rules), Cash/Bank's remaining two gaps (one-to-many bank
+  matching, Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/
+  Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued once more)
+- Took Commission Rules next -- the last of Sales Representatives' own three flagged follow-ups,
+  after Sales Targets earlier this same session. Reuses `GetItemPriceQueryHandler`'s own
+  "highest qualifying tier wins" resolution (already established for Price Lists) for revenue-based
+  commission tiers instead of a new rule, and is purely additive: a salesperson with no rules keeps
+  their existing flat-rate behavior completely unchanged.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Commission Rules"
+  above): `CommissionRule` domain entity, EF configuration (a unique index on
+  `(SalespersonId, MinimumRevenue)`), `CreateCommissionRule` command, `ListCommissionRules` query,
+  extended `GetSalespersonPerformanceQueryHandler` to resolve the highest-qualifying tier (falling
+  back to the flat rate), two new endpoints on the existing `SalespeopleController`, domain +
+  Application test coverage, the `AddCommissionRules` migration, and an Add/List Commission Rules
+  UI added to the existing Salespeople frontend page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1007/1007 -- 6 new; Application
+  1058/1058 -- 4 new), plus re-ran the pre-existing `GetSalespersonPerformanceQueryHandlerTests`
+  suite unmodified to prove zero regressions in the no-rules case. Migration applied to the live
+  database, confirmed clean via `has-pending-model-changes`. `nx run his-billing:build:production`
+  clean. Live end-to-end against the running API: confirmed a real salesperson's flat-rate
+  commission (650 revenue @ flat 10% = 65), added two real tiers (8% from 0, 15% from 500), and
+  confirmed Performance immediately recalculated to 97.50 (the 15% tier on the whole 650 revenue,
+  not a blended split) -- also confirmed a duplicate-threshold rule was correctly rejected. No GL
+  posting involved in this slice at all, so no Trial Balance check was needed. Confirmed the same
+  figures rendering correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Sales Team/Territory (the one remaining
+  Sales Representatives follow-up), Cash/Bank's remaining two gaps (one-to-many bank matching,
+  Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own
+  flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued yet again)
+- Took Sales Territory next -- the last of Sales Representatives' own three flagged follow-ups
+  (Sales Targets and Commission Rules already done earlier this same session), deliberately scoping
+  out Sales Team (§19's other listed dimension) as its own separate, documented follow-up rather
+  than bundling both into one turn.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Sales Territory"
+  above): `SalesTerritory` domain entity, `Salesperson.SalesTerritoryId` nullable FK +
+  `AssignTerritory`, EF configuration (a unique index on `SalesTerritories.Code`),
+  `CreateSalesTerritory`/`SetSalesTerritoryActive`/`AssignSalespersonToTerritory` commands,
+  `ListSalesTerritories`/`GetTerritoryPerformance` queries (the latter summing the same
+  Posted/PartiallyPaid/Paid revenue rule `GetSalespersonPerformanceQueryHandler` already uses,
+  across every salesperson in the territory), a new `SalesTerritoriesController` plus an
+  `AssignTerritory` endpoint on the existing `SalespeopleController`, domain + Application test
+  coverage, the `AddSalesTerritories` migration, and a new Sales Territories page (new top-level
+  route) plus a Territory column/assignment dropdown added to the existing Salespeople page.
+- Verified for real: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  1015/1015 (9 new), Application 1063/1063 (5 new, including a lifecycle test with a third
+  salesperson deliberately left outside the territory to prove the rollup excludes them). Migration
+  applied to the live database, confirmed clean via `has-pending-model-changes`.
+  `nx run his-billing:build:production` clean; restarted both the backend and the
+  `his-billing:serve` dev server (new top-level route -- the established lesson from the Sales
+  Targets slice). Live end-to-end against the running API: created a real territory, two real
+  salespeople assigned to it, posted two real invoices (600 + 400), confirmed the rollup returned
+  exactly `salespersonCount: 2, invoiceCount: 2, revenue: 1000`; voided both invoices and confirmed
+  the rollup recalculated to zero revenue/invoices while the salesperson count correctly stayed at
+  2; then deactivated both test salespeople and the test territory as cleanup. Confirmed the same
+  end state -- the deactivated territory with "Activate" available, and the Territory
+  column/assignment card on the Salespeople page -- rendering correctly in a real browser session
+  through the shell's `/billing` proxy at `localhost:8090`.
+- This closes out every flagged Sales Representatives follow-up except Sales Team (still open) and
+  Gross Profit by Salesperson (blocked on Inventory Valuation).
+- Next: no specific slice chosen yet -- candidates remain Sales Team (the one remaining Sales
+  Representatives follow-up), Cash/Bank's remaining two gaps (one-to-many bank matching,
+  Treasury/Cash Forecasting), Purchasing (still Not Started), Fixed Assets'/Budget's/Tax's own
+  flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-28 (continued a further time)
+- Took Sales Team next -- the very last item Sales Representatives' own roadmap note had open
+  besides Gross Profit by Salesperson (blocked on Inventory Valuation). Checked the spec text
+  directly first (§19 is a flat, unelaborated bullet list -- "Sales Team" and "Sales Territory" are
+  two bare line items with no sub-detail distinguishing them, no hierarchy language anywhere), so
+  this slice is a deliberate structural clone of the Sales Territory slice built earlier this same
+  session: same flat entity shape, same after-the-fact assignment, same rollup query -- a second,
+  independent grouping dimension, not a replacement for or a child of Territory.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Sales Team" above):
+  `SalesTeam` domain entity, `Salesperson.SalesTeamId` nullable FK + `AssignTeam` (alongside the
+  existing `SalesTerritoryId`/`AssignTerritory`, both independent), EF configuration (a unique index
+  on `SalesTeams.Code`), `CreateSalesTeam`/`SetSalesTeamActive`/`AssignSalespersonToTeam` commands,
+  `ListSalesTeams`/`GetTeamPerformance` queries (the latter identical in shape to
+  `GetTerritoryPerformanceQueryHandler`, just keyed on the team FK instead), a new
+  `SalesTeamsController` plus an `AssignTeam` endpoint on the existing `SalespeopleController`,
+  domain + Application test coverage, the `AddSalesTeams` migration, and a new Sales Teams page (new
+  top-level route) plus a Team column/assignment dropdown added to the existing Salespeople page
+  alongside the existing Territory one.
+- Verified for real: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain 1023/1023
+  (8 new), Application 1068/1068 (5 new, including a lifecycle test with a third salesperson
+  deliberately left outside the team to prove the rollup excludes them). Migration applied to the
+  live database, confirmed clean via `has-pending-model-changes`.
+  `nx run his-billing:build:production` clean; restarted both the backend and the
+  `his-billing:serve` dev server (new top-level route). Live end-to-end against the running API:
+  created a real team, two real salespeople assigned to it (confirmed their territory fields stayed
+  null while the team fields populated -- proving the two dimensions really are independent), posted
+  two real invoices (700 + 300), confirmed the rollup returned exactly `salespersonCount: 2,
+  invoiceCount: 2, revenue: 1000`; voided both invoices and confirmed the rollup recalculated to
+  zero; then deactivated both test salespeople and the test team as cleanup. Confirmed the same end
+  state -- the deactivated team with "Activate" available, and both the Territory and Team
+  columns/assignment cards rendering side by side on the Salespeople page -- in a real browser
+  session through the shell's `/billing` proxy at `localhost:8090`.
+- This closes every item spec §19 lists except Gross Profit by Salesperson, which stays blocked on
+  Inventory Valuation (spec §235.Q) -- Sales Representatives has no other open follow-up left.
+- Next: no specific slice chosen yet -- candidates now shift away from Sales entirely: Cash/Bank's
+  remaining two gaps (one-to-many bank matching, Treasury/Cash Forecasting), Purchasing (still Not
+  Started), Fixed Assets'/Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once
+  ownership is resolved with the team.
+
+### 2026-08-28 (continued a further time still)
+- Weighed the three real remaining candidates before picking: Cash/Bank's one-to-many bank matching
+  (extends existing 1:1 matching, real design risk to already-tested behavior), Purchasing (checked
+  spec §20-21 directly -- a full Requisition -> RFQ -> Quotation -> PO -> 3-Way-Match pipeline whose
+  Goods Receipt step needs Inventory's stock-on-hand write path, the exact thing this session keeps
+  deferring), and Fixed Assets' own Sale/Revaluation/Impairment/Transfer/Split/Merge disposal types
+  (self-contained, GL-posting on one existing aggregate, no Inventory). Took Fixed Asset Sale --
+  smallest blast radius of the three, and the natural first pick among Fixed Assets' own six
+  remaining disposal types since it's the next most-used one after Write-Off in practice.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Sale)" above): a new `SellFixedAssetCommand`/Handler/Validator sitting alongside the untouched
+  existing `DisposeFixedAssetCommand`, a Dr/Cr gain-or-loss plug against net book value (one account
+  serves both a gain and a loss depending on the sign), a new `/fixed-assets/{id}/sell` endpoint,
+  Application test coverage proving every branch (gain/loss/exact-match) still balances, and a new
+  Sell Asset form plus Proceeds/Gain-or-Loss account selectors added to the existing Fixed Assets
+  page. No new domain method, no migration -- reuses `FixedAsset.MarkDisposed()` and the existing
+  `billing:fixed-assets:write` permission.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain unchanged 1023/1023, Application
+  1073/1073 -- 5 new). `has-pending-model-changes` confirmed clean (no schema change).
+  `nx run his-billing:build:production` clean; only the backend needed restarting (existing route,
+  no new page). Live end-to-end against the running API: registered a real asset, depreciated it
+  once (NBV 11000), sold it for 13000, confirmed the exact JE (Dr Cash 13000, Dr Accumulated
+  Depreciation 1000, Cr Equipment 12000, Cr Gain/Loss 2000, balanced 14000/14000) and the asset
+  flipping to Disposed, then reversed the JE as cleanup and confirmed the gain/loss account net back
+  to zero on the Trial Balance. Confirmed the new toolbar selectors and page copy rendering
+  correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' own further disposal types
+  (Revaluation/Impairment/Transfer/Split/Merge), Cash/Bank's remaining two gaps (one-to-many bank
+  matching, Treasury/Cash Forecasting), Purchasing (still Not Started, blocked on Inventory for its
+  Goods Receipt step), Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership
+  is resolved with the team.
+
+### 2026-08-28 (continued a further time yet again)
+- Took Fixed Asset Impairment next -- the next of Fixed Assets' own remaining §37 items after Sale.
+  A one-off write-down distinct from both the systematic depreciation charge and a disposal (the
+  asset stays Active); shares the asset's existing Accumulated Depreciation account rather than
+  adding a second contra-asset FK, keeping `FixedAsset` itself unchanged.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Impairment)" above): a new `AssetImpairment` entity mirroring `DepreciationEntry`'s own shape,
+  `RecordAssetImpairment` command + `ListAssetImpairments` query, and updates to three existing
+  handlers (`RunDepreciation`'s own remaining-depreciable clamp, and `Dispose`/`Sell`'s combined
+  write-off amount) so impairment is honored everywhere net book value is computed rather than
+  living in its own silo. New endpoints on the existing `FixedAssetsController`, domain + Application
+  test coverage, the `AddAssetImpairments` migration, and an Impairment Loss account selector plus
+  Impairment Ledger/Record Impairment cards added to the existing Fixed Assets page.
+- Found and fixed a real bug live while building this: the impairment command's return value was
+  mislabeled the same way `RunDepreciationCommandHandler` already was -- returning the ledger row's
+  own id under a response field named `journalEntryId`, so looking the entry up by that id 404'd.
+  Fixed it here and locked it in with a test; flagged the identical pre-existing `RunDepreciation`
+  bug as a separate follow-up task rather than expanding this slice's scope to fix it too (confirmed
+  live that it has the exact same symptom).
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1028/1028 -- 5 new; Application
+  1079/1079 -- 6 new), plus the pre-existing Dispose/Sale lifecycle tests re-ran unmodified to
+  confirm zero regressions with impairment defaulting to zero. Migration applied to the live
+  database, confirmed clean via `has-pending-model-changes`. `nx run his-billing:build:production`
+  clean; only the backend needed restarting. Live end-to-end against the running API: registered a
+  real asset, depreciated it once (NBV 11000), recorded two real impairments (4000 then 500,
+  NBV stepping down to 7000 then 6500 exactly), confirmed the fixed bug by resolving the second
+  impairment's own `journalEntryId` response, disposed the asset and confirmed the combined write-off
+  (Dr Accumulated Depreciation 5500 = depreciation + impairment combined, Dr Loss on Disposal 6500,
+  Cr Equipment 12000, balanced) -- then reversed all four journal entries as cleanup. Confirmed the
+  Impairment Ledger rendering the asset's real history correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' own remaining §37 items
+  (Revaluation/Transfer/Split/Merge), Cash/Bank's remaining two gaps (one-to-many bank matching,
+  Treasury/Cash Forecasting), Purchasing (still Not Started, blocked on Inventory for its Goods
+  Receipt step), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation` journalEntryId
+  bug fix (already spun off as its own task), or Step 10 (Inventory) once ownership is resolved with
+  the team.
+
+### 2026-08-28 (continued once more still)
+- Pivoted back to Cash/Bank after three Fixed Assets slices in a row, choosing between its two
+  standing gaps by checking each one's real cost first: one-to-many bank matching means replacing
+  `BankStatementLine`'s single-FK matching model with a join entity, touching the already-tested
+  Match/Unmatch handlers and adjusted-balance formula; Treasury/Cash Forecasting (spec §32, nine bare
+  bullets with no data-model hints) is purely additive queries over data already modeled. Took Cash
+  Forecast for the zero regression risk.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Cash Forecast
+  (Treasury)" above): a single `GetCashForecastQuery`/Handler covering all nine §32 bullets --
+  current cash position summed from every active bank account's own GL-derived book balance (reusing
+  `GetBankReconciliationQueryHandler`'s own balance-derivation logic), open Sales/Purchase Invoice
+  balances bucketed by days until due (a structural mirror of `GetArAgingReportQueryHandler`'s own
+  backward-looking buckets, just facing forward), and a 30/60/90-day running projected position. New
+  endpoint on the existing `ReportsController`, Application test coverage, and a new Cash Forecast
+  page (new top-level route) with a cash-position summary, a per-bank-account table, and a scheduled
+  receipts/payments/net-cash-flow bucket table.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain unchanged 1028/1028; Application
+  1081/1081 -- 2 new). No migration needed (pure read-side query, no new entities); confirmed clean
+  via `has-pending-model-changes` anyway. `nx run his-billing:build:production` clean; restarted both
+  the backend and the `his-billing:serve` dev server (new top-level route). Live end-to-end against
+  the running API: the real dev database's current cash position (7510 across three bank accounts)
+  cross-checked exactly against those same accounts' own Trial Balance figures, and the 30/60/90-day
+  projection (9640) confirmed against the raw open-invoice data. A pure read-only report, so no test
+  data needed cleanup. Confirmed the same figures rendering correctly in a real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' own remaining §37 items
+  (Revaluation/Transfer/Split/Merge), one-to-many bank matching (Cash/Bank's own last standing gap,
+  deliberately deferred again this slice), Purchasing (still Not Started, blocked on Inventory for
+  its Goods Receipt step), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation`
+  journalEntryId bug fix (already spun off as its own task), or Step 10 (Inventory) once ownership is
+  resolved with the team.
+
+### 2026-08-28 (continued a further time once more)
+- Took Fixed Asset Transfer next -- the next of Fixed Assets' own remaining §37 items after Sale and
+  Impairment. Deliberately kept it to the simplest version that's still real: just the asset's
+  current cost center, assigned after the fact via a one-line domain mutator, no separate transfer-
+  history ledger -- since unlike depreciation/impairment, a location change isn't a GL event and has
+  no arithmetic needing proof. Structurally the same after-the-fact-dimension pattern
+  `Salesperson.SalesTerritoryId`/`SalesTeamId` already established, just applied to `FixedAsset` and
+  `CostCenter`.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Transfer)" above): a new nullable `FixedAsset.CostCenterId` FK (not a new ledger entity), a new
+  `TransferFixedAssetCommand`/Handler -- the only Fixed Assets command that never touches
+  `JournalEntry` -- a new `/fixed-assets/{id}/cost-center` endpoint, domain + Application test
+  coverage, the `AddFixedAssetCostCenter` migration, and a Cost Center column plus a Transfer card
+  with a searchable cost-center dropdown added to the existing Fixed Assets page.
+- Verified for real: `dotnet build`/`dotnet test` clean (Domain 1031/1031 -- 3 new; Application
+  1084/1084 -- 3 new). Migration applied to the live database, confirmed clean via `has-pending-
+  model-changes`. `nx run his-billing:build:production` clean; only the backend needed restarting
+  (existing route). Live end-to-end against the running API: registered a real asset, assigned it to
+  a real cost center, reassigned it to a different one, cleared it back to unassigned, and confirmed
+  a nonexistent cost center was correctly rejected -- since Transfer posts nothing to the GL, no
+  journal entry needed reversing as cleanup. Confirmed the Cost Center column, the Transfer card, and
+  its dropdown (populated with the same real cost centers the API returned) rendering correctly in a
+  real browser session.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' last two §37 items
+  (Revaluation, Split/Merge), one-to-many bank matching, Purchasing (still Not Started, blocked on
+  Inventory), Budget's/Tax's own flagged follow-ups, the flagged `RunDepreciation` journalEntryId bug
+  fix (already spun off as its own task), or Step 10 (Inventory) once ownership is resolved with the
+  team.
+
+### 2026-08-28 (continued yet another time)
+- Investigated Purchasing (spec §20-21) as the next candidate, having ruled out Fixed Assets'
+  remaining §37 items (Revaluation/Split/Merge -- both meaningfully more complex than anything built
+  so far, real risk of a half-finished implementation) and reconfirmed one-to-many bank matching's
+  regression risk. Research concluded the front half of the pipeline (Requisition through PO
+  Approval) needed only a read-only Inventory `Item` reference, the same precedent `PriceListLine`
+  already established, and posts nothing to the GL -- so started building a Billing-namespaced
+  `PurchaseRequisition` aggregate mirroring `JournalEntry`'s own header+lines+state-machine shape.
+- **Discovered mid-build, via a compile-time ambiguous-reference error, that
+  `GreenLand.Domain.Entities.Inventory` already has a real, working `PurchaseRequisition`/
+  `PurchaseOrder` pipeline** (lines, approval workflow, full CRUD + Submit/Approve/Cancel commands
+  under `Features/Inventory/PurchaseOrders`) -- built by a concurrent Inventory-side effort (commit
+  `3ce29ee2`, "Add purchase requisitions with a workflow approval boundary", 2026-08-27, the day
+  before). The research pass that scoped this slice checked Item/Supplier reference precedent but
+  never checked whether Purchasing itself already existed under Inventory -- a real gap.
+- Immediately reverted all new Billing.PurchaseRequisition files (domain entities, EF config, DTOs,
+  commands, queries, controller, tests) and the three shared files they'd touched
+  (`IApplicationDbContext.cs`, `ApplicationDbContext.cs`, `IdentitySeeder.cs`) via `git checkout --`,
+  confirmed a clean `git status` and a clean `dotnet build` afterward. Documented the discovery in
+  the Purchasing roadmap row above so no future session repeats the same collision.
+- Pivoted to the small, well-scoped `RunDepreciation` journalEntryId bug fix flagged two slices ago
+  (see "Bug fix: RunDepreciation's own mislabeled journalEntryId response" above) -- confirmed nobody
+  else had picked it up yet (`git log` still showed the bug present), fixed it, strengthened the
+  existing lifecycle test to lock it in, and verified live against the running API.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' last two §37 items
+  (Revaluation, Split/Merge -- both flagged as meaningfully more complex, may need their own careful
+  scoping rather than a quick pick), one-to-many bank matching, Budget's/Tax's own flagged follow-
+  ups, or Step 10 (Inventory) once ownership is resolved with the team. Purchasing is now understood
+  to already have real work underway on the Inventory side -- any further Billing-side Purchasing
+  work should start by reading what Inventory's `PurchaseOrder`/`PurchaseRequisition` pipeline
+  already covers, not by assuming Billing needs its own parallel entities.
+
+### 2026-08-28 (continued once again)
+- Took Fixed Asset Revaluation next -- the last of Fixed Assets' own remaining §37 items short of
+  Split/Merge, despite being flagged as "meaningfully more complex" two slices ago; scoped it down
+  to the simplest version that's still real (one shared Revaluation Adjustment account, a direct
+  `AcquisitionCost` mutation, no equity-vs-P&L split) rather than the fuller IFRS treatment, which
+  brought it back in line with the rest of this session's Fixed Assets slices.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Revaluation)" above): `FixedAsset.Revalue`, the new `RevaluationEntry` ledger entity,
+  `RevalueFixedAssetCommand`/Handler/Validator, `ListRevaluationEntriesQuery`, controller endpoints,
+  migration `AddRevaluationEntries`, and a Revaluation Account selector/Revalue action/Revaluation
+  Ledger card/Revalue Asset form added to the existing Fixed Assets page. Proved the "zero
+  coordination needed" design claim with two dedicated integration tests rather than just asserting
+  it in a doc comment.
+- Verified live end-to-end against the running API and in a real browser session: created a real
+  Revaluation Adjustment GL account, posted a real upward and a real downward revaluation via both
+  curl and the actual UI form, confirmed the JE math, the live-recalculated
+  `MonthlyDepreciationAmount`/`NetBookValue`, and the Trial Balance cross-check, then reversed all
+  test journal entries as cleanup. Full test suite confirmed clean: Domain 1042/1042, Application
+  1091/1091.
+- Next: no specific slice chosen yet -- candidates remain Fixed Assets' last §37 item (Split/Merge --
+  still flagged as meaningfully more complex, may need its own careful scoping), one-to-many bank
+  matching, Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved
+  with the team, now further informed that real concurrent Purchasing work already exists on the
+  Inventory side.
+
+### 2026-08-28 (continued once again further)
+- Took Fixed Asset Split next -- properly re-examined rather than deferred a third time. Weighed
+  Split/Merge against the other standing candidates (one-to-many bank matching's real regression
+  risk to already-tested Match/Unmatch handlers; Budget Control's blast radius across every posting
+  handler with no shared posting abstraction to hook it into just once, confirmed by grepping for
+  one and finding none; Tax's remaining gaps genuinely blocked on line-item tax on invoices;
+  Inventory blocked on team ownership) and concluded Split was worth scoping properly rather than
+  deferring again on a now-three-slices-old "meaningfully more complex" label.
+- Found the design that makes it both simple and correct: restrict Split to assets with no
+  depreciation/impairment/revaluation history yet posted, sidestepping the real hard problem
+  (reattributing existing ledger rows, or a new stored field breaking "derive, don't store") rather
+  than working around it with a shortcut. With that precondition, Split needed zero new Domain
+  methods -- just `FixedAsset.Create` called per part plus the existing `MarkDisposed()`.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Split)" above): `FixedAsset.SplitFromFixedAssetId` (a one-way lineage FK mirroring
+  `JournalEntry.ReversalOfJournalEntryId`), `SplitFixedAssetCommand`/Handler/Validator, migration
+  `AddFixedAssetSplitOrigin`, controller endpoint, and a Split row action plus a two-part Split
+  Asset form added to the existing Fixed Assets page.
+- Verified live end-to-end against the running API and in a real browser session: rejected a
+  mismatched-parts split, split a real asset for real (7000 + 5000 against a 12000 original),
+  confirmed both children's inherited accounts and lineage FK and the original's Disposed status,
+  confirmed a further split was correctly rejected once one child had real depreciation history,
+  then reversed that one test journal entry as cleanup. Drove the Split Asset form through a second
+  real browser-session split end-to-end. Full test suite confirmed clean: Domain 1044/1044,
+  Application 1100/1100.
+- This closes every item spec §37 lists except Merge, which the spec itself marks optional ("إذا
+  لزم") -- Fixed Assets has no further open §37 item.
+- Next: no specific slice chosen yet -- candidates now shift away from Fixed Assets' own disposal
+  types entirely: Fixed Asset Merge (optional per spec, low priority), one-to-many bank matching,
+  Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is resolved with the
+  team.
+
+### 2026-08-28 (continued once again further still)
+- Weighed the standing candidates fresh rather than defaulting to the first one listed: one-to-many
+  bank matching's regression risk to already-tested Match/Unmatch handlers, Budget Control's blast
+  radius (confirmed again by grepping for a shared posting abstraction and finding none), Tax's
+  gaps needing line-item tax on invoices first, and Inventory needing team ownership resolved were
+  all still genuinely blocked. Fixed Asset Merge -- despite being optional per spec and previously
+  deprioritized as "low priority" -- was the only candidate with no real blocker left, precisely
+  because Split had already proven the design pattern (a no-history precondition) that makes it
+  safe. Took it, choosing a real, cleanly-scoped, low-regression-risk slice over a nominally
+  higher-priority one still blocked on real architectural friction.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Fixed Assets
+  (Merge)" above): `FixedAsset.MarkMergedInto`/`MergedIntoFixedAssetId` (Split's lineage FK
+  mirrored in reverse), `MergeFixedAssetsCommand`/Handler/Validator, migration
+  `AddFixedAssetMergeTarget`, a `POST /billing/fixed-assets/merge` endpoint, and a standalone Merge
+  Assets card (source-asset dropdowns plus the merged asset's own fields) added to the existing
+  Fixed Assets page.
+- Verified live end-to-end against the running API and in a real browser session: rejected a
+  single-source merge, merged two real assets (7000 + 5000) for real and confirmed the merged
+  asset's cost/accounts and both sources' Disposed status and lineage FK, confirmed the
+  account-mismatch and history-precondition rejections, then reversed the one test journal entry
+  needed as cleanup (Merge itself posts none). Drove the Merge Assets form through a second real
+  browser-session merge end-to-end. Full test suite confirmed clean: Domain 1046/1046, Application
+  1112/1112.
+- This closes every item spec §37 lists, including the optional Merge -- Fixed Assets has no
+  further open disposal/adjustment operation of any kind. Only the depreciation-method and
+  category/class gaps the very first Fixed Assets slice deliberately excluded remain.
+- Next: no specific slice chosen yet -- candidates shift entirely away from Fixed Assets: one-to-many
+  bank matching, Budget's/Tax's own flagged follow-ups, or Step 10 (Inventory) once ownership is
+  resolved with the team.
+
+### 2026-08-29
+- Re-examined one-to-many bank matching fresh rather than deferring on the same old label: confirmed
+  it genuinely needs `BankStatementLine.MatchedBankTransactionId`'s single-FK model replaced by a
+  join entity, touching the already-tested Match/Unmatch handlers and the adjusted-balance formula's
+  outstanding-item detection -- a real, inherent blast radius (unlike Split's, which turned out to
+  be avoidable with a precondition), so left it deferred. Budget Control and Tax's gaps were
+  reconfirmed genuinely blocked too. Instead of picking from that list, scanned the rest of the
+  roadmap table for a self-contained, non-team-blocked gap and found one already flagged in plain
+  sight: Reporting's own note that Balance Sheet won't balance until Period-End Closing exists, and
+  `CloseFiscalYearCommandHandler` -- already wired end-to-end with a permission, controller route,
+  and frontend button -- turned out to be a bare status flip with no test file, never having posted
+  spec §117's Revenue/Expense Closing or Retained Earnings Transfer.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Year-End Closing +
+  Balance Sheet Current Year Earnings" above): extended `CloseFiscalYearCommand` to post one real
+  Closing Journal Entry when needed, and added a computed "Current Year Earnings" line to
+  `GetBalanceSheetQueryHandler`'s Equity section that reads correctly whether the year is still Open
+  or already Closed with no branching required -- the same live-computed-figure reasoning behind
+  Revaluation's own "zero coordination needed" design earlier this session, applied to a report
+  instead of a domain entity.
+- Verified live end-to-end against the running API and in a real browser session, deliberately using
+  an isolated test fiscal year rather than the shared FY2026 every other slice's test data lives in:
+  proved the Balance Sheet balanced both before and after a real year-end close, confirmed the exact
+  Closing Journal Entry math and the Retained Earnings transfer, confirmed a double-close was
+  rejected, and confirmed the real FY2026 (months of real accumulated activity) still rendered a
+  correct, balanced Balance Sheet afterward with zero errors. Full test suite confirmed clean:
+  Domain 1046/1046 (unchanged), Application 1123/1123.
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), Cash
+  Flow's own `BeginningCash` gap (flagged this slice, no computed-line fix found for it the way
+  Balance Sheet had one), or Step 10 (Inventory) once ownership is resolved with the team.

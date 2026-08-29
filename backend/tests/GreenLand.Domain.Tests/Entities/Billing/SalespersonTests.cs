@@ -66,4 +66,64 @@ public class SalespersonTests
 
         Assert.True(salesperson.IsActive);
     }
+
+    [Fact]
+    public void Create_LeavesSalesTerritoryIdNull()
+    {
+        var salesperson = CreateSalesperson();
+
+        Assert.Null(salesperson.SalesTerritoryId);
+    }
+
+    [Fact]
+    public void AssignTerritory_SetsSalesTerritoryId()
+    {
+        var salesperson = CreateSalesperson();
+        var territoryId = Guid.NewGuid();
+
+        salesperson.AssignTerritory(territoryId);
+
+        Assert.Equal(territoryId, salesperson.SalesTerritoryId);
+    }
+
+    [Fact]
+    public void AssignTerritory_Null_ClearsSalesTerritoryId()
+    {
+        var salesperson = CreateSalesperson();
+        salesperson.AssignTerritory(Guid.NewGuid());
+
+        salesperson.AssignTerritory(null);
+
+        Assert.Null(salesperson.SalesTerritoryId);
+    }
+
+    [Fact]
+    public void Create_LeavesSalesTeamIdNull()
+    {
+        var salesperson = CreateSalesperson();
+
+        Assert.Null(salesperson.SalesTeamId);
+    }
+
+    [Fact]
+    public void AssignTeam_SetsSalesTeamId()
+    {
+        var salesperson = CreateSalesperson();
+        var teamId = Guid.NewGuid();
+
+        salesperson.AssignTeam(teamId);
+
+        Assert.Equal(teamId, salesperson.SalesTeamId);
+    }
+
+    [Fact]
+    public void AssignTeam_Null_ClearsSalesTeamId()
+    {
+        var salesperson = CreateSalesperson();
+        salesperson.AssignTeam(Guid.NewGuid());
+
+        salesperson.AssignTeam(null);
+
+        Assert.Null(salesperson.SalesTeamId);
+    }
 }
