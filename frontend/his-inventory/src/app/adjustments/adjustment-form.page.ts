@@ -48,7 +48,7 @@ import { AdjustmentService } from './adjustment.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="adjustment-form__form">
-            <label class="adjustment-form__field" for="adj-warehouse">
+            <label class="inventory-field" for="adj-warehouse">
               {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="adj-warehouse"
@@ -59,7 +59,7 @@ import { AdjustmentService } from './adjustment.service';
                 [placeholder]="'common.warehouse' | translate"
               />
             </label>
-            <label class="adjustment-form__field">
+            <label class="inventory-field">
               {{ 'adjustments.noteLabel' | translate }}
               <input pInputText formControlName="note" />
             </label>
@@ -68,7 +68,7 @@ import { AdjustmentService } from './adjustment.service';
             <div formArrayName="lines" class="adjustment-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="adjustment-form__line">
-                  <label class="adjustment-form__field" [attr.for]="'adj-item-' + i">
+                  <label class="inventory-field" [attr.for]="'adj-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'adj-item-' + i"
@@ -81,15 +81,15 @@ import { AdjustmentService } from './adjustment.service';
                       [placeholder]="'items.list.searchPlaceholder' | translate"
                     />
                   </label>
-                  <label class="adjustment-form__field">
+                  <label class="inventory-field">
                     {{ 'adjustments.before' | translate }}
                     <input pInputText type="number" formControlName="beforeQuantity" />
                   </label>
-                  <label class="adjustment-form__field">
+                  <label class="inventory-field">
                     {{ 'adjustments.after' | translate }}
                     <input pInputText type="number" formControlName="afterQuantity" />
                   </label>
-                  <label class="adjustment-form__field" [attr.for]="'adj-reason-' + i">
+                  <label class="inventory-field" [attr.for]="'adj-reason-' + i">
                     {{ 'adjustments.reasonCode' | translate }}
                     <p-select
                       [inputId]="'adj-reason-' + i"

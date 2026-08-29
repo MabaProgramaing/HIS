@@ -59,23 +59,6 @@
   color: var(--gl-color-text-muted);
 }
 
-.cycle-count-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input,
-  textarea,
-  p-select,
-  p-datepicker,
-  p-multiselect {
-    width: 100%;
-  }
-}
-
 .cycle-count-form__actions {
   display: flex;
   justify-content: flex-end;

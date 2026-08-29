@@ -51,38 +51,14 @@
   gap: 0.75rem;
 }
 
-.inspection-worklist__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 8rem;
-
-  input {
-    width: 100%;
-  }
-}
-
 .inspection-worklist__field--grow {
   flex: 1;
   min-width: 14rem;
 }
 
-.inspection-worklist__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
 .inspection-worklist__error {
   color: var(--p-red-500);
   font-size: 0.8125rem;
-}
-
-.inspection-worklist__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }
 
 .inventory-empty {

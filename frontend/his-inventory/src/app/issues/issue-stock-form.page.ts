@@ -65,7 +65,7 @@ import { LedgerService } from '../ledger/ledger.service';
         </header>
 
         <form [formGroup]="form" (ngSubmit)="submit()" class="issue-stock-form__card">
-          <label class="issue-stock-form__field" for="issue-item-select">
+          <label class="inventory-field" for="issue-item-select">
             <span class="issue-stock-form__label">{{ 'common.item' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
             <p-select
               inputId="issue-item-select"
@@ -83,7 +83,7 @@ import { LedgerService } from '../ledger/ledger.service';
             </p-select>
           </label>
 
-          <label class="issue-stock-form__field" for="issue-warehouse-select">
+          <label class="inventory-field" for="issue-warehouse-select">
             <span class="issue-stock-form__label">
               {{ 'issues.form.fromWarehouse' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
             </span>
@@ -110,12 +110,12 @@ import { LedgerService } from '../ledger/ledger.service';
             </p>
           }
 
-          <label class="issue-stock-form__field">
+          <label class="inventory-field">
             <span class="issue-stock-form__label">{{ 'common.quantity' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
             <input pInputText type="number" [formControl]="form.controls.quantity" min="0.0001" step="any" />
           </label>
 
-          <label class="issue-stock-form__field" for="issue-department-select">
+          <label class="inventory-field" for="issue-department-select">
             <span class="issue-stock-form__label">
               {{ 'issues.form.department' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
             </span>
@@ -135,7 +135,7 @@ import { LedgerService } from '../ledger/ledger.service';
           </label>
 
           @if (showLotField()) {
-            <label class="issue-stock-form__field">
+            <label class="inventory-field">
               <span class="issue-stock-form__label">
                 {{ 'issues.form.lotNumber' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
               </span>
@@ -144,7 +144,7 @@ import { LedgerService } from '../ledger/ledger.service';
           }
 
           @if (showExpiryField()) {
-            <label class="issue-stock-form__field" for="issue-expiry-date">
+            <label class="inventory-field" for="issue-expiry-date">
               <span class="issue-stock-form__label">
                 {{ 'issues.form.expiryDate' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span>
               </span>
@@ -152,12 +152,12 @@ import { LedgerService } from '../ledger/ledger.service';
             </label>
           }
 
-          <label class="issue-stock-form__field">
+          <label class="inventory-field">
             <span class="issue-stock-form__label">{{ 'issues.form.reason' | translate }}</span>
             <input pInputText [formControl]="form.controls.reasonCode" [placeholder]="'issues.form.reasonPlaceholder' | translate" />
           </label>
 
-          <label class="issue-stock-form__field">
+          <label class="inventory-field">
             <span class="issue-stock-form__label">{{ 'cycleCounts.form.notes' | translate }}</span>
             <input
               pInputText

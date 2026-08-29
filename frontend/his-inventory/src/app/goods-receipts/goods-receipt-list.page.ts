@@ -90,7 +90,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             [placeholder]="'goodsReceipts.list.allStatuses' | translate"
           />
 
-          <label class="goods-receipt-list__toggle" for="grn-open-discrepancies">
+          <label class="inventory-checkbox" for="grn-open-discrepancies">
             <p-checkbox
               inputId="grn-open-discrepancies"
               [binary]="true"

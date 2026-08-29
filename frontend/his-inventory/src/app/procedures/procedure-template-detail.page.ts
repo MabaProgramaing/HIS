@@ -88,7 +88,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
 
           <p-card [header]="'procedures.demandHeader' | translate">
             <div class="procedure-detail__demand-controls">
-              <label class="procedure-detail__field" for="demand-warehouse">
+              <label class="inventory-field" for="demand-warehouse">
                 {{ 'common.warehouse' | translate }}
                 <p-select
                   inputId="demand-warehouse"
@@ -100,7 +100,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
                 />
               </label>
 
-              <label class="procedure-detail__field" for="demand-multiplier">
+              <label class="inventory-field" for="demand-multiplier">
                 {{ 'procedures.caseCount' | translate }}
                 <input
                   id="demand-multiplier"
@@ -288,17 +288,17 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             {{ 'procedures.versionHint' | translate }}
           </p-message>
 
-          <label class="procedure-detail__field" for="version-effective">
+          <label class="inventory-field" for="version-effective">
             {{ 'procedures.effectiveDate' | translate }}
             <p-datepicker inputId="version-effective" formControlName="effectiveDate" dateFormat="yy-mm-dd" />
           </label>
 
-          <label class="procedure-detail__field" for="version-summary">
+          <label class="inventory-field" for="version-summary">
             {{ 'procedures.changeSummary' | translate }}
             <input id="version-summary" pInputText formControlName="changeSummary" />
           </label>
 
-          <div class="procedure-detail__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -319,7 +319,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
         [header]="'procedures.addLineDialogTitle' | translate"
       >
         <form [formGroup]="lineForm" (ngSubmit)="submitLine()" class="procedure-detail__form">
-          <label class="procedure-detail__field" for="line-item">
+          <label class="inventory-field" for="line-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="line-item"
@@ -332,12 +332,12 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             />
           </label>
 
-          <label class="procedure-detail__field" for="line-quantity">
+          <label class="inventory-field" for="line-quantity">
             {{ 'procedures.standardQuantity' | translate }}
             <input id="line-quantity" pInputText type="number" min="0" formControlName="standardQuantity" />
           </label>
 
-          <label class="procedure-detail__field" for="line-kit">
+          <label class="inventory-field" for="line-kit">
             {{ 'procedures.kit' | translate }}
             <p-select
               inputId="line-kit"
@@ -354,12 +354,12 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             {{ 'procedures.kitHint' | translate }}
           </p-message>
 
-          <label class="procedure-detail__checkbox" for="line-mandatory">
+          <label class="inventory-checkbox" for="line-mandatory">
             <p-checkbox inputId="line-mandatory" formControlName="isMandatory" [binary]="true" />
             {{ 'procedures.mandatory' | translate }}
           </label>
 
-          <label class="procedure-detail__field" for="line-substitute">
+          <label class="inventory-field" for="line-substitute">
             {{ 'procedures.substitutes' | translate }}
             <p-select
               inputId="line-substitute"
@@ -370,7 +370,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             />
           </label>
 
-          <div class="procedure-detail__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

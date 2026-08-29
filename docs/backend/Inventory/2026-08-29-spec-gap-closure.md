@@ -262,8 +262,18 @@ found" where the empty-state block should be — but it is one of many.
   `__numeric`), which is why some tables lined their figures up and others did not. One global
   `.inventory-numeric` replaces both; the local declarations were deleted rather than left as dead
   rules.
-- **Phase 7 — Forms, filters and dialogs.** A consistent filter bar, one field/label/checkbox
-  pattern, and consistent dialog sizing and action alignment.
+- **Phase 7 — Forms, filters and dialogs — done.** The filter bars turned out to be fine: every one
+  already used the shared mixin. The duplication was in the controls inside them.
+
+  A checkbox and its label were styled on 26 pages under two dozen different names, which is why the
+  requisitions screenshot showed a label floating away from its box. A form field was declared on 43
+  pages, and dialog buttons under three different names. All three now have one global class, and the
+  rules they replaced were deleted — 114 of them across 42 stylesheets — rather than left as dead
+  code.
+
+  The checkbox rule styles its container rather than assuming a child label, because both shapes
+  exist in the templates: a `div` holding a checkbox and a sibling label, and a `label` wrapping its
+  own checkbox. A rule that handled only one would have left 36 of them unstyled.
 - **Phase 8 — Page-by-page sweep.** Apply the foundation across all inventory pages, fixing the
   broken styles each one carries. Requisitions is on this list.
 - **Phase 9 — Visual polish and RTL.** Spacing scale, status and tag colour consistency, KPI cards,

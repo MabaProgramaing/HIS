@@ -46,7 +46,7 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
       }
 
       <div class="rfqs__filters">
-        <div class="rfqs__field">
+        <div class="inventory-field">
           <label for="rfq-status">{{ 'common.status' | translate }}</label>
           <p-select
             inputId="rfq-status"

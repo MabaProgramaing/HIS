@@ -25,14 +25,9 @@
   }
 }
 
-.stock-overview__toggle {
-  @include layout.toggle-label;
-}
-
 .stock-overview__code {
   @include layout.code-cell;
 }
-
 
 .stock-overview__card {
   @include page.card;

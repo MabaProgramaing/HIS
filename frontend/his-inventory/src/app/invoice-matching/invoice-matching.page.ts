@@ -64,7 +64,7 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
         </header>
 
         <div class="invoice-matching__filters">
-          <label class="invoice-matching__toggle" for="matching-variance-only">
+          <label class="inventory-checkbox" for="matching-variance-only">
             <p-checkbox
               inputId="matching-variance-only"
               [binary]="true"
@@ -232,27 +232,27 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
           <form [formGroup]="captureForm" (ngSubmit)="submitCapture(row)" class="invoice-matching__form">
             <p class="invoice-matching__capture-target">{{ row.purchaseOrderNumber }}</p>
 
-            <label class="invoice-matching__field" for="invoice-number">
+            <label class="inventory-field" for="invoice-number">
               {{ 'invoiceMatching.invoiceNumber' | translate }}
               <input id="invoice-number" pInputText formControlName="supplierInvoiceNumber" />
             </label>
 
-            <label class="invoice-matching__field" for="invoice-date">
+            <label class="inventory-field" for="invoice-date">
               {{ 'invoiceMatching.invoiceDate' | translate }}
               <p-datepicker inputId="invoice-date" formControlName="invoiceDate" dateFormat="yy-mm-dd" />
             </label>
 
-            <label class="invoice-matching__field" for="invoice-quantity">
+            <label class="inventory-field" for="invoice-quantity">
               {{ 'common.quantity' | translate }}
               <input id="invoice-quantity" pInputText type="number" min="0" formControlName="invoicedQuantity" />
             </label>
 
-            <label class="invoice-matching__field" for="invoice-amount">
+            <label class="inventory-field" for="invoice-amount">
               {{ 'invoiceMatching.amount' | translate }}
               <input id="invoice-amount" pInputText type="number" min="0" formControlName="invoicedAmount" />
             </label>
 
-            <label class="invoice-matching__field" for="invoice-qty-tolerance">
+            <label class="inventory-field" for="invoice-qty-tolerance">
               {{ 'invoiceMatching.quantityTolerance' | translate }}
               <input
                 id="invoice-qty-tolerance"
@@ -265,7 +265,7 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
               />
             </label>
 
-            <label class="invoice-matching__field" for="invoice-price-tolerance">
+            <label class="inventory-field" for="invoice-price-tolerance">
               {{ 'invoiceMatching.priceTolerance' | translate }}
               <input
                 id="invoice-price-tolerance"
@@ -278,7 +278,7 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
               />
             </label>
 
-            <div class="invoice-matching__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"

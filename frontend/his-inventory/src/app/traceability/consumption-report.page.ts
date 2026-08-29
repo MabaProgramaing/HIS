@@ -152,12 +152,12 @@ import { TraceabilityService } from './traceability.service';
               {{ row.itemCode }} &times; {{ row.quantity | number: '1.0-4' }}
             </p>
 
-            <label class="consumption-report__field" for="reverse-reason">
+            <label class="inventory-field" for="reverse-reason">
               {{ 'requisitions58.reason' | translate }}
               <input id="reverse-reason" pInputText formControlName="reason" />
             </label>
 
-            <label class="consumption-report__checkbox" for="reverse-return">
+            <label class="inventory-checkbox" for="reverse-return">
               <p-checkbox inputId="reverse-return" formControlName="returnToStock" [binary]="true" />
               {{ 'consumption.returnToStock' | translate }}
             </label>
@@ -166,7 +166,7 @@ import { TraceabilityService } from './traceability.service';
               {{ 'consumption.returnToStockHint' | translate }}
             </p-message>
 
-            <div class="consumption-report__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"

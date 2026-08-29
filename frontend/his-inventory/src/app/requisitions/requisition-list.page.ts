@@ -70,7 +70,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
       }
 
       <div class="requisitions__filters">
-        <div class="requisitions__field">
+        <div class="inventory-field">
           <label for="req-status">{{ 'common.status' | translate }}</label>
           <p-select
             inputId="req-status"
@@ -88,7 +88,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
           </p-select>
         </div>
 
-        <div class="requisitions__checkbox">
+        <div class="inventory-checkbox">
           <p-checkbox inputId="req-mine" [ngModel]="mineOnly()" (ngModelChange)="onMineChange($event)" [binary]="true" />
           <label for="req-mine">{{ 'requisitions.mineOnly' | translate }}</label>
         </div>

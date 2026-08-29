@@ -67,7 +67,7 @@ import { PickingPolicyService } from './picking-policy.service';
         </p-message>
 
         <div class="picking-policy__filters">
-          <label class="picking-policy__toggle" for="policy-include-inactive">
+          <label class="inventory-checkbox" for="policy-include-inactive">
             <p-checkbox
               inputId="policy-include-inactive"
               [binary]="true"
@@ -160,7 +160,7 @@ import { PickingPolicyService } from './picking-policy.service';
       >
         <form [formGroup]="policyForm" (ngSubmit)="submit()" class="picking-policy__form">
           @if (!editing()) {
-            <label class="picking-policy__field" for="policy-category">
+            <label class="inventory-field" for="policy-category">
               {{ 'pickingPolicies.category' | translate }}
               <p-select
                 inputId="policy-category"
@@ -173,7 +173,7 @@ import { PickingPolicyService } from './picking-policy.service';
               />
             </label>
 
-            <label class="picking-policy__field" for="policy-warehouse">
+            <label class="inventory-field" for="policy-warehouse">
               {{ 'common.warehouse' | translate }}
               <p-select
                 inputId="policy-warehouse"
@@ -191,7 +191,7 @@ import { PickingPolicyService } from './picking-policy.service';
             </p-message>
           }
 
-          <label class="picking-policy__field" for="policy-strategy">
+          <label class="inventory-field" for="policy-strategy">
             {{ 'pickingPolicies.strategy' | translate }}
             <p-select
               inputId="policy-strategy"
@@ -202,22 +202,22 @@ import { PickingPolicyService } from './picking-policy.service';
             />
           </label>
 
-          <label class="picking-policy__field" for="policy-shelf-life">
+          <label class="inventory-field" for="policy-shelf-life">
             {{ 'pickingPolicies.minimumShelfLifeDays' | translate }}
             <input id="policy-shelf-life" pInputText type="number" min="0" formControlName="minimumShelfLifeDays" />
           </label>
 
-          <label class="picking-policy__checkbox" for="policy-block">
+          <label class="inventory-checkbox" for="policy-block">
             <p-checkbox inputId="policy-block" formControlName="blockBelowMinimumShelfLife" [binary]="true" />
             {{ 'pickingPolicies.blockBelowMinimum' | translate }}
           </label>
 
-          <label class="picking-policy__field" for="policy-notes">
+          <label class="inventory-field" for="policy-notes">
             {{ 'common.notes' | translate }}
             <input id="policy-notes" pInputText formControlName="notes" />
           </label>
 
-          <div class="picking-policy__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

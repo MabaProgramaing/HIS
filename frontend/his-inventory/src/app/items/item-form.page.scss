@@ -53,20 +53,6 @@
   @include layout.form-row;
 }
 
-.item-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input,
-  p-select {
-    width: 100%;
-  }
-}
-
 .item-form__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;
@@ -76,17 +62,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--gl-space-6);
-}
-
-.item-form__checkbox {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-base);
-  font-weight: 400;
-  color: var(--gl-color-text);
-  cursor: pointer;
 }
 
 .item-form__actions {

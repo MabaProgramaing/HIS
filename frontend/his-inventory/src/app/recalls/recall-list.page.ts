@@ -239,7 +239,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
         [header]="'recalls.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="recall-list__form">
-          <label class="recall-list__field" for="recall-item">
+          <label class="inventory-field" for="recall-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="recall-item"
@@ -252,7 +252,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </label>
 
-          <label class="recall-list__field" for="recall-source">
+          <label class="inventory-field" for="recall-source">
             {{ 'recalls.source' | translate }}
             <p-select
               inputId="recall-source"
@@ -263,7 +263,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </label>
 
-          <label class="recall-list__field" for="recall-classification">
+          <label class="inventory-field" for="recall-classification">
             {{ 'recalls.classification' | translate }}
             <p-select
               inputId="recall-classification"
@@ -274,17 +274,17 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </label>
 
-          <label class="recall-list__field" for="recall-external">
+          <label class="inventory-field" for="recall-external">
             {{ 'recalls.externalReference' | translate }}
             <input id="recall-external" pInputText formControlName="externalReference" />
           </label>
 
-          <label class="recall-list__field" for="recall-reason">
+          <label class="inventory-field" for="recall-reason">
             {{ 'requisitions58.reason' | translate }}
             <input id="recall-reason" pInputText formControlName="reason" />
           </label>
 
-          <label class="recall-list__field" for="recall-notice">
+          <label class="inventory-field" for="recall-notice">
             {{ 'recalls.noticeText' | translate }}
             <textarea id="recall-notice" pTextarea rows="3" formControlName="noticeText"></textarea>
           </label>
@@ -293,7 +293,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             {{ 'recalls.createHint' | translate }}
           </p-message>
 
-          <div class="recall-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

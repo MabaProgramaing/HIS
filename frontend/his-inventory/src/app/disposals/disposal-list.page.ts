@@ -251,7 +251,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
         [header]="'disposals.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="disposal-list__form">
-          <label class="disposal-list__field" for="disposal-item">
+          <label class="inventory-field" for="disposal-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="disposal-item"
@@ -264,7 +264,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="disposal-list__field" for="disposal-warehouse">
+          <label class="inventory-field" for="disposal-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="disposal-warehouse"
@@ -275,7 +275,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="disposal-list__field" for="disposal-source-status">
+          <label class="inventory-field" for="disposal-source-status">
             {{ 'disposals.sourceStatus' | translate }}
             <p-select
               inputId="disposal-source-status"
@@ -286,12 +286,12 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="disposal-list__field" for="disposal-quantity">
+          <label class="inventory-field" for="disposal-quantity">
             {{ 'common.quantity' | translate }}
             <input id="disposal-quantity" pInputText type="number" min="0" formControlName="quantity" />
           </label>
 
-          <label class="disposal-list__field" for="disposal-reason">
+          <label class="inventory-field" for="disposal-reason">
             {{ 'disposals.reason' | translate }}
             <p-select
               inputId="disposal-reason"
@@ -302,7 +302,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="disposal-list__field" for="disposal-method">
+          <label class="inventory-field" for="disposal-method">
             {{ 'disposals.method' | translate }}
             <p-select
               inputId="disposal-method"
@@ -313,17 +313,17 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="disposal-list__field" for="disposal-value">
+          <label class="inventory-field" for="disposal-value">
             {{ 'disposals.estimatedValue' | translate }}
             <input id="disposal-value" pInputText type="number" min="0" formControlName="estimatedValue" />
           </label>
 
-          <label class="disposal-list__field" for="disposal-justification">
+          <label class="inventory-field" for="disposal-justification">
             {{ 'disposals.justification' | translate }}
             <input id="disposal-justification" pInputText formControlName="justification" />
           </label>
 
-          <label class="disposal-list__checkbox" for="disposal-submit-now">
+          <label class="inventory-checkbox" for="disposal-submit-now">
             <p-checkbox inputId="disposal-submit-now" formControlName="submitImmediately" [binary]="true" />
             {{ 'disposals.submitImmediately' | translate }}
           </label>
@@ -332,7 +332,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             {{ 'disposals.createHint' | translate }}
           </p-message>
 
-          <div class="disposal-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -362,17 +362,17 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             {{ 'disposals.disposeWarning' | translate }}
           </p-message>
 
-          <label class="disposal-list__field" for="dispose-certificate">
+          <label class="inventory-field" for="dispose-certificate">
             {{ 'disposals.certificateReference' | translate }}
             <input id="dispose-certificate" pInputText formControlName="destructionCertificateReference" />
           </label>
 
-          <label class="disposal-list__field" for="dispose-witness">
+          <label class="inventory-field" for="dispose-witness">
             {{ 'disposals.witness' | translate }}
             <input id="dispose-witness" pInputText formControlName="witnessedByUserId" />
           </label>
 
-          <div class="disposal-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

@@ -64,7 +64,7 @@ import { SpecReportService } from './spec-report.service';
             <!-- Stock aging -->
             <p-tabpanel value="aging">
               <div class="reports__filters">
-                <div class="reports__field">
+                <div class="inventory-field">
                   <label for="aging-warehouse">{{ 'common.warehouse' | translate }}</label>
                   <p-select
                     inputId="aging-warehouse"
@@ -145,7 +145,7 @@ import { SpecReportService } from './spec-report.service';
             <!-- Turnover -->
             <p-tabpanel value="turnover">
               <div class="reports__filters">
-                <div class="reports__field">
+                <div class="inventory-field">
                   <label for="turnover-from">{{ 'specReports.periodStart' | translate }}</label>
                   <p-datepicker
                     inputId="turnover-from"
@@ -155,7 +155,7 @@ import { SpecReportService } from './spec-report.service';
                     (ngModelChange)="onPeriodStartChange($event)"
                   />
                 </div>
-                <div class="reports__field">
+                <div class="inventory-field">
                   <label for="turnover-to">{{ 'specReports.periodEnd' | translate }}</label>
                   <p-datepicker
                     inputId="turnover-to"

@@ -64,7 +64,7 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
 
         <p-card>
           <form [formGroup]="searchForm" (ngSubmit)="search()" class="trace-explorer__search-form">
-            <label class="trace-explorer__field" for="trace-search-by">
+            <label class="inventory-field" for="trace-search-by">
               {{ 'trace.searchBy' | translate }}
               <p-select
                 inputId="trace-search-by"

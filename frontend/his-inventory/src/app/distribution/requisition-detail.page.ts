@@ -252,7 +252,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
               {{ line.outstandingQuantity | number: '1.0-4' }})
             </p>
 
-            <label class="requisition-detail__field" for="write-off-quantity">
+            <label class="inventory-field" for="write-off-quantity">
               {{ 'common.quantity' | translate }}
               <input
                 id="write-off-quantity"
@@ -264,12 +264,12 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
               />
             </label>
 
-            <label class="requisition-detail__field" for="write-off-reason">
+            <label class="inventory-field" for="write-off-reason">
               {{ 'requisitions58.reason' | translate }}
               <input id="write-off-reason" pInputText formControlName="reason" />
             </label>
 
-            <div class="requisition-detail__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -302,12 +302,12 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             </p-message>
           }
 
-          <label class="requisition-detail__field" for="close-explanation">
+          <label class="inventory-field" for="close-explanation">
             {{ 'requisitions58.closureExplanation' | translate }}
             <input id="close-explanation" pInputText formControlName="explanation" />
           </label>
 
-          <div class="requisition-detail__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

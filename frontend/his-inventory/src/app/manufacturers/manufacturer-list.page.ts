@@ -61,24 +61,24 @@ import { ManufacturerService } from './manufacturer.service';
         >
           <form [formGroup]="form" (ngSubmit)="save()" class="manufacturer-list__form">
             @if (!editingId()) {
-              <label class="manufacturer-list__field">
+              <label class="inventory-field">
                 {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
             }
-            <label class="manufacturer-list__field">
+            <label class="inventory-field">
               {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
               <input pInputText formControlName="name" />
             </label>
-            <label class="manufacturer-list__field">
+            <label class="inventory-field">
               {{ 'common.arabicName' | translate }}
               <input pInputText formControlName="arabicName" class="gl-rtl-field" />
             </label>
-            <label class="manufacturer-list__field">
+            <label class="inventory-field">
               {{ 'manufacturers.country' | translate }}
               <input pInputText formControlName="country" />
             </label>
-            <div class="manufacturer-list__form-actions">
+            <div class="inventory-dialog-actions">
               @if (editingId()) {
                 <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogVisible.set(false)" />
               }
@@ -102,7 +102,7 @@ import { ManufacturerService } from './manufacturer.service';
           />
         </p-iconfield>
 
-        <label class="manufacturer-list__toggle" for="mfr-show-inactive">
+        <label class="inventory-checkbox" for="mfr-show-inactive">
           <p-checkbox inputId="mfr-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
           {{ 'suppliers.list.showInactive' | translate }}
         </label>

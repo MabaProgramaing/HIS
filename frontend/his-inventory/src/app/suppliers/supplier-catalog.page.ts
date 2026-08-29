@@ -53,7 +53,7 @@ import { SupplierService } from './supplier.service';
         @if (canWrite) {
           <p-card>
             <form [formGroup]="form" (ngSubmit)="add()" class="supplier-catalog__form">
-              <label class="supplier-catalog__field" for="sc-item">
+              <label class="inventory-field" for="sc-item">
                 {{ 'supplierItems.item' | translate }}
                 <p-select
                   inputId="sc-item"
@@ -66,31 +66,31 @@ import { SupplierService } from './supplier.service';
                   [placeholder]="'items.list.searchPlaceholder' | translate"
                 />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.partNumber' | translate }}
                 <input pInputText formControlName="supplierPartNumber" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.packSize' | translate }}
                 <input pInputText type="number" step="0.0001" formControlName="packSize" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.leadTimeDays' | translate }}
                 <input pInputText type="number" formControlName="leadTimeDays" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.moq' | translate }}
                 <input pInputText type="number" step="0.0001" formControlName="minimumOrderQuantity" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.lastPrice' | translate }}
                 <input pInputText type="number" step="0.0001" formControlName="lastPrice" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.currency' | translate }}
                 <input pInputText maxlength="3" formControlName="currency" />
               </label>
-              <label class="supplier-catalog__checkbox" for="sc-preferred">
+              <label class="inventory-checkbox" for="sc-preferred">
                 <p-checkbox inputId="sc-preferred" formControlName="isPreferred" [binary]="true" />
                 {{ 'supplierItems.preferred' | translate }}
               </label>

@@ -65,29 +65,29 @@ import { SupplierService } from './supplier.service';
           <p class="supplier-page__hint">{{ 'suppliers.list.dialogHint' | translate }}</p>
           <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
             @if (!editingSupplierId()) {
-              <label class="supplier-page__field">
+              <label class="inventory-field">
                 {{ 'common.code' | translate }} <span class="supplier-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
             }
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'common.name' | translate }} <span class="supplier-page__required" aria-hidden="true">*</span>
               <input pInputText formControlName="name" />
             </label>
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'items.form.nameArLabel' | translate }}
               <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المورد" />
             </label>
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'suppliers.list.contactEmail' | translate }}
               <input pInputText type="email" formControlName="contactEmail" />
             </label>
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'suppliers.list.contactPhone' | translate }}
               <input pInputText formControlName="contactPhone" />
             </label>
 
-            <div class="supplier-page__form-actions">
+            <div class="inventory-dialog-actions">
               @if (editingSupplierId()) {
                 <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="supplierDialogVisible.set(false)" />
               }
@@ -105,7 +105,7 @@ import { SupplierService } from './supplier.service';
             <ng-template #header>
               <div class="supplier-page__card-header">
                 <span class="supplier-page__card-title">{{ 'nav.suppliers' | translate }}</span>
-                <label class="supplier-page__toggle" for="supplier-show-inactive">
+                <label class="inventory-checkbox" for="supplier-show-inactive">
                   <p-checkbox
                     inputId="supplier-show-inactive"
                     [ngModel]="showInactive()"

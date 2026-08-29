@@ -87,7 +87,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
             [placeholder]="'transfers58.allStatuses' | translate"
           />
 
-          <label class="transfer-list__toggle" for="transfer-discrepancies">
+          <label class="inventory-checkbox" for="transfer-discrepancies">
             <p-checkbox
               inputId="transfer-discrepancies"
               [binary]="true"

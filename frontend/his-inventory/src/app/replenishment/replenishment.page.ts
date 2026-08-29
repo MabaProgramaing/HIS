@@ -128,7 +128,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                   [placeholder]="'common.warehouse' | translate"
                 />
 
-                <label class="replenishment__checkbox" for="breached-only">
+                <label class="inventory-checkbox" for="breached-only">
                   <p-checkbox
                     inputId="breached-only"
                     [ngModel]="breachedOnly()"
@@ -381,7 +381,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
       >
         <form [formGroup]="parForm" (ngSubmit)="submitPar()" class="replenishment__form">
           @if (!editing()) {
-            <label class="replenishment__field" for="par-item">
+            <label class="inventory-field" for="par-item">
               {{ 'common.item' | translate }}
               <p-select
                 inputId="par-item"
@@ -394,7 +394,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
               />
             </label>
 
-            <label class="replenishment__field" for="par-warehouse">
+            <label class="inventory-field" for="par-warehouse">
               {{ 'common.warehouse' | translate }}
               <p-select
                 inputId="par-warehouse"
@@ -405,7 +405,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
               />
             </label>
 
-            <label class="replenishment__field" for="par-method">
+            <label class="inventory-field" for="par-method">
               {{ 'replenishment.method' | translate }}
               <p-select
                 inputId="par-method"
@@ -417,22 +417,22 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
             </label>
           }
 
-          <label class="replenishment__field" for="par-reorder">
+          <label class="inventory-field" for="par-reorder">
             {{ 'consignment.reorderPoint' | translate }}
             <input id="par-reorder" pInputText type="number" min="0" formControlName="reorderPoint" />
           </label>
 
-          <label class="replenishment__field" for="par-quantity">
+          <label class="inventory-field" for="par-quantity">
             {{ 'replenishment.par' | translate }}
             <input id="par-quantity" pInputText type="number" min="0" formControlName="parQuantity" />
           </label>
 
-          <label class="replenishment__field" for="par-safety">
+          <label class="inventory-field" for="par-safety">
             {{ 'replenishment.safetyStock' | translate }}
             <input id="par-safety" pInputText type="number" min="0" formControlName="safetyStock" />
           </label>
 
-          <label class="replenishment__field" for="par-notes">
+          <label class="inventory-field" for="par-notes">
             {{ 'replenishment.notes' | translate }}
             <input id="par-notes" pInputText formControlName="notes" />
           </label>
@@ -441,7 +441,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
             {{ 'replenishment.parAboveReorderHint' | translate }}
           </p-message>
 
-          <div class="replenishment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -462,12 +462,12 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
         [header]="'replenishment.addBin' | translate"
       >
         <form [formGroup]="binForm" (ngSubmit)="submitBin()" class="replenishment__form">
-          <label class="replenishment__field" for="bin-code">
+          <label class="inventory-field" for="bin-code">
             {{ 'replenishment.binCode' | translate }}
             <input id="bin-code" pInputText formControlName="binCode" />
           </label>
 
-          <label class="replenishment__field" for="bin-quantity">
+          <label class="inventory-field" for="bin-quantity">
             {{ 'replenishment.binQuantity' | translate }}
             <input id="bin-quantity" pInputText type="number" min="0" formControlName="binQuantity" />
           </label>
@@ -476,7 +476,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
             {{ 'replenishment.binCodeHint' | translate }}
           </p-message>
 
-          <div class="replenishment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

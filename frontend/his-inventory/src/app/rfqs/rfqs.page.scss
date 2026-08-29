@@ -7,17 +7,10 @@
   @include page.filter-bar;
 }
 
-.rfqs__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
 .rfqs__card {
   @include page.card;
   overflow: hidden;
 }
-
 
 .rfqs__code {
   font-weight: 600;
@@ -117,14 +110,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
-}
-
-.rfq-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
 }
 
 .rfq-form__section-title {

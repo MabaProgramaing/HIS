@@ -233,7 +233,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
         [header]="'returns.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="return-list__form">
-          <label class="return-list__field" for="return-type">
+          <label class="inventory-field" for="return-type">
             {{ 'returns.type' | translate }}
             <p-select
               inputId="return-type"
@@ -244,7 +244,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             />
           </label>
 
-          <label class="return-list__field" for="return-item">
+          <label class="inventory-field" for="return-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="return-item"
@@ -257,7 +257,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             />
           </label>
 
-          <label class="return-list__field" for="return-warehouse">
+          <label class="inventory-field" for="return-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="return-warehouse"
@@ -268,12 +268,12 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             />
           </label>
 
-          <label class="return-list__field" for="return-quantity">
+          <label class="inventory-field" for="return-quantity">
             {{ 'common.quantity' | translate }}
             <input id="return-quantity" pInputText type="number" min="0" formControlName="quantity" />
           </label>
 
-          <label class="return-list__field" for="return-condition">
+          <label class="inventory-field" for="return-condition">
             {{ 'returns.condition' | translate }}
             <p-select
               inputId="return-condition"
@@ -285,7 +285,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             />
           </label>
 
-          <label class="return-list__field" for="return-disposition">
+          <label class="inventory-field" for="return-disposition">
             {{ 'returns.disposition' | translate }}
             <p-select
               inputId="return-disposition"
@@ -300,22 +300,22 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             {{ 'returns.dispositionHint' | translate }}
           </p-message>
 
-          <label class="return-list__field" for="return-reason">
+          <label class="inventory-field" for="return-reason">
             {{ 'requisitions58.reason' | translate }}
             <input id="return-reason" pInputText formControlName="reason" />
           </label>
 
-          <label class="return-list__field" for="return-source-ref">
+          <label class="inventory-field" for="return-source-ref">
             {{ 'returns.sourceDocument' | translate }}
             <input id="return-source-ref" pInputText formControlName="sourceDocumentReference" />
           </label>
 
-          <label class="return-list__checkbox" for="return-post-now">
+          <label class="inventory-checkbox" for="return-post-now">
             <p-checkbox inputId="return-post-now" formControlName="postImmediately" [binary]="true" />
             {{ 'returns.postImmediately' | translate }}
           </label>
 
-          <div class="return-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

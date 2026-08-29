@@ -69,7 +69,7 @@ import { ProcedureTemplateService } from './procedure.service';
             />
           </p-iconfield>
 
-          <label class="procedure-template__toggle" for="template-include-inactive">
+          <label class="inventory-checkbox" for="template-include-inactive">
             <p-checkbox
               inputId="template-include-inactive"
               [binary]="true"
@@ -136,22 +136,22 @@ import { ProcedureTemplateService } from './procedure.service';
         [header]="'procedures.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="procedure-template__form">
-          <label class="procedure-template__field" for="template-code">
+          <label class="inventory-field" for="template-code">
             {{ 'procedures.procedureCode' | translate }}
             <input id="template-code" pInputText formControlName="procedureCode" />
           </label>
 
-          <label class="procedure-template__field" for="template-name">
+          <label class="inventory-field" for="template-name">
             {{ 'common.name' | translate }}
             <input id="template-name" pInputText formControlName="name" />
           </label>
 
-          <label class="procedure-template__field" for="template-arabic-name">
+          <label class="inventory-field" for="template-arabic-name">
             {{ 'common.arabicName' | translate }}
             <input id="template-arabic-name" pInputText formControlName="arabicName" />
           </label>
 
-          <label class="procedure-template__field" for="template-department">
+          <label class="inventory-field" for="template-department">
             {{ 'procedures.department' | translate }}
             <p-select
               inputId="template-department"
@@ -164,7 +164,7 @@ import { ProcedureTemplateService } from './procedure.service';
             />
           </label>
 
-          <div class="procedure-template__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

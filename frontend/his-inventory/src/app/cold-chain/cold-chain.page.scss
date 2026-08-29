@@ -46,24 +46,6 @@
   gap: 1rem;
 }
 
-.cold-chain__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.cold-chain__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.cold-chain__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 .cold-chain__external {
   display: block;
   font-size: 0.75rem;
@@ -110,12 +92,6 @@
   }
 }
 
-.cold-chain__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .cold-chain__row--breached td {
   background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
 }
@@ -144,12 +120,6 @@
 .cold-chain__ongoing {
   font-weight: 600;
   color: var(--p-red-500);
-}
-
-.cold-chain__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

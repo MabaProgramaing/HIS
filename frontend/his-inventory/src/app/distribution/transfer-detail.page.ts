@@ -229,7 +229,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               }
             </div>
 
-            <div class="transfer-detail__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -261,7 +261,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               {{ line.itemCode }} ({{ 'transfers58.variance' | translate }}: {{ line.varianceQuantity | number: '1.0-4' }})
             </p>
 
-            <label class="transfer-detail__field" for="resolve-resolution">
+            <label class="inventory-field" for="resolve-resolution">
               {{ 'transfers58.resolution' | translate }}
               <p-select
                 inputId="resolve-resolution"
@@ -272,12 +272,12 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               />
             </label>
 
-            <label class="transfer-detail__field" for="resolve-note">
+            <label class="inventory-field" for="resolve-note">
               {{ 'common.notes' | translate }}
               <input id="resolve-note" pInputText formControlName="note" />
             </label>
 
-            <div class="transfer-detail__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"

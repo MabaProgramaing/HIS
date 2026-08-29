@@ -9,23 +9,10 @@
   @include page.filter-bar;
 }
 
-.requisitions__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.requisitions__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .requisitions__card {
   @include page.card;
   overflow: hidden;
 }
-
 
 .requisitions__code {
   font-weight: 600;
@@ -125,14 +112,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
-}
-
-.requisition-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
 }
 
 .requisition-form__section-title {

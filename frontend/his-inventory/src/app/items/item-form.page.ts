@@ -69,30 +69,30 @@ import { ItemService } from './item.service';
 
             <div class="item-form__row">
               @if (!isEditMode()) {
-                <label class="item-form__field">
+                <label class="inventory-field">
                   {{ 'items.form.codeLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="code" [placeholder]="'items.form.codePlaceholder' | translate" />
                 </label>
               }
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.nameEnLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" [placeholder]="'items.form.namePlaceholder' | translate" />
               </label>
             </div>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" [placeholder]="'items.form.nameArPlaceholder' | translate" />
               </label>
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.descriptionLabel' | translate }}
                 <input pInputText formControlName="description" [placeholder]="'items.form.descriptionPlaceholder' | translate" />
               </label>
             </div>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.barcodeLabel' | translate }}
                 <input pInputText formControlName="barcode" [placeholder]="'items.form.barcodePlaceholder' | translate" />
               </label>
@@ -102,7 +102,7 @@ import { ItemService } from './item.service';
             <p class="item-form__section-hint">{{ 'items.form.classificationHint' | translate }}</p>
 
             <div class="item-form__row">
-              <label class="item-form__field" for="item-form-category">
+              <label class="inventory-field" for="item-form-category">
                 {{ 'items.form.categoryLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-category"
@@ -117,7 +117,7 @@ import { ItemService } from './item.service';
                 </p-select>
               </label>
 
-              <label class="item-form__field" for="item-form-type">
+              <label class="inventory-field" for="item-form-type">
                 {{ 'items.form.typeLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-type"
@@ -130,7 +130,7 @@ import { ItemService } from './item.service';
                 </p-select>
               </label>
 
-              <label class="item-form__field" for="item-form-uom">
+              <label class="inventory-field" for="item-form-uom">
                 {{ 'items.form.uomLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-uom"
@@ -152,7 +152,7 @@ import { ItemService } from './item.service';
             </p>
 
             <div class="item-form__row">
-              <label class="item-form__field" for="item-form-tags">
+              <label class="inventory-field" for="item-form-tags">
                 {{ 'items.form.tagsLabel' | translate }}
                 <p-multiselect
                   inputId="item-form-tags"
@@ -173,17 +173,17 @@ import { ItemService } from './item.service';
             <p class="item-form__section-hint">{{ 'items.form.trackingHint' | translate }}</p>
 
             <div class="item-form__checkbox-row">
-              <label class="item-form__checkbox" for="item-form-lot-tracking">
+              <label class="inventory-checkbox" for="item-form-lot-tracking">
                 <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
                 {{ 'items.form.lotTrackingLabel' | translate }}
               </label>
 
-              <label class="item-form__checkbox" for="item-form-expiry-tracking">
+              <label class="inventory-checkbox" for="item-form-expiry-tracking">
                 <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
                 {{ 'items.form.expiryTrackingLabel' | translate }}
               </label>
 
-              <label class="item-form__checkbox" for="item-form-serial-tracking">
+              <label class="inventory-checkbox" for="item-form-serial-tracking">
                 <p-checkbox inputId="item-form-serial-tracking" formControlName="serialTrackingRequired" [binary]="true" />
                 {{ 'items.form.serialTrackingLabel' | translate }}
               </label>
@@ -195,7 +195,7 @@ import { ItemService } from './item.service';
             </p>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.minQuantityLabel' | translate }}
                 <input pInputText type="number" min="0" formControlName="minQuantity" [placeholder]="'items.form.minQuantityPlaceholder' | translate" />
               </label>
@@ -207,7 +207,7 @@ import { ItemService } from './item.service';
             </p>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.unitsPerCartonLabel' | translate }}
                 <input
                   pInputText

@@ -249,7 +249,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
         [header]="'reservations.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="reservation-list__form">
-          <label class="reservation-list__field" for="reservation-item">
+          <label class="inventory-field" for="reservation-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="reservation-item"
@@ -262,7 +262,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="reservation-list__field" for="reservation-warehouse">
+          <label class="inventory-field" for="reservation-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="reservation-warehouse"
@@ -273,12 +273,12 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="reservation-list__field" for="reservation-quantity">
+          <label class="inventory-field" for="reservation-quantity">
             {{ 'common.quantity' | translate }}
             <input id="reservation-quantity" pInputText type="number" min="0" formControlName="quantity" />
           </label>
 
-          <label class="reservation-list__field" for="reservation-type">
+          <label class="inventory-field" for="reservation-type">
             {{ 'reservations.type' | translate }}
             <p-select
               inputId="reservation-type"
@@ -289,7 +289,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="reservation-list__field" for="reservation-strength">
+          <label class="inventory-field" for="reservation-strength">
             {{ 'reservations.strength' | translate }}
             <p-select
               inputId="reservation-strength"
@@ -304,17 +304,17 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             {{ 'reservations.strengthHint' | translate }}
           </p-message>
 
-          <label class="reservation-list__field" for="reservation-expiry">
+          <label class="inventory-field" for="reservation-expiry">
             {{ 'reservations.expiresAt' | translate }}
             <p-datepicker inputId="reservation-expiry" formControlName="expiresAt" [showTime]="true" dateFormat="yy-mm-dd" />
           </label>
 
-          <label class="reservation-list__field" for="reservation-notes">
+          <label class="inventory-field" for="reservation-notes">
             {{ 'common.notes' | translate }}
             <input id="reservation-notes" pInputText formControlName="notes" />
           </label>
 
-          <div class="reservation-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -346,7 +346,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
               {{ reservation.remainingQuantity | number: '1.0-4' }})
             </p>
 
-            <label class="reservation-list__field" for="issue-quantity">
+            <label class="inventory-field" for="issue-quantity">
               {{ 'common.quantity' | translate }}
               <input
                 id="issue-quantity"
@@ -358,7 +358,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
               />
             </label>
 
-            <div class="reservation-list__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"

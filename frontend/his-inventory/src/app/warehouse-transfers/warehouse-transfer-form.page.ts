@@ -57,7 +57,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.transferDetailsHint' | translate }}</p>
 
             <div class="warehouse-transfer-form__row">
-              <label class="warehouse-transfer-form__field" for="xfr-form-source">
+              <label class="inventory-field" for="xfr-form-source">
                 {{ 'warehouseTransfers.form.sourceWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-source"
@@ -79,7 +79,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 </p-select>
               </label>
 
-              <label class="warehouse-transfer-form__field" for="xfr-form-destination">
+              <label class="inventory-field" for="xfr-form-destination">
                 {{ 'warehouseTransfers.form.destinationWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-destination"
@@ -101,7 +101,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 </p-select>
               </label>
 
-              <label class="warehouse-transfer-form__field" for="xfr-form-reference">
+              <label class="inventory-field" for="xfr-form-reference">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input
                   id="xfr-form-reference"
@@ -125,7 +125,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <div formArrayName="lines" class="warehouse-transfer-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="warehouse-transfer-form__line">
-                  <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-item-' + i">
+                  <label class="inventory-field" [attr.for]="'xfr-form-line-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'xfr-form-line-item-' + i"
@@ -144,7 +144,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                     </p-select>
                   </label>
 
-                  <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-qty-' + i">
+                  <label class="inventory-field" [attr.for]="'xfr-form-line-qty-' + i">
                     {{ 'common.quantity' | translate }}
                     <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                   </label>

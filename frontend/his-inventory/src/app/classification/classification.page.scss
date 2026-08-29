@@ -46,24 +46,6 @@
   gap: 1rem;
 }
 
-.classification__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.classification__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.classification__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 .classification__external {
   display: block;
   font-size: 0.75rem;
@@ -108,12 +90,6 @@
   input {
     max-width: 9rem;
   }
-}
-
-.classification__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .classification__row--breached td {

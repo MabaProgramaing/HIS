@@ -54,12 +54,12 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
         </header>
 
         <form [formGroup]="filterForm" (ngSubmit)="load()" class="scorecards__filters">
-          <label class="scorecards__field" for="sc-from">
+          <label class="inventory-field" for="sc-from">
             {{ 'consignment.effectiveFrom' | translate }}
             <input id="sc-from" pInputText type="date" formControlName="periodStart" />
           </label>
 
-          <label class="scorecards__field" for="sc-to">
+          <label class="inventory-field" for="sc-to">
             {{ 'consignment.effectiveTo' | translate }}
             <input id="sc-to" pInputText type="date" formControlName="periodEnd" />
           </label>

@@ -139,28 +139,28 @@ import { QualityInspectionService } from './quality.service';
                   </div>
 
                   <div class="inspection-worklist__line-fields">
-                    <label class="inspection-worklist__field" [attr.for]="'qi-accepted-' + i">
+                    <label class="inventory-field" [attr.for]="'qi-accepted-' + i">
                       {{ 'quality.form.accepted' | translate }}
                       <input [id]="'qi-accepted-' + i" pInputText type="number" min="0" formControlName="acceptedQuantity" />
                     </label>
 
-                    <label class="inspection-worklist__field" [attr.for]="'qi-rejected-' + i">
+                    <label class="inventory-field" [attr.for]="'qi-rejected-' + i">
                       {{ 'quality.form.rejected' | translate }}
                       <input [id]="'qi-rejected-' + i" pInputText type="number" min="0" formControlName="rejectedQuantity" />
                     </label>
 
-                    <label class="inspection-worklist__field" [attr.for]="'qi-missing-' + i">
+                    <label class="inventory-field" [attr.for]="'qi-missing-' + i">
                       {{ 'quality.form.missing' | translate }}
                       <input [id]="'qi-missing-' + i" pInputText type="number" min="0" formControlName="missingQuantity" />
                     </label>
 
-                    <label class="inspection-worklist__field" [attr.for]="'qi-damaged-' + i">
+                    <label class="inventory-field" [attr.for]="'qi-damaged-' + i">
                       {{ 'quality.form.damaged' | translate }}
                       <input [id]="'qi-damaged-' + i" pInputText type="number" min="0" formControlName="damagedQuantity" />
                     </label>
 
                     @if (lineGroup.value.rejectedQuantity > 0) {
-                      <label class="inspection-worklist__field" [attr.for]="'qi-disposition-' + i">
+                      <label class="inventory-field" [attr.for]="'qi-disposition-' + i">
                         {{ 'quality.form.disposition' | translate }}
                         <p-select
                           [inputId]="'qi-disposition-' + i"
@@ -176,12 +176,12 @@ import { QualityInspectionService } from './quality.service';
                   </div>
 
                   <div class="inspection-worklist__line-flags">
-                    <label class="inspection-worklist__checkbox" [attr.for]="'qi-spec-' + i">
+                    <label class="inventory-checkbox" [attr.for]="'qi-spec-' + i">
                       <p-checkbox [inputId]="'qi-spec-' + i" formControlName="specificationVariance" [binary]="true" />
                       {{ 'quality.form.specificationVariance' | translate }}
                     </label>
 
-                    <label class="inspection-worklist__checkbox" [attr.for]="'qi-temp-' + i">
+                    <label class="inventory-checkbox" [attr.for]="'qi-temp-' + i">
                       <p-checkbox [inputId]="'qi-temp-' + i" formControlName="temperatureDeviation" [binary]="true" />
                       {{ 'quality.form.temperatureDeviation' | translate }}
                     </label>
@@ -201,12 +201,12 @@ import { QualityInspectionService } from './quality.service';
               }
             </div>
 
-            <label class="inspection-worklist__field" for="qi-notes">
+            <label class="inventory-field" for="qi-notes">
               {{ 'quality.form.inspectionNotes' | translate }}
               <input id="qi-notes" pInputText formControlName="notes" />
             </label>
 
-            <div class="inspection-worklist__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"

@@ -100,7 +100,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
 
         <section class="ledger-page__filter-card" [attr.aria-label]="'ledger.filtersAriaLabel' | translate">
           <div class="ledger-page__filter-grid">
-            <label class="ledger-page__field" for="ledger-item-select">
+            <label class="inventory-field" for="ledger-item-select">
               <span class="ledger-page__field-label"><i class="pi pi-box" aria-hidden="true"></i> {{ 'common.item' | translate }}</span>
               <p-select
                 inputId="ledger-item-select"
@@ -122,7 +122,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
               </p-select>
             </label>
 
-            <label class="ledger-page__field" for="ledger-warehouse-select">
+            <label class="inventory-field" for="ledger-warehouse-select">
               <span class="ledger-page__field-label"><i class="pi pi-building" aria-hidden="true"></i> {{ 'common.warehouse' | translate }}</span>
               <p-select
                 inputId="ledger-warehouse-select"
@@ -290,15 +290,15 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
               {{ 'ledger.correctReferenceHint' | translate }}
             </p>
             <form [formGroup]="correctReferenceForm" (ngSubmit)="saveCorrectedReference()" class="ledger-page__post-form">
-              <label class="ledger-page__field">
+              <label class="inventory-field">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input pInputText formControlName="referenceNumber" />
               </label>
-              <label class="ledger-page__field">
+              <label class="inventory-field">
                 {{ 'ledger.reasonCode' | translate }}
                 <input pInputText formControlName="reasonCode" />
               </label>
-              <div class="ledger-page__dialog-actions">
+              <div class="inventory-dialog-actions">
                 <p-button
                   type="button"
                   severity="secondary"
@@ -323,16 +323,16 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
               {{ 'ledger.postTransactionHint' | translate }}
             </p>
             <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
-              <label class="ledger-page__field" for="ledger-post-type">
+              <label class="inventory-field" for="ledger-post-type">
                 {{ 'ledger.type' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
                 <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
               </label>
 
-              <label class="ledger-page__field">
+              <label class="inventory-field">
                 {{ 'common.quantity' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" formControlName="quantity" />
               </label>
-              <label class="ledger-page__field">
+              <label class="inventory-field">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input
                   pInputText
@@ -343,13 +343,13 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                   {{ 'ledger.referenceNumberHint' | translate }}
                 </p>
               </label>
-              <label class="ledger-page__field">
+              <label class="inventory-field">
                 {{ 'ledger.reasonCode' | translate }}
                 <input pInputText formControlName="reasonCode" [placeholder]="'ledger.optionalPlaceholder' | translate" />
               </label>
 
               @if (showLotField()) {
-                <label class="ledger-page__field">
+                <label class="inventory-field">
                   {{ 'purchaseOrders.detail.lotBatchNumber' | translate }}
                   @if (lotRequired()) {
                     <span class="ledger-page__required" aria-hidden="true">*</span>
@@ -358,7 +358,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 </label>
               }
               @if (showExpiryField()) {
-                <label class="ledger-page__field" for="ledger-post-expiry-date">
+                <label class="inventory-field" for="ledger-post-expiry-date">
                   {{ 'issues.form.expiryDate' | translate }}
                   @if (expiryRequired()) {
                     <span class="ledger-page__required" aria-hidden="true">*</span>
@@ -367,7 +367,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 </label>
               }
 
-              <div class="ledger-page__dialog-actions">
+              <div class="inventory-dialog-actions">
                 <p-button
                   type="button"
                   severity="secondary"

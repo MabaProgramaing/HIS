@@ -74,15 +74,15 @@ import { WarehouseService } from './warehouse.service';
         >
           <p class="warehouse-page__hint">{{ 'warehouses.list.editManagerHint' | translate }}</p>
           <form [formGroup]="managerForm" (ngSubmit)="saveManager()" class="warehouse-page__form">
-            <label class="warehouse-page__field">
+            <label class="inventory-field">
               {{ 'warehouses.list.managerName' | translate }}
               <input pInputText formControlName="managerName" />
             </label>
-            <label class="warehouse-page__field">
+            <label class="inventory-field">
               {{ 'warehouses.list.managerContact' | translate }}
               <input pInputText formControlName="managerContact" />
             </label>
-            <div class="warehouse-page__form-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -109,20 +109,20 @@ import { WarehouseService } from './warehouse.service';
             <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionClassification' | translate }}</div>
             <div class="warehouse-page__grid-2">
               @if (!editingWarehouseId()) {
-                <label class="warehouse-page__field">
+                <label class="inventory-field">
                   {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="code" />
                 </label>
               }
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'common.name' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المخزن" />
               </label>
-              <label class="warehouse-page__field" for="warehouse-type">
+              <label class="inventory-field" for="warehouse-type">
                 {{ 'warehouses.list.type' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="warehouse-type"
@@ -140,19 +140,19 @@ import { WarehouseService } from './warehouse.service';
 
             <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionLocation' | translate }}</div>
             <div class="warehouse-page__grid-2">
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.addressLine1' | translate }}
                 <input pInputText formControlName="addressLine1" />
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.addressLine2' | translate }}
                 <input pInputText formControlName="addressLine2" />
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.city' | translate }}
                 <input pInputText formControlName="city" />
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.region' | translate }}
                 <input pInputText formControlName="region" />
               </label>
@@ -160,11 +160,11 @@ import { WarehouseService } from './warehouse.service';
 
             <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionManagement' | translate }}</div>
             <div class="warehouse-page__grid-2">
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.managerName' | translate }}
                 <input pInputText formControlName="managerName" />
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.managerContact' | translate }}
                 <input pInputText formControlName="managerContact" />
               </label>
@@ -175,7 +175,7 @@ import { WarehouseService } from './warehouse.service';
             </div>
           </form>
           <ng-template #footer>
-            <div class="warehouse-page__form-actions">
+            <div class="inventory-dialog-actions">
               @if (editingWarehouseId()) {
                 <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="warehouseDialogVisible.set(false)" />
               }
@@ -194,7 +194,7 @@ import { WarehouseService } from './warehouse.service';
             <ng-template #header>
               <div class="warehouse-page__card-header">
                 <span class="warehouse-page__card-title">{{ 'nav.warehouses' | translate }}</span>
-                <label class="warehouse-page__toggle" for="warehouse-show-inactive">
+                <label class="inventory-checkbox" for="warehouse-show-inactive">
                   <p-checkbox
                     inputId="warehouse-show-inactive"
                     [ngModel]="showInactiveWarehouses()"
@@ -299,20 +299,20 @@ import { WarehouseService } from './warehouse.service';
             <p class="warehouse-page__hint">{{ 'warehouses.list.locationDialogHint' | translate }}</p>
             <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
               @if (!editingLocationId()) {
-                <label class="warehouse-page__field">
+                <label class="inventory-field">
                   {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="code" />
                 </label>
               }
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'common.name' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم الموقع" />
               </label>
-              <label class="warehouse-page__field" for="location-type">
+              <label class="inventory-field" for="location-type">
                 {{ 'warehouses.list.locationType' | translate }}
                 <p-select
                   inputId="location-type"
@@ -324,7 +324,7 @@ import { WarehouseService } from './warehouse.service';
                   <ng-template #item let-v>{{ 'storageLocationType.' + v | translate }}</ng-template>
                 </p-select>
               </label>
-              <label class="warehouse-page__field" for="location-level">
+              <label class="inventory-field" for="location-level">
                 {{ 'warehouses.list.locationLevel' | translate }}
                 <p-select
                   inputId="location-level"
@@ -336,11 +336,11 @@ import { WarehouseService } from './warehouse.service';
                   <ng-template #item let-v>{{ 'storageLocationLevel.' + v | translate }}</ng-template>
                 </p-select>
               </label>
-              <label class="warehouse-page__field">
+              <label class="inventory-field">
                 {{ 'warehouses.list.locationCapacity' | translate }}
                 <input pInputText type="number" formControlName="capacity" />
               </label>
-              <div class="warehouse-page__form-actions">
+              <div class="inventory-dialog-actions">
                 @if (editingLocationId()) {
                   <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="locationDialogVisible.set(false)" />
                 }
@@ -358,7 +358,7 @@ import { WarehouseService } from './warehouse.service';
               <ng-template #header>
                 <div class="warehouse-page__card-header">
                   <span class="warehouse-page__card-title">{{ 'warehouses.list.locationsIn' | translate }} {{ warehouse.name | localizedName: warehouse.arabicName }}</span>
-                  <label class="warehouse-page__toggle" for="warehouse-locations-show-inactive">
+                  <label class="inventory-checkbox" for="warehouse-locations-show-inactive">
                     <p-checkbox
                       inputId="warehouse-locations-show-inactive"
                       [ngModel]="showInactiveLocations()"

@@ -267,7 +267,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
         [header]="'goodsReceipts.detail.resolveDialogTitle' | translate"
       >
         <form [formGroup]="resolveForm" (ngSubmit)="submitResolution()" class="goods-receipt-detail__resolve-form">
-          <label class="goods-receipt-detail__field" for="grn-resolution">
+          <label class="inventory-field" for="grn-resolution">
             {{ 'goodsReceipts.detail.resolution' | translate }}
             <p-select
               inputId="grn-resolution"
@@ -278,12 +278,12 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="goods-receipt-detail__field" for="grn-resolution-note">
+          <label class="inventory-field" for="grn-resolution-note">
             {{ 'goodsReceipts.detail.resolutionNote' | translate }}
             <input id="grn-resolution-note" pInputText formControlName="resolutionNote" />
           </label>
 
-          <div class="goods-receipt-detail__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

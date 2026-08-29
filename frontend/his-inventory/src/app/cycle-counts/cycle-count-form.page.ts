@@ -58,7 +58,7 @@ import { CycleCountService } from './cycle-count.service';
             <div class="cycle-count-form__section-title">{{ 'cycleCounts.form.sectionCountDetails' | translate }}</div>
 
             <div class="cycle-count-form__row">
-              <label class="cycle-count-form__field" for="cc-form-warehouse">
+              <label class="inventory-field" for="cc-form-warehouse">
                 {{ 'common.warehouse' | translate }}
                 <p-select
                   inputId="cc-form-warehouse"
@@ -74,13 +74,13 @@ import { CycleCountService } from './cycle-count.service';
                 </p-select>
               </label>
 
-              <label class="cycle-count-form__field" for="cc-form-date">
+              <label class="inventory-field" for="cc-form-date">
                 {{ 'cycleCounts.form.scheduledDate' | translate }}
                 <p-datepicker inputId="cc-form-date" formControlName="scheduledDate" dateFormat="yy-mm-dd" />
               </label>
             </div>
 
-            <label class="cycle-count-form__field" for="cc-form-notes">
+            <label class="inventory-field" for="cc-form-notes">
               {{ 'cycleCounts.form.notes' | translate }}
               <textarea id="cc-form-notes" rows="2" formControlName="notes"></textarea>
             </label>
@@ -90,7 +90,7 @@ import { CycleCountService } from './cycle-count.service';
               {{ 'cycleCounts.form.itemsToCountHint' | translate }}
             </p>
 
-            <label class="cycle-count-form__field" for="cc-form-items">
+            <label class="inventory-field" for="cc-form-items">
               {{ 'common.items' | translate }}
               <p-multiselect
                 inputId="cc-form-items"

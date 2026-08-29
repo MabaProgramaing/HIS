@@ -307,7 +307,7 @@ import { BarcodeService } from './barcode.service';
         [header]="'barcodes.addCode' | translate"
       >
         <form [formGroup]="codeForm" (ngSubmit)="submitCode()" class="barcodes__form">
-          <label class="barcodes__field" for="bc-item">
+          <label class="inventory-field" for="bc-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="bc-item"
@@ -320,12 +320,12 @@ import { BarcodeService } from './barcode.service';
             />
           </label>
 
-          <label class="barcodes__field" for="bc-code">
+          <label class="inventory-field" for="bc-code">
             {{ 'barcodes.code' | translate }}
             <input id="bc-code" pInputText formControlName="code" />
           </label>
 
-          <label class="barcodes__field" for="bc-type">
+          <label class="inventory-field" for="bc-type">
             {{ 'barcodes.type' | translate }}
             <p-select
               inputId="bc-type"
@@ -336,7 +336,7 @@ import { BarcodeService } from './barcode.service';
             />
           </label>
 
-          <label class="barcodes__field" for="bc-units">
+          <label class="inventory-field" for="bc-units">
             {{ 'barcodes.unitsPerScan' | translate }}
             <input id="bc-units" pInputText type="number" min="0" formControlName="unitsPerScan" />
           </label>
@@ -345,12 +345,12 @@ import { BarcodeService } from './barcode.service';
             {{ 'barcodes.unitsHint' | translate }}
           </p-message>
 
-          <label class="barcodes__checkbox" for="bc-primary">
+          <label class="inventory-checkbox" for="bc-primary">
             <p-checkbox inputId="bc-primary" formControlName="isPrimary" [binary]="true" />
             {{ 'barcodes.isPrimary' | translate }}
           </label>
 
-          <div class="barcodes__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -371,17 +371,17 @@ import { BarcodeService } from './barcode.service';
         [header]="'barcodes.addTemplate' | translate"
       >
         <form [formGroup]="templateForm" (ngSubmit)="submitTemplate()" class="barcodes__form">
-          <label class="barcodes__field" for="lt-code">
+          <label class="inventory-field" for="lt-code">
             {{ 'barcodes.code' | translate }}
             <input id="lt-code" pInputText formControlName="code" />
           </label>
 
-          <label class="barcodes__field" for="lt-name">
+          <label class="inventory-field" for="lt-name">
             {{ 'common.name' | translate }}
             <input id="lt-name" pInputText formControlName="name" />
           </label>
 
-          <label class="barcodes__field" for="lt-purpose">
+          <label class="inventory-field" for="lt-purpose">
             {{ 'barcodes.purpose' | translate }}
             <p-select
               inputId="lt-purpose"
@@ -392,7 +392,7 @@ import { BarcodeService } from './barcode.service';
             />
           </label>
 
-          <label class="barcodes__field" for="lt-symbology">
+          <label class="inventory-field" for="lt-symbology">
             {{ 'barcodes.symbology' | translate }}
             <p-select
               inputId="lt-symbology"
@@ -404,28 +404,28 @@ import { BarcodeService } from './barcode.service';
           </label>
 
           <div class="barcodes__size">
-            <label class="barcodes__field" for="lt-width">
+            <label class="inventory-field" for="lt-width">
               {{ 'barcodes.widthMm' | translate }}
               <input id="lt-width" pInputText type="number" min="1" formControlName="widthMm" />
             </label>
 
-            <label class="barcodes__field" for="lt-height">
+            <label class="inventory-field" for="lt-height">
               {{ 'barcodes.heightMm' | translate }}
               <input id="lt-height" pInputText type="number" min="1" formControlName="heightMm" />
             </label>
           </div>
 
-          <label class="barcodes__checkbox" for="lt-lot">
+          <label class="inventory-checkbox" for="lt-lot">
             <p-checkbox inputId="lt-lot" formControlName="includeLotNumber" [binary]="true" />
             {{ 'barcodes.includeLot' | translate }}
           </label>
 
-          <label class="barcodes__checkbox" for="lt-expiry">
+          <label class="inventory-checkbox" for="lt-expiry">
             <p-checkbox inputId="lt-expiry" formControlName="includeExpiryDate" [binary]="true" />
             {{ 'barcodes.includeExpiry' | translate }}
           </label>
 
-          <label class="barcodes__checkbox" for="lt-quantity">
+          <label class="inventory-checkbox" for="lt-quantity">
             <p-checkbox inputId="lt-quantity" formControlName="includeQuantity" [binary]="true" />
             {{ 'barcodes.includeQuantity' | translate }}
           </label>
@@ -434,7 +434,7 @@ import { BarcodeService } from './barcode.service';
             {{ 'barcodes.gs1Hint' | translate }}
           </p-message>
 
-          <div class="barcodes__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

@@ -66,7 +66,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             [placeholder]="'stockOverview.allWarehouses' | translate"
           />
 
-          <label class="stock-overview__toggle" for="stock-overview-show-zero">
+          <label class="inventory-checkbox" for="stock-overview-show-zero">
             <p-checkbox
               inputId="stock-overview-show-zero"
               [ngModel]="!excludeZeroBalance()"

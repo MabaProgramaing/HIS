@@ -78,7 +78,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
           <p-tabpanels>
             <p-tabpanel value="contracts">
               <div class="contracts__filters">
-                <div class="contracts__field">
+                <div class="inventory-field">
                   <label for="contract-supplier">{{ 'common.supplier' | translate }}</label>
                   <p-select
                     inputId="contract-supplier"
@@ -91,7 +91,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                   />
                 </div>
 
-                <div class="contracts__field">
+                <div class="inventory-field">
                   <label for="contract-status">{{ 'common.status' | translate }}</label>
                   <p-select
                     inputId="contract-status"
@@ -104,7 +104,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                   />
                 </div>
 
-                <div class="contracts__checkbox">
+                <div class="inventory-checkbox">
                   <p-checkbox inputId="contract-active" [binary]="true" [ngModel]="activeOnly()" (ngModelChange)="onActiveOnlyChange($event)" />
                   <label for="contract-active">{{ 'supplierContracts.inForceToday' | translate }}</label>
                 </div>
@@ -238,12 +238,12 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
       [header]="'supplierContracts.create' | translate"
     >
       <form class="contracts__form" [formGroup]="form" (ngSubmit)="submit()">
-        <div class="contracts__field">
+        <div class="inventory-field">
           <label for="new-number">{{ 'supplierContracts.number' | translate }}</label>
           <input id="new-number" pInputText formControlName="contractNumber" />
         </div>
 
-        <div class="contracts__field">
+        <div class="inventory-field">
           <label for="new-supplier">{{ 'common.supplier' | translate }}</label>
           <p-select
             inputId="new-supplier"
@@ -254,29 +254,29 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
           />
         </div>
 
-        <div class="contracts__field">
+        <div class="inventory-field">
           <label for="new-currency">{{ 'supplierContracts.currency' | translate }}</label>
           <input id="new-currency" pInputText formControlName="currencyCode" maxlength="3" />
           <p class="contracts__hint">{{ 'supplierContracts.currencyHint' | translate }}</p>
         </div>
 
-        <div class="contracts__field">
+        <div class="inventory-field">
           <label for="new-from">{{ 'supplierContracts.effectiveFrom' | translate }}</label>
           <p-datepicker inputId="new-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" appendTo="body" />
         </div>
 
-        <div class="contracts__field">
+        <div class="inventory-field">
           <label for="new-to">{{ 'supplierContracts.effectiveTo' | translate }}</label>
           <p-datepicker inputId="new-to" formControlName="effectiveTo" dateFormat="yy-mm-dd" appendTo="body" />
           <p class="contracts__hint">{{ 'supplierContracts.effectiveToHint' | translate }}</p>
         </div>
 
-        <div class="contracts__field">
+        <div class="inventory-field">
           <label for="new-payment">{{ 'supplierContracts.paymentTerms' | translate }}</label>
           <input id="new-payment" pInputText formControlName="paymentTerms" />
         </div>
 
-        <div class="contracts__dialog-actions">
+        <div class="inventory-dialog-actions">
           <p-button
             type="button"
             severity="secondary"

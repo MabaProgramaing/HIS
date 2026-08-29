@@ -48,7 +48,7 @@ import { QuarantineService } from './quality.service';
         </header>
 
         <div class="quarantine__filters">
-          <label class="quarantine__toggle" for="quarantine-include-rejected">
+          <label class="inventory-checkbox" for="quarantine-include-rejected">
             <p-checkbox
               inputId="quarantine-include-rejected"
               [binary]="true"
@@ -129,17 +129,17 @@ import { QuarantineService } from './quality.service';
               ({{ 'quality.quarantine.held' | translate }}: {{ row.quantity | number: '1.0-4' }})
             </p>
 
-            <label class="quarantine__field" for="quarantine-quantity">
+            <label class="inventory-field" for="quarantine-quantity">
               {{ 'common.quantity' | translate }}
               <input id="quarantine-quantity" pInputText type="number" min="0" [max]="row.quantity" formControlName="quantity" />
             </label>
 
-            <label class="quarantine__field" for="quarantine-reason">
+            <label class="inventory-field" for="quarantine-reason">
               {{ 'quality.quarantine.reason' | translate }}
               <input id="quarantine-reason" pInputText formControlName="reason" />
             </label>
 
-            <div class="quarantine__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"

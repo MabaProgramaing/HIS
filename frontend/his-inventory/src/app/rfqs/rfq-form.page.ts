@@ -49,7 +49,7 @@ import { RfqService } from './rfq.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="rfq-form__form">
-            <label class="rfq-form__field" for="rfq-suppliers">
+            <label class="inventory-field" for="rfq-suppliers">
               {{ 'rfqs.invitedSuppliers' | translate }} <span aria-hidden="true">*</span>
               <p-multiselect
                 inputId="rfq-suppliers"
@@ -63,12 +63,12 @@ import { RfqService } from './rfq.service';
               />
             </label>
 
-            <label class="rfq-form__field">
+            <label class="inventory-field">
               {{ 'rfqs.responseDue' | translate }}
               <input pInputText type="date" formControlName="responseDueDate" />
             </label>
 
-            <label class="rfq-form__field">
+            <label class="inventory-field">
               {{ 'rfqs.notes' | translate }}
               <input pInputText formControlName="notes" />
             </label>
@@ -77,7 +77,7 @@ import { RfqService } from './rfq.service';
             <div formArrayName="lines" class="rfq-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="rfq-form__line">
-                  <label class="rfq-form__field" [attr.for]="'rfq-item-' + i">
+                  <label class="inventory-field" [attr.for]="'rfq-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'rfq-item-' + i"
@@ -90,7 +90,7 @@ import { RfqService } from './rfq.service';
                       [placeholder]="'items.list.searchPlaceholder' | translate"
                     />
                   </label>
-                  <label class="rfq-form__field" [attr.for]="'rfq-uom-' + i">
+                  <label class="inventory-field" [attr.for]="'rfq-uom-' + i">
                     {{ 'items.form.uomLabel' | translate }}
                     <p-select
                       [inputId]="'rfq-uom-' + i"
@@ -101,11 +101,11 @@ import { RfqService } from './rfq.service';
                       [placeholder]="'items.form.uomLabel' | translate"
                     />
                   </label>
-                  <label class="rfq-form__field">
+                  <label class="inventory-field">
                     {{ 'rfqs.quantity' | translate }}
                     <input pInputText type="number" step="0.0001" formControlName="quantity" />
                   </label>
-                  <label class="rfq-form__field">
+                  <label class="inventory-field">
                     {{ 'rfqs.specNotes' | translate }}
                     <input pInputText formControlName="specNotes" />
                   </label>

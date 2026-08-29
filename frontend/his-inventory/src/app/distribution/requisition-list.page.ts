@@ -106,7 +106,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             [placeholder]="'requisitions58.allStatuses' | translate"
           />
 
-          <label class="requisition-list__toggle" for="requisition-backordered">
+          <label class="inventory-checkbox" for="requisition-backordered">
             <p-checkbox
               inputId="requisition-backordered"
               [binary]="true"
@@ -186,7 +186,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
         [header]="'requisitions58.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="requisition-list__form">
-          <label class="requisition-list__field" for="requisition-requesting">
+          <label class="inventory-field" for="requisition-requesting">
             {{ 'requisitions58.requesting' | translate }}
             <p-select
               inputId="requisition-requesting"
@@ -197,7 +197,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="requisition-list__field" for="requisition-supplying">
+          <label class="inventory-field" for="requisition-supplying">
             {{ 'requisitions58.supplying' | translate }}
             <p-select
               inputId="requisition-supplying"
@@ -208,7 +208,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="requisition-list__field" for="requisition-item">
+          <label class="inventory-field" for="requisition-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="requisition-item"
@@ -221,12 +221,12 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="requisition-list__field" for="requisition-quantity">
+          <label class="inventory-field" for="requisition-quantity">
             {{ 'common.quantity' | translate }}
             <input id="requisition-quantity" pInputText type="number" min="0" formControlName="quantity" />
           </label>
 
-          <label class="requisition-list__field" for="requisition-priority">
+          <label class="inventory-field" for="requisition-priority">
             {{ 'requisitions58.priority' | translate }}
             <p-select
               inputId="requisition-priority"
@@ -237,17 +237,17 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="requisition-list__field" for="requisition-needed-by">
+          <label class="inventory-field" for="requisition-needed-by">
             {{ 'requisitions58.neededBy' | translate }}
             <p-datepicker inputId="requisition-needed-by" formControlName="neededByDate" dateFormat="yy-mm-dd" />
           </label>
 
-          <label class="requisition-list__field" for="requisition-cost-centre">
+          <label class="inventory-field" for="requisition-cost-centre">
             {{ 'requisitions58.costCentre' | translate }}
             <input id="requisition-cost-centre" pInputText formControlName="costCenterReference" />
           </label>
 
-          <div class="requisition-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

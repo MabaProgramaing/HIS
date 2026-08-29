@@ -46,17 +46,17 @@ import { KpiService } from './kpi.service';
         </header>
 
         <form [formGroup]="filterForm" (ngSubmit)="load()" class="kpis__filters">
-          <label class="kpis__field" for="kpi-from">
+          <label class="inventory-field" for="kpi-from">
             {{ 'consignment.effectiveFrom' | translate }}
             <input id="kpi-from" pInputText type="date" formControlName="periodStart" />
           </label>
 
-          <label class="kpis__field" for="kpi-to">
+          <label class="inventory-field" for="kpi-to">
             {{ 'consignment.effectiveTo' | translate }}
             <input id="kpi-to" pInputText type="date" formControlName="periodEnd" />
           </label>
 
-          <label class="kpis__field" for="kpi-warehouse">
+          <label class="inventory-field" for="kpi-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="kpi-warehouse"

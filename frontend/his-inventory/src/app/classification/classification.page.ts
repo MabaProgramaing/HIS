@@ -245,27 +245,27 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             {{ 'classification.analysisHint' | translate }}
           </p-message>
 
-          <label class="classification__field" for="abc-from">
+          <label class="inventory-field" for="abc-from">
             {{ 'consignment.effectiveFrom' | translate }}
             <input id="abc-from" pInputText type="date" formControlName="periodStart" />
           </label>
 
-          <label class="classification__field" for="abc-to">
+          <label class="inventory-field" for="abc-to">
             {{ 'consignment.effectiveTo' | translate }}
             <input id="abc-to" pInputText type="date" formControlName="periodEnd" />
           </label>
 
-          <label class="classification__field" for="abc-a">
+          <label class="inventory-field" for="abc-a">
             {{ 'classification.aThreshold' | translate }}
             <input id="abc-a" pInputText type="number" min="1" max="99" formControlName="classAThresholdPercent" />
           </label>
 
-          <label class="classification__field" for="abc-b">
+          <label class="inventory-field" for="abc-b">
             {{ 'classification.bThreshold' | translate }}
             <input id="abc-b" pInputText type="number" min="1" max="99" formControlName="classBThresholdPercent" />
           </label>
 
-          <div class="classification__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -295,7 +295,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             {{ 'classification.vedHint' | translate }}
           </p-message>
 
-          <label class="classification__field" for="ved-class">
+          <label class="inventory-field" for="ved-class">
             {{ 'classification.ved' | translate }}
             <p-select
               inputId="ved-class"
@@ -306,7 +306,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             />
           </label>
 
-          <label class="classification__field" for="ved-rationale">
+          <label class="inventory-field" for="ved-rationale">
             {{ 'classification.rationale' | translate }}
             <input id="ved-rationale" pInputText formControlName="rationale" />
           </label>
@@ -317,7 +317,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             </p>
           }
 
-          <div class="classification__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"

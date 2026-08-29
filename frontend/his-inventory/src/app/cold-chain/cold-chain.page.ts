@@ -244,7 +244,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
 
             <p-tabpanel value="readings">
               <div class="cold-chain__filters">
-                <label class="cold-chain__checkbox" for="excursions-only">
+                <label class="inventory-checkbox" for="excursions-only">
                   <p-checkbox
                     inputId="excursions-only"
                     [ngModel]="excursionsOnly()"
@@ -309,7 +309,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
         [header]="'coldChain.recordReading' | translate"
       >
         <form [formGroup]="readingForm" (ngSubmit)="submitReading()" class="cold-chain__form">
-          <label class="cold-chain__field" for="cc-warehouse">
+          <label class="inventory-field" for="cc-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="cc-warehouse"
@@ -320,7 +320,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="cold-chain__field" for="cc-location">
+          <label class="inventory-field" for="cc-location">
             {{ 'coldChain.location' | translate }}
             <p-select
               inputId="cc-location"
@@ -332,12 +332,12 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="cold-chain__field" for="cc-temp">
+          <label class="inventory-field" for="cc-temp">
             {{ 'coldChain.temperature' | translate }}
             <input id="cc-temp" pInputText type="number" step="0.1" formControlName="temperatureCelsius" />
           </label>
 
-          <label class="cold-chain__field" for="cc-source">
+          <label class="inventory-field" for="cc-source">
             {{ 'coldChain.source' | translate }}
             <p-select
               inputId="cc-source"
@@ -348,7 +348,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="cold-chain__field" for="cc-notes">
+          <label class="inventory-field" for="cc-notes">
             {{ 'replenishment.notes' | translate }}
             <input id="cc-notes" pInputText formControlName="notes" />
           </label>
@@ -357,7 +357,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             {{ 'coldChain.recordHint' | translate }}
           </p-message>
 
-          <div class="cold-chain__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -386,17 +386,17 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
               }}
             </p-message>
 
-            <label class="cold-chain__checkbox" for="cc-usable">
+            <label class="inventory-checkbox" for="cc-usable">
               <p-checkbox inputId="cc-usable" formControlName="stockIsUsable" [binary]="true" />
               {{ 'coldChain.stockIsUsable' | translate }}
             </label>
 
-            <label class="cold-chain__field" for="cc-review-notes">
+            <label class="inventory-field" for="cc-review-notes">
               {{ 'coldChain.reviewNotes' | translate }}
               <textarea id="cc-review-notes" pTextarea rows="4" formControlName="reviewNotes"></textarea>
             </label>
 
-            <div class="cold-chain__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
