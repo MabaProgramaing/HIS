@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
+  ConfirmDialogService,
   LocalizedNamePipe,
   PermissionService,
   ToastService,
@@ -96,9 +97,7 @@ import { BarcodeService } from './barcode.service';
                 <p-button [label]="'barcodes.resolve' | translate" [loading]="scanning()" (onClick)="submitScan()" />
               </div>
 
-              <p-message severity="info" [closable]="false">
-                {{ 'barcodes.scanHint' | translate }}
-              </p-message>
+              <p class="barcodes__hint">{{ 'barcodes.scanHint' | translate }}</p>
 
               @if (scanResult(); as result) {
                 <div class="barcodes__result">
@@ -235,9 +234,7 @@ import { BarcodeService } from './barcode.service';
                 </div>
               }
 
-              <p-message severity="info" [closable]="false">
-                {{ 'barcodes.templateHint' | translate }}
-              </p-message>
+              <p class="barcodes__hint">{{ 'barcodes.templateHint' | translate }}</p>
 
               <div class="barcodes__card">
                 <p-table [value]="templates()" dataKey="id" styleClass="inventory-table">
@@ -457,6 +454,7 @@ export class BarcodePage {
   private readonly barcodeService = inject(BarcodeService);
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly permissionService = inject(PermissionService);
@@ -611,7 +609,19 @@ export class BarcodePage {
       });
   }
 
-  protected deactivate(row: ItemBarcode): void {
+  protected async deactivate(row: ItemBarcode): Promise<void> {
+    // Retiring a code stops it scanning. Worth a confirmation: on a scanner the failure is silent —
+    // the code simply stops resolving, with nothing on screen to say why.
+    const confirmed = await this.confirmDialogService.confirm({
+      title: this.translate.instant('barcodes.deactivateConfirmTitle'),
+      message: this.translate.instant('barcodes.deactivateConfirmMessage', { code: row.code }),
+      confirmLabel: this.translate.instant('replenishment.deactivate'),
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
     this.barcodeService.deactivate(row.id, crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('barcodes.deactivatedToast'));

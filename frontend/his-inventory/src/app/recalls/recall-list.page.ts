@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -90,6 +91,32 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
           }
         </header>
 
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card inventory-kpi-card--danger">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
+              {{ 'recalls.kpiActive' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().active }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-ban" aria-hidden="true"></i></span>
+              {{ 'recalls.kpiBlocked' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().blocked }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+              {{ 'recalls.kpiLots' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().lots }}</span>
+          </div>
+        </div>
+
         <div class="recall-list__filters">
           <p-iconfield class="recall-list__search">
             <p-inputicon styleClass="pi pi-search" />
@@ -123,7 +150,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
         </div>
 
         <div class="recall-list__card">
-          <p-table [value]="recalls()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
+          <p-table [value]="recalls()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
                 <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
@@ -135,7 +162,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr>
+              <tr (click)="openDetail(row)" class="recall-list__row">
                 <td>
                   {{ row.number }}
                   @if (row.externalReference) {
@@ -153,7 +180,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
                 <td>
                   <p-tag [severity]="statusSeverity(row.status)" [value]="'recalls.statusValue.' + row.status | translate" />
                 </td>
-                <td class="recall-list__row-actions">
+                <td class="recall-list__row-actions" (click)="$event.stopPropagation()">
                   <p-button [text]="true" [label]="'recalls.impact' | translate" (onClick)="openImpact(row)" />
 
                   @if (row.status === 'Draft' && permissionService.hasPermission('inventory:recalls:activate')) {
@@ -351,6 +378,7 @@ export class RecallListPage {
   private readonly recallService = inject(RecallService);
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -396,12 +424,28 @@ export class RecallListPage {
     this.items().map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
   );
 
+  /** An active recall is the urgent case; blocked quantity says how much stock it caught. */
+  protected readonly kpis = computed(() => {
+    const rows = this.recalls();
+    return {
+      active: rows.filter((r) => r.status === 'Active').length,
+      blocked: rows.reduce((sum, r) => sum + r.totalQuantityBlocked, 0),
+      lots: rows.reduce((sum, r) => sum + r.affectedLotCount, 0),
+    };
+  });
+
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
 
   constructor() {
     this.load(true);
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+  }
+
+
+  /** Rows open the full record; the action buttons stop propagation so they still act in place. */
+  protected openDetail(row: { id: string }): void {
+    this.router.navigate(['/recalls', row.id]);
   }
 
   protected statusSeverity(status: ProductRecallStatus): TagSeverity {

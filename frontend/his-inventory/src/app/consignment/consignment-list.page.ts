@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -31,7 +32,6 @@ import {
   CONSIGNMENT_STATUSES,
   CONSUMPTION_STATUSES,
   ConsignmentAgreement,
-  ConsignmentAgreementLine,
   ConsignmentAgreementStatus,
   ConsignmentConsumption,
   ConsignmentModel,
@@ -140,7 +140,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
               </div>
 
               <div class="consignment__card">
-                <p-table [value]="agreements()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
+                <p-table [value]="agreements()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
                   <ng-template #header>
                     <tr>
                       <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
@@ -152,7 +152,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
-                    <tr>
+                    <tr (click)="openDetail(row)" class="consignment__row">
                       <td>
                         {{ row.number }}
                         @if (row.externalReference) {
@@ -168,8 +168,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                           [value]="'consignment.statusValue.' + row.status | translate"
                         />
                       </td>
-                      <td class="consignment__row-actions">
-                        <p-button [text]="true" [label]="'consignment.heldStock' | translate" (onClick)="openLines(row)" />
+                      <td class="consignment__row-actions" (click)="$event.stopPropagation()">
 
                         @if (permissionService.hasPermission('inventory:consignment:write')) {
                           @if (row.status === 'Draft' || row.status === 'Suspended') {
@@ -233,9 +232,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                 />
               </div>
 
-              <p-message severity="info" [closable]="false">
-                {{ 'consignment.consumptionHint' | translate }}
-              </p-message>
+              <p class="consignment__hint">{{ 'consignment.consumptionHint' | translate }}</p>
 
               <div class="consignment__card">
                 <p-table [value]="consumptions()" dataKey="id" styleClass="inventory-table">
@@ -263,7 +260,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                           [value]="'consignment.consumptionStatusValue.' + row.status | translate"
                         />
                       </td>
-                      <td class="consignment__row-actions">
+                      <td class="consignment__row-actions" (click)="$event.stopPropagation()">
                         @if (permissionService.hasPermission('inventory:consignment:settle')) {
                           @if (row.status === 'PendingSettlement' || row.status === 'Disputed') {
                             <p-button [text]="true" [label]="'consignment.invoice' | translate" (onClick)="openInvoice(row)" />
@@ -297,9 +294,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             </p-tabpanel>
 
             <p-tabpanel value="replenishment">
-              <p-message severity="info" [closable]="false">
-                {{ 'consignment.replenishmentHint' | translate }}
-              </p-message>
+              <p class="consignment__hint">{{ 'consignment.replenishmentHint' | translate }}</p>
 
               <div class="consignment__card">
                 <p-table [value]="replenishment()" styleClass="inventory-table">
@@ -422,83 +417,6 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
         </form>
       </p-dialog>
 
-      <p-dialog
-        [visible]="linesFor() !== null"
-        (visibleChange)="onLinesDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '48rem' }"
-        [header]="'consignment.heldStockDialogTitle' | translate"
-      >
-        <div class="consignment__lines">
-          <p-message severity="info" [closable]="false">
-            {{ 'consignment.heldStockHint' | translate }}
-          </p-message>
-
-          <p-table [value]="lines()" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'consignment.unitPrice' | translate }}</th>
-                <th>{{ 'consignment.onShelf' | translate }}</th>
-                <th>{{ 'consignment.reorderPoint' | translate }}</th>
-                <th>{{ 'consignment.target' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                <td>{{ line.unitPrice | number: '1.2-2' }} {{ line.currencyCode }}</td>
-                <td>{{ line.quantityOnShelf | number: '1.0-4' }}</td>
-                <td>{{ line.reorderPoint ?? '—' }}</td>
-                <td>{{ line.targetQuantity ?? '—' }}</td>
-                <td>
-                  @if (permissionService.hasPermission('inventory:consignment:write')) {
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [label]="'common.remove' | translate"
-                      (onClick)="removeLine(line)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <p class="inventory-empty__title">{{ 'consignment.noLines' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-
-          @if (permissionService.hasPermission('inventory:consignment:write')) {
-            <form [formGroup]="lineForm" (ngSubmit)="submitLine()" class="consignment__line-form">
-              <p-select
-                formControlName="itemId"
-                [options]="itemOptions()"
-                optionLabel="label"
-                optionValue="value"
-                [filter]="true"
-                filterBy="label"
-                [placeholder]="'common.item' | translate"
-              />
-              <input pInputText type="number" min="0" formControlName="unitPrice"
-                     [placeholder]="'consignment.unitPrice' | translate" />
-              <input pInputText formControlName="currencyCode"
-                     [placeholder]="'consignment.currency' | translate" />
-              <input pInputText type="number" min="0" formControlName="reorderPoint"
-                     [placeholder]="'consignment.reorderPoint' | translate" />
-              <input pInputText type="number" min="0" formControlName="targetQuantity"
-                     [placeholder]="'consignment.target' | translate" />
-              <p-button type="submit" [disabled]="lineForm.invalid" [label]="'consignment.addItem' | translate" />
-            </form>
-          }
-        </div>
-      </p-dialog>
 
       <p-dialog
         [visible]="invoicing() !== null"
@@ -570,6 +488,7 @@ export class ConsignmentListPage {
   private readonly supplierService = inject(SupplierService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -578,7 +497,6 @@ export class ConsignmentListPage {
   protected readonly agreements = signal<ConsignmentAgreement[]>([]);
   protected readonly consumptions = signal<ConsignmentConsumption[]>([]);
   protected readonly replenishment = signal<ConsignmentReplenishment[]>([]);
-  protected readonly lines = signal<ConsignmentAgreementLine[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -592,7 +510,6 @@ export class ConsignmentListPage {
   protected readonly hasMore = signal(false);
   protected readonly submitting = signal(false);
   protected readonly creating = signal(false);
-  protected readonly linesFor = signal<ConsignmentAgreement | null>(null);
   protected readonly invoicing = signal<ConsignmentConsumption | null>(null);
   protected readonly disputing = signal<ConsignmentConsumption | null>(null);
 
@@ -606,13 +523,6 @@ export class ConsignmentListPage {
     externalReference: [''],
   });
 
-  protected readonly lineForm = this.formBuilder.nonNullable.group({
-    itemId: ['', [Validators.required]],
-    unitPrice: [0 as number | null, [Validators.required, Validators.min(0)]],
-    currencyCode: ['JOD', [Validators.required, Validators.maxLength(3)]],
-    reorderPoint: [null as number | null],
-    targetQuantity: [null as number | null],
-  });
 
   protected readonly invoiceForm = this.formBuilder.nonNullable.group({
     supplierInvoiceReference: ['', [Validators.required]],
@@ -657,6 +567,12 @@ export class ConsignmentListPage {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set([...warehouses]));
     this.supplierService.list().subscribe((suppliers) => this.suppliers.set([...suppliers]));
+  }
+
+
+  /** Rows open the full record; the action buttons stop propagation so they still act in place. */
+  protected openDetail(row: { id: string }): void {
+    this.router.navigate(['/consignment', row.id]);
   }
 
   protected agreementSeverity(status: ConsignmentAgreementStatus): TagSeverity {
@@ -762,68 +678,9 @@ export class ConsignmentListPage {
       });
   }
 
-  protected openLines(row: ConsignmentAgreement): void {
-    this.linesFor.set(row);
-    this.lineForm.reset({ itemId: '', unitPrice: 0, currencyCode: 'JOD', reorderPoint: null, targetQuantity: null });
-    this.refreshLines(row.id);
-  }
 
-  protected onLinesDialogVisibleChange(visible: boolean): void {
-    if (!visible) {
-      this.linesFor.set(null);
-      this.lines.set([]);
-    }
-  }
 
-  protected submitLine(): void {
-    const agreement = this.linesFor();
-    if (!agreement || this.lineForm.invalid) {
-      return;
-    }
 
-    const value = this.lineForm.getRawValue();
-
-    this.consignmentService
-      .addLine(
-        agreement.id,
-        {
-          itemId: value.itemId,
-          unitPrice: value.unitPrice ?? 0,
-          currencyCode: value.currencyCode,
-          reorderPoint: value.reorderPoint,
-          targetQuantity: value.targetQuantity,
-        },
-        crypto.randomUUID(),
-      )
-      .subscribe({
-        next: () => {
-          this.toastService.success(this.translate.instant('consignment.lineAddedToast'));
-          this.lineForm.reset({ itemId: '', unitPrice: 0, currencyCode: 'JOD', reorderPoint: null, targetQuantity: null });
-          this.refreshLines(agreement.id);
-          this.loadAgreements(true);
-        },
-        error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('consignment.lineError'));
-        },
-      });
-  }
-
-  protected removeLine(line: ConsignmentAgreementLine): void {
-    const agreement = this.linesFor();
-    if (!agreement) {
-      return;
-    }
-
-    this.consignmentService.removeLine(agreement.id, line.id).subscribe({
-      next: () => {
-        this.refreshLines(agreement.id);
-        this.loadAgreements(true);
-      },
-      error: (error: { error?: { detail?: string } }) => {
-        this.toastService.error(error.error?.detail ?? this.translate.instant('consignment.lineError'));
-      },
-    });
-  }
 
   protected activate(row: ConsignmentAgreement): void {
     this.act(
@@ -953,12 +810,6 @@ export class ConsignmentListPage {
     });
   }
 
-  private refreshLines(agreementId: string): void {
-    this.consignmentService.getAgreementLines(agreementId).subscribe({
-      next: (lines) => this.lines.set([...lines]),
-      error: () => this.toastService.error(this.translate.instant('consignment.loadError')),
-    });
-  }
 
   private loadConsumptions(): void {
     this.consignmentService.listConsumptions(null, null, this.consumptionStatusFilter()).subscribe({

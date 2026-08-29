@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -89,6 +90,32 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
           }
         </header>
 
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card inventory-kpi-card--warning">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-hourglass" aria-hidden="true"></i></span>
+              {{ 'disposals.kpiAwaiting' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().awaitingApproval }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-verified" aria-hidden="true"></i></span>
+              {{ 'disposals.kpiApproved' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().approved }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-trash" aria-hidden="true"></i></span>
+              {{ 'disposals.kpiDisposed' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ kpis().disposed }}</span>
+          </div>
+        </div>
+
         <div class="disposal-list__filters">
           <p-iconfield class="disposal-list__search">
             <p-inputicon styleClass="pi pi-search" />
@@ -122,7 +149,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
         </div>
 
         <div class="disposal-list__card">
-          <p-table [value]="disposals()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
+          <p-table [value]="disposals()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
                 <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
@@ -135,7 +162,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr>
+              <tr (click)="openDetail(row)" class="disposal-list__row">
                 <td>{{ row.number }}</td>
                 <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
                 <td>{{ row.quantity | number: '1.0-4' }}</td>
@@ -147,7 +174,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
                     [value]="'disposals.statusValue.' + row.status | translate"
                   />
                 </td>
-                <td class="disposal-list__row-actions">
+                <td class="disposal-list__row-actions" (click)="$event.stopPropagation()">
                   @if (row.status === 'Draft' && permissionService.hasPermission('inventory:disposals:write')) {
                     <p-button [text]="true" [label]="'disposals.submit' | translate" (onClick)="submit(row)" />
                   }
@@ -371,6 +398,7 @@ export class DisposalListPage {
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -433,6 +461,16 @@ export class DisposalListPage {
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
 
+  /** Approval is the gate that matters here, so the tiles track where requests are stuck. */
+  protected readonly kpis = computed(() => {
+    const rows = this.disposals();
+    return {
+      awaitingApproval: rows.filter((r) => r.status === 'Submitted' || r.status === 'PendingExternalApproval').length,
+      approved: rows.filter((r) => r.status === 'Approved').length,
+      disposed: rows.filter((r) => r.status === 'Disposed').length,
+    };
+  });
+
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
 
@@ -440,6 +478,12 @@ export class DisposalListPage {
     this.load(true);
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set([...warehouses]));
+  }
+
+
+  /** Rows open the full record; the action buttons stop propagation so they still act in place. */
+  protected openDetail(row: { id: string }): void {
+    this.router.navigate(['/disposals', row.id]);
   }
 
   protected statusSeverity(status: DisposalRequestStatus): TagSeverity {

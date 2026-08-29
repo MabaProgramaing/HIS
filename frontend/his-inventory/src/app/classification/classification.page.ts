@@ -122,9 +122,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
                 />
               </div>
 
-              <p-message severity="info" [closable]="false">
-                {{ 'classification.axesHint' | translate }}
-              </p-message>
+              <p class="classification__hint">{{ 'classification.axesHint' | translate }}</p>
 
               <div class="classification__card">
                 <p-table [value]="classifications()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
@@ -189,9 +187,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             </p-tabpanel>
 
             <p-tabpanel value="unclassified">
-              <p-message severity="warn" [closable]="false">
-                {{ 'classification.unclassifiedHint' | translate }}
-              </p-message>
+              <p class="classification__hint">{{ 'classification.unclassifiedHint' | translate }}</p>
 
               <div class="classification__card">
                 <p-table [value]="unclassified()" dataKey="itemId" styleClass="inventory-table">

@@ -81,6 +81,32 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           }
         </header>
 
+        <div class="inventory-kpi-grid">
+          <div class="inventory-kpi-card inventory-kpi-card--danger">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-arrow-down" aria-hidden="true"></i></span>
+              {{ 'replenishment.kpiBreached' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ breachedCount() }}</span>
+          </div>
+
+          <div class="inventory-kpi-card inventory-kpi-card--warning">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+              {{ 'replenishment.kpiEmptyBins' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ emptyBinCount() }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
+              {{ 'replenishment.kpiLevels' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ parLevels().length }}</span>
+          </div>
+        </div>
+
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
           <p-tablist>
             <p-tab value="par-levels">{{ 'replenishment.parLevels' | translate }}</p-tab>
@@ -111,9 +137,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                 </label>
               </div>
 
-              <p-message severity="info" [closable]="false">
-                {{ 'replenishment.parLevelHint' | translate }}
-              </p-message>
+              <p class="replenishment__hint">{{ 'replenishment.parLevelHint' | translate }}</p>
 
               <div class="replenishment__card">
                 <p-table [value]="parLevels()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
@@ -187,9 +211,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                 />
               </div>
 
-              <p-message severity="info" [closable]="false">
-                {{ 'replenishment.kanbanHint' | translate }}
-              </p-message>
+              <p class="replenishment__hint">{{ 'replenishment.kanbanHint' | translate }}</p>
 
               <div class="replenishment__card">
                 <p-table [value]="bins()" dataKey="id" styleClass="inventory-table">
@@ -400,6 +422,12 @@ export class ReplenishmentPage {
   protected readonly parDialogOpen = signal(false);
   protected readonly editing = signal<StockParLevel | null>(null);
   protected readonly binFor = signal<StockParLevel | null>(null);
+
+
+  /** The two numbers somebody has to act on: levels breached, and bins waiting to be refilled. */
+  protected readonly breachedCount = computed(() => this.parLevels().filter((p) => p.isBreached).length);
+
+  protected readonly emptyBinCount = computed(() => this.bins().filter((b) => b.state === 'Empty').length);
 
   protected readonly parForm = this.formBuilder.nonNullable.group({
     itemId: ['', [Validators.required]],

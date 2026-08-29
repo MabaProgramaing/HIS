@@ -476,8 +476,10 @@
     "masterData": "Master Data",
     "procurement": "Procurement",
     "receivingQuality": "Receiving & Quality",
-    "stockOperations": "Stock Operations",
-    "monitoringReports": "Monitoring & Reports"
+    "stockMovement": "Stock Movement",
+    "stockControl": "Stock Control",
+    "analysis": "Analysis",
+    "monitoring": "Monitoring"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1866,7 +1868,21 @@
       "Draft": "Draft",
       "Posted": "Posted",
       "Cancelled": "Cancelled"
-    }
+    },
+    "kpiDraft": "Draft",
+    "kpiPosted": "Posted",
+    "kpiCancelled": "Cancelled",
+    "backToList": "Back to returns",
+    "whyReturned": "Why it came back",
+    "auditTrail": "Audit trail",
+    "evidence": "Evidence",
+    "returnedAt": "Returned",
+    "postedAt": "Posted",
+    "ledgerEntry": "Ledger entry",
+    "notPostedYet": "Not posted yet",
+    "originalIssue": "Original issue",
+    "notFound": "That return was not found.",
+    "ledgerHint": "The original issue is left exactly as posted. An auditor should see that stock went out and later came back, not that it never left."
   },
   "disposals": {
     "subtitle": "Requests to destroy stock, and the record of the destruction. Nothing leaves the balance until it is approved.",
@@ -1941,7 +1957,22 @@
       "Damaged": "Damaged",
       "Expired": "Expired",
       "RecallHold": "Recall hold"
-    }
+    },
+    "kpiAwaiting": "Awaiting approval",
+    "kpiApproved": "Approved, not yet destroyed",
+    "kpiDisposed": "Disposed",
+    "backToList": "Back to disposals",
+    "justificationSection": "Justification",
+    "approvalTrail": "Approval trail",
+    "destructionEvidence": "Destruction evidence",
+    "requestedAt": "Requested",
+    "approvedAt": "Approved",
+    "disposedAt": "Destroyed",
+    "rejectionReason": "Rejection reason",
+    "notDestroyedYet": "Not destroyed yet",
+    "notFound": "That disposal request was not found.",
+    "approvalHint": "Approval authorises the destruction; it does not perform it. The goods still have to be destroyed and recorded separately.",
+    "evidenceHint": "Destruction has no reversing entry, so the certificate and witness are what an inspector asks for."
   },
   "recalls": {
     "subtitle": "Recalled batches: what is still on the shelf, and who already received it.",
@@ -2002,7 +2033,16 @@
       "Active": "Active",
       "Closed": "Closed",
       "Cancelled": "Withdrawn"
-    }
+    },
+    "kpiActive": "Active recalls",
+    "kpiBlocked": "Quantity blocked",
+    "kpiLots": "Batches affected",
+    "backToList": "Back to recalls",
+    "announcedAt": "Announced",
+    "activatedAt": "Activated",
+    "closedAt": "Closed",
+    "noBlockedLots": "No batches were blocked.",
+    "notFound": "That recall was not found."
   },
   "consignment": {
     "subtitle": "The supplier's stock on our shelves. We owe nothing for it until it is used.",
@@ -2083,7 +2123,9 @@
       "Invoiced": "Invoiced",
       "Settled": "Paid",
       "Disputed": "Disputed"
-    }
+    },
+    "backToList": "Back to agreements",
+    "notFound": "That agreement was not found."
   },
   "replenishment": {
     "subtitle": "Per-warehouse stock levels, and the two-bin loops that need nobody to read a report.",
@@ -2133,7 +2175,10 @@
       "InUse": "In use",
       "Empty": "Empty",
       "Replenishing": "Replenishing"
-    }
+    },
+    "kpiBreached": "Levels breached",
+    "kpiEmptyBins": "Bins to refill",
+    "kpiLevels": "Levels configured"
   },
   "classification": {
     "subtitle": "Two axes: what an item costs to run, and what happens to a patient when it is not there.",
@@ -2234,7 +2279,9 @@
       "Code128": "Code 128",
       "Gs1DataMatrix": "GS1 DataMatrix",
       "QrCode": "QR code"
-    }
+    },
+    "deactivateConfirmTitle": "Retire this barcode?",
+    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read."
   },
   "coldChain": {
     "subtitle": "Whether the fridge held it, not just whether it arrived cold.",
@@ -2289,7 +2336,10 @@
       "UnderReview": "Awaiting assessment",
       "ResolvedStockUsable": "Stock usable",
       "ResolvedStockCompromised": "Stock compromised"
-    }
+    },
+    "kpiFailing": "Out of range now",
+    "kpiNeverRead": "Never read",
+    "kpiInRange": "In range"
   },
   "scorecards": {
     "subtitle": "How suppliers actually performed — measured from orders, receipts and inspections, not stored.",
