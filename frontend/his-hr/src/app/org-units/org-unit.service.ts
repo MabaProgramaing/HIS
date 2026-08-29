@@ -42,4 +42,8 @@ export class OrgUnitService {
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/hr/org-units/${id}/active`, { isActive });
   }
+
+  setHead(id: string, employeeId: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/hr/org-units/${id}/head`, { employeeId });
+  }
 }

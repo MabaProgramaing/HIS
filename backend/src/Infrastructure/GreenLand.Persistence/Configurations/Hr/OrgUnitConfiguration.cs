@@ -36,6 +36,11 @@ public sealed class OrgUnitConfiguration : IEntityTypeConfiguration<OrgUnit>
             .HasForeignKey(u => u.CostCenterId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(u => u.HeadEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(u => new { u.FacilityId, u.Code }).IsUnique();
         builder.HasIndex(u => u.ParentId);
         builder.HasIndex(u => u.IsDeleted).HasFilter("\"IsDeleted\" = false");

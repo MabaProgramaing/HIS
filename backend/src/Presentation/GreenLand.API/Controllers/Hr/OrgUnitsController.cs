@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.OrgUnits.Commands.CreateOrgUnit;
 using GreenLand.Application.Features.Hr.OrgUnits.Commands.MoveOrgUnit;
 using GreenLand.Application.Features.Hr.OrgUnits.Commands.SetOrgUnitActive;
+using GreenLand.Application.Features.Hr.OrgUnits.Commands.SetOrgUnitHead;
 using GreenLand.Application.Features.Hr.OrgUnits.Commands.UpdateOrgUnit;
 using GreenLand.Application.Features.Hr.OrgUnits.Queries.GetOrgUnitById;
 using GreenLand.Application.Features.Hr.OrgUnits.Queries.ListOrgUnits;
@@ -21,6 +22,8 @@ public sealed class OrgUnitsController(ISender sender) : ControllerBase
     public sealed record SetActiveRequest(bool IsActive);
 
     public sealed record MoveRequest(Guid? NewParentId);
+
+    public sealed record SetHeadRequest(Guid? EmployeeId);
 
     [HttpGet]
     public async Task<IActionResult> List(
@@ -78,6 +81,13 @@ public sealed class OrgUnitsController(ISender sender) : ControllerBase
     public async Task<IActionResult> SetActive(Guid id, [FromBody] SetActiveRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetOrgUnitActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/head")]
+    public async Task<IActionResult> SetHead(Guid id, [FromBody] SetHeadRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetOrgUnitHeadCommand(id, request.EmployeeId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

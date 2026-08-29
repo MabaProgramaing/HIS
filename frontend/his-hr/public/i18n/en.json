@@ -237,7 +237,10 @@
       "parent": "Parent",
       "noParent": "— (root, no parent)",
       "costCenter": "Cost Center",
-      "noCostCenter": "— (none)"
+      "noCostCenter": "— (none)",
+      "head": "Head",
+      "noHead": "— (none)",
+      "saveHead": "Save Head"
     },
     "toast": {
       "facilityRequired": "A facility must be selected before creating an org unit.",
@@ -247,7 +250,9 @@
       "updated": "Org unit updated.",
       "created": "Org unit created.",
       "saveFailed": "Failed to save org unit.",
-      "loadFailed": "Failed to load org units."
+      "loadFailed": "Failed to load org units.",
+      "headUpdated": "Org unit head updated.",
+      "headUpdateFailed": "Failed to update org unit head."
     },
     "types": {
       "campus": "Campus",
