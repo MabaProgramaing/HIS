@@ -25,22 +25,29 @@ public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContex
     {
         var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date);
 
+        // Filtering happens before projecting into EmployeeRow, not after -- EF Core cannot translate a
+        // Where predicate that reads a property off a client-side record reconstructed from a prior Select
+        // (confirmed live: it throws "could not be translated" the first time this path is ever exercised
+        // with a non-null FacilityId/OrgUnitId, which no test had done before). Filtering the raw join
+        // aliases instead keeps every predicate on real entity properties, which translates fine.
         var query =
             from e in dbContext.Employees.AsNoTracking()
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
             join u in dbContext.OrgUnits.AsNoTracking() on p.OrgUnitId equals u.Id
             join f in dbContext.Facilities.AsNoTracking() on p.FacilityId equals f.Id
-            select new EmployeeRow(
-                e.Id, e.EmployeeNumber, e.Name.FirstName + " " + e.Name.LastName, e.DateOfBirth, e.HireDate, e.EmployeeType,
-                e.EmploymentStatus, e.UpdatedAt, p.Code, p.JobGradeId, u.Id, u.Name, f.Id, f.Name);
+            select new { e, p, u, f };
 
         if (request.FacilityId is not null)
-            query = query.Where(x => x.FacilityId == request.FacilityId);
+            query = query.Where(x => x.f.Id == request.FacilityId);
 
         if (request.OrgUnitId is not null)
-            query = query.Where(x => x.OrgUnitId == request.OrgUnitId);
+            query = query.Where(x => x.u.Id == request.OrgUnitId);
 
-        var rows = await query.ToListAsync(cancellationToken);
+        var rows = await query
+            .Select(x => new EmployeeRow(
+                x.e.Id, x.e.EmployeeNumber, x.e.Name.FirstName + " " + x.e.Name.LastName, x.e.DateOfBirth, x.e.HireDate, x.e.EmployeeType,
+                x.e.EmploymentStatus, x.e.UpdatedAt, x.p.Code, x.p.JobGradeId, x.u.Id, x.u.Name, x.f.Id, x.f.Name))
+            .ToListAsync(cancellationToken);
 
         if (request.ReportType == EmployeeReportType.GradeDistribution)
             return Result.Success(await BuildGradeDistributionAsync(rows, request, cancellationToken));

@@ -36,19 +36,26 @@ public sealed class GetAttendanceReportQueryHandler(IApplicationDbContext dbCont
 
     private async Task<Dictionary<Guid, EmployeeScope>> GetEmployeeScopeAsync(GetAttendanceReportQuery request, CancellationToken cancellationToken)
     {
+        // Filtering happens before projecting into EmployeeScope, not after -- EF Core cannot translate a
+        // Where predicate that reads a property off a client-side record reconstructed from a prior Select
+        // (see GetEmployeeReportQueryHandler's own note on this exact issue). Filtering the raw join aliases
+        // instead keeps every predicate on real entity properties, which translates fine -- and lets the
+        // FacilityId filter join p.FacilityId directly instead of a correlated Positions.Any subquery.
         var query =
             from e in dbContext.Employees.AsNoTracking()
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
             join u in dbContext.OrgUnits.AsNoTracking() on p.OrgUnitId equals u.Id
-            select new EmployeeScope(e.Id, e.Name.FirstName + " " + e.Name.LastName, e.EmployeeNumber, u.Id, u.Name);
+            select new { e, p, u };
 
         if (request.OrgUnitId is not null)
-            query = query.Where(x => x.OrgUnitId == request.OrgUnitId);
+            query = query.Where(x => x.u.Id == request.OrgUnitId);
 
         if (request.FacilityId is not null)
-            query = query.Where(x => dbContext.Positions.Any(p => p.OrgUnitId == x.OrgUnitId && p.FacilityId == request.FacilityId));
+            query = query.Where(x => x.p.FacilityId == request.FacilityId);
 
-        return await query.ToDictionaryAsync(x => x.Id, cancellationToken);
+        return await query
+            .Select(x => new EmployeeScope(x.e.Id, x.e.Name.FirstName + " " + x.e.Name.LastName, x.e.EmployeeNumber, x.u.Id, x.u.Name))
+            .ToDictionaryAsync(x => x.Id, cancellationToken);
     }
 
     private async Task<ReportResultDto> BuildDailyAttendanceAsync(GetAttendanceReportQuery request, CancellationToken cancellationToken)

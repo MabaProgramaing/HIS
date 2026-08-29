@@ -13,7 +13,9 @@ public sealed record GetLeaveReportQuery(
     DateOnly? PeriodEnd = null,
     int DaysAhead = 90,
     int PageNumber = 1,
-    int PageSize = 50) : IQuery<Result<ReportResultDto>>, IRequirePermission
+    int PageSize = 50) : IQuery<Result<ReportResultDto>>, IRequirePermission, IFacilityScopedReportQuery
 {
     public string PermissionCode => "hr:reports:read";
+
+    public Guid? FacilityId { get; set; } = FacilityId;
 }
