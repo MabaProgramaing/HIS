@@ -33,6 +33,7 @@ export const appRoutes: Route[] = [
       { path: 'staff-directory', loadComponent: () => import('./staff-directory/staff-directory.page').then((m) => m.StaffDirectoryPage) },
 
       { path: 'hr-request-types', loadComponent: () => import('./hr-request-types/hr-request-types.page').then((m) => m.HrRequestTypesPage) },
+      { path: 'bulk-import', loadComponent: () => import('./bulk-import/bulk-import.page').then((m) => m.BulkImportPage) },
 
       {
         path: 'cost-centers',

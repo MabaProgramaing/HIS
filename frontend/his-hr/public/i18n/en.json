@@ -67,6 +67,7 @@
     "hrRequestTypes": "Request Types",
     "costCenters": "Cost Centers",
     "multiHospitalSettings": "Multi-Hospital Settings",
+    "bulkImport": "Bulk Import",
     "jobMasterData": "Job Master Data",
     "jobs": "Jobs",
     "workforcePlan": "Workforce Plan",
@@ -319,6 +320,41 @@
       "activated": "Request type activated.",
       "deactivated": "Request type deactivated.",
       "updateStatusFailed": "Failed to update request type status."
+    }
+  },
+  "bulkImport": {
+    "title": "Bulk Import",
+    "intro": "Upload a CSV file to create many records at once. Each row is validated exactly like a single-record entry -- a row that fails is reported, the rest still succeed.",
+    "tabs": {
+      "employees": "Employees",
+      "leaveBalances": "Opening Leave Balances",
+      "contracts": "Contracts"
+    },
+    "employees": {
+      "title": "Import Employees",
+      "columns": "Required columns: FirstName, LastName, Gender (Male/Female), DateOfBirth (YYYY-MM-DD), HireDate (YYYY-MM-DD), EmployeeType, PositionCode, Fte. Optional: EmployeeNumber, ManagerEmployeeNumber, ArabicFullName, PreferredName, Nationality, NationalId, PassportNumber, MaritalStatus, PhoneNumber, MobileNumber, PersonalEmail, WorkEmail, AddressLine, City, Country."
+    },
+    "leaveBalances": {
+      "title": "Import Opening Leave Balances",
+      "columns": "Required columns: EmployeeNumber, LeaveTypeCode, PolicyYear, OpeningBalance, EffectiveDate (YYYY-MM-DD). Optional: Notes. Fails if a balance already exists for that employee/leave type/year."
+    },
+    "contracts": {
+      "title": "Import Contracts",
+      "columns": "Required columns: ContractNumber, EmployeeNumber, PositionCode, ContractType, StartDate (YYYY-MM-DD). Optional: EndDate, ProbationMonths, NoticePeriodDays, BaseSalary, AllowancesTotal, WorkHoursPerWeek, Clauses, Currency."
+    },
+    "uploadButton": "Upload and Import",
+    "resultsTitle": "Results",
+    "resultsSummary": "{{total}} rows -- {{success}} succeeded, {{failed}} failed.",
+    "success": "Success",
+    "failed": "Failed",
+    "columns": {
+      "row": "Row",
+      "detail": "Detail"
+    },
+    "toast": {
+      "allSucceeded": "All rows imported successfully.",
+      "someFailed": "{{count}} row(s) failed -- see the results table below.",
+      "uploadFailed": "Failed to upload the file."
     }
   },
   "costCenters": {

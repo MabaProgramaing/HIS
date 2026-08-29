@@ -67,6 +67,7 @@
     "hrRequestTypes": "أنواع الطلبات",
     "costCenters": "مراكز التكلفة",
     "multiHospitalSettings": "إعدادات تعدد المستشفيات",
+    "bulkImport": "استيراد جماعي",
     "jobMasterData": "بيانات الوظائف الأساسية",
     "jobs": "الوظائف",
     "workforcePlan": "خطة القوى العاملة",
@@ -319,6 +320,41 @@
       "activated": "تم تفعيل نوع الطلب.",
       "deactivated": "تم إلغاء تفعيل نوع الطلب.",
       "updateStatusFailed": "فشل تحديث حالة نوع الطلب."
+    }
+  },
+  "bulkImport": {
+    "title": "استيراد جماعي",
+    "intro": "ارفع ملف CSV لإنشاء عدة سجلات دفعة وحدة. كل صف يخضع لنفس التحقق يلي بيخضعله السجل الفردي — الصف يلي بيفشل بينسجل بالنتائج، وباقي الصفوف بتنعمل عادي.",
+    "tabs": {
+      "employees": "الموظفون",
+      "leaveBalances": "أرصدة الإجازات الافتتاحية",
+      "contracts": "العقود"
+    },
+    "employees": {
+      "title": "استيراد الموظفين",
+      "columns": "الأعمدة المطلوبة: FirstName، LastName، Gender (Male/Female)، DateOfBirth (YYYY-MM-DD)، HireDate (YYYY-MM-DD)، EmployeeType، PositionCode، Fte. اختياري: EmployeeNumber، ManagerEmployeeNumber، ArabicFullName، PreferredName، Nationality، NationalId، PassportNumber، MaritalStatus، PhoneNumber، MobileNumber، PersonalEmail، WorkEmail، AddressLine، City، Country."
+    },
+    "leaveBalances": {
+      "title": "استيراد أرصدة الإجازات الافتتاحية",
+      "columns": "الأعمدة المطلوبة: EmployeeNumber، LeaveTypeCode، PolicyYear، OpeningBalance، EffectiveDate (YYYY-MM-DD). اختياري: Notes. بيفشل إذا كان في رصيد موجود أصلاً لنفس الموظف/نوع الإجازة/السنة."
+    },
+    "contracts": {
+      "title": "استيراد العقود",
+      "columns": "الأعمدة المطلوبة: ContractNumber، EmployeeNumber، PositionCode، ContractType، StartDate (YYYY-MM-DD). اختياري: EndDate، ProbationMonths، NoticePeriodDays، BaseSalary، AllowancesTotal، WorkHoursPerWeek، Clauses، Currency."
+    },
+    "uploadButton": "رفع واستيراد",
+    "resultsTitle": "النتائج",
+    "resultsSummary": "{{total}} صف — {{success}} نجح، {{failed}} فشل.",
+    "success": "نجاح",
+    "failed": "فشل",
+    "columns": {
+      "row": "الصف",
+      "detail": "التفاصيل"
+    },
+    "toast": {
+      "allSucceeded": "تم استيراد كل الصفوف بنجاح.",
+      "someFailed": "فشل {{count}} صف — راجع جدول النتائج تحت.",
+      "uploadFailed": "فشل رفع الملف."
     }
   },
   "costCenters": {
