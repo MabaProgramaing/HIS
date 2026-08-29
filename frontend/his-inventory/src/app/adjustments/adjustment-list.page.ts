@@ -102,7 +102,13 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="5">{{ 'common.noResults' | translate }}</td>
+              <td colspan="5">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-sliders-h" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'adjustments.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'adjustments.emptySubtitle' | translate }}</p>
+                  </div>
+                </td>
             </tr>
           </ng-template>
         </p-table>

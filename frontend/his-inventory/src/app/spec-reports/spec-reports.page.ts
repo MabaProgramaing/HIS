@@ -94,14 +94,14 @@ import { SpecReportService } from './spec-report.service';
                     <tr>
                       <th>{{ 'common.item' | translate }}</th>
                       <th>{{ 'common.warehouse' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.onHand' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.oldestAge' | translate }}</th>
-                      <th class="reports__numeric">0-30</th>
-                      <th class="reports__numeric">31-90</th>
-                      <th class="reports__numeric">91-180</th>
-                      <th class="reports__numeric">181-365</th>
-                      <th class="reports__numeric">365+</th>
-                      <th class="reports__numeric">{{ 'specReports.value' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.onHand' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.oldestAge' | translate }}</th>
+                      <th class="inventory-numeric">0-30</th>
+                      <th class="inventory-numeric">31-90</th>
+                      <th class="inventory-numeric">91-180</th>
+                      <th class="inventory-numeric">181-365</th>
+                      <th class="inventory-numeric">365+</th>
+                      <th class="inventory-numeric">{{ 'specReports.value' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
@@ -111,14 +111,14 @@ import { SpecReportService } from './spec-report.service';
                         <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                       </td>
                       <td>{{ row.warehouseName }}</td>
-                      <td class="reports__numeric">{{ row.quantityOnHand | number }}</td>
-                      <td class="reports__numeric" [class.reports__aged]="row.oldestReceiptAgeDays > 90">
+                      <td class="inventory-numeric">{{ row.quantityOnHand | number }}</td>
+                      <td class="inventory-numeric" [class.reports__aged]="row.oldestReceiptAgeDays > 90">
                         {{ row.oldestReceiptAgeDays }}
                       </td>
                       @for (bucket of row.buckets; track bucket.label) {
-                        <td class="reports__numeric">{{ bucket.quantity | number }}</td>
+                        <td class="inventory-numeric">{{ bucket.quantity | number }}</td>
                       }
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">
                         @if (row.totalValue !== null) {
                           {{ row.totalValue | number: '1.2-2' }}
                         } @else {
@@ -177,10 +177,10 @@ import { SpecReportService } from './spec-report.service';
                     <tr>
                       <th>{{ 'common.item' | translate }}</th>
                       <th>{{ 'common.category' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.consumed' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.onHand' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.turnoverRatio' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.daysOfStock' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.consumed' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.onHand' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.turnoverRatio' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.daysOfStock' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
@@ -190,16 +190,16 @@ import { SpecReportService } from './spec-report.service';
                         <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                       </td>
                       <td>{{ row.categoryName ?? '—' }}</td>
-                      <td class="reports__numeric">{{ row.consumedQuantity | number }}</td>
-                      <td class="reports__numeric">{{ row.averageStockOnHand | number }}</td>
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">{{ row.consumedQuantity | number }}</td>
+                      <td class="inventory-numeric">{{ row.averageStockOnHand | number }}</td>
+                      <td class="inventory-numeric">
                         @if (row.turnoverRatio !== null) {
                           {{ row.turnoverRatio | number: '1.2-2' }}
                         } @else {
                           <span class="reports__muted">{{ 'specReports.notStocked' | translate }}</span>
                         }
                       </td>
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">
                         {{ row.daysOfStockRemaining !== null ? (row.daysOfStockRemaining | number: '1.0-1') : '—' }}
                       </td>
                     </tr>
@@ -230,39 +230,39 @@ import { SpecReportService } from './spec-report.service';
                   <ng-template #header>
                     <tr>
                       <th>{{ 'common.supplier' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.orders' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.orderedQuantity' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.receivedQuantity' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.averagePrice' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.leadTime' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.priceVariances' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.value' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.orders' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.orderedQuantity' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.receivedQuantity' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.averagePrice' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.leadTime' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.priceVariances' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.value' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
                     <tr>
                       <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                      <td class="reports__numeric">{{ row.orderCount }}</td>
-                      <td class="reports__numeric">{{ row.orderedQuantity | number }}</td>
-                      <td class="reports__numeric">{{ row.receivedQuantity | number }}</td>
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">{{ row.orderCount }}</td>
+                      <td class="inventory-numeric">{{ row.orderedQuantity | number }}</td>
+                      <td class="inventory-numeric">{{ row.receivedQuantity | number }}</td>
+                      <td class="inventory-numeric">
                         {{ row.averageUnitPrice !== null ? (row.averageUnitPrice | number: '1.2-4') : '—' }}
                       </td>
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">
                         {{
                           row.averageLeadTimeDays !== null
                             ? (row.averageLeadTimeDays | number: '1.0-1') + ' ' + ('specReports.days' | translate)
                             : '—'
                         }}
                       </td>
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">
                         @if (row.linesWithPriceVariance > 0) {
                           <p-tag severity="warn" [value]="row.linesWithPriceVariance" />
                         } @else {
                           —
                         }
                       </td>
-                      <td class="reports__numeric">{{ row.totalValue | number: '1.2-2' }}</td>
+                      <td class="inventory-numeric">{{ row.totalValue | number: '1.2-2' }}</td>
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
@@ -304,10 +304,10 @@ import { SpecReportService } from './spec-report.service';
                       <th>{{ 'specReports.document' | translate }}</th>
                       <th>{{ 'common.item' | translate }}</th>
                       <th>{{ 'common.supplier' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.orderedQuantity' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.receivedQuantity' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.remaining' | translate }}</th>
-                      <th class="reports__numeric">{{ 'specReports.value' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.orderedQuantity' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.receivedQuantity' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.remaining' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'specReports.value' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
@@ -321,10 +321,10 @@ import { SpecReportService } from './spec-report.service';
                         <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                       </td>
                       <td>{{ row.supplierName ?? '—' }}</td>
-                      <td class="reports__numeric">{{ row.orderedQuantity | number }}</td>
-                      <td class="reports__numeric">{{ row.receivedQuantity | number }}</td>
-                      <td class="reports__numeric">{{ row.remainingQuantity | number }}</td>
-                      <td class="reports__numeric">
+                      <td class="inventory-numeric">{{ row.orderedQuantity | number }}</td>
+                      <td class="inventory-numeric">{{ row.receivedQuantity | number }}</td>
+                      <td class="inventory-numeric">{{ row.remainingQuantity | number }}</td>
+                      <td class="inventory-numeric">
                         {{ row.remainingValue !== null ? (row.remainingValue | number: '1.2-2') : '—' }}
                       </td>
                     </tr>

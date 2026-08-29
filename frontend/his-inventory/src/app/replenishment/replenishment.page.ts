@@ -305,12 +305,12 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                     <tr>
                       <th>{{ 'common.item' | translate }}</th>
                       <th>{{ 'common.warehouse' | translate }}</th>
-                      <th class="replenishment__numeric">{{ 'replenishment.onHand' | translate }}</th>
-                      <th class="replenishment__numeric">{{ 'replenishment.reorderPoint' | translate }}</th>
-                      <th class="replenishment__numeric">{{ 'replenishment.onOrder' | translate }}</th>
-                      <th class="replenishment__numeric">{{ 'replenishment.dailyUse' | translate }}</th>
-                      <th class="replenishment__numeric">{{ 'replenishment.leadTime' | translate }}</th>
-                      <th class="replenishment__numeric">{{ 'replenishment.suggestedQuantity' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.onHand' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.reorderPoint' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.onOrder' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.dailyUse' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.leadTime' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.suggestedQuantity' | translate }}</th>
                       <th></th>
                     </tr>
                   </ng-template>
@@ -321,18 +321,18 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                         <span class="replenishment__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                       </td>
                       <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                      <td class="replenishment__numeric">{{ row.quantityOnHand | number }}</td>
-                      <td class="replenishment__numeric">{{ row.reorderPoint | number }}</td>
-                      <td class="replenishment__numeric">{{ row.onOrderQuantity | number }}</td>
-                      <td class="replenishment__numeric">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
-                      <td class="replenishment__numeric">
+                      <td class="inventory-numeric">{{ row.quantityOnHand | number }}</td>
+                      <td class="inventory-numeric">{{ row.reorderPoint | number }}</td>
+                      <td class="inventory-numeric">{{ row.onOrderQuantity | number }}</td>
+                      <td class="inventory-numeric">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
+                      <td class="inventory-numeric">
                         @if (row.leadTimeDays !== null) {
                           {{ row.leadTimeDays }} {{ 'replenishment.days' | translate }}
                         } @else {
                           <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
                         }
                       </td>
-                      <td class="replenishment__numeric">
+                      <td class="inventory-numeric">
                         <strong>{{ row.suggestedQuantity | number }}</strong>
                         @if (row.overriddenQuantity !== null) {
                           <span class="replenishment__muted">

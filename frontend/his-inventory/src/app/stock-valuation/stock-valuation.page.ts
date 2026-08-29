@@ -115,10 +115,10 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <tr>
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="stock-valuation__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
-                <th class="stock-valuation__qty-col">{{ 'stockValuation.unitCost' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
                 <th>{{ 'stockValuation.costBasis' | translate }}</th>
-                <th class="stock-valuation__qty-col">{{ 'stockValuation.estimatedValue' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockValuation.estimatedValue' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -128,8 +128,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   <span class="stock-valuation__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-                <td class="stock-valuation__qty-col">{{ line.quantityOnHand }}</td>
-                <td class="stock-valuation__qty-col">
+                <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
+                <td class="inventory-numeric">
                   @if (line.hasKnownCost) {
                     {{ line.unitCost | number: '1.2-2' }}
                   } @else {
@@ -145,7 +145,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                     <span class="stock-valuation__unknown">—</span>
                   }
                 </td>
-                <td class="stock-valuation__qty-col">
+                <td class="inventory-numeric">
                   @if (line.hasKnownCost) {
                     {{ line.estimatedValue | number: '1.2-2' }}
                   } @else {

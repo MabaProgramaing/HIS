@@ -148,7 +148,7 @@ import { ItemService } from './item.service';
             <ng-template #emptymessage>
               <tr>
                 <td colspan="7">
-                  <div class="item-list__empty">
+                  <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">{{ 'items.list.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">{{ 'items.list.emptySubtitle' | translate }}</p>

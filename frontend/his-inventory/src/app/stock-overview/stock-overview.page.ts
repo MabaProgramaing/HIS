@@ -83,7 +83,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <th>{{ 'stockOverview.columnItemCode' | translate }}</th>
               <th>{{ 'stockOverview.columnItemName' | translate }}</th>
               <th>{{ 'common.warehouse' | translate }}</th>
-              <th class="stock-overview__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
+              <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-line>
@@ -91,7 +91,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <td class="stock-overview__code">{{ line.itemCode }}</td>
               <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
               <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-              <td class="stock-overview__qty-col">{{ line.quantityOnHand }}</td>
+              <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>

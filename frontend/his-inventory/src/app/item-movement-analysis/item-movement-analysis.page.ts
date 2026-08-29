@@ -152,17 +152,17 @@ const MONTH_LABELS = [
               <ng-template #header>
                 <tr>
                   <th>{{ 'common.warehouse' | translate }}</th>
-                  <th class="item-movement-analysis__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
-                  <th class="item-movement-analysis__qty-col">{{ 'itemMovementAnalysis.receivedPeriod' | translate }}</th>
-                  <th class="item-movement-analysis__qty-col">{{ 'itemMovementAnalysis.issuedPeriod' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'itemMovementAnalysis.receivedPeriod' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'itemMovementAnalysis.issuedPeriod' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-warehouse>
                 <tr>
                   <td>{{ warehouse.warehouseCode }} — {{ warehouse.warehouseName | localizedName: warehouse.warehouseArabicName }}</td>
-                  <td class="item-movement-analysis__qty-col">{{ warehouse.quantityOnHand }}</td>
-                  <td class="item-movement-analysis__qty-col">{{ warehouse.periodReceived }}</td>
-                  <td class="item-movement-analysis__qty-col">{{ warehouse.periodIssued }}</td>
+                  <td class="inventory-numeric">{{ warehouse.quantityOnHand }}</td>
+                  <td class="inventory-numeric">{{ warehouse.periodReceived }}</td>
+                  <td class="inventory-numeric">{{ warehouse.periodIssued }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>

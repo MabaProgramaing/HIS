@@ -93,7 +93,13 @@ import { IntegrationService } from './integration.service';
                   </ng-template>
                   <ng-template #emptymessage>
                     <tr>
-                      <td colspan="5">{{ 'common.noResults' | translate }}</td>
+                      <td colspan="5">
+                      <div class="inventory-empty">
+                        <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+                        <p class="inventory-empty__title">{{ 'integrationDiagnostics.emptyBacklogTitle' | translate }}</p>
+                        <p class="inventory-empty__subtitle">{{ 'integrationDiagnostics.emptyBacklogSubtitle' | translate }}</p>
+                      </div>
+                    </td>
                     </tr>
                   </ng-template>
                 </p-table>
@@ -119,7 +125,13 @@ import { IntegrationService } from './integration.service';
                   </ng-template>
                   <ng-template #emptymessage>
                     <tr>
-                      <td colspan="4">{{ 'integrationDiagnostics.noFailed' | translate }}</td>
+                      <td colspan="4">
+                      <div class="inventory-empty">
+                        <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                        <p class="inventory-empty__title">{{ 'integrationDiagnostics.noFailed' | translate }}</p>
+                        <p class="inventory-empty__subtitle">{{ 'integrationDiagnostics.noFailedSubtitle' | translate }}</p>
+                      </div>
+                    </td>
                     </tr>
                   </ng-template>
                 </p-table>
@@ -147,7 +159,13 @@ import { IntegrationService } from './integration.service';
                   </ng-template>
                   <ng-template #emptymessage>
                     <tr>
-                      <td colspan="5">{{ 'common.noResults' | translate }}</td>
+                      <td colspan="5">
+                      <div class="inventory-empty">
+                        <span class="inventory-empty__icon"><i class="pi pi-link" aria-hidden="true"></i></span>
+                        <p class="inventory-empty__title">{{ 'integrationDiagnostics.emptyReferencesTitle' | translate }}</p>
+                        <p class="inventory-empty__subtitle">{{ 'integrationDiagnostics.emptyReferencesSubtitle' | translate }}</p>
+                      </div>
+                    </td>
                     </tr>
                   </ng-template>
                 </p-table>

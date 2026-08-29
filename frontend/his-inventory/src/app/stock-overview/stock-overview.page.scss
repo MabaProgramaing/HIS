@@ -33,11 +33,6 @@
   @include layout.code-cell;
 }
 
-.stock-overview__qty-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
 
 .stock-overview__card {
   @include page.card;

@@ -253,8 +253,15 @@ found" where the empty-state block should be — but it is one of many.
   Both folders got the stylesheet they never had, the list pages moved onto the shared component with
   real filter bars and empty states, and `stock-overview` was moved off the older generic layout
   mixins onto the shared inventory ones its neighbours use.
-- **Phase 6 — Tables and empty states.** One table presentation: column alignment, numeric columns,
-  row actions, loading, and a real empty state on every table.
+- **Phase 6 — Tables and empty states — done.** Four tables rendered a bare translated string where
+  the empty state belongs, so an empty table read as a broken one: nothing said whether the filter
+  was too narrow or the feature had simply never been used. Those now use the shared empty state, and
+  two pages that had defined their own `__empty` class duplicating it were pointed at the shared one.
+
+  Numeric alignment was re-declared on thirteen pages under two competing names (`__qty-col` and
+  `__numeric`), which is why some tables lined their figures up and others did not. One global
+  `.inventory-numeric` replaces both; the local declarations were deleted rather than left as dead
+  rules.
 - **Phase 7 — Forms, filters and dialogs.** A consistent filter bar, one field/label/checkbox
   pattern, and consistent dialog sizing and action alignment.
 - **Phase 8 — Page-by-page sweep.** Apply the foundation across all inventory pages, fixing the

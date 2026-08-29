@@ -96,7 +96,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <th>{{ 'expiringStock.lotNumber' | translate }}</th>
                 <th>{{ 'expiringStock.expiryDate' | translate }}</th>
                 <th>{{ 'expiringStock.daysLeft' | translate }}</th>
-                <th class="expiring-stock__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -111,7 +111,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <td>
                   <p-tag [severity]="daysLeftSeverity(line)" [value]="daysLeftLabel(line)" />
                 </td>
-                <td class="expiring-stock__qty-col">{{ line.quantityOnHand }}</td>
+                <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>

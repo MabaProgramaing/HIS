@@ -142,7 +142,13 @@ import { ManufacturerService } from './manufacturer.service';
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="5">{{ 'common.noResults' | translate }}</td>
+              <td colspan="5">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'manufacturers.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'manufacturers.emptySubtitle' | translate }}</p>
+                  </div>
+                </td>
             </tr>
           </ng-template>
         </p-table>

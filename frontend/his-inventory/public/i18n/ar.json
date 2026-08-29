@@ -992,7 +992,12 @@
     "processCode": "رمز العملية",
     "linkedAt": "وقت الربط",
     "outcomeAt": "وقت النتيجة",
-    "loadError": "تعذّر تحميل تشخيص التكامل."
+    "loadError": "تعذّر تحميل تشخيص التكامل.",
+    "emptyBacklogTitle": "لا يوجد ما ينتظر",
+    "emptyBacklogSubtitle": "تم إرسال جميع أحداث التكامل.",
+    "emptyReferencesTitle": "لا توجد مراجع خارجية",
+    "emptyReferencesSubtitle": "تظهر المراجع بعد تسليم مستند إلى عملية خارجية.",
+    "noFailedSubtitle": "لم يفشل إرسال أي حدث تكامل."
   },
   "storageLocationType": {
     "Normal": "عادي",
@@ -1028,7 +1033,9 @@
     "loadError": "تعذّر تحميل الشركات المصنّعة.",
     "deactivatedToast": "تم إلغاء تفعيل الشركة المصنّعة.",
     "activatedToast": "تم تفعيل الشركة المصنّعة.",
-    "statusUpdateError": "تعذّر تحديث حالة الشركة المصنّعة."
+    "statusUpdateError": "تعذّر تحديث حالة الشركة المصنّعة.",
+    "emptyTitle": "لا توجد جهات تصنيع",
+    "emptySubtitle": "أضف جهة تصنيع لتتمكن الدفعات من تسجيل الجهة المصنّعة."
   },
   "adjustments": {
     "title": "تسويات المخزون",
@@ -1056,7 +1063,9 @@
     "createdToast": "تم إنشاء التسوية.",
     "createError": "تعذّر إنشاء التسوية.",
     "actionSuccess": "تم تحديث التسوية.",
-    "actionError": "تعذّر إتمام الإجراء."
+    "actionError": "تعذّر إتمام الإجراء.",
+    "emptyTitle": "لا توجد تسويات",
+    "emptySubtitle": "تظهر تصحيحات المخزون هنا بعد إنشائها وترحيلها."
   },
   "adjustmentStatus": {
     "Draft": "مسودة",
@@ -1122,7 +1131,9 @@
     "removedToast": "تم حذف صنف الكتالوج.",
     "saveError": "تعذّر حفظ صنف الكتالوج.",
     "removeConfirmTitle": "حذف صنف الكتالوج",
-    "removeConfirmMessage": "حذف هذا الصنف من كتالوج المورّد؟"
+    "removeConfirmMessage": "حذف هذا الصنف من كتالوج المورّد؟",
+    "emptyTitle": "لا توجد أصناف في هذا الكتالوج",
+    "emptySubtitle": "اربط الأصناف بهذا المورّد لتسجيل أرقامها وأسعارها ومهل التوريد."
   },
   "requisitionStatus": {
     "Draft": "مسودة",

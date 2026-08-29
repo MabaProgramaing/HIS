@@ -124,7 +124,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                       <th>{{ 'common.supplier' | translate }}</th>
                       <th>{{ 'supplierContracts.effectivePeriod' | translate }}</th>
                       <th>{{ 'supplierContracts.scope' | translate }}</th>
-                      <th class="contracts__numeric">{{ 'supplierContracts.pricedItems' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'supplierContracts.pricedItems' | translate }}</th>
                       <th>{{ 'common.status' | translate }}</th>
                     </tr>
                   </ng-template>
@@ -146,7 +146,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                       <td>
                         {{ row.facilityWarehouseName ?? ('supplierContracts.allFacilities' | translate) }}
                       </td>
-                      <td class="contracts__numeric">{{ row.lineCount }}</td>
+                      <td class="inventory-numeric">{{ row.lineCount }}</td>
                       <td>
                         <p-tag [severity]="statusSeverity(row.status)" [value]="'supplierContracts.status.' + row.status | translate" />
                         @if (row.status === 'Active' && !row.isActiveToday) {
@@ -183,9 +183,9 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                       <th>{{ 'common.item' | translate }}</th>
                       <th>{{ 'common.supplier' | translate }}</th>
                       <th>{{ 'supplierContracts.contract' | translate }}</th>
-                      <th class="contracts__numeric">{{ 'supplierContracts.contractPrice' | translate }}</th>
-                      <th class="contracts__numeric">{{ 'supplierContracts.orderedPrice' | translate }}</th>
-                      <th class="contracts__numeric">{{ 'supplierContracts.variance' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'supplierContracts.contractPrice' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'supplierContracts.orderedPrice' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'supplierContracts.variance' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
@@ -200,10 +200,10 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                       </td>
                       <td>{{ row.supplierName }}</td>
                       <td>{{ row.contractNumber }}</td>
-                      <td class="contracts__numeric">{{ row.contractPrice | number: '1.2-4' }}</td>
-                      <td class="contracts__numeric">{{ row.orderedPrice | number: '1.2-4' }}</td>
+                      <td class="inventory-numeric">{{ row.contractPrice | number: '1.2-4' }}</td>
+                      <td class="inventory-numeric">{{ row.orderedPrice | number: '1.2-4' }}</td>
                       <td
-                        class="contracts__numeric"
+                        class="inventory-numeric"
                         [class.contracts__variance--over]="row.variancePercent > 0"
                         [class.contracts__variance--under]="row.variancePercent < 0"
                       >

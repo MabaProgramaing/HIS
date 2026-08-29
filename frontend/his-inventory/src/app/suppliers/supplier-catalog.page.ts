@@ -135,7 +135,13 @@ import { SupplierService } from './supplier.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="8">{{ 'supplierItems.empty' | translate }}</td>
+                <td colspan="8">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'supplierItems.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'supplierItems.emptySubtitle' | translate }}</p>
+                  </div>
+                </td>
               </tr>
             </ng-template>
           </p-table>

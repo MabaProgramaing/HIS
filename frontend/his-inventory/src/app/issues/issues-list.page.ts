@@ -147,7 +147,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <th>{{ 'auditLog.dateAndTime' | translate }}</th>
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="issues-list__qty-col">{{ 'common.quantity' | translate }}</th>
+                <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
                 <th>{{ 'issues.form.department' | translate }}</th>
                 <th>{{ 'issuesList.lotExpiry' | translate }}</th>
                 <th>{{ 'issues.form.reason' | translate }}</th>
@@ -162,7 +162,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   <span class="issues-list__item-name">{{ issue.itemName | localizedName: issue.itemArabicName }}</span>
                 </td>
                 <td>{{ issue.warehouseCode }} — {{ issue.warehouseName | localizedName: issue.warehouseArabicName }}</td>
-                <td class="issues-list__qty-col">{{ issue.quantity }}</td>
+                <td class="inventory-numeric">{{ issue.quantity }}</td>
                 <td>{{ destinationLabel(issue) }}</td>
                 <td>
                   @if (issue.lotNumber || issue.expiryDate) {

@@ -211,8 +211,8 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                   <th>{{ 'auditLog.dateAndTime' | translate }}</th>
                   <th>{{ 'ledger.transactionType' | translate }}</th>
                   <th>{{ 'ledger.referenceHash' | translate }}</th>
-                  <th class="ledger-page__qty-col">{{ 'common.quantity' | translate }}</th>
-                  <th class="ledger-page__qty-col">{{ 'ledger.balanceAfter' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'ledger.balanceAfter' | translate }}</th>
                   <th>{{ 'issuesList.executedBy' | translate }}</th>
                   <th></th>
                 </tr>
@@ -237,10 +237,10 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                       />
                     }
                   </td>
-                  <td class="ledger-page__qty-col" [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
+                  <td class="inventory-numeric" [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
                     {{ direction(row.transaction.type) === 'Outbound' ? '-' : '+' }}{{ row.transaction.quantity }}
                   </td>
-                  <td class="ledger-page__qty-col">{{ row.balanceAfter }}</td>
+                  <td class="inventory-numeric">{{ row.balanceAfter }}</td>
                   <td>{{ row.transaction.createdBy || '—' }}</td>
                   <td>
                     @if (row.transaction.reversalOfTransactionId) {

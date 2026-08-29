@@ -87,12 +87,6 @@
   font-size: var(--gl-font-size-lg);
 }
 
-.ledger-page__qty-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--gl-color-success);
-}
 
 .ledger-page__qty--out {
   color: var(--gl-color-danger);

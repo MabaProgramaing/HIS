@@ -121,7 +121,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
                 <th>{{ 'warehouseShortages.severity' | translate }}</th>
-                <th class="warehouse-shortages__qty-col">{{ 'warehouseShortages.onHandOverMin' | translate }}</th>
+                <th class="inventory-numeric">{{ 'warehouseShortages.onHandOverMin' | translate }}</th>
                 <th>{{ 'warehouseShortages.stockFill' | translate }}</th>
                 <th>{{ 'warehouseShortages.suggestedSupplier' | translate }}</th>
                 <th></th>
@@ -135,7 +135,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
                 <td><p-tag [severity]="severity(line.severity)" [value]="severityLabel(line.severity)" /></td>
-                <td class="warehouse-shortages__qty-col">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
+                <td class="inventory-numeric">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
                 <td>
                   <div class="warehouse-shortages__fill-track">
                     <div

@@ -102,7 +102,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
               <th>{{ 'common.status' | translate }}</th>
               <th>{{ 'requisitions.priority' | translate }}</th>
               <th>{{ 'requisitions.controlled' | translate }}</th>
-              <th class="requisitions__numeric">{{ 'requisitions.estimatedTotal' | translate }}</th>
+              <th class="inventory-numeric">{{ 'requisitions.estimatedTotal' | translate }}</th>
               <th>{{ 'common.createdAt' | translate }}</th>
             </tr>
           </ng-template>
@@ -116,7 +116,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
                   <p-tag severity="warn" [value]="'requisitions.controlled' | translate" />
                 }
               </td>
-              <td class="requisitions__numeric">{{ r.estimatedTotal | number: '1.2-2' }}</td>
+              <td class="inventory-numeric">{{ r.estimatedTotal | number: '1.2-2' }}</td>
               <td>{{ r.createdAt | date: 'medium' }}</td>
             </tr>
           </ng-template>

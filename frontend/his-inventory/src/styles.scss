@@ -141,3 +141,11 @@ html, body {
     background: var(--gl-color-surface);
   }
 }
+
+// Numbers align right and use tabular figures so columns compare down the page rather than
+// wandering with digit width. Was previously re-declared per page under two different names
+// (__qty-col and __numeric), which is why some tables aligned and others did not.
+.inventory-numeric {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

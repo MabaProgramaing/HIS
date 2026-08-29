@@ -130,9 +130,9 @@ import { SupplierContractService } from './supplier-contract.service';
               <ng-template #header>
                 <tr>
                   <th>{{ 'common.item' | translate }}</th>
-                  <th class="contract-detail__numeric">{{ 'supplierContracts.contractPrice' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'supplierContracts.contractPrice' | translate }}</th>
                   <th>{{ 'supplierContracts.effectivePeriod' | translate }}</th>
-                  <th class="contract-detail__numeric">{{ 'supplierContracts.minimumOrderQuantity' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'supplierContracts.minimumOrderQuantity' | translate }}</th>
                   <th>{{ 'supplierContracts.volumeBreaks' | translate }}</th>
                 </tr>
               </ng-template>
@@ -142,7 +142,7 @@ import { SupplierContractService } from './supplier-contract.service';
                     <span class="contract-detail__code">{{ row.itemCode }}</span>
                     <span class="contract-detail__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                   </td>
-                  <td class="contract-detail__numeric">{{ row.contractPrice | number: '1.2-4' }}</td>
+                  <td class="inventory-numeric">{{ row.contractPrice | number: '1.2-4' }}</td>
                   <td>
                     {{ row.effectiveFrom | date: 'mediumDate' }}
                     @if (row.effectiveTo) {
@@ -152,7 +152,7 @@ import { SupplierContractService } from './supplier-contract.service';
                       <span class="contract-detail__muted">{{ 'supplierContracts.superseded' | translate }}</span>
                     }
                   </td>
-                  <td class="contract-detail__numeric">
+                  <td class="inventory-numeric">
                     {{ row.minimumOrderQuantity ? (row.minimumOrderQuantity | number) : '—' }}
                   </td>
                   <td>
