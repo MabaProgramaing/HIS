@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.Replenishment;
 using GreenLand.Application.Features.Inventory.SupplierContracts;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -113,6 +114,7 @@ public static class InventorySeeder
 
         // Before procurement, so the seeded purchase orders are priced against a live contract and
         // the price-variance worklist opens with something real on it (spec §27.3, §43).
+        await SeedSupplierItemsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedSupplierContractsAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
 
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
@@ -133,6 +135,9 @@ public static class InventorySeeder
         await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
+        // After par levels and stock balances exist, so the planner has something to plan against.
+        await SeedReplenishmentSuggestionsAsync(dbContext, cancellationToken);
         await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedColdChainAsync(dbContext, warehousesByCode, cancellationToken);
@@ -1097,6 +1102,79 @@ public static class InventorySeeder
         lab?.SetStanding(
             SupplierStanding.Restricted, today.AddMonths(-2),
             "Two late deliveries in the last quarter; under commercial review.");
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds the supplier-item relationships (spec §26.1, §27.1) with the lead times replenishment
+    /// planning needs. Without these the planner has no lead time for anything, so every suggestion
+    /// would report a null lead time and cover no demand across the delivery window -- which would
+    /// make the feature look broken on a fresh database rather than merely unconfigured.
+    /// </summary>
+    private static async Task SeedSupplierItemsAsync(
+        ApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.SupplierItems.AnyAsync(ct))
+            return;
+
+        // Pharmaceuticals come from further away than consumables, which is the kind of difference a
+        // planner is meant to see reflected in the recommended quantity.
+        (string SupplierCode, string ItemCode, int LeadTimeDays, bool Preferred)[] relationships =
+        [
+            ("SUP-PHARMA", "ITM-PARA500", 21, true),
+            ("SUP-PHARMA", "ITM-AMOX250", 21, true),
+            ("SUP-PHARMA", "ITM-NACL09", 14, true),
+            ("SUP-GULF", "ITM-GLOVE-M", 7, true),
+            ("SUP-GULF", "ITM-GLOVE-L", 7, true),
+            ("SUP-GULF", "ITM-MASK-SURG", 7, true),
+            ("SUP-GULF", "ITM-MASK-N95", 10, true),
+            ("SUP-GULF", "ITM-GAUZE", 5, true),
+            ("SUP-GULF", "ITM-ALCOHOL", 5, true),
+            ("SUP-GULF", "ITM-SYR-5ML", 7, true),
+            ("SUP-LABTEC", "ITM-CBC-REA", 30, true),
+            ("SUP-LABTEC", "ITM-GLUCOSE", 30, true),
+        ];
+
+        var suppliersByCode = await dbContext.Suppliers
+            .ToDictionaryAsync(s => s.Code, s => s.Id, ct);
+
+        foreach (var (supplierCode, itemCode, leadTimeDays, preferred) in relationships)
+        {
+            if (!suppliersByCode.TryGetValue(supplierCode, out var supplierId)
+                || !itemsByCode.TryGetValue(itemCode, out var itemId))
+            {
+                continue;
+            }
+
+            dbContext.SupplierItems.Add(SupplierItem.Create(
+                supplierId, itemId, leadTimeDays: leadTimeDays, isApproved: true, isPreferred: preferred));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Runs the planner once at seed time (spec §19.1), so the suggestions screen opens with real
+    /// recommendations -- each carrying the inputs it was computed from -- rather than an empty
+    /// worklist that says nothing about whether planning works.
+    /// </summary>
+    private static async Task SeedReplenishmentSuggestionsAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        if (await dbContext.ReplenishmentSuggestions.AnyAsync(ct))
+            return;
+
+        var planned = await ReplenishmentPlanner.PlanAsync(dbContext, null, ct);
+
+        foreach (var p in planned)
+        {
+            dbContext.ReplenishmentSuggestions.Add(ReplenishmentSuggestion.Create(
+                p.ItemId, p.WarehouseId, p.Action, p.SuggestedQuantity, p.QuantityOnHand, p.ReorderPoint,
+                p.ParQuantity, p.SafetyStock, p.AverageDailyConsumption, ReplenishmentPlanner.ConsumptionWindowDays,
+                p.LeadTimeDays, p.OnOrderQuantity, p.ReservedQuantity, p.LeadTimeDemand));
+        }
 
         await dbContext.SaveChangesAsync(ct);
     }

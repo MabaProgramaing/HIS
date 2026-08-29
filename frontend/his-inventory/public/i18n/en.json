@@ -2183,7 +2183,31 @@
     },
     "kpiBreached": "Levels breached",
     "kpiEmptyBins": "Bins to refill",
-    "kpiLevels": "Levels configured"
+    "kpiLevels": "Levels configured",
+    "suggestions": "Suggestions",
+    "suggestionsExplainer": "Recommendations computed from stock on hand, average consumption, supplier lead time, quantity already on order and existing reservations. A suggestion is not a purchase commitment: accepting one raises a draft requisition that still goes through approval.",
+    "generate": "Recalculate",
+    "generated": "{{count}} suggestion(s) computed.",
+    "generateError": "The suggestions could not be recalculated.",
+    "onOrder": "On order",
+    "dailyUse": "Daily use",
+    "leadTime": "Lead time",
+    "days": "days",
+    "noLeadTime": "Not recorded",
+    "suggestedQuantity": "Suggested",
+    "overriddenTo": "Overridden to",
+    "dismiss": "Dismiss",
+    "dismissPrompt": "Why is this suggestion not needed?",
+    "dismissed": "Suggestion dismissed.",
+    "dismissError": "The suggestion could not be dismissed.",
+    "noSuggestionsTitle": "Nothing to replenish",
+    "noSuggestionsSubtitle": "No item is at or below its reorder point once stock on order is taken into account.",
+    "suggestionStatus": {
+      "Suggested": "Open",
+      "Accepted": "Accepted",
+      "Overridden": "Overridden",
+      "Dismissed": "Dismissed"
+    }
   },
   "classification": {
     "subtitle": "Two axes: what an item costs to run, and what happens to a patient when it is not there.",

@@ -368,6 +368,7 @@ public static class IdentitySeeder
         ("inventory:contracts:read", "View supplier contracts, contract prices, and flagged purchase-order price variances."),
         ("inventory:contracts:write", "Draft supplier contracts, price items, and reprice them with effective dating."),
         ("inventory:contracts:approve", "Activate and terminate supplier contracts -- distinct from drafting them, per segregation of duties."),
+        ("inventory:replenishment:plan", "Generate replenishment suggestions and accept, override, or dismiss them. Distinct from viewing par levels: a suggestion raises a requisition."),
         ("inventory:cycle-counts:read", "View cycle counts."),
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
         ("inventory:issues:read", "View the issue/consumption history report."),

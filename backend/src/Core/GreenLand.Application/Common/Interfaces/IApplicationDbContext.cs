@@ -173,6 +173,8 @@ public interface IApplicationDbContext
 
     DbSet<SupplierContractVolumeBreak> SupplierContractVolumeBreaks { get; }
 
+    DbSet<ReplenishmentSuggestion> ReplenishmentSuggestions { get; }
+
     DbSet<InventoryAdjustment> InventoryAdjustments { get; }
 
     DbSet<InventoryAdjustmentLine> InventoryAdjustmentLines { get; }

@@ -109,7 +109,53 @@ against.
 
 Suite after this phase: **1485 domain + 1679 application**, all passing.
 
-## Phase 3 — Replenishment planning (§19) — pending
+## Phase 3 — Replenishment planning (§19) — done
+
+**The gap.** Par levels and kanban existed, but §19.1 requires a *Suggested Purchase Requisition or
+Suggested Internal Transfer* and §19.2 lists ten planning inputs. Only two existed as fields, and the
+entire computation was `held <= reorderPoint`. Supplier lead time had sat on `SupplierItem` since the
+catalogue was built and was read by nothing.
+
+**What was built.**
+
+- `ReplenishmentSuggestion` stores the recommendation *and the arithmetic behind it* — stock on hand,
+  reorder point, par, safety stock, average daily consumption, the window it was averaged over, lead
+  time, quantity on order, reserved quantity, and lead-time demand. That is the §19.3 requirement
+  that planning be "transparent and auditable enough for inventory planners to understand the
+  recommendation"; a row holding only an answer would satisfy nobody.
+- Overrides preserve the original (§19.3). `SuggestedQuantity` never changes; the planner's number
+  lands in `OverriddenQuantity` with a mandatory reason. Without the original, nobody can later tell
+  whether the planner or the formula was closer to right.
+- `ReplenishmentPlanner` computes against real inputs: consumption from the ledger over a 90-day
+  window (issues only — a transfer out is not the hospital using something), lead time from the
+  preferred approved supplier, open purchase orders deducted so the same shortfall is not ordered
+  twice, and reserved stock counted against availability rather than towards it.
+- §19.3, not a commitment: accepting a suggestion raises a **draft** purchase requisition through the
+  existing command, which then follows the normal approval seam. The suggestion never bypasses it.
+- Regenerating replaces only open suggestions. One a planner has accepted, overridden or dismissed is
+  a record of a decision and outlives the next planning run.
+
+**Not included, stated rather than implied.** Seasonality, historical demand variability, scheduled
+procedures and admissions, and supplier pack-size constraints are named in §19.2 and are not
+modelled. Each is a forecasting problem in its own right, and a suggestion that claimed to account
+for seasonality by ignoring it would be worse than one that says it does not.
+
+**Migration.** `ReplenishmentSuggestions` — one new table. Additive.
+
+**Seed data.** Supplier-item relationships with realistic lead times (pharmaceuticals 21 days,
+consumables 5–7, lab reagents 30) — these did not exist at all before, so lead time was null for
+everything on a fresh database. The planner then runs once at seed time, so the suggestions screen
+opens with real recommendations carrying their inputs.
+
+**Frontend.** A suggestions tab on the replenishment page showing every input beside the recommended
+quantity, with recalculate and dismiss actions. En/Ar strings added.
+
+**Tests.** 11 domain (`ReplenishmentSuggestionTests`) and 12 application
+(`ReplenishmentPlannerTests`). Each §19.2 input has a test proving it actually changes the answer —
+open orders suppress a suggestion, reservations trigger one that raw stock levels would not, a draft
+order does not count as supply, and a transfer out is not counted as consumption.
+
+Suite after this phase: **1496 domain + 1691 application**, all passing.
 
 ## Phase 4 — Event catalog and reports (§36, §38, §23, §34) — pending
 

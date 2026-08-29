@@ -29,6 +29,7 @@ import {
   KanbanBinState,
   REPLENISHMENT_METHODS,
   ReplenishmentMethod,
+  ReplenishmentSuggestion,
   StockParLevel,
 } from './replenishment.models';
 import { ReplenishmentService } from './replenishment.service';
@@ -111,6 +112,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           <p-tablist>
             <p-tab value="par-levels">{{ 'replenishment.parLevels' | translate }}</p-tab>
             <p-tab value="kanban">{{ 'replenishment.kanban' | translate }}</p-tab>
+            <p-tab value="suggestions">{{ 'replenishment.suggestions' | translate }}</p-tab>
           </p-tablist>
 
           <p-tabpanels>
@@ -275,6 +277,97 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                 </p-table>
               </div>
             </p-tabpanel>
+
+            <p-tabpanel value="suggestions">
+              <p-message severity="info" [closable]="false">
+                {{ 'replenishment.suggestionsExplainer' | translate }}
+              </p-message>
+
+              <div class="replenishment__filters">
+                @if (permissionService.hasPermission('inventory:replenishment:plan')) {
+                  <p-button
+                    icon="pi pi-refresh"
+                    [label]="'replenishment.generate' | translate"
+                    [loading]="generating()"
+                    (onClick)="generateSuggestions()"
+                  />
+                }
+              </div>
+
+              <div class="replenishment__card">
+                <p-table
+                  [value]="suggestions()"
+                  [loading]="loadingSuggestions()"
+                  dataKey="id"
+                  styleClass="inventory-table"
+                >
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'common.item' | translate }}</th>
+                      <th>{{ 'common.warehouse' | translate }}</th>
+                      <th class="replenishment__numeric">{{ 'replenishment.onHand' | translate }}</th>
+                      <th class="replenishment__numeric">{{ 'replenishment.reorderPoint' | translate }}</th>
+                      <th class="replenishment__numeric">{{ 'replenishment.onOrder' | translate }}</th>
+                      <th class="replenishment__numeric">{{ 'replenishment.dailyUse' | translate }}</th>
+                      <th class="replenishment__numeric">{{ 'replenishment.leadTime' | translate }}</th>
+                      <th class="replenishment__numeric">{{ 'replenishment.suggestedQuantity' | translate }}</th>
+                      <th></th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-row>
+                    <tr>
+                      <td>
+                        <span class="replenishment__code">{{ row.itemCode }}</span>
+                        <span class="replenishment__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
+                      </td>
+                      <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
+                      <td class="replenishment__numeric">{{ row.quantityOnHand | number }}</td>
+                      <td class="replenishment__numeric">{{ row.reorderPoint | number }}</td>
+                      <td class="replenishment__numeric">{{ row.onOrderQuantity | number }}</td>
+                      <td class="replenishment__numeric">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
+                      <td class="replenishment__numeric">
+                        @if (row.leadTimeDays !== null) {
+                          {{ row.leadTimeDays }} {{ 'replenishment.days' | translate }}
+                        } @else {
+                          <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
+                        }
+                      </td>
+                      <td class="replenishment__numeric">
+                        <strong>{{ row.suggestedQuantity | number }}</strong>
+                        @if (row.overriddenQuantity !== null) {
+                          <span class="replenishment__muted">
+                            {{ 'replenishment.overriddenTo' | translate }} {{ row.overriddenQuantity | number }}
+                          </span>
+                        }
+                      </td>
+                      <td>
+                        @if (row.status === 'Suggested' && permissionService.hasPermission('inventory:replenishment:plan')) {
+                          <p-button
+                            size="small"
+                            severity="secondary"
+                            [label]="'replenishment.dismiss' | translate"
+                            (onClick)="dismissSuggestion(row)"
+                          />
+                        } @else {
+                          <p-tag severity="secondary" [value]="'replenishment.suggestionStatus.' + row.status | translate" />
+                        }
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr>
+                      <td colspan="9">
+                        <div class="inventory-empty">
+                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                          <p class="inventory-empty__title">{{ 'replenishment.noSuggestionsTitle' | translate }}</p>
+                          <p class="inventory-empty__subtitle">{{ 'replenishment.noSuggestionsSubtitle' | translate }}</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </div>
+            </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
       </div>
@@ -423,6 +516,10 @@ export class ReplenishmentPage {
   protected readonly editing = signal<StockParLevel | null>(null);
   protected readonly binFor = signal<StockParLevel | null>(null);
 
+  protected readonly suggestions = signal<ReplenishmentSuggestion[]>([]);
+  protected readonly loadingSuggestions = signal(false);
+  protected readonly generating = signal(false);
+
 
   /** The two numbers somebody has to act on: levels breached, and bins waiting to be refilled. */
   protected readonly breachedCount = computed(() => this.parLevels().filter((p) => p.isBreached).length);
@@ -483,6 +580,58 @@ export class ReplenishmentPage {
     if (tab === 'kanban') {
       this.loadBins();
     }
+
+    if (tab === 'suggestions') {
+      this.loadSuggestions();
+    }
+  }
+
+  protected generateSuggestions(): void {
+    this.generating.set(true);
+
+    this.replenishmentService.generateSuggestions(this.warehouseFilter(), crypto.randomUUID()).subscribe({
+      next: (result) => {
+        this.toastService.success(this.translate.instant('replenishment.generated', { count: result.count }));
+        this.generating.set(false);
+        this.loadSuggestions();
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('replenishment.generateError'));
+        this.generating.set(false);
+      },
+    });
+  }
+
+  protected dismissSuggestion(suggestion: ReplenishmentSuggestion): void {
+    // A dismissal has to say why, so the same recommendation is not simply re-read next run.
+    const reason = window.prompt(this.translate.instant('replenishment.dismissPrompt'));
+
+    if (!reason?.trim()) {
+      return;
+    }
+
+    this.replenishmentService.dismissSuggestion(suggestion.id, reason.trim(), crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('replenishment.dismissed'));
+        this.loadSuggestions();
+      },
+      error: () => this.toastService.error(this.translate.instant('replenishment.dismissError')),
+    });
+  }
+
+  private loadSuggestions(): void {
+    this.loadingSuggestions.set(true);
+
+    this.replenishmentService.listSuggestions(this.warehouseFilter(), null).subscribe({
+      next: (suggestions) => {
+        this.suggestions.set(suggestions);
+        this.loadingSuggestions.set(false);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('replenishment.loadError'));
+        this.loadingSuggestions.set(false);
+      },
+    });
   }
 
   protected onWarehouseFilterChange(value: string | null): void {
