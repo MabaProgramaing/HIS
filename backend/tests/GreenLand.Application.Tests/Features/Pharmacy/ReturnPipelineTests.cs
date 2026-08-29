@@ -13,6 +13,10 @@ using Microsoft.EntityFrameworkCore;
 // one -- what happens to medication a ward hands back.
 using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
 
+// Inventory and Pharmacy each define a ReturnDisposition and this file uses types from both. These
+// tests mean the pharmacy one (Restock/Waste/Quarantine).
+using ReturnDisposition = GreenLand.Domain.Entities.Pharmacy.ReturnDisposition;
+
 namespace GreenLand.Application.Tests.Features.Pharmacy;
 
 /// <summary>

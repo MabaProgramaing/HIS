@@ -107,6 +107,20 @@ public interface IApplicationDbContext
 
     DbSet<ConsignmentConsumption> ConsignmentConsumptions { get; }
 
+    DbSet<StockParLevel> StockParLevels { get; }
+
+    DbSet<KanbanBin> KanbanBins { get; }
+
+    DbSet<ItemClassification> ItemClassifications { get; }
+
+    DbSet<ItemBarcode> ItemBarcodes { get; }
+
+    DbSet<LabelTemplate> LabelTemplates { get; }
+
+    DbSet<TemperatureReading> TemperatureReadings { get; }
+
+    DbSet<TemperatureExcursion> TemperatureExcursions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }

@@ -126,6 +126,10 @@ public static class InventorySeeder
         await SeedDisposalsAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+        await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
+        await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
+        await SeedColdChainAsync(dbContext, warehousesByCode, cancellationToken);
     }
 
     /// <summary>
@@ -213,6 +217,254 @@ public static class InventorySeeder
                 dbContext.StockBalances.Add(StockBalance.Create(
                     key.Item, key.Warehouse, key.Location, key.Lot, key.Status, quantity));
         }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds a week of readings for the cold-storage locations, including one real overnight failure
+    /// that recovered and is waiting to be assessed. A screen showing nothing but in-range readings
+    /// would not exercise the thing the feature exists for.
+    /// </summary>
+    private static async Task SeedColdChainAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.TemperatureReadings.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("COLD", out var coldWarehouseId))
+            return;
+
+        var locations = await dbContext.WarehouseLocations
+            .Where(l => l.WarehouseId == coldWarehouseId
+                        && (l.MinTemperatureCelsius != null || l.MaxTemperatureCelsius != null))
+            .ToListAsync(ct);
+
+        if (locations.Count == 0)
+        {
+            // The cold store has no ranged locations yet, so give it one to monitor.
+            var fridge = WarehouseLocation.Create(
+                coldWarehouseId, "COLD-F1", "Vaccine Fridge 1", arabicName: "ثلاجة اللقاحات 1",
+                minTemperatureCelsius: 2m, maxTemperatureCelsius: 8m);
+
+            dbContext.WarehouseLocations.Add(fridge);
+            await dbContext.SaveChangesAsync(ct);
+            locations = [fridge];
+        }
+
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var location in locations)
+        {
+            var min = location.MinTemperatureCelsius ?? 2m;
+            var max = location.MaxTemperatureCelsius ?? 8m;
+            var midpoint = (min + max) / 2m;
+
+            // Twice-daily readings for a week, drifting gently around the midpoint.
+            for (var reading = 13; reading >= 0; reading--)
+            {
+                var readingAt = now.AddHours(-12 * reading);
+                var drift = (reading % 5 - 2) * 0.4m;
+
+                dbContext.TemperatureReadings.Add(TemperatureReading.Create(
+                    coldWarehouseId, midpoint + drift, readingAt, TemperatureReadingSource.Sensor,
+                    location.Id, min, max, deviceReference: $"SEED-SENSOR-{location.Code}"));
+            }
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+
+        // One genuine overnight failure on the first location, already recovered and awaiting a
+        // stability assessment -- that pending decision is the case the review screen is for.
+        var failing = locations[0];
+        var failMin = failing.MinTemperatureCelsius ?? 2m;
+        var failMax = failing.MaxTemperatureCelsius ?? 8m;
+        var failStart = now.AddDays(-2);
+
+        var excursion = TemperatureExcursion.Open(
+            id => $"SEED-TEX-{id.ToString()[^8..]}",
+            coldWarehouseId, failing.Id, failStart,
+            peakTemperatureCelsius: failMax + 4m, failMin, failMax);
+
+        foreach (var (offsetHours, celsius) in new[] { (1, failMax + 2.5m), (2, failMax + 4m), (3, failMax + 3m) })
+        {
+            var readingAt = failStart.AddHours(offsetHours);
+
+            dbContext.TemperatureReadings.Add(TemperatureReading.Create(
+                coldWarehouseId, celsius, readingAt, TemperatureReadingSource.Sensor,
+                failing.Id, failMin, failMax, deviceReference: $"SEED-SENSOR-{failing.Code}",
+                notes: "Compressor fault reported overnight."));
+
+            excursion.RecordReading(celsius, readingAt);
+        }
+
+        excursion.Close(failStart.AddHours(4));
+        dbContext.TemperatureExcursions.Add(excursion);
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds scannable codes and the label layouts that print them. Every item gets a unit code so the
+    /// scanner screens are usable at all; the two cold-chain items also get a carton code with a real
+    /// pack size, which is the case that goes wrong silently when a receipt books 1 instead of 24.
+    /// </summary>
+    private static async Task SeedBarcodesAndLabelsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (!await dbContext.ItemBarcodes.AnyAsync(ct))
+        {
+            var sequence = 1;
+
+            foreach (var (code, itemId) in itemsByCode.OrderBy(kv => kv.Key))
+            {
+                // A synthetic but well-formed 13-digit code, so the scanner screens have something
+                // that behaves like a real EAN rather than an obviously fake string.
+                var unitCode = $"629{sequence:D10}";
+                dbContext.ItemBarcodes.Add(ItemBarcode.Create(
+                    itemId, unitCode, BarcodeType.Ean13, unitsPerScan: 1m, isPrimary: true,
+                    notes: "Seeded unit barcode."));
+
+                if (code is "ITM-INSUL" or "ITM-CBC-REA")
+                {
+                    dbContext.ItemBarcodes.Add(ItemBarcode.Create(
+                        itemId, $"1{unitCode}", BarcodeType.Ean13, unitsPerScan: 24m,
+                        notes: "Seeded carton barcode: one scan is 24 units."));
+                }
+
+                sequence++;
+            }
+
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        if (await dbContext.LabelTemplates.AnyAsync(ct))
+            return;
+
+        var stockLabel = LabelTemplate.Create(
+            "STK-GS1", "Stock label (GS1)", LabelPurpose.StockLabel, LabelSymbology.Gs1DataMatrix,
+            widthMm: 50m, heightMm: 30m, arabicName: "ملصق مخزون (GS1)",
+            includeLotNumber: true, includeExpiryDate: true,
+            footerText: "GreenLand Hospital");
+        stockLabel.MarkDefault();
+
+        var locationLabel = LabelTemplate.Create(
+            "LOC-C128", "Location label", LabelPurpose.LocationLabel, LabelSymbology.Code128,
+            widthMm: 70m, heightMm: 20m, arabicName: "ملصق موقع",
+            includeItemName: false);
+        locationLabel.MarkDefault();
+
+        var pickLabel = LabelTemplate.Create(
+            "PICK-C128", "Pick label", LabelPurpose.PickLabel, LabelSymbology.Code128,
+            widthMm: 60m, heightMm: 40m, arabicName: "ملصق تجهيز",
+            includeQuantity: true, footerText: "GreenLand Hospital");
+        pickLabel.MarkDefault();
+
+        dbContext.LabelTemplates.AddRange(stockLabel, locationLabel, pickLabel);
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds VED criticality for a handful of items, chosen to show the axis that matters: cheap items
+    /// that are nonetheless vital. ABC is left for the analysis to compute -- seeding it by hand would
+    /// misrepresent a figure whose whole value is that it came from real consumption.
+    /// </summary>
+    private static async Task SeedClassificationsAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.ItemClassifications.AnyAsync(ct))
+            return;
+
+        (string Code, VedClass Ved, string Rationale)[] classifications =
+        [
+            ("ITM-INSUL", VedClass.Vital, "No substitute for an insulin-dependent inpatient; a stockout is immediately dangerous."),
+            ("ITM-GLUCOSE", VedClass.Vital, "Hypoglycaemia protocol; needed within minutes and cheap to hold."),
+            ("ITM-SCALPEL", VedClass.Essential, "Theatre lists stop without it, but alternatives exist at short notice."),
+            ("ITM-CBC-REA", VedClass.Essential, "Routine diagnostics degrade materially without reagent cover."),
+            ("ITM-GLOVE-L", VedClass.Essential, "Universal precautions; substitutable by size but not optional."),
+            ("ITM-GAUZE", VedClass.Desirable, "Widely substitutable consumable."),
+        ];
+
+        var seededAt = DateTimeOffset.UtcNow.AddMonths(-2);
+
+        foreach (var (code, ved, rationale) in classifications)
+        {
+            if (!itemsByCode.TryGetValue(code, out var itemId))
+                continue;
+
+            var classification = ItemClassification.Create(itemId);
+            classification.SetVed(ved, null, seededAt, rationale);
+            dbContext.ItemClassifications.Add(classification);
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds par levels for both replenishment methods, so the screens show the distinction that
+    /// justifies the feature: the pharmacy store keeps different levels from the main store for the
+    /// same items, and one ward-style item runs on a two-bin kanban loop with a bin already empty and
+    /// waiting for someone to act on it.
+    /// </summary>
+    private static async Task SeedReplenishmentAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        Dictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.StockParLevels.AnyAsync(ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("PHARM", out var pharmacyWarehouseId))
+            return;
+
+        // Far lower than the item-level minimums, which are sized for the main store -- that gap is
+        // the whole reason per-warehouse levels exist.
+        (string Code, decimal ReorderPoint, decimal Par)[] parLevels =
+        [
+            ("ITM-GLOVE-L", 20m, 80m),
+            ("ITM-MASK-N95", 15m, 60m),
+            ("ITM-ALCOHOL", 10m, 40m),
+        ];
+
+        foreach (var (code, reorderPoint, par) in parLevels)
+        {
+            if (!itemsByCode.TryGetValue(code, out var itemId))
+                continue;
+
+            dbContext.StockParLevels.Add(StockParLevel.Create(
+                itemId, pharmacyWarehouseId, reorderPoint, par,
+                notes: "Seeded ward-level par; the item minimum is sized for the main store."));
+        }
+
+        if (!itemsByCode.TryGetValue("ITM-GAUZE", out var kanbanItemId))
+        {
+            await dbContext.SaveChangesAsync(ct);
+            return;
+        }
+
+        var kanbanLevel = StockParLevel.Create(
+            kanbanItemId, pharmacyWarehouseId, reorderPoint: 25m, parQuantity: 100m,
+            method: ReplenishmentMethod.TwoBinKanban,
+            notes: "Two-bin loop: nobody on the ward reads stock reports, so the empty bin is the signal.");
+
+        dbContext.StockParLevels.Add(kanbanLevel);
+
+        var binA = KanbanBin.Create(kanbanLevel.Id, kanbanItemId, pharmacyWarehouseId, "PHARM-B1", 50m);
+        var binB = KanbanBin.Create(kanbanLevel.Id, kanbanItemId, pharmacyWarehouseId, "PHARM-B2", 50m);
+
+        // One bin already turned, so the kanban screen opens with something to act on rather than a
+        // pair of full bins that say nothing.
+        binA.MarkEmpty(DateTimeOffset.UtcNow.AddHours(-6), null);
+
+        dbContext.KanbanBins.AddRange(binA, binB);
 
         await dbContext.SaveChangesAsync(ct);
     }

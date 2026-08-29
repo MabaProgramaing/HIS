@@ -1,6 +1,150 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 65: consignment and vendor-managed inventory)_
+_Last updated: 2026-08-28 (Phase 69: cold chain monitoring)_
+
+- **P69 (2026-08-28): cold chain monitoring (spec §27).**
+
+  Temperature was captured only as a one-off reading at the receiving dock. That tells you whether a
+  shipment arrived cold; it says nothing about whether the fridge held it afterwards, which is where
+  most cold-chain loss actually happens. `WarehouseLocation` already declared min/max temperature and
+  **nothing recorded readings against it** — this phase supplies the monitoring those limits implied.
+
+  **An excursion is an interval, not a pile of readings.** A fridge at 12 °C for six hours and one
+  touching 9 °C for ninety seconds are different events, and what matters to a vaccine is the duration
+  and the peak, not how many readings someone happened to take. So an out-of-range reading opens or
+  **extends** the excursion running for that location, an in-range reading ends it, and the peak keeps
+  the worst reading rather than the latest — in whichever direction the excursion is running, so a
+  too-cold failure tracks its minimum.
+
+  **Readings are append-only and carry their own limits.** A cold-chain record whose history can be
+  edited proves nothing to an inspector. The allowed range is frozen onto each reading, so widening a
+  location's range later cannot retroactively un-flag an excursion that happened — a test pins that.
+
+  **Whether stock survived is never inferred.** It depends on the product: some vaccines tolerate hours
+  above range, others minutes. So review takes a person, a verdict *and* a written rationale — a blank
+  reason is refused, because "it looked fine" recorded as nothing is worse than no record. Reviewing is
+  separately permissioned from recording: reading a thermometer is routine, deciding that stock which
+  sat above range is safe to give a patient is a pharmacist's call. An excursion still running cannot
+  be assessed at all.
+
+  **Locations nobody has ever read are listed and flagged**, not omitted. A fridge with no readings
+  looks identical to a healthy one if the screen only shows what was measured, and that silence is
+  precisely the failure worth surfacing.
+
+  Backend: `TemperatureReading` + `TemperatureExcursion`, two domain events, EF configuration,
+  `ColdChainFeature` (record / review / status / list), `ColdChainController`, two outbox translators,
+  the additive `AddColdChainMonitoring` migration, and 22 application tests. Frontend: `/cold-chain`
+  with now/excursions/readings tabs, failing and unread locations called out at the top. Seeded with a
+  week of sensor readings plus one real overnight compressor failure, recovered and awaiting assessment.
+
+- **P68 (2026-08-28): barcodes, GS1 parsing and label templates (spec §26).**
+
+  `Item.Barcode` was a single string, which is not how stock arrives: the same product carries a
+  manufacturer GTIN on the unit, a different code on the carton, and often a hospital-printed label on
+  top of both. A one-string field silently makes two of the three unscannable. `ItemBarcode` holds as
+  many as an item needs, each unique across the catalogue — one code cannot mean two things at a
+  scanner — and each recording **how many units it stands for**, because a carton code that resolves
+  without saying it means 24 is how a receipt gets booked as 1.
+
+  **The GS1 parser is the substance of the phase.** A DataMatrix on a drug carton encodes product,
+  batch and expiry in one scan; reading only the product number and asking a nurse to key the batch by
+  hand throws away the part that makes scanning safer than typing. The parser handles the distinction
+  that trips naive implementations: fixed-length AIs run straight into the next field, variable-length
+  ones terminate at the FNC1 separator, and getting that wrong reads a lot number as part of a date.
+  Day `00` is treated as end-of-month (standard on drug packaging, not an invalid date), unknown AIs are
+  **reported rather than dropped**, and truncated input is reported rather than read past. 18 domain
+  tests pin those rules.
+
+  **Resolution flags rather than resolves silently.** A recalled or expired batch comes back with a
+  warning, and a scanned expiry that disagrees with the recorded one is surfaced loudly — one of the two
+  is wrong, and acting on either without noticing is the failure mode. A scan that returns clean on
+  recalled stock is worse than no scan, because it carries the authority of the machine. Lookup is
+  layered: GTIN, then the raw string, then the legacy `Item.Barcode` so pre-existing items still scan.
+  An unknown code returns `resolved: false` rather than a 404 — an unrecognised scan is an ordinary
+  outcome at a scanner, not an error.
+
+  **Label templates record fields and dimensions, not a rendered image**; rendering belongs to the
+  printer driver, and baking a bitmap here would freeze the layout against every printer the hospital
+  ever buys. Lot and expiry are opt-in per template, because a location label has neither and a blank
+  date field reads as "no expiry checked" rather than "not applicable". A GS1 stock label carrying
+  neither is refused: it would pay for the complexity and get none of the benefit. Defaults are scoped
+  per purpose, since a stock label and a location label are never interchangeable.
+
+  Backend: `ItemBarcode`, `LabelTemplate`, `Gs1Parser` + `Gs1ParseResult`, EF configuration,
+  `BarcodeFeature`, `BarcodesController`, the additive `AddBarcodesAndLabels` migration, and 35 tests
+  (18 domain, 17 application). Frontend: `/barcodes` with a scan tab that clears and refocuses between
+  reads, registered codes, and label templates. Seeded with a unit code per item, carton codes at 24
+  units for the two cold-chain items, and three default templates.
+
+- **P67 (2026-08-28): ABC/VED classification (spec §25).**
+
+  Two axes that answer different questions and are assigned by entirely different means — that
+  separation *is* the feature. **ABC is computed** from what was actually consumed times what it costs.
+  **VED is a judgement a person makes**, and `ApplyAbc` never touches it: a cheap ampoule of adrenaline
+  is class C by spend and Vital by consequence, and any system that let the arithmetic overwrite the
+  clinical call would eventually let it run out. A test pins exactly that — set Vital, re-run the
+  analysis, and the item comes back `CV` with its rationale intact.
+
+  **Consumption is measured from issues, not purchases.** What left the shelf is what the hospital
+  uses; buying patterns lag or lead it. Cost comes from the most recent receipt that recorded one, and
+  items never received at a recorded cost contribute **zero** and fall into C — the honest answer rather
+  than inventing a price. Both Pareto cut-points are parameters, because 80/95 is a rule of thumb and a
+  hospital's curve is not obliged to match it.
+
+  One bug worth recording, caught by a test: classifying on the cumulative share *after* adding each
+  item pushes a single dominant item straight past every threshold into C. The cut has to be taken on
+  the share **before** the item is added, which is what makes the highest-value item class A by
+  definition.
+
+  **The combination drives counting cadence.** `SuggestedCountIntervalDays` returns 30 days for anything
+  Vital regardless of cost — the consequence of being wrong there is a stockout of something a patient
+  needs, not a variance on a report — and 180 for the CD tail. Unclassified items return null rather
+  than a guessed cadence, and have their own screen, because every downstream policy treats an unjudged
+  item as low priority and a Vital item nobody marked is silently under-protected.
+
+  Backend: `ItemClassification` with `AbcClass`/`VedClass`, EF configuration (one row per item), the
+  feature (run analysis / set VED / list / unclassified), `ClassificationController`, the additive
+  `AddItemClassification` migration, and 16 application tests. Frontend: `/classification` with
+  classified and unjudged tabs, an analysis dialog, and a VED dialog that states plainly it is asking
+  about patient consequence rather than cost. Seeded with VED judgements only — seeding ABC by hand
+  would misrepresent a figure whose entire value is that it came from real consumption.
+
+- **P66 (2026-08-28): per-warehouse par levels and two-bin kanban (spec §23).**
+
+  `Item.MinQuantity` is a **single global number**, and the shortage report applied it to every
+  warehouse. A hospital does not stock a ward the way it stocks the main store — the same item can
+  sensibly sit at 500 in central stores and 12 on a ward trolley, and one figure for both either floods
+  the ward or starves it. `StockParLevel` sets the level per (item, warehouse, location); the item
+  minimum stays the fallback for locations nobody has configured, so nothing that worked before breaks.
+
+  **The shortage report now consults par levels first**, which is the point — a par level nothing reads
+  is just a second unused mechanism. Tests cover both directions: a ward holding 20 against its own
+  level of 12 is *not* flagged even though the global minimum is 100, and the same ward at 5 is. A
+  deactivated level falls that warehouse back to the global minimum, also tested.
+
+  **Only Available stock counts as cover.** Quarantined or recall-held stock is physically present but
+  cannot be issued, so counting it would leave a ward short with the report showing green.
+
+  **Kanban is the same problem answered differently.** Par levels need someone to read a report; a
+  two-bin loop needs nobody to read anything — stock is drawn from one bin while the other stands full,
+  and when the first empties, that bin *is* the signal. `KanbanBin` models it as a real entity with a
+  person and a timestamp rather than deriving it from quantities, because collapsing it back into
+  "on hand ≤ X" throws away exactly the property that makes kanban work on a ward where nobody is
+  watching stock levels. Refilling clears the signal fields, or a stale emptied-at leaves the bin
+  looking overdue forever.
+
+  Flagging a bin empty is the **lightest permission in the module** (`inventory:kanban:signal`), separate
+  from configuring levels: it is a storekeeper turning a card, not a controller setting policy. Gating it
+  behind an administrative permission would push people back to phoning the store, which is the
+  behaviour kanban exists to replace. Bins are refused on par-level locations, since nobody would look
+  at them.
+
+  Backend: `StockParLevel` + `KanbanBin`, a domain event, EF configuration with a uniqueness constraint
+  per (item, warehouse, location), the feature, `ReplenishmentController`, an outbox translator, the
+  shortage-report integration, the additive `AddParLevelsAndKanban` migration, and 19 application tests.
+  Frontend: `/replenishment` with par-level and kanban tabs, breached rows highlighted. Seeded with
+  pharmacy-store par levels well below the main-store minimums, plus a two-bin loop with one bin already
+  empty and waiting.
 
 - **P65 (2026-08-28): consignment and VMI — stock we hold but do not own (spec §22).**
 

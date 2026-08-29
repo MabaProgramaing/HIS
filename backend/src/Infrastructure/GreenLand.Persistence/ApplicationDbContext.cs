@@ -111,6 +111,20 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ConsignmentConsumption> ConsignmentConsumptions => Set<ConsignmentConsumption>();
 
+    public DbSet<StockParLevel> StockParLevels => Set<StockParLevel>();
+
+    public DbSet<KanbanBin> KanbanBins => Set<KanbanBin>();
+
+    public DbSet<ItemClassification> ItemClassifications => Set<ItemClassification>();
+
+    public DbSet<ItemBarcode> ItemBarcodes => Set<ItemBarcode>();
+
+    public DbSet<LabelTemplate> LabelTemplates => Set<LabelTemplate>();
+
+    public DbSet<TemperatureReading> TemperatureReadings => Set<TemperatureReading>();
+
+    public DbSet<TemperatureExcursion> TemperatureExcursions => Set<TemperatureExcursion>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();

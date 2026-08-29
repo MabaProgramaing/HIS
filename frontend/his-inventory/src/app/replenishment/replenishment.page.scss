@@ -1,0 +1,121 @@
+@use '../shared/inventory-page' as page;
+
+.replenishment {
+  @include page.shell;
+}
+
+.replenishment__header {
+  @include page.page-header;
+}
+
+.replenishment__subtitle {
+  @include page.page-subtitle;
+}
+
+.replenishment__filters {
+  @include page.filter-bar;
+}
+
+.replenishment__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.replenishment__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.replenishment__row-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.replenishment__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.replenishment__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.replenishment__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.replenishment__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.replenishment__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.replenishment__external {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.replenishment__impact {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.replenishment__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.replenishment__none {
+  margin: 0;
+  opacity: 0.7;
+}
+
+.replenishment__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.replenishment__line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+
+  input {
+    max-width: 9rem;
+  }
+}
+
+.replenishment__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.replenishment__row--breached td {
+  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+}
