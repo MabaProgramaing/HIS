@@ -1066,7 +1066,7 @@
       "percentageOfBasicSalary": "نسبة من الراتب الأساسي",
       "percentageOfGrossEarnings": "نسبة من إجمالي الاستحقاقات",
       "overtimeHoursRate": "سعر ساعات العمل الإضافي",
-      "lateMinutesRate": "سعر دقائق التأخير",
+      "lateMinutesRate": "سعر دقائق التأخير (غير فعّال -- التأخير صار يُخصم من رصيد الإجازة بدلاً منه)",
       "unpaidLeaveDaysRate": "سعر أيام الإجازة بدون راتب",
       "nightMinutesRate": "سعر دقائق العمل الليلي",
       "weekendMinutesRate": "سعر دقائق عطلة نهاية الأسبوع",
@@ -6020,9 +6020,13 @@
     "types": {
       "newTitle": "نوع إجازة جديد",
       "paidLeave": "إجازة مدفوعة الأجر",
+      "lateArrivalDeduction": "اخصم من رصيد نوع الإجازة هذا عند التأخير (بدل خصم الراتب)",
       "addButton": "إضافة نوع إجازة",
       "listTitle": "أنواع الإجازات",
       "columnPaid": "مدفوعة الأجر",
+      "columnLateArrivalDeduction": "خصم التأخير",
+      "setLateArrivalDeduction": "استخدام لخصم التأخير",
+      "unsetLateArrivalDeduction": "إيقاف الاستخدام لخصم التأخير",
       "paid": "مدفوعة الأجر",
       "unpaid": "غير مدفوعة الأجر",
       "empty": "لا توجد أنواع إجازات بعد.",
@@ -6031,7 +6035,9 @@
         "createFailed": "فشل إنشاء نوع الإجازة.",
         "activated": "تم تفعيل نوع الإجازة.",
         "deactivated": "تم إلغاء تفعيل نوع الإجازة.",
-        "updateStatusFailed": "فشل تحديث حالة نوع الإجازة."
+        "updateStatusFailed": "فشل تحديث حالة نوع الإجازة.",
+        "updated": "تم تحديث نوع الإجازة.",
+        "updateFailed": "فشل تحديث نوع الإجازة."
       }
     },
     "policies": {

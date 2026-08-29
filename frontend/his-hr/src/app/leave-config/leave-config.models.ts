@@ -13,6 +13,7 @@ export interface LeaveType {
   arabicName: string | null;
   isPaid: boolean;
   isActive: boolean;
+  isUsedForLateArrivalDeduction: boolean;
 }
 
 export interface CreateLeaveTypeRequest {
@@ -20,6 +21,7 @@ export interface CreateLeaveTypeRequest {
   name: string;
   isPaid: boolean;
   arabicName: string | null;
+  isUsedForLateArrivalDeduction: boolean;
 }
 
 export interface UpdateLeaveTypeRequest {
@@ -27,6 +29,7 @@ export interface UpdateLeaveTypeRequest {
   name: string;
   isPaid: boolean;
   arabicName: string | null;
+  isUsedForLateArrivalDeduction: boolean;
 }
 
 export interface LeavePolicy {

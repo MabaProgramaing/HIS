@@ -18,11 +18,18 @@ public sealed class LeaveType : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>At most one active leave type is expected to carry this flag -- the one an admin has
+    /// designated as what late-arrival minutes draw down from instead of docking pay (see
+    /// <c>PayrollCalculationRunner</c>'s late-arrival deduction block). Deliberately not enforced as a
+    /// database uniqueness constraint (this is a soft admin convention, not a structural invariant); if more
+    /// than one is ever flagged, the payroll runner resolves the ambiguity itself rather than failing.</summary>
+    public bool IsUsedForLateArrivalDeduction { get; private set; }
+
     private LeaveType()
     {
     }
 
-    public static LeaveType Create(string code, string name, bool isPaid, string? arabicName = null)
+    public static LeaveType Create(string code, string name, bool isPaid, string? arabicName = null, bool isUsedForLateArrivalDeduction = false)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Leave type code is required.", nameof(code));
@@ -36,11 +43,12 @@ public sealed class LeaveType : AuditableEntity
             Name = name.Trim(),
             ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim(),
             IsPaid = isPaid,
-            IsActive = true
+            IsActive = true,
+            IsUsedForLateArrivalDeduction = isUsedForLateArrivalDeduction
         };
     }
 
-    public void Update(string name, bool isPaid, string? arabicName)
+    public void Update(string name, bool isPaid, string? arabicName, bool isUsedForLateArrivalDeduction)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Leave type name is required.", nameof(name));
@@ -48,6 +56,7 @@ public sealed class LeaveType : AuditableEntity
         Name = name.Trim();
         IsPaid = isPaid;
         ArabicName = string.IsNullOrWhiteSpace(arabicName) ? null : arabicName.Trim();
+        IsUsedForLateArrivalDeduction = isUsedForLateArrivalDeduction;
     }
 
     public void Activate() => IsActive = true;

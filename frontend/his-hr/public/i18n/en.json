@@ -1066,7 +1066,7 @@
       "percentageOfBasicSalary": "Percentage of Basic Salary",
       "percentageOfGrossEarnings": "Percentage of Gross Earnings",
       "overtimeHoursRate": "Overtime Hours Rate",
-      "lateMinutesRate": "Late Minutes Rate",
+      "lateMinutesRate": "Late Minutes Rate (inactive -- late arrivals now draw down leave balance instead)",
       "unpaidLeaveDaysRate": "Unpaid Leave Days Rate",
       "nightMinutesRate": "Night Minutes Rate",
       "weekendMinutesRate": "Weekend Minutes Rate",
@@ -6020,9 +6020,13 @@
     "types": {
       "newTitle": "New Leave Type",
       "paidLeave": "Paid leave",
+      "lateArrivalDeduction": "Draw down this leave type for late-arrival minutes (instead of docking pay)",
       "addButton": "Add Leave Type",
       "listTitle": "Leave Types",
       "columnPaid": "Paid",
+      "columnLateArrivalDeduction": "Late-Arrival Deduction",
+      "setLateArrivalDeduction": "Use for Late Arrival",
+      "unsetLateArrivalDeduction": "Stop Using for Late Arrival",
       "paid": "Paid",
       "unpaid": "Unpaid",
       "empty": "No leave types yet.",
@@ -6031,7 +6035,9 @@
         "createFailed": "Failed to create leave type.",
         "activated": "Leave type activated.",
         "deactivated": "Leave type deactivated.",
-        "updateStatusFailed": "Failed to update leave type status."
+        "updateStatusFailed": "Failed to update leave type status.",
+        "updated": "Leave type updated.",
+        "updateFailed": "Failed to update leave type."
       }
     },
     "policies": {
