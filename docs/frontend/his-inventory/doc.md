@@ -1,6 +1,86 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-28 (Phase 69: cold chain monitoring)_
+_Last updated: 2026-08-29 (Phase 71: inventory KPIs — final phase of the P45–P71 plan)_
+
+- **P71 (2026-08-29): inventory KPIs and analytics (spec §30). Final phase of the plan.**
+
+  The existing dashboard answers *what happened* — volumes, top items, movement by warehouse. These
+  answer *how well the operation is run*: is stock turning over or sitting, how much is expiring
+  unused, how often is a ward short, how much cash is on the shelves.
+
+  **Every ratio is nullable and ships with its numerator and denominator.** A percentage without its
+  basis is a trap — 100% availability across two items reads identically to 100% across two thousand —
+  and where nothing was measured the value is null rather than zero. The two mean opposite things and
+  only one of them is an achievement. A test caught the corollary mid-build: turnover with nothing
+  consumed was returning `0` (a real collapse) when it should return null (unmeasured), and the fix
+  extends the empty-denominator rule to an empty numerator on rate KPIs.
+
+  **Turnover is annualised.** A quarterly figure compared against an annual benchmark looks like a
+  catastrophe, so the period is normalised to 365 days and the raw window length is not something the
+  reader has to correct for mentally.
+
+  **Concentration lists rank by value, not volume.** Ten expensive units written off matter more than
+  a hundred cheap ones. Among slow movers, items **never issued at all** are listed first with a null
+  days-of-stock: that is the worst case, and inventing an "infinite days" figure would sort them
+  quietly among real numbers.
+
+  Valuation reuses the ABC analysis basis — most recent recorded receipt cost — so the two reports
+  cannot disagree about what an item is worth, and items never received at a recorded cost contribute
+  nothing rather than a guessed price on a finance-facing figure.
+
+  Backend: `InventoryKpiFeature`, `InventoryAnalyticsController`, one permission, 29 application tests.
+  Frontend: `/analytics` with KPI tiles that show their basis under each value, plus write-off
+  concentration and slow-moving tables. No migration, no new table, no seed data — like the scorecards,
+  it reads history the module already records.
+
+  **This completes the P45–P71 plan.**
+
+- **P70 (2026-08-29): supplier performance scorecards (spec §28).**
+
+  **Nothing is stored.** Every figure is derived from documents the hospital already holds — purchase
+  orders, delivery schedules, receipts, inspections. A scorecard that keeps its own copy of the numbers
+  drifts away from the ledger, and then two screens disagree about the same supplier with no way to
+  tell which is right. So this phase adds no table and no migration: one query and a controller.
+
+  **Three measures, because a supplier can be strong on one and weak on another.** On-time (did it
+  arrive when they said), quality (how much passed inspection), fill rate (did they send what was
+  ordered). The composite is weighted — 40/40/20 by default, all three adjustable — and every component
+  is reported beside it rather than collapsed into a single number nobody can argue with.
+
+  **Lateness is measured against the confirmed date where the supplier gave one**, falling back to the
+  requested date. Judging a supplier against a date they never agreed to measures the buyer's optimism,
+  not the supplier's reliability. The separate `ShipmentDelayed` event still fires at confirmation
+  time, so a supplier who confirms late and then meets it is visible as late-against-request without
+  being scored as late-against-promise.
+
+  **Unrated is not zero-rated.** Every ratio returns null when its denominator is empty, because "no
+  deliveries" and "no deliveries on time" look identical as a number and mean opposite things. The
+  composite renormalises over whichever measures have data: goods not yet inspected have not *failed*
+  inspection, and scoring the absence as failure would rank a new supplier below a genuinely bad one.
+  Fill rate is capped at 100 so over-delivery cannot offset short shipments elsewhere.
+
+  Backend: `SupplierScorecardFeature`, `SupplierScorecardsController`, one permission, and 17
+  application tests. Frontend: `/supplier-scorecards` with a period picker, grades, and per-measure
+  detail. No migration and no seed data — the scorecard reads the procurement history the seeders
+  already produce.
+
+- **P70 side-sweep: three orphaned domain events (found by audit, not by a failing test).**
+
+  A sweep for events with no handler and event-type constants never published turned up three:
+
+  - **`InventoryAdjustedDomainEvent`** — raised when an adjustment posts, published nowhere. Finance
+    needs to know about a stock write-up or write-down; every other posting event reaches the outbox.
+    Now wired.
+  - **`ShipmentDelayedDomainEvent`** — raised when a supplier confirms a date later than the one asked
+    for, and nothing listened. That is a supplier-performance signal, and P70 is exactly what consumes
+    it. Now wired.
+  - **`ProcedureMaterialDemandCalculatedDomainEvent`** — never raised at all, its constant never used.
+    Demand calculation is a **query**, and raising a domain event from a read path would fire every
+    time a surgeon merely looked at a template. Deleted rather than wired: it documented a producer
+    that should not exist.
+
+  The audit is now clean in both directions — no Inventory domain event lacks a handler, and no event
+  type constant goes unpublished.
 
 - **P69 (2026-08-28): cold chain monitoring (spec §27).**
 

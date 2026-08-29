@@ -255,6 +255,15 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./classification/classification.page').then((m) => m.ClassificationPage),
       },
       {
+        path: 'supplier-scorecards',
+        loadComponent: () =>
+          import('./supplier-scorecards/scorecard.page').then((m) => m.ScorecardPage),
+      },
+      {
+        path: 'analytics',
+        loadComponent: () => import('./analytics/kpi.page').then((m) => m.KpiPage),
+      },
+      {
         path: 'barcodes',
         loadComponent: () => import('./barcodes/barcode.page').then((m) => m.BarcodePage),
       },
