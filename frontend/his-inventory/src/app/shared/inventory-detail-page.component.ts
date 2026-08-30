@@ -43,29 +43,29 @@ import { ButtonModule } from 'primeng/button';
         <div class="inventory-detail__identity">
           <h1 class="inventory-detail__title">{{ title() }}</h1>
           <!-- Either a plain string or projected content: a receipt's subtitle carries a link to
-               the order behind it, which an interpolated input cannot express. The wrapper is only
-               rendered when one of the two is actually supplied, so a page with neither gets no
-               stray empty line under its title. -->
-          <p class="inventory-detail__subtitle">{{ subtitle() }}<ng-content select="[subtitle]" /></p>
+               the order behind it, which an interpolated input cannot express. The paragraph is
+               always rendered so the projection slot exists; it is spaced with a top margin rather
+               than the parent's gap so that a page passing neither leaves no hole. -->
+          <p class="inventory-detail__subtitle">{{ subtitle() }}<ng-content select="[detail-subtitle]" /></p>
         </div>
 
         <!-- Status sits beside the title, not in the facts below: "is this alright" is the second
              question a record has to answer and it should not need a scan to find. -->
         <div class="inventory-detail__status">
-          <ng-content select="[status]" />
+          <ng-content select="[detail-status]" />
         </div>
 
         <div class="inventory-detail__actions">
-          <ng-content select="[actions]" />
+          <ng-content select="[detail-actions]" />
         </div>
       </div>
 
       <div class="inventory-detail__facts">
-        <ng-content select="[facts]" />
+        <ng-content select="[detail-facts]" />
       </div>
     </header>
 
-    <ng-content select="[banners]" />
+    <ng-content select="[detail-banners]" />
 
     <ng-content />
   `,

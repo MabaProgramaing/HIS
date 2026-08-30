@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { MenuItem } from 'primeng/api';
 import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,8 +14,12 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
@@ -41,6 +46,9 @@ import { PurchaseOrderService } from './purchase-order.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    TabsModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -60,313 +68,447 @@ import { PurchaseOrderService } from './purchase-order.service';
     <his-inventory-page bare>
       @if (order(); as order) {
         <div class="purchase-order-detail no-print">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'purchaseOrders.form.backToOrders' | translate"
-            routerLink="/purchase-orders"
-          />
+          <his-inventory-detail-page
+            [title]="order.number"
+            backLink="/purchase-orders"
+            [backLabel]="'purchaseOrders.form.backToOrders' | translate"
+          >
+            <p-tag detail-status [severity]="severity(order.status)" [value]="statusLabel(order.status)" />
 
-          <header class="purchase-order-detail__header">
-            <div class="purchase-order-detail__title-row">
-              <h1>{{ order.number }}</h1>
-              <p-tag class="purchase-order-detail__status" [severity]="severity(order.status)" [value]="statusLabel(order.status)" />
-            </div>
+            <his-inventory-record-actions detail-actions [actions]="actions()" />
 
-            <dl class="purchase-order-detail__meta">
-              <dt>{{ 'common.supplier' | translate }}</dt>
-              <dd>{{ order.supplierName | localizedName: order.supplierArabicName }}</dd>
-              <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</dd>
-              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
-              <dd>{{ order.createdAt | date: 'medium' }}</dd>
-            </dl>
-
-            <div class="purchase-order-detail__actions">
-              <p-button
-                severity="secondary"
-                [outlined]="true"
-                icon="pi pi-print"
-                [label]="'goodsReceipts.list.print' | translate"
-                (onClick)="print()"
-              />
-              @if (order.status === 'Draft') {
-                @if (permissionService.hasPermission('inventory:purchase-orders:update')) {
-                  <p-button
-                    severity="secondary"
-                    [outlined]="true"
-                    icon="pi pi-pencil"
-                    [label]="'common.edit' | translate"
-                    [routerLink]="['/purchase-orders', order.id, 'edit']"
-                  />
-                }
-                @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
-                  <p-button [loading]="actioning()" [label]="'purchaseOrders.detail.submit' | translate" (onClick)="submit(order.id)" />
-                  <p-button severity="danger" [outlined]="true" [loading]="actioning()" [label]="'common.cancel' | translate" (onClick)="cancel(order.id)" />
-                }
-              }
-              @if (order.status === 'Submitted' && permissionService.hasPermission('inventory:purchase-orders:write')) {
-                <p-button [loading]="actioning()" [label]="'purchaseOrders.detail.approve' | translate" (onClick)="approve(order.id)" />
-                <p-button severity="danger" [outlined]="true" [loading]="actioning()" [label]="'common.cancel' | translate" (onClick)="cancel(order.id)" />
-              }
-              @if (
-                (order.status === 'Approved' || order.status === 'PartiallyReceived') &&
-                permissionService.hasPermission('inventory:purchase-orders:write')
-              ) {
-                <p-button severity="danger" [outlined]="true" [loading]="actioning()" [label]="'common.cancel' | translate" (onClick)="cancel(order.id)" />
-              }
-            </div>
-          </header>
-
-          <h2 class="inventory-section-title">{{ 'purchaseOrders.detail.orderLines' | translate }}</h2>
-
-          <div class="purchase-order-detail__card">
-            <p-table [value]="order.lines" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'purchaseOrders.detail.ordered' | translate }}</th>
-                  <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
-                  <th>{{ 'purchaseOrders.detail.received' | translate }}</th>
-                  <th>{{ 'purchaseOrders.detail.remaining' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }}</td>
-                  <td>{{ line.orderedQuantity }}</td>
-                  <td>{{ line.bonusQuantity ?? '—' }}</td>
-                  <td>{{ line.receivedQuantity }}</td>
-                  <td>{{ line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-
-          @if (canReceive(order) && permissionService.hasPermission('inventory:goods-receipts:write')) {
-            <p-card [header]="'purchaseOrders.detail.receiveGoods' | translate">
-              <p class="purchase-order-detail__section-hint">
-                {{ 'purchaseOrders.detail.receiveGoodsHint' | translate }}
-              </p>
-              <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)" class="purchase-order-detail__receive-form">
-                <div class="purchase-order-detail__receive-header">
-                  <label class="inventory-field" for="po-detail-reference">
-                    {{ 'warehouseTransfers.form.referenceNumber' | translate }}
-                    <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
-                  </label>
-
-                  <label class="inventory-field" for="po-detail-delivery-note">
-                    {{ 'goodsReceipts.form.deliveryNoteNumber' | translate }}
-                    <input id="po-detail-delivery-note" pInputText formControlName="deliveryNoteNumber" />
-                  </label>
-
-                  <label class="inventory-field" for="po-detail-invoice-ref">
-                    {{ 'goodsReceipts.form.invoiceReference' | translate }}
-                    <input id="po-detail-invoice-ref" pInputText formControlName="invoiceReference" />
-                  </label>
-
-                  <label class="inventory-field" for="po-detail-package-condition">
-                    {{ 'goodsReceipts.form.packageCondition' | translate }}
-                    <p-select
-                      inputId="po-detail-package-condition"
-                      formControlName="packageCondition"
-                      [options]="packageConditionOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                    />
-                  </label>
-
-                  @if (receiveForm.value.packageCondition !== 'Intact') {
-                    <label class="inventory-field" for="po-detail-condition-note">
-                      {{ 'goodsReceipts.form.packageConditionNote' | translate }}
-                      <input id="po-detail-condition-note" pInputText formControlName="packageConditionNote" />
-                    </label>
-                  }
-
-                  <label class="inventory-field" for="po-detail-temperature">
-                    {{ 'goodsReceipts.form.recordedTemperature' | translate }}
-                    <input id="po-detail-temperature" pInputText type="number" step="0.1" formControlName="recordedTemperatureCelsius" />
-                  </label>
-
-                  <label class="inventory-checkbox" for="po-detail-cold-chain">
-                    <p-checkbox inputId="po-detail-cold-chain" formControlName="coldChainIntact" [binary]="true" />
-                    {{ 'goodsReceipts.form.coldChainIntact' | translate }}
-                  </label>
-
-                  <label class="inventory-field" for="po-detail-receive-notes">
-                    {{ 'common.notes' | translate }}
-                    <input id="po-detail-receive-notes" pInputText formControlName="notes" />
-                  </label>
+            <ng-container detail-facts>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'common.supplier' | translate }}</span>
+                <span class="inventory-facts__value">{{ order.supplierName | localizedName: order.supplierArabicName }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
+                <span class="inventory-facts__value">{{ order.warehouseName | localizedName: order.warehouseArabicName }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.created' | translate }}</span>
+                <span class="inventory-facts__value">{{ order.createdAt | date: 'medium' }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'purchaseOrders.detail.total' | translate }}</span>
+                <span class="inventory-facts__value">{{ orderTotal() | number: '1.2-2' }}</span>
+              </div>
+              @if (lifecycle(); as lc) {
+                <div class="inventory-facts__item">
+                  <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.openQuantity' | translate }}</span>
+                  <span class="inventory-facts__value">{{ lc.totalOpenQuantity }}</span>
                 </div>
+                @if (lc.currency) {
+                  <div class="inventory-facts__item">
+                    <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.currency' | translate }}</span>
+                    <span class="inventory-facts__value">{{ lc.currency }}</span>
+                  </div>
+                }
+                @if (lc.paymentTerms) {
+                  <div class="inventory-facts__item">
+                    <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.paymentTerms' | translate }}</span>
+                    <span class="inventory-facts__value">{{ lc.paymentTerms }}</span>
+                  </div>
+                }
+                @if (lc.sentAt) {
+                  <div class="inventory-facts__item">
+                    <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.sentAt' | translate }}</span>
+                    <span class="inventory-facts__value">{{ lc.sentAt | date: 'medium' }}</span>
+                  </div>
+                }
+              }
+            </ng-container>
 
-                <div formArrayName="lines">
-                  @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
-                    <div [formGroupName]="i" class="purchase-order-detail__receive-line">
-                      <div class="purchase-order-detail__receive-line-header">
-                        <span>{{ remainingLines()[i].itemCode }} ({{ 'purchaseOrders.detail.remaining' | translate }}: {{ remainingLines()[i].remaining }})</span>
-                        <span class="purchase-order-detail__receive-line-total">
-                          {{ 'goodsReceipts.form.batchTotal' | translate }}: {{ batchTotal(i) | number: '1.0-4' }}
-                        </span>
-                        <p-button
-                          type="button"
-                          size="small"
-                          severity="secondary"
-                          [text]="true"
-                          [label]="'goodsReceipts.form.addBatch' | translate"
-                          (onClick)="addBatch(i)"
-                        />
-                      </div>
+            <ng-container detail-banners>
+              @if (lifecycle()?.closureExplanation; as explanation) {
+                <p-message severity="info" [closable]="false">{{ explanation }}</p-message>
+              }
+            </ng-container>
 
-                      <div formArrayName="batches">
-                        @for (batchGroup of batchesFor(i).controls; track $index; let b = $index) {
-                          <div [formGroupName]="b" class="purchase-order-detail__receive-batch">
-                            <label class="inventory-checkbox" [attr.for]="'po-detail-line-cartons-' + i + '-' + b">
-                              <p-checkbox [inputId]="'po-detail-line-cartons-' + i + '-' + b" formControlName="enterInCartons" [binary]="true" />
-                              {{ 'purchaseOrders.detail.byCarton' | translate }}
+            <!-- Four collection-shaped children that used to be stacked down a thousand-line page,
+                 each needing a scroll to discover whether it held anything. As tabs they are one
+                 click away and their counts are visible without opening them. -->
+            <p-tabs value="lines">
+              <p-tablist>
+                <p-tab value="lines">
+                  {{ 'purchaseOrders.detail.orderLines' | translate }}
+                  <span class="inventory-tab-count">{{ order.lines.length }}</span>
+                </p-tab>
+                @if (canReceive(order) && permissionService.hasPermission('inventory:goods-receipts:write')) {
+                  <p-tab value="receive">{{ 'purchaseOrders.detail.receiveGoods' | translate }}</p-tab>
+                }
+                @if (lifecycle()) {
+                  <p-tab value="progress">{{ 'purchaseOrders.lifecycle.openByLine' | translate }}</p-tab>
+                  @if (historyCount(); as count) {
+                    <p-tab value="history">
+                      {{ 'purchaseOrders.lifecycle.title' | translate }}
+                      <span class="inventory-tab-count">{{ count }}</span>
+                    </p-tab>
+                  }
+                }
+              </p-tablist>
+
+              <p-tabpanels>
+                <p-tabpanel value="lines">
+
+                  <div class="purchase-order-detail__card">
+                    <p-table [value]="order.lines" dataKey="id" styleClass="inventory-table">
+                      <ng-template #header>
+                        <tr>
+                          <th>{{ 'common.item' | translate }}</th>
+                          <th>{{ 'purchaseOrders.detail.ordered' | translate }}</th>
+                          <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
+                          <th>{{ 'purchaseOrders.detail.received' | translate }}</th>
+                          <th>{{ 'purchaseOrders.detail.remaining' | translate }}</th>
+                        </tr>
+                      </ng-template>
+                      <ng-template #body let-line>
+                        <tr>
+                          <td>{{ line.itemCode }}</td>
+                          <td>{{ line.orderedQuantity }}</td>
+                          <td>{{ line.bonusQuantity ?? '—' }}</td>
+                          <td>{{ line.receivedQuantity }}</td>
+                          <td>{{ line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }}</td>
+                        </tr>
+                      </ng-template>
+                    </p-table>
+                  </div>
+
+                </p-tabpanel>
+
+                @if (canReceive(order) && permissionService.hasPermission('inventory:goods-receipts:write')) {
+                  <p-tabpanel value="receive">
+
+                        <p class="purchase-order-detail__section-hint">
+                          {{ 'purchaseOrders.detail.receiveGoodsHint' | translate }}
+                        </p>
+                        <form [formGroup]="receiveForm" (ngSubmit)="receiveGoods(order.id)" class="purchase-order-detail__receive-form">
+                          <div class="purchase-order-detail__receive-header">
+                            <label class="inventory-field" for="po-detail-reference">
+                              {{ 'warehouseTransfers.form.referenceNumber' | translate }}
+                              <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
                             </label>
 
-                            @if (batchGroup.value.enterInCartons) {
-                              <label class="inventory-field" [attr.for]="'po-detail-line-qty-ctn-' + i + '-' + b">
-                                {{ 'purchaseOrders.form.quantityCartons' | translate }}
-                                <input [id]="'po-detail-line-qty-ctn-' + i + '-' + b" pInputText type="number" formControlName="quantityInCartons" />
-                              </label>
-                              @if (!itemHasCartonFactor(i)) {
-                                <span class="purchase-order-detail__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
-                              }
-                            } @else {
-                              <label class="inventory-field" [attr.for]="'po-detail-line-qty-' + i + '-' + b">
-                                {{ 'common.quantity' | translate }}
-                                <input [id]="'po-detail-line-qty-' + i + '-' + b" pInputText type="number" formControlName="quantity" />
-                              </label>
-                            }
+                            <label class="inventory-field" for="po-detail-delivery-note">
+                              {{ 'goodsReceipts.form.deliveryNoteNumber' | translate }}
+                              <input id="po-detail-delivery-note" pInputText formControlName="deliveryNoteNumber" />
+                            </label>
 
-                            <label class="inventory-field" [attr.for]="'po-detail-line-bonus-' + i + '-' + b">
-                              {{ 'purchaseOrders.form.bonusQuantity' | translate }}
-                              <input
-                                [id]="'po-detail-line-bonus-' + i + '-' + b"
-                                pInputText
-                                type="number"
-                                min="0"
-                                formControlName="bonusQuantity"
-                                [placeholder]="'purchaseOrders.form.bonusQuantityPlaceholder' | translate"
+                            <label class="inventory-field" for="po-detail-invoice-ref">
+                              {{ 'goodsReceipts.form.invoiceReference' | translate }}
+                              <input id="po-detail-invoice-ref" pInputText formControlName="invoiceReference" />
+                            </label>
+
+                            <label class="inventory-field" for="po-detail-package-condition">
+                              {{ 'goodsReceipts.form.packageCondition' | translate }}
+                              <p-select
+                                inputId="po-detail-package-condition"
+                                formControlName="packageCondition"
+                                [options]="packageConditionOptions()"
+                                optionLabel="label"
+                                optionValue="value"
                               />
                             </label>
 
-                            <label class="inventory-field" [attr.for]="'po-detail-line-lot-' + i + '-' + b">
-                              {{ 'purchaseOrders.detail.lotBatchNumber' | translate }}
-                              @if (lineRequiresLot(i)) {
-                                <span class="purchase-order-detail__required" aria-hidden="true">*</span>
-                              }
-                              <input [id]="'po-detail-line-lot-' + i + '-' + b" pInputText formControlName="lotNumber" />
+                            @if (receiveForm.value.packageCondition !== 'Intact') {
+                              <label class="inventory-field" for="po-detail-condition-note">
+                                {{ 'goodsReceipts.form.packageConditionNote' | translate }}
+                                <input id="po-detail-condition-note" pInputText formControlName="packageConditionNote" />
+                              </label>
+                            }
+
+                            <label class="inventory-field" for="po-detail-temperature">
+                              {{ 'goodsReceipts.form.recordedTemperature' | translate }}
+                              <input id="po-detail-temperature" pInputText type="number" step="0.1" formControlName="recordedTemperatureCelsius" />
                             </label>
 
-                            <label class="inventory-field" [attr.for]="'po-detail-line-expiry-' + i + '-' + b">
-                              {{ 'issues.form.expiryDate' | translate }}
-                              @if (lineRequiresExpiry(i)) {
-                                <span class="purchase-order-detail__required" aria-hidden="true">*</span>
-                              }
-                              <p-datepicker [inputId]="'po-detail-line-expiry-' + i + '-' + b" formControlName="expiryDate" dateFormat="yy-mm-dd" />
+                            <label class="inventory-checkbox" for="po-detail-cold-chain">
+                              <p-checkbox inputId="po-detail-cold-chain" formControlName="coldChainIntact" [binary]="true" />
+                              {{ 'goodsReceipts.form.coldChainIntact' | translate }}
                             </label>
 
-                            <label class="inventory-field" [attr.for]="'po-detail-line-mfg-' + i + '-' + b">
-                              {{ 'goodsReceipts.form.manufacturingDate' | translate }}
-                              <p-datepicker [inputId]="'po-detail-line-mfg-' + i + '-' + b" formControlName="manufacturingDate" dateFormat="yy-mm-dd" />
+                            <label class="inventory-field" for="po-detail-receive-notes">
+                              {{ 'common.notes' | translate }}
+                              <input id="po-detail-receive-notes" pInputText formControlName="notes" />
                             </label>
+                          </div>
 
-                            <label class="inventory-field" [attr.for]="'po-detail-line-origin-' + i + '-' + b">
-                              {{ 'goodsReceipts.form.countryOfOrigin' | translate }}
-                              <input [id]="'po-detail-line-origin-' + i + '-' + b" pInputText formControlName="countryOfOrigin" />
-                            </label>
+                          <div formArrayName="lines">
+                            @for (lineGroup of receiveLines.controls; track $index; let i = $index) {
+                              <div [formGroupName]="i" class="purchase-order-detail__receive-line">
+                                <div class="purchase-order-detail__receive-line-header">
+                                  <span>{{ remainingLines()[i].itemCode }} ({{ 'purchaseOrders.detail.remaining' | translate }}: {{ remainingLines()[i].remaining }})</span>
+                                  <span class="purchase-order-detail__receive-line-total">
+                                    {{ 'goodsReceipts.form.batchTotal' | translate }}: {{ batchTotal(i) | number: '1.0-4' }}
+                                  </span>
+                                  <p-button
+                                    type="button"
+                                    size="small"
+                                    severity="secondary"
+                                    [text]="true"
+                                    [label]="'goodsReceipts.form.addBatch' | translate"
+                                    (onClick)="addBatch(i)"
+                                  />
+                                </div>
 
-                            @if (batchesFor(i).length > 1) {
+                                <div formArrayName="batches">
+                                  @for (batchGroup of batchesFor(i).controls; track $index; let b = $index) {
+                                    <div [formGroupName]="b" class="purchase-order-detail__receive-batch">
+                                      <label class="inventory-checkbox" [attr.for]="'po-detail-line-cartons-' + i + '-' + b">
+                                        <p-checkbox [inputId]="'po-detail-line-cartons-' + i + '-' + b" formControlName="enterInCartons" [binary]="true" />
+                                        {{ 'purchaseOrders.detail.byCarton' | translate }}
+                                      </label>
+
+                                      @if (batchGroup.value.enterInCartons) {
+                                        <label class="inventory-field" [attr.for]="'po-detail-line-qty-ctn-' + i + '-' + b">
+                                          {{ 'purchaseOrders.form.quantityCartons' | translate }}
+                                          <input [id]="'po-detail-line-qty-ctn-' + i + '-' + b" pInputText type="number" formControlName="quantityInCartons" />
+                                        </label>
+                                        @if (!itemHasCartonFactor(i)) {
+                                          <span class="purchase-order-detail__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
+                                        }
+                                      } @else {
+                                        <label class="inventory-field" [attr.for]="'po-detail-line-qty-' + i + '-' + b">
+                                          {{ 'common.quantity' | translate }}
+                                          <input [id]="'po-detail-line-qty-' + i + '-' + b" pInputText type="number" formControlName="quantity" />
+                                        </label>
+                                      }
+
+                                      <label class="inventory-field" [attr.for]="'po-detail-line-bonus-' + i + '-' + b">
+                                        {{ 'purchaseOrders.form.bonusQuantity' | translate }}
+                                        <input
+                                          [id]="'po-detail-line-bonus-' + i + '-' + b"
+                                          pInputText
+                                          type="number"
+                                          min="0"
+                                          formControlName="bonusQuantity"
+                                          [placeholder]="'purchaseOrders.form.bonusQuantityPlaceholder' | translate"
+                                        />
+                                      </label>
+
+                                      <label class="inventory-field" [attr.for]="'po-detail-line-lot-' + i + '-' + b">
+                                        {{ 'purchaseOrders.detail.lotBatchNumber' | translate }}
+                                        @if (lineRequiresLot(i)) {
+                                          <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                                        }
+                                        <input [id]="'po-detail-line-lot-' + i + '-' + b" pInputText formControlName="lotNumber" />
+                                      </label>
+
+                                      <label class="inventory-field" [attr.for]="'po-detail-line-expiry-' + i + '-' + b">
+                                        {{ 'issues.form.expiryDate' | translate }}
+                                        @if (lineRequiresExpiry(i)) {
+                                          <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                                        }
+                                        <p-datepicker [inputId]="'po-detail-line-expiry-' + i + '-' + b" formControlName="expiryDate" dateFormat="yy-mm-dd" />
+                                      </label>
+
+                                      <label class="inventory-field" [attr.for]="'po-detail-line-mfg-' + i + '-' + b">
+                                        {{ 'goodsReceipts.form.manufacturingDate' | translate }}
+                                        <p-datepicker [inputId]="'po-detail-line-mfg-' + i + '-' + b" formControlName="manufacturingDate" dateFormat="yy-mm-dd" />
+                                      </label>
+
+                                      <label class="inventory-field" [attr.for]="'po-detail-line-origin-' + i + '-' + b">
+                                        {{ 'goodsReceipts.form.countryOfOrigin' | translate }}
+                                        <input [id]="'po-detail-line-origin-' + i + '-' + b" pInputText formControlName="countryOfOrigin" />
+                                      </label>
+
+                                      @if (batchesFor(i).length > 1) {
+                                        <p-button
+                                          type="button"
+                                          size="small"
+                                          severity="danger"
+                                          [text]="true"
+                                          [label]="'goodsReceipts.form.removeBatch' | translate"
+                                          (onClick)="removeBatch(i, b)"
+                                        />
+                                      }
+                                    </div>
+                                  }
+                                </div>
+                              </div>
+                            }
+                          </div>
+
+                          <div class="purchase-order-detail__discrepancies" formArrayName="discrepancies">
+                            <div class="purchase-order-detail__receive-line-header">
+                              <span>{{ 'goodsReceipts.form.discrepancies' | translate }}</span>
                               <p-button
                                 type="button"
                                 size="small"
-                                severity="danger"
+                                severity="secondary"
                                 [text]="true"
-                                [label]="'goodsReceipts.form.removeBatch' | translate"
-                                (onClick)="removeBatch(i, b)"
+                                [label]="'goodsReceipts.form.addDiscrepancy' | translate"
+                                (onClick)="addDiscrepancy()"
                               />
+                            </div>
+
+                            @for (discrepancyGroup of receiveDiscrepancies.controls; track $index; let d = $index) {
+                              <div [formGroupName]="d" class="purchase-order-detail__receive-batch">
+                                <label class="inventory-field" [attr.for]="'po-detail-disc-type-' + d">
+                                  {{ 'goodsReceipts.form.discrepancyType' | translate }}
+                                  <p-select
+                                    [inputId]="'po-detail-disc-type-' + d"
+                                    formControlName="type"
+                                    [options]="discrepancyTypeOptions()"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                  />
+                                </label>
+
+                                <label class="inventory-field" [attr.for]="'po-detail-disc-desc-' + d">
+                                  {{ 'common.description' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
+                                  <input [id]="'po-detail-disc-desc-' + d" pInputText formControlName="description" />
+                                </label>
+
+                                <label class="inventory-field" [attr.for]="'po-detail-disc-expected-' + d">
+                                  {{ 'goodsReceipts.form.expectedQuantity' | translate }}
+                                  <input [id]="'po-detail-disc-expected-' + d" pInputText type="number" min="0" formControlName="expectedQuantity" />
+                                </label>
+
+                                <label class="inventory-field" [attr.for]="'po-detail-disc-actual-' + d">
+                                  {{ 'goodsReceipts.form.actualQuantity' | translate }}
+                                  <input [id]="'po-detail-disc-actual-' + d" pInputText type="number" min="0" formControlName="actualQuantity" />
+                                </label>
+
+                                <label class="inventory-field" [attr.for]="'po-detail-disc-damaged-' + d">
+                                  {{ 'goodsReceipts.form.damagedQuantity' | translate }}
+                                  <input [id]="'po-detail-disc-damaged-' + d" pInputText type="number" min="0" formControlName="damagedQuantity" />
+                                </label>
+
+                                <p-button
+                                  type="button"
+                                  size="small"
+                                  severity="danger"
+                                  [text]="true"
+                                  [label]="'goodsReceipts.form.removeDiscrepancy' | translate"
+                                  (onClick)="removeDiscrepancy(d)"
+                                />
+                              </div>
                             }
                           </div>
+
+                          <p-message severity="info" [closable]="false">
+                            {{ 'goodsReceipts.form.pendingInspectionHint' | translate }}
+                          </p-message>
+
+                          <p-button
+                            type="submit"
+                            [loading]="receiving()"
+                            [disabled]="receiveForm.invalid"
+                            [label]="'purchaseOrders.detail.confirmReceipt' | translate"
+                          />
+                        </form>
+                  </p-tabpanel>
+                }
+
+                @if (lifecycle(); as lc) {
+                  <p-tabpanel value="progress">
+
+                      <p-table [value]="lc.lines" styleClass="inventory-table">
+                        <ng-template #header>
+                          <tr>
+                            <th>{{ 'common.item' | translate }}</th>
+                            <th>{{ 'purchaseOrders.lifecycle.ordered' | translate }}</th>
+                            <th>{{ 'purchaseOrders.lifecycle.received' | translate }}</th>
+                            <th>{{ 'purchaseOrders.lifecycle.rejected' | translate }}</th>
+                            <th>{{ 'purchaseOrders.lifecycle.returned' | translate }}</th>
+                            <th>{{ 'purchaseOrders.lifecycle.open' | translate }}</th>
+                          </tr>
+                        </ng-template>
+                        <ng-template #body let-line>
+                          <tr>
+                            <td>{{ line.itemCode }}</td>
+                            <td>{{ line.orderedQuantity }}</td>
+                            <td>{{ line.receivedQuantity }}</td>
+                            <td>{{ line.rejectedQuantity }}</td>
+                            <td>{{ line.returnedQuantity }}</td>
+                            <td>{{ line.openQuantity }}</td>
+                          </tr>
+                        </ng-template>
+                      </p-table>
+
+                  </p-tabpanel>
+
+                  @if (historyCount()) {
+                    <p-tabpanel value="history">
+
+                        @if (lc.deliverySchedules.length > 0) {
+                          <h3>{{ 'purchaseOrders.lifecycle.deliverySchedules' | translate }}</h3>
+                          <p-table [value]="lc.deliverySchedules" styleClass="inventory-table">
+                            <ng-template #header>
+                              <tr>
+                                <th>{{ 'purchaseOrders.lifecycle.quantity' | translate }}</th>
+                                <th>{{ 'purchaseOrders.lifecycle.requestedDate' | translate }}</th>
+                                <th>{{ 'purchaseOrders.lifecycle.confirmedDate' | translate }}</th>
+                              </tr>
+                            </ng-template>
+                            <ng-template #body let-schedule>
+                              <tr>
+                                <td>{{ schedule.quantity }}</td>
+                                <td>{{ schedule.requestedDate | date: 'yyyy-MM-dd' }}</td>
+                                <td>
+                                  @if (schedule.confirmedDate) {
+                                    {{ schedule.confirmedDate | date: 'yyyy-MM-dd' }}
+                                    @if (schedule.confirmedDate > schedule.requestedDate) {
+                                      <p-tag severity="warn" [value]="'purchaseOrders.lifecycle.delayed' | translate" />
+                                    }
+                                  } @else {
+                                    —
+                                  }
+                                </td>
+                              </tr>
+                            </ng-template>
+                          </p-table>
                         }
-                      </div>
-                    </div>
+
+                        @if (lc.amendments.length > 0) {
+                          <h3>{{ 'purchaseOrders.lifecycle.amendments' | translate }}</h3>
+                          <p-table [value]="lc.amendments" styleClass="inventory-table">
+                            <ng-template #header>
+                              <tr>
+                                <th>#</th>
+                                <th>{{ 'purchaseOrders.lifecycle.changeSummary' | translate }}</th>
+                                <th>{{ 'purchaseOrders.lifecycle.reason' | translate }}</th>
+                                <th>{{ 'purchaseOrders.lifecycle.amendedAt' | translate }}</th>
+                              </tr>
+                            </ng-template>
+                            <ng-template #body let-amendment>
+                              <tr>
+                                <td>{{ amendment.amendmentNumber }}</td>
+                                <td>{{ amendment.changeSummary }}</td>
+                                <td>{{ amendment.reason || '—' }}</td>
+                                <td>{{ amendment.amendedAt | date: 'medium' }}</td>
+                              </tr>
+                            </ng-template>
+                          </p-table>
+                        }
+
+                        @if (lc.confirmations.length > 0) {
+                          <h3>{{ 'purchaseOrders.lifecycle.confirmations' | translate }}</h3>
+                          <p-table [value]="lc.confirmations" styleClass="inventory-table">
+                            <ng-template #header>
+                              <tr>
+                                <th>{{ 'purchaseOrders.lifecycle.confirmationDate' | translate }}</th>
+                                <th>{{ 'purchaseOrders.lifecycle.supplierReference' | translate }}</th>
+                                <th>{{ 'purchaseOrders.lifecycle.confirmedLines' | translate }}</th>
+                              </tr>
+                            </ng-template>
+                            <ng-template #body let-confirmation>
+                              <tr>
+                                <td>{{ confirmation.confirmationDate | date: 'yyyy-MM-dd' }}</td>
+                                <td>{{ confirmation.supplierReference || '—' }}</td>
+                                <td>{{ confirmation.lines.length }}</td>
+                              </tr>
+                            </ng-template>
+                          </p-table>
+                        }
+                    </p-tabpanel>
                   }
-                </div>
-
-                <div class="purchase-order-detail__discrepancies" formArrayName="discrepancies">
-                  <div class="purchase-order-detail__receive-line-header">
-                    <span>{{ 'goodsReceipts.form.discrepancies' | translate }}</span>
-                    <p-button
-                      type="button"
-                      size="small"
-                      severity="secondary"
-                      [text]="true"
-                      [label]="'goodsReceipts.form.addDiscrepancy' | translate"
-                      (onClick)="addDiscrepancy()"
-                    />
-                  </div>
-
-                  @for (discrepancyGroup of receiveDiscrepancies.controls; track $index; let d = $index) {
-                    <div [formGroupName]="d" class="purchase-order-detail__receive-batch">
-                      <label class="inventory-field" [attr.for]="'po-detail-disc-type-' + d">
-                        {{ 'goodsReceipts.form.discrepancyType' | translate }}
-                        <p-select
-                          [inputId]="'po-detail-disc-type-' + d"
-                          formControlName="type"
-                          [options]="discrepancyTypeOptions()"
-                          optionLabel="label"
-                          optionValue="value"
-                        />
-                      </label>
-
-                      <label class="inventory-field" [attr.for]="'po-detail-disc-desc-' + d">
-                        {{ 'common.description' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
-                        <input [id]="'po-detail-disc-desc-' + d" pInputText formControlName="description" />
-                      </label>
-
-                      <label class="inventory-field" [attr.for]="'po-detail-disc-expected-' + d">
-                        {{ 'goodsReceipts.form.expectedQuantity' | translate }}
-                        <input [id]="'po-detail-disc-expected-' + d" pInputText type="number" min="0" formControlName="expectedQuantity" />
-                      </label>
-
-                      <label class="inventory-field" [attr.for]="'po-detail-disc-actual-' + d">
-                        {{ 'goodsReceipts.form.actualQuantity' | translate }}
-                        <input [id]="'po-detail-disc-actual-' + d" pInputText type="number" min="0" formControlName="actualQuantity" />
-                      </label>
-
-                      <label class="inventory-field" [attr.for]="'po-detail-disc-damaged-' + d">
-                        {{ 'goodsReceipts.form.damagedQuantity' | translate }}
-                        <input [id]="'po-detail-disc-damaged-' + d" pInputText type="number" min="0" formControlName="damagedQuantity" />
-                      </label>
-
-                      <p-button
-                        type="button"
-                        size="small"
-                        severity="danger"
-                        [text]="true"
-                        [label]="'goodsReceipts.form.removeDiscrepancy' | translate"
-                        (onClick)="removeDiscrepancy(d)"
-                      />
-                    </div>
-                  }
-                </div>
-
-                <p-message severity="info" [closable]="false">
-                  {{ 'goodsReceipts.form.pendingInspectionHint' | translate }}
-                </p-message>
-
-                <p-button
-                  type="submit"
-                  [loading]="receiving()"
-                  [disabled]="receiveForm.invalid"
-                  [label]="'purchaseOrders.detail.confirmReceipt' | translate"
-                />
-              </form>
-            </p-card>
-          }
+                }
+              </p-tabpanels>
+            </p-tabs>
+          </his-inventory-detail-page>
         </div>
 
         <div class="print-only">
@@ -409,148 +551,6 @@ import { PurchaseOrderService } from './purchase-order.service';
               </tfoot>
             </table>
           </gl-printable-document>
-
-          @if (lifecycle(); as lc) {
-            <p-card class="no-print">
-              <ng-template #header>
-                <span class="purchase-order-detail__card-title">{{ 'purchaseOrders.lifecycle.title' | translate }}</span>
-              </ng-template>
-
-              <dl class="purchase-order-detail__lifecycle-meta">
-                <dt>{{ 'purchaseOrders.lifecycle.openQuantity' | translate }}</dt>
-                <dd>{{ lc.totalOpenQuantity }}</dd>
-                @if (lc.currency) {
-                  <dt>{{ 'purchaseOrders.lifecycle.currency' | translate }}</dt>
-                  <dd>{{ lc.currency }}</dd>
-                }
-                @if (lc.paymentTerms) {
-                  <dt>{{ 'purchaseOrders.lifecycle.paymentTerms' | translate }}</dt>
-                  <dd>{{ lc.paymentTerms }}</dd>
-                }
-                @if (lc.sentAt) {
-                  <dt>{{ 'purchaseOrders.lifecycle.sentAt' | translate }}</dt>
-                  <dd>{{ lc.sentAt | date: 'medium' }}</dd>
-                }
-                @if (lc.closureExplanation) {
-                  <dt>{{ 'purchaseOrders.lifecycle.closureExplanation' | translate }}</dt>
-                  <dd>{{ lc.closureExplanation }}</dd>
-                }
-              </dl>
-
-              <div class="purchase-order-detail__lifecycle-actions">
-                @if (lc.status === 'Approved' && permissionService.hasPermission('inventory:purchase-orders:write')) {
-                  <p-button [label]="'purchaseOrders.lifecycle.send' | translate" (onClick)="sendOrder()" [loading]="lifecycleActing()" />
-                }
-                @if (
-                  (lc.status === 'Received' || lc.status === 'FullyReceived' || lc.status === 'PartiallyReceived') &&
-                  permissionService.hasPermission('inventory:purchase-orders:close')
-                ) {
-                  <p-button
-                    severity="secondary"
-                    [outlined]="true"
-                    [label]="'purchaseOrders.lifecycle.close' | translate"
-                    (onClick)="closeOrder(lc.totalOpenQuantity)"
-                    [loading]="lifecycleActing()"
-                  />
-                }
-              </div>
-
-              <h3>{{ 'purchaseOrders.lifecycle.openByLine' | translate }}</h3>
-              <p-table [value]="lc.lines" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th>{{ 'purchaseOrders.lifecycle.ordered' | translate }}</th>
-                    <th>{{ 'purchaseOrders.lifecycle.received' | translate }}</th>
-                    <th>{{ 'purchaseOrders.lifecycle.rejected' | translate }}</th>
-                    <th>{{ 'purchaseOrders.lifecycle.returned' | translate }}</th>
-                    <th>{{ 'purchaseOrders.lifecycle.open' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td>{{ line.itemCode }}</td>
-                    <td>{{ line.orderedQuantity }}</td>
-                    <td>{{ line.receivedQuantity }}</td>
-                    <td>{{ line.rejectedQuantity }}</td>
-                    <td>{{ line.returnedQuantity }}</td>
-                    <td>{{ line.openQuantity }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-
-              @if (lc.deliverySchedules.length > 0) {
-                <h3>{{ 'purchaseOrders.lifecycle.deliverySchedules' | translate }}</h3>
-                <p-table [value]="lc.deliverySchedules" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.lifecycle.quantity' | translate }}</th>
-                      <th>{{ 'purchaseOrders.lifecycle.requestedDate' | translate }}</th>
-                      <th>{{ 'purchaseOrders.lifecycle.confirmedDate' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-schedule>
-                    <tr>
-                      <td>{{ schedule.quantity }}</td>
-                      <td>{{ schedule.requestedDate | date: 'yyyy-MM-dd' }}</td>
-                      <td>
-                        @if (schedule.confirmedDate) {
-                          {{ schedule.confirmedDate | date: 'yyyy-MM-dd' }}
-                          @if (schedule.confirmedDate > schedule.requestedDate) {
-                            <p-tag severity="warn" [value]="'purchaseOrders.lifecycle.delayed' | translate" />
-                          }
-                        } @else {
-                          —
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
-
-              @if (lc.amendments.length > 0) {
-                <h3>{{ 'purchaseOrders.lifecycle.amendments' | translate }}</h3>
-                <p-table [value]="lc.amendments" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>#</th>
-                      <th>{{ 'purchaseOrders.lifecycle.changeSummary' | translate }}</th>
-                      <th>{{ 'purchaseOrders.lifecycle.reason' | translate }}</th>
-                      <th>{{ 'purchaseOrders.lifecycle.amendedAt' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-amendment>
-                    <tr>
-                      <td>{{ amendment.amendmentNumber }}</td>
-                      <td>{{ amendment.changeSummary }}</td>
-                      <td>{{ amendment.reason || '—' }}</td>
-                      <td>{{ amendment.amendedAt | date: 'medium' }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
-
-              @if (lc.confirmations.length > 0) {
-                <h3>{{ 'purchaseOrders.lifecycle.confirmations' | translate }}</h3>
-                <p-table [value]="lc.confirmations" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.lifecycle.confirmationDate' | translate }}</th>
-                      <th>{{ 'purchaseOrders.lifecycle.supplierReference' | translate }}</th>
-                      <th>{{ 'purchaseOrders.lifecycle.confirmedLines' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-confirmation>
-                    <tr>
-                      <td>{{ confirmation.confirmationDate | date: 'yyyy-MM-dd' }}</td>
-                      <td>{{ confirmation.supplierReference || '—' }}</td>
-                      <td>{{ confirmation.lines.length }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
-            </p-card>
-          }
         </div>
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
@@ -566,6 +566,7 @@ export class PurchaseOrderDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
@@ -630,6 +631,122 @@ export class PurchaseOrderDetailPage {
     }
   }
 
+  /**
+   * The whole purchase-order lifecycle, in one place, as one primary action per status.
+   *
+   * It used to be spread across inline status branches in two separate action bars three hundred
+   * lines apart -- the second one, holding Send and Close, invisible to anyone who did not scroll
+   * to the bottom of a thousand-line page. Between them they rendered three distinct Cancel buttons
+   * on three different branches, each beside a constructive action of equal visual weight.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const order = this.order();
+
+    if (!order) {
+      return { primary: null, overflow: [] };
+    }
+
+    const canWrite = this.permissionService.hasPermission('inventory:purchase-orders:write');
+    const canUpdate = this.permissionService.hasPermission('inventory:purchase-orders:update');
+    const canClose = this.permissionService.hasPermission('inventory:purchase-orders:close');
+    const busy = this.actioning() || this.lifecycleActing();
+
+    const print = {
+      label: this.translate.instant('goodsReceipts.list.print'),
+      icon: 'pi pi-print',
+      command: () => this.print(),
+    };
+
+    // Cancelling an order is destructive and irreversible, so it sits last in the overflow rather
+    // than beside Submit or Approve, and it keeps the confirmation it already had.
+    const cancel = {
+      label: this.translate.instant('common.cancel'),
+      icon: 'pi pi-times',
+      styleClass: 'inventory-menu-item--danger',
+      command: () => this.cancel(order.id),
+    };
+
+    const overflow = (...extra: MenuItem[]): MenuItem[] => [print, ...extra];
+
+    switch (order.status) {
+      case 'Draft':
+        return {
+          primary: canWrite
+            ? {
+                labelKey: 'purchaseOrders.detail.submit',
+                busy,
+                run: () => this.submit(order.id),
+              }
+            : null,
+          secondary: canUpdate
+            ? { labelKey: 'common.edit', icon: 'pi pi-pencil', run: () => this.editOrder(order.id) }
+            : undefined,
+          overflow: canWrite ? overflow(cancel) : overflow(),
+        };
+
+      case 'Submitted':
+        return {
+          primary: canWrite
+            ? { labelKey: 'purchaseOrders.detail.approve', busy, run: () => this.approve(order.id) }
+            : null,
+          overflow: canWrite ? overflow(cancel) : overflow(),
+        };
+
+      case 'Approved':
+        return {
+          primary: canWrite
+            ? { labelKey: 'purchaseOrders.lifecycle.send', busy, run: () => this.sendOrder() }
+            : null,
+          overflow: canWrite ? overflow(cancel) : overflow(),
+        };
+
+      case 'PartiallyReceived':
+        return {
+          primary: null,
+          secondary:
+            canClose && this.lifecycle()
+              ? {
+                  labelKey: 'purchaseOrders.lifecycle.close',
+                  busy,
+                  run: () => this.closeOrder(this.lifecycle()?.totalOpenQuantity ?? 0),
+                }
+              : undefined,
+          overflow: canWrite ? overflow(cancel) : overflow(),
+        };
+
+      case 'Received':
+      case 'FullyReceived':
+        return {
+          primary: null,
+          secondary:
+            canClose && this.lifecycle()
+              ? {
+                  labelKey: 'purchaseOrders.lifecycle.close',
+                  busy,
+                  run: () => this.closeOrder(this.lifecycle()?.totalOpenQuantity ?? 0),
+                }
+              : undefined,
+          overflow: overflow(),
+        };
+
+      default:
+        // Sent, SupplierConfirmed, PendingExternalApproval, Closed and Cancelled are all waiting on
+        // something outside this screen. Offering nothing is the honest answer.
+        return { primary: null, overflow: overflow() };
+    }
+  });
+
+  /** Everything the History tab holds, so the tab can carry a count and be hidden when empty. */
+  protected readonly historyCount = computed(() => {
+    const lc = this.lifecycle();
+
+    if (!lc) {
+      return 0;
+    }
+
+    return lc.deliverySchedules.length + lc.amendments.length + lc.confirmations.length;
+  });
+
   protected readonly orderTotal = computed(() => {
     const order = this.order();
 
@@ -650,6 +767,10 @@ export class PurchaseOrderDetailPage {
 
   protected printTitle(order: PurchaseOrder): string {
     return `${this.translate.instant('purchaseOrders.detail.printTitlePrefix')} ${order.number}`;
+  }
+
+  protected editOrder(id: string): void {
+    this.router.navigate(['/purchase-orders', id, 'edit']);
   }
 
   protected print(): void {

@@ -75,13 +75,13 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
           backLink="/goods-receipts"
           [backLabel]="'nav.goodsReceipts' | translate"
         >
-          <span subtitle>
+          <span detail-subtitle>
             <a [routerLink]="['/purchase-orders', receipt.purchaseOrderId]">{{ receipt.purchaseOrderNumber }}</a>
             &middot; {{ receipt.supplierName | localizedName: receipt.supplierArabicName }}
           </span>
 
           <p-tag
-            status
+            detail-status
             [severity]="severity(receipt.status)"
             [value]="'goodsReceipts.status.' + receipt.status | translate"
           />
@@ -89,7 +89,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
           <!-- Void is the only lifecycle action a receipt has, and it is destructive, so it is the
                outlined secondary rather than a filled primary: nothing here is a "next step" the
                receiving clerk is expected to take. -->
-          <div actions>
+          <div detail-actions>
             @if (canVoid(receipt) && permissionService.hasPermission('inventory:goods-receipts:write')) {
               <p-button
                 severity="danger"
@@ -104,7 +104,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
           <!-- The six facts a receiving clerk actually checks against the paperwork in their hand.
                The other twelve were equal-weight rows in two card-wrapped definition lists that
                together outweighed the batch table they were describing; they live in Condition now. -->
-          <ng-container facts>
+          <ng-container detail-facts>
             <div class="inventory-facts__item">
               <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
               <span class="inventory-facts__value">{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</span>
@@ -131,7 +131,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             </div>
           </ng-container>
 
-          <ng-container banners>
+          <ng-container detail-banners>
             @if (receipt.status !== 'Voided' && receipt.status !== 'Inspected') {
               <p-message severity="warn" [closable]="false">
                 {{ 'goodsReceipts.detail.pendingInspectionNotice' | translate }}
