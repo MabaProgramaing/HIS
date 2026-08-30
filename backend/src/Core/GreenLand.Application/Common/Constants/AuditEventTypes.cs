@@ -50,6 +50,11 @@ public static class AuditEventTypes
     /// content.</summary>
     public const string HrOccupationalHealthDetailsViewed = "hr.occupational-health.details.viewed";
 
+    /// <summary>Recorded whenever a caller who holds <c>hr:grievances:restricted:read</c> actually reads a
+    /// grievance classified <c>ConfidentialityLevel.Restricted</c>'s free-text fields or its investigation
+    /// notes -- never recorded for a caller without that permission, since they never see the real content.</summary>
+    public const string HrGrievanceRestrictedContentViewed = "hr.grievance.restricted-content.viewed";
+
     /// <summary>Recorded whenever any HR report (spec §106-115) is exported as a file (<c>?format=csv</c>)
     /// rather than viewed as JSON -- a report export is data leaving the system in a portable form, the
     /// specific action the P2 gap-analysis finding "exports are unaudited" calls out, distinct from ordinary
