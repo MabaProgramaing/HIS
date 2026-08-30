@@ -805,6 +805,12 @@
       "cycleCountsDescription": "راجع عمليات الجرد المخططة والجارية.",
       "stockOverviewDescription": "الأرصدة عبر كل صنف ومستودع.",
       "ledgerDescription": "تصفّح حركات المخزون المُرحَّلة والمعكوسة."
+    },
+    "triage": {
+      "allClear": "لا شيء يحتاج انتباهك الآن.",
+      "allClearHint": "ستظهر هنا النواقص والأصناف قاربت على الانتهاء والموافقات المعلّقة.",
+      "needsAttention": "يحتاج انتباهك",
+      "review": "مراجعة"
     }
   },
   "warehouses": {

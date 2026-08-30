@@ -11,66 +11,6 @@ import { PurchaseOrderService } from '../purchase-orders/purchase-order.service'
 import { DashboardService } from './dashboard.service';
 import { ConsumptionTrendReport, StockMovementByWarehouseReport, TopConsumedItemsReport } from './dashboard.models';
 
-interface ActionTile {
-  labelKey: string;
-  descriptionKey: string;
-  icon: string;
-  routerLink: string;
-}
-
-interface QuickLink {
-  labelKey: string;
-  descriptionKey: string;
-  icon: string;
-  routerLink: string;
-}
-
-const QUICK_ACTIONS: ActionTile[] = [
-  { labelKey: 'dashboard.actions.postIssue', descriptionKey: 'dashboard.actions.postIssueDescription', icon: 'pi-upload', routerLink: '/issues/new' },
-  {
-    labelKey: 'dashboard.actions.receiveGoods',
-    descriptionKey: 'dashboard.actions.receiveGoodsDescription',
-    icon: 'pi-inbox',
-    routerLink: '/purchase-orders',
-  },
-  {
-    labelKey: 'dashboard.actions.startCycleCount',
-    descriptionKey: 'dashboard.actions.startCycleCountDescription',
-    icon: 'pi-list-check',
-    routerLink: '/cycle-counts/new',
-  },
-  {
-    labelKey: 'dashboard.actions.createTransfer',
-    descriptionKey: 'dashboard.actions.createTransferDescription',
-    icon: 'pi-arrow-right-arrow-left',
-    routerLink: '/warehouse-transfers/new',
-  },
-];
-
-const QUICK_LINKS: QuickLink[] = [
-  { labelKey: 'nav.items', descriptionKey: 'dashboard.links.itemsDescription', icon: 'pi-box', routerLink: '/items' },
-  {
-    labelKey: 'nav.purchaseOrders',
-    descriptionKey: 'dashboard.links.purchaseOrdersDescription',
-    icon: 'pi-shopping-cart',
-    routerLink: '/purchase-orders',
-  },
-  {
-    labelKey: 'nav.warehouseShortages',
-    descriptionKey: 'dashboard.links.warehouseShortagesDescription',
-    icon: 'pi-exclamation-triangle',
-    routerLink: '/warehouse-shortages',
-  },
-  {
-    labelKey: 'nav.cycleCounts',
-    descriptionKey: 'dashboard.links.cycleCountsDescription',
-    icon: 'pi-clipboard',
-    routerLink: '/cycle-counts',
-  },
-  { labelKey: 'nav.stockOverview', descriptionKey: 'dashboard.links.stockOverviewDescription', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
-  { labelKey: 'nav.ledger', descriptionKey: 'dashboard.links.ledgerDescription', icon: 'pi-book', routerLink: '/ledger' },
-];
-
 /**
  * Resolves the brand tokens to concrete colours for chart.js. Falls back to the token's own value
  * if the variable is missing, so a chart never renders colourless.
@@ -131,29 +71,55 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </header>
 
-        @if (!loading() && !bannerDismissed() && (shortageCount() > 0 || expiringStockCount() > 0)) {
-          <div role="alert" class="dashboard__alert">
-            <i class="pi pi-bell" aria-hidden="true"></i>
-            <div class="dashboard__alert-body">
-              @if (shortageCount() > 0) {
-                <p class="dashboard__alert-line">
-                  <a class="dashboard__alert-link" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}</a>
-                </p>
-              }
-              @if (expiringStockCount() > 0) {
-                <p class="dashboard__alert-line">
-                  <a class="dashboard__alert-link" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}</a>
-                </p>
-              }
-            </div>
-            <p-button
-              severity="secondary"
-              [text]="true"
-              icon="pi pi-times"
-              [ariaLabel]="'dashboard.banner.dismiss' | translate"
-              (onClick)="bannerDismissed.set(true)"
-            />
-          </div>
+        <!-- The first thing a shift sees. One row per alert so a critical shortage and a
+             90-day expiry warning do not look alike, and each row is a way into the filtered
+             list rather than a notice to acknowledge. -->
+        @if (!loading()) {
+          <section class="dashboard__triage" aria-labelledby="dashboard-triage-title">
+            <h2 class="inventory-section-title" id="dashboard-triage-title">
+              {{ 'dashboard.triage.needsAttention' | translate }}
+            </h2>
+
+            @if (shortageCount() > 0) {
+              <a class="dashboard__alert dashboard__alert--danger" [routerLink]="['/warehouse-shortages']">
+                <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                <span class="dashboard__alert-text">
+                  {{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}
+                </span>
+                <span class="dashboard__alert-cue">{{ 'dashboard.triage.review' | translate }}</span>
+              </a>
+            }
+
+            @if (expiringStockCount() > 0) {
+              <a class="dashboard__alert dashboard__alert--warning" [routerLink]="['/expiring-stock']">
+                <i class="pi pi-clock" aria-hidden="true"></i>
+                <span class="dashboard__alert-text">
+                  {{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}
+                </span>
+                <span class="dashboard__alert-cue">{{ 'dashboard.triage.review' | translate }}</span>
+              </a>
+            }
+
+            @if (posAwaitingApprovalCount() > 0) {
+              <a class="dashboard__alert dashboard__alert--info" [routerLink]="['/purchase-orders']">
+                <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+                <span class="dashboard__alert-text">
+                  {{ posAwaitingApprovalCount() }} {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
+                </span>
+                <span class="dashboard__alert-cue">{{ 'dashboard.triage.review' | translate }}</span>
+              </a>
+            }
+
+            @if (shortageCount() === 0 && expiringStockCount() === 0 && posAwaitingApprovalCount() === 0) {
+              <p class="dashboard__all-clear">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                <span>
+                  <strong>{{ 'dashboard.triage.allClear' | translate }}</strong>
+                  <span class="dashboard__all-clear-hint">{{ 'dashboard.triage.allClearHint' | translate }}</span>
+                </span>
+              </p>
+            }
+          </section>
         }
 
         @if (loadError()) {
@@ -166,47 +132,26 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         }
 
         <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
+          <a class="inventory-kpi-card inventory-kpi-card--link" routerLink="/items"><span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.activeItems' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ activeItemCount() }}}</span>
-          </div>
-          <div class="inventory-kpi-card inventory-kpi-card--danger">
-            <span class="inventory-kpi-card__label">
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ activeItemCount() }}}</span></a>
+          <a class="inventory-kpi-card inventory-kpi-card--danger inventory-kpi-card--link" routerLink="/warehouse-shortages"><span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.openShortages' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ shortageCount() }}}</span>
-          </div>
-          <div class="inventory-kpi-card inventory-kpi-card--warning">
-            <span class="inventory-kpi-card__label">
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ shortageCount() }}}</span></a>
+          <a class="inventory-kpi-card inventory-kpi-card--warning inventory-kpi-card--link" routerLink="/cycle-counts"><span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.pendingCycleCounts' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ pendingCycleCountCount() }}}</span>
-          </div>
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ pendingCycleCountCount() }}}</span></a>
+          <a class="inventory-kpi-card inventory-kpi-card--link" routerLink="/purchase-orders"><span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ posAwaitingApprovalCount() }}}</span>
-          </div>
-        </div>
-
-        <h2 class="inventory-section-title">{{ 'dashboard.quickActions' | translate }}</h2>
-
-        <div class="dashboard__actions-grid">
-          @for (action of quickActions; track action.routerLink) {
-            <a class="dashboard__action-tile" [routerLink]="action.routerLink">
-              <span class="dashboard__action-icon"><i [class]="'pi ' + action.icon" aria-hidden="true"></i></span>
-              <span class="dashboard__action-label">{{ action.labelKey | translate }}</span>
-              <span class="dashboard__action-description">{{ action.descriptionKey | translate }}</span>
-              <span class="dashboard__action-arrow"><i class="pi pi-arrow-right" aria-hidden="true"></i></span>
-            </a>
-          }
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ posAwaitingApprovalCount() }}}</span></a>
         </div>
 
         <h2 class="inventory-section-title">{{ 'dashboard.analytics' | translate }}</h2>
@@ -296,17 +241,6 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </div>
 
-        <h2 class="inventory-section-title">{{ 'dashboard.reportsAndViews' | translate }}</h2>
-
-        <div class="dashboard__links-grid">
-          @for (link of quickLinks; track link.routerLink) {
-            <a class="dashboard__link-card" [routerLink]="link.routerLink">
-              <span class="dashboard__link-icon"><i [class]="'pi ' + link.icon" aria-hidden="true"></i></span>
-              <span class="dashboard__link-label">{{ link.labelKey | translate }}</span>
-              <span class="dashboard__link-description">{{ link.descriptionKey | translate }}</span>
-            </a>
-          }
-        </div>
       </div>
     </his-inventory-page>
   `,
@@ -328,9 +262,6 @@ export class DashboardPage {
    */
   protected readonly chartColors = readChartColors();
 
-  protected readonly quickActions = QUICK_ACTIONS;
-  protected readonly quickLinks = QUICK_LINKS;
-
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly activeItemCount = signal(0);
@@ -338,7 +269,6 @@ export class DashboardPage {
   protected readonly expiringStockCount = signal(0);
   protected readonly pendingCycleCountCount = signal(0);
   protected readonly posAwaitingApprovalCount = signal(0);
-  protected readonly bannerDismissed = signal(false);
 
   protected readonly topConsumedItemsLoading = signal(true);
   protected readonly consumptionTrendLoading = signal(true);
@@ -385,7 +315,6 @@ export class DashboardPage {
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.bannerDismissed.set(false);
 
     let failures = 0;
     const finish = () => {

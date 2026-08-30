@@ -805,6 +805,12 @@
       "cycleCountsDescription": "Review planned and in-progress counts.",
       "stockOverviewDescription": "Balances across every item and warehouse.",
       "ledgerDescription": "Browse posted and reversed inventory transactions."
+    },
+    "triage": {
+      "allClear": "Nothing needs attention right now.",
+      "allClearHint": "Shortages, expiring stock and pending approvals will appear here.",
+      "needsAttention": "Needs attention",
+      "review": "Review"
     }
   },
   "warehouses": {

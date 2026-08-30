@@ -351,3 +351,15 @@ gl-app-shell-layout .gl-shell__main {
   gap: var(--gl-space-2);
   flex-wrap: wrap;
 }
+
+// A KPI that is a way in rather than a fact to admire. Every count on the dashboard links to the
+// list filtered to exactly that number -- a KPI you cannot act on is decoration.
+.inventory-kpi-card--link {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--gl-duration-fast) var(--gl-ease-standard);
+
+  &:hover {
+    border-color: var(--gl-color-primary);
+  }
+}
