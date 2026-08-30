@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -70,7 +70,7 @@ const PAGE_SIZE = 20;
               <td>{{ contract.startDate }}</td>
               <td>{{ contract.endDate ?? '—' }}</td>
               <td>
-                <span class="contract-list__status" [attr.data-status]="contract.status">{{ contract.statusLabel }}</span>
+                <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(contract.status)">{{ contract.statusLabel }}</span>
               </td>
             </tr>
           </ng-template>
@@ -96,6 +96,8 @@ export class ContractListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();

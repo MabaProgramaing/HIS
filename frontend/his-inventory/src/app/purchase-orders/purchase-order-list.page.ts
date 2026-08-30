@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
 
@@ -30,6 +31,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
   selector: 'his-inventory-purchase-order-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     DatePipe,
@@ -119,7 +121,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
               </tr>
             </ng-template>
             <ng-template #body let-order>
-              <tr (click)="open(order)" class="purchase-order-list__row">
+              <tr (click)="open(order)" hisInventoryClickableRow (rowActivate)="open(order)" class="purchase-order-list__row">
                 <td>{{ order.number }}</td>
                 <td>{{ order.supplierName | localizedName: order.supplierArabicName }}</td>
                 <td>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</td>

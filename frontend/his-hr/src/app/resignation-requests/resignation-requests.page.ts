@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { RESIGNATION_REQUEST_STATUSES, ResignationRequest } from './resignation-requests.models';
@@ -57,7 +57,7 @@ type DecisionKind = 'acknowledge' | 'reject';
                       <td>{{ r.employeeName }}</td>
                       <td>{{ r.requestedLastWorkingDate }}</td>
                       <td>{{ r.reason ?? '—' }}</td>
-                      <td>{{ statusLabel(r.status) }}</td>
+                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span></td>
                       <td>{{ r.decisionComments ?? '—' }}</td>
                       <td class="master-data-page__actions-col">
                         @if (activeRowId() === r.id && activeRowKind()) {
@@ -103,6 +103,7 @@ export class ResignationRequestsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusOptions = RESIGNATION_REQUEST_STATUSES;
   protected readonly requests = signal<ResignationRequest[]>([]);

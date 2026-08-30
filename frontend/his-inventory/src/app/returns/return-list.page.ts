@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -46,6 +47,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
   selector: 'his-inventory-return-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
@@ -145,7 +147,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr (click)="openDetail(row)" class="return-list__row">
+              <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="return-list__row">
                 <td>{{ row.number }}</td>
                 <td>{{ 'returns.typeValue.' + row.returnType | translate }}</td>
                 <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>

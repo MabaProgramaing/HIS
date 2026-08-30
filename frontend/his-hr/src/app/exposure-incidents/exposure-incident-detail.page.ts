@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { TableModule } from 'primeng/table';
@@ -25,7 +25,10 @@ import { ExposureIncidentService } from './exposure-incidents.service';
           <h1>{{ i.employeeName }} — {{ 'exposureIncidents.detail.titleSuffix' | translate }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel(i.status) }}</strong></span>
+            <span>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(i.status)">{{ statusLabel(i.status) }}</span>
+            </span>
             <div class="contract-form__status-actions">
               @if (i.status === 'Reported') {
                 <gl-button [loading]="actionLoading()" (pressed)="assess(i)">{{ 'exposureIncidents.detail.assess' | translate }}</gl-button>
@@ -218,6 +221,7 @@ export class ExposureIncidentDetailPage {
   protected readonly addingTest = signal(false);
   protected readonly recordingResultId = signal<string | null>(null);
   protected readonly savingResult = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected assessmentNotesInput = '';
   protected prophylaxisGivenInput = false;

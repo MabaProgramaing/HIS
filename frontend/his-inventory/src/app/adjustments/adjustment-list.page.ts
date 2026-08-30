@@ -9,6 +9,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { InventoryAdjustmentStatus, InventoryAdjustmentSummary } from './adjustment.models';
 import { AdjustmentService } from './adjustment.service';
 
@@ -38,6 +39,7 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
   selector: 'his-inventory-adjustment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     DatePipe,
@@ -83,7 +85,7 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
             </tr>
           </ng-template>
           <ng-template #body let-a>
-            <tr class="adjustment-list__row" (click)="open(a)">
+            <tr class="adjustment-list__row" (click)="open(a)" hisInventoryClickableRow (rowActivate)="open(a)">
               <td>{{ a.number }}</td>
               <td><p-tag [severity]="severity(a.status)" [value]="'adjustmentStatus.' + a.status | translate" /></td>
               <td>{{ a.totalAbsoluteDifference }}</td>

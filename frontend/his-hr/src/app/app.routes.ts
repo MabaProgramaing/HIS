@@ -15,11 +15,9 @@ export const appRoutes: Route[] = [
       },
 
       { path: 'facilities', loadComponent: () => import('./facilities/facility-list.page').then((m) => m.FacilityListPage) },
-      { path: 'facilities/new', loadComponent: () => import('./facilities/facility-form.page').then((m) => m.FacilityFormPage) },
       { path: 'facilities/:id', loadComponent: () => import('./facilities/facility-form.page').then((m) => m.FacilityFormPage) },
 
       { path: 'org-units', loadComponent: () => import('./org-units/org-unit-list.page').then((m) => m.OrgUnitListPage) },
-      { path: 'org-units/new', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
       { path: 'org-units/:id', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
 
       { path: 'staff-directory', loadComponent: () => import('./staff-directory/staff-directory.page').then((m) => m.StaffDirectoryPage) },

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -87,7 +87,7 @@ import { OvertimeService } from './overtime.service';
                       <span>{{ r.employeeName }}</span>
                       <span>{{ r.overtimeDate }} — {{ overtimeTypeLabel(r.type) }}</span>
                       <span>{{ r.requestedHours }}h</span>
-                      <span class="eval-page__status-badge">{{ overtimeStatusLabel(r.status) }}</span>
+                      <span class="eval-page__status-badge" [class]="'eval-page__status-badge--' + badgeTone(r.status)">{{ overtimeStatusLabel(r.status) }}</span>
                     </button>
 
                     @if (expandedId() === r.id) {
@@ -135,6 +135,7 @@ export class OvertimePage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly types = computed(() => {
     this.translate.currentLang();

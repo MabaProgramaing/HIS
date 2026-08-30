@@ -105,3 +105,28 @@
 .master-data-page__actions-col {
   @include layout.actions-col;
 }
+
+// Colored status pill -- replaces a plain-text status cell.
+.master-data-page__badge {
+  @include layout.badge;
+}
+
+.master-data-page__badge--success {
+  @include layout.badge-tone('success');
+}
+
+.master-data-page__badge--warning {
+  @include layout.badge-tone('warning');
+}
+
+.master-data-page__badge--danger {
+  @include layout.badge-tone('danger');
+}
+
+.master-data-page__badge--info {
+  @include layout.badge-tone('info');
+}
+
+.master-data-page__badge--neutral {
+  @include layout.badge-tone('neutral');
+}

@@ -37,6 +37,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             [attr.aria-selected]="activeTab() === 'bankAccounts'"
             (click)="activeTab.set('bankAccounts')"
           >
+            <i class="pi pi-credit-card" aria-hidden="true"></i>
             {{ 'multiHospitalSettings.tabs.bankAccounts' | translate }}
           </button>
           <button
@@ -47,6 +48,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             [attr.aria-selected]="activeTab() === 'sequences'"
             (click)="activeTab.set('sequences')"
           >
+            <i class="pi pi-hashtag" aria-hidden="true"></i>
             {{ 'multiHospitalSettings.tabs.sequences' | translate }}
           </button>
           <button
@@ -57,6 +59,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             [attr.aria-selected]="activeTab() === 'eosPolicies'"
             (click)="activeTab.set('eosPolicies')"
           >
+<i class="pi pi-briefcase" aria-hidden="true"></i>
             {{ 'multiHospitalSettings.tabs.eosPolicies' | translate }}
           </button>
         </div>

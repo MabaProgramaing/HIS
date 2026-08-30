@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -25,7 +25,10 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
           <h1>{{ p.employeeName }} — {{ 'performanceImprovementPlans.detail.titleSuffix' | translate }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>{{ 'performanceImprovementPlans.outcome' | translate }}: <strong>{{ outcomeLabels()[p.outcome] || p.outcome }}</strong></span>
+            <span>
+              {{ 'performanceImprovementPlans.outcome' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(p.outcome)">{{ outcomeLabels()[p.outcome] || p.outcome }}</span>
+            </span>
             <div class="contract-form__status-actions">
               @if (isOpen(p)) {
                 <gl-button [loading]="actionLoading()" [disabled]="!newEndDateInput" (pressed)="extend(p)">{{ 'performanceImprovementPlans.detail.extend' | translate }}</gl-button>
@@ -99,7 +102,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
                 <tr>
                   <td>{{ o.description }}</td>
                   <td>{{ o.targetDate }}</td>
-                  <td>{{ objectiveStatusLabels()[o.status] || o.status }}</td>
+                  <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(o.status)">{{ objectiveStatusLabels()[o.status] || o.status }}</span></td>
                   <td class="master-data-page__actions-col">
                     @if (o.status === 'Open' && isOpen(p)) {
                       <gl-button variant="ghost" [loading]="completingObjectiveId() === o.id" (pressed)="completeObjective(o)">{{ 'performanceImprovementPlans.detail.completeObjective' | translate }}</gl-button>
@@ -129,6 +132,8 @@ export class PerformanceImprovementPlanDetailPage {
   protected readonly actionLoading = signal(false);
   protected readonly addingObjective = signal(false);
   protected readonly completingObjectiveId = signal<string | null>(null);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly outcomeLabels = computed<Record<string, string>>(() => {
     this.translate.currentLang();

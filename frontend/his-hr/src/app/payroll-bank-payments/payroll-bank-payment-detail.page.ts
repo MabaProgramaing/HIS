@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,7 +24,8 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ batchStatusLabels()[b.status] ?? b.status }}</strong> &middot;
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(b.status)">{{ batchStatusLabels()[b.status] ?? b.status }}</span> &middot;
               {{ 'payrollBankPayments.detail.runLabel' | translate }} {{ b.payrollRunNumber }}@if (b.bankName) { &middot; {{ b.bankName }} }
             </span>
             <div class="contract-form__status-actions">
@@ -55,7 +56,10 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
                   <td>{{ l.employeeName }}</td>
                   <td>{{ l.amount }}</td>
                   <td>{{ l.bankAccountNumberSnapshot ?? '—' }}</td>
-                  <td>{{ lineStatusLabels()[l.status] ?? l.status }}@if (l.rejectionReason) { — {{ l.rejectionReason }} }</td>
+                  <td>
+                    <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(l.status)">{{ lineStatusLabels()[l.status] ?? l.status }}</span>
+                    @if (l.rejectionReason) { — {{ l.rejectionReason }} }
+                  </td>
                   <td class="master-data-page__actions-col">
                     @if (l.status === 'Pending') {
                       <gl-button variant="ghost" (pressed)="markPaid(l)">{{ 'payrollBankPayments.detail.markPaid' | translate }}</gl-button>
@@ -95,6 +99,8 @@ export class PayrollBankPaymentDetailPage {
   protected readonly lines = signal<PayrollBankPaymentLine[]>([]);
   protected readonly actionLoading = signal(false);
   protected readonly rejectingLineId = signal<string | null>(null);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly batchStatusLabels = computed(() => {
     this.translate.currentLang();

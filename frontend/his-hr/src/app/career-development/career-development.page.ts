@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
@@ -85,7 +85,7 @@ import { CareerDevelopmentService } from './career-development.service';
                 <tr (click)="open(p)" class="master-data-page__row">
                   <td>{{ p.employeeName }}</td>
                   <td>{{ p.careerGoal }}</td>
-                  <td>{{ statusLabel(p.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -108,6 +108,7 @@ export class CareerDevelopmentPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly positions = signal<Position[]>([]);

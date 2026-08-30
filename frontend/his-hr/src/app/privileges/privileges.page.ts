@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -223,7 +223,7 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
                     <td>{{ r.employeeName }}</td>
                     <td>{{ r.clinicalPrivilegeName }}</td>
                     <td>{{ privilegeTypeLabel(r.privilegeType) }}</td>
-                    <td>{{ requestStatusLabel(r.status) }}</td>
+                    <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ requestStatusLabel(r.status) }}</span></td>
                     <td>{{ approvalStageLabel(r.currentApprovalStage) }}</td>
                   </tr>
                 </ng-template>
@@ -258,6 +258,7 @@ export class PrivilegesPage {
     this.translate.currentLang();
     return PRIVILEGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`privileges.types.${t.translationKey}`) }));
   });
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<PrivilegesTab>('catalog');
   protected readonly catalog = signal<ClinicalPrivilege[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((p) => p.isActive));

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -95,7 +95,7 @@ import { LeaveRequestService } from './leave-requests.service';
                   <td>{{ r.leaveTypeName }}</td>
                   <td>{{ r.startDate }} – {{ r.endDate }}</td>
                   <td>{{ r.totalDays }}</td>
-                  <td>{{ r.statusLabel }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ r.statusLabel }}</span></td>
                   <td>
                     {{ r.stageLabel ?? '—' }}
                     @if (r.isRoutedThroughWorkflowPlatform) {
@@ -124,6 +124,7 @@ export class LeaveRequestsPage {
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly leaveTypeOptions = computed(() => {

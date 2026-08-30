@@ -12,6 +12,7 @@ import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PickLine, PickLineStatus, PickList, PickListSummary } from './distribution.models';
 import { PickingService } from './distribution.service';
 
@@ -28,6 +29,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
   selector: 'his-inventory-pick-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
@@ -159,7 +161,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
                   </tr>
                 </ng-template>
                 <ng-template #body let-row>
-                  <tr (click)="openPickList(row)" class="pick-list__row">
+                  <tr (click)="openPickList(row)" hisInventoryClickableRow (rowActivate)="openPickList(row)" class="pick-list__row">
                     <td>{{ row.number }}</td>
                     <td>{{ row.departmentRequisitionNumber }}</td>
                     <td>{{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}</td>

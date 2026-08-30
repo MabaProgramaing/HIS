@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
@@ -25,7 +25,8 @@ import { LeaveRequestService } from './leave-requests.service';
           <div class="contract-form__status-bar">
             <span>
               {{ req.startDate }} – {{ req.endDate }} ({{ req.totalDays }} {{ 'leaveRequests.detail.daysUnit' | translate }}@if (req.isHalfDay) { , {{ 'leaveRequests.detail.halfDay' | translate }} })
-              &middot; {{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong>
+              &middot; {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(req.status)">{{ statusLabel() }}</span>
               @if (req.currentStage) { &middot; {{ 'leaveRequests.detail.awaiting' | translate }}: {{ stageLabel() }} }
             </span>
 
@@ -74,7 +75,11 @@ import { LeaveRequestService } from './leave-requests.service';
               <div class="privilege-detail__list">
                 @for (a of approvalRows(); track a.id) {
                   <div class="privilege-detail__item">
-                    <span><strong>{{ a.stageLabel }}</strong> — {{ a.decisionLabel }} {{ 'leaveRequests.detail.by' | translate }} {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})@if (a.comments) { — {{ a.comments }} }</span>
+                    <span>
+                      <strong>{{ a.stageLabel }}</strong> —
+                      <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.decision)">{{ a.decisionLabel }}</span>
+                      {{ 'leaveRequests.detail.by' | translate }} {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})@if (a.comments) { — {{ a.comments }} }
+                    </span>
                   </div>
                 }
               </div>
@@ -99,6 +104,8 @@ export class LeaveRequestDetailPage {
   protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusLabel = computed(() => {
     this.translate.currentLang();

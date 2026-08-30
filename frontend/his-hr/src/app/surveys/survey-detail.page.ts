@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService, type AppError } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { SURVEY_QUESTION_TYPES, SURVEY_STATUSES, SURVEY_TYPES, SurveyDetail, SurveyResults } from './survey.models';
@@ -24,7 +24,8 @@ import { SurveyService } from './survey.service';
             <span>
               {{ 'common.type' | translate }}: {{ surveyTypeLabel(d.survey.surveyType) }} &middot;
               {{ (d.survey.isAnonymous ? 'surveys.detail.anonymous' : 'surveys.detail.notAnonymous') | translate }} &middot;
-              {{ 'common.status' | translate }}: <strong>{{ statusLabel(d.survey.status) }}</strong>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(d.survey.status)">{{ statusLabel(d.survey.status) }}</span>
               @if (d.survey.opensAt) { &middot; {{ 'surveys.detail.opensLabel' | translate }} {{ d.survey.opensAt.substring(0, 10) }} }
               @if (d.survey.closesAt) { &middot; {{ 'surveys.detail.closesLabel' | translate }} {{ d.survey.closesAt.substring(0, 10) }} }
             </span>
@@ -126,6 +127,8 @@ export class SurveyDetailPage {
   protected readonly detail = signal<SurveyDetail | null>(null);
   protected readonly results = signal<SurveyResults | null>(null);
   protected readonly actionLoading = signal(false);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   private surveyId!: string;
 

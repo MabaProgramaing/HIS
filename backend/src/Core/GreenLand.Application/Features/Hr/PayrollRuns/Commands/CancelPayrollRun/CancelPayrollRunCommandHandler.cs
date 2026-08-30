@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.Payslips.Specifications;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
@@ -24,6 +25,22 @@ public sealed class CancelPayrollRunCommandHandler(IUnitOfWork unitOfWork)
 
         run.Cancel(request.Reason);
         repository.Update(run);
+
+        // A cancelled run's payslips previously stayed Calculated/Locked with real computed figures --
+        // still returned by every payslip query as if the run that produced them were still good. Void
+        // each one so the cancellation is actually reflected in the data it produced, not just the run row.
+        var payslipRepository = unitOfWork.Repository<Payslip>();
+        var payslips = await payslipRepository.ListAsync(new PayslipsByRunSpec(run.Id), cancellationToken);
+
+        // Only the ones still standing: Payslip.Void refuses an already voided or reversed slip, and a
+        // run can reach cancellation with either of those in it (a payslip can be voided on its own).
+        // Voiding the whole list unfiltered would throw and fail the cancellation outright.
+        foreach (var payslip in payslips.Where(p => p.Status is PayslipStatus.Calculated or PayslipStatus.Locked))
+        {
+            payslip.Void($"Payroll run '{run.PayrollRunNumber}' was cancelled.");
+            payslipRepository.Update(payslip);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

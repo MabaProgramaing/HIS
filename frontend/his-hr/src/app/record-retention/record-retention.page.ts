@@ -39,6 +39,7 @@ type RecordRetentionTab = 'policies' | 'legalHolds' | 'complianceReview';
             [attr.aria-selected]="activeTab() === 'policies'"
             (click)="activeTab.set('policies')"
           >
+            <i class="pi pi-book" aria-hidden="true"></i>
             {{ 'recordRetention.tabs.policies' | translate }}
           </button>
           <button
@@ -49,6 +50,7 @@ type RecordRetentionTab = 'policies' | 'legalHolds' | 'complianceReview';
             [attr.aria-selected]="activeTab() === 'legalHolds'"
             (click)="activeTab.set('legalHolds')"
           >
+            <i class="pi pi-lock" aria-hidden="true"></i>
             {{ 'recordRetention.tabs.legalHolds' | translate }}
           </button>
           <button
@@ -59,6 +61,7 @@ type RecordRetentionTab = 'policies' | 'legalHolds' | 'complianceReview';
             [attr.aria-selected]="activeTab() === 'complianceReview'"
             (click)="activeTab.set('complianceReview')"
           >
+            <i class="pi pi-shield" aria-hidden="true"></i>
             {{ 'recordRetention.tabs.complianceReview' | translate }}
           </button>
         </div>

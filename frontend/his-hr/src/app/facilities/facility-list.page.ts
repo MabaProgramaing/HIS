@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -21,8 +21,9 @@ const PAGE_SIZE = 20;
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    FormDialogComponent,
     FormsModule,
-    RouterLink,
+    ReactiveFormsModule,
     SelectModule,
     TableModule,
     TagModule,
@@ -38,7 +39,7 @@ const PAGE_SIZE = 20;
       <div class="facility-list">
         <header class="facility-list__header">
           <h1>{{ 'facilities.list.title' | translate }}</h1>
-          <gl-button routerLink="/facilities/new">{{ 'facilities.list.new' | translate }}</gl-button>
+          <gl-button (pressed)="openCreate()">{{ 'facilities.list.new' | translate }}</gl-button>
         </header>
 
         <div class="facility-list__filters">
@@ -104,6 +105,59 @@ const PAGE_SIZE = 20;
           </div>
         }
       </div>
+
+      <gl-form-dialog
+        [visible]="showDialog()"
+        (visibleChange)="showDialog.set($event)"
+        [header]="'facilities.form.newTitle' | translate"
+        [saving]="saving()"
+        [saveDisabled]="form.invalid"
+        [saveLabel]="'common.save' | translate"
+        [cancelLabel]="'common.cancel' | translate"
+        (save)="save()"
+        (cancel)="showDialog.set(false)"
+      >
+        <form [formGroup]="form" class="facility-list__dialog-form">
+          <div class="facility-list__dialog-row">
+            <label class="facility-list__field" for="facility-dialog-organization">
+              {{ 'facilities.form.organization' | translate }} <span class="facility-list__required" aria-hidden="true">*</span>
+              <p-select
+                inputId="facility-dialog-organization"
+                formControlName="organizationId"
+                [options]="organizations()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'facilities.form.selectOrganization' | translate"
+                fluid
+              />
+            </label>
+            <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. GLH-MAIN" />
+          </div>
+
+          <div class="facility-list__dialog-row">
+            <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
+            <label class="facility-list__field" for="facility-dialog-type">
+              {{ 'common.type' | translate }} <span class="facility-list__required" aria-hidden="true">*</span>
+              <p-select inputId="facility-dialog-type" formControlName="type" [options]="facilityTypes()" optionLabel="label" optionValue="value" fluid />
+            </label>
+          </div>
+
+          <div class="facility-list__dialog-row">
+            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="مستشفى جرين لاند الرئيسي" />
+            <gl-input [label]="'common.country' | translate" formControlName="country" placeholder="e.g. JO" />
+          </div>
+
+          <div class="facility-list__dialog-row">
+            <gl-input [label]="'common.city' | translate" formControlName="city" placeholder="e.g. Amman" />
+            <gl-input [label]="'common.address' | translate" formControlName="address" placeholder="Street address" />
+          </div>
+
+          <div class="facility-list__dialog-row">
+            <gl-input [label]="'common.timeZone' | translate" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
+            <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
+          </div>
+        </form>
+      </gl-form-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './facility-list.page.scss',
@@ -113,8 +167,13 @@ export class FacilityListPage {
   private readonly organizationService = inject(OrganizationService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
+  protected readonly facilityTypes = computed(() => {
+    this.translate.currentLang();
+    return FACILITY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`facilities.types.${t.translationKey}`) }));
+  });
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly organizations = signal<Organization[]>([]);
   protected readonly organizationOptions = computed(() => this.organizations().map((o) => ({ label: o.name, value: o.id })));
@@ -125,11 +184,75 @@ export class FacilityListPage {
   protected readonly totalCount = signal(0);
   protected readonly totalPages = signal(1);
 
+  protected readonly showDialog = signal(false);
+  protected readonly saving = signal(false);
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    organizationId: [null as string | null, Validators.required],
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+    type: [1, Validators.required],
+    arabicName: [''],
+    country: [''],
+    city: [''],
+    address: [''],
+    timeZone: [''],
+    currency: [''],
+  });
+
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.organizationService.list(null, false, 1, 200).subscribe((page) => this.organizations.set([...page.items]));
     this.load();
+  }
+
+  protected openCreate(): void {
+    this.form.reset({ organizationId: null, code: '', name: '', type: 1, arabicName: '', country: '', city: '', address: '', timeZone: '', currency: '' });
+    this.showDialog.set(true);
+  }
+
+  protected save(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+
+    if (value.organizationId === null) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    this.facilityService
+      .create(
+        {
+          organizationId: value.organizationId,
+          code: value.code,
+          name: value.name,
+          type: value.type,
+          arabicName: value.arabicName || null,
+          country: value.country || null,
+          city: value.city || null,
+          address: value.address || null,
+          timeZone: value.timeZone || null,
+          currency: value.currency || null,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('facilities.toast.created'));
+          this.saving.set(false);
+          this.showDialog.set(false);
+          this.load();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('facilities.toast.saveFailed'));
+          this.saving.set(false);
+        },
+      });
   }
 
   protected onSearchChange(value: string): void {

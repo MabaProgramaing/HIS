@@ -12,6 +12,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { SUPPLIER_RETURN_STATUSES, SupplierReturnStatus, SupplierReturnSummary } from './quality.models';
 import { SupplierReturnService } from './quality.service';
 
@@ -27,6 +28,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-return-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
     DatePipe,
@@ -82,7 +84,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr (click)="open(row)" class="supplier-return-list__row">
+              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="supplier-return-list__row">
                 <td>{{ row.number }}</td>
                 <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
                 <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>

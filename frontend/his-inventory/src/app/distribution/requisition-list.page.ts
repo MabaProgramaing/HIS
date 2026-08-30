@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -48,6 +49,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
   selector: 'his-inventory-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
@@ -122,7 +124,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr (click)="open(row)" class="requisition-list__row">
+              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="requisition-list__row">
                 <td>{{ row.number }}</td>
                 <td>{{ row.requestingWarehouseName | localizedName: row.requestingWarehouseArabicName }}</td>
                 <td>{{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}</td>

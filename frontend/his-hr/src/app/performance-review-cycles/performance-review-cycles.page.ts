@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -70,7 +70,7 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
                   <td>{{ c.name }}</td>
                   <td>{{ c.startDate }} – {{ c.endDate }}</td>
                   <td>{{ c.goalsWeight }} / {{ c.competenciesWeight }} / {{ c.behaviorWeight }} / {{ c.attendanceWeight }}</td>
-                  <td>{{ cycleStatusLabels()[c.status] || c.status }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.status)">{{ cycleStatusLabels()[c.status] || c.status }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -120,6 +120,7 @@ export class PerformanceReviewCyclesPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly cycleStatusLabels = computed<Record<string, string>>(() => {
     this.translate.currentLang();

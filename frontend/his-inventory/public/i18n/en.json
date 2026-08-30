@@ -36,7 +36,18 @@
     "refresh": "Refresh",
     "notes": "Notes",
     "created": "Created",
-    "remove": "Remove"
+    "remove": "Remove",
+    "skipToContent": "Skip to main content",
+    "density": "Row density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact",
+    "sortedBy": "Sorted by",
+    "sortAscending": "ascending",
+    "sortDescending": "descending",
+    "sortWithinLoaded": "Sorting applies to the rows loaded so far.",
+    "resultCount": "{{count}} results",
+    "resultCountOne": "1 result",
+    "resultCountNone": "No results"
   },
   "cycleCounts": {
     "form": {
@@ -2527,5 +2538,18 @@
     "purchaseEmptySubtitle": "No purchase orders were raised in this period.",
     "noCommitmentsTitle": "Nothing outstanding",
     "noCommitmentsSubtitle": "Every approved order has been fully received."
+  },
+  "adjustStockDrawer": {
+    "title": "Adjust stock",
+    "quantity": "Quantity",
+    "reason": "Reason",
+    "warehouse": "Warehouse",
+    "post": "Post adjustment",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "direction": "Direction",
+    "posted": "Stock adjustment posted.",
+    "postError": "The adjustment could not be posted.",
+    "reasonRequired": "Say why the stock is being adjusted -- this is what an auditor reads later."
   }
 }

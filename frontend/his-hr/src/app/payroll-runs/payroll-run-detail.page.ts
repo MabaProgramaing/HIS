@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { TableModule } from 'primeng/table';
@@ -38,7 +38,8 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'payrollRuns.detail.statusLabel' | translate }} <strong>{{ statusLabel(r.status) }}</strong>
+              {{ 'payrollRuns.detail.statusLabel' | translate }}
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span>
               @if (r.currentApprovalStage) { &middot; {{ 'payrollRuns.detail.awaitingLabel' | translate }} {{ stageLabel(r.currentApprovalStage) }} }
               @if (r.hasExceptions) { &middot; <strong>{{ 'payrollRuns.detail.hasExceptions' | translate }}</strong> }
             </span>
@@ -164,7 +165,8 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                   <div class="privilege-detail__item">
                     <span>
                       <strong>{{ stageLabel(a.stage) }}</strong> —
-                      {{ translate.instant('payrollRuns.detail.approvalLine', { decision: decisionLabel(a.decision), approver: a.approverName, date: a.decidedAt.substring(0, 10) }) }}
+                      <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.decision)">{{ decisionLabel(a.decision) }}</span>
+                      {{ approvalLineSuffix(a) }}
                       @if (a.comments) { — {{ a.comments }} }
                     </span>
                   </div>
@@ -222,6 +224,8 @@ export class PayrollRunDetailPage {
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
   protected readonly reverseLoading = signal(false);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected commentsInput = '';
   protected cancelReasonInput = '';
@@ -283,6 +287,18 @@ export class PayrollRunDetailPage {
   protected decisionLabel(decision: string): string {
     const d = PAYROLL_APPROVAL_DECISIONS.find((x) => x.name === decision);
     return d ? this.translate.instant(`payrollRuns.decisions.${d.translationKey}`) : decision;
+  }
+
+  /** Renders the "by {{approver}} ({{date}})" tail of `payrollRuns.detail.approvalLine` with the decision
+   * word left blank -- the decision itself is shown separately as a colored badge in the template. */
+  protected approvalLineSuffix(approval: PayrollRunApproval): string {
+    return (
+      this.translate.instant('payrollRuns.detail.approvalLine', {
+        decision: '',
+        approver: approval.approverName,
+        date: approval.decidedAt.substring(0, 10),
+      }) as string
+    ).trimStart();
   }
 
   private load(): void {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -263,7 +263,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                       <td>{{ e.startDate }}</td>
                       <td>{{ e.cardNumber ?? '—' }}</td>
                       <td>{{ e.dependentNames.length > 0 ? e.dependentNames.join(', ') : '—' }}</td>
-                      <td>{{ enrollmentStatusLabel(e.status) }}</td>
+                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(e.status)">{{ enrollmentStatusLabel(e.status) }}</span></td>
                       <td class="master-data-page__actions-col">
                         @if (e.status === 'PendingApproval') {
                           <gl-button variant="ghost" (pressed)="startAction(e, 'approve')">{{ 'insurance.enrollments.approve' | translate }}</gl-button>
@@ -357,6 +357,7 @@ export class InsurancePage {
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<InsuranceTab>('providers');
   protected readonly coverageTypes = computed(() => {
     this.translate.currentLang();

@@ -4,6 +4,10 @@
   @include page.shell;
 }
 
+// Deliberately not sticky. Making both this and the table's column header stick would put two bars
+// at the same scroll offset fighting for the same space -- and on a long list the column labels are
+// what a reader actually needs pinned, not the page title. Keeping one sticky element also leaves
+// the vertical room that compact density is meant to buy back.
 .inventory-page__header {
   @include page.page-header;
 }

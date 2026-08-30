@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -43,7 +43,7 @@ import { PositionService } from './position.service';
 
         @if (isEditMode() && status()) {
           <div class="position-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <span class="position-form__badge" [class]="'position-form__badge--' + badgeTone(status())">{{ statusLabel() }}</span></span>
             <div class="position-form__status-actions">
               @if (status() === 'Vacant') {
                 <gl-button variant="secondary" [loading]="statusActionLoading()" (pressed)="freeze()">{{ 'positions.form.freeze' | translate }}</gl-button>
@@ -255,6 +255,8 @@ export class PositionFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly employmentTypeOptions = computed(() => {
     this.translate.currentLang();

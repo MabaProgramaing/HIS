@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { CycleCountStatus, CycleCountSummary } from './cycle-count.models';
@@ -36,6 +37,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   selector: 'his-inventory-cycle-count-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     DatePipe,
@@ -117,7 +119,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
               </tr>
             </ng-template>
             <ng-template #body let-cycleCount>
-              <tr (click)="open(cycleCount)" class="cycle-count-list__row">
+              <tr (click)="open(cycleCount)" hisInventoryClickableRow (rowActivate)="open(cycleCount)" class="cycle-count-list__row">
                 <td>{{ cycleCount.number }}</td>
                 <td>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</td>
                 <td>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</td>

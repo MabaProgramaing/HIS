@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,7 +24,8 @@ import { PerformanceReviewService } from './performance-reviews.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ reviewStatusLabels()[r.status] || r.status }}</strong>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(r.status)">{{ reviewStatusLabels()[r.status] || r.status }}</span>
               @if (r.overallScore !== null) { &middot; {{ 'performanceReviews.overallScore' | translate }}: <strong>{{ r.overallScore }}</strong> }
             </span>
             <div class="contract-form__status-actions">
@@ -137,6 +138,8 @@ export class PerformanceReviewDetailPage {
   protected readonly review = signal<PerformanceReview | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly savingScores = signal(false);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly reviewTypeLabels = computed<Record<string, string>>(() => {
     this.translate.currentLang();

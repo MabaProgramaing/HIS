@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -152,7 +152,7 @@ type VaccinationsTab = 'all' | 'expiring';
                   <td>{{ r.doseNumber }}</td>
                   <td>{{ r.dateAdministered }}</td>
                   <td>{{ r.titerResult ?? '—' }}</td>
-                  <td>{{ immunityStatusLabel(r.immunityStatus) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.immunityStatus)">{{ immunityStatusLabel(r.immunityStatus) }}</span></td>
                   <td>{{ r.boosterDueDate ?? '—' }}</td>
                   <td class="master-data-page__actions-col">
                     @if (editingId() === r.id) {
@@ -198,6 +198,7 @@ export class VaccinationsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly immunityStatuses = computed(() => {
     this.translate.currentLang();

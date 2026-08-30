@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
@@ -25,7 +25,8 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
           <div class="contract-form__status-bar">
             <span>
               {{ 'common.type' | translate }}: {{ adjustmentTypeLabel(req.adjustmentType) }}
-              &middot; {{ 'common.status' | translate }}: <strong>{{ statusLabel(req.status) }}</strong>
+              &middot; {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(req.status)">{{ statusLabel(req.status) }}</span>
               @if (req.currentStage) { &middot; {{ 'attendanceAdjustments.detail.awaiting' | translate }}: {{ stageLabel(req.currentStage) }} }
             </span>
           </div>
@@ -93,6 +94,7 @@ export class AttendanceAdjustmentDetailPage {
   protected readonly myEmployeeId = signal<string | null>(null);
   protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected commentsInput = '';
 

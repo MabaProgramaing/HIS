@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -138,7 +138,7 @@ const PAGE_SIZE = 20;
                         <td>{{ t.subject }}</td>
                         <td>{{ t.dueBy }}</td>
                         <td>{{ t.assignedAgentName ?? '—' }}</td>
-                        <td>{{ statusLabel(t.status) }}</td>
+                        <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(t.status)">{{ statusLabel(t.status) }}</span></td>
                       </tr>
                     }
                   </tbody>
@@ -181,6 +181,7 @@ export class HrTicketsPage {
     return TICKET_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`hrTickets.statuses.${s.translationKey}`) }));
   });
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly tickets = signal<HrTicket[]>([]);
   protected readonly creating = signal(false);

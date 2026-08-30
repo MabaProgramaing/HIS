@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -91,7 +91,7 @@ import { JobDescriptionService } from './job-description.service';
                         <span>v{{ d.version }}</span>
                         <span>{{ d.purpose }}</span>
                         <span></span>
-                        <span class="eval-page__status-badge">{{ jobDescriptionStatusLabel(d.status) }}</span>
+                        <span class="eval-page__status-badge" [class]="'eval-page__status-badge--' + badgeTone(d.status)">{{ jobDescriptionStatusLabel(d.status) }}</span>
                       </button>
 
                       @if (expandedId() === d.id) {
@@ -155,6 +155,7 @@ export class JobDescriptionsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly jobs = signal<Job[]>([]);
   protected readonly employees = signal<Employee[]>([]);

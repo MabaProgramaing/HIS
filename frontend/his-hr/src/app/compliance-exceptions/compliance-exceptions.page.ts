@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -114,7 +114,7 @@ import { ComplianceExceptionService } from './compliance-exception.service';
                         <td class="master-data-page__code">{{ exception.startDate }}</td>
                         <td class="master-data-page__code">{{ exception.expirationDate }}</td>
                         <td>
-                          <span class="dashboard-page__badge" [class.dashboard-page__badge--danger]="exception.status === 'Active'">
+                          <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(exception.status)">
                             {{ statusLabel(exception.status) }}
                           </span>
                           @if (exception.status === 'Revoked' && exception.revocationReason) {
@@ -165,6 +165,8 @@ export class ComplianceExceptionsPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();

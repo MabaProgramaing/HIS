@@ -39,10 +39,12 @@
   gap: var(--gl-space-2);
   padding: var(--gl-space-5);
   text-decoration: none;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform var(--gl-duration-fast) var(--gl-ease-standard), box-shadow var(--gl-duration-fast) var(--gl-ease-standard);
 
+  // --gl-shadow-card-hover is the rest/hover pair's other half and had no consumer until now; the
+  // inline fallback here also disagreed with the token it was falling back to.
   &:hover {
-    box-shadow: var(--gl-shadow-md, 0 4px 12px rgb(0 0 0 / 0.08));
+    box-shadow: var(--gl-shadow-card-hover);
     transform: translateY(-1px);
   }
 }
@@ -159,4 +161,33 @@
 
 .inventory-empty--compact {
   padding: var(--gl-space-6) var(--gl-space-4);
+}
+
+// Was a style="" attribute carrying hardcoded #fef3c7/#92400e, which is why this banner did not
+// follow the theme and had no dark-mode value. It is the warning triad like every other warning.
+.dashboard__alert {
+  display: flex;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+  border: 1px solid var(--gl-color-warning-border);
+}
+
+// The banner's inner layout, moved off inline style attributes so it follows the theme like
+// everything else and can respond to dark mode.
+.dashboard__alert-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard__alert-line {
+  margin: 0;
+}
+
+// Inherits the banner's warning foreground rather than the default link blue, which would fight
+// the amber it sits on.
+.dashboard__alert-link {
+  color: inherit;
 }

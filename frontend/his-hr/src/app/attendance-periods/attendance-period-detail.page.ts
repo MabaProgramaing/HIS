@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -30,7 +30,10 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           <h1>{{ translate.instant('attendancePeriods.detail.title', { facility: p.facilityName, start: p.periodStart, end: p.periodEnd }) }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel(p.status) }}</strong></span>
+            <span>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span>
+            </span>
             <div class="contract-form__status-actions">
               @if (p.status === 'Open') {
                 <gl-button [loading]="actionLoading()" (pressed)="submitForReview()">{{ 'attendancePeriods.detail.actions.submitForReview' | translate }}</gl-button>
@@ -87,6 +90,7 @@ export class AttendancePeriodDetailPage {
   protected readonly period = signal<AttendancePeriod | null>(null);
   protected readonly exceptions = signal<AttendancePeriodException[]>([]);
   protected readonly actionLoading = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   private periodId!: string;
 

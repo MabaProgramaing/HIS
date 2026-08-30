@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { InventoryNavComponent } from './inventory-nav.component';
+import { DensityService } from './density.service';
 
 /**
  * The page frame every Inventory screen sits in: app shell, sidebar nav, the page wrapper, and a
@@ -26,7 +29,7 @@ import { InventoryNavComponent } from './inventory-nav.component';
 @Component({
   selector: 'his-inventory-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, InventoryNavComponent],
+  imports: [AppShellLayoutComponent, InventoryNavComponent, ButtonModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <!-- no-print: the sidebar is navigation, and a printed page has nowhere to navigate to.
@@ -36,7 +39,11 @@ import { InventoryNavComponent } from './inventory-nav.component';
         <his-inventory-nav />
       </div>
 
-      <div class="inventory-page">
+      <!-- Placed inside the shell but before the content: a keyboard user should not have to tab
+           through the whole module nav on every page just to reach what they came for. -->
+      <a class="skip-link" href="#inventory-main">{{ 'common.skipToContent' | translate }}</a>
+
+      <div class="inventory-page" id="inventory-main" tabindex="-1">
         @if (!bare()) {
           <header class="inventory-page__header">
             <div class="inventory-page__heading">
@@ -48,6 +55,24 @@ import { InventoryNavComponent } from './inventory-nav.component';
 
             <div class="inventory-page__actions">
               <ng-content select="[actions]" />
+
+              <!-- Lives beside the page actions rather than above each table: a user sets their
+                   density once and means it everywhere, and most pages have exactly one table. -->
+              <p-button
+                type="button"
+                severity="secondary"
+                [text]="true"
+                size="small"
+                [icon]="density.density() === 'compact' ? 'pi pi-bars' : 'pi pi-align-justify'"
+                [ariaLabel]="
+                  ('common.density' | translate) +
+                  ': ' +
+                  (density.density() === 'compact'
+                    ? ('common.densityCompact' | translate)
+                    : ('common.densityComfortable' | translate))
+                "
+                (onClick)="density.toggle()"
+              />
             </div>
           </header>
         }
@@ -59,6 +84,9 @@ import { InventoryNavComponent } from './inventory-nav.component';
   styleUrl: './inventory-page.component.scss',
 })
 export class InventoryPageComponent {
+  /** Exposed to the template so the header can offer the row-density toggle. */
+  protected readonly density = inject(DensityService);
+
   /** Not required: a `bare` page supplies its own heading from data that has yet to load. */
   readonly title = input<string>('');
 

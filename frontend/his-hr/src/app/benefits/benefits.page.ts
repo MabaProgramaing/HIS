@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -209,7 +209,7 @@ type BenefitsTab = 'plans' | 'enrollments';
                       <td>{{ e.benefitPlanName }}</td>
                       <td>{{ e.dependentName ?? '—' }}</td>
                       <td>{{ e.effectiveFrom }}@if (e.effectiveTo) { – {{ e.effectiveTo }} }</td>
-                      <td>{{ enrollmentStatusLabel(e.status) }}</td>
+                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(e.status)">{{ enrollmentStatusLabel(e.status) }}</span></td>
                       <td class="master-data-page__actions-col">
                         @if (e.status === 'Active') {
                           <gl-button variant="ghost" (pressed)="startTerminate(e)">{{ 'benefits.enrollments.terminate' | translate }}</gl-button>
@@ -266,6 +266,7 @@ export class BenefitsPage {
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<BenefitsTab>('plans');
   protected readonly planTypes = computed(() => {
     this.translate.currentLang();
