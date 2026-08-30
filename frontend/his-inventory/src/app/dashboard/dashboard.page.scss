@@ -174,3 +174,20 @@
   color: var(--gl-color-warning-fg);
   border: 1px solid var(--gl-color-warning-border);
 }
+
+// The banner's inner layout, moved off inline style attributes so it follows the theme like
+// everything else and can respond to dark mode.
+.dashboard__alert-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard__alert-line {
+  margin: 0;
+}
+
+// Inherits the banner's warning foreground rather than the default link blue, which would fight
+// the amber it sits on.
+.dashboard__alert-link {
+  color: inherit;
+}
