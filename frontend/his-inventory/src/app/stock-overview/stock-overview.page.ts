@@ -81,7 +81,17 @@ import { WarehouseService } from '../warehouses/warehouse.service';
              above are what narrow the result set. Said out loud in the caption below rather than
              left implicit, because someone who sorts and does not see a drug must not conclude the
              hospital has none of it. -->
-        <p-table [value]="lines()" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
+        <p-table
+          [value]="lines()"
+          [loading]="loading()"
+          dataKey="itemId"
+          styleClass="inventory-table"
+          [rowHover]="true"
+          [scrollable]="true"
+          scrollHeight="60vh"
+          [virtualScroll]="lines().length > virtualScrollThreshold"
+          [virtualScrollItemSize]="virtualRowHeight"
+        >
           <ng-template #header>
             <tr>
               <th pSortableColumn="itemCode">
@@ -133,6 +143,19 @@ export class StockOverviewPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+
+  /**
+   * Virtual scroll only past the point where it pays for itself. Below this the DOM cost is
+   * irrelevant and windowing just adds a fixed row height constraint for nothing.
+   */
+  protected readonly virtualScrollThreshold = 150;
+
+  /**
+   * Row height in px. Virtual scroll needs one number that fits every row, which is why this is
+   * applied here and not on pages like warehouse shortages, whose rows stack a code, a name and a
+   * fill bar and so are not all the same height.
+   */
+  protected readonly virtualRowHeight = 44;
 
   protected readonly lines = signal<StockOverviewLine[]>([]);
   protected readonly loading = signal(false);
