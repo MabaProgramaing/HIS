@@ -20,7 +20,14 @@ public sealed class CarePlan : AuditableEntity
 
     public Guid? ResponsiblePersonId { get; private set; }
 
+    /// <summary>The team as typed, for plans written before teams became reference data.</summary>
     public string? ResponsibleTeam { get; private set; }
+
+    /// <summary>
+    /// The team that owns this plan, as a department catalog entry. Structured so "which plans is
+    /// orthopaedics carrying" is answerable -- with a typed team it is not.
+    /// </summary>
+    public Guid? ResponsibleTeamItemId { get; private set; }
 
     public DateOnly? PlannedDate { get; private set; }
 
@@ -49,7 +56,8 @@ public sealed class CarePlan : AuditableEntity
         Guid? responsiblePersonId = null,
         string? responsibleTeam = null,
         DateOnly? plannedDate = null,
-        DateOnly? reviewDate = null)
+        DateOnly? reviewDate = null,
+        Guid? responsibleTeamItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -76,6 +84,7 @@ public sealed class CarePlan : AuditableEntity
             Intervention = intervention.Trim(),
             ResponsiblePersonId = responsiblePersonId,
             ResponsibleTeam = string.IsNullOrWhiteSpace(responsibleTeam) ? null : responsibleTeam.Trim(),
+            ResponsibleTeamItemId = responsibleTeamItemId,
             PlannedDate = plannedDate,
             ReviewDate = reviewDate,
             Status = CarePlanStatus.Active,

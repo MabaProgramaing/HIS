@@ -7,6 +7,9 @@ import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { CARE_PLAN_CLOSE_STATUS_OPTIONS, CarePlan, CarePlanStatus } from '../../care-plans/care-plan.models';
 import { CarePlanService } from '../../care-plans/care-plan.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -14,7 +17,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-care-plans-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [ClinicalLookupComponent, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="care-plans-tab">
       <his-emr-section [heading]="'emr.s.activeCarePlans' | translate" [count]="loading() ? null : activePlans().length">
@@ -30,7 +33,15 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <gl-input [label]="'emr.s.goal' | translate" formControlName="goal" />
           <gl-input [label]="'emr.s.target' | translate" formControlName="target" />
           <gl-input [label]="'emr.s.intervention' | translate" formControlName="intervention" />
-          <gl-input [label]="'emr.s.responsibleTeam' | translate" formControlName="responsibleTeam" />
+          <his-emr-clinical-lookup
+            [source]="teamSource"
+            [label]="'emr.s.responsibleTeam' | translate"
+            [item]="responsibleTeam()"
+            (itemChange)="responsibleTeam.set($event)"
+          />
+          @if (!responsibleTeam()) {
+            <gl-input [label]="'emr.s.responsibleTeamOtherNotInCatalog' | translate" formControlName="responsibleTeam" />
+          }
 
           <label class="care-plans-tab__field">
             {{ 'emr.s.plannedDate' | translate }}
@@ -142,6 +153,9 @@ export class CarePlansTabComponent implements OnInit {
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly responsibleTeam = signal<ClinicalLookupItem | null>(null);
+  protected readonly teamSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
+
   protected readonly carePlans = signal<CarePlan[]>([]);
   protected readonly loading = signal(false);
   protected readonly formOpen = signal(false);
@@ -204,7 +218,8 @@ export class CarePlansTabComponent implements OnInit {
         encounterId: null,
         target: value.target || null,
         responsiblePersonId: null,
-        responsibleTeam: value.responsibleTeam || null,
+        responsibleTeam: this.responsibleTeam()?.nameEn ?? (value.responsibleTeam || null),
+        responsibleTeamItemId: this.responsibleTeam()?.id ?? null,
         plannedDate: value.plannedDate || null,
         reviewDate: value.reviewDate || null,
       })

@@ -12,6 +12,7 @@ public sealed record CreateCarePlanCommand(
     string? Target,
     Guid? ResponsiblePersonId,
     string? ResponsibleTeam,
+    Guid? ResponsibleTeamItemId,
     DateOnly? PlannedDate,
     DateOnly? ReviewDate) : ICommand<Result<Guid>>, IRequirePermission
 {

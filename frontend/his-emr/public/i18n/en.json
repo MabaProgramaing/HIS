@@ -1188,7 +1188,8 @@
       "pharmacy": "Pharmacy",
       "pharmacyAskedAQuestion": "Pharmacy has asked a question",
       "awaitingPharmacistCheck": "Awaiting pharmacist check",
-      "notSentToPharmacy": "Not sent to pharmacy"
+      "notSentToPharmacy": "Not sent to pharmacy",
+      "responsibleTeamOtherNotInCatalog": "Responsible team (other — not in catalog)"
     },
     "tab": {
       "accessLog": "Access Log",

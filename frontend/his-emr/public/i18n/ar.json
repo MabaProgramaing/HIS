@@ -1188,7 +1188,8 @@
       "pharmacy": "الصيدلية",
       "pharmacyAskedAQuestion": "الصيدلية أرسلت استفساراً",
       "awaitingPharmacistCheck": "بانتظار مراجعة الصيدلاني",
-      "notSentToPharmacy": "لم يُرسل للصيدلية"
+      "notSentToPharmacy": "لم يُرسل للصيدلية",
+      "responsibleTeamOtherNotInCatalog": "الفريق المسؤول (أخرى — غير موجود بالقائمة)"
     },
     "tab": {
       "accessLog": "سجل الوصول",
