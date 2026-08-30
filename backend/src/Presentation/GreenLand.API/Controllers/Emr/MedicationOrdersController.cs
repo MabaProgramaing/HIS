@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Emr.MedicationOrders.Commands.AdvanceMedica
 using GreenLand.Application.Features.Emr.MedicationOrders.Commands.DiscontinueMedicationOrder;
 using GreenLand.Application.Features.Emr.MedicationOrders;
 using GreenLand.Application.Features.Emr.MedicationOrders.Commands.PrescribeMedication;
+using GreenLand.Application.Features.Emr.MedicationOrders.Queries.GetPharmacyStatusForPatient;
 using GreenLand.Application.Features.Emr.MedicationOrders.Queries.ListMedicationOrdersForPatient;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
@@ -17,6 +18,14 @@ namespace GreenLand.API.Controllers.Emr;
 [Asp.Versioning.ApiVersion(1.0)]
 public sealed class MedicationOrdersController(ISender sender) : ControllerBase
 {
+    /// <summary>What the pharmacy has done with this patient's prescriptions. Read-only.</summary>
+    [HttpGet("patient/{patientId:guid}/pharmacy-status")]
+    public async Task<IActionResult> GetPharmacyStatus(Guid patientId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPharmacyStatusForPatientQuery(patientId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(
         Guid patientId, [FromQuery] MedicationOrderStatus? status, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)

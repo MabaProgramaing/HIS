@@ -1184,7 +1184,11 @@
       "clearFilters": "مسح الفلاتر",
       "groupByDepartment": "تجميع حسب القسم",
       "noEncountersInProgress": "لا توجد زيارات جارية.",
-      "findingTypeOtherNotInCatalog": "نوع النتيجة (أخرى — غير موجودة بالقائمة)"
+      "findingTypeOtherNotInCatalog": "نوع النتيجة (أخرى — غير موجودة بالقائمة)",
+      "pharmacy": "الصيدلية",
+      "pharmacyAskedAQuestion": "الصيدلية أرسلت استفساراً",
+      "awaitingPharmacistCheck": "بانتظار مراجعة الصيدلاني",
+      "notSentToPharmacy": "لم يُرسل للصيدلية"
     },
     "tab": {
       "accessLog": "سجل الوصول",

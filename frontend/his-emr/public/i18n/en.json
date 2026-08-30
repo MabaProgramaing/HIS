@@ -1184,7 +1184,11 @@
       "clearFilters": "Clear filters",
       "groupByDepartment": "Group by department",
       "noEncountersInProgress": "No encounters in progress.",
-      "findingTypeOtherNotInCatalog": "Finding type (other — not in catalog)"
+      "findingTypeOtherNotInCatalog": "Finding type (other — not in catalog)",
+      "pharmacy": "Pharmacy",
+      "pharmacyAskedAQuestion": "Pharmacy has asked a question",
+      "awaitingPharmacistCheck": "Awaiting pharmacist check",
+      "notSentToPharmacy": "Not sent to pharmacy"
     },
     "tab": {
       "accessLog": "Access Log",
