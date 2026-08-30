@@ -42,14 +42,16 @@ const TRANSACTION_DIRECTION: Record<InventoryTransactionType, 'Inbound' | 'Outbo
 // Soft pill badge tone per transaction type -- distinct from plain Inbound/Outbound severity so a
 // Transfer reads differently from a Receipt/Issue at a glance, matching the spec's "Inbound Receipt,
 // Outbound Issue, Transfer" grouping while keeping every real backend type distinguishable.
-const TRANSACTION_BADGE: Record<InventoryTransactionType, 'success' | 'danger' | 'info' | 'warning'> = {
+// 'warn' rather than 'warning': that is PrimeNG's severity name, and the old custom badge
+// vocabulary used the other spelling.
+const TRANSACTION_BADGE: Record<InventoryTransactionType, 'success' | 'danger' | 'info' | 'warn'> = {
   OpeningBalance: 'info',
   Receipt: 'success',
   PositiveAdjustment: 'success',
   TransferIn: 'info',
   Issue: 'danger',
   NegativeAdjustment: 'danger',
-  TransferOut: 'warning',
+  TransferOut: 'warn',
 };
 
 const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
@@ -209,9 +211,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 <tr>
                   <td>{{ row.transaction.createdAt | date: 'medium' }}</td>
                   <td>
-                    <span class="inventory-badge" [class]="'inventory-badge--' + badgeTone(row.transaction.type)">
-                      {{ typeLabel(row.transaction.type) }}
-                    </span>
+                    <p-tag [severity]="badgeTone(row.transaction.type)" [value]="typeLabel(row.transaction.type)" />
                   </td>
                   <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
                     <span>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</span>
@@ -611,7 +611,7 @@ export class LedgerPage {
     return this.translate.instant(TRANSACTION_LABEL_KEY[type]);
   }
 
-  protected badgeTone(type: InventoryTransactionType): 'success' | 'danger' | 'info' | 'warning' {
+  protected badgeTone(type: InventoryTransactionType): 'success' | 'danger' | 'info' | 'warn' {
     return TRANSACTION_BADGE[type];
   }
 

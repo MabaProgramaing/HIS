@@ -111,7 +111,7 @@ import { ItemService } from './item.service';
                   @if (item.tags.length > 0) {
                     <div class="item-list__tags">
                       @for (tag of item.tags; track tag.id) {
-                        <span class="inventory-badge inventory-badge--info">{{ tag.name | localizedName: tag.arabicName }}</span>
+                        <p-tag severity="info" [value]="tag.name | localizedName: tag.arabicName" />
                       }
                     </div>
                   } @else {

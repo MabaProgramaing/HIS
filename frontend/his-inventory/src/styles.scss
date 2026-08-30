@@ -183,47 +183,6 @@ gl-app-shell-layout .gl-shell__main {
   }
 }
 
-// Soft pill badges, matching PrimeNG's p-tag footprint so they can drop in as a replacement
-// where a custom tone is needed beyond p-tag's built-in severities.
-.inventory-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gl-space-1);
-  padding: 0.1875rem 0.625rem;
-  border-radius: var(--gl-radius-full);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-
-  &--success {
-    background: var(--gl-color-success-bg);
-    color: var(--gl-color-success-fg);
-  }
-
-  // Was #92400e here while the KPI card used #b45309 for the same "warning" -- one token now.
-  &--warning {
-    background: var(--gl-color-warning-bg);
-    color: var(--gl-color-warning-fg);
-  }
-
-  &--danger {
-    background: var(--gl-color-danger-bg);
-    color: var(--gl-color-danger-fg);
-  }
-
-  &--info {
-    background: var(--gl-color-info-bg);
-    color: var(--gl-color-info-fg);
-  }
-
-  &--neutral {
-    background: var(--gl-color-neutral-bg);
-    color: var(--gl-color-neutral-fg);
-    border: 1px solid var(--gl-color-neutral-border);
-  }
-}
-
 // Sticky, subtly-elevated table header shared by every p-table on these pages. PrimeNG renders
 // its markup inline (no shadow DOM), so plain descendant selectors reach it under emulated
 // encapsulation without needing ::ng-deep.
