@@ -791,6 +791,18 @@ with an English fallback, so a missing entry can never leak a raw key onto a scr
 code-side select option arrays, and enum/status data values (status badges show the recorded
 value). These are a follow-up layer, not blockers — the working UI reads Arabic end to end.
 
+## Patient form: structured everywhere it can be (2026-08-31)
+
+**What changed.** The registration/demographics screen keeps free text only for genuinely textual
+identity data (names, national ID, passport, email, address detail): sex and gender are ONE field
+now, restricted to Male/Female (a legacy Unknown/Other loads unset and must be picked; the stored
+gender mirrors the chosen sex); every phone field (primary, secondary, emergency contact,
+guardian) is a structured pair — a searchable country-code autocomplete over the full ISO country
+list (bilingual names) beside the local number, stored/parsed as one international string with
+longest-dial-prefix matching; city moved from a free-text box to the existing city-catalog
+autocomplete; country became a searchable bilingual country autocomplete. New shared pieces:
+`shared/countries.ts` (ISO 3166 + dialling codes, EN/AR) and the `PhoneInputComponent` CVA.
+
 ## Still open
 
 1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.
