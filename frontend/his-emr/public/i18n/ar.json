@@ -1148,7 +1148,12 @@
       "woundTypeOtherFreeText": "نوع الجرح (آخر — نص حر)",
       "writeANote": "كتابة ملاحظة",
       "yes": "نعم",
-      "yourselfUnlessSomeoneElseIsPicked": "أنت، ما لم يُختر شخص آخر…"
+      "yourselfUnlessSomeoneElseIsPicked": "أنت، ما لم يُختر شخص آخر…",
+      "viewAll": "عرض الكل",
+      "noActiveFindings": "لا توجد نتائج تشريحية نشطة مسجّلة.",
+      "bodyMapView": "عرض خريطة الجسم",
+      "anterior": "أمامي",
+      "posterior": "خلفي"
     },
     "tab": {
       "accessLog": "سجل الوصول",

@@ -31,6 +31,7 @@ import {
           class="body-map__region"
           [class.body-map__region--has-findings]="hasFindings(region)"
           [class.body-map__region--selected]="isSelected(region)"
+          [class.body-map__region--read-only]="readOnly"
           (click)="select(region)"
         >
           <title>{{ region.label }}</title>
@@ -58,6 +59,12 @@ export class BodyMapComponent {
   @Input() findingStructureCodes: Set<string> = new Set();
   @Input() selectedRegion: BodyRegion | null = null;
 
+  /**
+   * Renders the map as a picture rather than a control: no hover, no pointer, no selection emitted.
+   * The summary shows where a patient's findings are; documenting one belongs on the map tab.
+   */
+  @Input() readOnly = false;
+
   @Output() regionSelected = new EventEmitter<BodyRegion>();
 
   protected readonly viewBox = BODY_MAP_VIEWBOX;
@@ -74,6 +81,10 @@ export class BodyMapComponent {
   }
 
   protected select(region: BodyRegion): void {
+    if (this.readOnly) {
+      return;
+    }
+
     this.regionSelected.emit(region);
   }
 

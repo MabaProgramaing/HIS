@@ -1148,7 +1148,12 @@
       "woundTypeOtherFreeText": "Wound Type (other — free text)",
       "writeANote": "Write a note",
       "yes": "Yes",
-      "yourselfUnlessSomeoneElseIsPicked": "Yourself unless someone else is picked…"
+      "yourselfUnlessSomeoneElseIsPicked": "Yourself unless someone else is picked…",
+      "viewAll": "View all",
+      "noActiveFindings": "No active anatomical findings recorded.",
+      "bodyMapView": "Body map view",
+      "anterior": "Front",
+      "posterior": "Back"
     },
     "tab": {
       "accessLog": "Access Log",
