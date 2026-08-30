@@ -37,7 +37,10 @@
     "notes": "ملاحظات",
     "created": "أُنشئ في",
     "remove": "حذف",
-    "skipToContent": "تخطَّ إلى المحتوى الرئيسي"
+    "skipToContent": "تخطَّ إلى المحتوى الرئيسي",
+    "density": "كثافة الصفوف",
+    "densityComfortable": "مريح",
+    "densityCompact": "مضغوط"
   },
   "cycleCounts": {
     "form": {

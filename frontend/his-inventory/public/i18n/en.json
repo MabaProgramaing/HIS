@@ -37,7 +37,10 @@
     "notes": "Notes",
     "created": "Created",
     "remove": "Remove",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "density": "Row density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact"
   },
   "cycleCounts": {
     "form": {

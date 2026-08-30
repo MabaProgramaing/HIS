@@ -8,10 +8,6 @@
   @include page.shell;
 }
 
-.stock-overview__header {
-  @include page.page-header;
-}
-
 .stock-overview__filters {
   @include page.filter-bar;
 }
@@ -34,18 +30,3 @@
   overflow: hidden;
 }
 
-.stock-overview__empty {
-  @include layout.empty-state;
-}
-
-.stock-overview__empty-icon {
-  @include layout.empty-state-icon;
-}
-
-.stock-overview__empty-title {
-  @include layout.empty-state-title;
-}
-
-.stock-overview__empty-subtitle {
-  @include layout.empty-state-subtitle;
-}

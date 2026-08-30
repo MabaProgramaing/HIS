@@ -34,12 +34,16 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     LocalizedNamePipe,
   ],
   template: `
-    <his-inventory-page bare>
+    <his-inventory-page [title]="'stockOverview.title' | translate">
+      <p-button
+        actions
+        severity="secondary"
+        [outlined]="true"
+        [label]="'stockOverview.postReverseTransaction' | translate"
+        routerLink="/ledger"
+      />
+
       <div class="stock-overview">
-        <header class="stock-overview__header">
-          <h1>{{ 'stockOverview.title' | translate }}</h1>
-          <p-button severity="secondary" [outlined]="true" [label]="'stockOverview.postReverseTransaction' | translate" routerLink="/ledger" />
-        </header>
 
         <div class="stock-overview__filters">
           <p-iconfield class="stock-overview__search">
@@ -72,7 +76,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </label>
         </div>
 
-        <p-table [value]="lines()" [loading]="loading()" dataKey="itemId" [rowHover]="true">
+        <p-table [value]="lines()" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
           <ng-template #header>
             <tr>
               <th>{{ 'stockOverview.columnItemCode' | translate }}</th>
@@ -92,10 +96,10 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           <ng-template #emptymessage>
             <tr>
               <td colspan="4">
-                <div class="stock-overview__empty">
-                  <i class="pi pi-chart-bar stock-overview__empty-icon" aria-hidden="true"></i>
-                  <p class="stock-overview__empty-title">{{ 'stockOverview.emptyTitle' | translate }}</p>
-                  <p class="stock-overview__empty-subtitle">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'stockOverview.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">
                     {{ 'stockOverview.emptySubtitle' | translate }}
                   </p>
                 </div>
