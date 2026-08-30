@@ -1172,7 +1172,16 @@
       "startVisit": "ابدأ الزيارة",
       "visitStarted": "بدأت الزيارة.",
       "visitStartFailed": "تعذّر بدء الزيارة.",
-      "patientCreateFailed": "تعذّر تسجيل المريض."
+      "patientCreateFailed": "تعذّر تسجيل المريض.",
+      "clinicalFilters": "فلاتر سريرية",
+      "clinicalFiltersHint": "اختر حالة مُرمّزة لتجد كل مريض لديه هذه الحالة، مهما اختلفت صياغة الطبيب.",
+      "hasCondition": "لديه حالة",
+      "seenByDepartment": "قسم المراجعة",
+      "visitType": "نوع الزيارة",
+      "anyVisitType": "أي نوع زيارة",
+      "seenSince": "روجع منذ",
+      "currentlyAdmitted": "مُنوَّم حالياً",
+      "clearFilters": "مسح الفلاتر"
     },
     "tab": {
       "accessLog": "سجل الوصول",

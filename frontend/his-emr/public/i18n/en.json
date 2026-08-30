@@ -1172,7 +1172,16 @@
       "startVisit": "Start the visit",
       "visitStarted": "Visit started.",
       "visitStartFailed": "The visit could not be started.",
-      "patientCreateFailed": "The patient could not be registered."
+      "patientCreateFailed": "The patient could not be registered.",
+      "clinicalFilters": "Clinical filters",
+      "clinicalFiltersHint": "Pick a coded condition to find every patient who has it, however the clinician phrased it.",
+      "hasCondition": "Has condition",
+      "seenByDepartment": "Seen by department",
+      "visitType": "Visit type",
+      "anyVisitType": "Any visit type",
+      "seenSince": "Seen since",
+      "currentlyAdmitted": "Currently admitted",
+      "clearFilters": "Clear filters"
     },
     "tab": {
       "accessLog": "Access Log",

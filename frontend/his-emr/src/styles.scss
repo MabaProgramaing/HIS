@@ -4156,3 +4156,76 @@ body {
 :focus-visible {
   outline-color: var(--gl-color-primary);
 }
+
+// --- Patient search: clinical filters ---------------------------------------
+
+.patient-search__filters {
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  background: var(--gl-color-surface);
+}
+
+.patient-search__filters-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  cursor: pointer;
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold, 600);
+}
+
+.patient-search__filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding: 0 var(--gl-space-1);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: var(--gl-font-size-xs);
+}
+
+.patient-search__filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-3);
+  align-items: end;
+}
+
+.patient-search__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__filter-check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__select {
+  padding: var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__clear {
+  border: none;
+  background: none;
+  padding: 0;
+  margin-top: var(--gl-space-2);
+  color: var(--gl-color-primary);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+}
