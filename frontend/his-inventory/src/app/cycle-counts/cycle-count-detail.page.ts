@@ -7,8 +7,12 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
+import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import { CycleCount, CycleCountLine, CycleCountStatus } from './cycle-count.models';
 import { CycleCountService } from './cycle-count.service';
 
@@ -25,6 +29,9 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    MessageModule,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -39,105 +46,100 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     <his-inventory-page bare>
       @if (cycleCount(); as cycleCount) {
         <div class="cycle-count-detail no-print">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'cycleCounts.form.back' | translate"
-            routerLink="/cycle-counts"
-          />
+          <his-inventory-detail-page
+            [title]="cycleCount.number"
+            backLink="/cycle-counts"
+            [backLabel]="'cycleCounts.form.back' | translate"
+          >
+            <p-tag detail-status [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" />
 
-          <header class="cycle-count-detail__header">
-            <div class="cycle-count-detail__title-row">
-              <h1>{{ cycleCount.number }}</h1>
-              <p-tag class="cycle-count-detail__status" [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" />
-            </div>
+            <his-inventory-record-actions detail-actions [actions]="actions()" />
 
-            <dl class="cycle-count-detail__meta">
-              <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</dd>
-              <dt>{{ 'cycleCounts.form.scheduledDate' | translate }}</dt>
-              <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
-              <dt>{{ 'cycleCounts.form.notes' | translate }}</dt>
-              <dd>{{ cycleCount.notes || '—' }}</dd>
-              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
-              <dd>{{ cycleCount.createdAt | date: 'medium' }}</dd>
-            </dl>
-
-            <div class="cycle-count-detail__actions">
-              <p-button
-                severity="secondary"
-                [outlined]="true"
-                icon="pi pi-print"
-                [label]="'cycleCounts.detail.printCountSheet' | translate"
-                (onClick)="print()"
-              />
-              @if (cycleCount.status === 'Planned' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button icon="pi pi-play" [label]="'cycleCounts.detail.startCount' | translate" [loading]="actionInFlight()" (onClick)="start()" />
-                <p-button severity="danger" [outlined]="true" icon="pi pi-times" [label]="'common.cancel' | translate" [loading]="actionInFlight()" (onClick)="cancel()" />
+            <ng-container detail-facts>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
+                <span class="inventory-facts__value">
+                  {{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}
+                </span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'cycleCounts.form.scheduledDate' | translate }}</span>
+                <span class="inventory-facts__value">{{ cycleCount.scheduledDate | date: 'mediumDate' }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.created' | translate }}</span>
+                <span class="inventory-facts__value">{{ cycleCount.createdAt | date: 'medium' }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'cycleCounts.detail.countSheet' | translate }}</span>
+                <span class="inventory-facts__value">{{ countedCount() }} / {{ lineRows().length }}</span>
+              </div>
+              @if (cycleCount.notes) {
+                <div class="inventory-facts__item">
+                  <span class="inventory-facts__label">{{ 'cycleCounts.form.notes' | translate }}</span>
+                  <span class="inventory-facts__value">{{ cycleCount.notes }}</span>
+                </div>
               }
-              @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button
-                  icon="pi pi-save"
-                  [label]="'cycleCounts.detail.saveCounts' | translate"
-                  [loading]="actionInFlight()"
-                  [disabled]="!hasUnsavedChanges()"
-                  (onClick)="saveCounts()"
-                />
-                <p-button
-                  severity="success"
-                  icon="pi pi-check"
-                  [label]="'cycleCounts.detail.completeCount' | translate"
-                  [loading]="actionInFlight()"
-                  [disabled]="!allLinesCounted()"
-                  (onClick)="complete()"
-                />
-                <p-button severity="danger" [outlined]="true" icon="pi pi-times" [label]="'common.cancel' | translate" [loading]="actionInFlight()" (onClick)="cancel()" />
+            </ng-container>
+
+            <!-- Why the primary is disabled, said out loud. Previously the button simply sat greyed
+                 with the explanation in muted text three elements away. -->
+            <ng-container detail-banners>
+              @if (cycleCount.status === 'InProgress' && !allLinesCounted()) {
+                <p-message severity="info" [closable]="false">
+                  {{ 'cycleCounts.detail.allLinesRequiredHint' | translate }}
+                </p-message>
               }
-            </div>
+            </ng-container>
 
-            @if (cycleCount.status === 'InProgress' && !allLinesCounted()) {
-              <p class="cycle-count-detail__hint">{{ 'cycleCounts.detail.allLinesRequiredHint' | translate }}</p>
-            }
-          </header>
+            <section class="inventory-section">
+              <h2 class="inventory-section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</h2>
 
-          <h2 class="inventory-section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</h2>
-
-          <div class="cycle-count-detail__card">
-            <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
-                  <th>{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
-                  <th>{{ 'cycleCounts.detail.variance' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.expectedQuantity }}</td>
-                  <td>
-                    @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                      <input
-                        pInputText
-                        type="number"
-                        class="cycle-count-detail__counted-input"
-                        [ngModel]="countedInputs()[line.id]"
-                        (ngModelChange)="onCountedChange(line.id, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
-                    } @else {
-                      {{ line.countedQuantity ?? '—' }}
-                    }
-                  </td>
-                  <td [class.cycle-count-detail__variance--positive]="(line.variance ?? 0) > 0" [class.cycle-count-detail__variance--negative]="(line.variance ?? 0) < 0">
-                    {{ line.variance ?? '—' }}
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
+              <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'common.item' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'cycleCounts.detail.variance' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td>
+                      <div class="inventory-identity">
+                        <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                        <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                      </div>
+                    </td>
+                    <td class="inventory-numeric">{{ line.expectedQuantity }}</td>
+                    <td class="inventory-numeric">
+                      @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
+                        <input
+                          pInputText
+                          type="number"
+                          class="cycle-count-detail__counted-input"
+                          [attr.aria-label]="'cycleCounts.detail.countedQuantity' | translate"
+                          [ngModel]="countedInputs()[line.id]"
+                          (ngModelChange)="onCountedChange(line.id, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                      } @else {
+                        {{ line.countedQuantity ?? '&mdash;' }}
+                      }
+                    </td>
+                    <td
+                      class="inventory-numeric"
+                      [class.cycle-count-detail__variance--positive]="(line.variance ?? 0) > 0"
+                      [class.cycle-count-detail__variance--negative]="(line.variance ?? 0) < 0"
+                    >
+                      {{ line.variance ?? '&mdash;' }}
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </section>
+          </his-inventory-detail-page>
         </div>
 
         <div class="print-only">
@@ -242,6 +244,64 @@ export class CycleCountDetailPage {
   protected printTitle(cycleCount: CycleCount): string {
     return `${this.translate.instant('cycleCounts.detail.printTitlePrefix')} ${cycleCount.number}`;
   }
+
+  /** How much of the sheet is done, so the header can say so rather than only the disabled button. */
+  protected readonly countedCount = computed(
+    () => this.lineRows().filter((line) => line.countedQuantity !== null && line.countedQuantity !== undefined).length,
+  );
+
+  /**
+   * Counting has one shape: start it, save as you go, complete when every line is done.
+   *
+   * The page previously showed five buttons at once on an in-progress count, two of them filled --
+   * a primary Save and a green Complete -- so the two most consequential actions on the screen
+   * competed with each other, with Cancel beside them. Save is the thing a counter does repeatedly
+   * and Complete is the thing they do once, so Save is the secondary and Complete the primary.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const cycleCount = this.cycleCount();
+
+    if (!cycleCount) {
+      return { primary: null, overflow: [] };
+    }
+
+    const busy = this.actionInFlight();
+    const canWrite = this.permissionService.hasPermission('inventory:cycle-counts:write');
+
+    const print = {
+      label: this.translate.instant('cycleCounts.detail.printCountSheet'),
+      icon: 'pi pi-print',
+      command: () => this.print(),
+    };
+
+    const cancel = {
+      label: this.translate.instant('common.cancel'),
+      icon: 'pi pi-times',
+      styleClass: 'inventory-menu-item--danger',
+      command: () => this.cancel(),
+    };
+
+    if (cycleCount.status === 'Planned' && canWrite) {
+      return {
+        primary: { labelKey: 'cycleCounts.detail.startCount', icon: 'pi pi-play', busy, run: () => this.start() },
+        overflow: [print, cancel],
+      };
+    }
+
+    if (cycleCount.status === 'InProgress' && canWrite) {
+      return {
+        primary: this.allLinesCounted()
+          ? { labelKey: 'cycleCounts.detail.completeCount', icon: 'pi pi-check', busy, run: () => this.complete() }
+          : null,
+        secondary: this.hasUnsavedChanges()
+          ? { labelKey: 'cycleCounts.detail.saveCounts', icon: 'pi pi-save', busy, run: () => this.saveCounts() }
+          : undefined,
+        overflow: [print, cancel],
+      };
+    }
+
+    return { primary: null, overflow: [print] };
+  });
 
   protected print(): void {
     window.print();
