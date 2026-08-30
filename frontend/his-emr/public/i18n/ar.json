@@ -1183,7 +1183,8 @@
       "currentlyAdmitted": "مُنوَّم حالياً",
       "clearFilters": "مسح الفلاتر",
       "groupByDepartment": "تجميع حسب القسم",
-      "noEncountersInProgress": "لا توجد زيارات جارية."
+      "noEncountersInProgress": "لا توجد زيارات جارية.",
+      "findingTypeOtherNotInCatalog": "نوع النتيجة (أخرى — غير موجودة بالقائمة)"
     },
     "tab": {
       "accessLog": "سجل الوصول",

@@ -12,6 +12,8 @@ public sealed record AnatomicalFindingDto(
     string? Depth,
     string FindingCategory,
     string FindingType,
+    Guid? FindingTypeItemId,
+    string? FindingTypeName,
     string Description,
     string? ClinicianNotes,
     string Severity,

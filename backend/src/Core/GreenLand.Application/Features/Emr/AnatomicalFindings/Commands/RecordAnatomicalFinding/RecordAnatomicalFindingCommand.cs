@@ -21,7 +21,8 @@ public sealed record RecordAnatomicalFindingCommand(
     string? CodeSystem,
     string? Code,
     string? CodeDisplay,
-    DateOnly? OnsetDate) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly? OnsetDate,
+    Guid? FindingTypeItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:anatomical-findings:write";
 }

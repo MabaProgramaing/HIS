@@ -1183,7 +1183,8 @@
       "currentlyAdmitted": "Currently admitted",
       "clearFilters": "Clear filters",
       "groupByDepartment": "Group by department",
-      "noEncountersInProgress": "No encounters in progress."
+      "noEncountersInProgress": "No encounters in progress.",
+      "findingTypeOtherNotInCatalog": "Finding type (other — not in catalog)"
     },
     "tab": {
       "accessLog": "Access Log",
