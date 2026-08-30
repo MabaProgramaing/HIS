@@ -4512,3 +4512,29 @@ GL mechanics built here).
 - Next: no specific slice chosen yet. Remaining candidates: Tax's line-item-tax prerequisite (still
   blocked, needs a real invoice-line-item model first) or Step 10 (Inventory) once ownership is
   resolved with the team -- the same two standing prerequisites as before this slice.
+
+### 2026-08-30 (continued once more)
+- Re-examined Tax's line-item-tax blocker with the same skeptical, fresh-eyes lens Budget Control's
+  own stale blocker got -- this time it held, and more decisively than before. Confirmed directly
+  that `SalesInvoice`/`PurchaseInvoice` are still genuinely header-only (no `ItemId`, no line
+  collection, `PriceListLine` is a standalone price-quote calculator never wired into either invoice)
+  and, critically, re-read spec §39's own text: *"لا أريد TaxPercent Field فقط. أريد Tax Engine حقيقي"*
+  ("I don't want just a TaxPercent field. I want a real Tax Engine") -- the spec itself explicitly
+  rules out the narrower "single tax code + computed amount on the existing header" shortcut that was
+  evaluated as a possible narrow path. §40's own per-Item tax-rule configurability requirement is also
+  structurally impossible without knowing what items are actually on the invoice. Real per-line tax
+  needs a genuine invoice-line-item model first -- a materially bigger feature, not a small one, with
+  a wide blast radius (new line entities, rewriting both invoice aggregates' Create/handlers/
+  validators, migrations, touching every already-tested command/query that constructs or reads these
+  invoices). The blocker stands, now confirmed rather than assumed.
+- Rescanned the full master roadmap table end to end for any candidate not yet considered: every step
+  is already **In Progress** except Step 10 Inventory (ownership-blocked) and Step 12 Purchasing
+  (**Not Started from Billing's side**, but itself Inventory-adjacent and blocked on the same
+  ownership question -- see that row's own note about the 2026-08-28 namespace collision). The one
+  genuinely untouched, independent candidate is **Step 19 Integrations (§95-101, §208-210)** --
+  API-First Architecture, an Integration Layer, Webhooks, API Keys/OAuth, and a Notification Engine.
+  Unlike every slice this session has built, it isn't a Billing domain vertical (no GL posting, no
+  accounting entity) -- it's cross-cutting platform infrastructure, and API Keys/OAuth specifically
+  touch credential-adjacent surface. Flagged for the user to weigh in on rather than started
+  autonomously, since it's a genuine change in kind (not just status) from every prior slice's own
+  "pick the next accounting feature" pattern.
