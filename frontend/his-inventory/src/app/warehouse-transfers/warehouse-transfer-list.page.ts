@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { WarehouseTransferSummary } from './warehouse-transfer.models';
@@ -22,6 +23,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   selector: 'his-inventory-warehouse-transfer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     DatePipe,
@@ -93,7 +95,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               </tr>
             </ng-template>
             <ng-template #body let-transfer>
-              <tr (click)="open(transfer)" class="warehouse-transfer-list__row">
+              <tr (click)="open(transfer)" hisInventoryClickableRow (rowActivate)="open(transfer)" class="warehouse-transfer-list__row">
                 <td>{{ transfer.number }}</td>
                 <td>{{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}</td>
                 <td>{{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}</td>

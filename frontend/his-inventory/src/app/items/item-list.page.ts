@@ -11,6 +11,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item, ItemTag } from './item.models';
 import { ItemService } from './item.service';
 
@@ -18,6 +19,7 @@ import { ItemService } from './item.service';
   selector: 'his-inventory-item-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     RouterLink,
     InventoryPageComponent,
@@ -87,7 +89,7 @@ import { ItemService } from './item.service';
               </tr>
             </ng-template>
             <ng-template #body let-item>
-              <tr (click)="edit(item)" class="item-list__row">
+              <tr (click)="edit(item)" hisInventoryClickableRow (rowActivate)="edit(item)" class="item-list__row">
                 <td class="item-list__code">{{ item.code }}</td>
                 <td>
                   <div [class.gl-rtl-field]="isArabic()">{{ item.name | localizedName: item.arabicName }}</div>

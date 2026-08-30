@@ -15,6 +15,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Supplier } from '../suppliers/supplier.models';
@@ -55,6 +56,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
   selector: 'his-inventory-consignment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
@@ -136,7 +138,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
-                    <tr (click)="openDetail(row)" class="consignment__row">
+                    <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="consignment__row">
                       <td>
                         {{ row.number }}
                         @if (row.externalReference) {

@@ -10,6 +10,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PurchaseRequisitionStatus, PurchaseRequisitionSummary } from './requisition.models';
 import { RequisitionService } from './requisition.service';
 
@@ -43,6 +44,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
   selector: 'his-inventory-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     InventoryPageComponent,
     RouterLink,
     DatePipe,
@@ -107,7 +109,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
             </tr>
           </ng-template>
           <ng-template #body let-r>
-            <tr class="requisitions__row" (click)="open(r)">
+            <tr class="requisitions__row" (click)="open(r)" hisInventoryClickableRow (rowActivate)="open(r)">
               <td class="requisitions__code">{{ r.number }}</td>
               <td><p-tag [severity]="severity(r.status)" [value]="'requisitionStatus.' + r.status | translate" /></td>
               <td>{{ 'requisitionPriority.' + r.priority | translate }}</td>
