@@ -37,64 +37,6 @@
 // This folder shipped without a stylesheet, so every class its templates reference rendered as
 // unstyled markup: no page frame, no card, and form fields stacked with no spacing at all.
 
-.rfq-detail {
-  @include page.shell;
-}
-
-.rfq-detail__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
-}
-
-.rfq-detail__title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  flex-wrap: wrap;
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-2xl);
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-}
-
-.rfq-detail__purpose {
-  @include page.page-subtitle;
-}
-
-// Definition list read as a two-column grid, so labels and values line up down the page rather
-// than running together the way an unstyled <dl> does.
-.rfq-detail__meta {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--gl-space-2) var(--gl-space-4);
-  margin: 0;
-
-  dt {
-    font-size: var(--gl-font-size-sm);
-    font-weight: 600;
-    color: var(--gl-color-text-muted);
-  }
-
-  dd {
-    margin: 0;
-    font-weight: 600;
-  }
-}
-
-.rfq-detail__actions {
-  display: flex;
-  gap: var(--gl-space-2);
-  flex-wrap: wrap;
-}
-
-.rfq-detail__error {
-  color: var(--gl-color-danger);
-}
-
 .rfq-form {
   @include page.shell;
 }
@@ -144,12 +86,6 @@
   font-weight: 400;
 }
 
-.rfq-detail__card-title {
-  margin: 0 0 var(--gl-space-3);
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
-}
-
 .rfq-detail__comparison {
   display: flex;
   flex-direction: column;
@@ -163,16 +99,3 @@
   flex-wrap: wrap;
 }
 
-.rfq-detail__hint {
-  @include page.field-hint;
-}
-
-.rfq-detail__muted {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.rfq-detail__notes {
-  margin: 0;
-  white-space: pre-wrap;
-}
