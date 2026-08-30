@@ -1,5 +1,5 @@
 import { definePreset } from '@primeuix/themes';
-import Aura from '@primeng/themes/aura';
+import Aura from '@primeuix/themes/aura';
 
 /**
  * PrimeNG's Aura preset with its primary palette replaced by GreenLand's actual brand teal (the
