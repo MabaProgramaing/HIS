@@ -37,3 +37,15 @@
 .org-unit-list__loading {
   @include layout.loading-cell;
 }
+
+.org-unit-list__dialog-form {
+  @include layout.form-stack;
+}
+
+.org-unit-list__dialog-row {
+  @include layout.form-row;
+}
+
+.org-unit-list__select {
+  @include forms.select-control;
+}
