@@ -44,7 +44,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             </dl>
           </header>
 
-          <div class="warehouse-transfer-detail__section-title">{{ 'warehouseTransfers.detail.transferLines' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'warehouseTransfers.detail.transferLines' | translate }}</h2>
 
           <div class="warehouse-transfer-detail__card">
             <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">

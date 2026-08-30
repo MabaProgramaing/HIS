@@ -99,7 +99,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
 
             @if (record.noticeText) {
               <div class="recall-detail__card">
-                <div class="recall-detail__section-title">{{ 'recalls.noticeText' | translate }}</div>
+                <h2 class="inventory-section-title">{{ 'recalls.noticeText' | translate }}</h2>
                 <p>{{ record.noticeText }}</p>
               </div>
             }
@@ -110,7 +110,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               {{ 'recalls.impactHint' | translate }}
             </p-message>
 
-            <div class="recall-detail__section-title">{{ 'recalls.blockedLots' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'recalls.blockedLots' | translate }}</h2>
             <div class="recall-detail__card">
               <p-table [value]="report.blockedLots" dataKey="id" styleClass="inventory-table">
                 <ng-template #header>
@@ -137,9 +137,9 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               </p-table>
             </div>
 
-            <div class="recall-detail__section-title">
+            <h2 class="inventory-section-title">
               {{ 'recalls.affectedPatients' | translate }} ({{ report.affectedPatients.length }})
-            </div>
+            </h2>
             <div class="recall-detail__card">
               <p-table [value]="report.affectedPatients" styleClass="inventory-table">
                 <ng-template #header>

@@ -196,7 +196,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </div>
 
-        <h2 class="dashboard__section-title">{{ 'dashboard.quickActions' | translate }}</h2>
+        <h2 class="inventory-section-title">{{ 'dashboard.quickActions' | translate }}</h2>
 
         <div class="dashboard__actions-grid">
           @for (action of quickActions; track action.routerLink) {
@@ -209,7 +209,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           }
         </div>
 
-        <h2 class="dashboard__section-title">{{ 'dashboard.analytics' | translate }}</h2>
+        <h2 class="inventory-section-title">{{ 'dashboard.analytics' | translate }}</h2>
 
         <div class="dashboard__charts-grid">
           <div class="dashboard__chart-card">
@@ -296,7 +296,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </div>
 
-        <h2 class="dashboard__section-title">{{ 'dashboard.reportsAndViews' | translate }}</h2>
+        <h2 class="inventory-section-title">{{ 'dashboard.reportsAndViews' | translate }}</h2>
 
         <div class="dashboard__links-grid">
           @for (link of quickLinks; track link.routerLink) {

@@ -47,14 +47,6 @@
   }
 }
 
-.recall-detail__section-title {
-  font-size: var(--gl-font-size-sm);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gl-color-text-muted);
-}
-
 .recall-detail__card {
   @include page.card;
   padding: var(--gl-space-4);

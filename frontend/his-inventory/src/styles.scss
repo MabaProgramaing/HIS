@@ -155,16 +155,22 @@ gl-app-shell-layout .gl-shell__main {
     width: 2rem;
     height: 2rem;
     border-radius: var(--gl-radius);
-    background: var(--gl-color-primary-light);
-    color: var(--gl-color-primary);
+
+    // Neutral by default. Teal is the interactive colour -- buttons and links -- so spending it on
+    // a decorative icon chip taught the eye to ignore it in the place it matters. The --warning and
+    // --danger modifiers below still tint, because there the colour is saying something.
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
     font-size: 0.9rem;
   }
 
+  // xl, matching the page title rather than out-shouting it. At 2xl a KPI value was the largest
+  // thing on the page, so four of them read as four competing headlines above the actual data.
   &__value {
-    font-size: var(--gl-font-size-2xl);
-    font-weight: 700;
+    font-size: var(--gl-font-size-xl);
+    font-weight: var(--gl-font-weight-bold);
     font-variant-numeric: tabular-nums;
-    line-height: 1.1;
+    line-height: var(--gl-line-height-tight);
   }
 
   &--warning &__icon {
@@ -191,9 +197,13 @@ gl-app-shell-layout .gl-shell__main {
     position: sticky;
     top: 0;
     z-index: var(--gl-z-sticky);
-    background: var(--gl-color-surface);
+
+    // The header sits on the card, not on a grey band. A filled header stripe is a second block of
+    // colour above data that is already bounded by the card border; the hairline below is enough to
+    // separate labels from rows.
+    background: var(--gl-color-bg);
     color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
+    font-size: var(--gl-font-size-xs);
     font-weight: var(--gl-font-weight-semibold);
 
     // Deliberately not uppercase. Headers here label drug names and item codes, and forcing caps
@@ -201,6 +211,16 @@ gl-app-shell-layout .gl-shell__main {
     // "AMOXICILLIN 500MG". Weight and colour carry the hierarchy instead.
     letter-spacing: normal;
     border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  // Hairline between rows, and no zebra striping: banding doubles the visual texture of a table and
+  // competes with the status colour, which is the one thing that has to win on these screens.
+  .p-datatable-tbody > tr > td {
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  .p-datatable-tbody > tr:last-child > td {
+    border-bottom: 0;
   }
 
   // Density is a token pair so one rule covers every table in the module. The selector is written
@@ -219,6 +239,63 @@ gl-app-shell-layout .gl-shell__main {
   tbody tr:hover {
     background: var(--gl-color-surface);
   }
+}
+
+// A section heading inside a page. Global because 31 pages had declared their own `__section-title`
+// and every one of them made it *smaller, uppercase and greyer than body text* -- a heading that
+// recedes below the content it introduces, which is why pages read as a flat wall with one h1 and
+// nothing under it. Applied to a real <h2>/<h3> so the document outline exists too.
+.inventory-section-title {
+  @include inventorypage.section-title;
+}
+
+// The muted line that often follows a section title, explaining what the section is for.
+.inventory-section-hint {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+// Key facts about a record, run along the top of a detail page.
+.inventory-facts {
+  @include inventorypage.fact-strip;
+}
+
+.inventory-facts__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.inventory-facts__label {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.inventory-facts__value {
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+// A two-line cell: the canonical identifier above, the human label beneath. One of these replaces
+// the two or three columns most lists spend on code / name / arabic-name, which is how a table gets
+// back under the six columns a person can actually scan.
+.inventory-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.inventory-identity__primary {
+  font-weight: var(--gl-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-identity__secondary {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
 }
 
 // Numbers align right and use tabular figures so columns compare down the page rather than

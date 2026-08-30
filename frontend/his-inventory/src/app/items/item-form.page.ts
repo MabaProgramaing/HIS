@@ -59,7 +59,7 @@ import { ItemService } from './item.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="item-form__form">
-            <div class="item-form__section-title">{{ 'items.form.sectionIdentification' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionIdentification' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.identificationHint' | translate }}</p>
 
             <div class="item-form__row">
@@ -93,7 +93,7 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionClassification' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionClassification' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.classificationHint' | translate }}</p>
 
             <div class="item-form__row">
@@ -141,7 +141,7 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionTags' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionTags' | translate }}</h2>
             <p class="item-form__section-hint">
               {{ 'items.form.tagsHint' | translate }}
             </p>
@@ -164,7 +164,7 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionTracking' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionTracking' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.trackingHint' | translate }}</p>
 
             <div class="item-form__checkbox-row">
@@ -184,7 +184,7 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionReorderPoint' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionReorderPoint' | translate }}</h2>
             <p class="item-form__section-hint">
               {{ 'items.form.reorderPointHint' | translate }}
             </p>
@@ -196,7 +196,7 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionCartonPackaging' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionCartonPackaging' | translate }}</h2>
             <p class="item-form__section-hint">
               {{ 'items.form.cartonPackagingHint' | translate }}
             </p>
@@ -216,7 +216,7 @@ import { ItemService } from './item.service';
             </div>
 
             @if (isEditMode()) {
-              <div class="item-form__section-title">{{ 'items.form.sectionUnitConversions' | translate }}</div>
+              <h2 class="inventory-section-title">{{ 'items.form.sectionUnitConversions' | translate }}</h2>
               <p class="item-form__section-hint">{{ 'items.form.unitConversionsHint' | translate }}</p>
 
               <table class="item-form__conversions">

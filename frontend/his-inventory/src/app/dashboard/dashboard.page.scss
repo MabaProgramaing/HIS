@@ -16,14 +16,6 @@
   @include page.empty-state;
 }
 
-.dashboard__section-title {
-  font-size: var(--gl-font-size-sm);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gl-color-text-muted);
-}
-
 .dashboard__links-grid,
 .dashboard__actions-grid,
 .dashboard__chart-split {

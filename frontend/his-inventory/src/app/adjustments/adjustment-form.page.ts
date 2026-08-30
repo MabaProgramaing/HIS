@@ -59,7 +59,7 @@ import { AdjustmentService } from './adjustment.service';
               <input pInputText formControlName="note" />
             </label>
 
-            <div class="adjustment-form__section-title">{{ 'adjustments.lines' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'adjustments.lines' | translate }}</h2>
             <div formArrayName="lines" class="adjustment-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="adjustment-form__line">

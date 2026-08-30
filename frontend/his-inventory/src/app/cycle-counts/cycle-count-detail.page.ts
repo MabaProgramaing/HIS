@@ -101,7 +101,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             }
           </header>
 
-          <div class="cycle-count-detail__section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</h2>
 
           <div class="cycle-count-detail__card">
             <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">

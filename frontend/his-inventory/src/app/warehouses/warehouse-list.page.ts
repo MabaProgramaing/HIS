@@ -97,7 +97,7 @@ import { WarehouseService } from './warehouse.service';
         >
           <p class="warehouse-page__hint">{{ 'warehouses.list.dialogHint' | translate }}</p>
           <form id="warehouse-form" [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
-            <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionClassification' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'warehouses.list.sectionClassification' | translate }}</h2>
             <div class="warehouse-page__grid-2">
               @if (!editingWarehouseId()) {
                 <label class="inventory-field">
@@ -129,7 +129,7 @@ import { WarehouseService } from './warehouse.service';
               </label>
             </div>
 
-            <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionLocation' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'warehouses.list.sectionLocation' | translate }}</h2>
             <div class="warehouse-page__grid-2">
               <label class="inventory-field">
                 {{ 'warehouses.list.addressLine1' | translate }}
@@ -149,7 +149,7 @@ import { WarehouseService } from './warehouse.service';
               </label>
             </div>
 
-            <div class="warehouse-page__section-title">{{ 'warehouses.list.sectionManagement' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'warehouses.list.sectionManagement' | translate }}</h2>
             <div class="warehouse-page__grid-2">
               <label class="inventory-field">
                 {{ 'warehouses.list.managerName' | translate }}

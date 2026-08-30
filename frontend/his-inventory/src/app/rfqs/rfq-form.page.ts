@@ -68,7 +68,7 @@ import { RfqService } from './rfq.service';
               <input pInputText formControlName="notes" />
             </label>
 
-            <div class="rfq-form__section-title">{{ 'rfqs.lines' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'rfqs.lines' | translate }}</h2>
             <div formArrayName="lines" class="rfq-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="rfq-form__line">

@@ -119,7 +119,7 @@ import { PurchaseOrderService } from './purchase-order.service';
             </div>
           </header>
 
-          <div class="purchase-order-detail__section-title">{{ 'purchaseOrders.detail.orderLines' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'purchaseOrders.detail.orderLines' | translate }}</h2>
 
           <div class="purchase-order-detail__card">
             <p-table [value]="order.lines" dataKey="id" styleClass="inventory-table">

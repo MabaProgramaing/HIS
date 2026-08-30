@@ -100,7 +100,7 @@ const STATUS_SEVERITY: Record<ConsignmentAgreementStatus, TagSeverity> = {
             </dl>
           </header>
 
-          <div class="consignment-detail__section-title">{{ 'consignment.heldStockDialogTitle' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'consignment.heldStockDialogTitle' | translate }}</h2>
           <div class="consignment-detail__card">
             <p class="consignment-detail__hint">{{ 'consignment.heldStockHint' | translate }}</p>
 

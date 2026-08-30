@@ -84,7 +84,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             </dl>
           </header>
 
-          <div class="return-detail__section-title">{{ 'returns.whyReturned' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'returns.whyReturned' | translate }}</h2>
           <div class="return-detail__card">
             <dl class="return-detail__meta">
               <dt>{{ 'requisitions58.reason' | translate }}</dt>
@@ -98,7 +98,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             </dl>
           </div>
 
-          <div class="return-detail__section-title">{{ 'returns.auditTrail' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'returns.auditTrail' | translate }}</h2>
           <div class="return-detail__card">
             <dl class="return-detail__meta">
               <dt>{{ 'returns.returnedAt' | translate }}</dt>

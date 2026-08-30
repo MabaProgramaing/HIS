@@ -89,7 +89,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             </dl>
           </header>
 
-          <div class="disposal-detail__section-title">{{ 'disposals.justificationSection' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'disposals.justificationSection' | translate }}</h2>
           <div class="disposal-detail__card">
             <dl class="disposal-detail__meta">
               <dt>{{ 'disposals.justification' | translate }}</dt>
@@ -105,7 +105,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             </dl>
           </div>
 
-          <div class="disposal-detail__section-title">{{ 'disposals.approvalTrail' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'disposals.approvalTrail' | translate }}</h2>
           <div class="disposal-detail__card">
             <dl class="disposal-detail__meta">
               <dt>{{ 'disposals.requestedAt' | translate }}</dt>
@@ -121,7 +121,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             <p class="disposal-detail__hint">{{ 'disposals.approvalHint' | translate }}</p>
           </div>
 
-          <div class="disposal-detail__section-title">{{ 'disposals.destructionEvidence' | translate }}</div>
+          <h2 class="inventory-section-title">{{ 'disposals.destructionEvidence' | translate }}</h2>
           <div class="disposal-detail__card">
             <dl class="disposal-detail__meta">
               <dt>{{ 'disposals.certificateReference' | translate }}</dt>
