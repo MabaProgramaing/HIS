@@ -130,7 +130,22 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             </tr>
           </ng-template>
           <ng-template #caption>
-            <p class="stock-overview__sort-note">{{ 'common.sortWithinLoaded' | translate }}</p>
+            <div class="stock-overview__caption">
+              <!-- Filtering happens on the server, so the table quietly swaps its whole contents.
+                   aria-live is what tells a screen-reader user that anything happened at all. -->
+              <p class="stock-overview__result-count" aria-live="polite">
+                @if (loading()) {
+                  &nbsp;
+                } @else if (lines().length === 0) {
+                  {{ 'common.resultCountNone' | translate }}
+                } @else if (lines().length === 1) {
+                  {{ 'common.resultCountOne' | translate }}
+                } @else {
+                  {{ 'common.resultCount' | translate: { count: lines().length } }}
+                }
+              </p>
+              <p class="stock-overview__sort-note">{{ 'common.sortWithinLoaded' | translate }}</p>
+            </div>
           </ng-template>
         </p-table>
       </div>

@@ -38,3 +38,19 @@
   font-size: var(--gl-font-size-xs);
   color: var(--gl-color-text-muted);
 }
+
+.stock-overview__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+// The count is the answer to "did my filter work", so it carries more weight than the sort note.
+.stock-overview__result-count {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text);
+}

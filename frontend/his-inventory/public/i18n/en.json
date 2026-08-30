@@ -44,7 +44,10 @@
     "sortedBy": "Sorted by",
     "sortAscending": "ascending",
     "sortDescending": "descending",
-    "sortWithinLoaded": "Sorting applies to the rows loaded so far."
+    "sortWithinLoaded": "Sorting applies to the rows loaded so far.",
+    "resultCount": "{{count}} results",
+    "resultCountOne": "1 result",
+    "resultCountNone": "No results"
   },
   "cycleCounts": {
     "form": {

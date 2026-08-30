@@ -44,7 +44,10 @@
     "sortedBy": "مرتّب حسب",
     "sortAscending": "تصاعدي",
     "sortDescending": "تنازلي",
-    "sortWithinLoaded": "يُطبَّق الترتيب على الصفوف المحمَّلة حتى الآن."
+    "sortWithinLoaded": "يُطبَّق الترتيب على الصفوف المحمَّلة حتى الآن.",
+    "resultCount": "{{count}} نتيجة",
+    "resultCountOne": "نتيجة واحدة",
+    "resultCountNone": "لا توجد نتائج"
   },
   "cycleCounts": {
     "form": {
