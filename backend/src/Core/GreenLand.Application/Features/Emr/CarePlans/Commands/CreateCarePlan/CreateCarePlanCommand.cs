@@ -13,7 +13,9 @@ public sealed record CreateCarePlanCommand(
     Guid? ResponsiblePersonId,
     string? ResponsibleTeam,
     DateOnly? PlannedDate,
-    DateOnly? ReviewDate) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly? ReviewDate,
+    // Last, with a default, so every existing positional caller keeps compiling.
+    Guid? ResponsibleTeamItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:care-plans:write";
 }

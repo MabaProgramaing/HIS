@@ -38,7 +38,8 @@
     "nutritionProfiles": "Nutrition configuration",
     "shortages": "Shortage board",
     "recalls": "Recalls",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "patientMedications": "Patient medications"
   },
   "navGroup": {
     "overview": "Overview",
@@ -905,5 +906,32 @@
     "interventionScopeHint": "Interventions are raised against a patient rather than a counter, so the period total is shown once instead of being divided between locations on a guess.",
     "noWorkload": "No activity in this period.",
     "loadError": "The analytics could not be loaded."
+  },
+  "patientMeds": {
+    "title": "Patient medications",
+    "subtitle": "Everything the pharmacy holds for one patient: what the ward asked for, where each request stands, and what was actually handed over.",
+    "pickPatient": "Search a patient with pharmacy orders",
+    "pickToBegin": "Pick a patient to see their medications.",
+    "noPatients": "No pharmacy orders have been received for any patient yet.",
+    "loading": "Loading patients…",
+    "orders": "orders",
+    "open": "open",
+    "openOrders": "Open requests",
+    "totalOrders": "Requests in total",
+    "controlled": "Controlled",
+    "dispenses": "Dispenses",
+    "requested": "Requested by the ward",
+    "handedOver": "Handed over",
+    "quantity": "Quantity",
+    "dispenseNumber": "Dispense",
+    "finalizedAt": "Finalised",
+    "notVerified": "Awaiting verification for this version",
+    "controlledFlag": "Controlled",
+    "highAlertFlag": "High alert",
+    "clarification": "Clarification open",
+    "substituted": "Substituted",
+    "noOrders": "No requests for this patient.",
+    "noDispenses": "Nothing has been dispensed to this patient yet.",
+    "loadError": "The patient medication list could not be loaded."
   }
 }

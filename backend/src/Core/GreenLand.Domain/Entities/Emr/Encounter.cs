@@ -26,7 +26,20 @@ public sealed class Encounter : AuditableEntity
 
     public string Facility { get; private set; } = null!;
 
+    /// <summary>
+    /// The department as free text. Kept for the encounters recorded before departments became
+    /// reference data -- it is never written by new code, and reading it is how those rows still
+    /// display something.
+    /// </summary>
     public string? Department { get; private set; }
+
+    /// <summary>
+    /// The department this encounter belongs to ("department" catalog). Structured because the whole
+    /// point of asking is to be able to answer "show me today's orthopaedics visits", which a typed
+    /// string cannot do -- "Ortho", "orthopedics" and "العظام" are the same department to a human and
+    /// three departments to a query (structured-data policy; spec §7).
+    /// </summary>
+    public Guid? DepartmentItemId { get; private set; }
 
     public Guid? ProviderId { get; private set; }
 
@@ -49,7 +62,8 @@ public sealed class Encounter : AuditableEntity
         string? chiefComplaint = null,
         string? department = null,
         Guid? providerId = null,
-        string? location = null)
+        string? location = null,
+        Guid? departmentItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -70,6 +84,7 @@ public sealed class Encounter : AuditableEntity
             StartedAt = startedAt,
             Facility = facility.Trim(),
             Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(),
+            DepartmentItemId = departmentItemId,
             ProviderId = providerId,
             Location = string.IsNullOrWhiteSpace(location) ? null : location.Trim(),
         };

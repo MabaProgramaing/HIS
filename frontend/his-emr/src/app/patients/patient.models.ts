@@ -183,3 +183,18 @@ export function calculateAge(dateOfBirth: string): number {
 
   return age;
 }
+
+/**
+ * Narrows a patient search to who *has* something rather than who is *called* something.
+ * diagnosisDefinitionId is the one to reach for -- it matches the coded definition, so it finds the
+ * condition however the clinician phrased it. conditionSearch is the fallback for records recorded
+ * before coding.
+ */
+export interface PatientClinicalFilters {
+  diagnosisDefinitionId?: string | null;
+  conditionSearch?: string | null;
+  encounterType?: string | null;
+  departmentItemId?: string | null;
+  admittedOnly?: boolean | null;
+  seenSince?: string | null;
+}

@@ -71,6 +71,12 @@ public sealed class AnatomicalFindingConfiguration : IEntityTypeConfiguration<An
             .HasForeignKey(f => f.Author)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(f => f.FindingTypeItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // "Every patient with a fracture" reads by finding type; without this it is a table scan.
+        builder.HasIndex(f => f.FindingTypeItemId);
+
         builder.HasIndex(f => new { f.PatientId, f.AnatomicalStructureId });
         builder.HasIndex(f => f.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

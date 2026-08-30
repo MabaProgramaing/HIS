@@ -28,6 +28,7 @@ export class EmrNavComponent {
 
   private readonly allItems: EmrNavItem[] = [
     { label: 'Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard', permission: 'emr:dashboard:read', group: 'Overview' },
+    { label: 'New Visit', icon: 'pi-plus-circle', routerLink: '/new-visit', permission: 'emr:encounters:write' },
     { label: 'Patient Search', icon: 'pi-users', routerLink: '/patients', permission: 'emr:patients:read' },
     { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board', permission: 'emr:adt:read' },
     { label: 'ED Board', icon: 'pi-truck', routerLink: '/ed-board', permission: 'emr:triage:read' },

@@ -12,7 +12,8 @@ public sealed record OpenEncounterCommand(
     string? ChiefComplaint,
     string? Department,
     Guid? ProviderId,
-    string? Location) : ICommand<Result<Guid>>, IRequirePermission
+    string? Location,
+    Guid? DepartmentItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:encounters:write";
 }

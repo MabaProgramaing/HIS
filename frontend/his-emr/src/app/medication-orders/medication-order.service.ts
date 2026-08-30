@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { MedicationOrder, MedicationOrderStatus, PrescribeMedicationRequest } from './medication-order.models';
+import {
+  MedicationOrder,
+  MedicationOrderPharmacyStatus,
+  MedicationOrderStatus,
+  PrescribeMedicationRequest,
+} from './medication-order.models';
 
 export interface PreflightFinding {
   type: string;
@@ -35,6 +40,12 @@ export class MedicationOrderService {
       pageSize,
       status,
     });
+  }
+
+  pharmacyStatus(patientId: string): Observable<MedicationOrderPharmacyStatus[]> {
+    return this.apiClient.get<MedicationOrderPharmacyStatus[]>(
+      `/emr/medications/patient/${patientId}/pharmacy-status`,
+    );
   }
 
   preflight(request: {

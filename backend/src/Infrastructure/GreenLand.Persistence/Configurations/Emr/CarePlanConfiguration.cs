@@ -36,6 +36,12 @@ public sealed class CarePlanConfiguration : IEntityTypeConfiguration<CarePlan>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.ResponsiblePersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.ResponsibleTeamItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // Care plans are read by owning team.
+        builder.HasIndex(x => x.ResponsibleTeamItemId);
+
         builder.HasIndex(c => new { c.PatientId, c.Status });
         builder.HasIndex(c => c.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

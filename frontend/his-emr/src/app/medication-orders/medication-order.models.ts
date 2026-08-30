@@ -84,3 +84,19 @@ export const MEDICATION_SOURCE_OPTIONS: MedicationSource[] = ['Inpatient', 'Outp
 
 /** Forward-transition targets only -- Discontinue is a separate action since it requires a reason. */
 export const MEDICATION_FORWARD_STATUS_OPTIONS: MedicationOrderStatus[] = ['Active', 'OnHold', 'Completed'];
+
+/**
+ * What the pharmacy has done with one prescription. Read-only on this side -- the EMR sends the
+ * order and pharmacy owns every status on it.
+ */
+export interface MedicationOrderPharmacyStatus {
+  medicationOrderId: string;
+  status: string;
+  isVerifiedForCurrentVersion: boolean;
+  openClarificationCount: number;
+  dispensedQuantity: number;
+  requestedQuantity: number | null;
+  remainingQuantity: number | null;
+  pharmacyLocationName: string | null;
+  receivedAt: string;
+}

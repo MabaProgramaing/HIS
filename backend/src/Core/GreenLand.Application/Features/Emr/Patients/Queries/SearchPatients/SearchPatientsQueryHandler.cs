@@ -16,6 +16,64 @@ namespace GreenLand.Application.Features.Emr.Patients.Queries.SearchPatients;
 public sealed class SearchPatientsQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<SearchPatientsQuery, Result<CursorPagedResult<PatientSearchResultDto>>>
 {
+    /// <summary>
+    /// Narrows the search to patients who *have* something, rather than who are called something
+    /// (spec §13, §97). Each filter is a separate EXISTS against the clinical record so they
+    /// compose: an orthopaedics visit this month AND a coded leg fracture is one query, not two
+    /// screens and a manual intersection.
+    /// </summary>
+    private IQueryable<Patient> ApplyClinicalFilters(IQueryable<Patient> query, SearchPatientsQuery request)
+    {
+        if (request.DiagnosisDefinitionId is { } definitionId)
+        {
+            query = query.Where(p =>
+                dbContext.Problems.Any(problem =>
+                    problem.PatientId == p.Id && problem.DiagnosisDefinitionId == definitionId)
+                || dbContext.Diagnoses.Any(diagnosis =>
+                    diagnosis.PatientId == p.Id && diagnosis.DiagnosisDefinitionId == definitionId));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ConditionSearch))
+        {
+            var condition = request.ConditionSearch.Trim();
+
+            query = query.Where(p =>
+                dbContext.Problems.Any(problem =>
+                    problem.PatientId == p.Id && problem.Description.Contains(condition))
+                || dbContext.Diagnoses.Any(diagnosis =>
+                    diagnosis.PatientId == p.Id && diagnosis.ClinicalText.Contains(condition)));
+        }
+
+        if (request.EncounterType is { } encounterType)
+        {
+            query = query.Where(p =>
+                dbContext.Encounters.Any(e => e.PatientId == p.Id && e.EncounterType == encounterType));
+        }
+
+        if (request.DepartmentItemId is { } departmentItemId)
+        {
+            query = query.Where(p =>
+                dbContext.Encounters.Any(e => e.PatientId == p.Id && e.DepartmentItemId == departmentItemId));
+        }
+
+        if (request.SeenSince is { } seenSince)
+        {
+            // Compared as a date on the server side: the column is a DateTimeOffset and the SQLite
+            // provider the tests run on cannot order or compare one in SQL.
+            var since = new DateTimeOffset(seenSince.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+            query = query.Where(p => dbContext.Encounters.Any(e => e.PatientId == p.Id && e.StartedAt >= since));
+        }
+
+        if (request.AdmittedOnly)
+        {
+            query = query.Where(p =>
+                dbContext.Admissions.Any(a => a.PatientId == p.Id && a.Status == AdmissionStatus.Active));
+        }
+
+        return query;
+    }
+
     public async Task<Result<CursorPagedResult<PatientSearchResultDto>>> Handle(
         SearchPatientsQuery request, CancellationToken cancellationToken)
     {
@@ -37,6 +95,8 @@ public sealed class SearchPatientsQueryHandler(IApplicationDbContext dbContext)
                 (p.SecondaryPhoneNumber != null && p.SecondaryPhoneNumber.Contains(search)) ||
                 (dateOfBirth != null && p.DateOfBirth == dateOfBirth));
         }
+
+        query = ApplyClinicalFilters(query, request);
 
         if (request.AfterId is not null)
         {

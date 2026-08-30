@@ -624,6 +624,92 @@ form[class*='-tab__inline-form'],
     stroke: var(--gl-color-primary);
     stroke-width: 2;
   }
+
+  // A read-only map is a picture: no cursor and no hover, so it never looks like it can be clicked.
+  &--read-only {
+    cursor: default;
+    pointer-events: none;
+  }
+}
+
+// --- Body map on the summary ------------------------------------------------
+
+.body-map-summary {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
+  gap: var(--gl-space-4);
+  align-items: start;
+}
+
+.body-map-summary__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.body-map-summary__views {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.body-map-summary__view {
+  flex: 1;
+  padding: var(--gl-space-1) var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-xs);
+  cursor: pointer;
+}
+
+.body-map-summary__view--active {
+  border-color: var(--gl-color-primary);
+  color: var(--gl-color-primary);
+}
+
+.body-map-summary__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.body-map-summary__finding {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  font-size: var(--gl-font-size-sm);
+}
+
+.body-map-summary__site {
+  font-weight: var(--gl-font-weight-semibold, 600);
+}
+
+.body-map-summary__laterality,
+.body-map-summary__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.body-map-summary__view-all {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--gl-color-primary);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+}
+
+@media (max-width: 60rem) {
+  .body-map-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .body-map__silhouette {
@@ -4069,6 +4155,127 @@ body {
 
 :focus-visible {
   outline-color: var(--gl-color-primary);
+}
+
+// --- Patient search: clinical filters ---------------------------------------
+
+.patient-search__filters {
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  background: var(--gl-color-surface);
+}
+
+.patient-search__filters-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  cursor: pointer;
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold, 600);
+}
+
+.patient-search__filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding: 0 var(--gl-space-1);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: var(--gl-font-size-xs);
+}
+
+.patient-search__filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-3);
+  align-items: end;
+}
+
+.patient-search__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__filter-check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__select {
+  padding: var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-search__clear {
+  border: none;
+  background: none;
+  padding: 0;
+  margin-top: var(--gl-space-2);
+  color: var(--gl-color-primary);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+}
+
+// --- Encounter board: department grouping -----------------------------------
+
+.encounter-board__filters {
+  display: flex;
+  align-items: end;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+}
+
+.encounter-board__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.encounter-board__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin-top: var(--gl-space-4);
+}
+
+.encounter-board__group-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin: 0;
+  font-size: var(--gl-font-size-md, 1rem);
+}
+
+.encounter-board__group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 var(--gl-space-1);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface-hover);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.medications-tab__pharmacy-note {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
 }
 
 /* ---- Structured phone input ---- */

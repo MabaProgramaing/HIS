@@ -24,7 +24,7 @@ import { VitalSigns } from '../vital-signs/vital-signs.models';
 import { VitalSignsService } from '../vital-signs/vital-signs.service';
 import { PatientHeaderComponent } from './patient-header.component';
 import { PatientChartContext } from './patient-chart-context.models';
-import { CHART_GROUPS, ChartTab, groupForTab, isChartTab } from './chart-navigation';
+import { CHART_GROUPS, ChartTab, groupForTab, isChartTab, tabAppliesToSex } from './chart-navigation';
 import { OverviewTabComponent } from './tabs/overview-tab.component';
 import { EncountersTabComponent } from './tabs/encounters-tab.component';
 import { ProblemsTabComponent } from './tabs/problems-tab.component';
@@ -409,6 +409,7 @@ export class PatientChartPage {
       label: translateLabel(this.translate, 'emr.tab', group.label),
       tabs: group.tabs
         .filter((tab) => this.permissionService.hasPermission(tab.permission))
+        .filter((tab) => tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null))
         .map((tab) => ({ ...tab, label: translateLabel(this.translate, 'emr.tab', tab.label) })),
     })).filter((group) => group.tabs.length > 0);
   });

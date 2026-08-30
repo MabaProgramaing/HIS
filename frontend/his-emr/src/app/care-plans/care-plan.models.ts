@@ -10,6 +10,8 @@ export interface CarePlan {
   intervention: string;
   responsiblePersonId: string | null;
   responsibleTeam: string | null;
+  responsibleTeamItemId: string | null;
+  responsibleTeamName: string | null;
   plannedDate: string | null;
   reviewDate: string | null;
   progress: string | null;
@@ -27,6 +29,7 @@ export interface CreateCarePlanRequest {
   target: string | null;
   responsiblePersonId: string | null;
   responsibleTeam: string | null;
+  responsibleTeamItemId: string | null;
   plannedDate: string | null;
   reviewDate: string | null;
 }

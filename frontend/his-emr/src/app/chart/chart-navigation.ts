@@ -4,6 +4,8 @@
  * -- what is happening now, the stay, the clinical picture, documentation, orders, drugs, nursing,
  * procedures, coordination -- and only the selected group's tabs are shown.
  */
+import { BiologicalSex } from '../patients/patient.models';
+
 export type ChartTab =
   | 'overview'
   | 'timeline'
@@ -50,6 +52,15 @@ export interface ChartTabDefinition {
   label: string;
   /** Read permission that owns this clinical area; the chart hides tabs the user cannot read. */
   permission: string;
+  /**
+   * Biological sexes this area can apply to. Omitted means "everyone". A male patient has no
+   * obstetric record to read or write, so offering the tab is an invitation to file a pregnancy
+   * against the wrong chart -- and it is noise on every male chart in the hospital.
+   *
+   * Unknown and Other are always included: the point is to remove an impossible tab, not to decide
+   * on a patient's behalf what is possible from an incomplete record.
+   */
+  appliesToSexes?: readonly BiologicalSex[];
 }
 
 export interface ChartGroup {
@@ -149,7 +160,12 @@ export const CHART_GROUPS: ChartGroup[] = [
     tabs: [
       { key: 'referrals', label: 'Referrals', permission: 'emr:referrals:read' },
       { key: 'consultations', label: 'Consultations', permission: 'emr:consultations:read' },
-      { key: 'pregnancy', label: 'Pregnancy', permission: 'emr:pregnancy:read' },
+      {
+        key: 'pregnancy',
+        label: 'Pregnancy',
+        permission: 'emr:pregnancy:read',
+        appliesToSexes: ['Female', 'Unknown', 'Other'],
+      },
     ],
   },
 ];
@@ -164,4 +180,12 @@ export function isChartTab(value: string | null | undefined): value is ChartTab 
 
 export function groupForTab(tab: ChartTab): string {
   return GROUP_BY_TAB.get(tab) ?? CHART_GROUPS[0].key;
+}
+
+/**
+ * Whether a tab applies to a patient of this biological sex. A null sex (the chart has not loaded
+ * the patient yet) keeps everything visible rather than flickering tabs in as the record arrives.
+ */
+export function tabAppliesToSex(tab: ChartTabDefinition, sex: BiologicalSex | null): boolean {
+  return tab.appliesToSexes === undefined || sex === null || tab.appliesToSexes.includes(sex);
 }

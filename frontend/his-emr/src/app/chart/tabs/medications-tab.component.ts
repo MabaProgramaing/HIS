@@ -11,6 +11,7 @@ import {
   MEDICATION_ROUTE_OPTIONS,
   MEDICATION_SOURCE_OPTIONS,
   MedicationOrder,
+  MedicationOrderPharmacyStatus,
   MedicationOrderStatus,
   MedicationRoute,
   MedicationSource,
@@ -240,6 +241,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <th>{{ 'emr.s.start' | translate }}</th>
                 <th>{{ 'emr.s.end' | translate }}</th>
                 <th>{{ 'emr.s.prescriber' | translate }}</th>
+                <th>{{ 'emr.s.pharmacy' | translate }}</th>
                 <th class="medications-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
@@ -254,6 +256,27 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ medication.startDate | slice: 0 : 10 }}</td>
                 <td>{{ medication.endDate ? (medication.endDate | slice: 0 : 10) : '—' }}</td>
                 <td>{{ medication.prescriberName || '—' }}</td>
+                <td>
+                  @if (pharmacyStatusFor(medication.id); as pharmacy) {
+                    <his-emr-status-badge [value]="pharmacy.status" />
+                    @if (pharmacy.openClarificationCount > 0) {
+                      <div class="medications-tab__pharmacy-note">
+                        {{ 'emr.s.pharmacyAskedAQuestion' | translate }}
+                      </div>
+                    } @else if (!pharmacy.isVerifiedForCurrentVersion) {
+                      <div class="medications-tab__pharmacy-note">
+                        {{ 'emr.s.awaitingPharmacistCheck' | translate }}
+                      </div>
+                    }
+                    @if (pharmacy.requestedQuantity !== null) {
+                      <div class="medications-tab__pharmacy-note">
+                        {{ pharmacy.dispensedQuantity }} / {{ pharmacy.requestedQuantity }}
+                      </div>
+                    }
+                  } @else {
+                    <span class="medications-tab__pharmacy-note">{{ 'emr.s.notSentToPharmacy' | translate }}</span>
+                  }
+                </td>
                 <td class="medications-tab__actions-col">
                   @if (canPrescribeMedication()) {
                     <gl-button variant="secondary" (pressed)="hold(medication)">{{ 'emr.s.hold' | translate }}</gl-button>
@@ -545,9 +568,12 @@ export class MedicationsTabComponent implements OnInit {
       });
   }
 
+  protected readonly pharmacyStatuses = signal<Map<string, MedicationOrderPharmacyStatus>>(new Map());
+
   ngOnInit(): void {
     this.load(true);
     this.loadActive();
+    this.loadPharmacyStatus();
 
     // Re-run the preflight as the prescription takes shape: medication pick, dose, unit, route.
     // Debounced so a typed dose does not fire a request per keystroke.
@@ -728,6 +754,21 @@ export class MedicationsTabComponent implements OnInit {
   private refresh(): void {
     this.load(true);
     this.loadActive();
+  }
+
+  /**
+   * The return leg of prescribing. Failing quietly is deliberate: pharmacy status is context, and a
+   * pharmacy outage must not stop a prescriber reading the medication list.
+   */
+  private loadPharmacyStatus(): void {
+    this.medicationService.pharmacyStatus(this.patientId).subscribe({
+      next: (rows) => this.pharmacyStatuses.set(new Map(rows.map((row) => [row.medicationOrderId, row]))),
+      error: () => this.pharmacyStatuses.set(new Map()),
+    });
+  }
+
+  protected pharmacyStatusFor(medicationOrderId: string): MedicationOrderPharmacyStatus | null {
+    return this.pharmacyStatuses().get(medicationOrderId) ?? null;
   }
 
   private loadActive(): void {

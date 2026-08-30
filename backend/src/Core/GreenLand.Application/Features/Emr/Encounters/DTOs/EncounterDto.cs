@@ -11,6 +11,8 @@ public sealed record EncounterDto(
     DateTimeOffset? EndedAt,
     string Facility,
     string? Department,
+    Guid? DepartmentItemId,
+    string? DepartmentName,
     Guid? ProviderId,
     string? ProviderName,
     string? Location,

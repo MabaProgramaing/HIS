@@ -53,6 +53,24 @@ public static class ClinicalReferenceSeeder
                 ("RHINITIS", "Rhinitis", "التهاب الأنف"), ("CONJUNCTIVITIS", "Conjunctivitis", "التهاب الملتحمة"),
                 ("DIZZINESS", "Dizziness", "دوخة"),
             }),
+            // Where a visit is seen, as opposed to what the clinician is trained in. They line up most
+            // of the time, which is why the codes match the specialty ones -- but a department is a
+            // place with a board and a duty roster, and "show me today's orthopaedics visits" is a
+            // question about the place.
+            ("department", "Clinical Departments", "الأقسام الطبية", new (string, string, string?)[]
+            {
+                ("ORTHO", "Orthopedics", "العظام"), ("INT-MED", "Internal Medicine", "الباطنية"),
+                ("CARDIO", "Cardiology", "القلبية"), ("PEDS", "Pediatrics", "الأطفال"),
+                ("OBGYN", "Obstetrics & Gynecology", "النسائية والتوليد"), ("EM", "Emergency", "الطوارئ"),
+                ("ICU", "Intensive Care", "العناية الحثيثة"), ("GEN-SURG", "General Surgery", "الجراحة العامة"),
+                ("NEURO", "Neurology", "الأعصاب"), ("DERMA", "Dermatology", "الجلدية"),
+                ("PSYCH", "Psychiatry", "النفسية"), ("OPHTHA", "Ophthalmology", "العيون"),
+                ("ENT", "Otolaryngology (ENT)", "الأنف والأذن والحنجرة"), ("URO", "Urology", "المسالك البولية"),
+                ("NEPHRO", "Nephrology", "الكلى"), ("ONCO", "Oncology", "الأورام"),
+                ("RADIO", "Radiology", "الأشعة"), ("PHYSIO", "Physiotherapy", "العلاج الطبيعي"),
+                ("ENDO", "Endocrinology", "الغدد الصم والسكري"), ("DENTAL", "Dental", "الأسنان"),
+                ("OUTPATIENT", "Outpatient Clinics", "العيادات الخارجية"),
+            }),
             ("specialty", "Clinical Specialties", "التخصصات الطبية", new (string, string, string?)[]
             {
                 ("INT-MED", "Internal Medicine", "باطنية"), ("CARDIO", "Cardiology", "قلبية"),
@@ -351,6 +369,23 @@ public static class ClinicalReferenceSeeder
                 ("EDENTULOUS", "Edentulous", "بلا أسنان"),
                 ("BEARD", "Beard", "لحية"),
                 ("OBSTRUCTIVE-SLEEP-APNOEA", "Obstructive sleep apnoea", "انقطاع النفس الانسدادي النومي"),
+            }),
+            // What was found at a site, as opposed to where. Kept separate from diagnosis: a finding is
+            // what the clinician can see or feel, and it may never become a coded diagnosis at all.
+            ("finding-type", "Finding Types", "أنواع النتائج", new (string, string, string?)[]
+            {
+                ("FRACTURE", "Fracture", "كسر"), ("DISLOCATION", "Dislocation", "خلع"),
+                ("SPRAIN", "Sprain", "التواء"), ("LACERATION", "Laceration", "جرح قطعي"),
+                ("ABRASION", "Abrasion", "سحجة"), ("CONTUSION", "Contusion / bruise", "كدمة"),
+                ("BURN", "Burn", "حرق"), ("SWELLING", "Swelling", "تورم"),
+                ("PAIN", "Pain", "ألم"), ("TENDERNESS", "Tenderness", "إيلام بالجس"),
+                ("DEFORMITY", "Deformity", "تشوه"), ("MASS", "Mass / lump", "كتلة"),
+                ("RASH", "Rash", "طفح جلدي"), ("ULCER", "Ulcer", "قرحة"),
+                ("PRESSURE-INJURY", "Pressure injury", "قرحة ضغط"), ("SCAR", "Scar", "ندبة"),
+                ("SURGICAL-WOUND", "Surgical wound", "جرح جراحي"), ("AMPUTATION", "Amputation", "بتر"),
+                ("NUMBNESS", "Numbness", "خدر"), ("WEAKNESS", "Weakness", "ضعف"),
+                ("LIMITED-ROM", "Limited range of motion", "محدودية الحركة"),
+                ("BLEEDING", "Bleeding", "نزف"), ("INFECTION", "Infection", "التهاب/إنتان"),
             }),
             ("anatomical-site", "Surgical Sites", "مواقع العمليات", new (string, string, string?)[]
             {

@@ -21,6 +21,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { lengthOfStayDays, PatientChartContext } from '../patient-chart-context.models';
+import { BodyMapSummaryComponent } from '../body-map/body-map-summary.component';
 
 interface VitalReading {
   label: string;
@@ -40,7 +41,15 @@ interface VitalReading {
 @Component({
   selector: 'his-emr-overview-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SkeletonComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [
+    TranslatePipe,
+    SkeletonComponent,
+    SlicePipe,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+    BodyMapSummaryComponent,
+  ],
   template: `
     <div class="overview-tab">
       @if (context(); as ctx) {
@@ -285,6 +294,8 @@ interface VitalReading {
             </ul>
           }
         </his-emr-section>
+
+        <his-emr-body-map-summary [patientId]="patientId" (openTab)="openTab.emit($event)" />
       </div>
     </div>
   `,

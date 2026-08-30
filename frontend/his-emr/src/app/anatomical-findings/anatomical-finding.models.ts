@@ -16,6 +16,8 @@ export interface AnatomicalFinding {
   depth: string | null;
   findingCategory: FindingCategory;
   findingType: string;
+  findingTypeItemId: string | null;
+  findingTypeName: string | null;
   description: string;
   clinicianNotes: string | null;
   severity: FindingSeverity;
@@ -37,6 +39,9 @@ export interface RecordAnatomicalFindingRequest {
   anatomicalStructureId: string;
   laterality: Laterality;
   findingCategory: FindingCategory;
+  /** The catalog entry; this is what makes the finding searchable. */
+  findingTypeItemId: string | null;
+  /** The typed term, kept for whatever the catalog has no word for yet. */
   findingType: string;
   description: string;
   severity: FindingSeverity;

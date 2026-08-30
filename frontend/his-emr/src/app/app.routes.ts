@@ -47,6 +47,7 @@ export const appRoutes: Route[] = [
         path: 'pending-referrals',
         loadComponent: () => import('./referrals/pending-referrals.page').then((m) => m.PendingReferralsPage),
       },
+      { path: 'new-visit', loadComponent: () => import('./encounters/new-visit.page').then((m) => m.NewVisitPage) },
       { path: 'patients', loadComponent: () => import('./patients/patient-list.page').then((m) => m.PatientListPage) },
       { path: 'patients/new', loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage) },
       {

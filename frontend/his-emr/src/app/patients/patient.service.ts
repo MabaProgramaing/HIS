@@ -5,8 +5,9 @@ import {
   CreatePatientRequest,
   DuplicateCandidate,
   Patient,
-  PatientSearchResult,
+  PatientClinicalFilters,
   PatientConfidentialityLevel,
+  PatientSearchResult,
   UpdatePatientDemographicsRequest,
   UpdatePatientExtendedDemographicsRequest,
 } from './patient.models';
@@ -16,11 +17,22 @@ import { PatientChartContext } from '../chart/patient-chart-context.models';
 export class PatientService {
   private readonly apiClient = inject(ApiClient);
 
-  search(search: string | null, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<PatientSearchResult>> {
+  search(
+    search: string | null,
+    afterId: string | null,
+    pageSize = 20,
+    filters: PatientClinicalFilters = {},
+  ): Observable<PaginatedResponse<PatientSearchResult>> {
     return this.apiClient.get<PaginatedResponse<PatientSearchResult>>('/emr/patients', {
       search: search ?? undefined,
       afterId: afterId ?? undefined,
       pageSize,
+      diagnosisDefinitionId: filters.diagnosisDefinitionId ?? undefined,
+      conditionSearch: filters.conditionSearch ?? undefined,
+      encounterType: filters.encounterType ?? undefined,
+      departmentItemId: filters.departmentItemId ?? undefined,
+      admittedOnly: filters.admittedOnly ?? undefined,
+      seenSince: filters.seenSince ?? undefined,
     });
   }
 

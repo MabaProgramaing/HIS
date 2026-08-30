@@ -59,7 +59,8 @@ public sealed class RecordAnatomicalFindingCommandHandler(IUnitOfWork unitOfWork
             request.ClinicianNotes,
             code,
             request.OnsetDate,
-            currentUser.UserId);
+            currentUser.UserId,
+            request.FindingTypeItemId);
 
         var repository = unitOfWork.Repository<AnatomicalFinding>();
         await repository.AddAsync(finding, cancellationToken);
