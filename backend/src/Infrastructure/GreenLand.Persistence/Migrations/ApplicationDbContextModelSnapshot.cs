@@ -4216,6 +4216,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("ResponsibleTeamItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly?>("ReviewDate")
                         .HasColumnType("date");
 
@@ -4249,6 +4252,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("ResponsiblePersonId");
+
+                    b.HasIndex("ResponsibleTeamItemId");
 
                     b.HasIndex("PatientId", "Status");
 
@@ -35162,6 +35167,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
                         .WithMany()
                         .HasForeignKey("ResponsiblePersonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleTeamItemId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
