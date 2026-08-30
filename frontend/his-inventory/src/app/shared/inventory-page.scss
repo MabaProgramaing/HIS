@@ -12,6 +12,13 @@
   // prose do not run to absurd line lengths on an ultrawide. Form pages are unaffected either way
   // because they cap their own root (40-56rem), which is what makes widening this safe without
   // sorting 72 pages into "wide" and "narrow" ones.
+  //
+  // width:100% is what makes this safe to nest. The 25 pages that pass `bare` render their own
+  // wrapper inside .inventory-page, so the mixin applies twice; as a flex item the inner one would
+  // otherwise shrink to its content and re-centre, which is the narrow column with a wide left gap
+  // those pages showed. Filling first and capping second gives the same result whether the mixin
+  // lands once or twice.
+  width: 100%;
   max-width: min(100%, 120rem);
   margin-inline: auto;
 
