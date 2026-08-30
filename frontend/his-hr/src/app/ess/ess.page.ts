@@ -59,26 +59,67 @@ type EssTab =
   | 'surveys'
   | 'tickets';
 
-const TABS: { id: EssTab; translationKey: string }[] = [
-  { id: 'profile', translationKey: 'profile' },
-  { id: 'documents', translationKey: 'documents' },
-  { id: 'attendance', translationKey: 'attendance' },
-  { id: 'roster', translationKey: 'roster' },
-  { id: 'leave', translationKey: 'leave' },
-  { id: 'overtime', translationKey: 'overtime' },
-  { id: 'resignation', translationKey: 'resignation' },
-  { id: 'payslips', translationKey: 'payslips' },
-  { id: 'benefits', translationKey: 'benefits' },
-  { id: 'loans', translationKey: 'loans' },
-  { id: 'expenses', translationKey: 'expenses' },
-  { id: 'training', translationKey: 'training' },
-  { id: 'credentials', translationKey: 'credentials' },
-  { id: 'goals', translationKey: 'goals' },
-  { id: 'performance', translationKey: 'performance' },
-  { id: 'letters', translationKey: 'letters' },
-  { id: 'surveys', translationKey: 'surveys' },
-  { id: 'tickets', translationKey: 'tickets' },
+const TABS: { id: EssTab; translationKey: string; icon: string }[] = [
+  { id: 'profile', translationKey: 'profile', icon: 'pi-user' },
+  { id: 'documents', translationKey: 'documents', icon: 'pi-folder' },
+  { id: 'attendance', translationKey: 'attendance', icon: 'pi-calendar-clock' },
+  { id: 'roster', translationKey: 'roster', icon: 'pi-table' },
+  { id: 'leave', translationKey: 'leave', icon: 'pi-calendar-minus' },
+  { id: 'overtime', translationKey: 'overtime', icon: 'pi-stopwatch' },
+  { id: 'resignation', translationKey: 'resignation', icon: 'pi-file-export' },
+  { id: 'payslips', translationKey: 'payslips', icon: 'pi-receipt' },
+  { id: 'benefits', translationKey: 'benefits', icon: 'pi-gift' },
+  { id: 'loans', translationKey: 'loans', icon: 'pi-money-bill' },
+  { id: 'expenses', translationKey: 'expenses', icon: 'pi-wallet' },
+  { id: 'training', translationKey: 'training', icon: 'pi-graduation-cap' },
+  { id: 'credentials', translationKey: 'credentials', icon: 'pi-stamp' },
+  { id: 'goals', translationKey: 'goals', icon: 'pi-flag' },
+  { id: 'performance', translationKey: 'performance', icon: 'pi-chart-line' },
+  { id: 'letters', translationKey: 'letters', icon: 'pi-envelope' },
+  { id: 'surveys', translationKey: 'surveys', icon: 'pi-comment' },
+  { id: 'tickets', translationKey: 'tickets', icon: 'pi-ticket' },
 ];
+
+/** Maps a raw API status/name string onto a semantic badge color. Best-effort keyword lookup --
+ * cosmetic only, falls back to neutral grey for anything unrecognized rather than guessing wrong. */
+const BADGE_TONES: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
+  approved: 'success',
+  active: 'success',
+  verified: 'success',
+  completed: 'success',
+  published: 'success',
+  posted: 'success',
+  paid: 'success',
+  filled: 'success',
+  resolved: 'success',
+  closed: 'success',
+  applied: 'success',
+  locked: 'success',
+  pending: 'warning',
+  draft: 'warning',
+  review: 'warning',
+  scheduled: 'warning',
+  pendingapproval: 'warning',
+  pendingverification: 'warning',
+  selfreview: 'warning',
+  expiring: 'warning',
+  missing: 'warning',
+  onhold: 'warning',
+  modified: 'warning',
+  open: 'info',
+  new: 'info',
+  inprogress: 'info',
+  enrolled: 'info',
+  rejected: 'danger',
+  cancelled: 'danger',
+  expired: 'danger',
+  terminated: 'danger',
+  suspended: 'danger',
+  revoked: 'danger',
+  failed: 'danger',
+  noshow: 'danger',
+  reopened: 'danger',
+};
 
 /** Local option lists: `value` in each matches the corresponding GreenLand.Domain.Entities.Hr enum's int exactly
  * (verified against source). `translationKey` reuses the same i18n namespace as the entity's own feature area
@@ -129,25 +170,58 @@ const TRAINING_ENROLLMENT_STATUSES = [
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'ess.title' | translate }}</h1>
-
         @if (notLinked()) {
-          <p class="master-data-page__empty">
-            {{ 'ess.notLinked' | translate }}
-          </p>
+          <h1>{{ 'ess.title' | translate }}</h1>
+          <div class="ess-hero__empty">
+            <i class="pi pi-user ess-hero__empty-icon" aria-hidden="true"></i>
+            <p class="master-data-page__empty">{{ 'ess.notLinked' | translate }}</p>
+          </div>
         }
 
         @if (!notLinked()) {
-        <div class="master-data-page__tabs" role="tablist" style="flex-wrap: wrap;">
+        <section class="ess-hero">
+          <div class="ess-hero__identity">
+            <div class="ess-hero__avatar">{{ initials() }}</div>
+            <div class="ess-hero__meta">
+              <h1 class="ess-hero__name">{{ profile()?.fullName ?? ('ess.title' | translate) }}</h1>
+              <p class="ess-hero__role">
+                @if (profile(); as p) {
+                  {{ p.currentJobName }} <span class="ess-hero__dot">&middot;</span> {{ p.currentPositionCode }}
+                }
+              </p>
+              <div class="ess-hero__facts">
+                @if (profile(); as p) {
+                  <span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(p.employmentStatus)">{{ employmentStatusLabel(p.employmentStatus) }}</span>
+                  <span class="ess-hero__fact"><i class="pi pi-id-card" aria-hidden="true"></i>{{ p.employeeNumber }}</span>
+                  <span class="ess-hero__fact"><i class="pi pi-user" aria-hidden="true"></i>{{ 'ess.profile.manager' | translate }}: {{ p.currentManagerName ?? '—' }}</span>
+                  <span class="ess-hero__fact"><i class="pi pi-calendar" aria-hidden="true"></i>{{ 'ess.profile.hired' | translate }} {{ p.hireDate }}</span>
+                }
+              </div>
+            </div>
+          </div>
+          <div class="ess-hero__stats">
+            <div class="ess-hero__stat">
+              <span class="ess-hero__stat-value">{{ totalLeaveBalance() }}</span>
+              <span class="ess-hero__stat-label">{{ 'ess.hero.leaveBalance' | translate }}</span>
+            </div>
+            <div class="ess-hero__stat">
+              <span class="ess-hero__stat-value">{{ profile()?.fte ?? '—' }}</span>
+              <span class="ess-hero__stat-label">{{ 'ess.profile.fte' | translate }}</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="ess-hero__tabs" role="tablist">
           @for (tab of tabs; track tab.id) {
             <button
               type="button"
               role="tab"
-              class="master-data-page__tab"
-              [class.master-data-page__tab--active]="activeTab() === tab.id"
+              class="ess-hero__tab"
+              [class.ess-hero__tab--active]="activeTab() === tab.id"
               [attr.aria-selected]="activeTab() === tab.id"
               (click)="setTab(tab.id)"
             >
+              <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
               {{ ('ess.tabs.' + tab.translationKey) | translate }}
             </button>
           }
@@ -217,7 +291,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'ess.documents.expiry' | translate }}</th><th>{{ 'ess.documents.verification' | translate }}</th></tr></thead>
                     <tbody>
                       @for (d of documents(); track d.id) {
-                        <tr><td>{{ documentTypeLabel(d.documentType) }}</td><td>{{ d.documentNumber ?? '—' }}</td><td>{{ d.expiryDate ?? '—' }}</td><td>{{ verificationStatusLabel(d.verificationStatus) }}</td></tr>
+                        <tr><td>{{ documentTypeLabel(d.documentType) }}</td><td>{{ d.documentNumber ?? '—' }}</td><td>{{ d.expiryDate ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(d.verificationStatus)">{{ verificationStatusLabel(d.verificationStatus) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -242,7 +316,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.documents.start' | translate }}</th><th>{{ 'ess.documents.end' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (c of contracts(); track c.id) {
-                        <tr><td class="master-data-page__code">{{ c.contractNumber }}</td><td>{{ contractTypeLabel(c.contractType) }}</td><td>{{ c.startDate }}</td><td>{{ c.endDate ?? '—' }}</td><td>{{ contractStatusLabel(c.status) }}</td></tr>
+                        <tr><td class="master-data-page__code">{{ c.contractNumber }}</td><td>{{ contractTypeLabel(c.contractType) }}</td><td>{{ c.startDate }}</td><td>{{ c.endDate ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ contractStatusLabel(c.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -320,7 +394,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (c of corrections(); track c.id) {
-                        <tr><td>{{ c.attendanceDate }}</td><td>{{ adjustmentTypeLabel(c.adjustmentType) }}</td><td>{{ correctionStatusLabel(c.status) }}</td></tr>
+                        <tr><td>{{ c.attendanceDate }}</td><td>{{ adjustmentTypeLabel(c.adjustmentType) }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ correctionStatusLabel(c.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -420,7 +494,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                           <td>{{ shiftSwapTypeLabel(r.type) }}</td>
                           <td>{{ r.requesterEntryDate }} — {{ r.requesterShiftName }}</td>
                           <td>{{ r.targetEmployeeName }}</td>
-                          <td>{{ shiftSwapStatusLabel(r.status) }}</td>
+                          <td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ shiftSwapStatusLabel(r.status) }}</span></td>
                           <td>
                             @if (r.status === 'Pending') {
                               <gl-button variant="ghost" (pressed)="cancelSwap(r)">{{ 'common.cancel' | translate }}</gl-button>
@@ -502,7 +576,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <tbody>
                       @for (r of leaveRequests(); track r.id) {
                         <tr>
-                          <td>{{ r.leaveTypeName }}</td><td>{{ r.startDate }}</td><td>{{ r.endDate }}</td><td>{{ r.totalDays }}</td><td>{{ leaveRequestStatusLabel(r.status) }}</td>
+                          <td>{{ r.leaveTypeName }}</td><td>{{ r.startDate }}</td><td>{{ r.endDate }}</td><td>{{ r.totalDays }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ leaveRequestStatusLabel(r.status) }}</span></td>
                           <td>@if (r.status === 'Pending' || r.status === 'Draft') { <gl-button variant="ghost" (pressed)="cancelLeaveRequest(r)">{{ 'common.cancel' | translate }}</gl-button> }</td>
                         </tr>
                       }
@@ -554,7 +628,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'ess.overtime.hours' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (o of overtimeRequests(); track o.id) {
-                        <tr><td>{{ overtimeTypeLabel(o.type) }}</td><td>{{ o.overtimeDate }}</td><td>{{ o.requestedHours }}</td><td>{{ overtimeStatusLabel(o.status) }}</td></tr>
+                        <tr><td>{{ overtimeTypeLabel(o.type) }}</td><td>{{ o.overtimeDate }}</td><td>{{ o.requestedHours }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(o.status)">{{ overtimeStatusLabel(o.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -611,7 +685,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                         <tr>
                           <td>{{ r.requestedLastWorkingDate }}</td>
                           <td>{{ r.reason ?? '—' }}</td>
-                          <td>{{ resignationStatusLabel(r.status) }}</td>
+                          <td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ resignationStatusLabel(r.status) }}</span></td>
                           <td>{{ r.decisionComments ?? '—' }}</td>
                         </tr>
                       }
@@ -636,7 +710,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.payslips.gross' | translate }}</th><th>{{ 'ess.payslips.deductions' | translate }}</th><th>{{ 'ess.payslips.netPay' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (p of payslips(); track p.id) {
-                        <tr><td>{{ p.grossEarnings }}</td><td>{{ p.totalDeductions }}</td><td>{{ p.netPay }}</td><td>{{ payslipStatusLabel(p.status) }}</td></tr>
+                        <tr><td>{{ p.grossEarnings }}</td><td>{{ p.totalDeductions }}</td><td>{{ p.netPay }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(p.status)">{{ payslipStatusLabel(p.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -659,7 +733,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.benefits.plan' | translate }}</th><th>{{ 'ess.benefits.effectiveFrom' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (b of benefits(); track b.id) {
-                        <tr><td>{{ b.benefitPlanName }}</td><td>{{ b.effectiveFrom }}</td><td>{{ benefitStatusLabel(b.status) }}</td></tr>
+                        <tr><td>{{ b.benefitPlanName }}</td><td>{{ b.effectiveFrom }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(b.status)">{{ benefitStatusLabel(b.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -709,7 +783,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.loans.principal' | translate }}</th><th>{{ 'ess.loans.balance' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (l of loans(); track l.id) {
-                        <tr><td>{{ loanTypeLabel(l.loanType) }}</td><td>{{ l.principal }}</td><td>{{ l.balance }}</td><td>{{ loanStatusLabel(l.status) }}</td></tr>
+                        <tr><td>{{ loanTypeLabel(l.loanType) }}</td><td>{{ l.principal }}</td><td>{{ l.balance }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(l.status)">{{ loanStatusLabel(l.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -784,7 +858,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <tbody>
                       @for (c of expenseClaims(); track c.id) {
                         <tr>
-                          <td class="master-data-page__code">{{ c.claimNumber }}</td><td>{{ c.totalAmount }} {{ c.currency }}</td><td>{{ expenseClaimStatusLabel(c.status) }}</td>
+                          <td class="master-data-page__code">{{ c.claimNumber }}</td><td>{{ c.totalAmount }} {{ c.currency }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ expenseClaimStatusLabel(c.status) }}</span></td>
                           <td>@if (c.status === 'Draft') { <gl-button variant="ghost" (pressed)="submitExpenseClaim(c)">{{ 'ess.expenses.submit' | translate }}</gl-button> }</td>
                         </tr>
                       }
@@ -825,7 +899,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.training.course' | translate }}</th><th>{{ 'ess.training.enrolled' | translate }}</th><th>{{ 'ess.training.completion' | translate }}</th><th>{{ 'ess.training.score' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (t of trainingEnrollments(); track t.id) {
-                        <tr><td>{{ t.courseName }}</td><td>{{ t.enrolledAt.substring(0, 10) }}</td><td>{{ t.completionDate ?? '—' }}</td><td>{{ t.score ?? '—' }}</td><td>{{ trainingStatusLabel(t.status) }}</td></tr>
+                        <tr><td>{{ t.courseName }}</td><td>{{ t.enrolledAt.substring(0, 10) }}</td><td>{{ t.completionDate ?? '—' }}</td><td>{{ t.score ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(t.status)">{{ trainingStatusLabel(t.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -848,7 +922,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.common.category' | translate }}</th><th>{{ 'ess.common.number' | translate }}</th><th>{{ 'ess.credentials.issuingAuthority' | translate }}</th><th>{{ 'ess.documents.expiry' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (c of credentials(); track c.id) {
-                        <tr><td>{{ credentialCategoryLabel(c.category) }}</td><td>{{ c.credentialNumber }}</td><td>{{ c.issuingAuthority }}</td><td>{{ c.expiryDate ?? '—' }}</td><td>{{ credentialStatusLabel(c.status) }}</td></tr>
+                        <tr><td>{{ credentialCategoryLabel(c.category) }}</td><td>{{ c.credentialNumber }}</td><td>{{ c.issuingAuthority }}</td><td>{{ c.expiryDate ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ credentialStatusLabel(c.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -871,7 +945,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.goals.description' | translate }}</th><th>{{ 'ess.goals.due' | translate }}</th><th>{{ 'ess.goals.progress' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (g of goals(); track g.id) {
-                        <tr><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td>{{ goalStatusLabel(g.status) }}</td></tr>
+                        <tr><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(g.status)">{{ goalStatusLabel(g.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -888,7 +962,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
               <section class="master-data-page__card" style="grid-column: 1 / -1;">
                 <h2 class="master-data-page__card-title">{{ 'ess.performance.selfAssessmentTitle' | translate: { cycle: pending.cycleName } }}</h2>
                 <form (ngSubmit)="submitSelfAssessment(pending.id)" class="master-data-page__form">
-                  <div class="contract-form__row">
+                  <div class="eval-page__row">
                     <gl-input
                       type="number"
                       [label]="'performanceReviews.ratings.goalsScoreLabel' | translate"
@@ -902,7 +976,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                       [ngModelOptions]="{ standalone: true }"
                     />
                   </div>
-                  <div class="contract-form__row">
+                  <div class="eval-page__row">
                     <gl-input
                       type="number"
                       [label]="'performanceReviews.ratings.behaviorScoreLabel' | translate"
@@ -941,7 +1015,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.performance.cycle' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'ess.performance.reviewer' | translate }}</th><th>{{ 'ess.performance.overallScore' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                     <tbody>
                       @for (r of performanceReviews(); track r.id) {
-                        <tr><td>{{ r.cycleName }}</td><td>{{ performanceReviewTypeLabel(r.reviewType) }}</td><td>{{ r.reviewerName }}</td><td>{{ r.overallScore ?? '—' }}</td><td>{{ performanceReviewStatusLabel(r.status) }}</td></tr>
+                        <tr><td>{{ r.cycleName }}</td><td>{{ performanceReviewTypeLabel(r.reviewType) }}</td><td>{{ r.reviewerName }}</td><td>{{ r.overallScore ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ performanceReviewStatusLabel(r.status) }}</span></td></tr>
                       }
                     </tbody>
                   </table>
@@ -1092,7 +1166,10 @@ const TRAINING_ENROLLMENT_STATUSES = [
               </form>
 
               @if (selectedTicket(); as t) {
-                <h2 class="master-data-page__card-title">{{ t.ticketNumber }} — {{ ticketStatusLabel(t.status) }}</h2>
+                <h2 class="master-data-page__card-title">
+                  {{ t.ticketNumber }} —
+                  <span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(t.status)">{{ ticketStatusLabel(t.status) }}</span>
+                </h2>
                 <p class="master-data-page__empty">{{ ticketCategoryLabel(t.category) }} · {{ ticketPriorityLabel(t.priority) }} · {{ 'ess.tickets.due' | translate }} {{ t.dueBy }}</p>
                 <p>{{ t.description }}</p>
                 @if (t.resolutionNotes) { <p>{{ 'ess.tickets.resolution' | translate }}: {{ t.resolutionNotes }}</p> }
@@ -1125,7 +1202,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <tbody>
                       @for (t of tickets(); track t.id) {
                         <tr (click)="openTicket(t)" class="master-data-page__row">
-                          <td class="master-data-page__code">{{ t.ticketNumber }}</td><td>{{ t.subject }}</td><td>{{ ticketStatusLabel(t.status) }}</td>
+                          <td class="master-data-page__code">{{ t.ticketNumber }}</td><td>{{ t.subject }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(t.status)">{{ ticketStatusLabel(t.status) }}</span></td>
                         </tr>
                       }
                     </tbody>
@@ -1146,7 +1223,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
       </div>
     </gl-app-shell-layout>
   `,
-  styleUrl: '../privileges/privileges.page.scss',
+  styleUrl: './ess.page.scss',
 })
 export class EssPage {
   private readonly essService = inject(EssService);
@@ -1260,6 +1337,7 @@ export class EssPage {
   // Leave
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly leaveBalances = signal<LeaveBalance[]>([]);
+  protected readonly totalLeaveBalance = computed(() => this.leaveBalances().reduce((sum, b) => sum + b.remainingBalance, 0));
   protected readonly leaveRequests = signal<LeaveRequest[]>([]);
   protected readonly leaveStatusFilter = signal<number | null>(null);
   protected readonly leavePageNumber = signal(1);
@@ -1354,8 +1432,19 @@ export class EssPage {
   protected ticketDescription = '';
   protected newTicketCommentInput = '';
 
+  protected readonly initials = computed(() => {
+    const name = this.profile()?.fullName ?? '';
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    return (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '');
+  });
+
   constructor() {
     this.loadProfile();
+    this.essService.listMyLeaveBalances(null, null).subscribe((balances) => this.leaveBalances.set([...balances]));
+  }
+
+  protected badgeTone(status: string | null | undefined): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+    return status ? (BADGE_TONES[status.toLowerCase()] ?? 'neutral') : 'neutral';
   }
 
   // ---- Enum/status display lookups: each maps a raw API string onto the same i18n namespace the

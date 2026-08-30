@@ -1,0 +1,359 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
+.master-data-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+// ---- Hero header: identity + quick stats, replacing the plain <h1> every other master-data
+// page uses. ESS/MSS are the screen every employee/manager lands on daily, so it gets its own
+// dashboard-style treatment instead of the generic list-page header. ----
+
+.ess-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-6);
+  flex-wrap: wrap;
+  padding: var(--gl-space-6);
+  border-radius: var(--gl-radius-xl);
+  background: linear-gradient(135deg, var(--gl-color-primary) 0%, var(--gl-color-primary-hover) 100%);
+  color: var(--gl-color-text-on-primary);
+  box-shadow: var(--gl-shadow-md);
+}
+
+.ess-hero__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-4);
+  min-width: 0;
+}
+
+.ess-hero__avatar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: var(--gl-radius-full);
+  background: color-mix(in srgb, white 22%, transparent);
+  color: var(--gl-color-text-on-primary);
+  font-size: var(--gl-font-size-xl);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ess-hero__meta {
+  min-width: 0;
+}
+
+.ess-hero__name {
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--gl-color-text-on-primary);
+}
+
+.ess-hero__role {
+  margin: 0.2rem 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: color-mix(in srgb, white 88%, transparent);
+}
+
+.ess-hero__dot {
+  opacity: 0.7;
+}
+
+.ess-hero__facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-2);
+}
+
+.ess-hero__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: var(--gl-font-size-xs);
+  color: color-mix(in srgb, white 88%, transparent);
+
+  i {
+    font-size: 0.85em;
+  }
+}
+
+.ess-hero__stats {
+  display: flex;
+  gap: var(--gl-space-3);
+  flex-shrink: 0;
+}
+
+.ess-hero__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-width: 6.5rem;
+  padding: var(--gl-space-3) var(--gl-space-4);
+  border-radius: var(--gl-radius-lg);
+  background: color-mix(in srgb, white 14%, transparent);
+}
+
+.ess-hero__stat--attention {
+  background: color-mix(in srgb, var(--gl-color-warning-light) 85%, transparent);
+
+  .ess-hero__stat-value,
+  .ess-hero__stat-label {
+    color: var(--gl-color-warning);
+  }
+}
+
+.ess-hero__stat-value {
+  font-size: var(--gl-font-size-2xl);
+  font-weight: 700;
+  color: var(--gl-color-text-on-primary);
+  line-height: 1.1;
+}
+
+.ess-hero__stat-label {
+  font-size: var(--gl-font-size-xs);
+  color: color-mix(in srgb, white 88%, transparent);
+  white-space: nowrap;
+}
+
+.ess-hero__empty {
+  @include layout.empty-state;
+  @include layout.card;
+}
+
+.ess-hero__empty-icon {
+  @include layout.empty-state-icon;
+}
+
+// Status badge -- a small colored pill used across every status column instead of plain text.
+.ess-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25em 0.75em;
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ess-hero__badge--success {
+  background: var(--gl-color-success-light);
+  color: var(--gl-color-success);
+}
+
+.ess-hero__badge--warning {
+  background: var(--gl-color-warning-light);
+  color: var(--gl-color-warning);
+}
+
+.ess-hero__badge--danger {
+  background: var(--gl-color-danger-light);
+  color: var(--gl-color-danger);
+}
+
+.ess-hero__badge--info {
+  background: var(--gl-color-info-light);
+  color: var(--gl-color-info);
+}
+
+.ess-hero__badge--neutral {
+  background: var(--gl-color-surface-hover);
+  color: var(--gl-color-text-muted);
+}
+
+// Tab bar -- icon + label pills, replacing the underline tab strip every other master-data page uses.
+.ess-hero__tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  padding: var(--gl-space-2);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+}
+
+.ess-hero__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0.6rem 1rem;
+  border-radius: var(--gl-radius);
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--gl-transition-fast),
+    background-color var(--gl-transition-fast);
+
+  i {
+    font-size: 0.95em;
+  }
+
+  &:hover {
+    color: var(--gl-color-text);
+    background: var(--gl-color-surface-hover);
+  }
+}
+
+.ess-hero__tab--active {
+  color: var(--gl-color-text-on-primary);
+  background: var(--gl-color-primary);
+  box-shadow: var(--gl-shadow-sm);
+
+  &:hover {
+    color: var(--gl-color-text-on-primary);
+    background: var(--gl-color-primary-hover);
+  }
+}
+
+.ess-hero__tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-danger);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+// ---- Everything below mirrors what privileges.page.scss offers every other master-data-page
+// screen, kept local so ESS can carry its own hero/tab/badge styling above without affecting the
+// dozen other screens still sharing that file. ----
+
+.master-data-page__grid {
+  display: grid;
+  grid-template-columns: minmax(18rem, 24rem) 1fr;
+  gap: var(--gl-space-6);
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.master-data-page__card {
+  @include layout.card;
+}
+
+.master-data-page__card-header {
+  @include layout.card-header;
+}
+
+.master-data-page__card-title {
+  @include layout.card-title;
+}
+
+.master-data-page__form {
+  @include layout.form-stack;
+}
+
+.master-data-page__form-actions {
+  @include layout.form-actions;
+}
+
+.master-data-page__field {
+  @include forms.field-label;
+}
+
+.master-data-page__select {
+  @include forms.select-control;
+}
+
+.master-data-page__empty {
+  @include layout.empty-note;
+}
+
+.master-data-page__table-wrap {
+  overflow-x: auto;
+}
+
+.master-data-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.master-data-page__row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+.master-data-page__code {
+  font-weight: 600;
+}
+
+.master-data-page__actions-col {
+  @include layout.actions-col;
+}
+
+.eval-page__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gl-space-4);
+  align-items: end;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.eval-page__actions {
+  display: flex;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.master-data-page__toggle {
+  @include layout.toggle-label;
+}

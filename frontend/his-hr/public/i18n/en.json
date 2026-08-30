@@ -5849,6 +5849,9 @@
         "commentAdded": "Comment added.",
         "commentAddFailed": "Failed to add comment."
       }
+    },
+    "hero": {
+      "leaveBalance": "Leave Balance"
     }
   },
   "insurance": {
@@ -6388,6 +6391,11 @@
       "columnChangeType": "Change Type",
       "columnCurrent": "Current",
       "columnProposed": "Proposed"
+    },
+    "hero": {
+      "subtitle": "Overview of your team",
+      "teamSize": "Team Members",
+      "pendingApprovals": "Pending Approvals"
     }
   },
   "offboardingCases": {

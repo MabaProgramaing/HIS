@@ -5849,6 +5849,9 @@
         "commentAdded": "تمت إضافة التعليق.",
         "commentAddFailed": "فشلت إضافة التعليق."
       }
+    },
+    "hero": {
+      "leaveBalance": "رصيد الإجازات"
     }
   },
   "insurance": {
@@ -6388,6 +6391,11 @@
       "columnChangeType": "نوع التغيير",
       "columnCurrent": "الحالي",
       "columnProposed": "المقترح"
+    },
+    "hero": {
+      "subtitle": "نظرة عامة على فريقك",
+      "teamSize": "أعضاء الفريق",
+      "pendingApprovals": "طلبات بانتظار الموافقة"
     }
   },
   "offboardingCases": {

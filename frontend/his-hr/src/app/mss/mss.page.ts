@@ -71,6 +71,56 @@ const TAB_TRANSLATION_KEYS: Record<MssTab, string> = {
   'salary-reviews': 'salaryReviews',
 };
 
+const TAB_ICONS: Record<MssTab, string> = {
+  profile: 'pi-users',
+  attendance: 'pi-calendar-clock',
+  roster: 'pi-table',
+  approvals: 'pi-check-square',
+  documents: 'pi-folder',
+  probation: 'pi-hourglass',
+  performance: 'pi-chart-line',
+  goals: 'pi-flag',
+  training: 'pi-graduation-cap',
+  credentials: 'pi-stamp',
+  workforce: 'pi-sitemap',
+  requisitions: 'pi-megaphone',
+  'salary-reviews': 'pi-dollar',
+};
+
+/** Maps a raw API status/name string onto a semantic badge color. Best-effort keyword lookup --
+ * cosmetic only, falls back to neutral grey for anything unrecognized rather than guessing wrong. */
+const BADGE_TONES: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
+  approved: 'success',
+  active: 'success',
+  verified: 'success',
+  completed: 'success',
+  published: 'success',
+  posted: 'success',
+  filled: 'success',
+  closed: 'success',
+  pending: 'warning',
+  draft: 'warning',
+  review: 'warning',
+  approval: 'warning',
+  scheduled: 'warning',
+  pendingapproval: 'warning',
+  pendingverification: 'warning',
+  expiring: 'warning',
+  onhold: 'warning',
+  modified: 'warning',
+  onleave: 'warning',
+  open: 'info',
+  new: 'info',
+  inprogress: 'info',
+  rejected: 'danger',
+  cancelled: 'danger',
+  expired: 'danger',
+  terminated: 'danger',
+  suspended: 'danger',
+  revoked: 'danger',
+  missing: 'danger',
+};
+
 const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({ value: index + 1, label }));
 
 /** `name` matches requisition.models.ts REQUISITION_STATUSES (GreenLand.Domain.Entities.Hr.RequisitionStatus.ToString()).
@@ -163,24 +213,50 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'mss.title' | translate }}</h1>
-
         @if (notLinked()) {
-          <p class="master-data-page__empty">{{ 'mss.notLinked' | translate }}</p>
+          <h1>{{ 'mss.title' | translate }}</h1>
+          <div class="ess-hero__empty">
+            <i class="pi pi-users ess-hero__empty-icon" aria-hidden="true"></i>
+            <p class="master-data-page__empty">{{ 'mss.notLinked' | translate }}</p>
+          </div>
         }
 
         @if (!notLinked()) {
-        <div class="master-data-page__tabs" role="tablist" style="flex-wrap: wrap;">
+        <section class="ess-hero">
+          <div class="ess-hero__identity">
+            <div class="ess-hero__avatar"><i class="pi pi-users" aria-hidden="true"></i></div>
+            <div class="ess-hero__meta">
+              <h1 class="ess-hero__name">{{ 'mss.title' | translate }}</h1>
+              <p class="ess-hero__role">{{ 'mss.hero.subtitle' | translate }}</p>
+            </div>
+          </div>
+          <div class="ess-hero__stats">
+            <div class="ess-hero__stat">
+              <span class="ess-hero__stat-value">{{ teamSize() }}</span>
+              <span class="ess-hero__stat-label">{{ 'mss.hero.teamSize' | translate }}</span>
+            </div>
+            <div class="ess-hero__stat" [class.ess-hero__stat--attention]="pendingApprovalsCount() > 0">
+              <span class="ess-hero__stat-value">{{ pendingApprovalsCount() }}</span>
+              <span class="ess-hero__stat-label">{{ 'mss.hero.pendingApprovals' | translate }}</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="ess-hero__tabs" role="tablist">
           @for (tab of tabs(); track tab.id) {
             <button
               type="button"
               role="tab"
-              class="master-data-page__tab"
-              [class.master-data-page__tab--active]="activeTab() === tab.id"
+              class="ess-hero__tab"
+              [class.ess-hero__tab--active]="activeTab() === tab.id"
               [attr.aria-selected]="activeTab() === tab.id"
               (click)="setTab(tab.id)"
             >
+              <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
               {{ tab.label }}
+              @if (tab.id === 'approvals' && pendingApprovalsCount() > 0) {
+                <span class="ess-hero__tab-count">{{ pendingApprovalsCount() }}</span>
+              }
             </button>
           }
         </div>
@@ -197,7 +273,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.number' | translate }}</th><th>{{ 'common.name' | translate }}</th><th>{{ 'mss.fields.position' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (e of teamProfileRows(); track e.id) {
-                      <tr><td class="master-data-page__code">{{ e.employeeNumber }}</td><td>{{ e.fullName }}</td><td>{{ e.currentPositionCode }} — {{ e.currentJobName }}</td><td>{{ e.employmentStatusLabel }}</td></tr>
+                      <tr><td class="master-data-page__code">{{ e.employeeNumber }}</td><td>{{ e.fullName }}</td><td>{{ e.currentPositionCode }} — {{ e.currentJobName }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(e.employmentStatus)">{{ e.employmentStatusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -376,7 +452,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'mss.fields.expiry' | translate }}</th><th>{{ 'mss.documents.columnVerification' | translate }}</th></tr></thead>
                   <tbody>
                     @for (d of teamDocumentRows(); track d.id) {
-                      <tr><td>{{ d.employeeName }}</td><td>{{ d.documentTypeLabel }}</td><td>{{ d.expiryDate ?? '—' }}</td><td>{{ d.verificationStatusLabel }}</td></tr>
+                      <tr><td>{{ d.employeeName }}</td><td>{{ d.documentTypeLabel }}</td><td>{{ d.expiryDate ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(d.verificationStatus)">{{ d.verificationStatusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -397,7 +473,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.probation.columnStart' | translate }}</th><th>{{ 'mss.probation.columnEnds' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (p of teamProbationRows(); track p.id) {
-                      <tr><td>{{ p.employeeName }}</td><td>{{ p.startDate }}</td><td>{{ p.currentEndDate }}</td><td>{{ p.statusLabel }}</td></tr>
+                      <tr><td>{{ p.employeeName }}</td><td>{{ p.startDate }}</td><td>{{ p.currentEndDate }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(p.status)">{{ p.statusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -418,7 +494,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.performance.columnCycle' | translate }}</th><th>{{ 'mss.performance.columnOverallScore' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (r of teamPerformanceReviewRows(); track r.id) {
-                      <tr><td>{{ r.employeeName }}</td><td>{{ r.cycleName }}</td><td>{{ r.overallScore ?? '—' }}</td><td>{{ r.statusLabel }}</td></tr>
+                      <tr><td>{{ r.employeeName }}</td><td>{{ r.cycleName }}</td><td>{{ r.overallScore ?? '—' }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ r.statusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -439,7 +515,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.goals.columnDescription' | translate }}</th><th>{{ 'mss.goals.columnDue' | translate }}</th><th>{{ 'mss.goals.columnProgress' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (g of teamGoalRows(); track g.id) {
-                      <tr><td>{{ g.employeeName }}</td><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td>{{ g.statusLabel }}</td></tr>
+                      <tr><td>{{ g.employeeName }}</td><td>{{ g.description }}</td><td>{{ g.dueDate }}</td><td>{{ g.progressPercent }}%</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(g.status)">{{ g.statusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -464,7 +540,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                         <td>{{ row.employeeName }}</td>
                         <td>
                           @for (c of row.courses; track c.courseId) {
-                            <span>{{ c.courseName }}: {{ c.statusLabel }}@if (!$last) { , }</span>
+                            <span>{{ c.courseName }}: <span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ c.statusLabel }}</span>@if (!$last) { , }</span>
                           }
                         </td>
                       </tr>
@@ -492,7 +568,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.credentials.columnCategory' | translate }}</th><th>{{ 'mss.fields.expiry' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (c of credentialExpiryRows(); track c.id) {
-                      <tr><td>{{ c.employeeName }}</td><td>{{ c.categoryLabel }}</td><td>{{ c.expiryDate }}</td><td>{{ c.statusLabel }}</td></tr>
+                      <tr><td>{{ c.employeeName }}</td><td>{{ c.categoryLabel }}</td><td>{{ c.expiryDate }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ c.statusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -581,7 +657,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.number' | translate }}</th><th>{{ 'mss.fields.position' | translate }}</th><th>{{ 'mss.fields.vacancies' | translate }}</th><th>{{ 'mss.requisitions.columnFilled' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (r of requisitionRows(); track r.id) {
-                      <tr><td class="master-data-page__code">{{ r.requisitionNumber }}</td><td>{{ r.positionCode }} — {{ r.jobName }}</td><td>{{ r.vacancyCount }}</td><td>{{ r.filledCount }}</td><td>{{ r.statusLabel }}</td></tr>
+                      <tr><td class="master-data-page__code">{{ r.requisitionNumber }}</td><td>{{ r.positionCode }} — {{ r.jobName }}</td><td>{{ r.vacancyCount }}</td><td>{{ r.filledCount }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ r.statusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -602,7 +678,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.salaryReviews.columnChangeType' | translate }}</th><th>{{ 'mss.salaryReviews.columnCurrent' | translate }}</th><th>{{ 'mss.salaryReviews.columnProposed' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr></thead>
                   <tbody>
                     @for (r of salaryReviewRows(); track r.id) {
-                      <tr><td>{{ r.employeeName }}</td><td>{{ r.changeTypeLabel }}</td><td>{{ r.currentSalary }}</td><td>{{ r.proposedSalary }}</td><td>{{ r.statusLabel }}</td></tr>
+                      <tr><td>{{ r.employeeName }}</td><td>{{ r.changeTypeLabel }}</td><td>{{ r.currentSalary }}</td><td>{{ r.proposedSalary }}</td><td><span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(r.status)">{{ r.statusLabel }}</span></td></tr>
                     }
                   </tbody>
                 </table>
@@ -614,7 +690,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
       </div>
     </gl-app-shell-layout>
   `,
-  styleUrl: '../privileges/privileges.page.scss',
+  styleUrl: './mss.page.scss',
 })
 export class MssPage {
   private readonly mssService = inject(MssService);
@@ -623,7 +699,7 @@ export class MssPage {
 
   protected readonly tabs = computed(() => {
     this.translate.currentLang();
-    return TAB_IDS.map((id) => ({ id, label: this.translate.instant(`mss.tabs.${TAB_TRANSLATION_KEYS[id]}`) }));
+    return TAB_IDS.map((id) => ({ id, label: this.translate.instant(`mss.tabs.${TAB_TRANSLATION_KEYS[id]}`), icon: TAB_ICONS[id] }));
   });
   protected readonly activeTab = signal<MssTab>('profile');
   private readonly loadedTabs = new Set<MssTab>();
@@ -646,6 +722,10 @@ export class MssPage {
     }));
   });
   protected readonly notLinked = signal(false);
+  protected readonly teamSize = computed(() => this.teamProfile().length);
+  protected readonly pendingApprovalsCount = computed(
+    () => this.pendingLeave().length + this.pendingOvertime().length + this.pendingCorrections().length + this.pendingSwaps().length,
+  );
 
   // Team Attendance
   protected readonly teamAttendance = signal<AttendanceRecord[]>([]);
@@ -759,6 +839,12 @@ export class MssPage {
 
   constructor() {
     this.loadTeamProfile();
+    this.loadApprovals();
+    this.loadedTabs.add('approvals');
+  }
+
+  protected badgeTone(status: string | null | undefined): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+    return status ? (BADGE_TONES[status.toLowerCase()] ?? 'neutral') : 'neutral';
   }
 
   protected setTab(tab: MssTab): void {
