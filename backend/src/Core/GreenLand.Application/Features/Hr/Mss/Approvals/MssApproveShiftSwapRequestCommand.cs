@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Application.Features.Hr.ShiftMarketplace.Commands.ApproveShiftSwapRequest;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -12,7 +13,9 @@ public sealed record MssApproveShiftSwapRequestCommand(Guid Id, string? Comments
     public string PermissionCode => "hr:mss:access";
 }
 
-public sealed class MssApproveShiftSwapRequestCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class MssApproveShiftSwapRequestCommandHandler(
+    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider,
+    IApplicationDbContext dbContext, IBusinessRuleEvaluationService businessRuleEvaluationService)
     : IRequestHandler<MssApproveShiftSwapRequestCommand, Result>
 {
     public async Task<Result> Handle(MssApproveShiftSwapRequestCommand request, CancellationToken cancellationToken)
@@ -32,6 +35,7 @@ public sealed class MssApproveShiftSwapRequestCommandHandler(ICurrentEmployeeRes
 
         var command = new ApproveShiftSwapRequestCommand(request.Id, teamResult.Value.Manager.Id, request.Comments);
 
-        return await new ApproveShiftSwapRequestCommandHandler(unitOfWork, dateTimeProvider).Handle(command, cancellationToken);
+        return await new ApproveShiftSwapRequestCommandHandler(unitOfWork, dateTimeProvider, dbContext, businessRuleEvaluationService)
+            .Handle(command, cancellationToken);
     }
 }

@@ -39,8 +39,12 @@ public sealed class RehireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplic
         if (previousEmployee is null)
             return Result.Failure<Guid>(Error.Validation("Employee.NotFound", $"Employee '{request.PreviousEmployeeId}' was not found."));
 
-        if (previousEmployee.EmploymentStatus != EmploymentStatus.Terminated)
-            return Result.Failure<Guid>(Error.Conflict("Rehire.NotTerminated", "The previous employee record is not terminated."));
+        // Retired is a real, common rehire scenario (a retiree returning part-time/as a consultant) --
+        // the actual eligibility gate is OffboardingCase.RehireEligible below, set explicitly by HR at
+        // closure, so admitting Retired here doesn't weaken that gate. Deceased is excluded on purpose:
+        // unlike every other status, that one is never a rehire candidate, full stop.
+        if (previousEmployee.EmploymentStatus is not (EmploymentStatus.Terminated or EmploymentStatus.Retired))
+            return Result.Failure<Guid>(Error.Conflict("Rehire.NotTerminated", "The previous employee record has not left the organization."));
 
         var lastCase = await dbContext.OffboardingCases.AsNoTracking()
             .Where(c => c.EmployeeId == request.PreviousEmployeeId && c.Status == OffboardingCaseStatus.Closed)

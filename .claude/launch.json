@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "emr",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "nx",
+        "serve",
+        "his-emr",
+        "--port",
+        "4230"
+      ],
+      "cwd": "frontend",
+      "port": 4230
+    }
+  ]
+}

@@ -22,6 +22,27 @@ function flatten(catalog: Catalog, prefix = ''): Record<string, string> {
   }, {});
 }
 
+/**
+ * Keys whose Arabic value is legitimately identical to the English. These are identifiers defined by
+ * international standards bodies -- GS1 barcode symbologies, and the ABC/VED inventory
+ * classifications -- which are written the same way in Arabic technical usage. "Translating" them
+ * would make the UI harder to read, not easier, so the parity check has to know they are deliberate.
+ *
+ * Keep this list short and specific. It exists for genuine standards, not as an escape hatch for
+ * keys somebody has not got round to translating.
+ */
+const IDENTICAL_BY_DESIGN = new Set([
+  'classification.abc',
+  'classification.ved',
+  'barcodes.gtin',
+  'barcodes.typeValue.Ean13',
+  'barcodes.typeValue.Upc',
+  'barcodes.typeValue.Gs1',
+  'barcodes.symbologyValue.Ean13',
+  'barcodes.symbologyValue.Code128',
+  'barcodes.symbologyValue.Gs1DataMatrix',
+]);
+
 describe('i18n catalog parity (en.json vs ar.json)', () => {
   const i18nDir = path.join(__dirname, '../../../public/i18n');
   const en: Catalog = JSON.parse(fs.readFileSync(path.join(i18nDir, 'en.json'), 'utf-8'));
@@ -54,6 +75,10 @@ describe('i18n catalog parity (en.json vs ar.json)', () => {
       // A key is "still English" if the Arabic value is byte-identical to the English value
       // and contains at least one run of Latin letters (i.e. it isn't just shared punctuation,
       // an interpolation token, or a digit).
+      if (IDENTICAL_BY_DESIGN.has(key)) {
+        return false;
+      }
+
       return arValue === enValue && /[a-zA-Z]{3,}/.test(enValue);
     });
 

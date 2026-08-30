@@ -4,11 +4,22 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, SimpleChartComponent, SimpleChartDatum, ToastService } from '@greenland/his-shared';
+import {
+  ButtonComponent,
+  InputComponent,
+  PermissionService,
+  SimpleChartComponent,
+  SimpleChartDatum,
+  ToastService,
+} from '@greenland/his-shared';
 import { VitalSigns } from '../../vital-signs/vital-signs.models';
-import { VitalSignsService } from '../../vital-signs/vital-signs.service';
+import { PatientEws, VitalSignsService } from '../../vital-signs/vital-signs.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 type TrendMetric =
   | 'heartRate'
@@ -22,9 +33,18 @@ type TrendMetric =
   | 'bloodGlucose'
   | 'painScore';
 
-import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
-import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+interface LatestReading {
+  label: string;
+  value: string;
+  abnormal: boolean;
+}
 
+/**
+ * Screen 12 -- vital signs, in the two views the spec calls for: the latest set at a glance, and
+ * the trend over time (spec §21). Recording is optimised for the nursing round -- one keyboard
+ * pass down a numeric grid, encounter preselected, nothing to hunt for -- and the reading is only
+ * ever entered against a real encounter.
+ */
 @Component({
   selector: 'his-emr-vitals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,144 +59,222 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
     TableModule,
     InputNumberModule,
     ClinicalLookupComponent,
+    SectionCardComponent,
+    EmptyStateComponent,
   ],
   template: `
     <div class="vitals-tab">
-      <section class="vitals-tab__form">
-        <h2>Record Vital Signs</h2>
-        @if (encounters().length === 0) {
-          <p class="vitals-tab__empty">Open an encounter first before recording vital signs.</p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="record()">
-            <label class="vitals-tab__field" for="vitals-tab-encounter">
-              Encounter
-              <p-select
-                inputId="vitals-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select encounter..."
-              />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-temp">
-              Temperature (°C)
-              <p-inputnumber inputId="vitals-tab-temp" formControlName="temperatureCelsius" [minFractionDigits]="1" [maxFractionDigits]="1" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-systolic">
-              Systolic BP
-              <p-inputnumber inputId="vitals-tab-systolic" formControlName="systolicBloodPressure" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-diastolic">
-              Diastolic BP
-              <p-inputnumber inputId="vitals-tab-diastolic" formControlName="diastolicBloodPressure" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-hr">
-              Heart Rate
-              <p-inputnumber inputId="vitals-tab-hr" formControlName="heartRate" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-rr">
-              Respiratory Rate
-              <p-inputnumber inputId="vitals-tab-rr" formControlName="respiratoryRate" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-spo2">
-              SpO2 (%)
-              <p-inputnumber inputId="vitals-tab-spo2" formControlName="oxygenSaturation" [minFractionDigits]="1" [maxFractionDigits]="1" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-weight">
-              Weight (kg)
-              <p-inputnumber inputId="vitals-tab-weight" formControlName="weightKg" [minFractionDigits]="1" [maxFractionDigits]="1" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-height">
-              Height (cm)
-              <p-inputnumber inputId="vitals-tab-height" formControlName="heightCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-pain">
-              Pain Score (0-10)
-              <p-inputnumber inputId="vitals-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
-            </label>
-
-            <label class="vitals-tab__field" for="vitals-tab-glucose">
-              Blood Glucose (mg/dL)
-              <p-inputnumber inputId="vitals-tab-glucose" formControlName="bloodGlucose" />
-            </label>
-
-            <his-emr-clinical-lookup [source]="consciousnessSource" label="Consciousness Level"
-              [item]="consciousnessItem()" (itemChange)="consciousnessItem.set($event)" />
-            @if (!consciousnessItem()) {
-              <gl-input label="Consciousness Score (other — e.g. GCS 15)" formControlName="consciousnessScore" />
-            }
-            <gl-input label="Notes" formControlName="notes" />
-
-            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Vital Signs</gl-button>
-          </form>
+      <his-emr-section heading="Latest vital signs" [subtitle]="latestRecordedLabel()">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record vital signs' }}
+          </gl-button>
         }
-      </section>
 
-      <section>
-        <h2>Trends</h2>
-        @if (trendData().length < 2) {
-          <p class="vitals-tab__empty">Record at least two readings of a metric to see its trend.</p>
+        @if (formOpen()) {
+          @if (encounters().length === 0) {
+            <p class="vitals-tab__gap-notice">
+              Vital signs are recorded against an encounter. Open an encounter for this patient first.
+            </p>
+          } @else {
+            <form class="vitals-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
+              <label class="vitals-tab__field" for="vitals-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="vitals-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select encounter..."
+                />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-temp">
+                Temperature (°C)
+                <p-inputnumber
+                  inputId="vitals-tab-temp"
+                  formControlName="temperatureCelsius"
+                  [minFractionDigits]="1"
+                  [maxFractionDigits]="1"
+                />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-systolic">
+                Systolic BP (mmHg)
+                <p-inputnumber inputId="vitals-tab-systolic" formControlName="systolicBloodPressure" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-diastolic">
+                Diastolic BP (mmHg)
+                <p-inputnumber inputId="vitals-tab-diastolic" formControlName="diastolicBloodPressure" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-hr">
+                Heart Rate (bpm)
+                <p-inputnumber inputId="vitals-tab-hr" formControlName="heartRate" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-rr">
+                Respiratory Rate (/min)
+                <p-inputnumber inputId="vitals-tab-rr" formControlName="respiratoryRate" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-spo2">
+                SpO₂ (%)
+                <p-inputnumber
+                  inputId="vitals-tab-spo2"
+                  formControlName="oxygenSaturation"
+                  [minFractionDigits]="1"
+                  [maxFractionDigits]="1"
+                />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-weight">
+                Weight (kg)
+                <p-inputnumber inputId="vitals-tab-weight" formControlName="weightKg" [minFractionDigits]="1" [maxFractionDigits]="1" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-height">
+                Height (cm)
+                <p-inputnumber inputId="vitals-tab-height" formControlName="heightCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-pain">
+                Pain Score (0–10)
+                <p-inputnumber inputId="vitals-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
+              </label>
+
+              <label class="vitals-tab__field" for="vitals-tab-glucose">
+                Blood Glucose (mg/dL)
+                <p-inputnumber inputId="vitals-tab-glucose" formControlName="bloodGlucose" />
+              </label>
+
+              <his-emr-clinical-lookup
+                [source]="consciousnessSource"
+                label="Consciousness Level"
+                [item]="consciousnessItem()"
+                (itemChange)="consciousnessItem.set($event)"
+              />
+              @if (!consciousnessItem()) {
+                <gl-input label="Consciousness Score (other — e.g. GCS 15)" formControlName="consciousnessScore" />
+              }
+              <gl-input label="Notes" formControlName="notes" />
+
+              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Vital Signs</gl-button>
+            </form>
+          }
+        }
+
+        @if (loading() && readings().length === 0) {
+          <p class="vitals-tab__meta">Loading vital signs…</p>
+        } @else if (latestReadings().length === 0) {
+          <his-emr-empty
+            message="No vital signs recorded."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record vital signs' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <label class="vitals-tab__field vitals-tab__trend-metric" for="vitals-tab-trend-metric">
-            Metric
-            <p-select
-              inputId="vitals-tab-trend-metric"
-              [ngModel]="trendMetric()"
-              (ngModelChange)="trendMetric.set($event)"
-              [options]="trendMetrics"
-              optionLabel="label"
-              optionValue="value"
-              fluid
-            />
-          </label>
+          <div class="vitals-tab__latest">
+            @for (reading of latestReadings(); track reading.label) {
+              <div class="vitals-tab__metric" [class.vitals-tab__metric--abnormal]="reading.abnormal">
+                <span class="vitals-tab__metric-label">{{ reading.label }}</span>
+                <span class="vitals-tab__metric-value">{{ reading.value }}</span>
+              </div>
+            }
+          </div>
+          @if (latest(); as reading) {
+            @if (reading.abnormalFlags.length > 0) {
+              <p class="vitals-tab__flags">{{ reading.abnormalFlags.join(' · ') }}</p>
+            }
+          }
+        }
+      </his-emr-section>
+
+      @if (ewsTrend().length > 0) {
+        <his-emr-section heading="Early warning score" [subtitle]="ewsTrend()[0].result.source">
+          <p class="vitals-tab__ews-latest">
+            Latest: <strong>{{ ewsTrend()[0].result.total }}</strong>
+            <small>({{ ewsTrend()[0].recordedAt | slice: 0 : 16 }})</small>
+            @if (ewsTrend()[0].result.unscoredParameters.length > 0) {
+              <span class="vitals-tab__ews-warning">
+                — incomplete: {{ ewsTrend()[0].result.unscoredParameters.join('; ') }}
+              </span>
+            }
+          </p>
+          <p class="vitals-tab__ews-history">
+            @for (entry of ewsTrend(); track entry.vitalSignsId; let last = $last) {
+              <span [class.vitals-tab__ews-incomplete]="entry.result.unscoredParameters.length > 0">
+                {{ entry.result.total }}</span
+              >{{ last ? '' : ' · ' }}
+            }
+            <small>(newest first)</small>
+          </p>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Trend">
+        <label section-actions class="vitals-tab__field vitals-tab__trend-metric" for="vitals-tab-trend-metric">
+          <p-select
+            inputId="vitals-tab-trend-metric"
+            [ngModel]="trendMetric()"
+            (ngModelChange)="trendMetric.set($event)"
+            [options]="trendMetrics"
+            optionLabel="label"
+            optionValue="value"
+          />
+        </label>
+        @if (trendData().length < 2) {
+          <his-emr-empty
+            [message]="'Not enough ' + trendMetricLabel() + ' readings to plot a trend.'"
+            hint="Two or more readings of the same measurement are needed."
+          />
+        } @else {
           <div class="vitals-tab__chart">
             <gl-simple-chart type="line" [data]="trendData()" [label]="trendMetricLabel()" ariaLabel="Vital signs trend chart" />
           </div>
         }
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Vital Signs History</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (readings().length === 0) {
-          <p class="vitals-tab__empty">No vital signs recorded.</p>
+      <his-emr-section heading="Vital signs history" [count]="readings().length">
+        @if (readings().length === 0) {
+          <his-emr-empty message="No vital signs recorded." />
         } @else {
-          <p-table [value]="readings()">
+          <p-table [value]="readings()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Date</th><th>Temp</th><th>BP</th><th>HR</th><th>RR</th><th>SpO2</th><th>BMI</th><th>Pain</th><th>Flags</th>
+                <th>Recorded</th>
+                <th>Temp</th>
+                <th>BP</th>
+                <th>HR</th>
+                <th>RR</th>
+                <th>SpO₂</th>
+                <th>BMI</th>
+                <th>Pain</th>
+                <th>Recorded by</th>
+                <th>Flags</th>
               </tr>
             </ng-template>
             <ng-template #body let-reading>
-              <tr [class.vitals-tab__row--abnormal]="reading.abnormalFlags.length > 0">
+              <tr [class.gl-row--warning]="reading.abnormalFlags.length > 0">
                 <td>{{ reading.recordedAt | slice: 0 : 16 }}</td>
-                <td>{{ reading.temperatureCelsius ?? '—' }}</td>
-                <td>{{ reading.systolicBloodPressure ?? '—' }}/{{ reading.diastolicBloodPressure ?? '—' }}</td>
-                <td>{{ reading.heartRate ?? '—' }}</td>
-                <td>{{ reading.respiratoryRate ?? '—' }}</td>
-                <td>{{ reading.oxygenSaturation ?? '—' }}</td>
-                <td>{{ reading.bmi ?? '—' }}</td>
-                <td>{{ reading.painScore ?? '—' }}</td>
-                <td>{{ reading.abnormalFlags.join(', ') }}</td>
+                <td class="gl-numeric">{{ reading.temperatureCelsius ?? '—' }}</td>
+                <td class="gl-numeric">{{ reading.systolicBloodPressure ?? '—' }}/{{ reading.diastolicBloodPressure ?? '—' }}</td>
+                <td class="gl-numeric">{{ reading.heartRate ?? '—' }}</td>
+                <td class="gl-numeric">{{ reading.respiratoryRate ?? '—' }}</td>
+                <td class="gl-numeric">{{ reading.oxygenSaturation ?? '—' }}</td>
+                <td class="gl-numeric">{{ reading.bmi ?? '—' }}</td>
+                <td class="gl-numeric">{{ reading.painScore ?? '—' }}</td>
+                <td>{{ reading.recordedByName || '—' }}</td>
+                <td class="vitals-tab__meta">{{ reading.abnormalFlags.join(', ') || '—' }}</td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older readings</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -186,16 +284,93 @@ export class VitalsTabComponent implements OnInit {
   private readonly vitalSignsService = inject(VitalSignsService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly readings = signal<VitalSigns[]>([]);
+  protected readonly ewsTrend = signal<PatientEws[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly formOpen = signal(false);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:vitals:write'));
+
+  protected readonly latest = computed(() => this.readings()[0] ?? null);
+
+  protected readonly latestRecordedLabel = computed(() => {
+    const reading = this.latest();
+    return reading ? `${reading.recordedAt.slice(0, 16).replace('T', ' ')} · ${reading.recordedByName ?? 'unknown recorder'}` : null;
+  });
+
+  protected readonly latestReadings = computed<LatestReading[]>(() => {
+    const reading = this.latest();
+
+    if (!reading) {
+      return [];
+    }
+
+    const flags = reading.abnormalFlags ?? [];
+    const flagged = (measurement: string) => flags.some((flag) => flag.toLowerCase().includes(measurement.toLowerCase()));
+    const metrics: LatestReading[] = [];
+
+    if (reading.systolicBloodPressure !== null && reading.diastolicBloodPressure !== null) {
+      metrics.push({
+        label: 'BP (mmHg)',
+        value: `${reading.systolicBloodPressure}/${reading.diastolicBloodPressure}`,
+        abnormal: flagged('BP'),
+      });
+    }
+
+    if (reading.heartRate !== null) {
+      metrics.push({ label: 'HR (bpm)', value: `${reading.heartRate}`, abnormal: flagged('Heart Rate') });
+    }
+
+    if (reading.respiratoryRate !== null) {
+      metrics.push({ label: 'RR (/min)', value: `${reading.respiratoryRate}`, abnormal: flagged('Respiratory') });
+    }
+
+    if (reading.temperatureCelsius !== null) {
+      metrics.push({ label: 'Temp (°C)', value: `${reading.temperatureCelsius}`, abnormal: flagged('Temperature') });
+    }
+
+    if (reading.oxygenSaturation !== null) {
+      metrics.push({ label: 'SpO₂ (%)', value: `${reading.oxygenSaturation}`, abnormal: flagged('Oxygen') });
+    }
+
+    if (reading.painScore !== null) {
+      metrics.push({ label: 'Pain', value: `${reading.painScore}/10`, abnormal: flagged('Pain') });
+    }
+
+    if (reading.weightKg !== null) {
+      metrics.push({ label: 'Weight (kg)', value: `${reading.weightKg}`, abnormal: false });
+    }
+
+    if (reading.heightCm !== null) {
+      metrics.push({ label: 'Height (cm)', value: `${reading.heightCm}`, abnormal: false });
+    }
+
+    if (reading.bmi !== null) {
+      metrics.push({ label: 'BMI', value: `${reading.bmi}`, abnormal: flagged('BMI') });
+    }
+
+    if (reading.bloodGlucose !== null) {
+      metrics.push({ label: 'Glucose (mg/dL)', value: `${reading.bloodGlucose}`, abnormal: false });
+    }
+
+    if (reading.consciousnessScore) {
+      metrics.push({ label: 'Consciousness', value: reading.consciousnessScore, abnormal: false });
+    }
+
+    return metrics;
+  });
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      value: encounter.id,
+    })),
   );
 
   protected readonly trendMetrics: { label: string; value: TrendMetric }[] = [
@@ -251,8 +426,20 @@ export class VitalsTabComponent implements OnInit {
   ngOnInit(): void {
     this.load(true);
 
+    this.vitalSignsService.earlyWarningTrend(this.patientId).subscribe({
+      next: (trend) => this.ewsTrend.set(trend),
+      error: () => this.ewsTrend.set([]),
+    });
+
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
-      this.encounters.set([...page.items]);
+      const encounters = [...page.items];
+      this.encounters.set(encounters);
+
+      const openEncounter = encounters.find((encounter) => encounter.status === 'InProgress');
+
+      if (openEncounter && !this.form.getRawValue().encounterId) {
+        this.form.patchValue({ encounterId: openEncounter.id });
+      }
     });
   }
 
@@ -287,7 +474,7 @@ export class VitalsTabComponent implements OnInit {
         heightCm: value.heightCm,
         painScore: value.painScore,
         bloodGlucose: value.bloodGlucose,
-        consciousnessScore: this.consciousnessItem() ? null : (value.consciousnessScore || null),
+        consciousnessScore: this.consciousnessItem() ? null : value.consciousnessScore || null,
         consciousnessLevelItemId: this.consciousnessItem()?.id ?? null,
         notes: value.notes || null,
       })
@@ -296,7 +483,7 @@ export class VitalsTabComponent implements OnInit {
           this.toastService.success('Vital signs recorded.');
           this.consciousnessItem.set(null);
           this.form.reset({
-            encounterId: null,
+            encounterId: value.encounterId,
             temperatureCelsius: null,
             systolicBloodPressure: null,
             diastolicBloodPressure: null,
@@ -311,10 +498,11 @@ export class VitalsTabComponent implements OnInit {
             notes: '',
           });
           this.recording.set(false);
+          this.formOpen.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to record vital signs.');
+          this.toastService.error('Failed to record vital signs. Nothing was saved — check the values and try again.');
           this.recording.set(false);
         },
       });

@@ -1,0 +1,181 @@
+@use '../shared/inventory-page' as page;
+
+.kpis {
+  @include page.shell;
+}
+
+.kpis__header {
+  @include page.page-header;
+}
+
+.kpis__subtitle {
+  @include page.page-subtitle;
+}
+
+.kpis__filters {
+  @include page.filter-bar;
+}
+
+.kpis__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.kpis__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.kpis__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.kpis__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.kpis__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.kpis__external {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.kpis__impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+
+  h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.kpis__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.kpis__none {
+  margin: 0;
+  opacity: 0.7;
+}
+
+.kpis__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.kpis__line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  align-items: center;
+
+  input {
+    max-width: 9rem;
+  }
+}
+
+.kpis__row--breached td {
+  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+}
+
+.kpis__none {
+  opacity: 0.6;
+  font-size: 0.85rem;
+}
+
+.kpis__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.kpis__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.kpis__tile {
+  @include page.card;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.kpis__tile-label {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.kpis__tile-value {
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.kpis__tile-unit {
+  font-size: 1rem;
+  margin-inline-start: 0.15rem;
+  opacity: 0.8;
+}
+
+.kpis__tile-basis {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.kpis__unmeasured {
+  font-size: 1rem;
+  font-weight: 400;
+  opacity: 0.55;
+}
+
+.kpis__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+}
+
+.kpis__section-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.kpis__row--stagnant td {
+  background: color-mix(in srgb, var(--p-orange-500) 8%, transparent);
+}
+
+.kpis__stagnant {
+  font-weight: 600;
+  color: var(--p-orange-500);
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}

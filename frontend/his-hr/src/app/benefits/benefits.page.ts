@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -11,7 +12,7 @@ import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { EmployeeDependent } from '../employee-dependents/employee-dependents.models';
 import { EmployeeDependentService } from '../employee-dependents/employee-dependents.service';
-import { BENEFIT_PLAN_TYPES, BenefitEnrollment, BenefitPlan } from './benefits.models';
+import { BENEFIT_ENROLLMENT_STATUSES, BENEFIT_PLAN_TYPES, BenefitEnrollment, BenefitPlan } from './benefits.models';
 import { BenefitsService } from './benefits.service';
 
 type BenefitsTab = 'plans' | 'enrollments';
@@ -31,6 +32,7 @@ type BenefitsTab = 'plans' | 'enrollments';
     TabsModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -39,78 +41,78 @@ type BenefitsTab = 'plans' | 'enrollments';
       </div>
 
       <div class="master-data-page">
-        <h1>Benefits</h1>
+        <h1>{{ 'benefits.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="plans">Plans</p-tab>
-            <p-tab value="enrollments">Enrollments</p-tab>
+            <p-tab value="plans">{{ 'benefits.tabs.plans' | translate }}</p-tab>
+            <p-tab value="enrollments">{{ 'benefits.tabs.enrollments' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'plans') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Benefit Plan</h2>
+              <h2 class="master-data-page__card-title">{{ 'benefits.plans.newTitle' | translate }}</h2>
 
               <form [formGroup]="planForm" (ngSubmit)="createPlan()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" />
-                <gl-input label="Name" formControlName="name" [required]="true" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" />
+                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
                 <label class="master-data-page__field" for="plan-type">
-                  Plan Type
+                  {{ 'benefits.plans.planType' | translate }}
                   <p-select
                     inputId="plan-type"
                     formControlName="planType"
-                    [options]="planTypes"
+                    [options]="planTypes()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
                 <div class="eval-page__row">
-                  <gl-input label="Employer Cost" type="number" formControlName="employerCost" [required]="true" />
-                  <gl-input label="Employee Cost" type="number" formControlName="employeeCost" [required]="true" />
+                  <gl-input [label]="'benefits.plans.employerCost' | translate" type="number" formControlName="employerCost" [required]="true" />
+                  <gl-input [label]="'benefits.plans.employeeCost' | translate" type="number" formControlName="employeeCost" [required]="true" />
                 </div>
-                <gl-input label="Description" formControlName="description" placeholder="optional" />
+                <gl-input [label]="'benefits.plans.description' | translate" formControlName="description" [placeholder]="'benefits.optionalPlaceholder' | translate" />
                 <label class="master-data-page__toggle" for="plan-allows-dependents">
                   <p-checkbox inputId="plan-allows-dependents" [binary]="true" formControlName="allowsDependents" />
-                  Allows dependents
+                  {{ 'benefits.plans.allowsDependents' | translate }}
                 </label>
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingPlan()" [disabled]="planForm.invalid" (pressed)="createPlan()">Add Plan</gl-button>
+                  <gl-button [loading]="creatingPlan()" [disabled]="planForm.invalid" (pressed)="createPlan()">{{ 'benefits.plans.addButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Plans</h2>
+              <h2 class="master-data-page__card-title">{{ 'benefits.plans.listTitle' | translate }}</h2>
               <p-table [value]="plans()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Employer Cost</th>
-                    <th>Employee Cost</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'benefits.plans.employerCost' | translate }}</th>
+                    <th>{{ 'benefits.plans.employeeCost' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-p>
                   <tr>
                     <td class="master-data-page__code">{{ p.code }}</td>
                     <td>{{ p.name }}</td>
-                    <td>{{ p.planType }}</td>
+                    <td>{{ planTypeLabel(p.planType) }}</td>
                     <td>{{ p.employerCost }}</td>
                     <td>{{ p.employeeCost }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="togglePlanActive(p)">{{ p.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="togglePlanActive(p)">{{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="7" class="master-data-page__empty">No benefit plans yet.</td></tr>
+                  <tr><td colspan="7" class="master-data-page__empty">{{ 'benefits.plans.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -119,9 +121,9 @@ type BenefitsTab = 'plans' | 'enrollments';
 
         @if (activeTab() === 'enrollments') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Employee</h2>
+            <h2 class="master-data-page__card-title">{{ 'benefits.enrollments.employeeCardTitle' | translate }}</h2>
             <label class="master-data-page__field" for="enrollment-employee">
-              Employee
+              {{ 'benefits.enrollments.employee' | translate }}
               <p-select
                 inputId="enrollment-employee"
                 [(ngModel)]="selectedEmployeeIdInput"
@@ -130,7 +132,7 @@ type BenefitsTab = 'plans' | 'enrollments';
                 [options]="employeeOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="Select employee..."
+                [placeholder]="'benefits.enrollments.selectEmployee' | translate"
                 [showClear]="true"
                 [filter]="true"
                 fluid
@@ -141,55 +143,65 @@ type BenefitsTab = 'plans' | 'enrollments';
           @if (selectedEmployeeIdInput) {
             <div class="master-data-page__grid">
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">New Enrollment</h2>
+                <h2 class="master-data-page__card-title">{{ 'benefits.enrollments.newTitle' | translate }}</h2>
 
                 <form [formGroup]="enrollForm" (ngSubmit)="enroll()" class="master-data-page__form">
                   <label class="master-data-page__field" for="enrollment-plan">
-                    Benefit Plan <span aria-hidden="true">*</span>
+                    {{ 'benefits.enrollments.plan' | translate }} <span aria-hidden="true">*</span>
                     <p-select
                       inputId="enrollment-plan"
                       formControlName="benefitPlanId"
                       [options]="planOptions()"
                       optionLabel="label"
                       optionValue="value"
-                      placeholder="Select plan..."
+                      [placeholder]="'benefits.enrollments.selectPlan' | translate"
                       fluid
                     />
                   </label>
                   <label class="master-data-page__field" for="enrollment-dependent">
-                    Dependent (optional)
+                    {{ 'benefits.enrollments.dependentOptional' | translate }}
                     <p-select
                       inputId="enrollment-dependent"
                       formControlName="dependentId"
                       [options]="dependentOptions()"
                       optionLabel="label"
                       optionValue="value"
-                      placeholder="None"
+                      [placeholder]="'benefits.enrollments.noneOption' | translate"
                       [showClear]="true"
                       fluid
                     />
                   </label>
-                  <gl-input label="Effective From" type="date" placeholder="YYYY-MM-DD" formControlName="effectiveFrom" [required]="true" />
+                  <gl-input [label]="'benefits.enrollments.effectiveFrom' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="effectiveFrom" [required]="true" />
                   <div class="eval-page__row">
-                    <gl-input label="Employer Cost Override" type="number" formControlName="employerCostOverride" placeholder="optional" />
-                    <gl-input label="Employee Cost Override" type="number" formControlName="employeeCostOverride" placeholder="optional" />
+                    <gl-input
+                      [label]="'benefits.enrollments.employerCostOverride' | translate"
+                      type="number"
+                      formControlName="employerCostOverride"
+                      [placeholder]="'benefits.optionalPlaceholder' | translate"
+                    />
+                    <gl-input
+                      [label]="'benefits.enrollments.employeeCostOverride' | translate"
+                      type="number"
+                      formControlName="employeeCostOverride"
+                      [placeholder]="'benefits.optionalPlaceholder' | translate"
+                    />
                   </div>
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enroll()">Enroll</gl-button>
+                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enroll()">{{ 'benefits.enrollments.enrollButton' | translate }}</gl-button>
                   </div>
                 </form>
               </section>
 
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">Enrollments</h2>
+                <h2 class="master-data-page__card-title">{{ 'benefits.enrollments.listTitle' | translate }}</h2>
                 <p-table [value]="enrollments()" [rowHover]="true">
                   <ng-template #header>
                     <tr>
-                      <th>Plan</th>
-                      <th>Dependent</th>
-                      <th>Effective</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'benefits.enrollments.columnPlan' | translate }}</th>
+                      <th>{{ 'benefits.enrollments.columnDependent' | translate }}</th>
+                      <th>{{ 'benefits.enrollments.columnEffective' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-e>
@@ -197,30 +209,43 @@ type BenefitsTab = 'plans' | 'enrollments';
                       <td>{{ e.benefitPlanName }}</td>
                       <td>{{ e.dependentName ?? '—' }}</td>
                       <td>{{ e.effectiveFrom }}@if (e.effectiveTo) { – {{ e.effectiveTo }} }</td>
-                      <td>{{ e.status }}</td>
+                      <td>{{ enrollmentStatusLabel(e.status) }}</td>
                       <td class="master-data-page__actions-col">
                         @if (e.status === 'Active') {
-                          <gl-button variant="ghost" (pressed)="startTerminate(e)">Terminate</gl-button>
-                          <gl-button variant="ghost" (pressed)="cancelEnrollment(e)">Cancel</gl-button>
+                          <gl-button variant="ghost" (pressed)="startTerminate(e)">{{ 'benefits.enrollments.terminate' | translate }}</gl-button>
+                          <gl-button variant="ghost" (pressed)="cancelEnrollment(e)">{{ 'common.cancel' | translate }}</gl-button>
                         }
                       </td>
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
-                    <tr><td colspan="5" class="master-data-page__empty">No benefit enrollments for this employee yet.</td></tr>
+                    <tr><td colspan="5" class="master-data-page__empty">{{ 'benefits.enrollments.empty' | translate }}</td></tr>
                   </ng-template>
                 </p-table>
 
                 @if (terminatingEnrollment(); as t) {
                   <div class="master-data-page__form">
-                    <div class="master-data-page__card-title">Terminate {{ t.benefitPlanName }}</div>
+                    <div class="master-data-page__card-title">{{ 'benefits.enrollments.terminateTitle' | translate: { plan: t.benefitPlanName } }}</div>
                     <div class="eval-page__row">
-                      <gl-input label="Effective To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="terminateEffectiveToInput" [ngModelOptions]="{ standalone: true }" />
-                      <gl-input label="Reason" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                      <gl-input
+                        [label]="'benefits.enrollments.effectiveTo' | translate"
+                        type="date"
+                        placeholder="YYYY-MM-DD"
+                        [(ngModel)]="terminateEffectiveToInput"
+                        [ngModelOptions]="{ standalone: true }"
+                      />
+                      <gl-input
+                        [label]="'benefits.enrollments.reason' | translate"
+                        [(ngModel)]="terminateReasonInput"
+                        [ngModelOptions]="{ standalone: true }"
+                        [placeholder]="'benefits.optionalPlaceholder' | translate"
+                      />
                     </div>
                     <div class="master-data-page__form-actions">
-                      <gl-button variant="secondary" (pressed)="terminatingEnrollment.set(null)">Cancel</gl-button>
-                      <gl-button variant="danger" [disabled]="!terminateEffectiveToInput" [loading]="terminating()" (pressed)="confirmTerminate()">Confirm Termination</gl-button>
+                      <gl-button variant="secondary" (pressed)="terminatingEnrollment.set(null)">{{ 'common.cancel' | translate }}</gl-button>
+                      <gl-button variant="danger" [disabled]="!terminateEffectiveToInput" [loading]="terminating()" (pressed)="confirmTerminate()">
+                        {{ 'benefits.enrollments.confirmTermination' | translate }}
+                      </gl-button>
                     </div>
                   </div>
                 }
@@ -239,9 +264,13 @@ export class BenefitsPage {
   private readonly dependentService = inject(EmployeeDependentService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<BenefitsTab>('plans');
-  protected readonly planTypes = [...BENEFIT_PLAN_TYPES];
+  protected readonly planTypes = computed(() => {
+    this.translate.currentLang();
+    return BENEFIT_PLAN_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`benefits.planTypes.${t.translationKey}`) }));
+  });
 
   protected readonly plans = signal<BenefitPlan[]>([]);
   protected readonly planOptions = computed(() => this.plans().map((p) => ({ label: `${p.code} — ${p.name}`, value: p.id })));
@@ -290,6 +319,16 @@ export class BenefitsPage {
     }
   }
 
+  protected planTypeLabel(name: string): string {
+    const type = BENEFIT_PLAN_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`benefits.planTypes.${type.translationKey}`) : name;
+  }
+
+  protected enrollmentStatusLabel(status: string): string {
+    const s = BENEFIT_ENROLLMENT_STATUSES.find((t) => t.name === status);
+    return s ? this.translate.instant(`benefits.enrollmentStatuses.${s.translationKey}`) : status;
+  }
+
   protected createPlan(): void {
     if (this.planForm.invalid) {
       return;
@@ -300,13 +339,13 @@ export class BenefitsPage {
 
     this.benefitsService.createPlan({ ...value, description: value.description || null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Benefit plan created.');
+        this.toastService.success(this.translate.instant('benefits.plans.toast.created'));
         this.planForm.reset({ planType: 0, employerCost: 0, employeeCost: 0, description: '', allowsDependents: false });
         this.creatingPlan.set(false);
         this.loadPlans();
       },
       error: () => {
-        this.toastService.error('Failed to create benefit plan.');
+        this.toastService.error(this.translate.instant('benefits.plans.toast.createFailed'));
         this.creatingPlan.set(false);
       },
     });
@@ -317,10 +356,10 @@ export class BenefitsPage {
 
     this.benefitsService.setPlanActive(plan.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Plan activated.' : 'Plan deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'benefits.plans.toast.activated' : 'benefits.plans.toast.deactivated'));
         this.loadPlans();
       },
-      error: () => this.toastService.error('Failed to update plan status.'),
+      error: () => this.toastService.error(this.translate.instant('benefits.plans.toast.updateStatusFailed')),
     });
   }
 
@@ -371,13 +410,13 @@ export class BenefitsPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Employee enrolled.');
+          this.toastService.success(this.translate.instant('benefits.enrollments.toast.enrolled'));
           this.enrollForm.reset({ dependentId: null, employerCostOverride: null, employeeCostOverride: null });
           this.enrolling.set(false);
           this.loadEnrollments();
         },
         error: () => {
-          this.toastService.error('Failed to enroll employee.');
+          this.toastService.error(this.translate.instant('benefits.enrollments.toast.enrollFailed'));
           this.enrolling.set(false);
         },
       });
@@ -400,13 +439,13 @@ export class BenefitsPage {
 
     this.benefitsService.terminateEnrollment(enrollment.id, this.terminateEffectiveToInput, this.terminateReasonInput || null).subscribe({
       next: () => {
-        this.toastService.success('Enrollment terminated.');
+        this.toastService.success(this.translate.instant('benefits.enrollments.toast.terminated'));
         this.terminatingEnrollment.set(null);
         this.terminating.set(false);
         this.loadEnrollments();
       },
       error: () => {
-        this.toastService.error('Failed to terminate enrollment.');
+        this.toastService.error(this.translate.instant('benefits.enrollments.toast.terminateFailed'));
         this.terminating.set(false);
       },
     });
@@ -415,10 +454,10 @@ export class BenefitsPage {
   protected cancelEnrollment(enrollment: BenefitEnrollment): void {
     this.benefitsService.cancelEnrollment(enrollment.id, null).subscribe({
       next: () => {
-        this.toastService.success('Enrollment cancelled.');
+        this.toastService.success(this.translate.instant('benefits.enrollments.toast.cancelled'));
         this.loadEnrollments();
       },
-      error: () => this.toastService.error('Failed to cancel enrollment.'),
+      error: () => this.toastService.error(this.translate.instant('benefits.enrollments.toast.cancelFailed')),
     });
   }
 }

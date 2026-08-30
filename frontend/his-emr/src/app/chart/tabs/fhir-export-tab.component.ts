@@ -11,6 +11,7 @@ import { AllergyService } from '../../allergies/allergy.service';
 import { MedicationOrder } from '../../medication-orders/medication-order.models';
 import { MedicationOrderService } from '../../medication-orders/medication-order.service';
 import { FhirExportService, FhirResourceType } from '../../interoperability/fhir-export.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
 
 /**
  * Surfaces the read-only FHIR R4 export endpoints (spec §74/§75). Only the five mapped
@@ -19,25 +20,27 @@ import { FhirExportService, FhirResourceType } from '../../interoperability/fhir
 @Component({
   selector: 'his-emr-fhir-export-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, SlicePipe, TableModule],
+  imports: [ButtonComponent, SlicePipe, TableModule, SectionCardComponent],
   template: `
     <div class="fhir-export-tab">
-      <section>
-        <h2>Patient Record</h2>
+      <his-emr-section heading="Patient record">
         <p class="fhir-export-tab__hint">
-          Export this chart's data as FHIR R4 resources. Available mappings: Patient, Encounter, Condition (diagnoses),
-          AllergyIntolerance, and MedicationRequest.
+          Export this chart's data as FHIR R4 resources. Mapped: Patient, Encounter, Condition, AllergyIntolerance,
+          MedicationRequest, Observation (vitals &amp; laboratory), Immunization, Procedure, DiagnosticReport
+          (pathology &amp; imaging), MedicationAdministration and DocumentReference. The summary bundle assembles the
+          chart into one FHIR Bundle: patient, recent encounters, diagnoses, allergies, medication orders,
+          immunizations, procedures, latest vitals and recent laboratory results.
         </p>
         <div class="fhir-export-tab__actions">
+          <gl-button (pressed)="exportSummaryBundle()">Export Summary Bundle</gl-button>
           <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, 'Patient record')">
             Export Patient Resource
           </gl-button>
         </div>
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Encounters</h2>
-        <p-table [value]="encounters()" [rowHover]="true">
+      <his-emr-section heading="Encounters">
+        <p-table [value]="encounters()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
             <tr><th>Date</th><th>Type</th><th>Reason</th><th>Actions</th></tr>
           </ng-template>
@@ -55,11 +58,10 @@ import { FhirExportService, FhirResourceType } from '../../interoperability/fhir
             <tr><td colspan="4" class="fhir-export-tab__empty">No encounters recorded.</td></tr>
           </ng-template>
         </p-table>
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Diagnoses (Condition)</h2>
-        <p-table [value]="diagnoses()" [rowHover]="true">
+      <his-emr-section heading="Diagnoses (Condition)">
+        <p-table [value]="diagnoses()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
             <tr><th>Date</th><th>Code</th><th>Description</th><th>Actions</th></tr>
           </ng-template>
@@ -77,11 +79,10 @@ import { FhirExportService, FhirResourceType } from '../../interoperability/fhir
             <tr><td colspan="4" class="fhir-export-tab__empty">No diagnoses recorded.</td></tr>
           </ng-template>
         </p-table>
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Allergies (AllergyIntolerance)</h2>
-        <p-table [value]="allergies()" [rowHover]="true">
+      <his-emr-section heading="Allergies (AllergyIntolerance)">
+        <p-table [value]="allergies()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
             <tr><th>Allergen</th><th>Severity</th><th>Status</th><th>Actions</th></tr>
           </ng-template>
@@ -99,11 +100,10 @@ import { FhirExportService, FhirResourceType } from '../../interoperability/fhir
             <tr><td colspan="4" class="fhir-export-tab__empty">No allergies recorded.</td></tr>
           </ng-template>
         </p-table>
-      </section>
+      </his-emr-section>
 
-      <section>
-        <h2>Medications (MedicationRequest)</h2>
-        <p-table [value]="medications()" [rowHover]="true">
+      <his-emr-section heading="Medications (MedicationRequest)">
+        <p-table [value]="medications()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
             <tr><th>Medication</th><th>Dose</th><th>Status</th><th>Actions</th></tr>
           </ng-template>
@@ -123,17 +123,16 @@ import { FhirExportService, FhirResourceType } from '../../interoperability/fhir
             <tr><td colspan="4" class="fhir-export-tab__empty">No medication orders recorded.</td></tr>
           </ng-template>
         </p-table>
-      </section>
+      </his-emr-section>
 
       @if (exportedJson(); as json) {
-        <section>
-          <h2>{{ exportedTitle() }}</h2>
+        <his-emr-section [heading]="exportedTitle()">
           <div class="fhir-export-tab__actions">
             <gl-button variant="secondary" (pressed)="copyJson()">Copy JSON</gl-button>
             <gl-button variant="secondary" (pressed)="downloadJson()">Download</gl-button>
           </div>
           <pre class="fhir-export-tab__json">{{ json }}</pre>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -162,6 +161,18 @@ export class FhirExportTabComponent implements OnInit {
     this.diagnosisService.listForPatient(this.patientId, null, 20).subscribe((page) => this.diagnoses.set([...page.items]));
     this.allergyService.listForPatient(this.patientId).subscribe((allergies) => this.allergies.set(allergies));
     this.medicationOrderService.listForPatient(this.patientId, null, 20).subscribe((page) => this.medications.set([...page.items]));
+  }
+
+  protected exportSummaryBundle(): void {
+    this.fhirExportService.summaryBundle(this.patientId).subscribe({
+      next: (bundle) => {
+        this.exportedJson.set(JSON.stringify(bundle, null, 2));
+        this.exportedTitle.set('FHIR Bundle — patient summary');
+        this.exportedFileName = `fhir-bundle-${this.patientId}.json`;
+      },
+      error: () =>
+        this.toastService.error('Failed to export the summary bundle. It needs read permission on every included resource type.'),
+    });
   }
 
   protected exportResource(resourceType: FhirResourceType, id: string, label: string): void {

@@ -1,29 +1,36 @@
-/** `value` must match GreenLand.Domain.Entities.Hr.AssetType. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.AssetType enum member exactly -- the API returns AssetType.ToString().
+ * `translationKey` maps to `employeeAssets.types.*` in the i18n catalogs. */
 export const ASSET_TYPES = [
-  { value: 1, label: 'Laptop' },
-  { value: 2, label: 'Desktop' },
-  { value: 3, label: 'Phone' },
-  { value: 4, label: 'SIM' },
-  { value: 5, label: 'Badge' },
-  { value: 6, label: 'Access Card' },
-  { value: 7, label: 'Keys' },
-  { value: 8, label: 'Uniform' },
-  { value: 9, label: 'Locker' },
-  { value: 10, label: 'Medical Equipment' },
-  { value: 11, label: 'Vehicle' },
-  { value: 12, label: 'Other' },
+  { value: 1, name: 'Laptop', translationKey: 'laptop' },
+  { value: 2, name: 'Desktop', translationKey: 'desktop' },
+  { value: 3, name: 'Phone', translationKey: 'phone' },
+  { value: 4, name: 'Sim', translationKey: 'sim' },
+  { value: 5, name: 'Badge', translationKey: 'badge' },
+  { value: 6, name: 'AccessCard', translationKey: 'accessCard' },
+  { value: 7, name: 'Keys', translationKey: 'keys' },
+  { value: 8, name: 'Uniform', translationKey: 'uniform' },
+  { value: 9, name: 'Locker', translationKey: 'locker' },
+  { value: 10, name: 'MedicalEquipment', translationKey: 'medicalEquipment' },
+  { value: 11, name: 'Vehicle', translationKey: 'vehicle' },
+  { value: 12, name: 'Other', translationKey: 'other' },
 ] as const;
 
-/** `value` must match GreenLand.Domain.Entities.Hr.AssetCondition. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.AssetCondition enum member exactly -- the API returns Condition.ToString().
+ * `translationKey` maps to `employeeAssets.conditions.*` in the i18n catalogs. */
 export const ASSET_CONDITIONS = [
-  { value: 1, label: 'New' },
-  { value: 2, label: 'Good' },
-  { value: 3, label: 'Fair' },
-  { value: 4, label: 'Poor' },
-  { value: 5, label: 'Damaged' },
+  { value: 1, name: 'New', translationKey: 'new' },
+  { value: 2, name: 'Good', translationKey: 'good' },
+  { value: 3, name: 'Fair', translationKey: 'fair' },
+  { value: 4, name: 'Poor', translationKey: 'poor' },
+  { value: 5, name: 'Damaged', translationKey: 'damaged' },
 ] as const;
 
-export const ASSET_STATUSES = ['Issued', 'Returned'];
+/** `name` must match the GreenLand.Domain.Entities.Hr.EmployeeAssetStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `employeeAssets.statuses.*` in the i18n catalogs. */
+export const ASSET_STATUSES = [
+  { name: 'Issued', translationKey: 'issued' },
+  { name: 'Returned', translationKey: 'returned' },
+] as const;
 
 export interface EmployeeAsset {
   id: string;

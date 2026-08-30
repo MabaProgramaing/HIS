@@ -1,17 +1,19 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+// Was built on the older generic layout mixins while every other inventory page moved to the
+// shared inventory language, which is why its filter row and spacing did not match its neighbours.
+
 .stock-overview {
-  @include layout.page;
+  @include page.shell;
 }
 
 .stock-overview__header {
-  @include layout.page-header;
+  @include page.page-header;
 }
 
 .stock-overview__filters {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  flex-wrap: wrap;
+  @include page.filter-bar;
 }
 
 .stock-overview__search {
@@ -23,18 +25,13 @@
   }
 }
 
-.stock-overview__toggle {
-  @include layout.toggle-label;
-}
-
 .stock-overview__code {
   @include layout.code-cell;
 }
 
-.stock-overview__qty-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+.stock-overview__card {
+  @include page.card;
+  overflow: hidden;
 }
 
 .stock-overview__empty {

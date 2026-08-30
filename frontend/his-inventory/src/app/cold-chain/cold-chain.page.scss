@@ -1,0 +1,133 @@
+@use '../shared/inventory-page' as page;
+
+.cold-chain {
+  @include page.shell;
+}
+
+.cold-chain__header {
+  @include page.page-header;
+}
+
+.cold-chain__subtitle {
+  @include page.page-subtitle;
+}
+
+.cold-chain__filters {
+  @include page.filter-bar;
+}
+
+.cold-chain__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.cold-chain__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.cold-chain__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.cold-chain__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.cold-chain__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.cold-chain__external {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.cold-chain__impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+
+  h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.cold-chain__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.cold-chain__none {
+  margin: 0;
+  opacity: 0.7;
+}
+
+.cold-chain__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.cold-chain__line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  align-items: center;
+
+  input {
+    max-width: 9rem;
+  }
+}
+
+.cold-chain__row--breached td {
+  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+}
+
+.cold-chain__none {
+  opacity: 0.6;
+  font-size: 0.85rem;
+}
+
+.cold-chain__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.cold-chain__row--alert td {
+  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+}
+
+.cold-chain__location-name {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.cold-chain__ongoing {
+  font-weight: 600;
+  color: var(--p-red-500);
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.cold-chain__hint {
+  @include page.field-hint;
+}

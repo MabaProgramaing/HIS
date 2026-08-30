@@ -1,19 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { GoalProgressUpdate, PerformanceGoal } from './goals.models';
+import { GOAL_LEVELS, GOAL_STATUSES, GoalProgressUpdate, PerformanceGoal } from './goals.models';
 import { GoalService } from './goals.service';
 
 @Component({
   selector: 'his-hr-goal-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,74 +27,90 @@ import { GoalService } from './goals.service';
 
           <div class="contract-form__status-bar">
             <span>
-              Status: <strong>{{ g.status }}</strong> &middot; Progress: <strong>{{ g.progressPercent }}%</strong>
+              {{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong> &middot;
+              {{ 'goals.detail.progress' | translate }}: <strong>{{ g.progressPercent }}%</strong>
             </span>
             <div class="contract-form__status-actions">
               @if (g.status === 'Draft') {
-                <gl-button [loading]="actionLoading()" (pressed)="activate()">Activate</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="activate()">{{ 'common.activate' | translate }}</gl-button>
               }
               @if (g.status === 'Active') {
-                <gl-button [loading]="actionLoading()" (pressed)="complete()">Complete</gl-button>
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="cancel()">Cancel</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="complete()">{{ 'goals.detail.complete' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
               }
             </div>
           </div>
 
           @if (g.status === 'Active') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Record Progress</div>
+              <div class="contract-form__section-title">{{ 'goals.detail.recordProgress' | translate }}</div>
               <form [formGroup]="progressForm" (ngSubmit)="recordProgress()" class="master-data-page__form">
-                <gl-input label="Progress Percent" type="number" formControlName="progressPercent" [required]="true" />
-                <gl-input label="Evidence" formControlName="evidence" placeholder="optional" />
+                <gl-input [label]="'goals.detail.progressPercent' | translate" type="number" formControlName="progressPercent" [required]="true" />
+                <gl-input [label]="'goals.detail.evidence' | translate" formControlName="evidence" [placeholder]="'goals.detail.optionalPlaceholder' | translate" />
                 <label class="master-data-page__field" for="goal-updated-by-id">
-                  Updated By <span aria-hidden="true">*</span>
+                  {{ 'goals.detail.updatedBy' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="goal-updated-by-id"
                     formControlName="updatedById"
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="Select employee..."
+                    [placeholder]="'goals.detail.selectEmployee' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="recordingProgress()" [disabled]="progressForm.invalid" (pressed)="recordProgress()">Record Progress</gl-button>
+                  <gl-button [loading]="recordingProgress()" [disabled]="progressForm.invalid" (pressed)="recordProgress()">
+                    {{ 'goals.detail.recordProgress' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Ratings</div>
+            <div class="contract-form__section-title">{{ 'goals.detail.ratings' | translate }}</div>
             <div class="contract-form__row">
-              <gl-input label="Manager Rating" type="number" [(ngModel)]="managerRatingInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-button [loading]="savingManagerRating()" (pressed)="saveManagerRating()">Save Manager Rating</gl-button>
+              <gl-input
+                [label]="'goals.detail.managerRating' | translate"
+                type="number"
+                [(ngModel)]="managerRatingInput"
+                [ngModelOptions]="{ standalone: true }"
+              />
+              <gl-button [loading]="savingManagerRating()" (pressed)="saveManagerRating()">{{ 'goals.detail.saveManagerRating' | translate }}</gl-button>
             </div>
             <div class="contract-form__row">
-              <gl-input label="Employee Rating" type="number" [(ngModel)]="employeeRatingInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-button [loading]="savingEmployeeRating()" (pressed)="saveEmployeeRating()">Save Employee Rating</gl-button>
+              <gl-input
+                [label]="'goals.detail.employeeRating' | translate"
+                type="number"
+                [(ngModel)]="employeeRatingInput"
+                [ngModelOptions]="{ standalone: true }"
+              />
+              <gl-button [loading]="savingEmployeeRating()" (pressed)="saveEmployeeRating()">{{ 'goals.detail.saveEmployeeRating' | translate }}</gl-button>
             </div>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Level: {{ g.level }} &middot; Weight: {{ g.weight }}</p>
-            <p>Measurement: {{ g.measurement }} &middot; Target: {{ g.target }}@if (g.baseline) { &middot; Baseline: {{ g.baseline }} }</p>
-            <p>Due: {{ g.dueDate }}</p>
+            <div class="contract-form__section-title">{{ 'goals.detail.details' | translate }}</div>
+            <p>{{ 'goals.detail.level' | translate }}: {{ levelLabel() }} &middot; {{ 'goals.detail.weight' | translate }}: {{ g.weight }}</p>
+            <p>
+              {{ 'goals.detail.measurement' | translate }}: {{ g.measurement }} &middot; {{ 'goals.detail.target' | translate }}: {{ g.target }}
+              @if (g.baseline) { &middot; {{ 'goals.detail.baseline' | translate }}: {{ g.baseline }} }
+            </p>
+            <p>{{ 'goals.detail.due' | translate }}: {{ g.dueDate }}</p>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Progress History</div>
+            <div class="contract-form__section-title">{{ 'goals.detail.progressHistory' | translate }}</div>
             @if (progressUpdates().length === 0) {
-              <p class="privilege-detail__empty">No progress updates yet.</p>
+              <p class="privilege-detail__empty">{{ 'goals.detail.noProgressUpdates' | translate }}</p>
             } @else {
               <div class="privilege-detail__list">
                 @for (p of progressUpdates(); track p.id) {
                   <div class="privilege-detail__item">
                     <span>
-                      <strong>{{ p.progressPercent }}%</strong> by {{ p.updatedByName }} ({{ p.recordedAt.substring(0, 10) }})
+                      <strong>{{ p.progressPercent }}%</strong> {{ 'goals.detail.by' | translate }} {{ p.updatedByName }} ({{ p.recordedAt.substring(0, 10) }})
                       @if (p.evidence) { — {{ p.evidence }} }
                     </span>
                   </div>
@@ -113,6 +130,7 @@ export class GoalDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly goal = signal<PerformanceGoal | null>(null);
   protected readonly progressUpdates = signal<GoalProgressUpdate[]>([]);
@@ -121,6 +139,18 @@ export class GoalDetailPage {
   protected readonly recordingProgress = signal(false);
   protected readonly savingManagerRating = signal(false);
   protected readonly savingEmployeeRating = signal(false);
+
+  protected readonly statusLabel = computed(() => {
+    this.translate.currentLang();
+    const status = GOAL_STATUSES.find((s) => s.name === this.goal()?.status);
+    return status ? this.translate.instant(`goals.statuses.${status.translationKey}`) : (this.goal()?.status ?? '');
+  });
+
+  protected readonly levelLabel = computed(() => {
+    this.translate.currentLang();
+    const level = GOAL_LEVELS.find((l) => l.name === this.goal()?.level);
+    return level ? this.translate.instant(`goals.levels.${level.translationKey}`) : (this.goal()?.level ?? '');
+  });
 
   protected managerRatingInput: number | null = null;
   protected employeeRatingInput: number | null = null;
@@ -156,15 +186,15 @@ export class GoalDetailPage {
   }
 
   protected activate(): void {
-    this.runLifecycleAction(this.goalService.activate(this.goalId), 'Goal activated.');
+    this.runLifecycleAction(this.goalService.activate(this.goalId), this.translate.instant('goals.toast.activated'));
   }
 
   protected complete(): void {
-    this.runLifecycleAction(this.goalService.complete(this.goalId), 'Goal completed.');
+    this.runLifecycleAction(this.goalService.complete(this.goalId), this.translate.instant('goals.toast.completed'));
   }
 
   protected cancel(): void {
-    this.runLifecycleAction(this.goalService.cancel(this.goalId), 'Goal cancelled.');
+    this.runLifecycleAction(this.goalService.cancel(this.goalId), this.translate.instant('goals.toast.cancelled'));
   }
 
   protected recordProgress(): void {
@@ -182,13 +212,13 @@ export class GoalDetailPage {
 
     this.goalService.recordProgress(this.goalId, { progressPercent: value.progressPercent, evidence: value.evidence || null, updatedById: value.updatedById }).subscribe({
       next: () => {
-        this.toastService.success('Progress recorded.');
+        this.toastService.success(this.translate.instant('goals.toast.progressRecorded'));
         this.recordingProgress.set(false);
         this.progressForm.reset({ progressPercent: 0, updatedById: value.updatedById });
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record progress.');
+        this.toastService.error(this.translate.instant('goals.toast.progressFailed'));
         this.recordingProgress.set(false);
       },
     });
@@ -203,12 +233,12 @@ export class GoalDetailPage {
 
     this.goalService.setManagerRating(this.goalId, this.managerRatingInput).subscribe({
       next: () => {
-        this.toastService.success('Manager rating saved.');
+        this.toastService.success(this.translate.instant('goals.toast.managerRatingSaved'));
         this.savingManagerRating.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to save manager rating.');
+        this.toastService.error(this.translate.instant('goals.toast.managerRatingFailed'));
         this.savingManagerRating.set(false);
       },
     });
@@ -223,12 +253,12 @@ export class GoalDetailPage {
 
     this.goalService.setEmployeeRating(this.goalId, this.employeeRatingInput).subscribe({
       next: () => {
-        this.toastService.success('Employee rating saved.');
+        this.toastService.success(this.translate.instant('goals.toast.employeeRatingSaved'));
         this.savingEmployeeRating.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to save employee rating.');
+        this.toastService.error(this.translate.instant('goals.toast.employeeRatingFailed'));
         this.savingEmployeeRating.set(false);
       },
     });
@@ -244,7 +274,7 @@ export class GoalDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('goals.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });

@@ -2,18 +2,19 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { Grievance, GrievanceInvestigationNote } from './grievances.models';
+import { CONFIDENTIALITY_LEVELS, GRIEVANCE_CATEGORIES, GRIEVANCE_STATUSES, Grievance, GrievanceInvestigationNote } from './grievances.models';
 import { GrievanceService } from './grievances.service';
 
 @Component({
   selector: 'his-hr-grievance-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,36 +23,54 @@ import { GrievanceService } from './grievances.service';
 
       @if (grievance(); as g) {
         <div class="contract-form">
-          <h1>{{ g.isAnonymous ? 'Anonymous Grievance' : (g.employeeName ?? 'Grievance') }}</h1>
+          <h1>
+            {{
+              g.isAnonymous
+                ? translate.instant('grievances.detail.anonymousGrievance')
+                : (g.employeeName ?? translate.instant('grievances.detail.grievanceFallback'))
+            }}
+          </h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ g.status }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ statusKey(g.status) | translate }}</strong></span>
             <div class="contract-form__status-actions">
               @if (g.status === 'Filed') {
-                <gl-button [loading]="actionLoading()" [disabled]="!investigatorIdInput" (pressed)="assignInvestigator(g)">Assign Investigator</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="!investigatorIdInput" (pressed)="assignInvestigator(g)">
+                  {{ 'grievances.detail.assignInvestigator' | translate }}
+                </gl-button>
               }
               @if (g.status === 'UnderReview' || g.status === 'Escalated') {
-                <gl-button [loading]="actionLoading()" [disabled]="!resolutionOutcomeInput" (pressed)="resolve(g)">Resolve</gl-button>
-                <gl-button variant="danger" [loading]="actionLoading()" [disabled]="!dismissalReasonInput" (pressed)="dismiss(g)">Dismiss</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="!resolutionOutcomeInput" (pressed)="resolve(g)">
+                  {{ 'grievances.detail.resolve' | translate }}
+                </gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" [disabled]="!dismissalReasonInput" (pressed)="dismiss(g)">
+                  {{ 'grievances.detail.dismiss' | translate }}
+                </gl-button>
               }
               @if (g.status === 'UnderReview') {
-                <gl-button variant="secondary" [loading]="actionLoading()" [disabled]="!escalationReasonInput" (pressed)="escalate(g)">Escalate</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" [disabled]="!escalationReasonInput" (pressed)="escalate(g)">
+                  {{ 'grievances.detail.escalate' | translate }}
+                </gl-button>
               }
               @if ((g.status === 'Resolved' || g.status === 'Dismissed') && !g.isAppealed) {
-                <gl-button variant="secondary" [loading]="actionLoading()" [disabled]="!appealReasonInput" (pressed)="fileAppeal(g)">File Appeal</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" [disabled]="!appealReasonInput" (pressed)="fileAppeal(g)">
+                  {{ 'grievances.detail.fileAppeal' | translate }}
+                </gl-button>
               }
               @if (g.isAppealed && !g.appealResolvedAt) {
-                <gl-button [loading]="actionLoading()" [disabled]="!appealOutcomeInput" (pressed)="resolveAppeal(g)">Resolve Appeal</gl-button>
+                <gl-button [loading]="actionLoading()" [disabled]="!appealOutcomeInput" (pressed)="resolveAppeal(g)">
+                  {{ 'grievances.detail.resolveAppeal' | translate }}
+                </gl-button>
               }
             </div>
           </div>
 
           @if (g.status === 'Filed') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Assign Investigator</div>
+              <div class="contract-form__section-title">{{ 'grievances.detail.assignInvestigator' | translate }}</div>
               <div class="contract-form__row">
                 <label class="master-data-page__field" for="grievance-investigator-id-input">
-                  Investigator <span aria-hidden="true">*</span>
+                  {{ 'grievances.detail.investigator' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="grievance-investigator-id-input"
                     [(ngModel)]="investigatorIdInput"
@@ -59,81 +78,117 @@ import { GrievanceService } from './grievances.service';
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="Select investigator..."
+                    [placeholder]="'grievances.detail.selectInvestigator' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="SLA Due Date" [(ngModel)]="slaDueDateInput" [ngModelOptions]="{ standalone: true }" placeholder="optional, YYYY-MM-DD" />
+                <gl-input
+                  [label]="'grievances.detail.slaDueDate' | translate"
+                  [(ngModel)]="slaDueDateInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'grievances.detail.slaDueDatePlaceholder' | translate"
+                />
               </div>
             </section>
           }
 
           @if (g.status === 'UnderReview') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Escalate</div>
-              <gl-input label="Reason" [(ngModel)]="escalationReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'grievances.detail.escalate' | translate }}</div>
+              <gl-input [label]="'grievances.detail.reason' | translate" [(ngModel)]="escalationReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           @if (g.status === 'UnderReview' || g.status === 'Escalated') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Resolve</div>
+              <div class="contract-form__section-title">{{ 'grievances.detail.resolve' | translate }}</div>
               <div class="contract-form__row">
-                <gl-input label="Outcome" [(ngModel)]="resolutionOutcomeInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Notes" [(ngModel)]="resolutionNotesInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                <gl-input [label]="'grievances.detail.outcome' | translate" [(ngModel)]="resolutionOutcomeInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input
+                  [label]="'grievances.detail.notes' | translate"
+                  [(ngModel)]="resolutionNotesInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'grievances.detail.optionalPlaceholder' | translate"
+                />
               </div>
             </section>
 
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Dismiss</div>
-              <gl-input label="Reason" [(ngModel)]="dismissalReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'grievances.detail.dismiss' | translate }}</div>
+              <gl-input [label]="'grievances.detail.reason' | translate" [(ngModel)]="dismissalReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           @if ((g.status === 'Resolved' || g.status === 'Dismissed') && !g.isAppealed) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">File Appeal</div>
-              <gl-input label="Reason" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'grievances.detail.fileAppeal' | translate }}</div>
+              <gl-input [label]="'grievances.detail.reason' | translate" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           @if (g.isAppealed && !g.appealResolvedAt) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Resolve Appeal</div>
-              <gl-input label="Outcome" [(ngModel)]="appealOutcomeInput" [ngModelOptions]="{ standalone: true }" />
+              <div class="contract-form__section-title">{{ 'grievances.detail.resolveAppeal' | translate }}</div>
+              <gl-input [label]="'grievances.detail.outcome' | translate" [(ngModel)]="appealOutcomeInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            <p>Category: {{ g.category }} &middot; Confidentiality: {{ g.confidentialityLevel }} &middot; Filed: {{ g.filedDate }}</p>
+            <div class="contract-form__section-title">{{ 'grievances.detail.details' | translate }}</div>
+            <p>
+              {{ 'grievances.list.category' | translate }}: {{ categoryKey(g.category) | translate }}
+              &middot; {{ 'grievances.detail.confidentiality' | translate }}: {{ confidentialityKey(g.confidentialityLevel) | translate }}
+              &middot; {{ 'grievances.detail.filed' | translate }}: {{ g.filedDate }}
+            </p>
             <p>{{ g.description }}</p>
-            @if (g.againstEmployeeName) { <p>Against: {{ g.againstEmployeeName }}</p> }
-            @if (g.investigatorName) { <p>Investigator: {{ g.investigatorName }}@if (g.slaDueDate) { — SLA due {{ g.slaDueDate }} }</p> }
-            @if (g.escalationReason) { <p>Escalated: {{ g.escalationReason }}</p> }
-            @if (g.resolutionOutcome) { <p>Resolution: {{ g.resolutionOutcome }}@if (g.resolutionNotes) { — {{ g.resolutionNotes }} }</p> }
-            @if (g.dismissalReason) { <p>Dismissed: {{ g.dismissalReason }}</p> }
-            @if (g.isAppealed) { <p>Appeal: {{ g.appealReason }}@if (g.appealOutcome) { — Outcome: {{ g.appealOutcome }} }</p> }
+            @if (g.againstEmployeeName) { <p>{{ 'grievances.detail.against' | translate }}: {{ g.againstEmployeeName }}</p> }
+            @if (g.investigatorName) {
+              <p>
+                {{ 'grievances.detail.investigator' | translate }}: {{ g.investigatorName }}
+                @if (g.slaDueDate) { — {{ 'grievances.detail.slaDue' | translate }} {{ g.slaDueDate }} }
+              </p>
+            }
+            @if (g.escalationReason) { <p>{{ 'grievances.detail.escalated' | translate }}: {{ g.escalationReason }}</p> }
+            @if (g.resolutionOutcome) {
+              <p>
+                {{ 'grievances.detail.resolution' | translate }}: {{ g.resolutionOutcome }}
+                @if (g.resolutionNotes) { — {{ g.resolutionNotes }} }
+              </p>
+            }
+            @if (g.dismissalReason) { <p>{{ 'grievances.detail.dismissed' | translate }}: {{ g.dismissalReason }}</p> }
+            @if (g.isAppealed) {
+              <p>
+                {{ 'grievances.detail.appeal' | translate }}: {{ g.appealReason }}
+                @if (g.appealOutcome) { — {{ 'grievances.detail.outcome' | translate }}: {{ g.appealOutcome }} }
+              </p>
+            }
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Add Investigation Note</div>
+            <div class="contract-form__section-title">{{ 'grievances.detail.addNote' | translate }}</div>
             <form (ngSubmit)="addNote(g)" class="master-data-page__form">
               <div class="contract-form__row">
-                <gl-input label="Note" [(ngModel)]="newNoteInput" [ngModelOptions]="{ standalone: true }" name="newNote" />
-                <gl-input label="Recorded By" [(ngModel)]="newNoteRecordedByInput" [ngModelOptions]="{ standalone: true }" name="newNoteRecordedBy" />
+                <gl-input [label]="'grievances.detail.note' | translate" [(ngModel)]="newNoteInput" [ngModelOptions]="{ standalone: true }" name="newNote" />
+                <gl-input
+                  [label]="'grievances.detail.recordedBy' | translate"
+                  [(ngModel)]="newNoteRecordedByInput"
+                  [ngModelOptions]="{ standalone: true }"
+                  name="newNoteRecordedBy"
+                />
               </div>
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="addingNote()" [disabled]="!newNoteInput || !newNoteRecordedByInput" (pressed)="addNote(g)">Add Note</gl-button>
+                <gl-button [loading]="addingNote()" [disabled]="!newNoteInput || !newNoteRecordedByInput" (pressed)="addNote(g)">
+                  {{ 'grievances.detail.addNote' | translate }}
+                </gl-button>
               </div>
             </form>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Investigation Notes</div>
+            <div class="contract-form__section-title">{{ 'grievances.detail.investigationNotes' | translate }}</div>
             @if (notes().length === 0) {
-              <p class="privilege-detail__empty">No investigation notes yet.</p>
+              <p class="privilege-detail__empty">{{ 'grievances.detail.noNotes' | translate }}</p>
             } @else {
               <div class="privilege-detail__list">
                 @for (n of notes(); track n.id) {
@@ -155,6 +210,7 @@ export class GrievanceDetailPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly grievance = signal<Grievance | null>(null);
   protected readonly notes = signal<GrievanceInvestigationNote[]>([]);
@@ -188,6 +244,21 @@ export class GrievanceDetailPage {
     });
   }
 
+  protected statusKey(status: string): string {
+    const match = GRIEVANCE_STATUSES.find((s) => s.name === status);
+    return match ? `grievances.statuses.${match.translationKey}` : status;
+  }
+
+  protected categoryKey(category: string): string {
+    const match = GRIEVANCE_CATEGORIES.find((c) => c.name === category);
+    return match ? `grievances.categories.${match.translationKey}` : category;
+  }
+
+  protected confidentialityKey(level: string): string {
+    const match = CONFIDENTIALITY_LEVELS.find((c) => c.name === level);
+    return match ? `grievances.confidentialityLevels.${match.translationKey}` : level;
+  }
+
   private load(): void {
     this.investigatorIdInput = null;
     this.slaDueDateInput = '';
@@ -211,7 +282,7 @@ export class GrievanceDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('grievances.toast.invalidAction'));
         this.actionLoading.set(false);
       },
     });
@@ -222,7 +293,10 @@ export class GrievanceDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.grievanceService.assignInvestigator(g.id, this.investigatorIdInput, this.slaDueDateInput || null), 'Investigator assigned.');
+    this.runLifecycleAction(
+      this.grievanceService.assignInvestigator(g.id, this.investigatorIdInput, this.slaDueDateInput || null),
+      this.translate.instant('grievances.toast.investigatorAssigned'),
+    );
   }
 
   protected escalate(g: Grievance): void {
@@ -230,7 +304,7 @@ export class GrievanceDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.grievanceService.escalate(g.id, this.escalationReasonInput), 'Grievance escalated.');
+    this.runLifecycleAction(this.grievanceService.escalate(g.id, this.escalationReasonInput), this.translate.instant('grievances.toast.escalated'));
   }
 
   protected resolve(g: Grievance): void {
@@ -238,7 +312,10 @@ export class GrievanceDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.grievanceService.resolve(g.id, this.resolutionOutcomeInput, this.resolutionNotesInput || null), 'Grievance resolved.');
+    this.runLifecycleAction(
+      this.grievanceService.resolve(g.id, this.resolutionOutcomeInput, this.resolutionNotesInput || null),
+      this.translate.instant('grievances.toast.resolved'),
+    );
   }
 
   protected dismiss(g: Grievance): void {
@@ -246,7 +323,7 @@ export class GrievanceDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.grievanceService.dismiss(g.id, this.dismissalReasonInput), 'Grievance dismissed.');
+    this.runLifecycleAction(this.grievanceService.dismiss(g.id, this.dismissalReasonInput), this.translate.instant('grievances.toast.dismissed'));
   }
 
   protected fileAppeal(g: Grievance): void {
@@ -254,7 +331,7 @@ export class GrievanceDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.grievanceService.appeal(g.id, this.appealReasonInput), 'Appeal filed.');
+    this.runLifecycleAction(this.grievanceService.appeal(g.id, this.appealReasonInput), this.translate.instant('grievances.toast.appealFiled'));
   }
 
   protected resolveAppeal(g: Grievance): void {
@@ -262,7 +339,7 @@ export class GrievanceDetailPage {
       return;
     }
 
-    this.runLifecycleAction(this.grievanceService.resolveAppeal(g.id, this.appealOutcomeInput), 'Appeal resolved.');
+    this.runLifecycleAction(this.grievanceService.resolveAppeal(g.id, this.appealOutcomeInput), this.translate.instant('grievances.toast.appealResolved'));
   }
 
   protected addNote(g: Grievance): void {
@@ -274,14 +351,14 @@ export class GrievanceDetailPage {
 
     this.grievanceService.addInvestigationNote(g.id, this.newNoteInput, this.newNoteRecordedByInput).subscribe({
       next: () => {
-        this.toastService.success('Note added.');
+        this.toastService.success(this.translate.instant('grievances.toast.noteAdded'));
         this.addingNote.set(false);
         this.newNoteInput = '';
         this.newNoteRecordedByInput = '';
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add note.');
+        this.toastService.error(this.translate.instant('grievances.toast.addNoteFailed'));
         this.addingNote.set(false);
       },
     });

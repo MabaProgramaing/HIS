@@ -27,6 +27,13 @@ public sealed class EssListMyPerformanceReviewsQueryHandler(ICurrentEmployeeReso
         var query = new ListReviewsQuery(
             employeeResult.Value.Id, request.CycleId, request.Status, Math.Max(1, request.PageNumber), Math.Clamp(request.PageSize, 1, 100));
 
-        return await new ListReviewsQueryHandler(dbContext).Handle(query, cancellationToken);
+        var result = await new ListReviewsQueryHandler(dbContext).Handle(query, cancellationToken);
+
+        if (result.IsFailure)
+            return result;
+
+        var masked = result.Value.Items.Select(r => r.WithDraftDetailsMaskedForEmployee()).ToList();
+
+        return Result.Success(new PagedResult<PerformanceReviewDto>(masked, result.Value.TotalCount, result.Value.PageNumber, result.Value.PageSize));
     }
 }

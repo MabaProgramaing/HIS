@@ -33,6 +33,7 @@ export interface MedicationOrder {
   endDate: string | null;
   indication: string | null;
   prescriberId: string;
+  prescriberName: string | null;
   status: MedicationOrderStatus;
   source: MedicationSource;
   instructions: string | null;

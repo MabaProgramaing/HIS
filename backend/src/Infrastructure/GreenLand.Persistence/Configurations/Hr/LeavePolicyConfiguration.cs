@@ -12,6 +12,7 @@ public sealed class LeavePolicyConfiguration : IEntityTypeConfiguration<LeavePol
 
         builder.HasKey(p => p.Id);
 
+        builder.Property(p => p.EffectiveFrom).IsRequired();
         builder.Property(p => p.EmployeeType).HasConversion<string>().HasMaxLength(30);
         builder.Property(p => p.Gender).HasConversion<string>().HasMaxLength(10);
         builder.Property(p => p.AnnualEntitlementDays).HasPrecision(6, 2).IsRequired();

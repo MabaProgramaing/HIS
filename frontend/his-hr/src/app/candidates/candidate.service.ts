@@ -6,6 +6,7 @@ import {
   Candidate,
   CandidateDetail,
   CreateCandidateRequest,
+  DuplicateCandidate,
   UpdateCandidateRequest,
 } from './candidate.models';
 
@@ -57,6 +58,10 @@ export class CandidateService {
 
   getById(id: string): Observable<CandidateDetail> {
     return this.apiClient.get<CandidateDetail>(`/hr/candidates/${id}`);
+  }
+
+  findDuplicates(id: string): Observable<DuplicateCandidate[]> {
+    return this.apiClient.get<DuplicateCandidate[]>(`/hr/candidates/${id}/duplicate-candidates`);
   }
 
   create(request: CreateCandidateRequest, idempotencyKey: string): Observable<{ id: string }> {

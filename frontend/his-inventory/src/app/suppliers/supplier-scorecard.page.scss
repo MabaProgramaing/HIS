@@ -4,10 +4,10 @@
   @include page.shell;
 }
 
+// The empty state centres its own contents and caps its subtitle, so the extra 96rem cap here only
+// pinned this one page to the old container width once the shell mixin widened.
 .inventory-empty {
   @include page.empty-state;
-  max-width: 96rem;
-  margin: 0 auto;
 }
 
 .supplier-scorecard__loading {
@@ -18,7 +18,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--gl-space-4);
   flex-wrap: wrap;
 }
 
@@ -59,7 +59,7 @@
 .supplier-scorecard__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .supplier-scorecard__criterion-score {

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -17,7 +18,18 @@ import { SalaryStructuresService } from './salary-structures.service';
 @Component({
   selector: 'his-hr-salary-structures-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, TagModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    FormsModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,12 +37,12 @@ import { SalaryStructuresService } from './salary-structures.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Salary Structures</h1>
+        <h1>{{ 'salaryStructures.title' | translate }}</h1>
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">Job Grade</h2>
+          <h2 class="master-data-page__card-title">{{ 'salaryStructures.jobGrade' | translate }}</h2>
           <label class="master-data-page__field" for="salary-job-grade">
-            Job Grade
+            {{ 'salaryStructures.jobGrade' | translate }}
             <p-select
               inputId="salary-job-grade"
               [(ngModel)]="selectedJobGradeIdInput"
@@ -39,7 +51,7 @@ import { SalaryStructuresService } from './salary-structures.service';
               [options]="jobGradeOptions()"
               optionLabel="label"
               optionValue="value"
-              placeholder="Select job grade..."
+              [placeholder]="'salaryStructures.selectJobGrade' | translate"
               [showClear]="true"
               fluid
             />
@@ -49,60 +61,60 @@ import { SalaryStructuresService } from './salary-structures.service';
         @if (selectedJobGradeIdInput) {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Salary Band</h2>
+              <h2 class="master-data-page__card-title">{{ 'salaryStructures.newBand' | translate }}</h2>
 
               <form [formGroup]="bandForm" (ngSubmit)="createBand()" class="master-data-page__form">
                 <label class="master-data-page__field" for="band-facility">
-                  Facility (blank = all facilities)
+                  {{ 'salaryStructures.facilityBlankAllFacilities' | translate }}
                   <p-select
                     inputId="band-facility"
                     formControlName="facilityId"
                     [options]="facilities()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="All facilities"
+                    [placeholder]="'salaryStructures.allFacilities' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Min Salary" type="number" formControlName="minSalary" [required]="true" />
-                <gl-input label="Mid Salary" type="number" formControlName="midSalary" [required]="true" />
-                <gl-input label="Max Salary" type="number" formControlName="maxSalary" [required]="true" />
+                <gl-input [label]="'salaryStructures.minSalary' | translate" type="number" formControlName="minSalary" [required]="true" />
+                <gl-input [label]="'salaryStructures.midSalary' | translate" type="number" formControlName="midSalary" [required]="true" />
+                <gl-input [label]="'salaryStructures.maxSalary' | translate" type="number" formControlName="maxSalary" [required]="true" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingBand()" [disabled]="bandForm.invalid" (pressed)="createBand()">Add Band</gl-button>
+                  <gl-button [loading]="creatingBand()" [disabled]="bandForm.invalid" (pressed)="createBand()">{{ 'salaryStructures.addBand' | translate }}</gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Bands</h2>
+              <h2 class="master-data-page__card-title">{{ 'salaryStructures.bands' | translate }}</h2>
               <p-table [value]="bands()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Facility</th>
-                    <th>Min</th>
-                    <th>Mid</th>
-                    <th>Max</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.facility' | translate }}</th>
+                    <th>{{ 'salaryStructures.min' | translate }}</th>
+                    <th>{{ 'salaryStructures.mid' | translate }}</th>
+                    <th>{{ 'salaryStructures.max' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-b>
                   <tr class="master-data-page__row" (click)="selectBand(b)">
-                    <td>{{ b.facilityName ?? 'All facilities' }}</td>
+                    <td>{{ b.facilityName ?? ('salaryStructures.allFacilities' | translate) }}</td>
                     <td>{{ b.minSalary }}</td>
                     <td>{{ b.midSalary }}</td>
                     <td>{{ b.maxSalary }}</td>
-                    <td><p-tag [severity]="b.isActive ? 'success' : 'secondary'" [value]="b.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="b.isActive ? 'success' : 'secondary'" [value]="(b.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
                       <gl-button variant="ghost" (pressed)="toggleBandActive(b)">
-                        {{ b.isActive ? 'Deactivate' : 'Activate' }}
+                        {{ (b.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                       </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">No salary bands for this job grade yet.</td></tr>
+                  <tr><td colspan="6" class="master-data-page__empty">{{ 'salaryStructures.noBands' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -112,40 +124,40 @@ import { SalaryStructuresService } from './salary-structures.service';
         @if (selectedBandId()) {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Salary Step</h2>
+              <h2 class="master-data-page__card-title">{{ 'salaryStructures.newStep' | translate }}</h2>
 
               <form [formGroup]="stepForm" (ngSubmit)="createStep()" class="master-data-page__form">
-                <gl-input label="Step Number" type="number" formControlName="stepNumber" [required]="true" />
-                <gl-input label="Amount" type="number" formControlName="amount" [required]="true" />
+                <gl-input [label]="'salaryStructures.stepNumber' | translate" type="number" formControlName="stepNumber" [required]="true" />
+                <gl-input [label]="'salaryStructures.amount' | translate" type="number" formControlName="amount" [required]="true" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingStep()" [disabled]="stepForm.invalid" (pressed)="createStep()">Add Step</gl-button>
+                  <gl-button [loading]="creatingStep()" [disabled]="stepForm.invalid" (pressed)="createStep()">{{ 'salaryStructures.addStep' | translate }}</gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Steps</h2>
+              <h2 class="master-data-page__card-title">{{ 'salaryStructures.steps' | translate }}</h2>
               <p-table [value]="steps()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Step</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'salaryStructures.step' | translate }}</th>
+                    <th>{{ 'salaryStructures.amount' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-s>
                   <tr>
                     <td>{{ s.stepNumber }}</td>
                     <td>{{ s.amount }}</td>
-                    <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="s.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="(s.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleStepActive(s)">{{ s.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="toggleStepActive(s)">{{ (s.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">No salary steps for this band yet.</td></tr>
+                  <tr><td colspan="4" class="master-data-page__empty">{{ 'salaryStructures.noSteps' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -153,9 +165,9 @@ import { SalaryStructuresService } from './salary-structures.service';
         }
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">Employee Compensation</h2>
+          <h2 class="master-data-page__card-title">{{ 'salaryStructures.employeeCompensation' | translate }}</h2>
           <label class="master-data-page__field" for="salary-employee">
-            Employee
+            {{ 'salaryStructures.employee' | translate }}
             <p-select
               inputId="salary-employee"
               [(ngModel)]="selectedEmployeeIdInput"
@@ -164,7 +176,7 @@ import { SalaryStructuresService } from './salary-structures.service';
               [options]="employeeOptions()"
               optionLabel="label"
               optionValue="value"
-              placeholder="Select employee..."
+              [placeholder]="'salaryStructures.selectEmployee' | translate"
               [showClear]="true"
               [filter]="true"
               fluid
@@ -172,22 +184,22 @@ import { SalaryStructuresService } from './salary-structures.service';
           </label>
 
           @if (summary(); as s) {
-            <p>Current Salary: {{ s.currentSalary }}</p>
+            <p>{{ 'salaryStructures.currentSalary' | translate }}: {{ s.currentSalary }}</p>
             @if (s.bandMinSalary !== null) {
-              <p>Band Range: {{ s.bandMinSalary }} – {{ s.bandMidSalary }} – {{ s.bandMaxSalary }}</p>
+              <p>{{ 'salaryStructures.bandRange' | translate }}: {{ s.bandMinSalary }} – {{ s.bandMidSalary }} – {{ s.bandMaxSalary }}</p>
             }
             @if (s.compaRatio !== null) {
-              <p>Compa-Ratio: {{ s.compaRatio }}</p>
+              <p>{{ 'salaryStructures.compaRatio' | translate }}: {{ s.compaRatio }}</p>
             }
             @if (s.currentStepNumber !== null) {
-              <p>Current Step: {{ s.currentStepNumber }}</p>
+              <p>{{ 'salaryStructures.currentStep' | translate }}: {{ s.currentStepNumber }}</p>
             }
             @if (s.nextStepNumber !== null) {
-              <p>Next Step: {{ s.nextStepNumber }}</p>
+              <p>{{ 'salaryStructures.nextStep' | translate }}: {{ s.nextStepNumber }}</p>
 
               <div class="eval-page__row">
-                <gl-input label="New Contract Number" [(ngModel)]="newContractNumberInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-button [loading]="advancingStep()" [disabled]="!newContractNumberInput" (pressed)="advanceStep()">Advance to Next Step</gl-button>
+                <gl-input [label]="'salaryStructures.newContractNumber' | translate" [(ngModel)]="newContractNumberInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-button [loading]="advancingStep()" [disabled]="!newContractNumberInput" (pressed)="advanceStep()">{{ 'salaryStructures.advanceToNextStep' | translate }}</gl-button>
               </div>
             }
           }
@@ -204,6 +216,7 @@ export class SalaryStructuresPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly jobGrades = signal<JobGrade[]>([]);
   protected readonly jobGradeOptions = computed(() => this.jobGrades().map((g) => ({ label: `${g.code} — ${g.name}`, value: g.id })));
@@ -267,13 +280,13 @@ export class SalaryStructuresPage {
       .createBand({ jobGradeId: this.selectedJobGradeIdInput, facilityId: value.facilityId, minSalary: value.minSalary, midSalary: value.midSalary, maxSalary: value.maxSalary }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Salary band created.');
+          this.toastService.success(this.translate.instant('salaryStructures.toast.bandCreated'));
           this.bandForm.reset({ facilityId: null, minSalary: 0, midSalary: 0, maxSalary: 0 });
           this.creatingBand.set(false);
           this.loadBands();
         },
         error: () => {
-          this.toastService.error('Failed to create salary band.');
+          this.toastService.error(this.translate.instant('salaryStructures.toast.bandCreateFailed'));
           this.creatingBand.set(false);
         },
       });
@@ -284,10 +297,10 @@ export class SalaryStructuresPage {
 
     this.salaryService.setBandActive(band.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Band activated.' : 'Band deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'salaryStructures.toast.bandActivated' : 'salaryStructures.toast.bandDeactivated'));
         this.loadBands();
       },
-      error: () => this.toastService.error('Failed to update band status.'),
+      error: () => this.toastService.error(this.translate.instant('salaryStructures.toast.bandStatusFailed')),
     });
   }
 
@@ -308,13 +321,13 @@ export class SalaryStructuresPage {
 
     this.salaryService.createStep({ salaryBandId: bandId, stepNumber: value.stepNumber, amount: value.amount }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Salary step created.');
+        this.toastService.success(this.translate.instant('salaryStructures.toast.stepCreated'));
         this.stepForm.reset({ stepNumber: 1, amount: 0 });
         this.creatingStep.set(false);
         this.salaryService.listSteps(bandId).subscribe((steps) => this.steps.set([...steps]));
       },
       error: () => {
-        this.toastService.error('Failed to create salary step.');
+        this.toastService.error(this.translate.instant('salaryStructures.toast.stepCreateFailed'));
         this.creatingStep.set(false);
       },
     });
@@ -326,12 +339,12 @@ export class SalaryStructuresPage {
 
     this.salaryService.setStepActive(step.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Step activated.' : 'Step deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'salaryStructures.toast.stepActivated' : 'salaryStructures.toast.stepDeactivated'));
         if (bandId) {
           this.salaryService.listSteps(bandId).subscribe((steps) => this.steps.set([...steps]));
         }
       },
-      error: () => this.toastService.error('Failed to update step status.'),
+      error: () => this.toastService.error(this.translate.instant('salaryStructures.toast.stepStatusFailed')),
     });
   }
 
@@ -354,13 +367,13 @@ export class SalaryStructuresPage {
 
     this.salaryService.advanceStep(employeeId, this.newContractNumberInput).subscribe({
       next: () => {
-        this.toastService.success('Employee advanced to next step.');
+        this.toastService.success(this.translate.instant('salaryStructures.toast.advanced'));
         this.newContractNumberInput = '';
         this.advancingStep.set(false);
         this.salaryService.getEmployeeSummary(employeeId).subscribe((summary) => this.summary.set(summary));
       },
       error: () => {
-        this.toastService.error('Failed to advance step. That contract number may already be in use.');
+        this.toastService.error(this.translate.instant('salaryStructures.toast.advanceFailed'));
         this.advancingStep.set(false);
       },
     });

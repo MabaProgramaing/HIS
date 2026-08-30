@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -31,34 +32,13 @@ public sealed class PlaceClinicalOrderCommandHandler(IUnitOfWork unitOfWork, IAp
 
         // Structured orderable (policy §12): the definition matching the order type resolves the
         // OrderableName snapshot; the id stays the authoritative relationship.
-        string? orderableName = null;
-        if (request.LabTestDefinitionId is { } labTestId)
-        {
-            var name = await dbContext.LabTestDefinitions.AsNoTracking()
-                .Where(d => d.Id == labTestId && d.IsActive).Select(d => d.NameEn)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (name is null)
-                return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected lab test is not an active catalog entry."));
-            orderableName = name;
-        }
-        else if (request.RadiologyStudyDefinitionId is { } studyId)
-        {
-            var name = await dbContext.RadiologyStudyDefinitions.AsNoTracking()
-                .Where(d => d.Id == studyId && d.IsActive).Select(d => d.NameEn)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (name is null)
-                return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected radiology study is not an active catalog entry."));
-            orderableName = name;
-        }
-        else if (request.ProcedureDefinitionId is { } procedureId)
-        {
-            var name = await dbContext.ProcedureDefinitions.AsNoTracking()
-                .Where(d => d.Id == procedureId && d.IsActive).Select(d => d.NameEn)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (name is null)
-                return Result.Failure<Guid>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected procedure is not an active catalog entry."));
-            orderableName = name;
-        }
+        var orderableResult = await ClinicalReferenceResolver.ResolveOrderableNameAsync(
+            dbContext, request.LabTestDefinitionId, request.RadiologyStudyDefinitionId, request.ProcedureDefinitionId, cancellationToken);
+
+        if (!orderableResult.IsSuccess)
+            return Result.Failure<Guid>(orderableResult.FirstError);
+
+        var orderableName = orderableResult.Value;
 
         var order = ClinicalOrder.Create(
             request.PatientId,

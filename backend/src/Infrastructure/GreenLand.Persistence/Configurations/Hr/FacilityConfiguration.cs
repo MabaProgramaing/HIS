@@ -20,6 +20,7 @@ public sealed class FacilityConfiguration : IEntityTypeConfiguration<Facility>
         builder.Property(f => f.City).HasMaxLength(100);
         builder.Property(f => f.Address).HasMaxLength(500);
         builder.Property(f => f.TimeZone).HasMaxLength(100);
+        builder.Property(f => f.Currency).HasMaxLength(3);
         builder.Property(f => f.IsActive).IsRequired();
 
         builder.Property(f => f.CreatedAt).IsRequired();

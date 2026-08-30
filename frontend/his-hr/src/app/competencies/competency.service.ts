@@ -11,6 +11,7 @@ export interface RecordCompetencyAssessmentRequest {
   assessmentMethod: string | null;
   score: number | null;
   result: number;
+  level: number;
   evidence: string | null;
   expiryDate: string | null;
   reassessmentDate: string | null;
@@ -36,8 +37,14 @@ export class CompetencyService {
     return this.apiClient.get<PositionCompetency[]>(`/hr/competencies/positions/${positionId}`);
   }
 
-  linkToPosition(positionId: string, competencyId: string, isMandatory: boolean, idempotencyKey: string): Observable<string> {
-    return this.apiClient.post<string>('/hr/competencies/positions', { positionId, competencyId, isMandatory }, idempotencyKey);
+  linkToPosition(
+    positionId: string,
+    competencyId: string,
+    isMandatory: boolean,
+    requiredLevel: number,
+    idempotencyKey: string,
+  ): Observable<string> {
+    return this.apiClient.post<string>('/hr/competencies/positions', { positionId, competencyId, isMandatory, requiredLevel }, idempotencyKey);
   }
 
   unlinkFromPosition(id: string): Observable<void> {

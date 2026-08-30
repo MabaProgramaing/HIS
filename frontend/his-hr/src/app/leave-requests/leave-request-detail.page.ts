@@ -1,18 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
-import { LeaveRequest, LeaveRequestApproval } from './leave-requests.models';
+import { EssService } from '../ess/ess.service';
+import { LEAVE_REQUEST_DECISIONS, LEAVE_REQUEST_STAGES, LEAVE_REQUEST_STATUSES, LeaveRequest, LeaveRequestApproval } from './leave-requests.models';
 import { LeaveRequestService } from './leave-requests.service';
 
 @Component({
   selector: 'his-hr-leave-request-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,60 +24,57 @@ import { LeaveRequestService } from './leave-requests.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ req.startDate }} – {{ req.endDate }} ({{ req.totalDays }} day(s)@if (req.isHalfDay) { , half day })
-              &middot; Status: <strong>{{ req.status }}</strong>
-              @if (req.currentStage) { &middot; Awaiting: {{ req.currentStage }} }
+              {{ req.startDate }} – {{ req.endDate }} ({{ req.totalDays }} {{ 'leaveRequests.detail.daysUnit' | translate }}@if (req.isHalfDay) { , {{ 'leaveRequests.detail.halfDay' | translate }} })
+              &middot; {{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong>
+              @if (req.currentStage) { &middot; {{ 'leaveRequests.detail.awaiting' | translate }}: {{ stageLabel() }} }
             </span>
 
             @if (req.status === 'Pending' || (req.status === 'Approved' && !hasStarted(req))) {
               <div class="contract-form__status-actions">
-                <gl-button variant="secondary" [loading]="cancelLoading()" (pressed)="cancel()">Cancel Request</gl-button>
+                <gl-button variant="secondary" [loading]="cancelLoading()" (pressed)="cancel()">{{ 'leaveRequests.detail.cancelRequest' | translate }}</gl-button>
               </div>
             }
           </div>
 
-          @if (req.status === 'Pending') {
+          @if (req.status === 'Pending' && req.isRoutedThroughWorkflowPlatform) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Decision ({{ req.currentStage }})</div>
+              <div class="contract-form__section-title">{{ 'leaveRequests.detail.decisionSection' | translate: { stage: stageLabel() } }}</div>
+              <p>{{ 'leaveRequests.detail.routedThroughWorkflowPlatform' | translate }}</p>
+            </section>
+          }
+
+          @if (req.status === 'Pending' && !req.isRoutedThroughWorkflowPlatform) {
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ translate.instant('leaveRequests.detail.decisionSection', { stage: stageLabel() }) }}</div>
+              <p>{{ 'leaveRequests.fields.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'leaveRequests.fields.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="leave-request-approver">
-                  Approver <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="leave-request-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    placeholder="Select approver..."
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-                <gl-input label="Comments / Rejection Reason" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'leaveRequests.fields.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">Approve</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">Reject</gl-button>
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'leaveRequests.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'leaveRequests.detail.reject' | translate }}</gl-button>
               </div>
             </section>
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
-            @if (req.reason) { <p>Reason: {{ req.reason }}</p> }
-            @if (req.attachmentDocumentId) { <p>Attachment: {{ req.attachmentDocumentId }}</p> }
-            @if (req.rejectionReason) { <p>Rejection reason: {{ req.rejectionReason }}</p> }
-            @if (req.cancelledAt) { <p>Cancelled at {{ req.cancelledAt.substring(0, 16) }}@if (req.cancelledReason) { — {{ req.cancelledReason }} }</p> }
+            <div class="contract-form__section-title">{{ 'leaveRequests.detail.detailsSection' | translate }}</div>
+            @if (req.reason) { <p>{{ 'leaveRequests.fields.reason' | translate }}: {{ req.reason }}</p> }
+            @if (req.attachmentDocumentId) { <p>{{ 'leaveRequests.detail.attachment' | translate }}: {{ req.attachmentDocumentId }}</p> }
+            @if (req.rejectionReason) { <p>{{ 'leaveRequests.detail.rejectionReason' | translate }}: {{ req.rejectionReason }}</p> }
+            @if (req.cancelledAt) { <p>{{ 'leaveRequests.detail.cancelledAt' | translate }} {{ req.cancelledAt.substring(0, 16) }}@if (req.cancelledReason) { — {{ req.cancelledReason }} }</p> }
           </section>
 
           @if (approvals().length > 0) {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">Approval History</div>
+              <div class="contract-form__section-title">{{ 'leaveRequests.detail.approvalHistorySection' | translate }}</div>
               <div class="privilege-detail__list">
-                @for (a of approvals(); track a.id) {
+                @for (a of approvalRows(); track a.id) {
                   <div class="privilege-detail__item">
-                    <span><strong>{{ a.stage }}</strong> — {{ a.decision }} by {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})@if (a.comments) { — {{ a.comments }} }</span>
+                    <span><strong>{{ a.stageLabel }}</strong> — {{ a.decisionLabel }} {{ 'leaveRequests.detail.by' | translate }} {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})@if (a.comments) { — {{ a.comments }} }</span>
                   </div>
                 }
               </div>
@@ -92,23 +88,54 @@ import { LeaveRequestService } from './leave-requests.service';
 })
 export class LeaveRequestDetailPage {
   private readonly leaveRequestService = inject(LeaveRequestService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly request = signal<LeaveRequest | null>(null);
   protected readonly approvals = signal<LeaveRequestApproval[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
 
-  protected approverIdInput: string | null = null;
+  protected readonly statusLabel = computed(() => {
+    this.translate.currentLang();
+    const req = this.request();
+    return req ? this.lookupLabel(LEAVE_REQUEST_STATUSES, req.status, 'leaveRequests.statuses') : '';
+  });
+
+  protected readonly stageLabel = computed(() => {
+    this.translate.currentLang();
+    const req = this.request();
+    return req?.currentStage ? this.lookupLabel(LEAVE_REQUEST_STAGES, req.currentStage, 'leaveRequests.stages') : '';
+  });
+
+  protected readonly approvalRows = computed(() => {
+    this.translate.currentLang();
+    return this.approvals().map((a) => ({
+      ...a,
+      stageLabel: this.lookupLabel(LEAVE_REQUEST_STAGES, a.stage, 'leaveRequests.stages'),
+      decisionLabel: this.lookupLabel(LEAVE_REQUEST_DECISIONS, a.decision, 'leaveRequests.decisions'),
+    }));
+  });
+
   protected commentsInput = '';
 
   private requestId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -127,45 +154,48 @@ export class LeaveRequestDetailPage {
   private load(): void {
     this.actionLoading.set(false);
     this.cancelLoading.set(false);
-    this.approverIdInput = null;
     this.commentsInput = '';
     this.leaveRequestService.getById(this.requestId).subscribe((request) => this.request.set(request));
     this.leaveRequestService.listApprovals(this.requestId).subscribe((approvals) => this.approvals.set([...approvals]));
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.leaveRequestService.approve(this.requestId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.leaveRequestService.approve(this.requestId, approverId, this.commentsInput || null).subscribe({
       next: () => {
-        this.toastService.success('Leave request approved.');
+        this.toastService.success(this.translate.instant('leaveRequests.toast.approved'));
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this request right now.');
+        this.toastService.error(this.translate.instant('leaveRequests.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
   }
 
   protected reject(): void {
-    if (!this.approverIdInput || !this.commentsInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId || !this.commentsInput) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.leaveRequestService.reject(this.requestId, this.approverIdInput, this.commentsInput).subscribe({
+    this.leaveRequestService.reject(this.requestId, approverId, this.commentsInput).subscribe({
       next: () => {
-        this.toastService.success('Leave request rejected.');
+        this.toastService.success(this.translate.instant('leaveRequests.toast.rejected'));
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this request right now.');
+        this.toastService.error(this.translate.instant('leaveRequests.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -174,15 +204,20 @@ export class LeaveRequestDetailPage {
   protected cancel(): void {
     this.cancelLoading.set(true);
 
-    this.leaveRequestService.cancel(this.requestId, 'Cancelled via HR portal').subscribe({
+    this.leaveRequestService.cancel(this.requestId, this.translate.instant('leaveRequests.detail.cancelledViaPortal')).subscribe({
       next: () => {
-        this.toastService.success('Leave request cancelled.');
+        this.toastService.success(this.translate.instant('leaveRequests.toast.cancelled'));
         this.load();
       },
       error: () => {
-        this.toastService.error('This request can no longer be cancelled.');
+        this.toastService.error(this.translate.instant('leaveRequests.toast.cancelFailed'));
         this.cancelLoading.set(false);
       },
     });
+  }
+
+  private lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
+    const match = entries.find((e) => e.name === name);
+    return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
   }
 }

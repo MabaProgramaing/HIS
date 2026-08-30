@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, ApiClient, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   IMAGING_MODALITY_OPTIONS,
   ImagingModality,
@@ -16,105 +16,233 @@ import {
 import { ImagingStudyService } from '../../imaging-studies/imaging-study.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+/**
+ * Screens 20 and 21 -- radiology worklist and report viewer. Studies that have been performed but
+ * not yet reported are separated out, because "done" and "read" are different clinical states and
+ * only the second one answers the question. Selecting a study opens its report beside the list --
+ * indication, findings, impression, radiologist -- with the image link where a PACS reference
+ * exists (spec §26).
+ */
 @Component({
   selector: 'his-emr-imaging-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, CheckboxModule, ClinicalLookupComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    CheckboxModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="imaging-tab">
-      <section class="imaging-tab__form">
-        <h2>Order Imaging Study</h2>
-        <form [formGroup]="form" (ngSubmit)="order()">
-          <label class="imaging-tab__field" for="imaging-tab-modality">
-            Modality
-            <p-select inputId="imaging-tab-modality" formControlName="modality" [options]="modalityOptions" />
-          </label>
-
-          <his-emr-clinical-lookup [source]="studySource()" label="Study (catalog)"
-            [item]="studyItem()" (itemChange)="studyItem.set($event)" />
-
-          <gl-input label="Body Part" formControlName="bodyPart" />
-
-          <label class="imaging-tab__field" for="imaging-tab-laterality">
-            Laterality
-            <p-select inputId="imaging-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
-          </label>
-
-          <gl-input label="Indication" formControlName="indication" />
-
-          <label class="imaging-tab__field imaging-tab__field--inline" for="imaging-tab-external">
-            <p-checkbox inputId="imaging-tab-external" formControlName="isExternal" [binary]="true" />
-            External study (performed at another facility)
-          </label>
-
-          @if (form.value.isExternal) {
-            <gl-input label="Source Facility" formControlName="sourceFacility" />
-            <gl-input label="External Image Reference (PACS URL / accession number)" formControlName="externalImageReference" />
-            <gl-input label="DICOM Study Instance UID" formControlName="studyInstanceUid" />
-            <gl-input label="DICOM Series Instance UID" formControlName="seriesInstanceUid" />
-            <gl-input label="DICOM SOP Instance UID" formControlName="sopInstanceUid" />
-          }
-
-          <gl-button [loading]="ordering()" [disabled]="form.invalid" (pressed)="order()">Order Study</gl-button>
-        </form>
-      </section>
-
-      <section>
-        <h2>Imaging Studies</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (studies().length === 0) {
-          <p class="imaging-tab__empty">No imaging studies recorded.</p>
-        } @else {
-          <p-table [value]="studies()">
+      @if (awaitingReport().length > 0) {
+        <his-emr-section heading="Performed, awaiting report" [count]="awaitingReport().length">
+          <p-table [value]="awaitingReport()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Modality</th><th>Body Part</th><th>Indication</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Study</th>
+                <th>Performed</th>
+                <th>Indication</th>
+                <th class="imaging-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-study>
-              <tr>
-                <td>{{ (study.performedAt ?? study.requestedAt) ? ((study.performedAt ?? study.requestedAt) | slice: 0 : 10) : '—' }}</td>
-                <td>{{ study.modality }}</td>
-                <td>{{ study.bodyPart }} ({{ study.laterality }})</td>
+              <tr class="gl-row--warning">
+                <td class="imaging-tab__name">{{ study.modality }} — {{ study.bodyPart }}</td>
+                <td>{{ study.performedAt ? (study.performedAt | slice: 0 : 16) : '—' }}</td>
                 <td>{{ study.indication }}</td>
-                <td>{{ study.status }}{{ study.isExternal ? ' — External (' + study.sourceFacility + ')' : '' }}</td>
-                <td>
-                  @switch (study.status) {
-                    @case ('Ordered') {
-                      <gl-button variant="secondary" (pressed)="changeStatus(study, 'Scheduled')">Schedule</gl-button>
-                    }
-                    @case ('Scheduled') {
-                      <gl-button variant="secondary" (pressed)="changeStatus(study, 'InProgress')">Start</gl-button>
-                    }
-                    @case ('InProgress') {
-                      <gl-button variant="secondary" (pressed)="changeStatus(study, 'Completed')">Complete</gl-button>
-                    }
+                <td class="imaging-tab__actions-col">
+                  @if (canWrite()) {
+                    <gl-button variant="secondary" (pressed)="openReportForm(study)">Record report</gl-button>
                   }
-                  @if (study.status !== 'Reported' && study.status !== 'Cancelled') {
-                    <gl-button variant="secondary" (pressed)="openReportForm(study)">Record Report</gl-button>
-                    <gl-button variant="ghost" (pressed)="changeStatus(study, 'Cancelled')">Cancel</gl-button>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Imaging studies" [count]="loading() ? null : studies().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Order study' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+          <form class="imaging-tab__inline-form" [formGroup]="form" (ngSubmit)="order()">
+            <label class="imaging-tab__field" for="imaging-tab-modality">
+              Modality
+              <p-select inputId="imaging-tab-modality" formControlName="modality" [options]="modalityOptions" />
+            </label>
+
+            <his-emr-clinical-lookup
+              [source]="studySource()"
+              label="Study (catalog)"
+              [item]="studyItem()"
+              (itemChange)="studyItem.set($event)"
+            />
+
+            <gl-input label="Body Part" formControlName="bodyPart" />
+
+            <label class="imaging-tab__field" for="imaging-tab-laterality">
+              Laterality
+              <p-select inputId="imaging-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+            </label>
+
+            <gl-input label="Indication" formControlName="indication" />
+
+            <label class="imaging-tab__field imaging-tab__field--inline" for="imaging-tab-external">
+              <p-checkbox inputId="imaging-tab-external" formControlName="isExternal" [binary]="true" />
+              External study (performed at another facility)
+            </label>
+
+            @if (form.value.isExternal) {
+              <gl-input label="Source Facility" formControlName="sourceFacility" />
+              <gl-input label="External Image Reference (PACS URL / accession number)" formControlName="externalImageReference" />
+              <gl-input label="DICOM Study Instance UID" formControlName="studyInstanceUid" />
+              <gl-input label="DICOM Series Instance UID" formControlName="seriesInstanceUid" />
+              <gl-input label="DICOM SOP Instance UID" formControlName="sopInstanceUid" />
+            }
+
+            <gl-button [loading]="ordering()" [disabled]="form.invalid" (pressed)="order()">Order Study</gl-button>
+          </form>
+        }
+
+        @if (loading() && studies().length === 0) {
+          <p class="imaging-tab__meta">Loading imaging studies…</p>
+        } @else if (studies().length === 0) {
+          <his-emr-empty
+            message="No imaging studies recorded."
+            [actionLabel]="canWrite() && !formOpen() ? 'Order study' : null"
+            (action)="formOpen.set(true)"
+          />
+        } @else {
+          <p-table [value]="studies()" styleClass="gl-dense" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Study</th>
+                <th>Region</th>
+                <th>Ordered</th>
+                <th>Performed</th>
+                <th>Status</th>
+                <th>Report</th>
+                <th>Source</th>
+                <th class="imaging-tab__actions-col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-study>
+              <tr
+                [class.imaging-tab__row--selected]="selectedStudy()?.id === study.id"
+                (click)="selectedStudy.set(study)"
+              >
+                <td class="imaging-tab__name">{{ study.modality }}</td>
+                <td>{{ study.bodyPart }}{{ study.laterality !== 'NotApplicable' ? ' (' + study.laterality + ')' : '' }}</td>
+                <td>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 10) : '—' }}</td>
+                <td>{{ study.performedAt ? (study.performedAt | slice: 0 : 10) : '—' }}</td>
+                <td><his-emr-status-badge [value]="study.status" /></td>
+                <td>
+                  @if (study.report) {
+                    <his-emr-status-badge value="Final" />
+                  } @else {
+                    <span class="imaging-tab__meta">Not reported</span>
+                  }
+                </td>
+                <td>{{ study.isExternal ? study.sourceFacility || 'External' : 'In-house' }}</td>
+                <td class="imaging-tab__actions-col">
+                  @if (canWrite()) {
+                    @switch (study.status) {
+                      @case ('Ordered') {
+                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'Scheduled')">Schedule</gl-button>
+                      }
+                      @case ('Scheduled') {
+                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'InProgress')">Start</gl-button>
+                      }
+                      @case ('InProgress') {
+                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'Completed')">Complete</gl-button>
+                      }
+                    }
+                    @if (study.status !== 'Reported' && study.status !== 'Cancelled') {
+                      <gl-button variant="secondary" (pressed)="openReportForm(study)">Record report</gl-button>
+                      <gl-button variant="danger" (pressed)="changeStatus(study, 'Cancelled')">Cancel</gl-button>
+                    }
                   }
                 </td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older studies</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
+
+      @if (selectedStudy(); as study) {
+        <his-emr-section [heading]="study.modality + ' — ' + study.bodyPart" [subtitle]="reportSubtitle(study)">
+          <div section-actions class="imaging-tab__report-actions">
+            @if (study.externalImageReference) {
+              @if (pacsLink(study.externalImageReference); as link) {
+                <a class="imaging-tab__image-link" [href]="link" target="_blank" rel="noopener">
+                  Open in {{ pacs()?.displayName || 'PACS' }}
+                </a>
+              }
+              <a class="imaging-tab__image-link" [href]="study.externalImageReference" target="_blank" rel="noopener">View images</a>
+            }
+            <gl-button variant="secondary" (pressed)="selectedStudy.set(null)">Close</gl-button>
+          </div>
+
+          <dl class="imaging-tab__report-meta">
+            <div><dt>Status</dt><dd>{{ study.status }}</dd></div>
+            <div><dt>Clinical indication</dt><dd>{{ study.indication }}</dd></div>
+            <div><dt>Ordered</dt><dd>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 16) : '—' }}</dd></div>
+            <div><dt>Performed</dt><dd>{{ study.performedAt ? (study.performedAt | slice: 0 : 16) : '—' }}</dd></div>
+            @if (study.studyInstanceUid) {
+              <div><dt>Study UID</dt><dd class="imaging-tab__code">{{ study.studyInstanceUid }}</dd></div>
+            }
+          </dl>
+
+          @if (study.report) {
+            @if (study.findings) {
+              <h3>Findings</h3>
+              <p class="imaging-tab__report-text">{{ study.findings }}</p>
+            }
+            @if (study.impression) {
+              <h3>Impression</h3>
+              <p class="imaging-tab__report-text">{{ study.impression }}</p>
+            }
+            <h3>Report</h3>
+            <p class="imaging-tab__report-text">{{ study.report }}</p>
+          } @else {
+            <his-emr-empty
+              message="This study has not been reported yet."
+              hint="The images may exist, but no radiologist interpretation is on file."
+              [actionLabel]="canWrite() && study.status !== 'Cancelled' ? 'Record report' : null"
+              (action)="openReportForm(study)"
+            />
+          }
+        </his-emr-section>
+      }
 
       @if (reportingStudy(); as study) {
-        <section class="imaging-tab__inline-form">
-          <h3>Record Report — {{ study.modality }} {{ study.bodyPart }}</h3>
-          <form [formGroup]="reportForm" (ngSubmit)="submitReport(study.id)">
-            <gl-input label="Report" formControlName="report" />
-            <gl-input label="Impression" formControlName="impression" />
+        <his-emr-section [heading]="'Record report — ' + study.modality + ' ' + study.bodyPart">
+          <form class="imaging-tab__inline-form" [formGroup]="reportForm" (ngSubmit)="submitReport(study.id)">
             <gl-input label="Findings" formControlName="findings" />
+            <gl-input label="Impression" formControlName="impression" />
+            <gl-input label="Report" formControlName="report" />
             <gl-button [loading]="reporting()" [disabled]="reportForm.invalid" (pressed)="submitReport(study.id)">Submit</gl-button>
             <gl-button variant="secondary" (pressed)="reportingStudy.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -123,7 +251,9 @@ export class ImagingTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   private readonly studyService = inject(ImagingStudyService);
+  private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly studies = signal<ImagingStudy[]>([]);
@@ -132,6 +262,14 @@ export class ImagingTabComponent implements OnInit {
   protected readonly reporting = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly reportingStudy = signal<ImagingStudy | null>(null);
+  protected readonly selectedStudy = signal<ImagingStudy | null>(null);
+  protected readonly formOpen = signal(false);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:imaging:write'));
+
+  protected readonly awaitingReport = computed(() =>
+    this.studies().filter((study) => study.status === 'Completed' && !study.report),
+  );
 
   protected readonly modalityOptions = IMAGING_MODALITY_OPTIONS;
   protected readonly lateralityOptions = LATERALITY_OPTIONS;
@@ -164,13 +302,42 @@ export class ImagingTabComponent implements OnInit {
     findings: [''],
   });
 
+  protected readonly pacs = signal<{ urlTemplate: string; displayName: string | null; isEnabled: boolean } | null>(null);
+
+  /** The configured viewer link for a study, or null when no PACS is configured -- the seam's honest state. */
+  protected pacsLink(reference: string): string | null {
+    const configuration = this.pacs();
+
+    if (!configuration?.isEnabled || !reference) {
+      return null;
+    }
+
+    // A reference that is already a URL is the link itself; the template serves bare accession numbers.
+    if (/^https?:\/\//i.test(reference)) {
+      return null;
+    }
+
+    return configuration.urlTemplate.replace('{reference}', encodeURIComponent(reference));
+  }
+
   ngOnInit(): void {
+    this.apiClient.get<{ urlTemplate: string; displayName: string | null; isEnabled: boolean } | null>(
+      '/emr/imaging-studies/pacs-configuration',
+    ).subscribe({
+      next: (configuration) => this.pacs.set(configuration),
+      error: () => this.pacs.set(null),
+    });
+
     this.load(true);
 
     this.form.controls.modality.valueChanges.subscribe((modality) => {
       this.selectedModality.set(modality);
       this.studyItem.set(null);
     });
+  }
+
+  protected reportSubtitle(study: ImagingStudy): string {
+    return study.report ? 'Report on file' : 'No report on file';
   }
 
   protected loadMore(): void {
@@ -183,7 +350,7 @@ export class ImagingTabComponent implements OnInit {
         this.toastService.success(targetStatus === 'Cancelled' ? 'Study cancelled.' : `Study marked ${targetStatus}.`);
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to update the study status.'),
+      error: () => this.toastService.error('Failed to update the study status. No change was saved.'),
     });
   }
 
@@ -218,7 +385,7 @@ export class ImagingTabComponent implements OnInit {
         next: () => {
           this.toastService.success('Imaging study ordered.');
           this.form.reset({
-            modality: 'XRay',
+            modality: value.modality,
             bodyPart: '',
             laterality: 'NotApplicable',
             indication: '',
@@ -230,17 +397,22 @@ export class ImagingTabComponent implements OnInit {
             sopInstanceUid: '',
           });
           this.ordering.set(false);
+          this.formOpen.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to order imaging study.');
+          this.toastService.error('Failed to order the study. Nothing was saved — check the details and try again.');
           this.ordering.set(false);
         },
       });
   }
 
   protected openReportForm(study: ImagingStudy): void {
-    this.reportForm.reset({ report: '', impression: '', findings: '' });
+    this.reportForm.reset({
+      report: study.report ?? '',
+      impression: study.impression ?? '',
+      findings: study.findings ?? '',
+    });
     this.reportingStudy.set(study);
   }
 
@@ -257,10 +429,11 @@ export class ImagingTabComponent implements OnInit {
         this.toastService.success('Report recorded.');
         this.reporting.set(false);
         this.reportingStudy.set(null);
+        this.selectedStudy.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to record report.');
+        this.toastService.error('Failed to record the report. Nothing was saved.');
         this.reporting.set(false);
       },
     });

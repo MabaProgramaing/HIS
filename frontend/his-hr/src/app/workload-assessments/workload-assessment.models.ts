@@ -1,16 +1,17 @@
-/** One optional workload metric field on a WorkloadAssessment, paired with its label for the form/table. */
+/** One optional workload metric field on a WorkloadAssessment, paired with its translation key for the form/table.
+ * `translationKey` maps to `workloadAssessments.metricFields.*` in the i18n catalogs. */
 export const WORKLOAD_ASSESSMENT_METRIC_FIELDS = [
-  { key: 'patientVolume', label: 'Patient Volume' },
-  { key: 'bedOccupancy', label: 'Bed Occupancy' },
-  { key: 'admissions', label: 'Admissions' },
-  { key: 'erVisits', label: 'ER Visits' },
-  { key: 'surgeries', label: 'Surgeries' },
-  { key: 'procedures', label: 'Procedures' },
-  { key: 'labTests', label: 'Lab Tests' },
-  { key: 'imagingStudies', label: 'Imaging Studies' },
-  { key: 'nursingHours', label: 'Nursing Hours' },
-  { key: 'patientAcuityScore', label: 'Patient Acuity Score' },
-  { key: 'serviceDemandIndex', label: 'Service Demand Index' },
+  { key: 'patientVolume', translationKey: 'patientVolume' },
+  { key: 'bedOccupancy', translationKey: 'bedOccupancy' },
+  { key: 'admissions', translationKey: 'admissions' },
+  { key: 'erVisits', translationKey: 'erVisits' },
+  { key: 'surgeries', translationKey: 'surgeries' },
+  { key: 'procedures', translationKey: 'procedures' },
+  { key: 'labTests', translationKey: 'labTests' },
+  { key: 'imagingStudies', translationKey: 'imagingStudies' },
+  { key: 'nursingHours', translationKey: 'nursingHours' },
+  { key: 'patientAcuityScore', translationKey: 'patientAcuityScore' },
+  { key: 'serviceDemandIndex', translationKey: 'serviceDemandIndex' },
 ] as const;
 
 export interface WorkloadAssessment {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,7 +11,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Manufacturer } from './manufacturer.models';
 import { ManufacturerService } from './manufacturer.service';
 
@@ -20,10 +20,9 @@ import { ManufacturerService } from './manufacturer.service';
   selector: 'his-inventory-manufacturer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -36,21 +35,13 @@ import { ManufacturerService } from './manufacturer.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="manufacturer-list">
-        <header class="manufacturer-list__header">
-          <div>
-            <h1>{{ 'manufacturers.title' | translate }}</h1>
-            <p class="manufacturer-list__subtitle">{{ 'manufacturers.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:manufacturers:write')) {
-            <p-button icon="pi pi-plus" [label]="'manufacturers.newButton' | translate" (onClick)="openNew()" />
+    <his-inventory-page [title]="'manufacturers.title' | translate"
+      [subtitle]="'manufacturers.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:manufacturers:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'manufacturers.newButton' | translate" (onClick)="openNew()" />
           }
-        </header>
 
         <p-dialog
           [(visible)]="dialogVisible"
@@ -61,24 +52,24 @@ import { ManufacturerService } from './manufacturer.service';
         >
           <form [formGroup]="form" (ngSubmit)="save()" class="manufacturer-list__form">
             @if (!editingId()) {
-              <label class="manufacturer-list__field">
+              <label class="inventory-field">
                 {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
             }
-            <label class="manufacturer-list__field">
+            <label class="inventory-field">
               {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
               <input pInputText formControlName="name" />
             </label>
-            <label class="manufacturer-list__field">
+            <label class="inventory-field">
               {{ 'common.arabicName' | translate }}
               <input pInputText formControlName="arabicName" class="gl-rtl-field" />
             </label>
-            <label class="manufacturer-list__field">
+            <label class="inventory-field">
               {{ 'manufacturers.country' | translate }}
               <input pInputText formControlName="country" />
             </label>
-            <div class="manufacturer-list__form-actions">
+            <div class="inventory-dialog-actions">
               @if (editingId()) {
                 <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogVisible.set(false)" />
               }
@@ -102,7 +93,7 @@ import { ManufacturerService } from './manufacturer.service';
           />
         </p-iconfield>
 
-        <label class="manufacturer-list__toggle" for="mfr-show-inactive">
+        <label class="inventory-checkbox" for="mfr-show-inactive">
           <p-checkbox inputId="mfr-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
           {{ 'suppliers.list.showInactive' | translate }}
         </label>
@@ -142,12 +133,17 @@ import { ManufacturerService } from './manufacturer.service';
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="5">{{ 'common.noResults' | translate }}</td>
+              <td colspan="5">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'manufacturers.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'manufacturers.emptySubtitle' | translate }}</p>
+                  </div>
+                </td>
             </tr>
           </ng-template>
         </p-table>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './manufacturer-list.page.scss',
 })

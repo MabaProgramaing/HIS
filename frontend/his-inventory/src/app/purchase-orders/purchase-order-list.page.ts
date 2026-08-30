@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
 
@@ -30,9 +30,8 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
   selector: 'his-inventory-purchase-order-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -46,21 +45,13 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="purchase-order-list">
-        <header class="purchase-order-list__header">
-          <div>
-            <h1>{{ 'purchaseOrders.list.title' | translate }}</h1>
-            <p class="purchase-order-list__subtitle">{{ 'purchaseOrders.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
-            <p-button icon="pi pi-plus" [label]="'purchaseOrders.list.newButton' | translate" routerLink="/purchase-orders/new" />
+    <his-inventory-page [title]="'purchaseOrders.list.title' | translate"
+      [subtitle]="'purchaseOrders.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'purchaseOrders.list.newButton' | translate" routerLink="/purchase-orders/new" />
           }
-        </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card">
@@ -164,8 +155,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
             />
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './purchase-order-list.page.scss',
 })
@@ -184,9 +174,14 @@ export class PurchaseOrderListPage {
   private readonly statusLabelKeyByValue: Record<PurchaseOrderStatus, string> = {
     Draft: 'purchaseOrders.list.statusDraft',
     Submitted: 'purchaseOrders.list.statusSubmitted',
+    PendingExternalApproval: 'purchaseOrders.list.statusPendingExternalApproval',
     Approved: 'purchaseOrders.list.statusApproved',
+    Sent: 'purchaseOrders.list.statusSent',
+    SupplierConfirmed: 'purchaseOrders.list.statusSupplierConfirmed',
     PartiallyReceived: 'purchaseOrders.list.statusPartiallyReceived',
     Received: 'purchaseOrders.list.statusReceived',
+    FullyReceived: 'purchaseOrders.list.statusFullyReceived',
+    Closed: 'purchaseOrders.list.statusClosed',
     Cancelled: 'purchaseOrders.list.statusCancelled',
   };
 

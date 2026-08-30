@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { PayrollBankBatch, PayrollBankPaymentLine } from './payroll-bank-payments.models';
+import { PAYROLL_BANK_BATCH_STATUSES, PAYROLL_BANK_PAYMENT_LINE_STATUSES, PayrollBankBatch, PayrollBankPaymentLine } from './payroll-bank-payments.models';
 import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 
 @Component({
   selector: 'his-hr-payroll-bank-payment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,28 +23,31 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
           <h1>{{ b.batchNumber }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ b.status }}</strong> &middot; Run: {{ b.payrollRunNumber }}@if (b.bankName) { &middot; {{ b.bankName }} }</span>
+            <span>
+              {{ 'common.status' | translate }}: <strong>{{ batchStatusLabels()[b.status] ?? b.status }}</strong> &middot;
+              {{ 'payrollBankPayments.detail.runLabel' | translate }} {{ b.payrollRunNumber }}@if (b.bankName) { &middot; {{ b.bankName }} }
+            </span>
             <div class="contract-form__status-actions">
               @if (b.status === 'Generated') {
-                <gl-button [loading]="actionLoading()" (pressed)="submitBatch()">Submit</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="submitBatch()">{{ 'payrollBankPayments.detail.submit' | translate }}</gl-button>
               }
               @if (b.status === 'Submitted') {
-                <gl-button [loading]="actionLoading()" (pressed)="reconcileBatch()">Reconcile</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="reconcileBatch()">{{ 'payrollBankPayments.detail.reconcile' | translate }}</gl-button>
               }
             </div>
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Payment Lines</div>
+            <div class="contract-form__section-title">{{ 'payrollBankPayments.detail.paymentLines' | translate }}</div>
 
             <p-table [value]="lines()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Amount</th>
-                  <th>Bank Account</th>
-                  <th>Status</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'payrollBankPayments.detail.employee' | translate }}</th>
+                  <th>{{ 'payrollBankPayments.detail.amount' | translate }}</th>
+                  <th>{{ 'payrollBankPayments.detail.bankAccount' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-l>
@@ -51,27 +55,27 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
                   <td>{{ l.employeeName }}</td>
                   <td>{{ l.amount }}</td>
                   <td>{{ l.bankAccountNumberSnapshot ?? '—' }}</td>
-                  <td>{{ l.status }}@if (l.rejectionReason) { — {{ l.rejectionReason }} }</td>
+                  <td>{{ lineStatusLabels()[l.status] ?? l.status }}@if (l.rejectionReason) { — {{ l.rejectionReason }} }</td>
                   <td class="master-data-page__actions-col">
                     @if (l.status === 'Pending') {
-                      <gl-button variant="ghost" (pressed)="markPaid(l)">Mark Paid</gl-button>
-                      <gl-button variant="ghost" (pressed)="startReject(l)">Reject</gl-button>
+                      <gl-button variant="ghost" (pressed)="markPaid(l)">{{ 'payrollBankPayments.detail.markPaid' | translate }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="startReject(l)">{{ 'payrollBankPayments.detail.reject' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">No payment lines yet.</td></tr>
+                <tr><td colspan="5" class="privilege-detail__empty">{{ 'payrollBankPayments.detail.noLines' | translate }}</td></tr>
               </ng-template>
             </p-table>
 
             @if (rejectingLineId()) {
               <div class="eval-page__row">
-                <gl-input label="Rejection Reason" [required]="true" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'payrollBankPayments.detail.rejectionReason' | translate" [required]="true" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="eval-page__actions">
-                <gl-button variant="danger" [disabled]="!rejectReasonInput" (pressed)="confirmReject()">Confirm Reject</gl-button>
-                <gl-button variant="secondary" (pressed)="cancelReject()">Cancel</gl-button>
+                <gl-button variant="danger" [disabled]="!rejectReasonInput" (pressed)="confirmReject()">{{ 'payrollBankPayments.detail.confirmReject' | translate }}</gl-button>
+                <gl-button variant="secondary" (pressed)="cancelReject()">{{ 'common.cancel' | translate }}</gl-button>
               </div>
             }
           </section>
@@ -85,11 +89,26 @@ export class PayrollBankPaymentDetailPage {
   private readonly bankPaymentService = inject(PayrollBankPaymentService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
   protected readonly batch = signal<PayrollBankBatch | null>(null);
   protected readonly lines = signal<PayrollBankPaymentLine[]>([]);
   protected readonly actionLoading = signal(false);
   protected readonly rejectingLineId = signal<string | null>(null);
+
+  protected readonly batchStatusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(
+      PAYROLL_BANK_BATCH_STATUSES.map((s) => [s.name, this.translate.instant(`payrollBankPayments.batchStatuses.${s.translationKey}`)]),
+    ) as Record<string, string>;
+  });
+
+  protected readonly lineStatusLabels = computed(() => {
+    this.translate.currentLang();
+    return Object.fromEntries(
+      PAYROLL_BANK_PAYMENT_LINE_STATUSES.map((s) => [s.name, this.translate.instant(`payrollBankPayments.lineStatuses.${s.translationKey}`)]),
+    ) as Record<string, string>;
+  });
 
   protected rejectReasonInput = '';
 
@@ -118,11 +137,11 @@ export class PayrollBankPaymentDetailPage {
   }
 
   protected submitBatch(): void {
-    this.runLifecycleAction(this.bankPaymentService.submitBatch(this.batchId), 'Batch submitted.');
+    this.runLifecycleAction(this.bankPaymentService.submitBatch(this.batchId), this.translate.instant('payrollBankPayments.toast.batchSubmitted'));
   }
 
   protected reconcileBatch(): void {
-    this.runLifecycleAction(this.bankPaymentService.reconcileBatch(this.batchId), 'Batch reconciled.');
+    this.runLifecycleAction(this.bankPaymentService.reconcileBatch(this.batchId), this.translate.instant('payrollBankPayments.toast.batchReconciled'));
   }
 
   private runLifecycleAction(request$: import('rxjs').Observable<void>, successMessage: string): void {
@@ -135,7 +154,7 @@ export class PayrollBankPaymentDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this batch right now.');
+        this.toastService.error(this.translate.instant('payrollBankPayments.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -144,10 +163,10 @@ export class PayrollBankPaymentDetailPage {
   protected markPaid(line: PayrollBankPaymentLine): void {
     this.bankPaymentService.markLinePaid(line.id).subscribe({
       next: () => {
-        this.toastService.success('Line marked paid.');
+        this.toastService.success(this.translate.instant('payrollBankPayments.toast.linePaid'));
         this.loadLines();
       },
-      error: () => this.toastService.error('Failed to mark line paid.'),
+      error: () => this.toastService.error(this.translate.instant('payrollBankPayments.toast.linePaidFailed')),
     });
   }
 
@@ -169,11 +188,11 @@ export class PayrollBankPaymentDetailPage {
 
     this.bankPaymentService.rejectLine(lineId, this.rejectReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Line rejected.');
+        this.toastService.success(this.translate.instant('payrollBankPayments.toast.lineRejected'));
         this.rejectingLineId.set(null);
         this.loadLines();
       },
-      error: () => this.toastService.error('Failed to reject line.'),
+      error: () => this.toastService.error(this.translate.instant('payrollBankPayments.toast.lineRejectFailed')),
     });
   }
 }

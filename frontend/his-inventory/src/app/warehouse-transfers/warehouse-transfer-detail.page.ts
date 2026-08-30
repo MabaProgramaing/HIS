@@ -1,25 +1,21 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { WarehouseTransfer } from './warehouse-transfer.models';
 import { WarehouseTransferService } from './warehouse-transfer.service';
 
 @Component({
   selector: 'his-inventory-warehouse-transfer-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, DatePipe, ButtonModule, TableModule, TagModule, TranslatePipe, LocalizedNamePipe],
+  imports: [RouterLink, InventoryPageComponent, DatePipe, ButtonModule, TableModule, TagModule, TranslatePipe, LocalizedNamePipe],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       @if (transfer(); as transfer) {
         <div class="warehouse-transfer-detail">
           <p-button
@@ -77,7 +73,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './warehouse-transfer-detail.page.scss',
 })

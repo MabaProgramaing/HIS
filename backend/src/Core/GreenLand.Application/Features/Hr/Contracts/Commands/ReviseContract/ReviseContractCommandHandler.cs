@@ -44,7 +44,8 @@ public sealed class ReviseContractCommandHandler(IUnitOfWork unitOfWork)
             priorContract.Version + 1,
             priorContract.Id,
             request.RevisionType,
-            request.SalaryStepId);
+            request.SalaryStepId,
+            currency: priorContract.Currency);
 
         await repository.AddAsync(revisedContract, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

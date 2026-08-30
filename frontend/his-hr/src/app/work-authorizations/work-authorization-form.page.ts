@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { WORK_AUTHORIZATION_TYPES, WorkAuthorization } from './work-authorization.models';
+import { WORK_AUTHORIZATION_STATUSES, WORK_AUTHORIZATION_TYPES, WorkAuthorization } from './work-authorization.models';
 import { WorkAuthorizationService } from './work-authorization.service';
 
 @Component({
   selector: 'his-hr-work-authorization-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,54 +20,65 @@ import { WorkAuthorizationService } from './work-authorization.service';
       </div>
 
       <div class="contract-form">
-        <h1>{{ isEditMode() ? 'Work Authorization: ' + (current()?.documentNumber ?? '') : 'New Work Authorization' }}</h1>
+        <h1>
+          {{
+            translate.instant(isEditMode() ? 'workAuthorizations.form.editTitle' : 'workAuthorizations.form.newTitle', {
+              number: current()?.documentNumber ?? ''
+            })
+          }}
+        </h1>
 
         @if (isEditMode() && current(); as wa) {
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ wa.status }}</strong> (v{{ wa.version }})</span>
+            <span>
+              {{ 'common.status' | translate }}: <strong>{{ lookupLabel(WORK_AUTHORIZATION_STATUSES, wa.status, 'workAuthorizations.statuses') }}</strong>
+              ({{ translate.instant('workAuthorizations.form.versionLabel', { version: wa.version }) }})
+            </span>
             <div class="contract-form__status-actions">
               @if (wa.isCurrentVersion && (wa.status === 'Active' || wa.status === 'Expired')) {
                 <gl-button variant="secondary" (pressed)="renewing.set(!renewing())">
-                  {{ renewing() ? 'Cancel renewal' : 'Renew' }}
+                  {{ (renewing() ? 'workAuthorizations.form.cancelRenewal' : 'workAuthorizations.form.renewButton') | translate }}
                 </gl-button>
               }
               @if (wa.isCurrentVersion && wa.status !== 'Revoked') {
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="revoke()">Revoke</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="revoke()">{{ 'workAuthorizations.form.revokeButton' | translate }}</gl-button>
               }
             </div>
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Details</div>
+            <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionDetails' | translate }}</div>
             <div class="contract-form__row">
-              <div>Employee<br /><strong>{{ wa.employeeName }} ({{ wa.employeeNumber }})</strong></div>
-              <div>Type<br /><strong>{{ wa.authorizationType }}</strong></div>
+              <div>{{ 'workAuthorizations.form.employee' | translate }}<br /><strong>{{ wa.employeeName }} ({{ wa.employeeNumber }})</strong></div>
+              <div>{{ 'common.type' | translate }}<br /><strong>{{ lookupLabel(WORK_AUTHORIZATION_TYPES, wa.authorizationType, 'workAuthorizations.types') }}</strong></div>
             </div>
             <div class="contract-form__row">
-              <div>Document Number<br /><strong>{{ wa.documentNumber }}</strong></div>
-              <div>Issuing Authority<br /><strong>{{ wa.issuingAuthority }}</strong></div>
+              <div>{{ 'workAuthorizations.form.documentNumber' | translate }}<br /><strong>{{ wa.documentNumber }}</strong></div>
+              <div>{{ 'workAuthorizations.form.issuingAuthority' | translate }}<br /><strong>{{ wa.issuingAuthority }}</strong></div>
             </div>
             <div class="contract-form__row">
-              <div>Sponsor<br /><strong>{{ wa.sponsorName ?? '—' }}</strong></div>
-              <div>Issue Date<br /><strong>{{ wa.issueDate ?? '—' }}</strong></div>
+              <div>{{ 'workAuthorizations.form.sponsor' | translate }}<br /><strong>{{ wa.sponsorName ?? '—' }}</strong></div>
+              <div>{{ 'workAuthorizations.form.issueDate' | translate }}<br /><strong>{{ wa.issueDate ?? '—' }}</strong></div>
             </div>
             <div class="contract-form__row">
-              <div>Expiration Date<br /><strong>{{ wa.expirationDate ?? '—' }}</strong></div>
-              <div>Notes<br /><strong>{{ wa.notes ?? '—' }}</strong></div>
+              <div>{{ 'workAuthorizations.form.expirationDate' | translate }}<br /><strong>{{ wa.expirationDate ?? '—' }}</strong></div>
+              <div>{{ 'workAuthorizations.form.notes' | translate }}<br /><strong>{{ wa.notes ?? '—' }}</strong></div>
             </div>
           </section>
         }
 
         @if (isEditMode() && versionHistory().length > 0) {
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Version History</div>
+            <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionVersionHistory' | translate }}</div>
             <div class="credential-form__history">
               @for (v of versionHistory(); track v.id) {
                 <div class="credential-form__history-item">
                   <span>
-                    v{{ v.version }} — {{ v.authorizationType }} {{ v.documentNumber }} — {{ v.status }}
+                    {{ translate.instant('workAuthorizations.form.versionLabel', { version: v.version }) }} —
+                    {{ lookupLabel(WORK_AUTHORIZATION_TYPES, v.authorizationType, 'workAuthorizations.types') }} {{ v.documentNumber }} —
+                    {{ lookupLabel(WORK_AUTHORIZATION_STATUSES, v.status, 'workAuthorizations.statuses') }}
                     @if (v.id === current()?.id) {
-                      (viewing)
+                      {{ 'workAuthorizations.form.viewingSuffix' | translate }}
                     }
                   </span>
                   <span>{{ v.expirationDate ?? '—' }}</span>
@@ -78,51 +90,51 @@ import { WorkAuthorizationService } from './work-authorization.service';
 
         @if (isEditMode() && renewing()) {
           <form [formGroup]="renewForm" (ngSubmit)="submitRenewal()" class="contract-form__card">
-            <div class="contract-form__section-title">Renew Work Authorization</div>
+            <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionRenew' | translate }}</div>
             <div class="contract-form__row">
               <label class="contract-form__field">
-                Type <span class="contract-form__required" aria-hidden="true">*</span>
+                {{ 'common.type' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                 <select class="contract-form__select" formControlName="authorizationType">
-                  @for (t of types; track t.value) {
+                  @for (t of typeOptions(); track t.value) {
                     <option [ngValue]="t.value">{{ t.label }}</option>
                   }
                 </select>
               </label>
-              <gl-input label="Document Number" formControlName="documentNumber" [required]="true" />
+              <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
             </div>
             <div class="contract-form__row">
-              <gl-input label="Issuing Authority" formControlName="issuingAuthority" [required]="true" />
-              <gl-input label="Sponsor Name" formControlName="sponsorName" />
+              <gl-input [label]="'workAuthorizations.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
+              <gl-input [label]="'workAuthorizations.form.sponsorName' | translate" formControlName="sponsorName" />
             </div>
             <div class="contract-form__row">
-              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input label="Expiration Date" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
+              <gl-input [label]="'workAuthorizations.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input [label]="'workAuthorizations.form.expirationDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
             </div>
-            <gl-input label="Notes" formControlName="notes" />
+            <gl-input [label]="'workAuthorizations.form.notes' | translate" formControlName="notes" />
             <div class="contract-form__actions">
-              <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">Create Renewal</gl-button>
+              <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">{{ 'workAuthorizations.form.createRenewalButton' | translate }}</gl-button>
             </div>
           </form>
         }
 
         @if (!isEditMode()) {
           <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
-            <div class="contract-form__section-title">Work Authorization</div>
+            <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionWorkAuthorization' | translate }}</div>
 
             <div class="contract-form__row">
               <label class="contract-form__field">
-                Employee <span class="contract-form__required" aria-hidden="true">*</span>
+                {{ 'workAuthorizations.form.employee' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                 <select class="contract-form__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
+                  <option [ngValue]="null">{{ 'workAuthorizations.form.selectEmployee' | translate }}</option>
                   @for (employee of employees(); track employee.id) {
                     <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
                   }
                 </select>
               </label>
               <label class="contract-form__field">
-                Type <span class="contract-form__required" aria-hidden="true">*</span>
+                {{ 'common.type' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                 <select class="contract-form__select" formControlName="authorizationType">
-                  @for (t of types; track t.value) {
+                  @for (t of typeOptions(); track t.value) {
                     <option [ngValue]="t.value">{{ t.label }}</option>
                   }
                 </select>
@@ -130,21 +142,21 @@ import { WorkAuthorizationService } from './work-authorization.service';
             </div>
 
             <div class="contract-form__row">
-              <gl-input label="Document Number" formControlName="documentNumber" [required]="true" />
-              <gl-input label="Issuing Authority" formControlName="issuingAuthority" [required]="true" />
+              <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
+              <gl-input [label]="'workAuthorizations.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
             </div>
 
             <div class="contract-form__row">
-              <gl-input label="Sponsor Name" formControlName="sponsorName" />
-              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input [label]="'workAuthorizations.form.sponsorName' | translate" formControlName="sponsorName" />
+              <gl-input [label]="'workAuthorizations.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
             </div>
 
-            <gl-input label="Expiration Date" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
-            <gl-input label="Notes" formControlName="notes" />
+            <gl-input [label]="'workAuthorizations.form.expirationDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
+            <gl-input [label]="'workAuthorizations.form.notes' | translate" formControlName="notes" />
 
             <div class="contract-form__actions">
-              <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+              <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
             </div>
           </form>
         }
@@ -160,8 +172,15 @@ export class WorkAuthorizationFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly types = WORK_AUTHORIZATION_TYPES;
+  protected readonly WORK_AUTHORIZATION_STATUSES = WORK_AUTHORIZATION_STATUSES;
+  protected readonly WORK_AUTHORIZATION_TYPES = WORK_AUTHORIZATION_TYPES;
+
+  protected readonly typeOptions = computed(() => {
+    this.translate.currentLang();
+    return WORK_AUTHORIZATION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`workAuthorizations.types.${t.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
@@ -211,6 +230,11 @@ export class WorkAuthorizationFormPage {
     this.router.navigate(['/work-authorizations']);
   }
 
+  protected lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
+    const match = entries.find((e) => e.name === name);
+    return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
+  }
+
   protected save(): void {
     if (this.form.invalid) {
       return;
@@ -240,11 +264,11 @@ export class WorkAuthorizationFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Work authorization created.');
+          this.toastService.success(this.translate.instant('workAuthorizations.toast.created'));
           this.router.navigate(['/work-authorizations', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to save work authorization.');
+          this.toastService.error(this.translate.instant('workAuthorizations.toast.saveFailed'));
           this.saving.set(false);
         },
       });
@@ -274,12 +298,12 @@ export class WorkAuthorizationFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Renewal created as the new current version.');
+          this.toastService.success(this.translate.instant('workAuthorizations.toast.renewalCreated'));
           this.actionLoading.set(false);
           this.router.navigate(['/work-authorizations', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to renew work authorization.');
+          this.toastService.error(this.translate.instant('workAuthorizations.toast.renewFailed'));
           this.actionLoading.set(false);
         },
       });
@@ -294,12 +318,12 @@ export class WorkAuthorizationFormPage {
 
     this.workAuthorizationService.revoke(this.workAuthorizationId).subscribe({
       next: () => {
-        this.toastService.success('Work authorization revoked.');
+        this.toastService.success(this.translate.instant('workAuthorizations.toast.revoked'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this work authorization right now.');
+        this.toastService.error(this.translate.instant('workAuthorizations.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -318,7 +342,7 @@ export class WorkAuthorizationFormPage {
     this.current.set(wa);
 
     this.renewForm.patchValue({
-      authorizationType: this.types.find((t) => t.name === wa.authorizationType)?.value ?? 1,
+      authorizationType: WORK_AUTHORIZATION_TYPES.find((t) => t.name === wa.authorizationType)?.value ?? 1,
       documentNumber: wa.documentNumber,
       issuingAuthority: wa.issuingAuthority,
       sponsorName: wa.sponsorName,

@@ -1,20 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Contract } from './contract.models';
+import { CONTRACT_STATUSES, CONTRACT_TYPES, Contract } from './contract.models';
 import { ContractService } from './contract.service';
 
 const PAGE_SIZE = 20;
-const STATUSES = ['Draft', 'Active', 'Suspended', 'Terminated', 'Expired', 'Superseded'];
 
 @Component({
   selector: 'his-hr-contract-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,65 +23,67 @@ const STATUSES = ['Draft', 'Active', 'Suspended', 'Terminated', 'Expired', 'Supe
 
       <div class="contract-list">
         <header class="contract-list__header">
-          <h1>Contracts</h1>
-          <gl-button routerLink="/contracts/new">+ New Contract</gl-button>
+          <h1>{{ 'contracts.list.title' | translate }}</h1>
+          <gl-button routerLink="/contracts/new">{{ 'contracts.list.new' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
           <label class="contract-list__field" for="contract-status-filter">
-            Status
+            {{ 'common.status' | translate }}
             <p-select
               inputId="contract-status-filter"
-              [options]="statuses"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
               [ngModel]="status()"
               (ngModelChange)="onStatusChange($event)"
-              placeholder="All statuses"
+              [placeholder]="'contracts.list.allStatuses' | translate"
               [showClear]="true"
               fluid
             />
           </label>
 
-          <gl-button variant="secondary" (pressed)="loadExpiring()">Show expiring (90 days)</gl-button>
+          <gl-button variant="secondary" (pressed)="loadExpiring()">{{ 'contracts.list.showExpiring' | translate }}</gl-button>
           @if (showingExpiring()) {
-            <gl-button variant="secondary" (pressed)="clearExpiring()">Clear</gl-button>
+            <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'contracts.list.clear' | translate }}</gl-button>
           }
         </div>
 
-        <p-table [value]="contracts()" [loading]="loading()" [rowHover]="true">
+        <p-table [value]="contractRows()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Contract #</th>
-              <th>Employee</th>
-              <th>Type</th>
-              <th>Version</th>
-              <th>Start</th>
-              <th>End</th>
-              <th>Status</th>
+              <th>{{ 'contracts.list.columnNumber' | translate }}</th>
+              <th>{{ 'contracts.list.columnEmployee' | translate }}</th>
+              <th>{{ 'common.type' | translate }}</th>
+              <th>{{ 'contracts.list.columnVersion' | translate }}</th>
+              <th>{{ 'contracts.list.columnStart' | translate }}</th>
+              <th>{{ 'contracts.list.columnEnd' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-contract>
             <tr (click)="edit(contract)" class="contract-list__row">
               <td class="contract-list__code">{{ contract.contractNumber }}</td>
               <td>{{ contract.employeeName }} ({{ contract.employeeNumber }})</td>
-              <td>{{ contract.contractType }}</td>
-              <td>v{{ contract.version }}</td>
+              <td>{{ contract.contractTypeLabel }}</td>
+              <td>{{ translate.instant('contracts.list.versionLabel', { version: contract.version }) }}</td>
               <td>{{ contract.startDate }}</td>
               <td>{{ contract.endDate ?? '—' }}</td>
               <td>
-                <span class="contract-list__status" [attr.data-status]="contract.status">{{ contract.status }}</span>
+                <span class="contract-list__status" [attr.data-status]="contract.status">{{ contract.statusLabel }}</span>
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="7" class="contract-list__loading">No contracts found.</td></tr>
+            <tr><td colspan="7" class="contract-list__loading">{{ 'contracts.list.noResults' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         @if (totalCount() > 0) {
           <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="contract-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -93,9 +95,21 @@ export class ContractListPage {
   private readonly contractService = inject(ContractService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly statuses = STATUSES;
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return CONTRACT_STATUSES.map((s) => ({ label: this.translate.instant(`contracts.statuses.${s.translationKey}`), value: s.name }));
+  });
   protected readonly contracts = signal<Contract[]>([]);
+  protected readonly contractRows = computed(() => {
+    this.translate.currentLang();
+    return this.contracts().map((c) => ({
+      ...c,
+      statusLabel: this.lookupLabel(CONTRACT_STATUSES, c.status, 'contracts.statuses'),
+      contractTypeLabel: this.lookupLabel(CONTRACT_TYPES, c.contractType, 'contracts.types'),
+    }));
+  });
   protected readonly status = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
@@ -127,7 +141,7 @@ export class ContractListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load expiring contracts.');
+        this.toastService.error(this.translate.instant('contracts.toast.loadExpiringFailed'));
         this.loading.set(false);
       },
     });
@@ -176,9 +190,14 @@ export class ContractListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load contracts.');
+        this.toastService.error(this.translate.instant('contracts.toast.loadFailed'));
         this.loading.set(false);
       },
     });
+  }
+
+  private lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
+    const match = entries.find((e) => e.name === name);
+    return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
   }
 }

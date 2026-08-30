@@ -48,7 +48,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
     }
 
     private CreateGoodsReceiptCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator, new FakeCurrentUserService());
 
     [Fact]
     public async Task Handle_FullReceipt_PostsReceiptTransactionAndCompletesPurchaseOrder()
@@ -385,4 +385,180 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
     }
 
     public void Dispose() => _fixture.Dispose();
+
+    [Fact]
+    public async Task Handle_ReceivedStock_LandsInPendingInspectionNotAvailable()
+    {
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-PI", [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 10m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var transaction = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .SingleAsync(t => t.Type == InventoryTransactionType.Receipt);
+
+        Assert.Equal(StockStatus.PendingInspection, transaction.StockStatus);
+
+        var available = await _fixture.DbContext.StockBalances.AsNoTracking()
+            .Where(b => b.ItemId == _itemId && b.StockStatus == StockStatus.Available)
+            .SumAsync(b => b.QuantityOnHand);
+
+        Assert.Equal(0m, available);
+
+        var pending = await _fixture.DbContext.StockBalances.AsNoTracking()
+            .Where(b => b.ItemId == _itemId && b.StockStatus == StockStatus.PendingInspection)
+            .SumAsync(b => b.QuantityOnHand);
+
+        Assert.Equal(10m, pending);
+    }
+
+    [Fact]
+    public async Task Handle_MultipleBatchesOnOneLine_PostsOnePerBatchAndClosesTheLine()
+    {
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-SPLIT",
+            [
+                new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 4m, LotNumber: "LOT-A", ExpiryDate: new DateOnly(2027, 1, 31)),
+                new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 6m, LotNumber: "LOT-B", ExpiryDate: new DateOnly(2027, 7, 31)),
+            ]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var transactions = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .Where(t => t.Type == InventoryTransactionType.Receipt)
+            .ToListAsync();
+
+        Assert.Equal(2, transactions.Count);
+        Assert.Equal(10m, transactions.Sum(t => t.Quantity));
+        Assert.Equal(["LOT-A", "LOT-B"], transactions.OrderBy(t => t.LotNumber).Select(t => t.LotNumber));
+
+        // Two lots against one ordered line together close it out: nothing is still owed.
+        var po = await _fixture.DbContext.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Lines)
+            .FirstAsync(p => p.Id == _purchaseOrderId);
+
+        Assert.Equal(0m, po.TotalOpenQuantity);
+        Assert.Equal(PurchaseOrderStatus.Received, po.Status);
+    }
+
+    [Fact]
+    public async Task Handle_PartialReceiptAcrossTwoDeliveries_TracksOpenQuantity()
+    {
+        var first = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-1", [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 4m)]),
+            CancellationToken.None);
+
+        Assert.True(first.IsSuccess);
+
+        var afterFirst = await _fixture.DbContext.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Lines)
+            .FirstAsync(p => p.Id == _purchaseOrderId);
+
+        Assert.Equal(6m, afterFirst.TotalOpenQuantity);
+        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, afterFirst.Status);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var second = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-2", [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 6m)]),
+            CancellationToken.None);
+
+        Assert.True(second.IsSuccess);
+
+        var afterSecond = await _fixture.DbContext.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Lines)
+            .FirstAsync(p => p.Id == _purchaseOrderId);
+
+        Assert.Equal(0m, afterSecond.TotalOpenQuantity);
+        Assert.Equal(PurchaseOrderStatus.Received, afterSecond.Status);
+    }
+
+    [Fact]
+    public async Task Handle_BatchesExceedingTheOrderedQuantity_IsRejected()
+    {
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-OVER",
+            [
+                new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 6m, LotNumber: "LOT-A"),
+                new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 6m, LotNumber: "LOT-B"),
+            ]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("GoodsReceipt.OverReceipt", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_SameLotTwiceOnOneLine_IsRejected()
+    {
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(_purchaseOrderId, "DN-DUP",
+            [
+                new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 4m, LotNumber: "LOT-A"),
+                new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 5m, LotNumber: "lot-a"),
+            ]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("GoodsReceipt.DuplicateBatch", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_WithDiscrepancy_RecordsItAgainstTheReceipt()
+    {
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(
+                _purchaseOrderId, "DN-DISC", [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 8m)],
+                Discrepancies:
+                [
+                    new CreateGoodsReceiptDiscrepancyInput(
+                        ReceiptDiscrepancyType.ShortQuantity, "Two units short.", LineIndex: 0,
+                        ExpectedQuantity: 10m, ActualQuantity: 8m),
+                ]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var receipt = await _fixture.DbContext.GoodsReceipts.AsNoTracking()
+            .Include(g => g.Discrepancies)
+            .FirstAsync(g => g.Id == result.Value);
+
+        var discrepancy = Assert.Single(receipt.Discrepancies);
+        Assert.Equal(ReceiptDiscrepancyType.ShortQuantity, discrepancy.Type);
+        Assert.Equal(ReceiptDiscrepancyResolution.Pending, discrepancy.Resolution);
+        Assert.NotNull(discrepancy.GoodsReceiptLineId);
+    }
+
+    [Fact]
+    public async Task Handle_CapturesHeaderConditionAndEvidence()
+    {
+        var result = await CreateHandler().Handle(
+            new CreateGoodsReceiptCommand(
+                _purchaseOrderId, "DN-COND", [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, 10m)],
+                DeliveryNoteNumber: "DN-9911",
+                InvoiceReference: "INV-4471",
+                PackageCondition: PackageCondition.MinorDamage,
+                PackageConditionNote: "Corner crushed.",
+                RecordedTemperatureCelsius: 9.4m,
+                ColdChainIntact: false),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var receipt = await _fixture.DbContext.GoodsReceipts.AsNoTracking().FirstAsync(g => g.Id == result.Value);
+
+        Assert.Equal("DN-9911", receipt.DeliveryNoteNumber);
+        Assert.Equal("INV-4471", receipt.InvoiceReference);
+        Assert.Equal(PackageCondition.MinorDamage, receipt.PackageCondition);
+        Assert.Equal(9.4m, receipt.RecordedTemperatureCelsius);
+        Assert.False(receipt.ColdChainIntact);
+        Assert.Equal(_warehouseId, receipt.WarehouseId);
+        Assert.Equal(GoodsReceiptStatus.PendingInspection, receipt.Status);
+    }
 }

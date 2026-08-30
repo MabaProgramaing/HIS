@@ -31,3 +31,19 @@ export interface RequestConsultationRequest {
 }
 
 export const CONSULTATION_PRIORITY_OPTIONS: ConsultationPriority[] = ['Routine', 'Urgent', 'Stat'];
+
+/** A consultation still awaiting a consultant response (spec §58). */
+export interface PendingConsultationWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  requestedSpecialty: string;
+  clinicalQuestion: string;
+  priority: string;
+  status: string;
+  requestingProviderId: string;
+  requestingProviderName: string | null;
+  requestedAt: string;
+}

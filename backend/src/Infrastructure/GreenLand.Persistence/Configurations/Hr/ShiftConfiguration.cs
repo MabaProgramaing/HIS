@@ -22,8 +22,6 @@ public sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
         builder.Property(s => s.GracePeriodMinutes).IsRequired();
         builder.Property(s => s.MinimumHours).HasPrecision(5, 2).IsRequired();
         builder.Property(s => s.MaximumHours).HasPrecision(5, 2).IsRequired();
-        builder.Property(s => s.WeekendDay1).HasConversion<string>().HasMaxLength(20);
-        builder.Property(s => s.WeekendDay2).HasConversion<string>().HasMaxLength(20);
         builder.Property(s => s.IsActive).IsRequired();
 
         builder.Property(s => s.CreatedAt).IsRequired();

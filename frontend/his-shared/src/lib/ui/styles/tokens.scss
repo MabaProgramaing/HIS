@@ -36,8 +36,9 @@
   --gl-space-10: 2.5rem;
   --gl-space-12: 3rem;
 
-  // Typography
-  --gl-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  // Typography -- Segoe UI Variable first: it ships with Windows 11 (this deployment's default
+  // client) and renders noticeably better than classic Segoe UI at clinical-UI sizes.
+  --gl-font-family: 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --gl-font-size-sm: 0.875rem;
   --gl-font-size-base: 1rem;
   --gl-font-size-lg: 1.125rem;
@@ -51,6 +52,15 @@
   --gl-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.06);
   --gl-shadow-md: 0 4px 16px rgb(0 0 0 / 0.08);
   --gl-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.14);
+
+  // Card elevation pair: rest + hover. Softer and cooler than the generic shadows above --
+  // tuned for white cards on the tinted app canvas.
+  --gl-shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px rgb(15 23 42 / 0.05);
+  --gl-shadow-card-hover: 0 2px 4px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.09);
+
+  // Tinted canvas behind cards, and a soft primary wash for selected/hover fills.
+  --gl-color-canvas: #f4f6fa;
+  --gl-color-primary-soft: #f0fbfa;
 }
 
 [data-theme='dark'] {

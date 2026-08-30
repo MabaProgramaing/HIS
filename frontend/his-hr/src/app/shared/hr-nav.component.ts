@@ -1,478 +1,242 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-import { AuthService } from '@greenland/his-shared';
+import { AuthService, ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { TranslateService } from '@ngx-translate/core';
 
+interface HrNavEntry {
+  /** Translation key of the link label. */
+  key: string;
+  icon: string;
+  routerLink: string;
+  /** Translation key of the section heading this item opens; only the first item of a section carries it. */
+  groupKey?: string;
+  /** Permission the signed-in user must hold; absent means the link is always shown. */
+  permission?: string;
+}
+
+/**
+ * HR module navigation. A hundred and one links across sixteen areas is the largest menu in the
+ * suite, which is exactly why it is data rather than a hand-written template: the shared nav renders
+ * it, so HR gets the same collapsible sections, active state and RTL handling as every other module
+ * without a second implementation.
+ *
+ * Labels are resolved with TranslateService.instant() inside the computed rather than the pipe,
+ * because ModuleNavItem takes a plain string; reading currentLang() keeps it reactive to a language
+ * switch, the same approach his-inventory already uses.
+ */
 @Component({
   selector: 'his-hr-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [ModuleNavComponent],
   template: `
-    <nav class="hr-nav">
-      <span class="hr-nav__group-title">Self-Service</span>
-      <a class="hr-nav__link" routerLink="/ess" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🙋</span>
-        <span class="hr-nav__label">My Self-Service (ESS)</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/mss" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
-        <span class="hr-nav__label">Manager Self-Service (MSS)</span>
-      </a>
-      @if (showWorkflowAccess()) {
-        <a class="hr-nav__link" routerLink="/my-approvals" routerLinkActive="hr-nav__link--active">
-          <span class="hr-nav__icon" aria-hidden="true">✔️</span>
-          <span class="hr-nav__label">My Approvals</span>
-        </a>
-      }
-      @if (showEssAccess()) {
-        <a class="hr-nav__link" routerLink="/notifications" routerLinkActive="hr-nav__link--active">
-          <span class="hr-nav__icon" aria-hidden="true">🔔</span>
-          <span class="hr-nav__label">Notifications</span>
-        </a>
-      }
-
-      <span class="hr-nav__group-title">Organization</span>
-      <a class="hr-nav__link" routerLink="/organizations" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏢</span>
-        <span class="hr-nav__label">Organizations</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/facilities" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏥</span>
-        <span class="hr-nav__label">Facilities</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/org-units" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗂️</span>
-        <span class="hr-nav__label">Org Units</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/cost-centers" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💰</span>
-        <span class="hr-nav__label">Cost Centers</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/multi-hospital-settings" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🌐</span>
-        <span class="hr-nav__label">Multi-Hospital Settings</span>
-      </a>
-
-      <span class="hr-nav__group-title">Workforce</span>
-      <a class="hr-nav__link" routerLink="/job-master-data" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏷️</span>
-        <span class="hr-nav__label">Job Master Data</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/jobs" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💼</span>
-        <span class="hr-nav__label">Jobs</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/workforce-establishments" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Workforce Plan</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/positions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🪑</span>
-        <span class="hr-nav__label">Positions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/employees" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
-        <span class="hr-nav__label">Employees</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/work-authorizations" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🛂</span>
-        <span class="hr-nav__label">Work Authorizations</span>
-      </a>
-
-      <span class="hr-nav__group-title">Employment Lifecycle</span>
-      <a class="hr-nav__link" routerLink="/contracts" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📄</span>
-        <span class="hr-nav__label">Contracts</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/onboarding" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">✅</span>
-        <span class="hr-nav__label">Onboarding</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/probation" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⏳</span>
-        <span class="hr-nav__label">Probation</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/documents" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📎</span>
-        <span class="hr-nav__label">Documents</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/policy-documents" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Policy Documents</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/letters" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">✉️</span>
-        <span class="hr-nav__label">Letters</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/offboarding-cases" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🚪</span>
-        <span class="hr-nav__label">Offboarding</span>
-      </a>
-
-      <span class="hr-nav__group-title">Recruitment</span>
-      <a class="hr-nav__link" routerLink="/requisitions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📢</span>
-        <span class="hr-nav__label">Requisitions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/candidates" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧑‍💼</span>
-        <span class="hr-nav__label">Candidates</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/applications" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧭</span>
-        <span class="hr-nav__label">Pipeline</span>
-      </a>
-
-      <span class="hr-nav__group-title">Credentialing</span>
-      <a class="hr-nav__link" routerLink="/credentials" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🪪</span>
-        <span class="hr-nav__label">Credentials</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/privileges" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⚕️</span>
-        <span class="hr-nav__label">Privileging</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/committees" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏛️</span>
-        <span class="hr-nav__label">Committees</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/oppe" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">OPPE</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/fppe" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🔎</span>
-        <span class="hr-nav__label">FPPE</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/job-descriptions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Job Descriptions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/competencies" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🎯</span>
-        <span class="hr-nav__label">Competencies</span>
-      </a>
-
-      <span class="hr-nav__group-title">Attendance &amp; Time</span>
-      <a class="hr-nav__link" routerLink="/shifts" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🕐</span>
-        <span class="hr-nav__label">Shifts</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/public-holidays" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📅</span>
-        <span class="hr-nav__label">Public Holidays</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/biometric-devices" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🖐️</span>
-        <span class="hr-nav__label">Biometric Devices</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/attendance" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗓️</span>
-        <span class="hr-nav__label">Attendance</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/attendance-adjustments" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">✏️</span>
-        <span class="hr-nav__label">Attendance Adjustments</span>
-      </a>
-
-      <span class="hr-nav__group-title">Rostering</span>
-      <a class="hr-nav__link" routerLink="/roster-requirements" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📐</span>
-        <span class="hr-nav__label">Roster Requirements</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/roster-periods" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗒️</span>
-        <span class="hr-nav__label">Roster Periods</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/shift-marketplace" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🔄</span>
-        <span class="hr-nav__label">Shift Marketplace</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/on-call" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📟</span>
-        <span class="hr-nav__label">On-Call</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/call-back" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🚨</span>
-        <span class="hr-nav__label">Call-Back</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/overtime" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⏱️</span>
-        <span class="hr-nav__label">Overtime</span>
-      </a>
-
-      <span class="hr-nav__group-title">Leave &amp; Absence</span>
-      <a class="hr-nav__link" routerLink="/leave-config" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⚙️</span>
-        <span class="hr-nav__label">Leave Configuration</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/leave-requests" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏖️</span>
-        <span class="hr-nav__label">Leave Requests</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/leave-balances" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📒</span>
-        <span class="hr-nav__label">Leave Balances</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/absences" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🚫</span>
-        <span class="hr-nav__label">Absences</span>
-      </a>
-
-      <span class="hr-nav__group-title">Payroll</span>
-      <a class="hr-nav__link" routerLink="/payroll-components" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💵</span>
-        <span class="hr-nav__label">Payroll Components</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/payroll-runs" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧾</span>
-        <span class="hr-nav__label">Payroll Runs</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/payslips" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📄</span>
-        <span class="hr-nav__label">Payslips</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/payroll-bank-payments" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏦</span>
-        <span class="hr-nav__label">Bank Payments</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/payroll-accounting" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">Accounting</span>
-      </a>
-
-      <span class="hr-nav__group-title">Compensation &amp; Benefits</span>
-      <a class="hr-nav__link" routerLink="/salary-structures" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📈</span>
-        <span class="hr-nav__label">Salary Structures</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/compensation-requests" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💹</span>
-        <span class="hr-nav__label">Compensation Requests</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/employee-dependents" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">👪</span>
-        <span class="hr-nav__label">Dependents</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/benefits" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🎁</span>
-        <span class="hr-nav__label">Benefits</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/insurance" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏥</span>
-        <span class="hr-nav__label">Insurance</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/loans" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏦</span>
-        <span class="hr-nav__label">Loans &amp; Advances</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/expense-claims" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧾</span>
-        <span class="hr-nav__label">Expense Claims</span>
-      </a>
-
-      <span class="hr-nav__group-title">Performance &amp; Talent</span>
-      <a class="hr-nav__link" routerLink="/performance-review-cycles" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🔄</span>
-        <span class="hr-nav__label">Review Cycles</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/performance-reviews" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Performance Reviews</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/goals" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🥅</span>
-        <span class="hr-nav__label">Goals</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/calibration-sessions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⚖️</span>
-        <span class="hr-nav__label">Calibration</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/performance-improvement-plans" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📈</span>
-        <span class="hr-nav__label">Improvement Plans</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/training" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🎓</span>
-        <span class="hr-nav__label">Training</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/surveys" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📋</span>
-        <span class="hr-nav__label">Employee Surveys</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/career-development" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧭</span>
-        <span class="hr-nav__label">Career Development</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/succession-plans" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">👑</span>
-        <span class="hr-nav__label">Succession Plans</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/talent-pool" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🌟</span>
-        <span class="hr-nav__label">Talent Pool</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/promotions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⬆️</span>
-        <span class="hr-nav__label">Promotions</span>
-      </a>
-
-      <span class="hr-nav__group-title">Employee Relations &amp; Health</span>
-      <a class="hr-nav__link" routerLink="/disciplinary-cases" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">⚖️</span>
-        <span class="hr-nav__label">Disciplinary Cases</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/grievances" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📢</span>
-        <span class="hr-nav__label">Grievances</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/occupational-health" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🩺</span>
-        <span class="hr-nav__label">Occupational Health</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/vaccinations" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💉</span>
-        <span class="hr-nav__label">Vaccinations</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/exposure-incidents" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">☣️</span>
-        <span class="hr-nav__label">Exposure Incidents</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/safety-incidents" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🦺</span>
-        <span class="hr-nav__label">Safety Incidents</span>
-      </a>
-
-      <span class="hr-nav__group-title">Workforce Planning &amp; Analytics</span>
-      <a class="hr-nav__link" routerLink="/staffing-standards" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📐</span>
-        <span class="hr-nav__label">Staffing Standards</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/workload-assessments" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📈</span>
-        <span class="hr-nav__label">Workload Assessments</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/workforce-planning" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗺️</span>
-        <span class="hr-nav__label">Workforce Planning</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/workforce-costing" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧮</span>
-        <span class="hr-nav__label">Workforce Costing</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/employee" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧑‍⚕️</span>
-        <span class="hr-nav__label">Employee Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/workforce" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">👥</span>
-        <span class="hr-nav__label">Workforce Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/credentialing" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🪪</span>
-        <span class="hr-nav__label">Credentialing Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/attendance" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗓️</span>
-        <span class="hr-nav__label">Attendance Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/roster" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🗒️</span>
-        <span class="hr-nav__label">Roster Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/leave" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🏖️</span>
-        <span class="hr-nav__label">Leave Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/payroll" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🧾</span>
-        <span class="hr-nav__label">Payroll Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/performance" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📝</span>
-        <span class="hr-nav__label">Performance Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/reports/training" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🎓</span>
-        <span class="hr-nav__label">Training Reports</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/dashboards/executive" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📊</span>
-        <span class="hr-nav__label">Executive HR Dashboard</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/dashboards/clinical-workforce" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🩺</span>
-        <span class="hr-nav__label">Clinical Workforce Dashboard</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/dashboards/payroll" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💰</span>
-        <span class="hr-nav__label">Payroll Dashboard</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/dashboards/compliance" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🛡️</span>
-        <span class="hr-nav__label">Compliance Dashboard</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/compliance-exceptions" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📜</span>
-        <span class="hr-nav__label">Compliance Exceptions</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/hr-calendar" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">📅</span>
-        <span class="hr-nav__label">HR Calendar</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/predictive-analytics" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🔮</span>
-        <span class="hr-nav__label">Predictive Analytics</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/integration-hub" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🔌</span>
-        <span class="hr-nav__label">Integration Hub</span>
-      </a>
-
-      <span class="hr-nav__group-title">HR Service Desk</span>
-      <a class="hr-nav__link" routerLink="/hr-tickets" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">🎫</span>
-        <span class="hr-nav__label">Tickets</span>
-      </a>
-      <a class="hr-nav__link" routerLink="/employee-assets" routerLinkActive="hr-nav__link--active">
-        <span class="hr-nav__icon" aria-hidden="true">💻</span>
-        <span class="hr-nav__label">Employee Assets</span>
-      </a>
-
-      @if (showWorkflowsManage() || showBusinessRulesManage()) {
-        <span class="hr-nav__group-title">Automation</span>
-        @if (showWorkflowsManage()) {
-          <a class="hr-nav__link" routerLink="/workflow-definitions" routerLinkActive="hr-nav__link--active">
-            <span class="hr-nav__icon" aria-hidden="true">🔀</span>
-            <span class="hr-nav__label">Workflow Definitions</span>
-          </a>
-        }
-        @if (showBusinessRulesManage()) {
-          <a class="hr-nav__link" routerLink="/business-rules" routerLinkActive="hr-nav__link--active">
-            <span class="hr-nav__icon" aria-hidden="true">🧮</span>
-            <span class="hr-nav__label">Business Rules</span>
-          </a>
-        }
-      }
-    </nav>
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
   `,
-  styleUrl: './hr-nav.component.scss',
 })
 export class HrNavComponent {
   private readonly authService = inject(AuthService);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly showWorkflowAccess = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:access'),
-  );
+  private readonly entries: HrNavEntry[] = [
+    { key: 'nav.myEss', icon: 'pi-user', routerLink: '/ess', groupKey: 'navGroup.selfService' },
+    { key: 'nav.mss', icon: 'pi-users', routerLink: '/mss' },
+    { key: 'nav.notifications', icon: 'pi-bell', routerLink: '/notifications', permission: 'hr:ess:access' },
 
-  protected readonly showEssAccess = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).includes('hr:ess:access'),
-  );
+    { key: 'nav.organizations', icon: 'pi-building', routerLink: '/organizations', groupKey: 'navGroup.organization' },
+    { key: 'nav.facilities', icon: 'pi-building-columns', routerLink: '/facilities' },
+    { key: 'nav.orgUnits', icon: 'pi-sitemap', routerLink: '/org-units' },
+    { key: 'nav.costCenters', icon: 'pi-wallet', routerLink: '/cost-centers' },
+    { key: 'nav.multiHospitalSettings', icon: 'pi-globe', routerLink: '/multi-hospital-settings' },
+    { key: 'nav.staffDirectory', icon: 'pi-address-book', routerLink: '/staff-directory' },
+    { key: 'nav.hrRequestTypes', icon: 'pi-list-check', routerLink: '/hr-request-types' },
+    { key: 'nav.bulkImport', icon: 'pi-upload', routerLink: '/bulk-import' },
+    { key: 'nav.recordRetention', icon: 'pi-lock', routerLink: '/record-retention' },
 
-  protected readonly showWorkflowsManage = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).includes('hr:workflows:manage'),
-  );
+    { key: 'nav.jobMasterData', icon: 'pi-tag', routerLink: '/job-master-data', groupKey: 'navGroup.workforce' },
+    { key: 'nav.jobs', icon: 'pi-briefcase', routerLink: '/jobs' },
+    { key: 'nav.workforcePlan', icon: 'pi-clipboard', routerLink: '/workforce-establishments' },
+    { key: 'nav.positions', icon: 'pi-id-card', routerLink: '/positions' },
+    { key: 'nav.employees', icon: 'pi-users', routerLink: '/employees' },
+    { key: 'nav.workAuthorizations', icon: 'pi-verified', routerLink: '/work-authorizations' },
 
-  protected readonly showBusinessRulesManage = computed(() =>
-    (this.authService.currentUser()?.permissions ?? []).includes('hr:business-rules:manage'),
-  );
+    { key: 'nav.contracts', icon: 'pi-file', routerLink: '/contracts', groupKey: 'navGroup.employmentLifecycle' },
+    { key: 'nav.onboarding', icon: 'pi-check-circle', routerLink: '/onboarding' },
+    { key: 'nav.probation', icon: 'pi-hourglass', routerLink: '/probation' },
+    { key: 'nav.documents', icon: 'pi-folder', routerLink: '/documents' },
+    { key: 'nav.policyDocuments', icon: 'pi-book', routerLink: '/policy-documents' },
+    { key: 'nav.letters', icon: 'pi-envelope', routerLink: '/letters' },
+    { key: 'nav.offboarding', icon: 'pi-sign-out', routerLink: '/offboarding-cases' },
+    { key: 'nav.resignationRequests', icon: 'pi-file-export', routerLink: '/resignation-requests' },
+
+    { key: 'nav.requisitions', icon: 'pi-megaphone', routerLink: '/requisitions', groupKey: 'navGroup.recruitment' },
+    { key: 'nav.candidates', icon: 'pi-user-plus', routerLink: '/candidates' },
+    { key: 'nav.pipeline', icon: 'pi-compass', routerLink: '/applications' },
+
+    { key: 'nav.credentials', icon: 'pi-stamp', routerLink: '/credentials', groupKey: 'navGroup.credentialing' },
+    { key: 'nav.privileging', icon: 'pi-key', routerLink: '/privileges' },
+    { key: 'nav.committees', icon: 'pi-comments', routerLink: '/committees' },
+    { key: 'nav.oppe', icon: 'pi-chart-line', routerLink: '/oppe' },
+    { key: 'nav.fppe', icon: 'pi-search', routerLink: '/fppe' },
+    { key: 'nav.jobDescriptions', icon: 'pi-file-edit', routerLink: '/job-descriptions' },
+    { key: 'nav.competencies', icon: 'pi-star', routerLink: '/competencies' },
+
+    { key: 'nav.shifts', icon: 'pi-clock', routerLink: '/shifts', groupKey: 'navGroup.attendanceTime' },
+    { key: 'nav.publicHolidays', icon: 'pi-calendar', routerLink: '/public-holidays' },
+    { key: 'nav.biometricDevices', icon: 'pi-mobile', routerLink: '/biometric-devices' },
+    { key: 'nav.attendance', icon: 'pi-calendar-clock', routerLink: '/attendance' },
+    { key: 'nav.attendanceAdjustments', icon: 'pi-pencil', routerLink: '/attendance-adjustments' },
+    { key: 'nav.attendancePeriods', icon: 'pi-calendar-times', routerLink: '/attendance-periods' },
+
+    {
+      key: 'nav.rosterRequirements',
+      icon: 'pi-list-check',
+      routerLink: '/roster-requirements',
+      groupKey: 'navGroup.rostering',
+    },
+    { key: 'nav.rosterPeriods', icon: 'pi-table', routerLink: '/roster-periods' },
+    { key: 'nav.shiftMarketplace', icon: 'pi-sync', routerLink: '/shift-marketplace' },
+    { key: 'nav.onCall', icon: 'pi-phone', routerLink: '/on-call' },
+    { key: 'nav.callBack', icon: 'pi-bolt', routerLink: '/call-back' },
+    { key: 'nav.overtime', icon: 'pi-stopwatch', routerLink: '/overtime' },
+
+    { key: 'nav.leaveConfiguration', icon: 'pi-cog', routerLink: '/leave-config', groupKey: 'navGroup.leaveAbsence' },
+    { key: 'nav.leaveRequests', icon: 'pi-calendar-minus', routerLink: '/leave-requests' },
+    { key: 'nav.leaveBalances', icon: 'pi-chart-pie', routerLink: '/leave-balances' },
+    { key: 'nav.absences', icon: 'pi-ban', routerLink: '/absences' },
+
+    { key: 'nav.payrollComponents', icon: 'pi-sliders-h', routerLink: '/payroll-components', groupKey: 'navGroup.payroll' },
+    { key: 'nav.payrollRuns', icon: 'pi-play', routerLink: '/payroll-runs' },
+    { key: 'nav.payslips', icon: 'pi-receipt', routerLink: '/payslips' },
+    { key: 'nav.bankPayments', icon: 'pi-credit-card', routerLink: '/payroll-bank-payments' },
+    { key: 'nav.accounting', icon: 'pi-calculator', routerLink: '/payroll-accounting' },
+
+    {
+      key: 'nav.salaryStructures',
+      icon: 'pi-chart-bar',
+      routerLink: '/salary-structures',
+      groupKey: 'navGroup.compensationBenefits',
+    },
+    { key: 'nav.compensationRequests', icon: 'pi-dollar', routerLink: '/compensation-requests' },
+    { key: 'nav.dependents', icon: 'pi-heart', routerLink: '/employee-dependents' },
+    { key: 'nav.benefits', icon: 'pi-gift', routerLink: '/benefits' },
+    { key: 'nav.insurance', icon: 'pi-shield', routerLink: '/insurance' },
+    { key: 'nav.loans', icon: 'pi-money-bill', routerLink: '/loans' },
+    { key: 'nav.expenseClaims', icon: 'pi-wallet', routerLink: '/expense-claims' },
+
+    {
+      key: 'nav.reviewCycles',
+      icon: 'pi-refresh',
+      routerLink: '/performance-review-cycles',
+      groupKey: 'navGroup.performanceTalent',
+    },
+    { key: 'nav.performanceReviews', icon: 'pi-file-check', routerLink: '/performance-reviews' },
+    { key: 'nav.goals', icon: 'pi-flag', routerLink: '/goals' },
+    { key: 'nav.calibration', icon: 'pi-sliders-v', routerLink: '/calibration-sessions' },
+    { key: 'nav.improvementPlans', icon: 'pi-arrow-up', routerLink: '/performance-improvement-plans' },
+    { key: 'nav.training', icon: 'pi-graduation-cap', routerLink: '/training' },
+    { key: 'nav.employeeSurveys', icon: 'pi-comment', routerLink: '/surveys' },
+    { key: 'nav.careerDevelopment', icon: 'pi-map', routerLink: '/career-development' },
+    { key: 'nav.successionPlans', icon: 'pi-crown', routerLink: '/succession-plans' },
+    { key: 'nav.talentPool', icon: 'pi-star-fill', routerLink: '/talent-pool' },
+    { key: 'nav.promotions', icon: 'pi-arrow-circle-up', routerLink: '/promotions' },
+
+    {
+      key: 'nav.disciplinaryCases',
+      icon: 'pi-exclamation-triangle',
+      routerLink: '/disciplinary-cases',
+      groupKey: 'navGroup.employeeRelationsHealth',
+    },
+    { key: 'nav.grievances', icon: 'pi-flag-fill', routerLink: '/grievances' },
+    { key: 'nav.occupationalHealth', icon: 'pi-heart-fill', routerLink: '/occupational-health' },
+    { key: 'nav.vaccinations', icon: 'pi-plus-circle', routerLink: '/vaccinations' },
+    { key: 'nav.exposureIncidents', icon: 'pi-exclamation-circle', routerLink: '/exposure-incidents' },
+    { key: 'nav.safetyIncidents', icon: 'pi-shield', routerLink: '/safety-incidents' },
+
+    {
+      key: 'nav.staffingStandards',
+      icon: 'pi-sliders-h',
+      routerLink: '/staffing-standards',
+      groupKey: 'navGroup.workforcePlanningAnalytics',
+    },
+    { key: 'nav.workloadAssessments', icon: 'pi-chart-bar', routerLink: '/workload-assessments' },
+    { key: 'nav.workforcePlanning', icon: 'pi-map', routerLink: '/workforce-planning' },
+    { key: 'nav.workforceCosting', icon: 'pi-calculator', routerLink: '/workforce-costing' },
+    { key: 'nav.workforceOperations', icon: 'pi-th-large', routerLink: '/workforce-operations' },
+    { key: 'nav.kpiDictionary', icon: 'pi-book', routerLink: '/kpi-dictionary' },
+    { key: 'nav.employeeReports', icon: 'pi-file', routerLink: '/reports/employee' },
+    { key: 'nav.workforceReports', icon: 'pi-users', routerLink: '/reports/workforce' },
+    { key: 'nav.credentialingReports', icon: 'pi-file-check', routerLink: '/reports/credentialing' },
+    { key: 'nav.attendanceReports', icon: 'pi-calendar', routerLink: '/reports/attendance' },
+    { key: 'nav.rosterReports', icon: 'pi-table', routerLink: '/reports/roster' },
+    { key: 'nav.leaveReports', icon: 'pi-file', routerLink: '/reports/leave' },
+    { key: 'nav.payrollReports', icon: 'pi-chart-pie', routerLink: '/reports/payroll' },
+    { key: 'nav.performanceReports', icon: 'pi-chart-line', routerLink: '/reports/performance' },
+    { key: 'nav.trainingReports', icon: 'pi-graduation-cap', routerLink: '/reports/training' },
+    { key: 'nav.executiveHrDashboard', icon: 'pi-gauge', routerLink: '/dashboards/executive' },
+    { key: 'nav.clinicalWorkforceDashboard', icon: 'pi-heart-fill', routerLink: '/dashboards/clinical-workforce' },
+    { key: 'nav.payrollDashboard', icon: 'pi-money-bill', routerLink: '/dashboards/payroll' },
+    { key: 'nav.complianceDashboard', icon: 'pi-shield', routerLink: '/dashboards/compliance' },
+    { key: 'nav.complianceExceptions', icon: 'pi-exclamation-triangle', routerLink: '/compliance-exceptions' },
+    { key: 'nav.hrCalendar', icon: 'pi-calendar', routerLink: '/hr-calendar' },
+    { key: 'nav.predictiveAnalytics', icon: 'pi-sparkles', routerLink: '/predictive-analytics' },
+    { key: 'nav.integrationHub', icon: 'pi-share-alt', routerLink: '/integration-hub' },
+
+    { key: 'nav.tickets', icon: 'pi-ticket', routerLink: '/hr-tickets', groupKey: 'navGroup.hrServiceDesk' },
+    { key: 'nav.employeeAssets', icon: 'pi-desktop', routerLink: '/employee-assets' },
+
+    {
+      key: 'nav.businessRules',
+      icon: 'pi-list-check',
+      routerLink: '/business-rules',
+      groupKey: 'navGroup.automation',
+      permission: 'hr:business-rules:manage',
+    },
+  ];
+
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+
+    return {
+      placeholder: this.translate.instant('navSearch.placeholder'),
+      noResults: this.translate.instant('navSearch.noResults'),
+      clear: this.translate.instant('navSearch.clear'),
+    };
+  });
+
+  private readonly permissions = computed(() => new Set(this.authService.currentUser()?.permissions ?? []));
+
+  protected readonly items = computed<ModuleNavItem[]>(() => {
+    // Reading currentLang() makes this computed re-run on language switch.
+    this.translate.currentLang();
+
+    const granted = this.permissions();
+    const result: ModuleNavItem[] = [];
+    let pendingGroup: string | undefined;
+
+    for (const entry of this.entries) {
+      if (entry.groupKey) {
+        pendingGroup = entry.groupKey;
+      }
+
+      if (entry.permission && !granted.has(entry.permission)) {
+        continue;
+      }
+
+      // The heading moves down to the first item that survives, so a section whose opening link was
+      // filtered out keeps its heading instead of losing it.
+      result.push({
+        label: this.translate.instant(entry.key),
+        icon: entry.icon,
+        routerLink: entry.routerLink,
+        group: pendingGroup ? this.translate.instant(pendingGroup) : undefined,
+      });
+
+      pendingGroup = undefined;
+    }
+
+    return result;
+  });
 }

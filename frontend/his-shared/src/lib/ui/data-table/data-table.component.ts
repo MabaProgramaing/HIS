@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TableModule, type TableLazyLoadEvent } from 'primeng/table';
+import { TranslateService } from '@ngx-translate/core';
 import type { DataTableColumn, SortChange, SortDirection } from './data-table.models';
 
 /**
@@ -50,7 +51,7 @@ import type { DataTableColumn, SortChange, SortDirection } from './data-table.mo
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td [attr.colspan]="columns().length" class="gl-data-table__empty">No records found.</td>
+          <td [attr.colspan]="columns().length" class="gl-data-table__empty">{{ emptyMessage() }}</td>
         </tr>
       </ng-template>
     </p-table>
@@ -71,6 +72,17 @@ export class DataTableComponent<T> {
   readonly pageChange = output<number>();
   readonly sortChange = output<SortChange>();
   readonly rowClick = output<T>();
+
+  private readonly translate = inject(TranslateService);
+
+  // Falls back to the previous hardcoded string when the host app's own i18n catalog
+  // doesn't define the key yet (this component is shared across every module app) --
+  // apps that haven't added "common.noRecordsFound" see exactly the old text, not a raw key.
+  protected readonly emptyMessage = computed(() => {
+    this.translate.currentLang();
+    const translated = this.translate.instant('common.noRecordsFound');
+    return translated === 'common.noRecordsFound' ? 'No records found.' : translated;
+  });
 
   protected tableValue(): T[] {
     return this.items() as T[];

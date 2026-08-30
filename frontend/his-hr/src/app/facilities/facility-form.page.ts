@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Organization } from '../organizations/organization.models';
@@ -13,7 +14,7 @@ import { FacilityService } from './facility.service';
 @Component({
   selector: 'his-hr-facility-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,81 +22,85 @@ import { FacilityService } from './facility.service';
       </div>
 
       <div class="facility-form">
-        <h1>{{ isEditMode() ? 'Edit Facility' : 'New Facility' }}</h1>
+        <h1>{{ (isEditMode() ? 'facilities.form.editTitle' : 'facilities.form.newTitle') | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="facility-form__card">
-          <div class="facility-form__section-title">Identification</div>
+          <div class="facility-form__section-title">{{ 'facilities.form.sectionIdentification' | translate }}</div>
 
           <div class="facility-form__row">
             @if (!isEditMode()) {
               <label class="facility-form__field" for="facility-organization">
-                Organization <span class="facility-form__required" aria-hidden="true">*</span>
+                {{ 'facilities.form.organization' | translate }} <span class="facility-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="facility-organization"
                   formControlName="organizationId"
                   [options]="organizations()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select organization..."
+                  [placeholder]="'facilities.form.selectOrganization' | translate"
                   fluid
                 />
               </label>
-              <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. GLH-MAIN" />
+              <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. GLH-MAIN" />
             } @else {
-              <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
+              <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
             }
           </div>
 
           @if (!isEditMode()) {
             <div class="facility-form__row">
-              <gl-input label="Name (English)" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
+              <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
 
               <label class="facility-form__field" for="facility-type-new">
-                Type <span class="facility-form__required" aria-hidden="true">*</span>
-                <p-select inputId="facility-type-new" formControlName="type" [options]="facilityTypes" optionLabel="label" optionValue="value" fluid />
+                {{ 'common.type' | translate }} <span class="facility-form__required" aria-hidden="true">*</span>
+                <p-select inputId="facility-type-new" formControlName="type" [options]="facilityTypes()" optionLabel="label" optionValue="value" fluid />
               </label>
             </div>
           } @else {
             <div class="facility-form__row">
               <label class="facility-form__field" for="facility-type-edit">
-                Type <span class="facility-form__required" aria-hidden="true">*</span>
-                <p-select inputId="facility-type-edit" formControlName="type" [options]="facilityTypes" optionLabel="label" optionValue="value" fluid />
+                {{ 'common.type' | translate }} <span class="facility-form__required" aria-hidden="true">*</span>
+                <p-select inputId="facility-type-edit" formControlName="type" [options]="facilityTypes()" optionLabel="label" optionValue="value" fluid />
               </label>
-              <gl-input label="Time Zone" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
+              <gl-input [label]="'common.timeZone' | translate" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
             </div>
           }
 
           <div class="facility-form__row">
-            <gl-input label="Name (Arabic)" formControlName="arabicName" dir="rtl" placeholder="مستشفى جرين لاند الرئيسي" />
+            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="مستشفى جرين لاند الرئيسي" />
             @if (isEditMode()) {
-              <gl-input label="Country" formControlName="country" placeholder="e.g. JO" />
+              <gl-input [label]="'common.country' | translate" formControlName="country" placeholder="e.g. JO" />
             }
           </div>
 
-          <div class="facility-form__section-title">Location</div>
+          <div class="facility-form__section-title">{{ 'facilities.form.sectionLocation' | translate }}</div>
 
           <div class="facility-form__row">
             @if (!isEditMode()) {
-              <gl-input label="Country" formControlName="country" placeholder="e.g. JO" />
+              <gl-input [label]="'common.country' | translate" formControlName="country" placeholder="e.g. JO" />
             }
-            <gl-input label="City" formControlName="city" placeholder="e.g. Amman" />
+            <gl-input [label]="'common.city' | translate" formControlName="city" placeholder="e.g. Amman" />
           </div>
 
           <div class="facility-form__row">
-            <gl-input label="Address" formControlName="address" placeholder="Street address" />
+            <gl-input [label]="'common.address' | translate" formControlName="address" placeholder="Street address" />
             @if (!isEditMode()) {
-              <gl-input label="Time Zone" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
+              <gl-input [label]="'common.timeZone' | translate" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
             }
+          </div>
+
+          <div class="facility-form__row">
+            <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
           </div>
 
           <div class="facility-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
             @if (isEditMode()) {
               <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-                {{ isActive() ? 'Deactivate' : 'Activate' }}
+                {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -110,8 +115,12 @@ export class FacilityFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly facilityTypes = [...FACILITY_TYPES];
+  protected readonly facilityTypes = computed(() => {
+    this.translate.currentLang();
+    return FACILITY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`facilities.types.${t.translationKey}`) }));
+  });
   protected readonly organizations = signal<Organization[]>([]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
@@ -130,6 +139,7 @@ export class FacilityFormPage {
     city: [''],
     address: [''],
     timeZone: [''],
+    currency: [''],
   });
 
   constructor() {
@@ -148,12 +158,13 @@ export class FacilityFormPage {
           organizationId: facility.organizationId,
           code: facility.code,
           name: facility.name,
-          type: this.facilityTypes.find((t) => t.name === facility.type)?.value ?? 1,
+          type: FACILITY_TYPES.find((t) => t.name === facility.type)?.value ?? 1,
           arabicName: facility.arabicName ?? '',
           country: facility.country ?? '',
           city: facility.city ?? '',
           address: facility.address ?? '',
           timeZone: facility.timeZone ?? '',
+          currency: facility.currency ?? '',
         });
         this.isActive.set(facility.isActive);
       });
@@ -175,11 +186,11 @@ export class FacilityFormPage {
     this.facilityService.setActive(this.facilityId, nextActive).subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Facility activated.' : 'Facility deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'facilities.toast.activated' : 'facilities.toast.deactivated'));
         this.togglingActive.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to update facility status.');
+        this.toastService.error(this.translate.instant('facilities.toast.updateStatusFailed'));
         this.togglingActive.set(false);
       },
     });
@@ -208,6 +219,7 @@ export class FacilityFormPage {
           city: value.city || null,
           address: value.address || null,
           timeZone: value.timeZone || null,
+          currency: value.currency || null,
         })
       : this.facilityService.create(
           {
@@ -220,17 +232,18 @@ export class FacilityFormPage {
             city: value.city || null,
             address: value.address || null,
             timeZone: value.timeZone || null,
+            currency: value.currency || null,
           },
           crypto.randomUUID(),
         );
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(this.isEditMode() ? 'Facility updated.' : 'Facility created.');
+        this.toastService.success(this.translate.instant(this.isEditMode() ? 'facilities.toast.updated' : 'facilities.toast.created'));
         this.router.navigate(['/facilities']);
       },
       error: () => {
-        this.toastService.error('Failed to save facility.');
+        this.toastService.error(this.translate.instant('facilities.toast.saveFailed'));
         this.saving.set(false);
       },
     });

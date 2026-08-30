@@ -82,6 +82,29 @@ export interface UpdatePatientExtendedDemographicsRequest {
   guardianAuthorizationInfo: string | null;
 }
 
+/** A patient search hit: identity plus the operational context the search screen shows (spec §13). */
+export interface PatientSearchResult {
+  id: string;
+  mrn: string;
+  firstName: string;
+  lastName: string;
+  middleName: string | null;
+  arabicName: string | null;
+  dateOfBirth: string;
+  biologicalSex: BiologicalSex;
+  phoneNumber: string | null;
+  nationalId: string | null;
+  isActive: boolean;
+  isDeceased: boolean;
+  isVip: boolean;
+  confidentialityLevel: PatientConfidentialityLevel;
+  hasActiveAdmission: boolean;
+  currentWardName: string | null;
+  currentBedCode: string | null;
+  lastEncounterAt: string | null;
+  lastEncounterType: string | null;
+}
+
 export interface DuplicateCandidate {
   patientId: string;
   mrn: string;

@@ -5,6 +5,8 @@ using GreenLand.Application.Features.Emr.Adt.Commands.ManageStructure;
 using GreenLand.Application.Features.Emr.Adt.Commands.TransferAdmission;
 using GreenLand.Application.Features.Emr.Adt.Queries;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Application.Features.Emr.Adt.Queries.GetIcuBoard;
+using GreenLand.Application.Features.Emr.Adt.Queries.GetInpatientCensus;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -56,6 +58,17 @@ public sealed class AdtController(ISender sender) : ControllerBase
     [HttpGet("admissions/patient/{patientId:guid}")]
     public async Task<IActionResult> ListAdmissionsForPatient(Guid patientId, CancellationToken cancellationToken)
         => (await sender.Send(new ListAdmissionsForPatientQuery(patientId), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("icu-board")]
+    public async Task<IActionResult> GetIcuBoard([FromQuery] Guid? wardId, CancellationToken cancellationToken)
+        => (await sender.Send(new GetIcuBoardQuery(wardId), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("census")]
+    public async Task<IActionResult> GetCensus([FromQuery] Guid? wardId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetInpatientCensusQuery(wardId), cancellationToken);
+        return result.ToActionResult(this);
+    }
 
     [HttpGet("admissions/active")]
     public async Task<IActionResult> ListActiveAdmissions([FromQuery] Guid? wardId, CancellationToken cancellationToken)

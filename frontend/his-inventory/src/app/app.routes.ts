@@ -56,6 +56,81 @@ export const appRoutes: Route[] = [
           import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
       },
       {
+        path: 'goods-receipts/:id',
+        loadComponent: () =>
+          import('./goods-receipts/goods-receipt-detail.page').then((m) => m.GoodsReceiptDetailPage),
+      },
+      {
+        path: 'quality-inspections',
+        loadComponent: () => import('./quality/inspection-worklist.page').then((m) => m.InspectionWorklistPage),
+      },
+      {
+        path: 'quarantine',
+        loadComponent: () => import('./quality/quarantine.page').then((m) => m.QuarantinePage),
+      },
+      {
+        path: 'supplier-returns',
+        loadComponent: () => import('./quality/supplier-return-list.page').then((m) => m.SupplierReturnListPage),
+      },
+      {
+        path: 'supplier-returns/:id',
+        loadComponent: () => import('./quality/supplier-return-detail.page').then((m) => m.SupplierReturnDetailPage),
+      },
+      {
+        path: 'department-requisitions',
+        loadComponent: () => import('./distribution/requisition-list.page').then((m) => m.RequisitionListPage),
+      },
+      {
+        path: 'department-requisitions/:id',
+        loadComponent: () => import('./distribution/requisition-detail.page').then((m) => m.RequisitionDetailPage),
+      },
+      {
+        path: 'pick-lists',
+        loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
+      },
+      {
+        path: 'pick-lists/:id',
+        loadComponent: () => import('./distribution/pick-list.page').then((m) => m.PickListPage),
+      },
+      {
+        path: 'consumption-report',
+        loadComponent: () =>
+          import('./traceability/consumption-report.page').then((m) => m.ConsumptionReportPage),
+      },
+      {
+        path: 'trace',
+        loadComponent: () => import('./traceability/trace-explorer.page').then((m) => m.TraceExplorerPage),
+      },
+      {
+        path: 'procedure-templates',
+        loadComponent: () => import('./procedures/procedure-template.page').then((m) => m.ProcedureTemplatePage),
+      },
+      {
+        path: 'procedure-templates/:id',
+        loadComponent: () =>
+          import('./procedures/procedure-template-detail.page').then((m) => m.ProcedureTemplateDetailPage),
+      },
+      {
+        path: 'picking-policies',
+        loadComponent: () => import('./distribution/picking-policy.page').then((m) => m.PickingPolicyPage),
+      },
+      {
+        path: 'stock-transfers',
+        loadComponent: () => import('./distribution/transfer-list.page').then((m) => m.TransferListPage),
+      },
+      {
+        path: 'stock-transfers/:id',
+        loadComponent: () => import('./distribution/transfer-detail.page').then((m) => m.TransferDetailPage),
+      },
+      {
+        path: 'reservations',
+        loadComponent: () => import('./reservations/reservation-list.page').then((m) => m.ReservationListPage),
+      },
+      {
+        path: 'invoice-matching',
+        loadComponent: () => import('./invoice-matching/invoice-matching.page').then((m) => m.InvoiceMatchingPage),
+      },
+      {
         path: 'suppliers',
         loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
       },
@@ -154,6 +229,89 @@ export const appRoutes: Route[] = [
       {
         path: 'requisitions/:id',
         loadComponent: () => import('./requisitions/requisition-detail.page').then((m) => m.RequisitionDetailPage),
+      },
+      {
+        path: 'returns',
+        loadComponent: () => import('./returns/return-list.page').then((m) => m.ReturnListPage),
+      },
+      {
+        path: 'returns/:id',
+        loadComponent: () => import('./returns/return-detail.page').then((m) => m.ReturnDetailPage),
+      },
+      {
+        path: 'disposals',
+        loadComponent: () => import('./disposals/disposal-list.page').then((m) => m.DisposalListPage),
+      },
+      {
+        path: 'disposals/:id',
+        loadComponent: () => import('./disposals/disposal-detail.page').then((m) => m.DisposalDetailPage),
+      },
+      {
+        path: 'recalls',
+        loadComponent: () => import('./recalls/recall-list.page').then((m) => m.RecallListPage),
+      },
+      {
+        path: 'recalls/:id',
+        loadComponent: () => import('./recalls/recall-detail.page').then((m) => m.RecallDetailPage),
+      },
+      {
+        path: 'consignment',
+        loadComponent: () => import('./consignment/consignment-list.page').then((m) => m.ConsignmentListPage),
+      },
+      {
+        path: 'consignment/:id',
+        loadComponent: () => import('./consignment/consignment-detail.page').then((m) => m.ConsignmentDetailPage),
+      },
+      {
+        path: 'replenishment',
+        loadComponent: () => import('./replenishment/replenishment.page').then((m) => m.ReplenishmentPage),
+      },
+      {
+        path: 'classification',
+        loadComponent: () => import('./classification/classification.page').then((m) => m.ClassificationPage),
+      },
+      {
+        path: 'supplier-contracts',
+        loadComponent: () =>
+          import('./supplier-contracts/supplier-contract-list.page').then((m) => m.SupplierContractListPage),
+      },
+      {
+        path: 'supplier-contracts/:id',
+        loadComponent: () =>
+          import('./supplier-contracts/supplier-contract-detail.page').then((m) => m.SupplierContractDetailPage),
+      },
+      {
+        path: 'supplier-scorecards',
+        loadComponent: () =>
+          import('./supplier-scorecards/scorecard.page').then((m) => m.ScorecardPage),
+      },
+      {
+        path: 'spec-reports',
+        loadComponent: () => import('./spec-reports/spec-reports.page').then((m) => m.SpecReportsPage),
+      },
+      {
+        path: 'analytics',
+        loadComponent: () => import('./analytics/kpi.page').then((m) => m.KpiPage),
+      },
+      {
+        path: 'barcodes',
+        loadComponent: () => import('./barcodes/barcode.page').then((m) => m.BarcodePage),
+      },
+      {
+        path: 'cold-chain',
+        loadComponent: () => import('./cold-chain/cold-chain.page').then((m) => m.ColdChainPage),
+      },
+      {
+        path: 'rfqs',
+        loadComponent: () => import('./rfqs/rfq-list.page').then((m) => m.RfqListPage),
+      },
+      {
+        path: 'rfqs/new',
+        loadComponent: () => import('./rfqs/rfq-form.page').then((m) => m.RfqFormPage),
+      },
+      {
+        path: 'rfqs/:id',
+        loadComponent: () => import('./rfqs/rfq-detail.page').then((m) => m.RfqDetailPage),
       },
     ],
   },

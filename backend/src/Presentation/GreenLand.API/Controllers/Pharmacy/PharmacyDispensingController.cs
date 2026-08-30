@@ -1,0 +1,188 @@
+using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Pharmacy.Orders;
+using GreenLand.Application.Features.Pharmacy.Verification;
+using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Pharmacy;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GreenLand.API.Controllers.Pharmacy;
+
+/// <summary>
+/// The pharmacy worklist (spec §12, §13). Orders arrive here from the EMR through structured intake;
+/// there is no endpoint to type a medication order into pharmacy directly.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/orders")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PharmacyOrdersController(ISender sender) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Queue(
+        [FromQuery] PharmacyOrderStatus? status,
+        [FromQuery] OrderPriority? priority,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] Guid? patientId,
+        [FromQuery] bool unresolvedMedicationOnly,
+        [FromQuery] bool awaitingVerificationOnly,
+        [FromQuery] string? search,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetPharmacyQueueQuery(
+            status, priority, pharmacyLocationId, patientId,
+            unresolvedMedicationOnly, awaitingVerificationOnly, search, limit == 0 ? 100 : limit);
+
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPharmacyOrderQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Maps an order whose clinical catalog entry has no linked pharmacy concept.</summary>
+    [HttpPut("{id:guid}/medication")]
+    public async Task<IActionResult> ResolveMedication(
+        Guid id, [FromBody] ResolveMedicationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ResolveOrderMedicationCommand(id, request.MedicationConceptId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/location")]
+    public async Task<IActionResult> AssignLocation(
+        Guid id, [FromBody] AssignLocationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AssignOrderToLocationCommand(id, request.PharmacyLocationId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/priority")]
+    public async Task<IActionResult> SetPriority(
+        Guid id, [FromBody] SetPriorityRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetOrderPriorityCommand(id, request.Priority), cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+public sealed record ResolveMedicationRequest(Guid MedicationConceptId);
+
+public sealed record AssignLocationRequest(Guid PharmacyLocationId);
+
+public sealed record SetPriorityRequest(OrderPriority Priority);
+
+/// <summary>
+/// Pharmacist clinical verification and the prescriber conversation around it (spec §16). Verification
+/// is a pharmacy domain decision, not a generic approval, so it does not route through the workflow
+/// platform.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/verification")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PharmacyVerificationController(ISender sender) : ControllerBase
+{
+    /// <summary>Everything the pharmacist needs on screen before deciding: allergies, other medications, formulary status.</summary>
+    [HttpGet("orders/{pharmacyOrderId:guid}/context")]
+    public async Task<IActionResult> Context(Guid pharmacyOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetVerificationContextQuery(pharmacyOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("orders/{pharmacyOrderId:guid}")]
+    public async Task<IActionResult> History(Guid pharmacyOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetOrderVerificationsQuery(pharmacyOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Verify(VerifyPharmacyOrderCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("clarifications")]
+    public async Task<IActionResult> OpenClarifications([FromQuery] Guid? pharmacyOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetOpenClarificationsQuery(pharmacyOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("clarifications")]
+    public async Task<IActionResult> RaiseClarification(RaiseClarificationCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("clarifications/{id:guid}/answer")]
+    public async Task<IActionResult> AnswerClarification(
+        Guid id, [FromBody] AnswerClarificationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AnswerClarificationCommand(id, request.Response), cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+public sealed record AnswerClarificationRequest(string Response);
+
+/// <summary>
+/// Dispensing (spec §24). Finalizing a dispense issues stock through Inventory and records the
+/// returned transaction id on every line, so pharmacy and the stock ledger always reconcile.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/dispenses")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? pharmacyOrderId,
+        [FromQuery] Guid? patientId,
+        [FromQuery] DispenseStatus? status,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var query = new ListDispensesQuery(pharmacyOrderId, patientId, status, limit == 0 ? 100 : limit);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetDispenseQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Eligible lots for a product at a location, FEFO-first. Live from Inventory, never cached.</summary>
+    [HttpGet("lots")]
+    public async Task<IActionResult> DispensableLots(
+        [FromQuery] Guid medicationProductId, [FromQuery] Guid pharmacyLocationId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetDispensableLotsQuery(medicationProductId, pharmacyLocationId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Finalize(FinalizeDispenseCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+}

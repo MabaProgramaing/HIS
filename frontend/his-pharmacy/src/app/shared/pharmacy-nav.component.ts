@@ -1,0 +1,77 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { TranslateService } from '@ngx-translate/core';
+
+interface PharmacyNavEntry {
+  key: string;
+  icon: string;
+  routerLink: string;
+  /** Translation key of the section heading this item opens; only the first item of a section carries it. */
+  groupKey?: string;
+}
+
+/**
+ * The Pharmacy sidebar. Grouped by the medication lifecycle the spec describes -- govern the
+ * catalog, then run the day -- so the menu reads as the workflow rather than as an alphabet of
+ * screens. Labels resolve through TranslateService.instant() inside a computed, matching
+ * InventoryNavComponent: ModuleNavItem takes a plain string, so the language switch has to be
+ * observed here.
+ */
+@Component({
+  selector: 'his-pharmacy-nav',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ModuleNavComponent],
+  template: `
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
+  `,
+})
+export class PharmacyNavComponent {
+  private readonly translate = inject(TranslateService);
+
+  private readonly staticItems: PharmacyNavEntry[] = [
+    { key: 'nav.dashboard', icon: 'pi-home', routerLink: '/dashboard', groupKey: 'navGroup.overview' },
+    { key: 'nav.queue', icon: 'pi-list-check', routerLink: '/queue' },
+    { key: 'nav.interventions', icon: 'pi-comments', routerLink: '/interventions' },
+    { key: 'nav.controlled', icon: 'pi-lock', routerLink: '/controlled' },
+    { key: 'nav.compounding', icon: 'pi-percentage', routerLink: '/compounding' },
+    { key: 'nav.shortages', icon: 'pi-exclamation-triangle', routerLink: '/shortages' },
+    { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
+    { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
+
+    { key: 'nav.medications', icon: 'pi-book', routerLink: '/medications', groupKey: 'navGroup.catalog' },
+    { key: 'nav.products', icon: 'pi-box', routerLink: '/products' },
+    { key: 'nav.formulary', icon: 'pi-verified', routerLink: '/formulary' },
+    { key: 'nav.alternatives', icon: 'pi-arrow-right-arrow-left', routerLink: '/alternatives' },
+    { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
+
+    { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
+    { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
+  ];
+
+  protected readonly items = computed<ModuleNavItem[]>(() => {
+    // Read inside the computed so switching language re-resolves every label.
+    this.translate.currentLang();
+
+    return this.staticItems.map((entry) => ({
+      label: this.translate.instant(entry.key),
+      icon: entry.icon,
+      routerLink: entry.routerLink,
+      group: entry.groupKey ? this.translate.instant(entry.groupKey) : undefined,
+    }));
+  });
+
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+
+    return {
+      placeholder: this.translate.instant('nav.searchPlaceholder'),
+      noResults: this.translate.instant('nav.searchNoResults'),
+      clear: this.translate.instant('common.clearFilters'),
+    };
+  });
+}

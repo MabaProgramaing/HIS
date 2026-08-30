@@ -29,6 +29,14 @@ export class PerformanceReviewService {
     return this.apiClient.put<void>(`/hr/performance-reviews/${id}/start`, {});
   }
 
+  skipSelfAssessment(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/hr/performance-reviews/${id}/self-assessment/skip`, {});
+  }
+
+  completeCalibration(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/hr/performance-reviews/${id}/calibration/complete`, {});
+  }
+
   recordScores(id: string, request: RecordReviewScoresRequest): Observable<void> {
     return this.apiClient.put<void>(`/hr/performance-reviews/${id}/scores`, request);
   }

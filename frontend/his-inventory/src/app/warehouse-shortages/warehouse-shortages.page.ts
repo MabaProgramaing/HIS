@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -11,7 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { SupplierScorecard } from '../suppliers/supplier.models';
@@ -30,9 +30,8 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
   selector: 'his-inventory-warehouse-shortages-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -46,21 +45,11 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="warehouse-shortages">
-        <header class="warehouse-shortages__header">
-          <div>
-            <h1>{{ 'nav.warehouseShortages' | translate }}</h1>
-            <p class="warehouse-shortages__subtitle">
-              {{ 'warehouseShortages.subtitle' | translate }}
-            </p>
-          </div>
-          <p-button severity="secondary" [outlined]="true" [label]="'warehouseShortages.setReorderPoints' | translate" routerLink="/items" />
-        </header>
+    <his-inventory-page [title]="'nav.warehouseShortages' | translate"
+      [subtitle]="'warehouseShortages.subtitle' | translate"
+    >
+      <p-button
+          actions severity="secondary" [outlined]="true" [label]="'warehouseShortages.setReorderPoints' | translate" routerLink="/items" />
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card inventory-kpi-card--danger">
@@ -121,7 +110,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
                 <th>{{ 'warehouseShortages.severity' | translate }}</th>
-                <th class="warehouse-shortages__qty-col">{{ 'warehouseShortages.onHandOverMin' | translate }}</th>
+                <th class="inventory-numeric">{{ 'warehouseShortages.onHandOverMin' | translate }}</th>
                 <th>{{ 'warehouseShortages.stockFill' | translate }}</th>
                 <th>{{ 'warehouseShortages.suggestedSupplier' | translate }}</th>
                 <th></th>
@@ -135,7 +124,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
                 <td><p-tag [severity]="severity(line.severity)" [value]="severityLabel(line.severity)" /></td>
-                <td class="warehouse-shortages__qty-col">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
+                <td class="inventory-numeric">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
                 <td>
                   <div class="warehouse-shortages__fill-track">
                     <div
@@ -196,8 +185,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
             </ng-template>
           </p-table>
         </div>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './warehouse-shortages.page.scss',
 })

@@ -1,0 +1,58 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.return-list {
+  @include page.shell;
+}
+
+.return-list__header {
+  @include page.page-header;
+}
+
+.return-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.return-list__filters {
+  @include page.filter-bar;
+}
+
+.return-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.return-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.return-list__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.return-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.return-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.return-list__row {
+  @include layout.clickable-row;
+}

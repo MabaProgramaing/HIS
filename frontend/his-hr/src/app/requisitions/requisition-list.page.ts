@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { REQUISITION_STATUSES, Requisition } from './requisition.models';
+import { REQUISITION_PRIORITIES, REQUISITION_STATUS_TRANSLATION_KEYS, REQUISITION_STATUSES, REQUISITION_TYPES, Requisition } from './requisition.models';
 import { RequisitionService } from './requisition.service';
 
 const PAGE_SIZE = 20;
@@ -13,7 +14,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,19 +23,21 @@ const PAGE_SIZE = 20;
 
       <div class="contract-list">
         <header class="contract-list__header">
-          <h1>Requisitions</h1>
-          <gl-button routerLink="/requisitions/new">+ New Requisition</gl-button>
+          <h1>{{ 'requisitions.list.title' | translate }}</h1>
+          <gl-button routerLink="/requisitions/new">{{ 'requisitions.list.new' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
           <label class="contract-list__field" for="requisition-status-filter">
-            Status
+            {{ 'common.status' | translate }}
             <p-select
               inputId="requisition-status-filter"
-              [options]="statuses"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
               [ngModel]="status()"
               (ngModelChange)="onStatusChange($event)"
-              placeholder="All statuses"
+              [placeholder]="'requisitions.list.allStatuses' | translate"
               [showClear]="true"
               fluid
             />
@@ -44,38 +47,38 @@ const PAGE_SIZE = 20;
         <p-table [value]="requisitions()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Requisition #</th>
-              <th>Position</th>
-              <th>Type</th>
-              <th>Hiring Manager</th>
-              <th>Priority</th>
-              <th>Vacancies</th>
-              <th>Status</th>
+              <th>{{ 'requisitions.list.columnNumber' | translate }}</th>
+              <th>{{ 'requisitions.list.columnPosition' | translate }}</th>
+              <th>{{ 'common.type' | translate }}</th>
+              <th>{{ 'requisitions.list.columnHiringManager' | translate }}</th>
+              <th>{{ 'requisitions.list.columnPriority' | translate }}</th>
+              <th>{{ 'requisitions.list.columnVacancies' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-req>
             <tr (click)="edit(req)" class="contract-list__row">
               <td class="contract-list__code">{{ req.requisitionNumber }}</td>
               <td>{{ req.positionCode }} ({{ req.jobName }})</td>
-              <td>{{ req.requisitionType }}</td>
+              <td>{{ requisitionTypeLabel(req.requisitionType) }}</td>
               <td>{{ req.hiringManagerName }}</td>
-              <td>{{ req.priority }}</td>
+              <td>{{ priorityLabel(req.priority) }}</td>
               <td>{{ req.filledCount }} / {{ req.vacancyCount }}</td>
               <td>
-                <span class="contract-list__status" [attr.data-status]="req.status">{{ req.status }}</span>
+                <span class="contract-list__status" [attr.data-status]="req.status">{{ statusLabel(req.status) }}</span>
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="7" class="contract-list__loading">No requisitions found.</td></tr>
+            <tr><td colspan="7" class="contract-list__loading">{{ 'requisitions.list.noResults' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         @if (totalCount() > 0) {
           <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="contract-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -87,8 +90,15 @@ export class RequisitionListPage {
   private readonly requisitionService = inject(RequisitionService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly statuses = REQUISITION_STATUSES;
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return REQUISITION_STATUSES.map((s) => ({
+      value: s,
+      label: this.translate.instant(`requisitions.statuses.${REQUISITION_STATUS_TRANSLATION_KEYS[s] ?? s}`),
+    }));
+  });
   protected readonly requisitions = signal<Requisition[]>([]);
   protected readonly status = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -98,6 +108,21 @@ export class RequisitionListPage {
 
   constructor() {
     this.load();
+  }
+
+  protected requisitionTypeLabel(name: string): string {
+    const type = REQUISITION_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`requisitions.types.${type.translationKey}`) : name;
+  }
+
+  protected priorityLabel(name: string): string {
+    const priority = REQUISITION_PRIORITIES.find((p) => p.name === name);
+    return priority ? this.translate.instant(`requisitions.priorities.${priority.translationKey}`) : name;
+  }
+
+  protected statusLabel(name: string): string {
+    const key = REQUISITION_STATUS_TRANSLATION_KEYS[name];
+    return key ? this.translate.instant(`requisitions.statuses.${key}`) : name;
   }
 
   protected onStatusChange(value: string | null | undefined): void {
@@ -135,7 +160,7 @@ export class RequisitionListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load requisitions.');
+        this.toastService.error(this.translate.instant('requisitions.toast.loadFailed'));
         this.loading.set(false);
       },
     });

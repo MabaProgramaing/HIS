@@ -70,7 +70,7 @@ public class GetStockValuationQueryHandlerTests : IDisposable
 
         var poLineId = po.Lines.First().Id;
 
-        var receipt = GoodsReceipt.Create(id => $"GRN-{id.ToString()[^8..]}", po.Id, receivedAt);
+        var receipt = GoodsReceipt.Create(id => $"GRN-{id.ToString()[^8..]}", po.Id, po.WarehouseId, receivedAt);
         receipt.AddLine(poLineId, itemId, quantity, unitCost: unitCost);
 
         _fixture.DbContext.GoodsReceipts.Add(receipt);

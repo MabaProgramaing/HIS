@@ -21,6 +21,7 @@ public sealed class PositionConfiguration : IEntityTypeConfiguration<Position>
         builder.Property(p => p.IsActingRole).IsRequired();
         builder.Property(p => p.IsBudgeted).IsRequired();
         builder.Property(p => p.IsActive).IsRequired();
+        builder.Property(p => p.EffectiveDate);
 
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.RowVersion).IsConcurrencyToken();

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -15,13 +16,22 @@ import { Job } from '../jobs/job.models';
 import { JobService } from '../jobs/job.service';
 import { JobGrade } from '../job-master-data/job-master-data.models';
 import { JobMasterDataService } from '../job-master-data/job-master-data.service';
-import { POSITION_EMPLOYMENT_TYPES, Position } from './position.models';
+import { POSITION_EMPLOYMENT_TYPES, POSITION_STATUSES, Position } from './position.models';
 import { PositionService } from './position.service';
 
 @Component({
   selector: 'his-hr-position-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, CheckboxModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    ReactiveFormsModule,
+    SelectModule,
+    CheckboxModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,64 +39,64 @@ import { PositionService } from './position.service';
       </div>
 
       <div class="position-form">
-        <h1>{{ isEditMode() ? 'Edit Position' : 'New Position' }}</h1>
+        <h1>{{ (isEditMode() ? 'positions.form.editTitle' : 'positions.form.newTitle') | translate }}</h1>
 
         @if (isEditMode() && status()) {
           <div class="position-form__status-bar">
-            <span>Status: <strong>{{ status() }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong></span>
             <div class="position-form__status-actions">
               @if (status() === 'Vacant') {
-                <gl-button variant="secondary" [loading]="statusActionLoading()" (pressed)="freeze()">Freeze</gl-button>
-                <gl-button variant="danger" [loading]="statusActionLoading()" (pressed)="abolish()">Abolish</gl-button>
+                <gl-button variant="secondary" [loading]="statusActionLoading()" (pressed)="freeze()">{{ 'positions.form.freeze' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="statusActionLoading()" (pressed)="abolish()">{{ 'positions.form.abolish' | translate }}</gl-button>
               }
               @if (status() === 'Frozen') {
-                <gl-button variant="secondary" [loading]="statusActionLoading()" (pressed)="unfreeze()">Unfreeze</gl-button>
-                <gl-button variant="danger" [loading]="statusActionLoading()" (pressed)="abolish()">Abolish</gl-button>
+                <gl-button variant="secondary" [loading]="statusActionLoading()" (pressed)="unfreeze()">{{ 'positions.form.unfreeze' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="statusActionLoading()" (pressed)="abolish()">{{ 'positions.form.abolish' | translate }}</gl-button>
               }
             </div>
           </div>
         }
 
         <form [formGroup]="form" (ngSubmit)="save()" class="position-form__card">
-          <div class="position-form__section-title">Identification</div>
+          <div class="position-form__section-title">{{ 'positions.form.sectionIdentification' | translate }}</div>
 
           <div class="position-form__row">
             @if (!isEditMode()) {
-              <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. ICU-RN-017" />
+              <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. ICU-RN-017" />
               <label class="position-form__field" for="position-facilityId-1">
-                Facility <span class="position-form__required" aria-hidden="true">*</span>
+                {{ 'common.facility' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="position-facilityId-1"
                 formControlName="facilityId"
                 [options]="facilities()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select facility..."
+                [placeholder]="'positions.form.selectFacility' | translate"
                 fluid
               />
             </label>
             } @else {
               <label class="position-form__field" for="position-jobId-2">
-                Job <span class="position-form__required" aria-hidden="true">*</span>
+                {{ 'positions.form.job' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="position-jobId-2"
                 formControlName="jobId"
                 [options]="jobs()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select job..."
+                [placeholder]="'positions.form.selectJob' | translate"
                 fluid
               />
             </label>
               <label class="position-form__field" for="position-orgUnitId-3">
-                Org Unit <span class="position-form__required" aria-hidden="true">*</span>
+                {{ 'positions.form.orgUnit' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="position-orgUnitId-3"
                 formControlName="orgUnitId"
                 [options]="orgUnits()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select org unit..."
+                [placeholder]="'positions.form.selectOrgUnit' | translate"
                 fluid
               />
             </label>
@@ -96,72 +106,72 @@ import { PositionService } from './position.service';
           @if (!isEditMode()) {
             <div class="position-form__row">
               <label class="position-form__field" for="position-orgUnitId-4">
-                Org Unit <span class="position-form__required" aria-hidden="true">*</span>
+                {{ 'positions.form.orgUnit' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="position-orgUnitId-4"
                 formControlName="orgUnitId"
                 [options]="orgUnits()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select org unit..."
+                [placeholder]="'positions.form.selectOrgUnit' | translate"
                 fluid
               />
             </label>
               <label class="position-form__field" for="position-jobId-5">
-                Job <span class="position-form__required" aria-hidden="true">*</span>
+                {{ 'positions.form.job' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
                 <p-select
                 inputId="position-jobId-5"
                 formControlName="jobId"
                 [options]="jobs()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select job..."
+                [placeholder]="'positions.form.selectJob' | translate"
                 fluid
               />
             </label>
             </div>
           }
 
-          <div class="position-form__section-title">Classification</div>
+          <div class="position-form__section-title">{{ 'positions.form.sectionClassification' | translate }}</div>
 
           <div class="position-form__row">
             <label class="position-form__field" for="position-employmentType-6">
-              Employment Type <span class="position-form__required" aria-hidden="true">*</span>
+              {{ 'positions.form.employmentType' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
               <p-select
                 inputId="position-employmentType-6"
                 formControlName="employmentType"
-                [options]="employmentTypes"
+                [options]="employmentTypeOptions()"
                 optionLabel="label"
                 optionValue="value"
                 fluid
               />
             </label>
-            <gl-input label="FTE" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
+            <gl-input [label]="'positions.form.fte' | translate" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
           </div>
 
           <div class="position-form__row">
             <label class="position-form__field" for="position-costCenterId-7">
-              Cost Center
+              {{ 'positions.form.costCenter' | translate }}
               <p-select
                 inputId="position-costCenterId-7"
                 formControlName="costCenterId"
                 [options]="costCenters()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="— (none)"
+                [placeholder]="'positions.form.noneOption' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
             <label class="position-form__field" for="position-jobGradeId-8">
-              Job Grade
+              {{ 'jobs.form.jobGrade' | translate }}
               <p-select
                 inputId="position-jobGradeId-8"
                 formControlName="jobGradeId"
                 [options]="jobGrades()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="— (none)"
+                [placeholder]="'jobs.form.noneOption' | translate"
                 [showClear]="true"
                 fluid
               />
@@ -169,34 +179,34 @@ import { PositionService } from './position.service';
           </div>
 
           <div class="position-form__row">
-            <gl-input label="Budgeted Salary" formControlName="budgetedSalary" type="number" />
+            <gl-input [label]="'positions.form.budgetedSalary' | translate" formControlName="budgetedSalary" type="number" />
           </div>
 
-          <div class="position-form__section-title">Reporting</div>
+          <div class="position-form__section-title">{{ 'positions.form.sectionReporting' | translate }}</div>
 
           <div class="position-form__row">
             <label class="position-form__field" for="position-reportingPositionId-9">
-              Reporting Position
+              {{ 'positions.form.reportingPosition' | translate }}
               <p-select
                 inputId="position-reportingPositionId-9"
                 formControlName="reportingPositionId"
                 [options]="allPositions()"
                 optionLabel="code"
                 optionValue="id"
-                placeholder="— (none)"
+                [placeholder]="'positions.form.noneOption' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
             <label class="position-form__field" for="position-functionalManagerPositionId-10">
-              Functional Manager Position
+              {{ 'positions.form.functionalManagerPosition' | translate }}
               <p-select
                 inputId="position-functionalManagerPositionId-10"
                 formControlName="functionalManagerPositionId"
                 [options]="allPositions()"
                 optionLabel="code"
                 optionValue="id"
-                placeholder="— (none)"
+                [placeholder]="'positions.form.noneOption' | translate"
                 [showClear]="true"
                 fluid
               />
@@ -206,26 +216,26 @@ import { PositionService } from './position.service';
           <div class="position-form__checkbox-row">
             <label class="position-form__checkbox" for="position-isTemporary">
               <p-checkbox inputId="position-isTemporary" [binary]="true" formControlName="isTemporary" />
-              Temporary
+              {{ 'positions.form.temporary' | translate }}
             </label>
             <label class="position-form__checkbox" for="position-isActingRole">
               <p-checkbox inputId="position-isActingRole" [binary]="true" formControlName="isActingRole" />
-              Acting role
+              {{ 'positions.form.actingRole' | translate }}
             </label>
             <label class="position-form__checkbox" for="position-isBudgeted">
               <p-checkbox inputId="position-isBudgeted" [binary]="true" formControlName="isBudgeted" />
-              Budgeted
+              {{ 'positions.form.budgeted' | translate }}
             </label>
           </div>
 
           <div class="position-form__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
             @if (isEditMode()) {
               <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-                {{ isActive() ? 'Deactivate' : 'Activate' }}
+                {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -244,8 +254,18 @@ export class PositionFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly employmentTypes = [...POSITION_EMPLOYMENT_TYPES];
+  protected readonly employmentTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return POSITION_EMPLOYMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`positions.employmentTypes.${t.translationKey}`) }));
+  });
+  protected readonly statusLabel = computed(() => {
+    this.translate.currentLang();
+    const current = this.status();
+    const match = POSITION_STATUSES.find((s) => s.name === current);
+    return match ? this.translate.instant(`positions.statuses.${match.translationKey}`) : current;
+  });
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
@@ -300,7 +320,7 @@ export class PositionFormPage {
           facilityId: position.facilityId,
           orgUnitId: position.orgUnitId,
           jobId: position.jobId,
-          employmentType: this.employmentTypes.find((t) => t.name === position.employmentType)?.value ?? 1,
+          employmentType: POSITION_EMPLOYMENT_TYPES.find((t) => t.name === position.employmentType)?.value ?? 1,
           fte: position.fte,
           costCenterId: position.costCenterId,
           jobGradeId: position.jobGradeId,
@@ -352,29 +372,29 @@ export class PositionFormPage {
     this.positionService.setActive(this.positionId, nextActive).subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Position activated.' : 'Position deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'positions.toast.activated' : 'positions.toast.deactivated'));
         this.togglingActive.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to update position status.');
+        this.toastService.error(this.translate.instant('positions.toast.updateStatusFailed'));
         this.togglingActive.set(false);
       },
     });
   }
 
   protected freeze(): void {
-    this.runStatusAction(this.positionService.freeze(this.positionId as string), 'Position frozen.');
+    this.runStatusAction(this.positionService.freeze(this.positionId as string), 'positions.toast.frozen');
   }
 
   protected unfreeze(): void {
-    this.runStatusAction(this.positionService.unfreeze(this.positionId as string), 'Position unfrozen.');
+    this.runStatusAction(this.positionService.unfreeze(this.positionId as string), 'positions.toast.unfrozen');
   }
 
   protected abolish(): void {
-    this.runStatusAction(this.positionService.abolish(this.positionId as string), 'Position abolished.');
+    this.runStatusAction(this.positionService.abolish(this.positionId as string), 'positions.toast.abolished');
   }
 
-  private runStatusAction(request$: import('rxjs').Observable<void>, successMessage: string): void {
+  private runStatusAction(request$: import('rxjs').Observable<void>, successMessageKey: string): void {
     if (!this.positionId) {
       return;
     }
@@ -383,12 +403,12 @@ export class PositionFormPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(successMessage);
+        this.toastService.success(this.translate.instant(successMessageKey));
         this.positionService.getById(this.positionId as string).subscribe((position) => this.status.set(position.status));
         this.statusActionLoading.set(false);
       },
       error: () => {
-        this.toastService.error('That action is not valid for this position right now.');
+        this.toastService.error(this.translate.instant('positions.toast.statusActionFailed'));
         this.statusActionLoading.set(false);
       },
     });
@@ -426,11 +446,11 @@ export class PositionFormPage {
         })
         .subscribe({
           next: () => {
-            this.toastService.success('Position updated.');
+            this.toastService.success(this.translate.instant('positions.toast.updated'));
             this.router.navigate(['/positions']);
           },
           error: () => {
-            this.toastService.error('Failed to save position.');
+            this.toastService.error(this.translate.instant('positions.toast.saveFailed'));
             this.saving.set(false);
           },
         });
@@ -463,11 +483,11 @@ export class PositionFormPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Position created.');
+          this.toastService.success(this.translate.instant('positions.toast.created'));
           this.router.navigate(['/positions']);
         },
         error: () => {
-          this.toastService.error('Failed to save position.');
+          this.toastService.error(this.translate.instant('positions.toast.saveFailed'));
           this.saving.set(false);
         },
       });

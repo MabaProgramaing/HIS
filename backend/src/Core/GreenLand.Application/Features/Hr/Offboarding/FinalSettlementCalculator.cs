@@ -186,15 +186,22 @@ public static class FinalSettlementCalculator
 
         // Spec §130 "End-of-Service": an active facility-specific policy wins, then an active company-wide
         // one, then this build's original hardcoded 21m -- preserving today's exact result for anyone with
-        // no policy configured at all.
+        // no policy configured at all. Resolves the version effective on lastWorkingDate itself (P1
+        // gap-analysis finding: policy versioning), not whichever version is active when this calculation
+        // happens to run, so a settlement computed after a rate revision still uses the rate that actually
+        // applied on this employee's last working date.
         var facilityPolicy = facilityId is not null
             ? await dbContext.EndOfServicePolicies.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.FacilityId == facilityId && p.IsActive, cancellationToken)
+                .Where(p => p.FacilityId == facilityId && p.IsActive && p.EffectiveFrom <= lastWorkingDate)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .FirstOrDefaultAsync(cancellationToken)
             : null;
 
         var companyWidePolicy = facilityPolicy is null
             ? await dbContext.EndOfServicePolicies.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.FacilityId == null && p.IsActive, cancellationToken)
+                .Where(p => p.FacilityId == null && p.IsActive && p.EffectiveFrom <= lastWorkingDate)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .FirstOrDefaultAsync(cancellationToken)
             : null;
 
         var endOfServiceDaysPerYear = facilityPolicy?.DaysPerYear ?? companyWidePolicy?.DaysPerYear ?? EndOfServiceDaysPerYear;

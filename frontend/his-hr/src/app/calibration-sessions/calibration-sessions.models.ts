@@ -1,3 +1,10 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.CalibrationSessionStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `calibrationSessions.statuses.*` in the i18n catalogs. */
+export const CALIBRATION_SESSION_STATUSES = [
+  { name: 'Open', translationKey: 'open' },
+  { name: 'Closed', translationKey: 'closed' },
+] as const;
+
 export interface CalibrationSession {
   id: string;
   cycleId: string;

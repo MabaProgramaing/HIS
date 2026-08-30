@@ -1,30 +1,59 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.RequisitionType enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.RequisitionType enum member exactly.
+ * `translationKey` maps to `requisitions.types.*` in the i18n catalogs. */
 export const REQUISITION_TYPES = [
-  { value: 1, name: 'NewPosition', label: 'New Position' },
-  { value: 2, name: 'Replacement', label: 'Replacement' },
+  { value: 1, name: 'NewPosition', translationKey: 'newPosition' },
+  { value: 2, name: 'Replacement', translationKey: 'replacement' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.RequisitionPriority enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.RequisitionPriority enum member exactly.
+ * `translationKey` maps to `requisitions.priorities.*` in the i18n catalogs. */
 export const REQUISITION_PRIORITIES = [
-  { value: 1, name: 'Low', label: 'Low' },
-  { value: 2, name: 'Normal', label: 'Normal' },
-  { value: 3, name: 'High', label: 'High' },
-  { value: 4, name: 'Urgent', label: 'Urgent' },
+  { value: 1, name: 'Low', translationKey: 'low' },
+  { value: 2, name: 'Normal', translationKey: 'normal' },
+  { value: 3, name: 'High', translationKey: 'high' },
+  { value: 4, name: 'Urgent', translationKey: 'urgent' },
 ] as const;
 
-/** `name` must match the GreenLand.Domain.Entities.Hr.RecruitmentChannel enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.RecruitmentChannel enum member exactly.
+ * `translationKey` maps to `requisitions.channels.*` in the i18n catalogs. */
 export const RECRUITMENT_CHANNELS = [
-  { value: 1, name: 'Internal', label: 'Internal' },
-  { value: 2, name: 'JobBoard', label: 'Job Board' },
-  { value: 3, name: 'Agency', label: 'Agency' },
-  { value: 4, name: 'Referral', label: 'Referral' },
-  { value: 5, name: 'SocialMedia', label: 'Social Media' },
-  { value: 6, name: 'CareerFair', label: 'Career Fair' },
-  { value: 7, name: 'Website', label: 'Website' },
-  { value: 8, name: 'Other', label: 'Other' },
+  { value: 1, name: 'Internal', translationKey: 'internal' },
+  { value: 2, name: 'JobBoard', translationKey: 'jobBoard' },
+  { value: 3, name: 'Agency', translationKey: 'agency' },
+  { value: 4, name: 'Referral', translationKey: 'referral' },
+  { value: 5, name: 'SocialMedia', translationKey: 'socialMedia' },
+  { value: 6, name: 'CareerFair', translationKey: 'careerFair' },
+  { value: 7, name: 'Website', translationKey: 'website' },
+  { value: 8, name: 'Other', translationKey: 'other' },
 ] as const;
 
 export const REQUISITION_STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Published', 'OnHold', 'Closed', 'Cancelled'];
+
+/** Maps GreenLand.Domain.Entities.Hr.RequisitionStatus enum member names (as returned by the API) to `requisitions.statuses.*` i18n keys. */
+export const REQUISITION_STATUS_TRANSLATION_KEYS: Record<string, string> = {
+  Draft: 'draft',
+  PendingApproval: 'pendingApproval',
+  Approved: 'approved',
+  Rejected: 'rejected',
+  Published: 'published',
+  OnHold: 'onHold',
+  Closed: 'closed',
+  Cancelled: 'cancelled',
+};
+
+/** Maps GreenLand.Domain.Entities.Hr.RequisitionApprovalStage enum member names (as returned by the API) to `requisitions.approvalStages.*` i18n keys. */
+export const REQUISITION_APPROVAL_STAGE_TRANSLATION_KEYS: Record<string, string> = {
+  DepartmentManager: 'departmentManager',
+  Hr: 'hr',
+  Finance: 'finance',
+  Executive: 'executive',
+};
+
+/** Maps GreenLand.Domain.Entities.Hr.ApprovalDecision enum member names (as returned by the API) to `requisitions.decisions.*` i18n keys. */
+export const APPROVAL_DECISION_TRANSLATION_KEYS: Record<string, string> = {
+  Approved: 'approved',
+  Rejected: 'rejected',
+};
 
 export interface Requisition {
   id: string;

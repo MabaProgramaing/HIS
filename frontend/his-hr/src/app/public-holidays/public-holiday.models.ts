@@ -1,10 +1,11 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.HolidayType enum member exactly -- the API returns Type.ToString(). */
+/** `name` must match the GreenLand.Domain.Entities.Hr.HolidayType enum member exactly -- the API returns Type.ToString().
+ * `translationKey` maps to `publicHolidays.types.*` in the i18n catalogs. */
 export const HOLIDAY_TYPES = [
-  { value: 1, name: 'Public', label: 'Public' },
-  { value: 2, name: 'Company', label: 'Company' },
-  { value: 3, name: 'Facility', label: 'Facility' },
-  { value: 4, name: 'Religious', label: 'Religious' },
-  { value: 5, name: 'Custom', label: 'Custom' },
+  { value: 1, name: 'Public', translationKey: 'public' },
+  { value: 2, name: 'Company', translationKey: 'company' },
+  { value: 3, name: 'Facility', translationKey: 'facility' },
+  { value: 4, name: 'Religious', translationKey: 'religious' },
+  { value: 5, name: 'Custom', translationKey: 'custom' },
 ] as const;
 
 export interface PublicHoliday {
@@ -24,9 +25,10 @@ export interface CreatePublicHolidayRequest {
   type: number;
 }
 
+/** holidayDate is immutable once created (spec §46.1) -- only name/type can be corrected here. A wrong
+ * date must be deactivated and recreated instead. */
 export interface UpdatePublicHolidayRequest {
   id: string;
-  holidayDate: string;
   name: string;
   type: number;
 }

@@ -16,7 +16,8 @@ public sealed record PayrollRunTotalsDto(
     decimal GrossEarnings,
     decimal TotalDeductions,
     decimal TotalEmployerContributions,
-    decimal NetPay);
+    decimal NetPay,
+    string? Currency);
 
 /// <summary>
 /// Shared per-run payroll totals, extracted so the Payroll Reports (spec §113, Summary/Variance sub-types)
@@ -38,10 +39,17 @@ public static class PayrollRunAggregator
             .Select(p => new { p.GrossEarnings, p.TotalDeductions, p.TotalEmployerContributions, p.NetPay })
             .ToListAsync(cancellationToken);
 
+        // Spec §48.1 "Totals by currency": a PayrollRun is always scoped to exactly one facility, so its
+        // facility's own default currency labels the whole run's totals -- a per-payslip contract override
+        // could theoretically differ, but that's a documented edge case, not the common scenario this labels.
+        var currency = run.FacilityId is null
+            ? null
+            : await dbContext.Facilities.AsNoTracking().Where(f => f.Id == run.FacilityId).Select(f => f.Currency).FirstOrDefaultAsync(cancellationToken);
+
         return new PayrollRunTotalsDto(
             run.Id, run.PayrollRunNumber, run.PayPeriodStart, run.PayPeriodEnd, payslips.Count,
             Math.Round(payslips.Sum(p => p.GrossEarnings), 2), Math.Round(payslips.Sum(p => p.TotalDeductions), 2),
-            Math.Round(payslips.Sum(p => p.TotalEmployerContributions), 2), Math.Round(payslips.Sum(p => p.NetPay), 2));
+            Math.Round(payslips.Sum(p => p.TotalEmployerContributions), 2), Math.Round(payslips.Sum(p => p.NetPay), 2), currency);
     }
 
     /// <summary>The payroll run immediately preceding <paramref name="payPeriodStart"/> for the same facility

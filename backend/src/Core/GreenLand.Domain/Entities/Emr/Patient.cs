@@ -90,6 +90,9 @@ public sealed class Patient : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Set when this record was physically merged into another chart (spec §3). The record survives -- history is never destroyed -- but everything clinical now lives on the target.</summary>
+    public Guid? MergedIntoPatientId { get; private set; }
+
     public PatientConfidentialityLevel ConfidentialityLevel { get; private set; }
 
     private Patient()
@@ -238,6 +241,19 @@ public sealed class Patient : AuditableEntity
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>One-way: a merged chart never un-merges; correcting a wrong merge is a new merge back.</summary>
+    public void MarkMergedInto(Guid targetPatientId)
+    {
+        if (targetPatientId == Guid.Empty || targetPatientId == Id)
+            throw new ArgumentException("A patient cannot be merged into itself.", nameof(targetPatientId));
+
+        if (MergedIntoPatientId is not null)
+            throw new InvalidOperationException("This record has already been merged.");
+
+        MergedIntoPatientId = targetPatientId;
+        IsActive = false;
+    }
 
     public void Activate() => IsActive = true;
 

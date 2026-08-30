@@ -17,7 +17,8 @@ public sealed record CreateContractCommand(
     decimal? AllowancesTotal,
     decimal? WorkHoursPerWeek,
     string? Clauses,
-    Guid? SalaryStepId = null) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? SalaryStepId = null,
+    string? Currency = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "hr:contracts:write";
 }

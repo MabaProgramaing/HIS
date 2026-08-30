@@ -13,12 +13,15 @@ namespace GreenLand.Application.Features.Hr.Dashboards;
 /// rather than folding into <see cref="Queries.GetExecutiveHrDashboard.GetExecutiveHrDashboardQueryHandler"/>,
 /// so that handler's response shape stays unchanged for its existing consumers.
 ///
-/// A terminated <see cref="Employee"/> always has exactly one <see cref="OffboardingCase"/> that reached
-/// <see cref="OffboardingCaseStatus.Closed"/> -- that is the only path <c>Employee.EmploymentStatus</c> ever
-/// takes to <see cref="EmploymentStatus.Terminated"/> (see <see cref="OffboardingCase"/>'s own doc comment).
-/// The case's <see cref="OffboardingCase.TerminationReason"/> is therefore the real reason source (an
-/// employee with no matching closed case -- data predating that invariant -- falls into "Unknown" rather
-/// than a guessed category).
+/// A departed <see cref="Employee"/> (<see cref="EmploymentStatus.Terminated"/>,
+/// <see cref="EmploymentStatus.Retired"/>, or <see cref="EmploymentStatus.Deceased"/> -- the latter two
+/// are the same real departure, just with a more precise reason-derived status since the P1 gap-analysis
+/// competency/enum pass) always has exactly one <see cref="OffboardingCase"/> that reached
+/// <see cref="OffboardingCaseStatus.Closed"/> -- that is the only path any of the three statuses is ever
+/// reached (see <see cref="OffboardingCase"/>'s own doc comment). The case's
+/// <see cref="OffboardingCase.TerminationReason"/> is therefore the real reason source (an employee with
+/// no matching closed case -- data predating that invariant -- falls into "Unknown" rather than a guessed
+/// category).
 ///
 /// <see cref="TerminationReason"/>'s 7 real values are mapped into 4 honest categories, not guessed:
 /// Resignation -&gt; Voluntary; EmployerTermination -&gt; Involuntary; Retirement -&gt; Retirement;
@@ -60,8 +63,9 @@ public static class TurnoverAnalyticsCalculator
 
         var terminatedQuery =
             from e in dbContext.Employees.AsNoTracking()
-            where e.EmploymentStatus == EmploymentStatus.Terminated && e.UpdatedAt != null
-                && e.UpdatedAt >= periodStartInstant && e.UpdatedAt <= periodEndInstant
+            where (e.EmploymentStatus == EmploymentStatus.Terminated || e.EmploymentStatus == EmploymentStatus.Retired
+                    || e.EmploymentStatus == EmploymentStatus.Deceased)
+                && e.UpdatedAt != null && e.UpdatedAt >= periodStartInstant && e.UpdatedAt <= periodEndInstant
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
             select new { e.Id, e.HireDate, e.UpdatedAt, e.EmployeeType, e.CurrentManagerId, p.FacilityId, p.OrgUnitId, p.JobId };
 

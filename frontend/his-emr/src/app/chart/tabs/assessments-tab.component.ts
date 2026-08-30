@@ -1,24 +1,32 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { Assessment } from '../../assessments/assessment.models';
 import { AssessmentService } from '../../assessments/assessment.service';
 
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, InputNumberModule, TableModule, ClinicalLookupComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, InputNumberModule, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="assessments-tab">
-      <section class="assessments-tab__form">
-        <h2>Record Assessment</h2>
-        <form [formGroup]="form" (ngSubmit)="record()">
+      <his-emr-section heading="Clinical assessments" [count]="loading() ? null : assessments().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record assessment' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <form class="assessments-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
           <his-emr-clinical-lookup [source]="assessmentTypeSource" label="Assessment Type" [required]="true"
             [item]="assessmentTypeItem()" (itemChange)="assessmentTypeItem.set($event)" />
           @if (!assessmentTypeItem()) {
@@ -36,34 +44,43 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 
           <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Assessment</gl-button>
         </form>
-      </section>
+        }
 
-      <section>
-        <h2>Assessments</h2>
-        @if (loading()) {
-          <p>Loading...</p>
+        @if (loading() && assessments().length === 0) {
+          <p class="assessments-tab__meta">Loading assessments…</p>
         } @else if (assessments().length === 0) {
-          <p class="assessments-tab__empty">No assessments recorded.</p>
+          <his-emr-empty
+            message="No assessments recorded."
+            hint="Risk scores such as falls, pressure injury and early warning are recorded here."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record assessment' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="assessments()">
+          <p-table [value]="assessments()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Score</th><th>Interpretation</th><th>Findings</th></tr>
+              <tr>
+                <th>Date</th>
+                <th>Assessment</th>
+                <th>Score</th>
+                <th>Interpretation</th>
+                <th>Findings</th>
+              </tr>
             </ng-template>
             <ng-template #body let-assessment>
               <tr>
                 <td>{{ assessment.assessedAt | slice: 0 : 10 }}</td>
-                <td>{{ assessment.assessmentType }}</td>
-                <td>{{ assessment.score ?? '—' }}</td>
+                <td class="assessments-tab__name">{{ assessment.assessmentType }}</td>
+                <td class="gl-numeric">{{ assessment.score ?? '—' }}</td>
                 <td>{{ assessment.interpretation ?? '—' }}</td>
                 <td>{{ assessment.findings }}</td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older assessments</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -72,10 +89,13 @@ export class AssessmentsTabComponent implements OnInit {
 
   private readonly assessmentService = inject(AssessmentService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly assessments = signal<Assessment[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:assessments:write'));
   protected readonly recording = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly assessmentTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'assessment-type' };

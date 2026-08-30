@@ -1,0 +1,108 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.pick-list {
+  @include page.shell;
+}
+
+.pick-list__header {
+  @include page.page-header;
+}
+
+.pick-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.pick-list__back {
+  font-size: 0.875rem;
+}
+
+.pick-list__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.pick-list__filters {
+  @include page.filter-bar;
+}
+
+.pick-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.pick-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.pick-list__row {
+  @include layout.clickable-row;
+}
+
+.pick-list__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.pick-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.pick-list__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.pick-list__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.pick-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.pick-list__target,
+.pick-list__write-off-target {
+  margin: 0;
+  font-weight: 600;
+}
+
+.pick-list__reason,
+.pick-list__expiry,
+.pick-list__movement-hint {
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
+.pick-list__movement-line {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding-block: 0.375rem;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

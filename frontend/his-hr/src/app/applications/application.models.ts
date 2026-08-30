@@ -1,22 +1,23 @@
-/** `name` must match the GreenLand.Domain.Entities.Hr.ApplicationStage enum member exactly. */
+/** `name` must match the GreenLand.Domain.Entities.Hr.ApplicationStage enum member exactly.
+ * `translationKey` maps to `applications.stages.*` in the i18n catalogs. */
 export const APPLICATION_STAGES = [
-  { value: 1, name: 'Applied', label: 'Applied' },
-  { value: 2, name: 'Screening', label: 'Screening' },
-  { value: 3, name: 'Shortlisted', label: 'Shortlisted' },
-  { value: 4, name: 'HrInterview', label: 'HR Interview' },
-  { value: 5, name: 'TechnicalInterview', label: 'Technical Interview' },
-  { value: 6, name: 'DepartmentInterview', label: 'Department Interview' },
-  { value: 7, name: 'ClinicalInterview', label: 'Clinical Interview' },
-  { value: 8, name: 'Assessment', label: 'Assessment' },
-  { value: 9, name: 'CredentialVerification', label: 'Credential Verification' },
-  { value: 10, name: 'ReferenceCheck', label: 'Reference Check' },
-  { value: 11, name: 'BackgroundCheck', label: 'Background Check' },
-  { value: 12, name: 'MedicalExamination', label: 'Medical Examination' },
-  { value: 13, name: 'OfferPending', label: 'Offer Pending' },
-  { value: 14, name: 'OfferSent', label: 'Offer Sent' },
-  { value: 15, name: 'Accepted', label: 'Accepted' },
-  { value: 16, name: 'Rejected', label: 'Rejected' },
-  { value: 17, name: 'Hired', label: 'Hired' },
+  { value: 1, name: 'Applied', translationKey: 'applied' },
+  { value: 2, name: 'Screening', translationKey: 'screening' },
+  { value: 3, name: 'Shortlisted', translationKey: 'shortlisted' },
+  { value: 4, name: 'HrInterview', translationKey: 'hrInterview' },
+  { value: 5, name: 'TechnicalInterview', translationKey: 'technicalInterview' },
+  { value: 6, name: 'DepartmentInterview', translationKey: 'departmentInterview' },
+  { value: 7, name: 'ClinicalInterview', translationKey: 'clinicalInterview' },
+  { value: 8, name: 'Assessment', translationKey: 'assessment' },
+  { value: 9, name: 'CredentialVerification', translationKey: 'credentialVerification' },
+  { value: 10, name: 'ReferenceCheck', translationKey: 'referenceCheck' },
+  { value: 11, name: 'BackgroundCheck', translationKey: 'backgroundCheck' },
+  { value: 12, name: 'MedicalExamination', translationKey: 'medicalExamination' },
+  { value: 13, name: 'OfferPending', translationKey: 'offerPending' },
+  { value: 14, name: 'OfferSent', translationKey: 'offerSent' },
+  { value: 15, name: 'Accepted', translationKey: 'accepted' },
+  { value: 16, name: 'Rejected', translationKey: 'rejected' },
+  { value: 17, name: 'Hired', translationKey: 'hired' },
 ] as const;
 
 export interface JobApplication {

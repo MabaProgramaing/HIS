@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { UpperCasePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
+import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../auth/auth.service';
 import { ApiConfigService } from '../config/api-config.service';
 import { ToastContainerComponent } from '../ui/toast/toast-container.component';
@@ -27,14 +28,14 @@ import { LanguageService } from '../services/language/language.service';
             severity="secondary"
             [text]="true"
             size="small"
-            [attr.aria-label]="'Switch language'"
-            [pTooltip]="languageService.language() === 'ar' ? 'Switch to English (LTR)' : 'التبديل إلى العربية (RTL)'"
+            [attr.aria-label]="switchLanguageAriaLabel()"
+            [pTooltip]="languageTooltip()"
             (onClick)="languageService.toggle()"
           />
           @if (authService.currentUser(); as user) {
             <span>{{ user.username }}</span>
             <p-button
-              label="Log out"
+              [label]="logOutLabel()"
               icon="pi pi-sign-out"
               severity="secondary"
               [outlined]="true"
@@ -65,6 +66,27 @@ export class AppShellLayoutComponent {
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
   protected readonly languageService = inject(LanguageService);
+  private readonly translate = inject(TranslateService);
+
+  // Falls back to the previous hardcoded string when the host app's own i18n catalog
+  // doesn't define the key yet (this component is shared across every module app) --
+  // apps that haven't added these "common.*" keys see exactly the old text, not a raw key.
+  private translateOrFallback(key: string, fallback: string): string {
+    this.translate.currentLang();
+    const translated = this.translate.instant(key);
+    return translated === key ? fallback : translated;
+  }
+
+  protected readonly logOutLabel = computed(() => this.translateOrFallback('common.logOut', 'Log out'));
+  protected readonly switchLanguageAriaLabel = computed(() =>
+    this.translateOrFallback('common.switchLanguage', 'Switch language'),
+  );
+  protected readonly languageTooltip = computed(() => {
+    const isArabic = this.languageService.language() === 'ar';
+    return isArabic
+      ? this.translateOrFallback('common.switchToEnglish', 'Switch to English (LTR)')
+      : this.translateOrFallback('common.switchToArabic', 'التبديل إلى العربية (RTL)');
+  });
 
   protected logout(): void {
     this.authService.logout().subscribe(() => this.authService.redirectToLogin());

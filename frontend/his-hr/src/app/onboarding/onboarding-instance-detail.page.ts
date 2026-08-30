@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { OnboardingInstanceDetail, OnboardingTaskInstance } from './onboarding.models';
 import { OnboardingService } from './onboarding.service';
@@ -9,7 +10,7 @@ import { OnboardingService } from './onboarding.service';
 @Component({
   selector: 'his-hr-onboarding-instance-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -18,14 +19,14 @@ import { OnboardingService } from './onboarding.service';
 
       @if (instance(); as instance) {
         <div class="instance-detail">
-          <h1>{{ instance.employeeName }}'s Onboarding</h1>
+          <h1>{{ translate.instant('onboarding.instanceDetail.title', { name: instance.employeeName }) }}</h1>
 
           <div class="instance-detail__status-bar">
-            <span>Template: <strong>{{ instance.templateName }}</strong></span>
-            <span>Started: {{ instance.startedOn }}</span>
-            <span>Status: <strong>{{ instance.status }}</strong></span>
+            <span>{{ 'onboarding.instanceDetail.template' | translate }}: <strong>{{ instance.templateName }}</strong></span>
+            <span>{{ 'onboarding.instanceDetail.started' | translate }}: {{ instance.startedOn }}</span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ ('onboarding.instanceStatuses.' + statusKey(instance.status)) | translate }}</strong></span>
             @if (instance.status === 'InProgress') {
-              <gl-button variant="danger" [loading]="cancelling()" (pressed)="cancelOnboarding()">Cancel</gl-button>
+              <gl-button variant="danger" [loading]="cancelling()" (pressed)="cancelOnboarding()">{{ 'common.cancel' | translate }}</gl-button>
             }
           </div>
 
@@ -36,10 +37,10 @@ import { OnboardingService } from './onboarding.service';
                   <span class="instance-detail__task-name">
                     {{ task.taskName }}
                     @if (task.isMandatory) {
-                      <span class="instance-detail__mandatory-badge">Mandatory</span>
+                      <span class="instance-detail__mandatory-badge">{{ 'onboarding.instanceDetail.mandatory' | translate }}</span>
                     }
                   </span>
-                  <span class="instance-detail__status-badge" [attr.data-status]="task.status">{{ task.status }}</span>
+                  <span class="instance-detail__status-badge" [attr.data-status]="task.status">{{ ('onboarding.taskStatuses.' + statusKey(task.status)) | translate }}</span>
                 </div>
 
                 @if (task.description) {
@@ -47,25 +48,39 @@ import { OnboardingService } from './onboarding.service';
                 }
 
                 <div class="instance-detail__task-meta">
-                  <span>Owner: {{ task.ownerRole }}</span>
-                  <span>Due: {{ task.dueDate }}</span>
+                  <span>{{ 'onboarding.instanceDetail.owner' | translate }}: {{ task.ownerRole }}</span>
+                  <span>{{ 'onboarding.instanceDetail.due' | translate }}: {{ task.dueDate }}</span>
                   @if (task.requiredEvidence) {
-                    <span>Evidence required: {{ task.requiredEvidence }}</span>
+                    <span>{{ 'onboarding.instanceDetail.evidenceRequired' | translate }}: {{ task.requiredEvidence }}</span>
                   }
                 </div>
 
                 @if (task.status === 'Completed' || task.status === 'Skipped') {
                   <p class="instance-detail__task-note">
-                    {{ task.status === 'Completed' ? 'Completed' : 'Skipped' }} by {{ task.completedBy }} on {{ task.completedAt }}
+                    {{
+                      translate.instant('onboarding.instanceDetail.statusByOn', {
+                        status: translate.instant('onboarding.taskStatuses.' + statusKey(task.status)),
+                        by: task.completedBy,
+                        on: task.completedAt,
+                      })
+                    }}
                     @if (task.evidenceNote) {
                       — {{ task.evidenceNote }}
                     }
                   </p>
                 } @else {
                   <div class="instance-detail__task-actions">
-                    <input class="instance-detail__note-input" placeholder="Evidence / notes (optional)" [(ngModel)]="noteInputs[task.id]" />
-                    <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="skipTask(task)">Skip</gl-button>
-                    <gl-button [loading]="actionLoading()" (pressed)="completeTask(task)">Complete</gl-button>
+                    <input
+                      class="instance-detail__note-input"
+                      [placeholder]="'onboarding.instanceDetail.evidenceNotePlaceholder' | translate"
+                      [(ngModel)]="noteInputs[task.id]"
+                    />
+                    <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="skipTask(task)">{{
+                      'onboarding.instanceDetail.skip' | translate
+                    }}</gl-button>
+                    <gl-button [loading]="actionLoading()" (pressed)="completeTask(task)">{{
+                      'onboarding.instanceDetail.complete' | translate
+                    }}</gl-button>
                   </div>
                 }
               </div>
@@ -82,6 +97,7 @@ export class OnboardingInstanceDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly instance = signal<OnboardingInstanceDetail | null>(null);
   protected readonly actionLoading = signal(false);
@@ -95,6 +111,10 @@ export class OnboardingInstanceDetailPage {
     this.load();
   }
 
+  protected statusKey(status: string): string {
+    return status.charAt(0).toLowerCase() + status.slice(1);
+  }
+
   private load(): void {
     this.onboardingService.getInstanceById(this.instanceId).subscribe((instance) => this.instance.set(instance));
   }
@@ -104,12 +124,12 @@ export class OnboardingInstanceDetailPage {
 
     this.onboardingService.completeTask(task.id, this.noteInputs[task.id] || null).subscribe({
       next: () => {
-        this.toastService.success('Task completed.');
+        this.toastService.success(this.translate.instant('onboarding.toast.taskCompleted'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to complete task.');
+        this.toastService.error(this.translate.instant('onboarding.toast.completeTaskFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -120,12 +140,12 @@ export class OnboardingInstanceDetailPage {
 
     this.onboardingService.skipTask(task.id, this.noteInputs[task.id] || null).subscribe({
       next: () => {
-        this.toastService.success('Task skipped.');
+        this.toastService.success(this.translate.instant('onboarding.toast.taskSkipped'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to skip task.');
+        this.toastService.error(this.translate.instant('onboarding.toast.skipTaskFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -136,12 +156,12 @@ export class OnboardingInstanceDetailPage {
 
     this.onboardingService.cancel(this.instanceId).subscribe({
       next: () => {
-        this.toastService.success('Onboarding cancelled.');
+        this.toastService.success(this.translate.instant('onboarding.toast.cancelled'));
         this.cancelling.set(false);
         this.router.navigate(['/onboarding']);
       },
       error: () => {
-        this.toastService.error('Failed to cancel onboarding.');
+        this.toastService.error(this.translate.instant('onboarding.toast.cancelFailed'));
         this.cancelling.set(false);
       },
     });

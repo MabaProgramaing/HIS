@@ -8,6 +8,7 @@ export interface Ward {
   nameEn: string;
   nameAr: string | null;
   isActive: boolean;
+  careLevel: 'General' | 'HighDependency' | 'IntensiveCare';
 }
 
 export interface Room {
@@ -84,3 +85,29 @@ export const DISCHARGE_DISPOSITION_OPTIONS = [
   'Home', 'HomeWithHomeHealth', 'TransferredToAnotherFacility', 'SkilledNursingFacility',
   'AgainstMedicalAdvice', 'Expired', 'Other',
 ];
+
+/** One occupied bed on the ward board (spec §45). */
+export interface InpatientCensusItem {
+  admissionId: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  dateOfBirth: string;
+  biologicalSex: string;
+  wardId: string;
+  wardName: string;
+  roomCode: string;
+  bedCode: string;
+  admissionType: string;
+  admittingDiagnosis: string | null;
+  admittedAt: string;
+  plannedDischargeAt: string | null;
+  responsibleProviderId: string;
+  responsibleProviderName: string | null;
+  activeAlertCount: number;
+  criticalAlertCount: number;
+  unacknowledgedCriticalResultCount: number;
+  activeAllergyCount: number;
+  isVip: boolean;
+}

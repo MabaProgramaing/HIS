@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Application.Features.Hr.ShiftMarketplace.Commands.CreateShiftSwapRequest;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -13,7 +14,9 @@ public sealed record EssClaimOpenShiftCommand(Guid RosterEntryId, string? Reason
     public string PermissionCode => "hr:ess:access";
 }
 
-public sealed class EssClaimOpenShiftCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class EssClaimOpenShiftCommandHandler(
+    ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext,
+    IBusinessRuleEvaluationService businessRuleEvaluationService, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<EssClaimOpenShiftCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(EssClaimOpenShiftCommand request, CancellationToken cancellationToken)
@@ -26,6 +29,7 @@ public sealed class EssClaimOpenShiftCommandHandler(ICurrentEmployeeResolver emp
         var command = new CreateShiftSwapRequestCommand(
             ShiftSwapType.Pickup, employeeResult.Value.Id, request.RosterEntryId, employeeResult.Value.Id, null, request.Reason);
 
-        return await new CreateShiftSwapRequestCommandHandler(unitOfWork, dbContext).Handle(command, cancellationToken);
+        return await new CreateShiftSwapRequestCommandHandler(unitOfWork, dbContext, businessRuleEvaluationService, dateTimeProvider)
+            .Handle(command, cancellationToken);
     }
 }

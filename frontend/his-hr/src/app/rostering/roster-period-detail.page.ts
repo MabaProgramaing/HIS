@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -13,10 +14,21 @@ import { ShiftService } from '../shifts/shift.service';
 import { RosterConflict, RosterEntry, RosterPeriod } from './roster.models';
 import { RosterPeriodService } from './roster.service';
 
+/** Maps the raw `RosterPeriod.status` value (matches GreenLand.Domain.Entities.Hr.RosterPeriodStatus.ToString()) to `rostering.periodStatuses.*`. */
+const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
+  Draft: 'draft',
+  Review: 'review',
+  Approval: 'approval',
+  Published: 'published',
+  Modified: 'modified',
+  Locked: 'locked',
+  Closed: 'closed',
+};
+
 @Component({
   selector: 'his-hr-roster-period-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,68 +37,68 @@ import { RosterPeriodService } from './roster.service';
 
       @if (period(); as p) {
         <div class="contract-form">
-          <h1>{{ p.orgUnitName }} — {{ p.periodStart }} to {{ p.periodEnd }}</h1>
+          <h1>{{ translate.instant('rostering.periodDetail.title', { orgUnit: p.orgUnitName, start: p.periodStart, end: p.periodEnd }) }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ p.status }}</strong></span>
+            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel(p.status) }}</strong></span>
             <div class="contract-form__status-actions">
               @if (p.status === 'Draft') {
-                <gl-button [loading]="actionLoading()" (pressed)="submitForReview()">Submit for Review</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="submitForReview()">{{ 'rostering.periodDetail.actions.submitForReview' | translate }}</gl-button>
               }
               @if (p.status === 'Review') {
-                <gl-button [loading]="actionLoading()" (pressed)="submitForApproval()">Submit for Approval</gl-button>
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="sendBackToDraft()">Send Back to Draft</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="submitForApproval()">{{ 'rostering.periodDetail.actions.submitForApproval' | translate }}</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="sendBackToDraft()">{{ 'rostering.periodDetail.actions.sendBackToDraft' | translate }}</gl-button>
               }
               @if (p.status === 'Approval') {
-                <gl-button [loading]="actionLoading()" (pressed)="publish()">Publish</gl-button>
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="sendBackToDraft()">Send Back to Draft</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="publish()">{{ 'rostering.periodDetail.actions.publish' | translate }}</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="sendBackToDraft()">{{ 'rostering.periodDetail.actions.sendBackToDraft' | translate }}</gl-button>
               }
               @if (p.status === 'Modified') {
-                <gl-button [loading]="actionLoading()" (pressed)="publish()">Republish</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="publish()">{{ 'rostering.periodDetail.actions.republish' | translate }}</gl-button>
               }
               @if (p.status === 'Published' || p.status === 'Modified') {
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="lock()">Lock</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="lock()">{{ 'rostering.periodDetail.actions.lock' | translate }}</gl-button>
               }
               @if (p.status === 'Locked') {
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="close()">Close</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="close()">{{ 'rostering.periodDetail.actions.close' | translate }}</gl-button>
               }
             </div>
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Roster Entries</div>
+            <div class="contract-form__section-title">{{ 'rostering.periodDetail.entriesSectionTitle' | translate }}</div>
 
             <p-table [value]="entries()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Date</th>
-                  <th>Shift</th>
-                  <th>Employee</th>
-                  <th>Notes</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'rostering.periodDetail.columns.date' | translate }}</th>
+                  <th>{{ 'rostering.periodDetail.columns.shift' | translate }}</th>
+                  <th>{{ 'rostering.periodDetail.columns.employee' | translate }}</th>
+                  <th>{{ 'rostering.periodDetail.columns.notes' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-e>
                 <tr>
                   <td>{{ e.entryDate }}</td>
                   <td>{{ e.shiftCode }} — {{ e.shiftName }}</td>
-                  <td>{{ e.employeeName ?? '— (open)' }}</td>
+                  <td>{{ e.employeeName ?? ('rostering.periodDetail.openPlaceholder' | translate) }}</td>
                   <td>{{ e.notes ?? '—' }}</td>
                   <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="startReassign(e)">Reassign</gl-button>
-                    <gl-button variant="ghost" (pressed)="removeEntry(e)">Remove</gl-button>
+                    <gl-button variant="ghost" (pressed)="startReassign(e)">{{ 'rostering.periodDetail.reassign' | translate }}</gl-button>
+                    <gl-button variant="ghost" (pressed)="removeEntry(e)">{{ 'rostering.periodDetail.remove' | translate }}</gl-button>
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">No entries scheduled yet.</td></tr>
+                <tr><td colspan="5" class="privilege-detail__empty">{{ 'rostering.periodDetail.noEntries' | translate }}</td></tr>
               </ng-template>
             </p-table>
 
             @if (reassigningEntryId()) {
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="roster-reassign-employee">
-                  New Employee (blank = open shift)
+                  {{ 'rostering.periodDetail.newEmployeeLabel' | translate }}
                   <p-select
                     inputId="roster-reassign-employee"
                     [(ngModel)]="reassignEmployeeIdInput"
@@ -94,24 +106,24 @@ import { RosterPeriodService } from './roster.service';
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="— (open)"
+                    [placeholder]="'rostering.periodDetail.openPlaceholder' | translate"
                     [showClear]="true"
                     [filter]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Reason" [(ngModel)]="reassignReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'rostering.periodDetail.reason' | translate" [(ngModel)]="reassignReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="eval-page__actions">
-                <gl-button (pressed)="confirmReassign()">Confirm Reassign</gl-button>
-                <gl-button variant="secondary" (pressed)="cancelReassign()">Cancel</gl-button>
+                <gl-button (pressed)="confirmReassign()">{{ 'rostering.periodDetail.confirmReassign' | translate }}</gl-button>
+                <gl-button variant="secondary" (pressed)="cancelReassign()">{{ 'common.cancel' | translate }}</gl-button>
               </div>
             }
 
-            <div class="contract-form__section-title">Add Entry</div>
+            <div class="contract-form__section-title">{{ 'rostering.periodDetail.addEntry' | translate }}</div>
             <div class="eval-page__row">
               <label class="master-data-page__field" for="roster-entry-employee">
-                Employee (blank = open shift)
+                {{ 'rostering.periodDetail.employeeLabel' | translate }}
                 <p-select
                   inputId="roster-entry-employee"
                   [(ngModel)]="newEntryEmployeeIdInput"
@@ -119,14 +131,14 @@ import { RosterPeriodService } from './roster.service';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="— (open)"
+                  [placeholder]="'rostering.periodDetail.openPlaceholder' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="roster-entry-shift">
-                Shift <span aria-hidden="true">*</span>
+                {{ 'rostering.periodDetail.columns.shift' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="roster-entry-shift"
                   [(ngModel)]="newEntryShiftIdInput"
@@ -134,27 +146,27 @@ import { RosterPeriodService } from './roster.service';
                   [options]="shiftOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select shift..."
+                  [placeholder]="'rostering.periodDetail.selectShiftPlaceholder' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
             </div>
             <div class="eval-page__row">
-              <gl-input label="Entry Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="newEntryDateInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="Notes" [(ngModel)]="newEntryNotesInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'rostering.periodDetail.entryDateLabel' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="newEntryDateInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'rostering.periodDetail.columns.notes' | translate" [(ngModel)]="newEntryNotesInput" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="master-data-page__form-actions">
               <gl-button [loading]="addingEntry()" [disabled]="!newEntryShiftIdInput || !newEntryDateInput" (pressed)="addEntry()">
-                Add Entry
+                {{ 'rostering.periodDetail.addEntry' | translate }}
               </gl-button>
             </div>
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Conflicts</div>
+            <div class="contract-form__section-title">{{ 'rostering.periodDetail.conflictsSectionTitle' | translate }}</div>
             <div class="eval-page__actions">
-              <gl-button [loading]="detecting()" (pressed)="detectConflicts()">Detect Conflicts</gl-button>
+              <gl-button [loading]="detecting()" (pressed)="detectConflicts()">{{ 'rostering.periodDetail.detectConflicts' | translate }}</gl-button>
               <label class="master-data-page__toggle" for="roster-show-resolved">
                 <p-checkbox
                   inputId="roster-show-resolved"
@@ -162,12 +174,12 @@ import { RosterPeriodService } from './roster.service';
                   [ngModel]="showResolvedConflicts()"
                   (onChange)="toggleShowResolvedConflicts()"
                 />
-                Show resolved
+                {{ 'rostering.periodDetail.showResolved' | translate }}
               </label>
             </div>
 
             @if (conflicts().length === 0) {
-              <p class="privilege-detail__empty">No conflicts found.</p>
+              <p class="privilege-detail__empty">{{ 'rostering.periodDetail.noConflicts' | translate }}</p>
             } @else {
               <div class="privilege-detail__list">
                 @for (c of conflicts(); track c.id) {
@@ -177,7 +189,7 @@ import { RosterPeriodService } from './roster.service';
                     </div>
                     @if (!c.resolvedAt) {
                       <div class="privilege-detail__item-actions">
-                        <gl-button variant="ghost" (pressed)="resolveConflict(c)">Resolve</gl-button>
+                        <gl-button variant="ghost" (pressed)="resolveConflict(c)">{{ 'rostering.periodDetail.resolve' | translate }}</gl-button>
                       </div>
                     }
                   </div>
@@ -197,6 +209,7 @@ export class RosterPeriodDetailPage {
   private readonly shiftService = inject(ShiftService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly period = signal<RosterPeriod | null>(null);
   protected readonly entries = signal<RosterEntry[]>([]);
@@ -234,6 +247,11 @@ export class RosterPeriodDetailPage {
     });
   }
 
+  protected statusLabel(status: string): string {
+    const key = PERIOD_STATUS_TRANSLATION_KEYS[status] ?? status;
+    return this.translate.instant(`rostering.periodStatuses.${key}`);
+  }
+
   private load(): void {
     this.periodService.getById(this.periodId).subscribe((period) => this.period.set(period));
     this.loadEntries();
@@ -249,27 +267,27 @@ export class RosterPeriodDetailPage {
   }
 
   protected submitForReview(): void {
-    this.runLifecycleAction(this.periodService.submitForReview(this.periodId), 'Submitted for review.');
+    this.runLifecycleAction(this.periodService.submitForReview(this.periodId), this.translate.instant('rostering.periodDetail.toast.submittedForReview'));
   }
 
   protected submitForApproval(): void {
-    this.runLifecycleAction(this.periodService.submitForApproval(this.periodId), 'Submitted for approval.');
+    this.runLifecycleAction(this.periodService.submitForApproval(this.periodId), this.translate.instant('rostering.periodDetail.toast.submittedForApproval'));
   }
 
   protected sendBackToDraft(): void {
-    this.runLifecycleAction(this.periodService.sendBackToDraft(this.periodId), 'Sent back to draft.');
+    this.runLifecycleAction(this.periodService.sendBackToDraft(this.periodId), this.translate.instant('rostering.periodDetail.toast.sentBackToDraft'));
   }
 
   protected publish(): void {
-    this.runLifecycleAction(this.periodService.publish(this.periodId), 'Roster published.');
+    this.runLifecycleAction(this.periodService.publish(this.periodId), this.translate.instant('rostering.periodDetail.toast.published'));
   }
 
   protected lock(): void {
-    this.runLifecycleAction(this.periodService.lock(this.periodId), 'Roster locked.');
+    this.runLifecycleAction(this.periodService.lock(this.periodId), this.translate.instant('rostering.periodDetail.toast.locked'));
   }
 
   protected close(): void {
-    this.runLifecycleAction(this.periodService.close(this.periodId), 'Roster closed.');
+    this.runLifecycleAction(this.periodService.close(this.periodId), this.translate.instant('rostering.periodDetail.toast.closed'));
   }
 
   private runLifecycleAction(request$: import('rxjs').Observable<void>, successMessage: string): void {
@@ -282,7 +300,7 @@ export class RosterPeriodDetailPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this roster right now.');
+        this.toastService.error(this.translate.instant('rostering.periodDetail.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -303,7 +321,7 @@ export class RosterPeriodDetailPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Entry added.');
+          this.toastService.success(this.translate.instant('rostering.periodDetail.toast.entryAdded'));
           this.addingEntry.set(false);
           this.newEntryEmployeeIdInput = null;
           this.newEntryShiftIdInput = null;
@@ -312,7 +330,7 @@ export class RosterPeriodDetailPage {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to add entry.');
+          this.toastService.error(this.translate.instant('rostering.periodDetail.toast.addEntryFailed'));
           this.addingEntry.set(false);
         },
       });
@@ -337,21 +355,21 @@ export class RosterPeriodDetailPage {
 
     this.periodService.reassignEntry(entryId, this.reassignEmployeeIdInput, this.reassignReasonInput || null).subscribe({
       next: () => {
-        this.toastService.success('Entry reassigned.');
+        this.toastService.success(this.translate.instant('rostering.periodDetail.toast.entryReassigned'));
         this.reassigningEntryId.set(null);
         this.load();
       },
-      error: () => this.toastService.error('Failed to reassign entry.'),
+      error: () => this.toastService.error(this.translate.instant('rostering.periodDetail.toast.reassignEntryFailed')),
     });
   }
 
   protected removeEntry(entry: RosterEntry): void {
     this.periodService.removeEntry(entry.id, null).subscribe({
       next: () => {
-        this.toastService.success('Entry removed.');
+        this.toastService.success(this.translate.instant('rostering.periodDetail.toast.entryRemoved'));
         this.load();
       },
-      error: () => this.toastService.error('Failed to remove entry.'),
+      error: () => this.toastService.error(this.translate.instant('rostering.periodDetail.toast.removeEntryFailed')),
     });
   }
 
@@ -360,12 +378,12 @@ export class RosterPeriodDetailPage {
 
     this.periodService.detectConflicts(this.periodId).subscribe({
       next: (count) => {
-        this.toastService.success(`Conflict detection complete: ${count} finding(s).`);
+        this.toastService.success(this.translate.instant('rostering.periodDetail.toast.conflictsDetected', { count }));
         this.detecting.set(false);
         this.loadConflicts();
       },
       error: () => {
-        this.toastService.error('Failed to run conflict detection.');
+        this.toastService.error(this.translate.instant('rostering.periodDetail.toast.conflictDetectionFailed'));
         this.detecting.set(false);
       },
     });
@@ -379,10 +397,10 @@ export class RosterPeriodDetailPage {
   protected resolveConflict(conflict: RosterConflict): void {
     this.periodService.resolveConflict(conflict.id).subscribe({
       next: () => {
-        this.toastService.success('Conflict resolved.');
+        this.toastService.success(this.translate.instant('rostering.periodDetail.toast.conflictResolved'));
         this.loadConflicts();
       },
-      error: () => this.toastService.error('Failed to resolve conflict.'),
+      error: () => this.toastService.error(this.translate.instant('rostering.periodDetail.toast.resolveConflictFailed')),
     });
   }
 }

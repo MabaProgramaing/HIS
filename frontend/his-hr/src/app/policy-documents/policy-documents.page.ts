@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PolicyDocument } from './policy-document.models';
 import { PolicyDocumentService } from './policy-document.service';
@@ -8,7 +9,7 @@ import { PolicyDocumentService } from './policy-document.service';
 @Component({
   selector: 'his-hr-policy-documents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -16,16 +17,16 @@ import { PolicyDocumentService } from './policy-document.service';
       </div>
 
       <div class="documents-page">
-        <h1>Policy Documents</h1>
+        <h1>{{ 'policyDocuments.title' | translate }}</h1>
 
         <section class="documents-page__card">
-          <h2 class="documents-page__card-title">Ask the AI Policy Assistant</h2>
-          <p class="documents-page__empty">Answers using only the uploaded policy documents below -- not general knowledge.</p>
+          <h2 class="documents-page__card-title">{{ 'policyDocuments.ai.cardTitle' | translate }}</h2>
+          <p class="documents-page__empty">{{ 'policyDocuments.ai.description' | translate }}</p>
 
-          <gl-input label="Your question" [(ngModel)]="questionInput" [ngModelOptions]="{ standalone: true }" />
+          <gl-input [label]="'policyDocuments.ai.questionLabel' | translate" [(ngModel)]="questionInput" [ngModelOptions]="{ standalone: true }" />
 
           <div class="documents-page__form-actions">
-            <gl-button [loading]="asking()" [disabled]="!questionInput" (pressed)="ask()">Ask</gl-button>
+            <gl-button [loading]="asking()" [disabled]="!questionInput" (pressed)="ask()">{{ 'policyDocuments.ai.ask' | translate }}</gl-button>
           </div>
 
           @if (answer(); as text) {
@@ -35,44 +36,55 @@ import { PolicyDocumentService } from './policy-document.service';
 
         <div class="documents-page__grid">
           <section class="documents-page__card">
-            <h2 class="documents-page__card-title">Upload Policy Document</h2>
+            <h2 class="documents-page__card-title">{{ 'policyDocuments.upload.cardTitle' | translate }}</h2>
 
             <div class="documents-page__form">
-              <gl-input label="Title" [(ngModel)]="uploadTitle" [ngModelOptions]="{ standalone: true }" [required]="true" />
-              <gl-input label="Category (optional)" [(ngModel)]="uploadCategory" [ngModelOptions]="{ standalone: true }" />
+              <gl-input
+                [label]="'policyDocuments.upload.documentTitle' | translate"
+                [(ngModel)]="uploadTitle"
+                [ngModelOptions]="{ standalone: true }"
+                [required]="true"
+              />
+              <gl-input
+                [label]="'policyDocuments.upload.category' | translate"
+                [(ngModel)]="uploadCategory"
+                [ngModelOptions]="{ standalone: true }"
+              />
 
               <label class="documents-page__field">
-                File <span class="documents-page__required" aria-hidden="true">*</span>
+                {{ 'policyDocuments.upload.file' | translate }} <span class="documents-page__required" aria-hidden="true">*</span>
                 <input type="file" class="documents-page__file-input" (change)="onFileSelected($event)" />
               </label>
 
               <div class="documents-page__form-actions">
-                <gl-button [loading]="uploading()" [disabled]="!uploadTitle || !selectedFile()" (pressed)="upload()">Upload</gl-button>
+                <gl-button [loading]="uploading()" [disabled]="!uploadTitle || !selectedFile()" (pressed)="upload()">
+                  {{ 'policyDocuments.upload.submit' | translate }}
+                </gl-button>
               </div>
             </div>
           </section>
 
           <section class="documents-page__card">
             <div class="documents-page__card-header">
-              <h2 class="documents-page__card-title">Documents</h2>
+              <h2 class="documents-page__card-title">{{ 'policyDocuments.list.cardTitle' | translate }}</h2>
               <label class="documents-page__field">
                 <input type="checkbox" [(ngModel)]="includeInactive" [ngModelOptions]="{ standalone: true }" (ngModelChange)="load()" />
-                Show inactive
+                {{ 'common.showInactive' | translate }}
               </label>
             </div>
 
             @if (documents().length === 0) {
-              <p class="documents-page__empty">No policy documents uploaded yet.</p>
+              <p class="documents-page__empty">{{ 'policyDocuments.list.empty' | translate }}</p>
             } @else {
               <div class="documents-page__table-wrap">
                 <table class="documents-page__table">
                   <thead>
                     <tr>
-                      <th>Title</th>
-                      <th>Category</th>
-                      <th>File</th>
-                      <th>Status</th>
-                      <th class="documents-page__actions-col">Actions</th>
+                      <th>{{ 'policyDocuments.list.columnTitle' | translate }}</th>
+                      <th>{{ 'policyDocuments.list.columnCategory' | translate }}</th>
+                      <th>{{ 'policyDocuments.list.columnFile' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="documents-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -81,13 +93,13 @@ import { PolicyDocumentService } from './policy-document.service';
                         <td>{{ doc.title }}</td>
                         <td>{{ doc.category ?? '—' }}</td>
                         <td>{{ doc.fileName }}</td>
-                        <td>{{ doc.isActive ? 'Active' : 'Inactive' }}</td>
+                        <td>{{ (doc.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
                         <td class="documents-page__actions-col">
-                          <gl-button variant="ghost" (pressed)="download(doc)">Download</gl-button>
+                          <gl-button variant="ghost" (pressed)="download(doc)">{{ 'policyDocuments.list.download' | translate }}</gl-button>
                           @if (doc.isActive) {
-                            <gl-button variant="ghost" (pressed)="setActive(doc, false)">Deactivate</gl-button>
+                            <gl-button variant="ghost" (pressed)="setActive(doc, false)">{{ 'common.deactivate' | translate }}</gl-button>
                           } @else {
-                            <gl-button variant="ghost" (pressed)="setActive(doc, true)">Activate</gl-button>
+                            <gl-button variant="ghost" (pressed)="setActive(doc, true)">{{ 'common.activate' | translate }}</gl-button>
                           }
                         </td>
                       </tr>
@@ -106,6 +118,7 @@ import { PolicyDocumentService } from './policy-document.service';
 export class PolicyDocumentsPage {
   private readonly policyDocumentService = inject(PolicyDocumentService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly documents = signal<PolicyDocument[]>([]);
   protected readonly uploading = signal(false);
@@ -138,7 +151,7 @@ export class PolicyDocumentsPage {
 
     this.policyDocumentService.upload(this.uploadTitle, this.uploadCategory || null, file).subscribe({
       next: () => {
-        this.toastService.success('Policy document uploaded.');
+        this.toastService.success(this.translate.instant('policyDocuments.toast.uploaded'));
         this.uploading.set(false);
         this.uploadTitle = '';
         this.uploadCategory = '';
@@ -146,7 +159,7 @@ export class PolicyDocumentsPage {
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to upload policy document.');
+        this.toastService.error(this.translate.instant('policyDocuments.toast.uploadFailed'));
         this.uploading.set(false);
       },
     });
@@ -155,10 +168,10 @@ export class PolicyDocumentsPage {
   protected setActive(doc: PolicyDocument, isActive: boolean): void {
     this.policyDocumentService.setActive(doc.id, isActive).subscribe({
       next: () => {
-        this.toastService.success(isActive ? 'Document activated.' : 'Document deactivated.');
+        this.toastService.success(this.translate.instant(isActive ? 'policyDocuments.toast.activated' : 'policyDocuments.toast.deactivated'));
         this.load();
       },
-      error: () => this.toastService.error('Failed to update document status.'),
+      error: () => this.toastService.error(this.translate.instant('policyDocuments.toast.updateStatusFailed')),
     });
   }
 
@@ -180,7 +193,7 @@ export class PolicyDocumentsPage {
         this.asking.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to get an answer from the AI policy assistant.');
+        this.toastService.error(this.translate.instant('policyDocuments.toast.askFailed'));
         this.asking.set(false);
       },
     });

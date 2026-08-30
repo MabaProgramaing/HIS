@@ -3,17 +3,18 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Hr;
 
 /// <summary>
-/// A manager-proposed salary increase (spec §60), routed through a configurable
-/// <see cref="WorkflowDefinition"/> (key <c>"CompensationChangeRequest.Approval"</c>) instead of a hardcoded
-/// stage enum -- see the Phase 15 roadmap note on why this module, of all the pre-existing approval chains,
-/// was the one retrofitted onto the Generic Workflow Engine. Step progression, approver eligibility, quorum,
-/// conditional skip/auto-decide, and escalation all live in the engine now; this entity only owns its own
-/// terminal outcome (<see cref="MarkApproved"/>/<see cref="MarkRejected"/>/<see cref="MarkReturnedForModification"/>),
-/// driven by <c>ApproveCompensationChangeRequestCommandHandler</c>/<c>RejectCompensationChangeRequestCommandHandler</c>
-/// reading the <c>WorkflowDecisionOutcome</c> that <c>IWorkflowRuntime.DecideAsync</c> returns.
-/// Submitting a request when no active <c>WorkflowDefinition</c> exists for that key fails with
-/// <c>Workflow.NotConfigured</c> -- intentional (this codebase doesn't migration-seed configurable
-/// workflows any more than it seeds <see cref="LeaveType"/>/<see cref="PayrollComponent"/> catalogs), not a bug.
+/// A manager-proposed salary increase (spec §60), routed through the shared HIS workflow platform (definition
+/// code <c>"hr-compensation-change-approval"</c>, seeded/published by <c>WorkflowDefinitionSeeder</c>) instead
+/// of a hardcoded stage enum -- the same <c>Features/Workflow/Integration/HrLeave</c> seam
+/// <see cref="LeaveRequest"/> uses, replacing an earlier retrofit onto an HR-local generic workflow engine that
+/// duplicated the shared platform (see the HR spec gap-analysis doc). This entity only owns its own terminal
+/// outcome (<see cref="MarkApproved"/>/<see cref="MarkRejected"/>/<see cref="MarkReturnedForModification"/>),
+/// applied by <c>Features/Workflow/Integration/HrCompensation/ApplyCompensationWorkflowOutcomeHandler</c> once
+/// the platform instance reaches a terminal state (Approved vs. Returned is disambiguated from the actual
+/// recorded <c>WorkflowDecision</c>, since the engine advances past both non-Rejected outcomes the same way).
+/// Submitting a request when the platform can't route it (no linked manager, etc.) degrades to HR's own
+/// Approve/Reject screens instead of failing the submission -- see <see cref="LeaveRequest.SubmitForApproval"/>
+/// for the identical, deliberate degrade-gracefully principle.
 /// <see cref="CurrentSalary"/> is snapshotted at proposal time -- the same principle
 /// <see cref="LeaveRequest.TotalDays"/> already applies -- so a later contract change never retroactively
 /// rewrites what was actually being reviewed. Grade Range and Compa-Ratio are deliberately not stored
@@ -96,6 +97,8 @@ public sealed class CompensationChangeRequest : AuditableEntity
     {
         if (Status is not (CompensationRequestStatus.Draft or CompensationRequestStatus.ReturnedForModification))
             throw new InvalidOperationException("Only a draft or returned-for-modification request can be submitted for approval.");
+
+        AddDomainEvent(new Events.CompensationChangeRequestSubmittedDomainEvent(Id, EmployeeId));
 
         Status = CompensationRequestStatus.Pending;
     }

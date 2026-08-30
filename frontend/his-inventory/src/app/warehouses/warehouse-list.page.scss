@@ -32,10 +32,6 @@
   @include layout.card-header;
 }
 
-.warehouse-page__toggle {
-  @include layout.toggle-label;
-}
-
 .warehouse-page__empty {
   @include page.empty-state;
 }
@@ -50,26 +46,9 @@
   @include layout.form-stack;
 }
 
-.warehouse-page__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input {
-    width: 100%;
-  }
-}
-
 .warehouse-page__required {
   color: var(--gl-color-danger);
   margin-inline-start: 0.15em;
-}
-
-.warehouse-page__form-actions {
-  @include layout.form-actions;
 }
 
 .warehouse-page__section-title {
@@ -79,6 +58,9 @@
   color: var(--gl-color-text-muted);
 }
 
+// Deliberately a fixed two-column grid rather than the shared control-grid: this is a dialog form
+// whose fields pair up by meaning, and one of them spans both columns. An auto-fit track list would
+// vary the column count and break that pairing.
 .warehouse-page__grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

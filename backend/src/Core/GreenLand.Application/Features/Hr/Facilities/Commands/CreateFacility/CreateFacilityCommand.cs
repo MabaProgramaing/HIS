@@ -13,7 +13,8 @@ public sealed record CreateFacilityCommand(
     string? Country,
     string? City,
     string? Address,
-    string? TimeZone) : ICommand<Result<Guid>>, IRequirePermission
+    string? TimeZone,
+    string? Currency) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "hr:facilities:write";
 }

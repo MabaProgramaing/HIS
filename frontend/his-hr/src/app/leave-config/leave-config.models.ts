@@ -1,8 +1,9 @@
-/** `value` must match GreenLand.Domain.Entities.Hr.AccrualFrequency. */
+/** `value`/`name` must match GreenLand.Domain.Entities.Hr.AccrualFrequency exactly -- the API returns AccrualFrequency.ToString().
+ * `translationKey` maps to `leaveConfig.policies.accrualFrequencyTypes.*` in the i18n catalogs. */
 export const ACCRUAL_FREQUENCIES = [
-  { value: 1, label: 'Monthly' },
-  { value: 2, label: 'Annual' },
-  { value: 3, label: 'Upfront' },
+  { value: 1, name: 'Monthly', translationKey: 'monthly' },
+  { value: 2, name: 'Annual', translationKey: 'annual' },
+  { value: 3, name: 'Upfront', translationKey: 'upfront' },
 ] as const;
 
 export interface LeaveType {
@@ -12,6 +13,7 @@ export interface LeaveType {
   arabicName: string | null;
   isPaid: boolean;
   isActive: boolean;
+  isUsedForLateArrivalDeduction: boolean;
 }
 
 export interface CreateLeaveTypeRequest {
@@ -19,6 +21,7 @@ export interface CreateLeaveTypeRequest {
   name: string;
   isPaid: boolean;
   arabicName: string | null;
+  isUsedForLateArrivalDeduction: boolean;
 }
 
 export interface UpdateLeaveTypeRequest {
@@ -26,12 +29,14 @@ export interface UpdateLeaveTypeRequest {
   name: string;
   isPaid: boolean;
   arabicName: string | null;
+  isUsedForLateArrivalDeduction: boolean;
 }
 
 export interface LeavePolicy {
   id: string;
   leaveTypeId: string;
   leaveTypeName: string;
+  effectiveFrom: string;
   facilityId: string | null;
   facilityName: string | null;
   employeeType: string | null;
@@ -58,6 +63,7 @@ export interface LeavePolicy {
 
 export interface LeavePolicyFormValue {
   leaveTypeId: string | null;
+  effectiveFrom: string;
   facilityId: string | null;
   employeeType: number | null;
   gender: number | null;

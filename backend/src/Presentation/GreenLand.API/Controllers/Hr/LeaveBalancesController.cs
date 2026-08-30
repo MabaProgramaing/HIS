@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.LeaveBalances.Commands.AdjustLeaveBalance;
 using GreenLand.Application.Features.Hr.LeaveBalances.Commands.RunLeaveAccrual;
+using GreenLand.Application.Features.Hr.LeaveBalances.Commands.SetOpeningLeaveBalance;
 using GreenLand.Application.Features.Hr.LeaveBalances.Queries.ListLeaveBalances;
 using GreenLand.Application.Features.Hr.LeaveBalances.Queries.ListLeaveLedgerEntries;
 using MediatR;
@@ -43,6 +44,14 @@ public sealed class LeaveBalancesController(ISender sender) : ControllerBase
     [HttpPost("accrue")]
     [Idempotent]
     public async Task<IActionResult> Accrue(RunLeaveAccrualCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("opening-balance")]
+    [Idempotent]
+    public async Task<IActionResult> SetOpeningBalance(SetOpeningLeaveBalanceCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -30,6 +31,7 @@ type OnboardingTab = 'templates' | 'instances';
     TabsModule,
     CheckboxModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,19 +40,19 @@ type OnboardingTab = 'templates' | 'instances';
       </div>
 
       <div class="master-data-page">
-        <h1>Onboarding</h1>
+        <h1>{{ 'onboarding.list.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="templates">Templates</p-tab>
-            <p-tab value="instances">Employee Checklists</p-tab>
+            <p-tab value="templates">{{ 'onboarding.list.tabTemplates' | translate }}</p-tab>
+            <p-tab value="instances">{{ 'onboarding.list.employeeChecklists' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'templates') {
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Onboarding Templates</h2>
+              <h2 class="master-data-page__card-title">{{ 'onboarding.list.templatesTitle' | translate }}</h2>
               <div class="onboarding-page__header-actions">
                 <label class="master-data-page__toggle" for="onboarding-show-inactive">
                   <p-checkbox
@@ -59,23 +61,23 @@ type OnboardingTab = 'templates' | 'instances';
                     [ngModel]="showInactiveTemplates()"
                     (onChange)="toggleShowInactiveTemplates()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
-                <gl-button routerLink="/onboarding/templates/new">+ New Template</gl-button>
+                <gl-button routerLink="/onboarding/templates/new">{{ 'onboarding.list.newTemplate' | translate }}</gl-button>
               </div>
             </div>
 
             @if (templates().length === 0) {
-              <p class="master-data-page__empty">No onboarding templates yet.</p>
+              <p class="master-data-page__empty">{{ 'onboarding.list.noTemplates' | translate }}</p>
             } @else {
               <p-table [value]="templates()">
                 <ng-template #header>
                   <tr>
-                    <th>Name</th>
-                    <th>Scope</th>
-                    <th>Tasks</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'onboarding.list.scope' | translate }}</th>
+                    <th>{{ 'onboarding.list.tasksColumn' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-template>
@@ -83,10 +85,15 @@ type OnboardingTab = 'templates' | 'instances';
                     <td class="master-data-page__code">{{ template.name }}</td>
                     <td>{{ scopeSummary(template) }}</td>
                     <td>{{ template.taskCount }}</td>
-                    <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>
+                      <p-tag
+                        [severity]="template.isActive ? 'success' : 'secondary'"
+                        [value]="(template.isActive ? 'common.active' : 'common.inactive') | translate"
+                      />
+                    </td>
                     <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
                       <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
-                        {{ template.isActive ? 'Deactivate' : 'Activate' }}
+                        {{ (template.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                       </gl-button>
                     </td>
                   </tr>
@@ -99,57 +106,57 @@ type OnboardingTab = 'templates' | 'instances';
         @if (activeTab() === 'instances') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Start Onboarding</h2>
+              <h2 class="master-data-page__card-title">{{ 'onboarding.list.startOnboarding' | translate }}</h2>
 
               <form [formGroup]="startForm" (ngSubmit)="startOnboarding()" class="master-data-page__form">
                 <label class="onboarding-page__field" for="onboarding-employee">
-                  Employee
+                  {{ 'onboarding.list.employee' | translate }}
                   <p-select
                     inputId="onboarding-employee"
                     formControlName="employeeId"
                     [options]="employeeOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Select employee..."
+                    [placeholder]="'onboarding.list.selectEmployeePlaceholder' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
 
                 <label class="onboarding-page__field" for="onboarding-templateId-1">
-                  Template (leave blank to auto-match)
+                  {{ 'onboarding.list.templateAutoMatchLabel' | translate }}
                   <p-select
                 inputId="onboarding-templateId-1"
                 formControlName="templateId"
                 [options]="activeTemplates()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Auto-select best match"
+                [placeholder]="'onboarding.list.autoSelectPlaceholder' | translate"
                 fluid
               />
             </label>
 
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="starting()" [disabled]="startForm.invalid" (pressed)="startOnboarding()">
-                    Start Onboarding
+                    {{ 'onboarding.list.startOnboarding' | translate }}
                   </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Employee Checklists</h2>
+              <h2 class="master-data-page__card-title">{{ 'onboarding.list.employeeChecklists' | translate }}</h2>
 
               @if (instances().length === 0) {
-                <p class="master-data-page__empty">No onboarding checklists started yet.</p>
+                <p class="master-data-page__empty">{{ 'onboarding.list.noInstances' | translate }}</p>
               } @else {
                 <p-table [value]="instances()">
                   <ng-template #header>
                     <tr>
-                      <th>Employee</th>
-                      <th>Template</th>
-                      <th>Progress</th>
-                      <th>Status</th>
+                      <th>{{ 'onboarding.list.employee' | translate }}</th>
+                      <th>{{ 'onboarding.list.template' | translate }}</th>
+                      <th>{{ 'onboarding.list.progress' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-instance>
@@ -157,7 +164,7 @@ type OnboardingTab = 'templates' | 'instances';
                       <td class="master-data-page__code">{{ instance.employeeName }} ({{ instance.employeeNumber }})</td>
                       <td>{{ instance.templateName }}</td>
                       <td>{{ instance.completedTaskCount }} / {{ instance.totalTaskCount }}</td>
-                      <td>{{ instance.status }}</td>
+                      <td>{{ ('onboarding.instanceStatuses.' + statusKey(instance.status)) | translate }}</td>
                     </tr>
                   </ng-template>
                 </p-table>
@@ -176,6 +183,7 @@ export class OnboardingPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<OnboardingTab>('templates');
 
@@ -208,9 +216,13 @@ export class OnboardingPage {
     return () => this.templates().filter((t) => t.isActive);
   }
 
+  protected statusKey(status: string): string {
+    return status.charAt(0).toLowerCase() + status.slice(1);
+  }
+
   protected scopeSummary(template: OnboardingTemplateSummary): string {
     const parts = [template.jobName, template.employeeType, template.orgUnitName, template.facilityName].filter(Boolean);
-    return parts.length > 0 ? parts.join(' · ') : 'All employees';
+    return parts.length > 0 ? parts.join(' · ') : this.translate.instant('onboarding.list.allEmployees');
   }
 
   protected toggleShowInactiveTemplates(): void {
@@ -227,10 +239,10 @@ export class OnboardingPage {
 
     this.onboardingService.setTemplateActive(template.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Template activated.' : 'Template deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'onboarding.toast.templateActivated' : 'onboarding.toast.templateDeactivated'));
         this.loadTemplates();
       },
-      error: () => this.toastService.error('Failed to update template status.'),
+      error: () => this.toastService.error(this.translate.instant('onboarding.toast.updateTemplateStatusFailed')),
     });
   }
 
@@ -253,13 +265,13 @@ export class OnboardingPage {
 
     this.onboardingService.start(value.employeeId, value.templateId, crypto.randomUUID()).subscribe({
       next: (result) => {
-        this.toastService.success('Onboarding started.');
+        this.toastService.success(this.translate.instant('onboarding.toast.instanceStarted'));
         this.starting.set(false);
         this.startForm.reset();
         this.router.navigate(['/onboarding/instances', result.id]);
       },
       error: () => {
-        this.toastService.error('Failed to start onboarding. This employee may already have an active checklist.');
+        this.toastService.error(this.translate.instant('onboarding.toast.startFailed'));
         this.starting.set(false);
       },
     });

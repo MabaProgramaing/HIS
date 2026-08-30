@@ -3,6 +3,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,73 @@ public interface IApplicationDbContext
 
     DbSet<GoodsReceipt> GoodsReceipts { get; }
 
+    DbSet<ReceiptDiscrepancy> ReceiptDiscrepancies { get; }
+
+    DbSet<QualityInspection> QualityInspections { get; }
+
+    DbSet<QualityInspectionLine> QualityInspectionLines { get; }
+
+    DbSet<SupplierReturn> SupplierReturns { get; }
+
+    DbSet<SupplierReturnLine> SupplierReturnLines { get; }
+
+    DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences { get; }
+
+    DbSet<StockReservation> StockReservations { get; }
+
+    DbSet<DepartmentRequisition> DepartmentRequisitions { get; }
+
+    DbSet<DepartmentRequisitionLine> DepartmentRequisitionLines { get; }
+
+    DbSet<PickList> PickLists { get; }
+
+    DbSet<PickLine> PickLines { get; }
+
+    DbSet<StockTransfer> StockTransfers { get; }
+
+    DbSet<StockTransferLine> StockTransferLines { get; }
+
+    DbSet<PickingStrategyPolicy> PickingStrategyPolicies { get; }
+
+    DbSet<ProcedureTemplate> ProcedureTemplates { get; }
+
+    DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions { get; }
+
+    DbSet<ProcedureBomLine> ProcedureBomLines { get; }
+
+    DbSet<LogicalKit> LogicalKits { get; }
+
+    DbSet<KitComponent> KitComponents { get; }
+
+    DbSet<PatientConsumption> PatientConsumptions { get; }
+
+    DbSet<ReturnTransaction> ReturnTransactions { get; }
+    DbSet<DisposalRequest> DisposalRequests { get; }
+
+    DbSet<ProductRecall> ProductRecalls { get; }
+
+    DbSet<ProductRecallLot> ProductRecallLots { get; }
+
+    DbSet<ConsignmentAgreement> ConsignmentAgreements { get; }
+
+    DbSet<ConsignmentAgreementLine> ConsignmentAgreementLines { get; }
+
+    DbSet<ConsignmentConsumption> ConsignmentConsumptions { get; }
+
+    DbSet<StockParLevel> StockParLevels { get; }
+
+    DbSet<KanbanBin> KanbanBins { get; }
+
+    DbSet<ItemClassification> ItemClassifications { get; }
+
+    DbSet<ItemBarcode> ItemBarcodes { get; }
+
+    DbSet<LabelTemplate> LabelTemplates { get; }
+
+    DbSet<TemperatureReading> TemperatureReadings { get; }
+
+    DbSet<TemperatureExcursion> TemperatureExcursions { get; }
+
     DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
 
     DbSet<WarehouseTransfer> WarehouseTransfers { get; }
@@ -73,11 +141,39 @@ public interface IApplicationDbContext
 
     DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines { get; }
 
+    DbSet<RequestForQuotation> RequestsForQuotation { get; }
+
+    DbSet<RfqLine> RfqLines { get; }
+
+    DbSet<RfqSupplierInvitation> RfqSupplierInvitations { get; }
+
+    DbSet<SupplierQuotation> SupplierQuotations { get; }
+
+    DbSet<SupplierQuotationLine> SupplierQuotationLines { get; }
+
+    DbSet<PurchaseOrderDeliverySchedule> PurchaseOrderDeliverySchedules { get; }
+
+    DbSet<PurchaseOrderAmendment> PurchaseOrderAmendments { get; }
+
+    DbSet<SupplierConfirmation> SupplierConfirmations { get; }
+
+    DbSet<SupplierConfirmationLine> SupplierConfirmationLines { get; }
+
     DbSet<StockLot> StockLots { get; }
 
     DbSet<StockSerial> StockSerials { get; }
 
     DbSet<StockBalance> StockBalances { get; }
+
+    DbSet<ItemCostState> ItemCostStates { get; }
+
+    DbSet<SupplierContract> SupplierContracts { get; }
+
+    DbSet<SupplierContractLine> SupplierContractLines { get; }
+
+    DbSet<SupplierContractVolumeBreak> SupplierContractVolumeBreaks { get; }
+
+    DbSet<ReplenishmentSuggestion> ReplenishmentSuggestions { get; }
 
     DbSet<InventoryAdjustment> InventoryAdjustments { get; }
 
@@ -160,6 +256,8 @@ public interface IApplicationDbContext
     DbSet<Facility> Facilities { get; }
 
     DbSet<OrgUnit> OrgUnits { get; }
+
+    DbSet<OrgUnitParentHistory> OrgUnitParentHistories { get; }
 
     DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters { get; }
 
@@ -261,6 +359,10 @@ public interface IApplicationDbContext
 
     DbSet<AttendanceRecord> AttendanceRecords { get; }
 
+    DbSet<AttendancePeriod> AttendancePeriods { get; }
+
+    DbSet<SkippedAttendanceRecalculation> SkippedAttendanceRecalculations { get; }
+
     DbSet<PublicHoliday> PublicHolidays { get; }
 
     DbSet<BiometricDevice> BiometricDevices { get; }
@@ -290,6 +392,8 @@ public interface IApplicationDbContext
     DbSet<OvertimeRequest> OvertimeRequests { get; }
 
     DbSet<LeaveType> LeaveTypes { get; }
+
+    DbSet<HrRequestType> HrRequestTypes { get; }
 
     DbSet<LeavePolicy> LeavePolicies { get; }
 
@@ -344,6 +448,8 @@ public interface IApplicationDbContext
     DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents { get; }
 
     DbSet<EmployeeLoan> EmployeeLoans { get; }
+
+    DbSet<LoanLedgerEntry> LoanLedgerEntries { get; }
 
     DbSet<ExpenseClaim> ExpenseClaims { get; }
 
@@ -494,6 +600,8 @@ public interface IApplicationDbContext
 
     DbSet<OffboardingCase> OffboardingCases { get; }
 
+    DbSet<ResignationRequest> ResignationRequests { get; }
+
     DbSet<OffboardingClearance> OffboardingClearances { get; }
 
     DbSet<KnowledgeTransferTask> KnowledgeTransferTasks { get; }
@@ -502,36 +610,25 @@ public interface IApplicationDbContext
 
     DbSet<ServiceBreak> ServiceBreaks { get; }
 
-    /// <summary>HR's own maker-checker/approval-routing engine (spec §Automation) -- pre-dates and is
-    /// independent of the generic cross-module platform under <see cref="GreenLand.Domain.Entities.Workflow"/>
-    /// (see <see cref="PlatformWorkflowDefinitions"/> etc. below). Both are kept: this one backs the
-    /// existing HR Workflow Definitions/Business Rules screens and Compensation retrofit, the platform
-    /// one backs the newer cross-module task/notification engine (e.g. HR leave approval routing).</summary>
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions { get; }
-
-    DbSet<WorkflowStepDefinition> WorkflowStepDefinitions { get; }
-
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances { get; }
-
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances { get; }
-
-    DbSet<WorkflowStepDecision> WorkflowStepDecisions { get; }
-
-    DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations { get; }
-
-    DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents { get; }
-
     DbSet<BusinessRuleDefinition> BusinessRuleDefinitions { get; }
 
     DbSet<Notification> Notifications { get; }
-
-    DbSet<IntegrationMessageLog> IntegrationMessageLogs { get; }
 
     DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
 
     DbSet<NumberingSequence> NumberingSequences { get; }
 
     DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
+
+    DbSet<SchedulingPolicy> SchedulingPolicies { get; }
+
+    DbSet<WorkCalendar> WorkCalendars { get; }
+
+    DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios { get; }
+
+    DbSet<RecordRetentionPolicy> RecordRetentionPolicies { get; }
+
+    DbSet<LegalHold> LegalHolds { get; }
 
     DbSet<WorkAuthorization> WorkAuthorizations { get; }
 
@@ -567,7 +664,6 @@ public interface IApplicationDbContext
 
     DbSet<StaffingPoolEligibleDepartment> StaffingPoolEligibleDepartments { get; }
 
-    /// <summary>The generic cross-module workflow platform's own definition, distinct from the HR-specific <see cref="WorkflowDefinitions"/> above -- see the ApplicationDbContext class doc for why both coexist.</summary>
     DbSet<GreenLand.Domain.Entities.Workflow.WorkflowDefinition> PlatformWorkflowDefinitions { get; }
 
     DbSet<Budget> Budgets { get; }
@@ -662,5 +758,120 @@ public interface IApplicationDbContext
 
     DbSet<PrepaidScheduleLine> PrepaidScheduleLines { get; }
 
+    DbSet<OrderSet> OrderSets { get; }
+
+    DbSet<OrderSetItem> OrderSetItems { get; }
+
+    DbSet<ClinicianOrderFavourite> ClinicianOrderFavourites { get; }
+
+    DbSet<SurgeryCase> SurgeryCases { get; }
+
+    DbSet<AnaesthesiaRecord> AnaesthesiaRecords { get; }
+
+    DbSet<AnaesthesiaEvent> AnaesthesiaEvents { get; }
+
+    DbSet<NursingHandover> NursingHandovers { get; }
+
+    DbSet<RecordCorrectionRequest> RecordCorrectionRequests { get; }
+
+    DbSet<DrugInteractionRule> DrugInteractionRules { get; }
+
+    DbSet<AllergyCrossReactivityRule> AllergyCrossReactivityRules { get; }
+
+    DbSet<MedicationDoseRule> MedicationDoseRules { get; }
+
+    DbSet<DecisionSupportImportBatch> DecisionSupportImportBatches { get; }
+
+    DbSet<GrowthReference> GrowthReferences { get; }
+
+    DbSet<PatientMergeRequest> PatientMergeRequests { get; }
+
+    DbSet<PacsConfiguration> PacsConfigurations { get; }
+
+    DbSet<LaborRecord> LaborRecords { get; }
+
+    DbSet<LaborObservation> LaborObservations { get; }
+
+    DbSet<DeliveryRecord> DeliveryRecords { get; }
+
+    DbSet<NewbornRecord> NewbornRecords { get; }
+
+    DbSet<EarlyWarningBand> EarlyWarningBands { get; }
+
+    DbSet<PharmacyLocation> PharmacyLocations { get; }
+
+    DbSet<MedicationConcept> MedicationConcepts { get; }
+
+    DbSet<MedicationConceptIngredient> MedicationConceptIngredients { get; }
+
+    DbSet<MedicationConceptRoute> MedicationConceptRoutes { get; }
+
+    DbSet<MedicationSynonym> MedicationSynonyms { get; }
+
+    DbSet<MedicationProduct> MedicationProducts { get; }
+
+    DbSet<FormularyEntry> FormularyEntries { get; }
+
+    DbSet<FormularyRestriction> FormularyRestrictions { get; }
+
+    DbSet<MedicationAlternative> MedicationAlternatives { get; }
+    DbSet<PharmacyOrder> PharmacyOrders { get; }
+
+    DbSet<PharmacyVerification> PharmacyVerifications { get; }
+
+    DbSet<VerificationIssue> VerificationIssues { get; }
+
+    DbSet<PrescriberClarification> PrescriberClarifications { get; }
+
+    DbSet<Dispense> Dispenses { get; }
+
+    DbSet<DispenseLine> DispenseLines { get; }
+    DbSet<PharmacyReturn> PharmacyReturns { get; }
+
+    DbSet<PharmacyReturnLine> PharmacyReturnLines { get; }
+    DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions { get; }
+
+    DbSet<ControlledDrugRegisterEntry> ControlledDrugRegisterEntries { get; }
+
+    DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations { get; }
+
+    DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies { get; }
+    DbSet<CompoundingFormula> CompoundingFormulas { get; }
+
+    DbSet<CompoundingFormulaVersion> CompoundingFormulaVersions { get; }
+
+    DbSet<CompoundingFormulaIngredient> CompoundingFormulaIngredients { get; }
+
+    DbSet<CompoundingOrder> CompoundingOrders { get; }
+
+    DbSet<CompoundedPreparation> CompoundedPreparations { get; }
+
+    DbSet<CompoundingIngredientUse> CompoundingIngredientUses { get; }
+
+    DbSet<PreparationClinicalContext> PreparationClinicalContexts { get; }
+
+    DbSet<PreparationLabValue> PreparationLabValues { get; }
+
+    DbSet<PreparationSafetyCheck> PreparationSafetyChecks { get; }
+
+    DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
+
+    DbSet<NutritionComponentProfile> NutritionComponentProfiles { get; }
+
+    DbSet<NutritionOrderComponent> NutritionOrderComponents { get; }
+
+    DbSet<MedicationShortage> MedicationShortages { get; }
+
+    DbSet<RecallFollowUp> RecallFollowUps { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Detaches every currently tracked entity. Needed by callers that invoke more than one
+    /// command handler against the *same* entity within a single logical operation (e.g.
+    /// <c>ApplyPayrollWorkflowOutcomeHandler</c> replaying two sequential approval decisions) --
+    /// <see cref="GreenLand.Infrastructure.Repositories.GenericRepository{T}.GetByIdAsync"/> always reads
+    /// with <c>AsNoTracking()</c>, so a second handler's own <c>Update()</c> call on a freshly-read instance
+    /// throws "already tracked" against the first handler's still-tracked, already-saved instance unless the
+    /// tracker is cleared in between.</summary>
+    void DetachAllTracked();
 }

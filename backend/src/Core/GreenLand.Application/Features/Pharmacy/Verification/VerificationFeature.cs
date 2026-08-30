@@ -1,0 +1,743 @@
+using FluentValidation;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Pharmacy;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Pharmacy.Verification;
+
+// ---- DTOs ------------------------------------------------------------------------------------
+
+public sealed record VerificationIssueDto(
+    Guid Id,
+    VerificationIssueType IssueType,
+    VerificationIssueSeverity Severity,
+    string? Detail,
+    Guid? RelatedMedicationConceptId,
+    string? RelatedMedicationName,
+    string? RuleSource,
+    string? RuleVersion,
+    bool IsOverridden,
+    bool RequiresOverrideReason,
+    Guid? OverrideReasonItemId,
+    string? OverrideReasonName,
+    string? OverrideNotes,
+    DateTimeOffset? OverriddenAt);
+
+public sealed record PharmacyVerificationDto(
+    Guid Id,
+    Guid PharmacyOrderId,
+    int OrderVersion,
+    Guid PharmacistUserId,
+    string PharmacistName,
+    VerificationOutcome Outcome,
+    DateTimeOffset VerifiedAt,
+    string? Notes,
+    bool DecisionSupportDegraded,
+    bool AppliesToCurrentOrderVersion,
+    IReadOnlyList<VerificationIssueDto> Issues);
+
+public sealed record PrescriberClarificationDto(
+    Guid Id,
+    Guid PharmacyOrderId,
+    int OrderVersion,
+    VerificationIssueType IssueType,
+    string Question,
+    Guid RaisedByUserId,
+    string RaisedByName,
+    DateTimeOffset RaisedAt,
+    Guid? PrescriberUserId,
+    ClarificationStatus Status,
+    string? Response,
+    DateTimeOffset? RespondedAt);
+
+// ---- Safety context --------------------------------------------------------------------------
+
+/// <summary>
+/// What the pharmacist needs on screen before deciding (spec §16, §18). Read-only, assembled from
+/// the authoritative owners: allergies come from the EMR record, formulary from pharmacy governance,
+/// stock from Inventory. Pharmacy computes no pharmacological knowledge of its own here -- the
+/// findings a pharmacist records are their clinical judgement, not a fabricated rule engine's.
+/// </summary>
+public sealed record VerificationContextDto(
+    Guid PharmacyOrderId,
+    int OrderVersion,
+    Guid PatientId,
+    string PatientName,
+    string? PatientMrn,
+    DateOnly? DateOfBirth,
+    string MedicationDisplay,
+    Guid? MedicationConceptId,
+    bool IsControlled,
+    bool IsHighAlert,
+    bool IsHazardous,
+    bool RequiresRenalAdjustment,
+    bool RequiresHepaticAdjustment,
+    Guid? LasaGroupItemId,
+    // Other medications in the same look-alike/sound-alike group -- the ones this could be
+    // confused with (spec §21).
+    IReadOnlyList<string> LasaSiblings,
+    AntimicrobialRestrictionLevel AntimicrobialLevel,
+    FormularyStatus? FormularyStatus,
+    bool RequiresFormularyApproval,
+    IReadOnlyList<string> ActiveAllergies,
+    IReadOnlyList<string> OtherActiveMedications,
+    // Decision-support findings the EMR knowledge base already produced for this order (spec §17).
+    // Pharmacy consumes them rather than re-implementing the rules, and carries the rule source and
+    // version through onto any finding the pharmacist accepts.
+    IReadOnlyList<DecisionSupportFindingDto> DecisionSupportFindings,
+    // True when the knowledge base holds no rules at all. Surfaced rather than hidden: the spec
+    // forbids implying that checks succeeded when they could not run (§17).
+    bool DecisionSupportUnavailable,
+    PharmacyVerificationDto? LatestVerification,
+    IReadOnlyList<PrescriberClarificationDto> OpenClarifications);
+
+/// <summary>One alert the EMR's decision-support engine raised for this order, mapped to pharmacy's finding vocabulary.</summary>
+public sealed record DecisionSupportFindingDto(
+    Guid ClinicalAlertId,
+    VerificationIssueType IssueType,
+    VerificationIssueSeverity Severity,
+    string Message,
+    string? Recommendation,
+    string RuleSource,
+    string RuleVersion,
+    bool AlreadyOverridden);
+
+public sealed record GetVerificationContextQuery(Guid PharmacyOrderId)
+    : IQuery<Result<VerificationContextDto>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:verification:read";
+}
+
+public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<GetVerificationContextQuery, Result<VerificationContextDto>>
+{
+    public async Task<Result<VerificationContextDto>> Handle(
+        GetVerificationContextQuery request, CancellationToken cancellationToken)
+    {
+        var order = await dbContext.PharmacyOrders.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
+
+        if (order is null)
+            return Result.Failure<VerificationContextDto>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        var patient = await dbContext.Patients.AsNoTracking()
+            .Where(p => p.Id == order.PatientId)
+            .Select(p => new { p.Mrn, p.Name.FirstName, p.Name.LastName, p.DateOfBirth })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var concept = order.MedicationConceptId is { } conceptId
+            ? await dbContext.MedicationConcepts.AsNoTracking()
+                .Where(c => c.Id == conceptId)
+                .Select(c => new
+                {
+                    c.IsControlled, c.IsHighAlert, c.IsHazardous,
+                    c.RequiresRenalAdjustment, c.RequiresHepaticAdjustment, c.LasaGroupItemId,
+                    c.AntimicrobialLevel,
+                })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var formulary = order.MedicationConceptId is { } formularyConceptId
+            ? await dbContext.FormularyEntries.AsNoTracking()
+                .Where(f => f.MedicationConceptId == formularyConceptId
+                            && f.EffectiveFrom <= today
+                            && (f.EffectiveTo == null || f.EffectiveTo >= today))
+                .OrderByDescending(f => f.Version)
+                .Select(f => new { f.Status, f.RequiresApproval })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        // The EMR allergy record is authoritative; pharmacy only reads it (spec §19).
+        var allergies = await dbContext.Allergies.AsNoTracking()
+            .Where(a => a.PatientId == order.PatientId && a.Status == Domain.Entities.Emr.AllergyStatus.Active)
+            .OrderByDescending(a => a.Criticality)
+            .Select(a => a.Allergen + " (" + a.Severity.ToString() + ")")
+            .Take(25)
+            .ToListAsync(cancellationToken);
+
+        var otherMedications = (await dbContext.PharmacyOrders.AsNoTracking()
+                .Where(o => o.PatientId == order.PatientId
+                            && o.Id != order.Id
+                            && o.Status != PharmacyOrderStatus.Cancelled
+                            && o.Status != PharmacyOrderStatus.Rejected)
+                .Select(o => new { o.ReceivedAt, o.MedicationDisplay })
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(o => o.ReceivedAt)
+            .Select(o => o.MedicationDisplay)
+            .Take(25)
+            .ToList();
+
+        // Members of the same LASA group are exactly the medications this one could be mistaken for
+        // (spec §21), so they are named rather than left as an unexplained warning icon.
+        var lasaSiblings = concept?.LasaGroupItemId is { } lasaGroup
+            ? await dbContext.MedicationConcepts.AsNoTracking()
+                .Where(c => c.LasaGroupItemId == lasaGroup && c.Id != order.MedicationConceptId && c.IsActive)
+                .Select(c => c.GenericNameEn + (c.StrengthDisplay == null ? "" : " " + c.StrengthDisplay))
+                .Take(10)
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var findings = await DecisionSupportReader.ForOrderAsync(dbContext, order, cancellationToken);
+
+        // "No findings" and "nothing could be checked" are different answers, and the pharmacist has
+        // to be able to tell them apart (spec §17).
+        var knowledgeBaseEmpty =
+            !await dbContext.DrugInteractionRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken)
+            && !await dbContext.AllergyCrossReactivityRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken)
+            && !await dbContext.MedicationDoseRules.AsNoTracking().AnyAsync(r => r.IsActive, cancellationToken);
+
+        var latest = await VerificationReader.LatestForOrderAsync(dbContext, order.Id, cancellationToken);
+
+        var clarifications = await VerificationReader.ClarificationsAsync(
+            dbContext, order.Id, openOnly: true, cancellationToken);
+
+        return Result.Success(new VerificationContextDto(
+            order.Id,
+            order.OrderVersion,
+            order.PatientId,
+            patient is null ? string.Empty : $"{patient.FirstName} {patient.LastName}",
+            patient?.Mrn,
+            patient?.DateOfBirth,
+            order.MedicationDisplay,
+            order.MedicationConceptId,
+            concept?.IsControlled ?? false,
+            concept?.IsHighAlert ?? false,
+            concept?.IsHazardous ?? false,
+            concept?.RequiresRenalAdjustment ?? false,
+            concept?.RequiresHepaticAdjustment ?? false,
+            concept?.LasaGroupItemId,
+            lasaSiblings,
+            concept?.AntimicrobialLevel ?? AntimicrobialRestrictionLevel.NotAntimicrobial,
+            formulary?.Status,
+            formulary?.RequiresApproval ?? false,
+            allergies,
+            otherMedications,
+            findings,
+            knowledgeBaseEmpty,
+            latest is null ? null : latest with { AppliesToCurrentOrderVersion = latest.OrderVersion == order.OrderVersion },
+            clarifications));
+    }
+}
+
+/// <summary>
+/// Reads the decision-support alerts the EMR already raised for an order and maps them onto the
+/// pharmacy finding vocabulary (spec §17). Pharmacy deliberately does not re-run the rules: the
+/// knowledge base is governed in one place, and a second implementation would be a second opinion.
+/// </summary>
+internal static class DecisionSupportReader
+{
+    internal static async Task<List<DecisionSupportFindingDto>> ForOrderAsync(
+        IApplicationDbContext dbContext, PharmacyOrder order, CancellationToken cancellationToken)
+    {
+        var alerts = await dbContext.ClinicalAlerts.AsNoTracking()
+            .Where(a => a.PatientId == order.PatientId
+                        && a.RelatedEntityType == "MedicationOrder"
+                        && a.RelatedEntityId == order.MedicationOrderId)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return alerts.Select(a => new DecisionSupportFindingDto(
+            a.Id,
+            MapIssueType(a.AlertType),
+            MapSeverity(a.Severity),
+            a.Message,
+            a.Recommendation,
+            a.Source,
+            a.RuleVersion.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            a.Status == Domain.Entities.Emr.ClinicalAlertStatus.Overridden)).ToList();
+    }
+
+    private static VerificationIssueType MapIssueType(Domain.Entities.Emr.ClinicalAlertType type) => type switch
+    {
+        Domain.Entities.Emr.ClinicalAlertType.AllergyWarning => VerificationIssueType.Allergy,
+        Domain.Entities.Emr.ClinicalAlertType.AllergyCrossReactivity => VerificationIssueType.Allergy,
+        Domain.Entities.Emr.ClinicalAlertType.DrugInteraction => VerificationIssueType.DrugInteraction,
+        Domain.Entities.Emr.ClinicalAlertType.DoseOutOfRange => VerificationIssueType.DoseOutOfRange,
+        Domain.Entities.Emr.ClinicalAlertType.DuplicateOrder => VerificationIssueType.DuplicateTherapy,
+        Domain.Entities.Emr.ClinicalAlertType.DuplicateTherapeuticClass => VerificationIssueType.DuplicateTherapy,
+        _ => VerificationIssueType.Other,
+    };
+
+    /// <summary>
+    /// The EMR grades alerts on three levels and pharmacy on four. Critical maps to Contraindicated
+    /// and Warning to Significant, so an imported finding still lands in the band that requires a
+    /// coded override reason (spec §17).
+    /// </summary>
+    private static VerificationIssueSeverity MapSeverity(Domain.Entities.Emr.ClinicalAlertSeverity severity) => severity switch
+    {
+        Domain.Entities.Emr.ClinicalAlertSeverity.Critical => VerificationIssueSeverity.Contraindicated,
+        Domain.Entities.Emr.ClinicalAlertSeverity.Warning => VerificationIssueSeverity.Significant,
+        _ => VerificationIssueSeverity.Informational,
+    };
+}
+
+internal static class VerificationReader
+{
+    internal static async Task<PharmacyVerificationDto?> LatestForOrderAsync(
+        IApplicationDbContext dbContext, Guid pharmacyOrderId, CancellationToken cancellationToken)
+    {
+        var verifications = await ForOrderAsync(dbContext, pharmacyOrderId, cancellationToken);
+
+        return verifications.FirstOrDefault();
+    }
+
+    internal static async Task<List<PharmacyVerificationDto>> ForOrderAsync(
+        IApplicationDbContext dbContext, Guid pharmacyOrderId, CancellationToken cancellationToken)
+    {
+        // Newest-first is applied after materializing: SQLite cannot ORDER BY a DateTimeOffset, and a
+        // single order's verification history is a handful of rows.
+        var verifications = (await dbContext.PharmacyVerifications.AsNoTracking()
+                .Where(v => v.PharmacyOrderId == pharmacyOrderId)
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(v => v.VerifiedAt)
+            .ToList();
+
+        if (verifications.Count == 0)
+            return [];
+
+        var ids = verifications.Select(v => v.Id).ToList();
+
+        var issues = await dbContext.VerificationIssues.AsNoTracking()
+            .Where(i => ids.Contains(i.PharmacyVerificationId))
+            .ToListAsync(cancellationToken);
+
+        var pharmacistIds = verifications.Select(v => v.PharmacistUserId).Distinct().ToList();
+        var pharmacists = await dbContext.AppUsers.AsNoTracking()
+            .Where(u => pharmacistIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.Name.FirstName, u.Name.LastName })
+            .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}", cancellationToken);
+
+        var conceptIds = issues.Where(i => i.RelatedMedicationConceptId is not null)
+            .Select(i => i.RelatedMedicationConceptId!.Value).Distinct().ToList();
+        var conceptNames = conceptIds.Count == 0
+            ? []
+            : await dbContext.MedicationConcepts.AsNoTracking()
+                .Where(c => conceptIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.GenericNameEn, cancellationToken);
+
+        var reasonIds = issues.Where(i => i.OverrideReasonItemId is not null)
+            .Select(i => i.OverrideReasonItemId!.Value).Distinct().ToList();
+        var reasonNames = reasonIds.Count == 0
+            ? []
+            : await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => reasonIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => i.NameEn, cancellationToken);
+
+        return verifications.Select(v => new PharmacyVerificationDto(
+            v.Id,
+            v.PharmacyOrderId,
+            v.OrderVersion,
+            v.PharmacistUserId,
+            pharmacists.GetValueOrDefault(v.PharmacistUserId, string.Empty),
+            v.Outcome,
+            v.VerifiedAt,
+            v.Notes,
+            v.DecisionSupportDegraded,
+            false,
+            issues.Where(i => i.PharmacyVerificationId == v.Id).Select(i => new VerificationIssueDto(
+                i.Id,
+                i.IssueType,
+                i.Severity,
+                i.Detail,
+                i.RelatedMedicationConceptId,
+                i.RelatedMedicationConceptId is { } c ? conceptNames.GetValueOrDefault(c) : null,
+                i.RuleSource,
+                i.RuleVersion,
+                i.IsOverridden,
+                i.RequiresOverrideReason,
+                i.OverrideReasonItemId,
+                i.OverrideReasonItemId is { } r ? reasonNames.GetValueOrDefault(r) : null,
+                i.OverrideNotes,
+                i.OverriddenAt)).ToList())).ToList();
+    }
+
+    internal static async Task<List<PrescriberClarificationDto>> ClarificationsAsync(
+        IApplicationDbContext dbContext, Guid? pharmacyOrderId, bool openOnly, CancellationToken cancellationToken)
+    {
+        var query = dbContext.PrescriberClarifications.AsNoTracking();
+
+        if (pharmacyOrderId is { } orderId)
+            query = query.Where(c => c.PharmacyOrderId == orderId);
+
+        if (openOnly)
+            query = query.Where(c => c.Status == ClarificationStatus.Open);
+
+        var rows = (await query
+                .Select(c => new
+                {
+                    Clarification = c,
+                    RaisedBy = dbContext.AppUsers.Where(u => u.Id == c.RaisedByUserId)
+                        .Select(u => u.Name.FirstName + " " + u.Name.LastName).FirstOrDefault(),
+                })
+                .Take(200)
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(r => r.Clarification.RaisedAt)
+            .ToList();
+
+        return rows.Select(r => new PrescriberClarificationDto(
+            r.Clarification.Id,
+            r.Clarification.PharmacyOrderId,
+            r.Clarification.OrderVersion,
+            r.Clarification.IssueType,
+            r.Clarification.Question,
+            r.Clarification.RaisedByUserId,
+            r.RaisedBy ?? string.Empty,
+            r.Clarification.RaisedAt,
+            r.Clarification.PrescriberUserId,
+            r.Clarification.Status,
+            r.Clarification.Response,
+            r.Clarification.RespondedAt)).ToList();
+    }
+}
+
+public sealed record GetOrderVerificationsQuery(Guid PharmacyOrderId)
+    : IQuery<Result<IReadOnlyList<PharmacyVerificationDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:verification:read";
+}
+
+public sealed class GetOrderVerificationsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<GetOrderVerificationsQuery, Result<IReadOnlyList<PharmacyVerificationDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyVerificationDto>>> Handle(
+        GetOrderVerificationsQuery request, CancellationToken cancellationToken)
+    {
+        var rows = await VerificationReader.ForOrderAsync(dbContext, request.PharmacyOrderId, cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyVerificationDto>>(rows);
+    }
+}
+
+// ---- Verify ----------------------------------------------------------------------------------
+
+public sealed record VerificationIssueInput(
+    VerificationIssueType IssueType,
+    VerificationIssueSeverity Severity,
+    string? Detail = null,
+    Guid? RelatedMedicationConceptId = null,
+    bool Override = false,
+    Guid? OverrideReasonItemId = null,
+    string? OverrideNotes = null);
+
+/// <summary>
+/// Records the pharmacist's clinical decision on the order's current version (spec §16).
+///
+/// <paramref name="OrderVersion"/> is the concurrency guard: if the clinical order was amended while
+/// the pharmacist was reviewing, the command is refused rather than attaching a verification of text
+/// nobody read (spec §53.5 "stale order modification cannot overwrite a newer verified order").
+/// </summary>
+public sealed record VerifyPharmacyOrderCommand(
+    Guid PharmacyOrderId,
+    int OrderVersion,
+    VerificationOutcome Outcome,
+    string? Notes,
+    bool DecisionSupportDegraded,
+    IReadOnlyList<VerificationIssueInput>? Issues) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:verification:perform";
+
+    public string EntityName => "PharmacyVerification";
+
+    public string? EntityId => PharmacyOrderId.ToString();
+}
+
+public sealed class VerifyPharmacyOrderCommandValidator : AbstractValidator<VerifyPharmacyOrderCommand>
+{
+    public VerifyPharmacyOrderCommandValidator()
+    {
+        RuleFor(x => x.PharmacyOrderId).NotEmpty();
+        RuleFor(x => x.OrderVersion).GreaterThan(0);
+        RuleFor(x => x.Outcome).IsInEnum();
+        RuleFor(x => x.Notes).MaximumLength(4000);
+        RuleFor(x => x.Notes).NotEmpty().When(x => x.Outcome is VerificationOutcome.NotVerified)
+            .WithMessage("A rejected verification requires a reason.");
+        RuleForEach(x => x.Issues).ChildRules(issue =>
+        {
+            issue.RuleFor(i => i.IssueType).IsInEnum();
+            issue.RuleFor(i => i.Severity).IsInEnum();
+            issue.RuleFor(i => i.Detail).MaximumLength(2000);
+            issue.RuleFor(i => i.OverrideNotes).MaximumLength(2000);
+        });
+    }
+}
+
+public sealed class VerifyPharmacyOrderCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    : IRequestHandler<VerifyPharmacyOrderCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(VerifyPharmacyOrderCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } pharmacistId)
+            return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
+
+        if (order is null)
+            return Result.Failure<Guid>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
+
+        if (order.OrderVersion != request.OrderVersion)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "PharmacyOrder.VersionChanged",
+                "This order was amended while you were reviewing it. Reload and review the current version."));
+        }
+
+        if (order.IsClosed)
+            return Result.Failure<Guid>(Error.Conflict("PharmacyOrder.Closed", $"An order in status '{order.Status}' can no longer be verified."));
+
+        // A medication that has not been mapped to the catalog cannot be checked against formulary,
+        // interactions or stock -- verifying it would be a signature on an unknown (spec §15).
+        if (order.MedicationConceptId is null)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "PharmacyOrder.MedicationUnresolved",
+                "Map this order to a catalog medication before verifying it."));
+        }
+
+        var now = clock.UtcNow;
+        PharmacyVerification verification;
+
+        try
+        {
+            verification = PharmacyVerification.Create(
+                order.Id, order.OrderVersion, pharmacistId, request.Outcome, now,
+                request.Notes, request.DecisionSupportDegraded);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("PharmacyVerification.InvalidRequest", ex.Message));
+        }
+
+        var issueResult = await BuildIssuesAsync(verification.Id, request.Issues, pharmacistId, now, cancellationToken);
+        if (issueResult.IsFailure)
+            return Result.Failure<Guid>(issueResult.FirstError);
+
+        await unitOfWork.Repository<PharmacyVerification>().AddAsync(verification, cancellationToken);
+        dbContext.VerificationIssues.AddRange(issueResult.Value);
+
+        ApplyOutcomeToOrder(order, request.Outcome);
+        verification.RaiseVerified(order.PatientId);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(verification.Id);
+    }
+
+    /// <summary>
+    /// Moves the fulfilment queue in step with the clinical decision. The decision itself lives on the
+    /// verification record; this is only where the order goes next (spec §16, §24).
+    /// </summary>
+    private static void ApplyOutcomeToOrder(PharmacyOrder order, VerificationOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case VerificationOutcome.Verified:
+            case VerificationOutcome.VerifiedWithIntervention:
+                order.MarkReadyForPreparation();
+                break;
+            case VerificationOutcome.ClarificationRequired:
+                order.MarkAwaitingClarification();
+                break;
+            case VerificationOutcome.NotVerified:
+                order.MarkRejected();
+                break;
+            case VerificationOutcome.OnHold:
+                order.MarkOnHold();
+                break;
+        }
+    }
+
+    private async Task<Result<List<VerificationIssue>>> BuildIssuesAsync(
+        Guid verificationId,
+        IReadOnlyList<VerificationIssueInput>? inputs,
+        Guid pharmacistId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var issues = new List<VerificationIssue>();
+
+        foreach (var input in inputs ?? [])
+        {
+            var issue = VerificationIssue.Create(
+                verificationId, input.IssueType, input.Severity, input.Detail, input.RelatedMedicationConceptId);
+
+            if (input.Override)
+            {
+                if (input.OverrideReasonItemId is { } reasonId)
+                {
+                    var reasonValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                        .AnyAsync(i => i.Id == reasonId && i.IsActive, cancellationToken);
+
+                    if (!reasonValid)
+                    {
+                        return Result.Failure<List<VerificationIssue>>(Error.Validation(
+                            "PharmacyVerification.InvalidOverrideReason", "The selected override reason is not an active reference value."));
+                    }
+                }
+
+                try
+                {
+                    issue.Override(pharmacistId, now, input.OverrideReasonItemId, input.OverrideNotes);
+                }
+                catch (ArgumentException ex)
+                {
+                    return Result.Failure<List<VerificationIssue>>(Error.Validation("PharmacyVerification.OverrideReasonRequired", ex.Message));
+                }
+            }
+
+            issues.Add(issue);
+        }
+
+        return Result.Success(issues);
+    }
+}
+
+// ---- Clarifications --------------------------------------------------------------------------
+
+public sealed record RaiseClarificationCommand(
+    Guid PharmacyOrderId,
+    VerificationIssueType IssueType,
+    string Question) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:verification:perform";
+
+    public string EntityName => "PrescriberClarification";
+
+    public string? EntityId => PharmacyOrderId.ToString();
+}
+
+public sealed class RaiseClarificationCommandValidator : AbstractValidator<RaiseClarificationCommand>
+{
+    public RaiseClarificationCommandValidator()
+    {
+        RuleFor(x => x.PharmacyOrderId).NotEmpty();
+        RuleFor(x => x.IssueType).IsInEnum();
+        RuleFor(x => x.Question).NotEmpty().MaximumLength(2000);
+    }
+}
+
+public sealed class RaiseClarificationCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    : IRequestHandler<RaiseClarificationCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(RaiseClarificationCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+            return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
+
+        if (order is null)
+            return Result.Failure<Guid>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
+
+        if (order.IsClosed)
+            return Result.Failure<Guid>(Error.Conflict("PharmacyOrder.Closed", $"An order in status '{order.Status}' can no longer be clarified."));
+
+        var prescriberId = await dbContext.MedicationOrders.AsNoTracking()
+            .Where(o => o.Id == order.MedicationOrderId)
+            .Select(o => (Guid?)o.PrescriberId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var clarification = PrescriberClarification.Create(
+            order.Id, order.OrderVersion, request.IssueType, request.Question, userId, clock.UtcNow, prescriberId);
+
+        await unitOfWork.Repository<PrescriberClarification>().AddAsync(clarification, cancellationToken);
+        clarification.RaiseRaised(order.PatientId);
+
+        // An order waiting on the prescriber is not dispensable, and the queue has to say so.
+        order.MarkAwaitingClarification();
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(clarification.Id);
+    }
+}
+
+public sealed record AnswerClarificationCommand(Guid ClarificationId, string Response)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:verification:perform";
+
+    public string EntityName => "PrescriberClarification";
+
+    public string? EntityId => ClarificationId.ToString();
+}
+
+public sealed class AnswerClarificationCommandValidator : AbstractValidator<AnswerClarificationCommand>
+{
+    public AnswerClarificationCommandValidator()
+    {
+        RuleFor(x => x.ClarificationId).NotEmpty();
+        RuleFor(x => x.Response).NotEmpty().MaximumLength(2000);
+    }
+}
+
+public sealed class AnswerClarificationCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    : IRequestHandler<AnswerClarificationCommand, Result>
+{
+    public async Task<Result> Handle(AnswerClarificationCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var clarification = await dbContext.PrescriberClarifications
+            .FirstOrDefaultAsync(c => c.Id == request.ClarificationId, cancellationToken);
+
+        if (clarification is null)
+            return Result.Failure(Error.NotFound("Clarification.NotFound", "The requested clarification does not exist."));
+
+        try
+        {
+            clarification.Answer(request.Response, userId, clock.UtcNow);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("Clarification.NotOpen", ex.Message));
+        }
+
+        // Once nothing is outstanding the order goes back into review rather than straight to
+        // preparation: the answer still has to be read by a pharmacist (spec §16).
+        var stillOpen = await dbContext.PrescriberClarifications.AsNoTracking()
+            .AnyAsync(c => c.PharmacyOrderId == clarification.PharmacyOrderId
+                           && c.Id != clarification.Id
+                           && c.Status == ClarificationStatus.Open, cancellationToken);
+
+        var order = await dbContext.PharmacyOrders
+            .FirstOrDefaultAsync(o => o.Id == clarification.PharmacyOrderId, cancellationToken);
+
+        if (order is not null)
+            clarification.RaiseResolved(order.PatientId);
+
+        if (!stillOpen && order is { Status: PharmacyOrderStatus.WaitingForClarification })
+            order.MarkUnderReview();
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
+public sealed record GetOpenClarificationsQuery(Guid? PharmacyOrderId = null)
+    : IQuery<Result<IReadOnlyList<PrescriberClarificationDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:verification:read";
+}
+
+public sealed class GetOpenClarificationsQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<GetOpenClarificationsQuery, Result<IReadOnlyList<PrescriberClarificationDto>>>
+{
+    public async Task<Result<IReadOnlyList<PrescriberClarificationDto>>> Handle(
+        GetOpenClarificationsQuery request, CancellationToken cancellationToken)
+    {
+        var rows = await VerificationReader.ClarificationsAsync(
+            dbContext, request.PharmacyOrderId, openOnly: true, cancellationToken);
+
+        return Result.Success<IReadOnlyList<PrescriberClarificationDto>>(rows);
+    }
+}

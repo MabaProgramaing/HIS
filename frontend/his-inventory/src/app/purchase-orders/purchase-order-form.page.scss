@@ -30,13 +30,7 @@
 }
 
 .purchase-order-form__row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(14rem, 20rem));
-  gap: var(--gl-space-4);
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+  @include page.control-grid(14rem, 20rem);
 }
 
 .purchase-order-form__section-title {
@@ -52,7 +46,6 @@
     border-top: 1px solid var(--gl-color-border);
   }
 }
-
 
 .purchase-order-form__section-hint {
   margin: -0.25rem 0 0;
@@ -75,41 +68,16 @@
   border-bottom: 1px solid var(--gl-color-border);
 }
 
-.purchase-order-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-  min-width: 10rem;
-
-  input,
-  p-select {
-    width: 100%;
-  }
-}
-
-.purchase-order-form__checkbox {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-  padding-bottom: 0.5rem;
-}
-
 .purchase-order-form__error {
   font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-danger, #d32f2f);
+  color: var(--gl-color-danger);
   align-self: center;
 }
 
 .purchase-order-form__field-error {
   font-size: var(--gl-font-size-xs, 0.75rem);
   font-weight: 500;
-  color: var(--gl-color-danger, #d32f2f);
+  color: var(--gl-color-danger);
 }
 
 .purchase-order-form__actions {

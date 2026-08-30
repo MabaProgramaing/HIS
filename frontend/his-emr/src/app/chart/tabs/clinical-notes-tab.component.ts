@@ -8,7 +8,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TextareaModule } from 'primeng/textarea';
-import { AuthService, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AuthService, ButtonComponent, ConfirmDialogService, InputComponent, ToastService } from '@greenland/his-shared';
 import {
   ClinicalNoteFieldDefinition,
   ClinicalNoteTemplate,
@@ -20,12 +20,16 @@ import {
   CLINICAL_NOTE_TYPE_OPTIONS,
   ClinicalNote,
   ClinicalNoteAmendmentType,
+  ClinicalNoteStatus,
   ClinicalNoteSummary,
   ClinicalNoteType,
 } from '../../clinical-notes/clinical-note.models';
 import { ClinicalNoteService } from '../../clinical-notes/clinical-note.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 /**
  * v1 dynamic form renderer only understands the simple scalar field types (spec §24's control
@@ -38,6 +42,15 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
   return (SUPPORTED_FIELD_TYPES as string[]).includes(type);
 }
 
+/**
+ * Screens 13 and 14 -- clinical documentation. Unfinished work leads: drafts and completed-but-
+ * unsigned notes are the clinician's own outstanding queue, and burying them in a chronological
+ * list is how notes go unsigned for a week (spec §22, §52).
+ *
+ * Saving, completing and signing are three visibly different actions, and signing asks for
+ * confirmation because it closes the note to editing -- from then on the record changes only by
+ * addendum or correction, never silently (spec §77, §78).
+ */
 @Component({
   selector: 'his-emr-clinical-notes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,193 +67,280 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
     InputNumberModule,
     TextareaModule,
     InputTextModule,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
   ],
   template: `
     <div class="clinical-notes-tab">
-      <section class="clinical-notes-tab__form">
-        <h2>New Clinical Note</h2>
-        @if (encounters().length === 0) {
-          <p class="clinical-notes-tab__empty">Open an encounter first before authoring a clinical note.</p>
-        } @else {
-          <form [formGroup]="draftForm" (ngSubmit)="createDraft()">
-            <label class="clinical-notes-tab__field" for="clinical-notes-tab-encounter">
-              Encounter
-              <p-select
-                inputId="clinical-notes-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select encounter..."
-              />
-            </label>
-
-            <label class="clinical-notes-tab__field" for="clinical-notes-tab-note-type">
-              Note Type
-              <p-select
-                inputId="clinical-notes-tab-note-type"
-                formControlName="noteType"
-                [options]="noteTypeOptions"
-                (onChange)="onNoteTypeChange($event.value)"
-              />
-            </label>
-
-            <label class="clinical-notes-tab__field" for="clinical-notes-tab-template">
-              Template
-              <p-select
-                inputId="clinical-notes-tab-template"
-                formControlName="templateId"
-                [options]="templateOptions()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Free-text (no template)"
-                (onChange)="onTemplateChange($event.value)"
-              />
-            </label>
-
-            <gl-input label="Title" formControlName="title" />
-
-            <label class="clinical-notes-tab__field">
-              Note Text
-              <textarea pTextarea formControlName="noteText" rows="6"></textarea>
-            </label>
-
-            @if (supportedFields().length > 0 || unsupportedFields().length > 0) {
-              <fieldset class="clinical-notes-tab__structured">
-                <legend>Structured Fields</legend>
-                @for (field of supportedFields(); track field.id) {
-                  @switch (field.type) {
-                    @case ('Checkbox') {
-                      <label class="clinical-notes-tab__field clinical-notes-tab__field--inline" [for]="field.id">
-                        <p-checkbox
-                          [inputId]="field.id"
-                          [binary]="true"
-                          [ngModel]="dynamicAnswers()[field.id] === 'true'"
-                          [ngModelOptions]="{ standalone: true }"
-                          (ngModelChange)="setAnswer(field.id, $event ? 'true' : 'false')"
-                        />
-                        {{ field.label }}
-                      </label>
-                    }
-                    @case ('Dropdown') {
-                      <label class="clinical-notes-tab__field" [for]="field.id">
-                        {{ field.label }}
-                        <p-select
-                          [inputId]="field.id"
-                          [options]="field.options ?? []"
-                          [ngModel]="dynamicAnswers()[field.id] ?? null"
-                          [ngModelOptions]="{ standalone: true }"
-                          (ngModelChange)="setAnswer(field.id, $event)"
-                          placeholder="Select..."
-                        />
-                      </label>
-                    }
-                    @case ('Radio') {
-                      <fieldset class="clinical-notes-tab__field">
-                        <legend>{{ field.label }}</legend>
-                        @for (option of field.options ?? []; track option) {
-                          <label class="clinical-notes-tab__radio-option" [for]="field.id + '-' + option">
-                            <p-radiobutton
-                              [inputId]="field.id + '-' + option"
-                              [name]="field.id"
-                              [value]="option"
-                              [ngModel]="dynamicAnswers()[field.id] ?? null"
-                              [ngModelOptions]="{ standalone: true }"
-                              (ngModelChange)="setAnswer(field.id, option)"
-                            />
-                            {{ option }}
-                          </label>
-                        }
-                      </fieldset>
-                    }
-                    @case ('Numeric') {
-                      <label class="clinical-notes-tab__field" [for]="field.id">
-                        {{ field.label }}
-                        <p-inputnumber
-                          [inputId]="field.id"
-                          [ngModel]="numericAnswer(field.id)"
-                          [ngModelOptions]="{ standalone: true }"
-                          (ngModelChange)="setNumericAnswer(field.id, $event)"
-                        />
-                      </label>
-                    }
-                    @case ('Date') {
-                      <label class="clinical-notes-tab__field">
-                        {{ field.label }}
-                        <input pInputText type="date" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
-                      </label>
-                    }
-                    @case ('Time') {
-                      <label class="clinical-notes-tab__field">
-                        {{ field.label }}
-                        <input pInputText type="time" [value]="dynamicAnswers()[field.id] ?? ''" (input)="setAnswer(field.id, $any($event.target).value)" />
-                      </label>
-                    }
-                    @default {
-                      <gl-input
-                        [label]="field.label"
-                        [ngModel]="dynamicAnswers()[field.id] ?? ''"
-                        [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="setAnswer(field.id, $event)"
-                      />
-                    }
-                  }
-                }
-                @if (unsupportedFields().length > 0) {
-                  <p class="clinical-notes-tab__gap-notice">
-                    This template also defines field(s) not supported by this form yet:
-                    {{ unsupportedFieldLabels() }}. Capture them in the Note Text above.
-                  </p>
-                }
-              </fieldset>
-            }
-
-            <gl-button [loading]="creating()" [disabled]="draftForm.invalid" (pressed)="createDraft()">Save Draft</gl-button>
-          </form>
-        }
-      </section>
-
-      <section>
-        <h2>Clinical Notes</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (notes().length === 0) {
-          <p class="clinical-notes-tab__empty">No clinical notes recorded.</p>
-        } @else {
-          <p-table [value]="notes()">
+      @if (outstandingNotes().length > 0) {
+        <his-emr-section heading="Awaiting completion or signature" [count]="outstandingNotes().length">
+          <p-table [value]="outstandingNotes()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Title</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Note</th>
+                <th>Type</th>
+                <th>Author</th>
+                <th>Authored</th>
+                <th>Status</th>
+                <th class="clinical-notes-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-note>
-              <tr>
-                <td>{{ note.authoredAt | slice: 0 : 10 }}</td>
+              <tr class="gl-row--warning">
+                <td class="clinical-notes-tab__name">{{ note.title }}</td>
                 <td>{{ note.noteType }}</td>
-                <td>{{ note.title }}</td>
-                <td>{{ note.status }}</td>
-                <td><gl-button variant="secondary" (pressed)="viewNote(note.id)">View</gl-button></td>
+                <td>{{ note.author }}</td>
+                <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
+                <td><his-emr-status-badge [value]="note.status" /></td>
+                <td class="clinical-notes-tab__actions-col">
+                  <gl-button variant="secondary" (pressed)="viewNote(note.id)">Open</gl-button>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-emr-section>
+      }
+
+      <his-emr-section heading="Clinical notes" [count]="loading() ? null : filteredNotes().length">
+        <div section-actions class="clinical-notes-tab__filters">
+          <p-select
+            [ngModel]="typeFilter()"
+            (ngModelChange)="typeFilter.set($event)"
+            [options]="typeFilterOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="All types"
+          />
+          <p-select
+            [ngModel]="statusFilter()"
+            (ngModelChange)="statusFilter.set($event)"
+            [options]="statusFilterOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="All statuses"
+          />
+          <gl-button variant="secondary" (pressed)="toggleEditor()">
+            {{ editorOpen() ? 'Close editor' : 'New note' }}
+          </gl-button>
+        </div>
+
+        @if (loading() && notes().length === 0) {
+          <p class="clinical-notes-tab__meta">Loading clinical notes…</p>
+        } @else if (filteredNotes().length === 0) {
+          <his-emr-empty
+            [message]="notes().length === 0 ? 'No clinical notes documented.' : 'No notes match the selected filters.'"
+            [actionLabel]="notes().length === 0 && !editorOpen() ? 'Write a note' : null"
+            (action)="toggleEditor()"
+          />
+        } @else {
+          <p-table [value]="filteredNotes()" styleClass="gl-dense" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th>Authored</th>
+                <th>Type</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Encounter</th>
+                <th>Status</th>
+                <th class="clinical-notes-tab__actions-col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-note>
+              <tr [class.gl-row--inactive]="note.status === 'EnteredInError'">
+                <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
+                <td>{{ note.noteType }}</td>
+                <td class="clinical-notes-tab__name">{{ note.title }}</td>
+                <td>{{ note.author }}</td>
+                <td class="clinical-notes-tab__meta">{{ encounterLabel(note.encounterId) }}</td>
+                <td><his-emr-status-badge [value]="note.status" /></td>
+                <td class="clinical-notes-tab__actions-col">
+                  <gl-button variant="secondary" (pressed)="viewNote(note.id)">Open</gl-button>
+                </td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older notes</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
+
+      @if (editorOpen()) {
+        <his-emr-section heading="New clinical note" subtitle="Saved as a draft until you complete and sign it">
+          @if (encounters().length === 0) {
+            <p class="clinical-notes-tab__gap-notice">
+              A note belongs to an encounter. Open an encounter for this patient before documenting.
+            </p>
+          } @else {
+            <form class="clinical-notes-tab__inline-form" [formGroup]="draftForm" (ngSubmit)="createDraft()">
+              <label class="clinical-notes-tab__field" for="clinical-notes-tab-encounter">
+                Encounter
+                <p-select
+                  inputId="clinical-notes-tab-encounter"
+                  formControlName="encounterId"
+                  [options]="encounterOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select encounter..."
+                />
+              </label>
+
+              <label class="clinical-notes-tab__field" for="clinical-notes-tab-note-type">
+                Note Type
+                <p-select
+                  inputId="clinical-notes-tab-note-type"
+                  formControlName="noteType"
+                  [options]="noteTypeOptions"
+                  (onChange)="onNoteTypeChange($event.value)"
+                />
+              </label>
+
+              <label class="clinical-notes-tab__field" for="clinical-notes-tab-template">
+                Template
+                <p-select
+                  inputId="clinical-notes-tab-template"
+                  formControlName="templateId"
+                  [options]="templateOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Free-text (no template)"
+                  (onChange)="onTemplateChange($event.value)"
+                />
+              </label>
+
+              <gl-input label="Title" formControlName="title" />
+
+              <label class="clinical-notes-tab__field">
+                Note Text
+                <textarea pTextarea formControlName="noteText" rows="8"></textarea>
+              </label>
+
+              @if (supportedFields().length > 0 || unsupportedFields().length > 0) {
+                <fieldset class="clinical-notes-tab__structured">
+                  <legend>Structured Fields</legend>
+                  @for (field of supportedFields(); track field.id) {
+                    @switch (field.type) {
+                      @case ('Checkbox') {
+                        <label class="clinical-notes-tab__field clinical-notes-tab__field--inline" [for]="field.id">
+                          <p-checkbox
+                            [inputId]="field.id"
+                            [binary]="true"
+                            [ngModel]="dynamicAnswers()[field.id] === 'true'"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="setAnswer(field.id, $event ? 'true' : 'false')"
+                          />
+                          {{ field.label }}
+                        </label>
+                      }
+                      @case ('Dropdown') {
+                        <label class="clinical-notes-tab__field" [for]="field.id">
+                          {{ field.label }}
+                          <p-select
+                            [inputId]="field.id"
+                            [options]="field.options ?? []"
+                            [ngModel]="dynamicAnswers()[field.id] ?? null"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="setAnswer(field.id, $event)"
+                            placeholder="Select..."
+                          />
+                        </label>
+                      }
+                      @case ('Radio') {
+                        <fieldset class="clinical-notes-tab__field">
+                          <legend>{{ field.label }}</legend>
+                          @for (option of field.options ?? []; track option) {
+                            <label class="clinical-notes-tab__radio-option" [for]="field.id + '-' + option">
+                              <p-radiobutton
+                                [inputId]="field.id + '-' + option"
+                                [name]="field.id"
+                                [value]="option"
+                                [ngModel]="dynamicAnswers()[field.id] ?? null"
+                                [ngModelOptions]="{ standalone: true }"
+                                (ngModelChange)="setAnswer(field.id, option)"
+                              />
+                              {{ option }}
+                            </label>
+                          }
+                        </fieldset>
+                      }
+                      @case ('Numeric') {
+                        <label class="clinical-notes-tab__field" [for]="field.id">
+                          {{ field.label }}
+                          <p-inputnumber
+                            [inputId]="field.id"
+                            [ngModel]="numericAnswer(field.id)"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="setNumericAnswer(field.id, $event)"
+                          />
+                        </label>
+                      }
+                      @case ('Date') {
+                        <label class="clinical-notes-tab__field">
+                          {{ field.label }}
+                          <input
+                            pInputText
+                            type="date"
+                            [value]="dynamicAnswers()[field.id] ?? ''"
+                            (input)="setAnswer(field.id, $any($event.target).value)"
+                          />
+                        </label>
+                      }
+                      @case ('Time') {
+                        <label class="clinical-notes-tab__field">
+                          {{ field.label }}
+                          <input
+                            pInputText
+                            type="time"
+                            [value]="dynamicAnswers()[field.id] ?? ''"
+                            (input)="setAnswer(field.id, $any($event.target).value)"
+                          />
+                        </label>
+                      }
+                      @default {
+                        <gl-input
+                          [label]="field.label"
+                          [ngModel]="dynamicAnswers()[field.id] ?? ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="setAnswer(field.id, $event)"
+                        />
+                      }
+                    }
+                  }
+                  @if (unsupportedFields().length > 0) {
+                    <p class="clinical-notes-tab__gap-notice">
+                      This template also defines field(s) not supported by this form yet:
+                      {{ unsupportedFieldLabels() }}. Capture them in the Note Text above.
+                    </p>
+                  }
+                </fieldset>
+              }
+
+              <gl-button [loading]="creating()" [disabled]="draftForm.invalid" (pressed)="createDraft()">Save draft</gl-button>
+            </form>
+          }
+        </his-emr-section>
+      }
 
       @if (selectedNote(); as note) {
-        <section class="clinical-notes-tab__detail">
-          <h2>{{ note.title }}</h2>
-          <p class="clinical-notes-tab__detail-meta">{{ note.noteType }} — {{ note.status }} — authored {{ note.authoredAt | slice: 0 : 10 }}</p>
+        <his-emr-section
+          [heading]="note.title"
+          [subtitle]="note.noteType + ' · authored ' + note.authoredAt.slice(0, 16).replace('T', ' ')"
+        >
+          <div section-actions class="clinical-notes-tab__detail-actions">
+            <his-emr-status-badge [value]="note.status" />
+            <gl-button variant="secondary" (pressed)="selectedNote.set(null)">Close</gl-button>
+          </div>
 
           @if (editingDraft()) {
-            <form [formGroup]="editForm" (ngSubmit)="saveDraftEdit(note.id)">
+            <form class="clinical-notes-tab__inline-form" [formGroup]="editForm" (ngSubmit)="saveDraftEdit(note.id)">
               <gl-input label="Title" formControlName="title" />
               <label class="clinical-notes-tab__field">
                 Note Text
-                <textarea pTextarea formControlName="noteText" rows="6"></textarea>
+                <textarea pTextarea formControlName="noteText" rows="8"></textarea>
               </label>
-              <gl-button [loading]="savingEdit()" [disabled]="editForm.invalid" (pressed)="saveDraftEdit(note.id)">Save</gl-button>
-              <gl-button variant="secondary" (pressed)="editingDraft.set(false)">Cancel</gl-button>
+              <gl-button [loading]="savingEdit()" [disabled]="editForm.invalid" (pressed)="saveDraftEdit(note.id)">Save draft</gl-button>
+              <gl-button variant="secondary" (pressed)="cancelEdit()">Discard changes</gl-button>
             </form>
           } @else {
             <p class="clinical-notes-tab__note-text">{{ note.noteText }}</p>
@@ -255,7 +355,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             <ul class="clinical-notes-tab__amendments">
               @for (amendment of note.amendments; track amendment.id) {
                 <li>
-                  <strong>{{ amendment.amendmentType }}</strong> ({{ amendment.amendedAt | slice: 0 : 10 }}): {{ amendment.amendedText }}
+                  <strong>{{ amendment.amendmentType }}</strong> ({{ amendment.amendedAt | slice: 0 : 16 }}): {{ amendment.amendedText }}
                   <em>— {{ amendment.reason }}</em>
                 </li>
               }
@@ -264,26 +364,31 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 
           <div class="clinical-notes-tab__actions">
             @if (note.status === 'Draft' && !editingDraft()) {
-              <gl-button variant="secondary" (pressed)="startEditDraft(note)">Edit</gl-button>
-              <gl-button [loading]="transitioning()" (pressed)="complete(note.id)">Complete</gl-button>
+              <gl-button variant="secondary" (pressed)="startEditDraft(note)">Edit draft</gl-button>
+              <gl-button variant="secondary" [loading]="transitioning()" (pressed)="complete(note.id)">Complete</gl-button>
             }
             @if (note.status === 'Completed' && canSign()) {
-              <gl-button [loading]="transitioning()" (pressed)="sign(note.id)">Sign</gl-button>
+              <gl-button [loading]="transitioning()" (pressed)="sign(note)">Sign note</gl-button>
             }
             @if (note.status === 'Signed' && canSign()) {
               <gl-button [loading]="transitioning()" (pressed)="cosign(note.id)">Cosign</gl-button>
             }
             @if (isFinalized(note.status)) {
-              <gl-button variant="secondary" (pressed)="openAmendForm()">Amend</gl-button>
+              <gl-button variant="secondary" (pressed)="openAmendForm()">Add addendum / correction</gl-button>
             }
             @if (note.status !== 'EnteredInError' && canSign()) {
-              <gl-button variant="secondary" (pressed)="openEnteredInErrorForm()">Mark Entered in Error</gl-button>
+              <gl-button variant="danger" (pressed)="openEnteredInErrorForm()">Mark entered in error</gl-button>
             }
           </div>
 
+          @if (isFinalized(note.status)) {
+            <p class="clinical-notes-tab__meta">
+              This note is signed. It can no longer be edited — record changes as an addendum or correction.
+            </p>
+          }
+
           @if (amendingNote()) {
             <form class="clinical-notes-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(note.id)">
-              <h3>Amend Note</h3>
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-amendment-type">
                 Amendment Type
                 <p-select inputId="clinical-notes-tab-amendment-type" formControlName="amendmentType" [options]="amendmentTypeOptions" />
@@ -297,15 +402,19 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 
           @if (markingEnteredInError()) {
             <form class="clinical-notes-tab__inline-form" [formGroup]="enteredInErrorForm" (ngSubmit)="submitEnteredInError(note.id)">
-              <h3>Mark Entered in Error</h3>
               <gl-input label="Reason" formControlName="reason" />
-              <gl-button [loading]="transitioning()" [disabled]="enteredInErrorForm.invalid" (pressed)="submitEnteredInError(note.id)">
-                Submit
+              <gl-button
+                variant="danger"
+                [loading]="transitioning()"
+                [disabled]="enteredInErrorForm.invalid"
+                (pressed)="submitEnteredInError(note.id)"
+              >
+                Mark entered in error
               </gl-button>
               <gl-button variant="secondary" (pressed)="markingEnteredInError.set(false)">Cancel</gl-button>
             </form>
           }
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -318,6 +427,7 @@ export class ClinicalNotesTabComponent implements OnInit {
   private readonly encounterService = inject(EncounterService);
   private readonly authService = inject(AuthService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly notes = signal<ClinicalNoteSummary[]>([]);
@@ -328,18 +438,51 @@ export class ClinicalNotesTabComponent implements OnInit {
   protected readonly transitioning = signal(false);
   protected readonly savingEdit = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly editorOpen = signal(false);
 
   protected readonly selectedNote = signal<ClinicalNote | null>(null);
   protected readonly editingDraft = signal(false);
   protected readonly amendingNote = signal(false);
   protected readonly markingEnteredInError = signal(false);
 
+  protected readonly typeFilter = signal<ClinicalNoteType | null>(null);
+  protected readonly statusFilter = signal<ClinicalNoteStatus | null>(null);
+
+  protected readonly outstandingNotes = computed(() =>
+    this.notes().filter((note) => note.status === 'Draft' || note.status === 'Completed'),
+  );
+
+  protected readonly filteredNotes = computed(() => {
+    const type = this.typeFilter();
+    const status = this.statusFilter();
+
+    return this.notes().filter(
+      (note) => (type === null || note.noteType === type) && (status === null || note.status === status),
+    );
+  });
+
+  protected readonly typeFilterOptions = [
+    { label: 'All types', value: null },
+    ...CLINICAL_NOTE_TYPE_OPTIONS.map((type) => ({ label: type, value: type })),
+  ];
+
+  protected readonly statusFilterOptions = [
+    { label: 'All statuses', value: null },
+    ...(['Draft', 'Completed', 'Signed', 'Cosigned', 'Amended', 'Corrected', 'EnteredInError'] as ClinicalNoteStatus[]).map(
+      (status) => ({ label: status, value: status }),
+    ),
+  ];
+
   protected readonly fieldDefinitions = signal<ClinicalNoteFieldDefinition[]>([]);
   protected readonly selectedTemplateVersionId = signal<string | null>(null);
   protected readonly dynamicAnswers = signal<Record<string, string | undefined>>({});
   protected readonly supportedFields = computed(() => this.fieldDefinitions().filter((f) => isSupportedFieldType(f.type)));
   protected readonly unsupportedFields = computed(() => this.fieldDefinitions().filter((f) => !isSupportedFieldType(f.type)));
-  protected readonly unsupportedFieldLabels = computed(() => this.unsupportedFields().map((f) => `${f.label} (${f.type})`).join(', '));
+  protected readonly unsupportedFieldLabels = computed(() =>
+    this.unsupportedFields()
+      .map((f) => `${f.label} (${f.type})`)
+      .join(', '),
+  );
 
   protected readonly canSign = computed(() => this.authService.currentUser()?.permissions.includes('emr:clinical-notes:sign') ?? false);
 
@@ -347,8 +490,12 @@ export class ClinicalNotesTabComponent implements OnInit {
   protected readonly amendmentTypeOptions: ClinicalNoteAmendmentType[] = ['Addendum', 'Correction'];
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({
+      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      value: encounter.id,
+    })),
   );
+
   protected readonly templateOptions = computed(() => this.templates().map((template) => ({ label: template.name, value: template.id })));
 
   private nextCursor: string | null = null;
@@ -381,8 +528,50 @@ export class ClinicalNotesTabComponent implements OnInit {
     this.loadTemplatesForNoteType(this.draftForm.controls.noteType.value);
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
-      this.encounters.set([...page.items]);
+      const encounters = [...page.items];
+      this.encounters.set(encounters);
+
+      const openEncounter = encounters.find((encounter) => encounter.status === 'InProgress');
+
+      if (openEncounter && !this.draftForm.getRawValue().encounterId) {
+        this.draftForm.patchValue({ encounterId: openEncounter.id });
+      }
     });
+  }
+
+  protected encounterLabel(encounterId: string): string {
+    const encounter = this.encounters().find((candidate) => candidate.id === encounterId);
+    return encounter ? `${encounter.startedAt.slice(0, 10)} · ${encounter.encounterType}` : '—';
+  }
+
+  /** Closing the editor with unsaved text would silently discard documentation (spec §76). */
+  protected toggleEditor(): void {
+    if (!this.editorOpen()) {
+      this.editorOpen.set(true);
+      return;
+    }
+
+    const value = this.draftForm.getRawValue();
+
+    if (value.title.trim().length === 0 && value.noteText.trim().length === 0) {
+      this.editorOpen.set(false);
+      return;
+    }
+
+    this.confirmDialogService
+      .confirm({
+        title: 'Discard this note?',
+        message: 'The note has not been saved as a draft. Closing the editor discards what you have written.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep writing',
+        variant: 'danger',
+      })
+      .then((confirmed) => {
+        if (confirmed) {
+          this.resetDraftForm();
+          this.editorOpen.set(false);
+        }
+      });
   }
 
   protected loadMore(): void {
@@ -463,15 +652,13 @@ export class ClinicalNotesTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Draft note saved.');
-          this.draftForm.reset({ encounterId: null, noteType: 'ProgressNote', templateId: null, title: '', noteText: '' });
-          this.fieldDefinitions.set([]);
-          this.dynamicAnswers.set({});
-          this.selectedTemplateVersionId.set(null);
+          this.resetDraftForm();
           this.creating.set(false);
+          this.editorOpen.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to save draft note.');
+          this.toastService.error('Failed to save the draft. Your text is still on screen — copy it before navigating away.');
           this.creating.set(false);
         },
       });
@@ -484,13 +671,37 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.getById(id).subscribe({
       next: (note) => this.selectedNote.set(note),
-      error: () => this.toastService.error('Failed to load clinical note.'),
+      error: () => this.toastService.error('Failed to load the clinical note.'),
     });
   }
 
   protected startEditDraft(note: ClinicalNote): void {
     this.editForm.setValue({ title: note.title, noteText: note.noteText });
     this.editingDraft.set(true);
+  }
+
+  protected cancelEdit(): void {
+    const note = this.selectedNote();
+    const value = this.editForm.getRawValue();
+
+    if (note && value.title === note.title && value.noteText === note.noteText) {
+      this.editingDraft.set(false);
+      return;
+    }
+
+    this.confirmDialogService
+      .confirm({
+        title: 'Discard changes?',
+        message: 'Your edits to this draft have not been saved.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+        variant: 'danger',
+      })
+      .then((confirmed) => {
+        if (confirmed) {
+          this.editingDraft.set(false);
+        }
+      });
   }
 
   protected saveDraftEdit(id: string): void {
@@ -502,7 +713,12 @@ export class ClinicalNotesTabComponent implements OnInit {
     this.savingEdit.set(true);
 
     this.clinicalNoteService
-      .updateDraft({ id, title: value.title, noteText: value.noteText, structuredDataJson: this.selectedNote()?.structuredDataJson ?? null })
+      .updateDraft({
+        id,
+        title: value.title,
+        noteText: value.noteText,
+        structuredDataJson: this.selectedNote()?.structuredDataJson ?? null,
+      })
       .subscribe({
         next: () => {
           this.toastService.success('Draft updated.');
@@ -512,7 +728,7 @@ export class ClinicalNotesTabComponent implements OnInit {
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to update draft.');
+          this.toastService.error('Failed to update the draft. Your edits are still on screen.');
           this.savingEdit.set(false);
         },
       });
@@ -523,33 +739,45 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.complete(id).subscribe({
       next: () => {
-        this.toastService.success('Note completed.');
+        this.toastService.success('Note completed and ready to sign.');
         this.transitioning.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to complete note.');
+        this.toastService.error('Failed to complete the note. No change was saved.');
         this.transitioning.set(false);
       },
     });
   }
 
-  protected sign(id: string): void {
-    this.transitioning.set(true);
+  protected sign(note: ClinicalNote): void {
+    this.confirmDialogService
+      .confirm({
+        title: 'Sign this note?',
+        message: `“${note.title}” becomes part of the permanent record under your name. After signing it can only be changed by addendum or correction.`,
+        confirmLabel: 'Sign note',
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
 
-    this.clinicalNoteService.sign(id).subscribe({
-      next: () => {
-        this.toastService.success('Note signed.');
-        this.transitioning.set(false);
-        this.viewNote(id);
-        this.load(true);
-      },
-      error: () => {
-        this.toastService.error('Failed to sign note.');
-        this.transitioning.set(false);
-      },
-    });
+        this.transitioning.set(true);
+
+        this.clinicalNoteService.sign(note.id).subscribe({
+          next: () => {
+            this.toastService.success('Note signed.');
+            this.transitioning.set(false);
+            this.viewNote(note.id);
+            this.load(true);
+          },
+          error: () => {
+            this.toastService.error('Failed to sign the note. It remains unsigned.');
+            this.transitioning.set(false);
+          },
+        });
+      });
   }
 
   protected cosign(id: string): void {
@@ -563,7 +791,7 @@ export class ClinicalNotesTabComponent implements OnInit {
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to cosign note.');
+        this.toastService.error('Failed to cosign the note. No change was saved.');
         this.transitioning.set(false);
       },
     });
@@ -585,14 +813,14 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.amend(id, value).subscribe({
       next: () => {
-        this.toastService.success('Amendment recorded.');
+        this.toastService.success('Amendment recorded. The original text is unchanged.');
         this.transitioning.set(false);
         this.amendingNote.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to record amendment.');
+        this.toastService.error('Failed to record the amendment. Nothing was saved.');
         this.transitioning.set(false);
       },
     });
@@ -614,14 +842,14 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.markEnteredInError(id, reason).subscribe({
       next: () => {
-        this.toastService.success('Note marked entered in error.');
+        this.toastService.success('Note marked entered in error. It stays on the record, flagged.');
         this.transitioning.set(false);
         this.markingEnteredInError.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to mark note entered in error.');
+        this.toastService.error('Failed to mark the note entered in error. No change was saved.');
         this.transitioning.set(false);
       },
     });
@@ -629,6 +857,19 @@ export class ClinicalNotesTabComponent implements OnInit {
 
   protected isFinalized(status: ClinicalNote['status']): boolean {
     return status === 'Signed' || status === 'Cosigned' || status === 'Amended' || status === 'Corrected';
+  }
+
+  private resetDraftForm(): void {
+    this.draftForm.reset({
+      encounterId: this.draftForm.getRawValue().encounterId,
+      noteType: 'ProgressNote',
+      templateId: null,
+      title: '',
+      noteText: '',
+    });
+    this.fieldDefinitions.set([]);
+    this.dynamicAnswers.set({});
+    this.selectedTemplateVersionId.set(null);
   }
 
   private loadTemplatesForNoteType(noteType: ClinicalNoteType): void {

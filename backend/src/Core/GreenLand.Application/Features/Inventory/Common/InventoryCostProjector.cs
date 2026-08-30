@@ -1,0 +1,111 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Domain.Entities.Inventory;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Inventory.Common;
+
+/// <summary>
+/// Values a ledger row and keeps the <see cref="ItemCostState"/> running average in step with it
+/// (spec §25). Sibling of <see cref="StockBalanceProjector"/> and called the same way: after the
+/// transaction is appended, inside the same database transaction, so the cost state can never
+/// disagree with the ledger it was derived from.
+///
+/// Cost is stamped on the transaction and then never recalculated. That is the §34 requirement --
+/// costing uses effective/historical data and must not depend on mutable current values -- and it is
+/// why the valuation report can stop describing itself as an approximation.
+/// </summary>
+public static class InventoryCostProjector
+{
+    /// <summary>
+    /// Costs an inbound movement at a known purchase price: recomputes the weighted average and
+    /// stamps the price paid on the row. Use this only where money actually changed hands (a goods
+    /// receipt); everything else flows through <see cref="ApplyAsync"/>.
+    /// </summary>
+    public static async Task ReceiveAsync(
+        IApplicationDbContext dbContext,
+        InventoryTransaction tx,
+        decimal unitCost,
+        string currencyCode,
+        CancellationToken cancellationToken)
+    {
+        var state = await GetOrCreateAsync(dbContext, tx.ItemId, tx.WarehouseId, currencyCode, cancellationToken);
+        state.ReceiveAt(tx.Quantity, unitCost);
+        tx.ApplyCost(unitCost, CostMethod.ReceiptCost);
+    }
+
+    /// <summary>
+    /// Costs any other movement at the average in force right now (spec §25.2: returns, disposal and
+    /// adjustments are valued at the average when they post).
+    ///
+    /// Does nothing when the item has never been received at a recorded cost -- there is no honest
+    /// number to use, and inventing a zero would make the valuation report lie in the one direction
+    /// nobody would notice. The row keeps a null cost, which reads as "not known".
+    ///
+    /// A status move is skipped outright: quarantining stock does not change what it cost.
+    /// </summary>
+    public static async Task ApplyAsync(
+        IApplicationDbContext dbContext, InventoryTransaction tx, CancellationToken cancellationToken)
+    {
+        if (InventoryTransaction.IsStatusMove(tx.Type))
+            return;
+
+        var state = await dbContext.ItemCostStates
+            .FirstOrDefaultAsync(c => c.ItemId == tx.ItemId && c.WarehouseId == tx.WarehouseId, cancellationToken);
+
+        if (state is null || state.AverageUnitCost <= 0)
+            return;
+
+        // An internal transfer moves the cost with the stock rather than creating any (spec §25.2):
+        // the outbound leg relieves the source warehouse at its average, and the inbound leg absorbs
+        // that same figure into the destination. No purchase cost is created on either side.
+        var unitCost = InventoryTransaction.IsInbound(tx.Type)
+            ? state.AbsorbAt(tx.Quantity, state.AverageUnitCost)
+            : state.IssueAt(tx.Quantity);
+
+        tx.ApplyCost(unitCost, CostMethod.WeightedAverage);
+    }
+
+    /// <summary>
+    /// Absorbs quantity into a warehouse at a cost carried over from somewhere else -- the receiving
+    /// leg of an inter-warehouse transfer, where the destination has its own average but the arriving
+    /// stock must keep the cost it left with.
+    /// </summary>
+    public static async Task AbsorbAsync(
+        IApplicationDbContext dbContext,
+        InventoryTransaction tx,
+        decimal unitCost,
+        string currencyCode,
+        CancellationToken cancellationToken)
+    {
+        if (unitCost <= 0)
+            return;
+
+        var state = await GetOrCreateAsync(dbContext, tx.ItemId, tx.WarehouseId, currencyCode, cancellationToken);
+        state.AbsorbAt(tx.Quantity, unitCost);
+        tx.ApplyCost(unitCost, CostMethod.WeightedAverage);
+    }
+
+    /// <summary>Current average for an item in a warehouse, or null when it has never been costed.</summary>
+    public static async Task<decimal?> GetAverageAsync(
+        IApplicationDbContext dbContext, Guid itemId, Guid warehouseId, CancellationToken cancellationToken)
+    {
+        var state = await dbContext.ItemCostStates.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.ItemId == itemId && c.WarehouseId == warehouseId, cancellationToken);
+
+        return state is null || state.AverageUnitCost <= 0 ? null : state.AverageUnitCost;
+    }
+
+    private static async Task<ItemCostState> GetOrCreateAsync(
+        IApplicationDbContext dbContext, Guid itemId, Guid warehouseId, string currencyCode, CancellationToken cancellationToken)
+    {
+        var state = await dbContext.ItemCostStates
+            .FirstOrDefaultAsync(c => c.ItemId == itemId && c.WarehouseId == warehouseId, cancellationToken);
+
+        if (state is not null)
+            return state;
+
+        state = ItemCostState.Create(itemId, warehouseId, currencyCode);
+        dbContext.ItemCostStates.Add(state);
+        return state;
+    }
+}

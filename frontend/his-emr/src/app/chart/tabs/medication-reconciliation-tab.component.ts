@@ -3,7 +3,7 @@ import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   MEDICATION_RECONCILIATION_CLASSIFICATION_OPTIONS,
   MEDICATION_TRANSITION_TYPE_OPTIONS,
@@ -16,21 +16,40 @@ import { MedicationOrder } from '../../medication-orders/medication-order.models
 import { MedicationOrderService } from '../../medication-orders/medication-order.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
+
+interface CompareRow {
+  name: string;
+  home: MedicationOrder | null;
+  hospital: MedicationOrder | null;
+  decision: MedicationReconciliation | null;
+}
 
 @Component({
   selector: 'his-emr-medication-reconciliation-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="medication-reconciliation-tab">
-      <section class="medication-reconciliation-tab__form">
-        <h2>Perform Reconciliation</h2>
+      <his-emr-section
+        heading="Medication reconciliation"
+        [count]="loading() ? null : reconciliations().length"
+        subtitle="What the patient was on, against what they are on now"
+      >
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Reconcile' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
         @if (encounters().length === 0 || medications().length === 0) {
-          <p class="medication-reconciliation-tab__empty">
-            Requires an open encounter and at least one medication on record.
+          <p class="medication-reconciliation-tab__gap-notice">
+            Reconciliation needs an open encounter and at least one medication on record.
           </p>
         } @else {
-          <form [formGroup]="form" (ngSubmit)="perform()">
+          <form class="medication-reconciliation-tab__inline-form" [formGroup]="form" (ngSubmit)="perform()">
             <label class="medication-reconciliation-tab__field" for="med-reconciliation-tab-encounter">
               Encounter
               <p-select
@@ -70,23 +89,83 @@ import { EncounterService } from '../../encounters/encounter.service';
             <gl-button [loading]="performing()" [disabled]="form.invalid" (pressed)="perform()">Submit</gl-button>
           </form>
         }
-      </section>
+        }
 
-      <section>
-        <h2>Reconciliation History</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (reconciliations().length === 0) {
-          <p class="medication-reconciliation-tab__empty">No reconciliation records.</p>
-        } @else {
-          <p-table [value]="reconciliations()">
+        @if (compareRows().length > 0) {
+          <h3 class="medication-reconciliation-tab__compare-title">Home / prior medication vs in-hospital, side by side</h3>
+          <p-table [value]="compareRows()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Medication</th><th>Transition</th><th>Classification</th><th>Notes</th></tr>
+              <tr>
+                <th>Medication</th>
+                <th>Home / prior</th>
+                <th>In hospital</th>
+                <th>Decision</th>
+                @if (canWrite()) {
+                  <th></th>
+                }
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr [class.medication-reconciliation-tab__row--needs]="!row.decision && row.home && !row.hospital">
+                <td class="medication-reconciliation-tab__name">{{ row.name }}</td>
+                <td>
+                  @if (row.home; as home) {
+                    {{ home.dose }} {{ home.route }} {{ home.frequency }} <small>({{ home.source }}, {{ home.status }})</small>
+                  } @else {
+                    <span class="medication-reconciliation-tab__new">— not on home list</span>
+                  }
+                </td>
+                <td>
+                  @if (row.hospital; as hospital) {
+                    {{ hospital.dose }} {{ hospital.route }} {{ hospital.frequency }} <small>({{ hospital.status }})</small>
+                  } @else {
+                    <span class="medication-reconciliation-tab__gap">not ordered in hospital</span>
+                  }
+                </td>
+                <td>
+                  @if (row.decision; as decision) {
+                    {{ decision.classification }}
+                    <small>{{ decision.performedAt | slice: 0 : 10 }}{{ decision.notes ? ' — ' + decision.notes : '' }}</small>
+                  } @else if (row.home && !row.hospital) {
+                    <strong>no decision recorded</strong>
+                  } @else {
+                    —
+                  }
+                </td>
+                @if (canWrite()) {
+                  <td>
+                    <gl-button variant="ghost" (pressed)="reconcileRow(row)">Reconcile</gl-button>
+                  </td>
+                }
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+
+        @if (loading()) {
+          <p class="medication-reconciliation-tab__meta">Loading reconciliation records…</p>
+        } @else if (reconciliations().length === 0) {
+          <his-emr-empty
+            message="No medication has been reconciled."
+            hint="Reconciliation at admission, transfer and discharge is where medication errors are caught."
+            [actionLabel]="canWrite() && !formOpen() ? 'Reconcile' : null"
+            (action)="formOpen.set(true)"
+          />
+        } @else {
+          <p-table [value]="reconciliations()" styleClass="gl-dense">
+            <ng-template #header>
+              <tr>
+                <th>Date</th>
+                <th>Medication</th>
+                <th>Transition</th>
+                <th>Classification</th>
+                <th>Notes</th>
+              </tr>
             </ng-template>
             <ng-template #body let-reconciliation>
               <tr>
                 <td>{{ reconciliation.performedAt | slice: 0 : 10 }}</td>
-                <td>{{ medicationName(reconciliation.medicationOrderId) }}</td>
+                <td class="medication-reconciliation-tab__name">{{ medicationName(reconciliation.medicationOrderId) }}</td>
                 <td>{{ reconciliation.transitionType }}</td>
                 <td>{{ reconciliation.classification }}</td>
                 <td>{{ reconciliation.notes ?? '—' }}</td>
@@ -94,7 +173,7 @@ import { EncounterService } from '../../encounters/encounter.service';
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
     </div>
   `,
 })
@@ -105,12 +184,15 @@ export class MedicationReconciliationTabComponent implements OnInit {
   private readonly medicationService = inject(MedicationOrderService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly reconciliations = signal<MedicationReconciliation[]>([]);
   protected readonly medications = signal<MedicationOrder[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:medication-reconciliation:write'));
   protected readonly performing = signal(false);
 
   protected readonly transitionTypeOptions = MEDICATION_TRANSITION_TYPE_OPTIONS;
@@ -123,6 +205,47 @@ export class MedicationReconciliationTabComponent implements OnInit {
   protected readonly medicationOptions = computed(() =>
     this.medications().map((medication) => ({ label: `${medication.medicationName} (${medication.status})`, value: medication.id })),
   );
+
+  /** Home/prior list against active hospital orders, matched by name — the admission compare. */
+  protected readonly compareRows = computed<CompareRow[]>(() => {
+    const key = (name: string) => name.trim().toLowerCase();
+    const homeMeds = this.medications().filter((m) => m.source !== 'Inpatient');
+    const hospitalMeds = this.medications().filter(
+      (m) => m.source === 'Inpatient' && (m.status === 'Active' || m.status === 'OnHold'),
+    );
+
+    if (homeMeds.length === 0) {
+      return [];
+    }
+
+    const names = new Map<string, string>();
+
+    for (const medication of [...homeMeds, ...hospitalMeds]) {
+      if (!names.has(key(medication.medicationName))) {
+        names.set(key(medication.medicationName), medication.medicationName);
+      }
+    }
+
+    const latestDecision = (...orderIds: (string | undefined)[]): MedicationReconciliation | null => {
+      const ids = new Set(orderIds.filter(Boolean));
+      const matches = this.reconciliations().filter((r) => ids.has(r.medicationOrderId));
+      return matches.length === 0
+        ? null
+        : matches.reduce((latest, r) => (r.performedAt > latest.performedAt ? r : latest));
+    };
+
+    return [...names.entries()].map(([nameKey, name]) => {
+      const home = homeMeds.find((m) => key(m.medicationName) === nameKey) ?? null;
+      const hospital = hospitalMeds.find((m) => key(m.medicationName) === nameKey) ?? null;
+
+      return { name, home, hospital, decision: latestDecision(home?.id, hospital?.id) };
+    });
+  });
+
+  protected reconcileRow(row: CompareRow): void {
+    this.formOpen.set(true);
+    this.form.patchValue({ medicationOrderId: row.home?.id ?? row.hospital?.id ?? null });
+  }
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterId: [null as string | null, Validators.required],

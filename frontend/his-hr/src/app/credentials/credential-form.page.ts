@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { CREDENTIAL_CATEGORIES, Credential, CredentialVerification, PSV_RESULTS } from './credential.models';
+import { CREDENTIAL_CATEGORIES, CREDENTIAL_STATUSES, Credential, CredentialVerification, PSV_RESULTS, PSV_STATUSES } from './credential.models';
 import { CredentialService } from './credential.service';
 import { DocumentService } from '../documents/document.service';
 
@@ -23,6 +24,7 @@ import { DocumentService } from '../documents/document.service';
     CheckboxModule,
     SelectModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -31,26 +33,35 @@ import { DocumentService } from '../documents/document.service';
       </div>
 
       <div class="contract-form">
-        <h1>{{ isEditMode() ? 'Credential ' + credentialNumber() : 'New Credential' }}</h1>
+        <h1>
+          {{
+            isEditMode()
+              ? translate.instant('credentials.form.editTitle', { number: credentialNumber() })
+              : ('credentials.form.newTitle' | translate)
+          }}
+        </h1>
 
         @if (isEditMode() && status()) {
           <div class="contract-form__status-bar">
-            <span>Status: <strong>{{ status() }}</strong> (v{{ version() }})</span>
+            <span>
+              {{ 'common.status' | translate }}: <strong>{{ statusLabel(status()) }}</strong>
+              ({{ translate.instant('credentials.form.versionLabel', { version: version() }) }})
+            </span>
             <div class="contract-form__status-actions">
               @if (status() === 'Draft') {
-                <gl-button [loading]="actionLoading()" (pressed)="submit()">Submit for Verification</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="submit()">{{ 'credentials.form.submitForVerification' | translate }}</gl-button>
               }
               @if (status() === 'Verified') {
-                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="suspend()">Suspend</gl-button>
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="revoke()">Revoke</gl-button>
+                <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="suspend()">{{ 'credentials.form.suspend' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="revoke()">{{ 'credentials.form.revoke' | translate }}</gl-button>
               }
               @if (status() === 'Suspended') {
-                <gl-button [loading]="actionLoading()" (pressed)="reinstate()">Reinstate</gl-button>
-                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="revoke()">Revoke</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="reinstate()">{{ 'credentials.form.reinstate' | translate }}</gl-button>
+                <gl-button variant="danger" [loading]="actionLoading()" (pressed)="revoke()">{{ 'credentials.form.revoke' | translate }}</gl-button>
               }
               @if (status() === 'Verified' || status() === 'Expiring' || status() === 'Expired') {
                 <gl-button variant="secondary" (pressed)="renewing.set(!renewing())">
-                  {{ renewing() ? 'Cancel renewal' : 'Renew' }}
+                  {{ (renewing() ? 'credentials.form.cancelRenewal' : 'credentials.form.renew') | translate }}
                 </gl-button>
               }
             </div>
@@ -59,32 +70,36 @@ import { DocumentService } from '../documents/document.service';
 
         @if (isEditMode() && status() === 'PendingVerification' && latestVerification(); as verification) {
           <div class="contract-form__card contract-form__actions-card">
-            <div class="contract-form__section-title">Primary Source Verification ({{ verification.status }})</div>
+            <div class="contract-form__section-title">
+              {{ translate.instant('credentials.form.psvSectionTitle', { status: psvStatusLabel(verification.status) }) }}
+            </div>
 
             @if (verification.status === 'Requested') {
               <div class="contract-form__row">
-                <gl-input label="Method" [(ngModel)]="verificationMethodInput" [ngModelOptions]="{ standalone: true }" />
-                <gl-input label="Source" [(ngModel)]="verificationSourceInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'credentials.form.method' | translate" [(ngModel)]="verificationMethodInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [label]="'credentials.form.source' | translate" [(ngModel)]="verificationSourceInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [loading]="actionLoading()" (pressed)="startVerification(verification.id)">Start Verification</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="startVerification(verification.id)">
+                  {{ 'credentials.form.startVerification' | translate }}
+                </gl-button>
               </div>
             }
 
             @if (verification.status === 'InProgress') {
               <label class="contract-form__field" for="credential-psv-result">
-                Result
+                {{ 'credentials.form.result' | translate }}
                 <p-select
                   inputId="credential-psv-result"
                   [(ngModel)]="verificationResultInput"
                   [ngModelOptions]="{ standalone: true }"
-                  [options]="psvResults"
+                  [options]="psvResults()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
-              <gl-input label="Evidence Notes" [(ngModel)]="evidenceNotesInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'credentials.form.evidenceNotes' | translate" [(ngModel)]="evidenceNotesInput" [ngModelOptions]="{ standalone: true }" />
               <label class="contract-form__field" for="credential-psv-verified">
                 <p-checkbox
                   inputId="credential-psv-verified"
@@ -92,10 +107,12 @@ import { DocumentService } from '../documents/document.service';
                   [(ngModel)]="isPrimarySourceVerifiedInput"
                   [ngModelOptions]="{ standalone: true }"
                 />
-                Verified against primary source
+                {{ 'credentials.form.verifiedAgainstPrimarySource' | translate }}
               </label>
               <div class="contract-form__status-actions">
-                <gl-button [loading]="actionLoading()" (pressed)="completeVerification(verification.id)">Complete Verification</gl-button>
+                <gl-button [loading]="actionLoading()" (pressed)="completeVerification(verification.id)">
+                  {{ 'credentials.form.completeVerification' | translate }}
+                </gl-button>
               </div>
             }
           </div>
@@ -103,11 +120,11 @@ import { DocumentService } from '../documents/document.service';
 
         @if (isEditMode() && verificationHistory().length > 0) {
           <section class="contract-form__card">
-            <div class="contract-form__section-title">Verification History</div>
+            <div class="contract-form__section-title">{{ 'credentials.form.verificationHistoryTitle' | translate }}</div>
             <div class="credential-form__history">
               @for (v of verificationHistory(); track v.id) {
                 <div class="credential-form__history-item">
-                  <span>{{ v.status }} — requested by {{ v.requestedBy }}</span>
+                  <span>{{ translate.instant('credentials.form.historyItem', { status: psvStatusLabel(v.status), requestedBy: v.requestedBy }) }}</span>
                   <span>{{ v.requestedAt.substring(0, 10) }}</span>
                 </div>
               }
@@ -117,45 +134,47 @@ import { DocumentService } from '../documents/document.service';
 
         @if (isEditMode() && renewing()) {
           <form [formGroup]="renewForm" (ngSubmit)="submitRenewal()" class="contract-form__card">
-            <div class="contract-form__section-title">Renew Credential</div>
+            <div class="contract-form__section-title">{{ 'credentials.form.renewTitle' | translate }}</div>
             <div class="contract-form__row">
-              <gl-input label="New Credential Number" formControlName="credentialNumber" [required]="true" />
-              <gl-input label="Issuing Authority" formControlName="issuingAuthority" [required]="true" />
+              <gl-input [label]="'credentials.form.newCredentialNumber' | translate" formControlName="credentialNumber" [required]="true" />
+              <gl-input [label]="'credentials.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
             </div>
             <div class="contract-form__row">
-              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+              <gl-input [label]="'credentials.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input [label]="'credentials.form.expiryDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
             </div>
             <div class="contract-form__actions">
-              <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">Create Renewal</gl-button>
+              <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">
+                {{ 'credentials.form.createRenewal' | translate }}
+              </gl-button>
             </div>
           </form>
         }
 
         @if (!isEditMode() || status() === 'Draft') {
           <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
-            <div class="contract-form__section-title">Credential</div>
+            <div class="contract-form__section-title">{{ 'credentials.form.sectionTitle' | translate }}</div>
 
             <div class="contract-form__row">
               <label class="contract-form__field" for="credential-employee">
-                Employee <span class="contract-form__required" aria-hidden="true">*</span>
+                {{ 'credentials.form.employee' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="credential-employee"
                   formControlName="employeeId"
                   [options]="employeeOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select employee..."
+                  [placeholder]="'credentials.form.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="contract-form__field" for="credential-category">
-                Category <span class="contract-form__required" aria-hidden="true">*</span>
+                {{ 'credentials.form.category' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="credential-category"
                   formControlName="category"
-                  [options]="categories"
+                  [options]="categories()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -165,7 +184,7 @@ import { DocumentService } from '../documents/document.service';
 
             <div class="contract-form__row">
               <label class="contract-form__field">
-                Extract from Document (optional)
+                {{ 'credentials.form.extractFromDocument' | translate }}
                 <input type="file" (change)="onCredentialFileSelected($event)" />
               </label>
               <gl-button
@@ -175,27 +194,27 @@ import { DocumentService } from '../documents/document.service';
                 [disabled]="!credentialFile()"
                 (pressed)="extractCredentialFromDocument()"
               >
-                Extract with AI (OCR)
+                {{ 'credentials.form.extractWithAi' | translate }}
               </gl-button>
             </div>
 
             <div class="contract-form__row">
-              <gl-input label="Credential Number" formControlName="credentialNumber" [required]="true" />
-              <gl-input label="Issuing Authority" formControlName="issuingAuthority" [required]="true" />
+              <gl-input [label]="'credentials.form.credentialNumber' | translate" formControlName="credentialNumber" [required]="true" />
+              <gl-input [label]="'credentials.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
             </div>
 
             <div class="contract-form__row">
-              <gl-input label="Issuing Country" formControlName="issuingCountry" />
-              <gl-input label="Issue Date" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+              <gl-input [label]="'credentials.form.issuingCountry' | translate" formControlName="issuingCountry" />
+              <gl-input [label]="'credentials.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
             </div>
 
-            <gl-input label="Expiry Date" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
-            <gl-input label="Notes" formControlName="notes" />
-            <gl-input label="Restrictions" formControlName="restrictions" />
+            <gl-input [label]="'credentials.form.expiryDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
+            <gl-input [label]="'credentials.form.notes' | translate" formControlName="notes" />
+            <gl-input [label]="'credentials.form.restrictions' | translate" formControlName="restrictions" />
 
             <div class="contract-form__actions">
-              <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+              <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
             </div>
           </form>
         }
@@ -212,9 +231,16 @@ export class CredentialFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly categories = [...CREDENTIAL_CATEGORIES];
-  protected readonly psvResults = [...PSV_RESULTS];
+  protected readonly categories = computed(() => {
+    this.translate.currentLang();
+    return CREDENTIAL_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`privileges.credentialCategories.${c.translationKey}`) }));
+  });
+  protected readonly psvResults = computed(() => {
+    this.translate.currentLang();
+    return PSV_RESULTS.map((r) => ({ value: r.value, label: this.translate.instant(`credentials.psvStatuses.${r.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() =>
     this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
@@ -279,6 +305,20 @@ export class CredentialFormPage {
     });
   }
 
+  protected statusLabel(status: string | null): string {
+    if (!status) {
+      return '';
+    }
+
+    const match = CREDENTIAL_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`credentials.verificationStatuses.${match.translationKey}`) : status;
+  }
+
+  protected psvStatusLabel(status: string): string {
+    const match = PSV_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`credentials.psvStatuses.${match.translationKey}`) : status;
+  }
+
   private load(): void {
     if (!this.credentialId) {
       return;
@@ -298,7 +338,7 @@ export class CredentialFormPage {
 
     this.form.patchValue({
       employeeId: c.employeeId,
-      category: this.categories.find((cat) => cat.name === c.category)?.value ?? 1,
+      category: CREDENTIAL_CATEGORIES.find((cat) => cat.name === c.category)?.value ?? 1,
       credentialNumber: c.credentialNumber,
       issuingAuthority: c.issuingAuthority,
       issuingCountry: c.issuingCountry,
@@ -342,10 +382,10 @@ export class CredentialFormPage {
           expiryDate: extraction.expiryDate,
         });
         this.extractingCredentialOcr.set(false);
-        this.toastService.success('AI extraction complete -- review and edit before saving.');
+        this.toastService.success(this.translate.instant('credentials.toast.ocrExtracted'));
       },
       error: () => {
-        this.toastService.error('Failed to extract credential data with AI.');
+        this.toastService.error(this.translate.instant('credentials.toast.ocrFailed'));
         this.extractingCredentialOcr.set(false);
       },
     });
@@ -374,12 +414,12 @@ export class CredentialFormPage {
         })
         .subscribe({
           next: () => {
-            this.toastService.success('Credential updated.');
+            this.toastService.success(this.translate.instant('credentials.toast.updated'));
             this.load();
             this.saving.set(false);
           },
           error: () => {
-            this.toastService.error('Failed to save credential.');
+            this.toastService.error(this.translate.instant('credentials.toast.saveFailed'));
             this.saving.set(false);
           },
         });
@@ -407,11 +447,11 @@ export class CredentialFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Credential created.');
+          this.toastService.success(this.translate.instant('credentials.toast.created'));
           this.router.navigate(['/credentials', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to save credential.');
+          this.toastService.error(this.translate.instant('credentials.toast.saveFailed'));
           this.saving.set(false);
         },
       });
@@ -426,12 +466,12 @@ export class CredentialFormPage {
 
     this.credentialService.submitForVerification(this.credentialId, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Submitted for verification.');
+        this.toastService.success(this.translate.instant('credentials.toast.submitted'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to submit for verification.');
+        this.toastService.error(this.translate.instant('credentials.toast.submitFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -442,12 +482,12 @@ export class CredentialFormPage {
 
     this.credentialService.startVerification(verificationId, this.verificationMethodInput || null, this.verificationSourceInput || null).subscribe({
       next: () => {
-        this.toastService.success('Verification started.');
+        this.toastService.success(this.translate.instant('credentials.toast.verificationStarted'));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to start verification.');
+        this.toastService.error(this.translate.instant('credentials.toast.verificationStartFailed'));
         this.actionLoading.set(false);
       },
     });
@@ -460,27 +500,27 @@ export class CredentialFormPage {
       .completeVerification(verificationId, this.verificationResultInput, this.evidenceNotesInput || null, this.isPrimarySourceVerifiedInput)
       .subscribe({
         next: () => {
-          this.toastService.success('Verification completed.');
+          this.toastService.success(this.translate.instant('credentials.toast.verificationCompleted'));
           this.actionLoading.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to complete verification.');
+          this.toastService.error(this.translate.instant('credentials.toast.verificationCompleteFailed'));
           this.actionLoading.set(false);
         },
       });
   }
 
   protected suspend(): void {
-    this.runAction(this.credentialService.suspend(this.credentialId as string), 'Credential suspended.');
+    this.runAction(this.credentialService.suspend(this.credentialId as string), 'credentials.toast.suspended');
   }
 
   protected reinstate(): void {
-    this.runAction(this.credentialService.reinstate(this.credentialId as string), 'Credential reinstated.');
+    this.runAction(this.credentialService.reinstate(this.credentialId as string), 'credentials.toast.reinstated');
   }
 
   protected revoke(): void {
-    this.runAction(this.credentialService.revoke(this.credentialId as string), 'Credential revoked.');
+    this.runAction(this.credentialService.revoke(this.credentialId as string), 'credentials.toast.revoked');
   }
 
   protected submitRenewal(): void {
@@ -507,18 +547,18 @@ export class CredentialFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Renewal created as a new draft credential.');
+          this.toastService.success(this.translate.instant('credentials.toast.renewalCreated'));
           this.actionLoading.set(false);
           this.router.navigate(['/credentials', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to renew credential.');
+          this.toastService.error(this.translate.instant('credentials.toast.renewFailed'));
           this.actionLoading.set(false);
         },
       });
   }
 
-  private runAction(request$: import('rxjs').Observable<void>, successMessage: string): void {
+  private runAction(request$: import('rxjs').Observable<void>, successMessageKey: string): void {
     if (!this.credentialId) {
       return;
     }
@@ -527,12 +567,12 @@ export class CredentialFormPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(successMessage);
+        this.toastService.success(this.translate.instant(successMessageKey));
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('That action is not valid for this credential right now.');
+        this.toastService.error(this.translate.instant('credentials.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });

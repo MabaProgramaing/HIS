@@ -61,6 +61,7 @@ public sealed class ReverseInventoryTransactionCommandHandler(
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(reversal, cancellationToken);
         await GreenLand.Application.Features.Inventory.Common.StockBalanceProjector.ApplyAsync(dbContext, reversal, cancellationToken);
+        await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.ApplyAsync(dbContext, reversal, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(reversal.Id);

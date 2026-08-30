@@ -1,0 +1,37 @@
+@use '../shared/inventory-page' as page;
+
+.quarantine {
+  @include page.shell;
+}
+
+.quarantine__header {
+  @include page.page-header;
+}
+
+.quarantine__subtitle {
+  @include page.page-subtitle;
+}
+
+.quarantine__filters {
+  @include page.filter-bar;
+}
+
+.quarantine__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.quarantine__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.quarantine__release-target {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

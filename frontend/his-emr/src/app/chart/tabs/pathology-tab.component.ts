@@ -1,55 +1,73 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { PathologyReport, PathologyReportSummary } from '../../pathology-reports/pathology-report.models';
 import { PathologyReportService } from '../../pathology-reports/pathology-report.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-pathology-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="pathology-tab">
-      <section class="pathology-tab__form">
-        <h2>Record Pathology Report</h2>
-        <form [formGroup]="form" (ngSubmit)="record()">
+      <his-emr-section heading="Pathology reports" [count]="loading() ? null : reports().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Record report' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
+        <form class="pathology-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
           <gl-input label="Specimen Description" formControlName="specimenDescription" />
           <gl-input label="Gross Description" formControlName="grossDescription" />
           <gl-input label="Microscopic Description" formControlName="microscopicDescription" />
           <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Report</gl-button>
         </form>
-      </section>
+        }
 
-      <section>
-        <h2>Pathology Reports</h2>
         @if (loading()) {
-          <p>Loading...</p>
+          <p class="pathology-tab__meta">Loading pathology reports…</p>
         } @else if (reports().length === 0) {
-          <p class="pathology-tab__empty">No pathology reports recorded.</p>
+          <his-emr-empty
+            message="No pathology reports on this chart."
+            [actionLabel]="canWrite() && !formOpen() ? 'Record report' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="reports()">
+          <p-table [value]="reports()" styleClass="gl-dense" [rowHover]="true">
             <ng-template #header>
-              <tr><th>Date</th><th>Specimen</th><th>Diagnosis</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Reported</th>
+                <th>Specimen</th>
+                <th>Diagnosis</th>
+                <th>Status</th>
+                <th class="pathology-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-report>
-              <tr>
+              <tr [class.gl-row--warning]="report.status === 'Preliminary'">
                 <td>{{ report.createdAt | slice: 0 : 10 }}</td>
-                <td>{{ report.specimenDescription }}</td>
-                <td>{{ report.diagnosis ?? '—' }}</td>
-                <td>{{ report.status }}</td>
-                <td><gl-button variant="secondary" (pressed)="viewReport(report.id)">View</gl-button></td>
+                <td class="pathology-tab__name">{{ report.specimenDescription }}</td>
+                <td>{{ report.diagnosis ?? 'Not yet reported' }}</td>
+                <td><his-emr-status-badge [value]="report.status" /></td>
+                <td class="pathology-tab__actions-col">
+                  <gl-button variant="secondary" (pressed)="viewReport(report.id)">Open report</gl-button>
+                </td>
               </tr>
             </ng-template>
           </p-table>
         }
-      </section>
+      </his-emr-section>
 
       @if (selectedReport(); as report) {
-        <section class="pathology-tab__detail">
-          <h2>{{ report.specimenDescription }}</h2>
-          <p class="pathology-tab__detail-meta">{{ report.status }}</p>
+        <his-emr-section [heading]="report.specimenDescription" [subtitle]="report.status">
+          <gl-button section-actions variant="secondary" (pressed)="selectedReport.set(null)">Close</gl-button>
 
           @if (report.grossDescription) {
             <p><strong>Gross:</strong> {{ report.grossDescription }}</p>
@@ -99,7 +117,7 @@ import { PathologyReportService } from '../../pathology-reports/pathology-report
               <gl-button variant="secondary" (pressed)="amending.set(false)">Cancel</gl-button>
             </form>
           }
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -109,11 +127,14 @@ export class PathologyTabComponent implements OnInit {
 
   private readonly reportService = inject(PathologyReportService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly reports = signal<PathologyReportSummary[]>([]);
   protected readonly selectedReport = signal<PathologyReport | null>(null);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:pathology:write'));
   protected readonly recording = signal(false);
   protected readonly transitioning = signal(false);
   protected readonly finalizing = signal(false);

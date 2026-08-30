@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.OrgUnits.Commands.CreateOrgUnit;
 
-public sealed class CreateOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class CreateOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<CreateOrgUnitCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateOrgUnitCommand request, CancellationToken cancellationToken)
@@ -49,6 +49,14 @@ public sealed class CreateOrgUnitCommandHandler(IUnitOfWork unitOfWork, IApplica
             request.FacilityId, request.Code, request.Name, request.Type, request.ParentId, request.CostCenterId, request.ArabicName);
 
         await repository.AddAsync(orgUnit, cancellationToken);
+
+        // The first OrgUnitParentHistory row (P1 gap-analysis finding: org-structure effective dating) --
+        // every subsequent move is recorded relative to this one, so a unit's parent as of any date from
+        // its creation onward is always answerable.
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date);
+        await unitOfWork.Repository<OrgUnitParentHistory>().AddAsync(
+            OrgUnitParentHistory.Create(orgUnit.Id, request.ParentId, today), cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(orgUnit.Id);

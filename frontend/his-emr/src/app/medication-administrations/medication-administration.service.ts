@@ -18,12 +18,34 @@ export interface MedicationAdministration {
   status: MedicationAdministrationStatus;
   notGivenReasonItemId: string | null;
   notGivenReason: string | null;
+  /** Where the order sits in the pharmacy pipeline; null when pharmacy has no record of it. */
+  pharmacyStatus: string | null;
+  dispensedQuantity: number | null;
+  /** Whether the medication has physically left the pharmacy — the go/no-go signal for this dose. */
+  isDispensed: boolean;
   notes: string | null;
 }
 
 export const NOT_GIVEN_STATUS_OPTIONS: MedicationAdministrationStatus[] = [
   'NotGiven', 'Held', 'Refused', 'Missed', 'Delayed',
 ];
+
+/** A scheduled dose that is due or already late, on the nursing round worklist (spec §34). */
+export interface DueMedicationWorklistItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  mrn: string;
+  medicationName: string;
+  dose: string | null;
+  route: string | null;
+  scheduledAt: string;
+  isOverdue: boolean;
+  wardName: string | null;
+  roomCode: string | null;
+  bedCode: string | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class MedicationAdministrationService {
@@ -41,6 +63,10 @@ export class MedicationAdministrationService {
     id: string, status: MedicationAdministrationStatus, reason: string | null, reasonItemId: string | null, notes: string | null,
   ): Observable<void> {
     return this.apiClient.put<void>(`/emr/mar/${id}/not-given`, { status, reason, reasonItemId, notes });
+  }
+
+  getDueWorklist(lookaheadMinutes = 60): Observable<DueMedicationWorklistItem[]> {
+    return this.apiClient.get<DueMedicationWorklistItem[]>('/emr/mar/due-worklist', { lookaheadMinutes });
   }
 
   listForPatient(patientId: string, status?: MedicationAdministrationStatus): Observable<MedicationAdministration[]> {

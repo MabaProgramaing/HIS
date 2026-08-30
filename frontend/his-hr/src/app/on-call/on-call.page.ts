@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -15,7 +16,7 @@ import { OnCallService } from './on-call.service';
 @Component({
   selector: 'his-hr-on-call-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,28 +24,28 @@ import { OnCallService } from './on-call.service';
       </div>
 
       <div class="master-data-page">
-        <h1>On-Call Management</h1>
+        <h1>{{ 'onCall.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New On-Call Assignment</h2>
+            <h2 class="master-data-page__card-title">{{ 'onCall.form.title' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="on-call-employee">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'onCall.form.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="on-call-employee"
                   formControlName="employeeId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select employee..."
+                  [placeholder]="'onCall.form.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="on-call-facility">
-                Facility
+                {{ 'common.facility' | translate }}
                 <p-select
                   inputId="on-call-facility"
                   [options]="facilities()"
@@ -53,102 +54,173 @@ import { OnCallService } from './on-call.service';
                   [ngModel]="selectedFacilityId()"
                   (ngModelChange)="onFacilityChange($event)"
                   [ngModelOptions]="{ standalone: true }"
-                  placeholder="Select facility..."
+                  [placeholder]="'onCall.form.selectFacility' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="on-call-org-unit">
-                Org Unit <span aria-hidden="true">*</span>
+                {{ 'onCall.form.orgUnit' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="on-call-org-unit"
                   formControlName="orgUnitId"
                   [options]="orgUnits()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select org unit..."
+                  [placeholder]="'onCall.form.selectOrgUnit' | translate"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="on-call-type">
-                Type <span aria-hidden="true">*</span>
+                {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="on-call-type"
                   formControlName="type"
-                  [options]="types"
+                  [options]="types()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
-              <gl-input label="Scheduled Start (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" formControlName="scheduledStart" [required]="true" />
-              <gl-input label="Scheduled End (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" formControlName="scheduledEnd" [required]="true" />
+              <gl-input
+                [label]="'onCall.form.scheduledStart' | translate"
+                type="text"
+                [placeholder]="'onCall.dateTimePlaceholder' | translate"
+                formControlName="scheduledStart"
+                [required]="true"
+              />
+              <gl-input
+                [label]="'onCall.form.scheduledEnd' | translate"
+                type="text"
+                [placeholder]="'onCall.dateTimePlaceholder' | translate"
+                formControlName="scheduledEnd"
+                [required]="true"
+              />
+              <gl-input
+                [label]="'onCall.form.priority' | translate"
+                type="number"
+                formControlName="priority"
+                [required]="true"
+              />
+              <label class="master-data-page__field" for="on-call-backup">
+                {{ 'onCall.form.backupEmployee' | translate }}
+                <p-select
+                  inputId="on-call-backup"
+                  formControlName="backupEmployeeId"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  [placeholder]="'onCall.form.selectBackupEmployee' | translate"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
+              </label>
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Schedule On-Call</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'onCall.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Assignments</h2>
+            <h2 class="master-data-page__card-title">{{ 'onCall.list.title' | translate }}</h2>
 
             <div class="eval-page__row">
-              <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
-              <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
+              <gl-input
+                [label]="'onCall.list.from' | translate"
+                type="date"
+                [placeholder]="'onCall.datePlaceholder' | translate"
+                [(ngModel)]="dateFromFilter"
+                [ngModelOptions]="{ standalone: true }"
+              />
+              <gl-input
+                [label]="'onCall.list.to' | translate"
+                type="date"
+                [placeholder]="'onCall.datePlaceholder' | translate"
+                [(ngModel)]="dateToFilter"
+                [ngModelOptions]="{ standalone: true }"
+              />
             </div>
             <div class="master-data-page__form-actions">
-              <gl-button variant="secondary" (pressed)="loadAssignments()">Apply Filter</gl-button>
+              <gl-button variant="secondary" (pressed)="loadAssignments()">{{ 'onCall.list.applyFilter' | translate }}</gl-button>
             </div>
 
             @if (assignments().length === 0) {
-              <p class="master-data-page__empty">No on-call assignments for this range.</p>
+              <p class="master-data-page__empty">{{ 'onCall.list.noResults' | translate }}</p>
             } @else {
               <div class="eval-page__list">
                 @for (a of assignments(); track a.id) {
                   <div class="eval-page__item">
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(a)">
-                      <span>{{ a.employeeName }}</span>
-                      <span>{{ a.type }} — {{ a.orgUnitName }}</span>
+                      <span>{{ a.employeeName }} ({{ 'onCall.form.priority' | translate }} {{ a.priority }})</span>
+                      <span>{{ onCallTypeLabel(a.type) }} — {{ a.orgUnitName }}</span>
                       <span>{{ a.scheduledStart.substring(0, 16) }} – {{ a.scheduledEnd.substring(11, 16) }}</span>
-                      <span></span>
+                      <span>{{ a.backupEmployeeName ? ('onCall.list.backup' | translate) + ': ' + a.backupEmployeeName : '' }}</span>
                     </button>
 
                     @if (expandedId() === a.id) {
                       <div class="eval-page__item-body">
                         @if (activations().length === 0) {
-                          <p class="master-data-page__empty">No calls recorded yet.</p>
+                          <p class="master-data-page__empty">{{ 'onCall.list.noActivations' | translate }}</p>
                         } @else {
                           @for (act of activations(); track act.id) {
                             <p>
-                              Call: {{ act.callTime.substring(0, 16) }} · Response: {{ act.responseTime ? act.responseTime.substring(11, 16) : '—' }} ·
-                              Arrival: {{ act.arrivalTime ? act.arrivalTime.substring(11, 16) : '—' }} ·
-                              Duration: {{ act.workDurationMinutes ?? '—' }}m · Allowance: {{ act.allowance ?? '—' }}
+                              {{ 'onCall.list.call' | translate }}: {{ act.callTime.substring(0, 16) }} ·
+                              {{ 'onCall.list.response' | translate }}: {{ act.responseTime ? act.responseTime.substring(11, 16) : '—' }} ·
+                              {{ 'onCall.list.arrival' | translate }}: {{ act.arrivalTime ? act.arrivalTime.substring(11, 16) : '—' }} ·
+                              {{ 'onCall.list.duration' | translate }}: {{ act.workDurationMinutes ?? '—' }}{{ 'onCall.list.minutesSuffix' | translate }} ·
+                              {{ 'onCall.list.allowance' | translate }}: {{ act.allowance ?? '—' }}
                             </p>
                           }
                         }
 
                         <div class="eval-page__row">
-                          <gl-input label="Call Time (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" [(ngModel)]="newCallTimeInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input
+                            [label]="'onCall.list.callTimeUtc' | translate"
+                            type="text"
+                            [placeholder]="'onCall.dateTimePlaceholder' | translate"
+                            [(ngModel)]="newCallTimeInput"
+                            [ngModelOptions]="{ standalone: true }"
+                          />
                         </div>
                         <div class="eval-page__actions">
-                          <gl-button [disabled]="!newCallTimeInput" (pressed)="recordCall(a)">Record Call</gl-button>
+                          <gl-button [disabled]="!newCallTimeInput" (pressed)="recordCall(a)">{{ 'onCall.list.recordCall' | translate }}</gl-button>
                         </div>
 
                         @if (activations().length > 0) {
                           <div class="eval-page__row">
-                            <gl-input label="Response Time (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" [(ngModel)]="responseTimeInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input
+                              [label]="'onCall.list.responseTimeUtc' | translate"
+                              type="text"
+                              [placeholder]="'onCall.dateTimePlaceholder' | translate"
+                              [(ngModel)]="responseTimeInput"
+                              [ngModelOptions]="{ standalone: true }"
+                            />
                           </div>
                           <div class="eval-page__actions">
-                            <gl-button variant="secondary" [disabled]="!responseTimeInput" (pressed)="recordResponse()">Record Response</gl-button>
+                            <gl-button variant="secondary" [disabled]="!responseTimeInput" (pressed)="recordResponse()">
+                              {{ 'onCall.list.recordResponse' | translate }}
+                            </gl-button>
                           </div>
 
                           <div class="eval-page__row">
-                            <gl-input label="Arrival Time (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" [(ngModel)]="arrivalTimeInput" [ngModelOptions]="{ standalone: true }" />
-                            <gl-input label="Work Duration (minutes)" type="number" [(ngModel)]="workDurationInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input
+                              [label]="'onCall.list.arrivalTimeUtc' | translate"
+                              type="text"
+                              [placeholder]="'onCall.dateTimePlaceholder' | translate"
+                              [(ngModel)]="arrivalTimeInput"
+                              [ngModelOptions]="{ standalone: true }"
+                            />
+                            <gl-input
+                              [label]="'onCall.list.workDurationMinutes' | translate"
+                              type="number"
+                              [(ngModel)]="workDurationInput"
+                              [ngModelOptions]="{ standalone: true }"
+                            />
                           </div>
-                          <gl-input label="Allowance" type="number" [(ngModel)]="allowanceInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [label]="'onCall.list.allowance' | translate" type="number" [(ngModel)]="allowanceInput" [ngModelOptions]="{ standalone: true }" />
                           <div class="eval-page__actions">
-                            <gl-button [disabled]="!arrivalTimeInput" (pressed)="recordArrival()">Record Arrival</gl-button>
+                            <gl-button [disabled]="!arrivalTimeInput" (pressed)="recordArrival()">{{ 'onCall.list.recordArrival' | translate }}</gl-button>
                           </div>
                         }
                       </div>
@@ -171,8 +243,12 @@ export class OnCallPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly types = [...ON_CALL_TYPES];
+  protected readonly types = computed(() => {
+    this.translate.currentLang();
+    return ON_CALL_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`onCall.types.${t.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -197,6 +273,8 @@ export class OnCallPage {
     type: [1, Validators.required],
     scheduledStart: ['', Validators.required],
     scheduledEnd: ['', Validators.required],
+    priority: [1, [Validators.required, Validators.min(1)]],
+    backupEmployeeId: [null as string | null],
   });
 
   constructor() {
@@ -210,6 +288,11 @@ export class OnCallPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadAssignments();
+  }
+
+  protected onCallTypeLabel(typeName: string): string {
+    const type = ON_CALL_TYPES.find((t) => t.name === typeName);
+    return type ? this.translate.instant(`onCall.types.${type.translationKey}`) : typeName;
   }
 
   protected onFacilityChange(facilityId: string | null | undefined): void {
@@ -243,18 +326,26 @@ export class OnCallPage {
 
     this.onCallService
       .createAssignment(
-        { employeeId: value.employeeId, orgUnitId: value.orgUnitId, type: value.type, scheduledStart: value.scheduledStart, scheduledEnd: value.scheduledEnd },
+        {
+          employeeId: value.employeeId,
+          orgUnitId: value.orgUnitId,
+          type: value.type,
+          scheduledStart: value.scheduledStart,
+          scheduledEnd: value.scheduledEnd,
+          priority: value.priority,
+          backupEmployeeId: value.backupEmployeeId,
+        },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
-          this.toastService.success('On-call assignment scheduled.');
+          this.toastService.success(this.translate.instant('onCall.toast.created'));
           this.creating.set(false);
-          this.form.reset({ type: 1 });
+          this.form.reset({ type: 1, priority: 1 });
           this.loadAssignments();
         },
         error: () => {
-          this.toastService.error('Failed to schedule on-call assignment.');
+          this.toastService.error(this.translate.instant('onCall.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -278,11 +369,11 @@ export class OnCallPage {
 
     this.onCallService.createActivation(assignment.id, this.newCallTimeInput, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Call recorded.');
+        this.toastService.success(this.translate.instant('onCall.toast.callRecorded'));
         this.newCallTimeInput = '';
         this.onCallService.listActivations(assignment.id).subscribe((activations) => this.activations.set([...activations]));
       },
-      error: () => this.toastService.error('Failed to record call.'),
+      error: () => this.toastService.error(this.translate.instant('onCall.toast.callFailed')),
     });
   }
 
@@ -295,11 +386,11 @@ export class OnCallPage {
 
     this.onCallService.recordResponse(activation.id, this.responseTimeInput).subscribe({
       next: () => {
-        this.toastService.success('Response recorded.');
+        this.toastService.success(this.translate.instant('onCall.toast.responseRecorded'));
         this.responseTimeInput = '';
         this.onCallService.listActivations(activation.onCallAssignmentId).subscribe((activations) => this.activations.set([...activations]));
       },
-      error: () => this.toastService.error('Failed to record response.'),
+      error: () => this.toastService.error(this.translate.instant('onCall.toast.responseFailed')),
     });
   }
 
@@ -312,13 +403,13 @@ export class OnCallPage {
 
     this.onCallService.recordArrival(activation.id, this.arrivalTimeInput, this.workDurationInput, this.allowanceInput).subscribe({
       next: () => {
-        this.toastService.success('Arrival recorded.');
+        this.toastService.success(this.translate.instant('onCall.toast.arrivalRecorded'));
         this.arrivalTimeInput = '';
         this.workDurationInput = null;
         this.allowanceInput = null;
         this.onCallService.listActivations(activation.onCallAssignmentId).subscribe((activations) => this.activations.set([...activations]));
       },
-      error: () => this.toastService.error('Failed to record arrival.'),
+      error: () => this.toastService.error(this.translate.instant('onCall.toast.arrivalFailed')),
     });
   }
 

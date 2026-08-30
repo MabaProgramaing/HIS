@@ -1,27 +1,39 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { CONSULTATION_PRIORITY_OPTIONS, Consultation, ConsultationPriority } from '../../consultations/consultation.models';
 import { ConsultationService } from '../../consultations/consultation.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 @Component({
   selector: 'his-emr-consultations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consultations-tab">
-      <section class="consultations-tab__form">
-        <h2>Request Consultation</h2>
+      <his-emr-section heading="Awaiting an answer" [count]="loading() ? null : openConsultations().length">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Request consultation' }}
+          </gl-button>
+        }
+
+        @if (formOpen()) {
         @if (encounters().length === 0) {
-          <p class="consultations-tab__empty">Open an encounter first before requesting a consultation.</p>
+          <p class="consultations-tab__gap-notice">
+            A consultation belongs to an encounter. Open an encounter for this patient first.
+          </p>
         } @else {
-          <form [formGroup]="form" (ngSubmit)="request()">
+          <form class="consultations-tab__inline-form" [formGroup]="form" (ngSubmit)="request()">
             <label class="consultations-tab__field" for="consultations-tab-encounter">
               Encounter
               <p-select
@@ -49,75 +61,121 @@ import { EncounterService } from '../../encounters/encounter.service';
             <gl-button [loading]="requesting()" [disabled]="!canRequest()" (pressed)="request()">Request Consultation</gl-button>
           </form>
         }
-      </section>
+        }
 
-      <section>
-        <h2>Consultations</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (consultations().length === 0) {
-          <p class="consultations-tab__empty">No consultations recorded.</p>
+        @if (loading() && consultations().length === 0) {
+          <p class="consultations-tab__meta">Loading consultations…</p>
+        } @else if (openConsultations().length === 0) {
+          <his-emr-empty
+            message="No consultation is waiting for an answer."
+            hint="A consultation asks another specialty a specific clinical question about this patient."
+            [actionLabel]="canWrite() && !formOpen() ? 'Request consultation' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="consultations()">
+          <p-table [value]="openConsultations()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Specialty</th><th>Question</th><th>Priority</th><th>Status</th><th>Response</th><th>Actions</th></tr>
+              <tr>
+                <th>Specialty</th>
+                <th>Clinical question</th>
+                <th>Urgency</th>
+                <th>Requested</th>
+                <th>Status</th>
+                <th class="consultations-tab__actions-col">Actions</th>
+              </tr>
             </ng-template>
             <ng-template #body let-consultation>
-              <tr>
-                <td>{{ consultation.requestedSpecialty }}</td>
+              <tr
+                [class.gl-row--critical]="consultation.priority === 'Stat'"
+                [class.gl-row--warning]="consultation.priority === 'Urgent'"
+              >
+                <td class="consultations-tab__name">{{ consultation.requestedSpecialty }}</td>
                 <td>{{ consultation.clinicalQuestion }}</td>
-                <td>{{ consultation.priority }}</td>
-                <td>{{ consultation.status }}</td>
-                <td>{{ consultation.response ?? '—' }}</td>
-                <td>
-                  @if (consultation.status === 'Requested') {
-                    <gl-button variant="secondary" (pressed)="openAcceptForm(consultation)">Accept</gl-button>
-                    <gl-button variant="danger" (pressed)="openReasonForm(consultation, 'decline')">Decline</gl-button>
-                  }
-                  @if (consultation.status === 'Requested' || consultation.status === 'Accepted') {
-                    <gl-button variant="secondary" (pressed)="openCompleteForm(consultation)">Complete</gl-button>
+                <td><his-emr-status-badge [value]="consultation.priority" kind="severity" /></td>
+                <td>{{ consultation.requestedAt | slice: 0 : 16 }}</td>
+                <td><his-emr-status-badge [value]="consultation.status" /></td>
+                <td class="consultations-tab__actions-col">
+                  @if (canWrite()) {
+                    @if (consultation.status === 'Requested') {
+                      <gl-button variant="secondary" (pressed)="openAcceptForm(consultation)">Accept</gl-button>
+                      <gl-button variant="danger" (pressed)="openReasonForm(consultation, 'decline')">Decline</gl-button>
+                    }
+                    <gl-button variant="secondary" (pressed)="openCompleteForm(consultation)">Answer</gl-button>
                     <gl-button variant="danger" (pressed)="openReasonForm(consultation, 'cancel')">Cancel</gl-button>
                   }
                 </td>
               </tr>
             </ng-template>
           </p-table>
-          @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
-          }
         }
-      </section>
+      </his-emr-section>
+
+      @if (answeredConsultations().length > 0) {
+        <his-emr-section heading="Answered consultations" [count]="answeredConsultations().length">
+          @for (consultation of answeredConsultations(); track consultation.id) {
+            <article class="consultations-tab__answer">
+              <header class="consultations-tab__answer-head">
+                <span class="consultations-tab__name">{{ consultation.requestedSpecialty }}</span>
+                <his-emr-status-badge [value]="consultation.status" />
+                <span class="consultations-tab__meta">{{ consultation.requestedAt | slice: 0 : 10 }}</span>
+              </header>
+              <p class="consultations-tab__question">{{ consultation.clinicalQuestion }}</p>
+              @if (consultation.response) {
+                <dl class="consultations-tab__answer-detail">
+                  <div><dt>Assessment</dt><dd>{{ consultation.response }}</dd></div>
+                  @if (consultation.recommendations) {
+                    <div><dt>Recommendation</dt><dd>{{ consultation.recommendations }}</dd></div>
+                  }
+                  @if (consultation.followUpInstructions) {
+                    <div><dt>Follow-up</dt><dd>{{ consultation.followUpInstructions }}</dd></div>
+                  }
+                </dl>
+              } @else {
+                <p class="consultations-tab__meta">No written answer was recorded.</p>
+              }
+            </article>
+          }
+          @if (hasMore()) {
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older consultations</gl-button>
+          }
+        </his-emr-section>
+      }
 
       @if (acceptingConsultation(); as consultation) {
-        <section class="consultations-tab__inline-form">
-          <h3>Accept Consultation — {{ consultation.requestedSpecialty }}</h3>
-          <form [formGroup]="acceptForm" (ngSubmit)="submitAccept(consultation.id)">
-            <gl-input label="Consultant User ID" formControlName="consultantId" />
-            <gl-button [loading]="accepting()" [disabled]="acceptForm.invalid" (pressed)="submitAccept(consultation.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="acceptingConsultation.set(null)">Close</gl-button>
+        <his-emr-section [heading]="'Accept consultation — ' + consultation.requestedSpecialty">
+          <form class="consultations-tab__inline-form" [formGroup]="acceptForm" (ngSubmit)="submitAccept(consultation.id)">
+            <his-emr-clinical-lookup
+              [source]="userSource"
+              label="Consultant"
+              [required]="true"
+              [item]="consultantItem()"
+              (itemChange)="consultantItem.set($event)"
+            />
+            <gl-button [loading]="accepting()" [disabled]="!consultantItem()" (pressed)="submitAccept(consultation.id)">Submit</gl-button>
+            <gl-button variant="secondary" (pressed)="acceptingConsultation.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
 
       @if (reasonTarget(); as target) {
-        <section class="consultations-tab__inline-form">
-          <h3>{{ reasonAction() === 'decline' ? 'Decline' : 'Cancel' }} Consultation — {{ target.requestedSpecialty }}</h3>
-          <form [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
+        <his-emr-section
+          [heading]="(reasonAction() === 'decline' ? 'Decline consultation — ' : 'Cancel consultation — ') + target.requestedSpecialty"
+        >
+          <form class="consultations-tab__inline-form" [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
             <his-emr-clinical-lookup [source]="reasonSource" label="Reason" [required]="true"
               [item]="reasonItem()" (itemChange)="reasonItem.set($event)" />
             @if (!reasonItem()) {
               <gl-input label="Reason (other — free text)" formControlName="reason" />
             }
             <gl-button [loading]="submittingReason()" [disabled]="!canSubmitReason()" (pressed)="submitReason(target.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">Close</gl-button>
+            <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
 
       @if (completingConsultation(); as consultation) {
-        <section class="consultations-tab__inline-form">
-          <h3>Complete Consultation — {{ consultation.requestedSpecialty }}</h3>
-          <form [formGroup]="completeForm" (ngSubmit)="submitComplete(consultation.id)">
+        <his-emr-section [heading]="'Answer consultation — ' + consultation.requestedSpecialty">
+          <form class="consultations-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(consultation.id)">
             <gl-input label="Response" formControlName="response" />
             <gl-input label="Recommendations" formControlName="recommendations" />
             <gl-input label="Follow-Up Instructions" formControlName="followUpInstructions" />
@@ -126,7 +184,7 @@ import { EncounterService } from '../../encounters/encounter.service';
             </gl-button>
             <gl-button variant="secondary" (pressed)="completingConsultation.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -137,11 +195,22 @@ export class ConsultationsTabComponent implements OnInit {
   private readonly consultationService = inject(ConsultationService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly consultations = signal<Consultation[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:consultations:write'));
+
+  protected readonly openConsultations = computed(() =>
+    this.consultations().filter((c) => c.status === 'Requested' || c.status === 'Accepted'),
+  );
+
+  protected readonly answeredConsultations = computed(() =>
+    this.consultations().filter((c) => c.status !== 'Requested' && c.status !== 'Accepted'),
+  );
   protected readonly requesting = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly completingConsultation = signal<Consultation | null>(null);
@@ -182,8 +251,11 @@ export class ConsultationsTabComponent implements OnInit {
     reason: [''],
   });
 
+  protected readonly consultantItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly userSource: ClinicalLookupSource = { kind: 'users' };
+
   protected readonly acceptForm = this.formBuilder.nonNullable.group({
-    consultantId: ['', Validators.required],
+    consultantId: [''],
   });
 
   protected canRequest(): boolean {
@@ -246,19 +318,22 @@ export class ConsultationsTabComponent implements OnInit {
 
   protected openAcceptForm(consultation: Consultation): void {
     this.acceptForm.reset({ consultantId: '' });
+    this.consultantItem.set(null);
     this.acceptingConsultation.set(consultation);
     this.reasonTarget.set(null);
     this.completingConsultation.set(null);
   }
 
   protected submitAccept(id: string): void {
-    if (this.acceptForm.invalid) {
+    const consultant = this.consultantItem();
+
+    if (consultant === null) {
       return;
     }
 
     this.accepting.set(true);
 
-    this.consultationService.accept(id, this.acceptForm.getRawValue().consultantId).subscribe({
+    this.consultationService.accept(id, consultant.id).subscribe({
       next: () => {
         this.toastService.success('Consultation accepted.');
         this.accepting.set(false);

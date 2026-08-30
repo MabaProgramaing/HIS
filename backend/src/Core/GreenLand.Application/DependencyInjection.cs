@@ -6,12 +6,12 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
 using GreenLand.Application.Features.Billing.BankReconciliations.Import;
 using GreenLand.Application.Features.Hr.BusinessRules;
+using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
 using GreenLand.Application.Features.Hr.Notifications;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
 using GreenLand.Application.Features.Hr.Privileges;
-using GreenLand.Application.Features.Hr.Workflows.Jobs;
-using GreenLand.Application.Features.Hr.Workflows.Runtime;
 using GreenLand.Application.Features.Workflow.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,6 +33,8 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
             cfg.AddOpenBehavior(typeof(BudgetControlBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ApproverIdentityBehavior<,>));
+            cfg.AddOpenBehavior(typeof(FacilityScopeBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
@@ -41,10 +43,23 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
-        services.AddScoped<IWorkflowRuntime, WorkflowRuntimeService>();
+        services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.Picking.IPickLotSuggestionService,
+            GreenLand.Application.Features.Inventory.Picking.PickLotSuggestionService>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.PatientConsumption.IClinicalConsumptionAdapter,
+            GreenLand.Application.Features.Inventory.PatientConsumption.ClinicalConsumptionAdapter>();
+
+        // The supported cross-module stock-movement port: Inventory keeps ownership of the ledger
+        // while Pharmacy (and any future consumer) initiates movements under its own permission.
+        services.AddScoped<IInventoryStockGateway, InventoryStockGateway>();
+
+        // The controlled-drug register posts inside the dispense/return transaction, so it is a
+        // scoped collaborator rather than a background projector.
+        services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();
+
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its
@@ -53,7 +68,6 @@ public static class DependencyInjection
         services.AddScoped<CredentialExpiryNotificationJob>();
         services.AddScoped<ContractExpiryNotificationJob>();
         services.AddScoped<ProbationEndingNotificationJob>();
-        services.AddScoped<WorkflowEscalationNotificationJob>();
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
 

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -25,6 +26,7 @@ import { PublicHolidayService } from './public-holiday.service';
     TableModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -33,36 +35,36 @@ import { PublicHolidayService } from './public-holiday.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Public Holidays</h1>
+        <h1>{{ 'publicHolidays.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Public Holiday</h2>
+            <h2 class="master-data-page__card-title">{{ 'publicHolidays.newTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="holiday-facility">
-                Facility
+                {{ 'common.facility' | translate }}
                 <p-select
                   inputId="holiday-facility"
                   formControlName="facilityId"
                   [options]="facilities()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="— All facilities (global) —"
+                  [placeholder]="'publicHolidays.allFacilitiesGlobalPlaceholder' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
 
-              <gl-input label="Holiday Date" type="date" placeholder="YYYY-MM-DD" formControlName="holidayDate" [required]="true" />
-              <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Independence Day" />
+              <gl-input [label]="'publicHolidays.holidayDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="holidayDate" [required]="true" />
+              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. Independence Day" />
 
               <label class="master-data-page__field" for="holiday-type">
-                Type <span class="master-data-page__required" aria-hidden="true">*</span>
+                {{ 'common.type' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="holiday-type"
                   formControlName="type"
-                  [options]="holidayTypes"
+                  [options]="holidayTypes()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -70,14 +72,14 @@ import { PublicHolidayService } from './public-holiday.service';
               </label>
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Add Holiday</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'publicHolidays.addButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
             <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">Public Holidays</h2>
+              <h2 class="master-data-page__card-title">{{ 'publicHolidays.listTitle' | translate }}</h2>
               <label class="master-data-page__toggle" for="holidays-show-inactive">
                 <p-checkbox
                   inputId="holidays-show-inactive"
@@ -85,13 +87,13 @@ import { PublicHolidayService } from './public-holiday.service';
                   [ngModel]="showInactive()"
                   (onChange)="toggleShowInactive()"
                 />
-                Show inactive
+                {{ 'common.showInactive' | translate }}
               </label>
             </div>
 
             <div class="master-data-page__filter-row">
               <gl-input
-                label="From"
+                [label]="'publicHolidays.from' | translate"
                 type="date"
                 placeholder="YYYY-MM-DD"
                 [ngModel]="dateFrom()"
@@ -99,43 +101,43 @@ import { PublicHolidayService } from './public-holiday.service';
                 [ngModelOptions]="{ standalone: true }"
               />
               <gl-input
-                label="To"
+                [label]="'publicHolidays.to' | translate"
                 type="date"
                 placeholder="YYYY-MM-DD"
                 [ngModel]="dateTo()"
                 (ngModelChange)="dateTo.set($event)"
                 [ngModelOptions]="{ standalone: true }"
               />
-              <gl-button variant="secondary" (pressed)="applyFilter()">Apply filter</gl-button>
+              <gl-button variant="secondary" (pressed)="applyFilter()">{{ 'publicHolidays.applyFilter' | translate }}</gl-button>
             </div>
 
             <p-table [value]="holidays()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Date</th>
-                  <th>Name</th>
-                  <th>Facility</th>
-                  <th>Type</th>
-                  <th>Status</th>
-                  <th class="master-data-page__actions-col">Actions</th>
+                  <th>{{ 'publicHolidays.columnDate' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'common.facility' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-holiday>
                 <tr>
                   <td class="master-data-page__code">{{ holiday.holidayDate }}</td>
                   <td>{{ holiday.name }}</td>
-                  <td>{{ holiday.facilityName ?? 'All facilities' }}</td>
-                  <td>{{ holiday.type }}</td>
-                  <td><p-tag [severity]="holiday.isActive ? 'success' : 'secondary'" [value]="holiday.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td>{{ holiday.facilityName ?? ('publicHolidays.allFacilities' | translate) }}</td>
+                  <td>{{ holidayTypeLabel(holiday.type) }}</td>
+                  <td><p-tag [severity]="holiday.isActive ? 'success' : 'secondary'" [value]="(holiday.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td class="master-data-page__actions-col">
                     <gl-button variant="ghost" (pressed)="toggleActive(holiday)">
-                      {{ holiday.isActive ? 'Deactivate' : 'Activate' }}
+                      {{ (holiday.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                     </gl-button>
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">No public holidays found.</td></tr>
+                <tr><td colspan="6" class="master-data-page__empty">{{ 'publicHolidays.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -150,8 +152,13 @@ export class PublicHolidaysPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly holidayTypes = [...HOLIDAY_TYPES];
+  protected readonly holidayTypes = computed(() => {
+    this.translate.currentLang();
+    return HOLIDAY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`publicHolidays.types.${t.translationKey}`) }));
+  });
+
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly holidays = signal<PublicHoliday[]>([]);
   protected readonly creating = signal(false);
@@ -171,6 +178,11 @@ export class PublicHolidaysPage {
     this.loadHolidays();
   }
 
+  protected holidayTypeLabel(name: string): string {
+    const match = HOLIDAY_TYPES.find((t) => t.name === name);
+    return match ? this.translate.instant(`publicHolidays.types.${match.translationKey}`) : name;
+  }
+
   protected create(): void {
     if (this.form.invalid) {
       return;
@@ -183,13 +195,13 @@ export class PublicHolidaysPage {
       .create({ facilityId: value.facilityId, holidayDate: value.holidayDate, name: value.name, type: value.type }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Public holiday created.');
+          this.toastService.success(this.translate.instant('publicHolidays.toast.created'));
           this.form.reset({ facilityId: null, type: 1 });
           this.creating.set(false);
           this.loadHolidays();
         },
         error: () => {
-          this.toastService.error('Failed to create public holiday.');
+          this.toastService.error(this.translate.instant('publicHolidays.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -209,10 +221,10 @@ export class PublicHolidaysPage {
 
     this.publicHolidayService.setActive(holiday.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Public holiday activated.' : 'Public holiday deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'publicHolidays.toast.activated' : 'publicHolidays.toast.deactivated'));
         this.loadHolidays();
       },
-      error: () => this.toastService.error('Failed to update public holiday status.'),
+      error: () => this.toastService.error(this.translate.instant('publicHolidays.toast.updateStatusFailed')),
     });
   }
 

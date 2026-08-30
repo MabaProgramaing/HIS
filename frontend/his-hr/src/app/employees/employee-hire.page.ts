@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -16,7 +17,7 @@ import { EmployeeService } from './employee.service';
 @Component({
   selector: 'his-hr-employee-hire-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,19 +25,24 @@ import { EmployeeService } from './employee.service';
       </div>
 
       <div class="employee-hire">
-        <h1>Hire Employee</h1>
+        <h1>{{ 'employees.hire.title' | translate }}</h1>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="employee-hire__card">
-          <div class="employee-hire__section-title">Identification</div>
+          <div class="employee-hire__section-title">{{ 'employees.sections.identification' | translate }}</div>
 
           <div class="employee-hire__row">
-            <gl-input label="Employee Number" formControlName="employeeNumber" [required]="true" placeholder="e.g. EMP-000123" />
+            <gl-input
+              [label]="'employees.fields.employeeNumber' | translate"
+              formControlName="employeeNumber"
+              [required]="true"
+              placeholder="e.g. EMP-000123"
+            />
             <label class="employee-hire__field" for="emp-gender-1">
-              Gender <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.gender' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <p-select
                 inputId="emp-gender-1"
                 formControlName="gender"
-                [options]="genders"
+                [options]="genderOptions()"
                 optionLabel="label"
                 optionValue="value"
                 fluid
@@ -45,61 +51,73 @@ import { EmployeeService } from './employee.service';
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="First Name" formControlName="firstName" [required]="true" />
-            <gl-input label="Last Name" formControlName="lastName" [required]="true" />
+            <gl-input [label]="'employees.fields.firstName' | translate" formControlName="firstName" [required]="true" />
+            <gl-input [label]="'employees.fields.lastName' | translate" formControlName="lastName" [required]="true" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Middle Name" formControlName="middleName" />
-            <gl-input label="Full Name (Arabic)" formControlName="arabicFullName" dir="rtl" />
+            <gl-input [label]="'employees.fields.middleName' | translate" formControlName="middleName" />
+            <gl-input [label]="'employees.fields.arabicFullName' | translate" formControlName="arabicFullName" dir="rtl" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Preferred Name" formControlName="preferredName" />
-            <gl-input type="date" label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input [label]="'employees.fields.preferredName' | translate" formControlName="preferredName" />
+            <gl-input
+              type="date"
+              [label]="'employees.fields.dateOfBirth' | translate"
+              formControlName="dateOfBirth"
+              [required]="true"
+              placeholder="YYYY-MM-DD"
+            />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Nationality" formControlName="nationality" />
-            <gl-input label="National ID" formControlName="nationalId" />
+            <gl-input [label]="'employees.fields.nationality' | translate" formControlName="nationality" />
+            <gl-input [label]="'employees.fields.nationalId' | translate" formControlName="nationalId" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Passport Number" formControlName="passportNumber" />
-            <gl-input label="Marital Status" formControlName="maritalStatus" placeholder="e.g. Single" />
+            <gl-input [label]="'employees.fields.passportNumber' | translate" formControlName="passportNumber" />
+            <gl-input [label]="'employees.fields.maritalStatus' | translate" formControlName="maritalStatus" placeholder="e.g. Single" />
           </div>
 
-          <div class="employee-hire__section-title">Contact</div>
+          <div class="employee-hire__section-title">{{ 'employees.sections.contact' | translate }}</div>
 
           <div class="employee-hire__row">
-            <gl-input label="Phone" formControlName="phoneNumber" />
-            <gl-input label="Mobile" formControlName="mobileNumber" />
-          </div>
-
-          <div class="employee-hire__row">
-            <gl-input label="Personal Email" formControlName="personalEmail" type="email" />
-            <gl-input label="Work Email" formControlName="workEmail" type="email" />
+            <gl-input [label]="'employees.fields.phone' | translate" formControlName="phoneNumber" />
+            <gl-input [label]="'employees.fields.mobile' | translate" formControlName="mobileNumber" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Address" formControlName="addressLine" />
-            <gl-input label="City" formControlName="city" />
+            <gl-input [label]="'employees.fields.personalEmail' | translate" formControlName="personalEmail" type="email" />
+            <gl-input [label]="'employees.fields.workEmail' | translate" formControlName="workEmail" type="email" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Country" formControlName="country" />
+            <gl-input [label]="'common.address' | translate" formControlName="addressLine" />
+            <gl-input [label]="'common.city' | translate" formControlName="city" />
           </div>
 
-          <div class="employee-hire__section-title">Employment</div>
+          <div class="employee-hire__row">
+            <gl-input [label]="'common.country' | translate" formControlName="country" />
+          </div>
+
+          <div class="employee-hire__section-title">{{ 'employees.sections.employment' | translate }}</div>
 
           <div class="employee-hire__row">
-            <gl-input type="date" label="Hire Date" formControlName="hireDate" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input
+              type="date"
+              [label]="'employees.fields.hireDate' | translate"
+              formControlName="hireDate"
+              [required]="true"
+              placeholder="YYYY-MM-DD"
+            />
             <label class="employee-hire__field" for="emp-employeeType-2">
-              Employee Type <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.employeeType' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <p-select
                 inputId="emp-employeeType-2"
                 formControlName="employeeType"
-                [options]="employeeTypes"
+                [options]="employeeTypeOptions()"
                 optionLabel="label"
                 optionValue="value"
                 fluid
@@ -109,26 +127,26 @@ import { EmployeeService } from './employee.service';
 
           <div class="employee-hire__row">
             <label class="employee-hire__field" for="emp-facilityId-3">
-              Facility <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'common.facility' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <p-select
                 inputId="emp-facilityId-3"
                 formControlName="facilityId"
                 [options]="facilities()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select facility..."
+                [placeholder]="'employees.placeholders.selectFacility' | translate"
                 fluid
               />
             </label>
             <label class="employee-hire__field" for="emp-orgUnitId-4">
-              Org Unit <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.orgUnit' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <p-select
                 inputId="emp-orgUnitId-4"
                 formControlName="orgUnitId"
                 [options]="orgUnits()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="Select org unit..."
+                [placeholder]="'employees.placeholders.selectOrgUnit' | translate"
                 fluid
               />
             </label>
@@ -136,31 +154,31 @@ import { EmployeeService } from './employee.service';
 
           <div class="employee-hire__row">
             <label class="employee-hire__field" for="employee-hire-position">
-              Position (vacant) <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.position' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <p-select
                 inputId="employee-hire-position"
                 formControlName="positionId"
                 [options]="positionOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="Select position..."
+                [placeholder]="'employees.placeholders.selectPosition' | translate"
                 [filter]="true"
                 fluid
               />
             </label>
-            <gl-input label="FTE" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
+            <gl-input [label]="'employees.fields.fte' | translate" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
           </div>
 
           <div class="employee-hire__row">
             <label class="employee-hire__field" for="emp-managerId-5">
-              Manager
+              {{ 'employees.fields.manager' | translate }}
               <p-select
                 inputId="emp-managerId-5"
                 formControlName="managerId"
                 [options]="managers()"
                 optionLabel="fullName"
                 optionValue="id"
-                placeholder="— (none)"
+                [placeholder]="'employees.placeholders.noneOption' | translate"
                 [showClear]="true"
                 fluid
               />
@@ -168,8 +186,8 @@ import { EmployeeService } from './employee.service';
           </div>
 
           <div class="employee-hire__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Hire</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'employees.hire.submit' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -185,9 +203,19 @@ export class EmployeeHirePage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly genders = [...GENDERS];
-  protected readonly employeeTypes = [...EMPLOYEE_TYPES];
+  protected readonly genderOptions = computed(() => {
+    this.translate.currentLang();
+    return GENDERS.map((g) => ({ value: g.value, label: this.translate.instant(`employees.types.genders.${this.typeKey(g.name)}`) }));
+  });
+  protected readonly employeeTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return EMPLOYEE_TYPES.map((t) => ({
+      value: t.value,
+      label: this.translate.instant(`employees.types.employeeTypes.${this.typeKey(t.name)}`),
+    }));
+  });
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly vacantPositions = signal<Position[]>([]);
@@ -232,6 +260,10 @@ export class EmployeeHirePage {
 
     this.form.controls.facilityId.valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId));
     this.form.controls.orgUnitId.valueChanges.subscribe((orgUnitId) => this.onOrgUnitChange(orgUnitId));
+  }
+
+  private typeKey(name: string): string {
+    return name.charAt(0).toLowerCase() + name.slice(1);
   }
 
   private onFacilityChange(facilityId: string | null): void {
@@ -306,11 +338,11 @@ export class EmployeeHirePage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Employee hired.');
+          this.toastService.success(this.translate.instant('employees.toast.hired'));
           this.router.navigate(['/employees']);
         },
         error: () => {
-          this.toastService.error('Failed to hire employee.');
+          this.toastService.error(this.translate.instant('employees.toast.hireFailed'));
           this.saving.set(false);
         },
       });

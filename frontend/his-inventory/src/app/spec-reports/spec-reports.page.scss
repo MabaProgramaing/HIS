@@ -1,0 +1,43 @@
+@use '../shared/inventory-page' as page;
+
+.reports {
+  @include page.shell;
+}
+
+.reports__header {
+  @include page.page-header;
+}
+
+.reports__subtitle {
+  @include page.page-subtitle;
+}
+
+.reports__filters {
+  @include page.filter-bar;
+}
+
+.reports__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.reports__code {
+  display: block;
+  font-weight: 600;
+}
+
+.reports__muted {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+// Stock sitting past ninety days is the number a stock controller is actually looking for.
+.reports__aged {
+  color: var(--gl-color-warning);
+  font-weight: 600;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

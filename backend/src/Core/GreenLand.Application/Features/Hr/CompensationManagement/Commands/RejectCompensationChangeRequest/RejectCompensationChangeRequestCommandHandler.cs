@@ -1,14 +1,16 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
-using GreenLand.Application.Features.Hr.Workflows.Runtime;
+using GreenLand.Application.Features.Workflow.Integration.HrCompensation;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.CompensationManagement.Commands.RejectCompensationChangeRequest;
 
+/// <summary>Applies the final business effect of a rejection -- see the class doc on
+/// <see cref="ApproveCompensationChangeRequest.ApproveCompensationChangeRequestCommandHandler"/> for the
+/// direct-vs-platform-outcome calling shape this mirrors.</summary>
 public sealed class RejectCompensationChangeRequestCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IWorkflowRuntime workflowRuntime)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<RejectCompensationChangeRequestCommand, Result>
 {
     public async Task<Result> Handle(RejectCompensationChangeRequestCommand request, CancellationToken cancellationToken)
@@ -22,28 +24,16 @@ public sealed class RejectCompensationChangeRequestCommandHandler(
         if (changeRequest.Status != CompensationRequestStatus.Pending)
             return Result.Failure(Error.Conflict("CompensationChangeRequest.NotPendingApproval", "This request is not awaiting approval."));
 
+        if (await CompensationWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, changeRequest.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "CompensationChangeRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
+
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("CompensationChangeRequest.InvalidApprover", "The specified approver does not exist."));
 
-        var workflowInstanceId = await dbContext.WorkflowInstances.AsNoTracking()
-            .Where(i => i.EntityType == "CompensationChangeRequest" && i.EntityId == changeRequest.Id && i.Status == WorkflowInstanceStatus.Running)
-            .Select(i => (Guid?)i.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (workflowInstanceId is null)
-            return Result.Failure(Error.Conflict("Workflow.NotRunning", "This request has no running workflow instance."));
-
-        var decisionResult = await workflowRuntime.DecideAsync(
-            workflowInstanceId.Value, request.ApproverId, WorkflowStepDecisionType.Rejected, request.Reason, cancellationToken);
-
-        if (decisionResult.IsFailure)
-            return Result.Failure(decisionResult.FirstError);
-
-        if (decisionResult.Value == WorkflowDecisionOutcome.Rejected)
-        {
-            changeRequest.MarkRejected(request.Reason);
-            repository.Update(changeRequest);
-        }
+        changeRequest.MarkRejected(request.Reason);
+        repository.Update(changeRequest);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

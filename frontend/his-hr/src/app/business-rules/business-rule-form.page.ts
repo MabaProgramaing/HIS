@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { ALWAYS_TRUE_CONDITION_JSON, CONDITION_OPERATORS, buildConditionJson, parseConditionJson } from '../shared/rule-condition.util';
@@ -11,7 +12,7 @@ import { BusinessRulesService } from './business-rules.service';
 @Component({
   selector: 'his-hr-business-rule-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,79 +20,109 @@ import { BusinessRulesService } from './business-rules.service';
       </div>
 
       <div class="contract-form">
-        <h1>{{ isEditMode() ? 'Edit Business Rule' : 'New Business Rule' }}</h1>
+        <h1>{{ (isEditMode() ? 'businessRules.form.editTitle' : 'businessRules.form.newTitle') | translate }}</h1>
 
         @if (isEditMode() && isActive()) {
           <p class="privilege-detail__empty">
-            This rule is active. Deactivate it before its fields can be edited -- an active rule that already fired real decisions
-            is never silently rewritten.
+            {{ 'businessRules.form.activeRuleNotice' | translate }}
           </p>
         }
 
         <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
           <div class="contract-form__row">
             @if (!isEditMode()) {
-              <gl-input label="Key" formControlName="key" [required]="true" placeholder="e.g. bls-required-icu" />
+              <gl-input
+                [label]="'businessRules.form.key' | translate"
+                formControlName="key"
+                [required]="true"
+                [placeholder]="'businessRules.form.keyPlaceholder' | translate"
+              />
             }
-            <gl-input label="Name" formControlName="name" [required]="true" />
+            <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
           </div>
 
           <div class="contract-form__row">
-            <gl-input label="Category" formControlName="category" [required]="true" placeholder="e.g. Credentialing.RequiredForJob" />
-            <gl-input label="Priority" type="number" formControlName="priority" [required]="true" />
+            <gl-input
+              [label]="'businessRules.form.category' | translate"
+              formControlName="category"
+              [required]="true"
+              [placeholder]="'businessRules.form.categoryPlaceholder' | translate"
+            />
+            <gl-input [label]="'businessRules.form.priority' | translate" type="number" formControlName="priority" [required]="true" />
           </div>
 
           <div class="contract-form__row">
-            <gl-input type="date" label="Effective From" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input type="date" label="Effective To" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
+            <gl-input
+              type="date"
+              [label]="'businessRules.form.effectiveFrom' | translate"
+              formControlName="effectiveFrom"
+              [required]="true"
+              [placeholder]="'businessRules.form.dateFormatPlaceholder' | translate"
+            />
+            <gl-input
+              type="date"
+              [label]="'businessRules.form.effectiveTo' | translate"
+              formControlName="effectiveTo"
+              [placeholder]="'businessRules.form.dateFormatPlaceholderOptional' | translate"
+            />
           </div>
 
-          <div class="contract-form__section-title">Condition (optional -- applies to every record when left blank)</div>
+          <div class="contract-form__section-title">{{ 'businessRules.form.conditionSectionTitle' | translate }}</div>
           <div class="contract-form__row">
-            <gl-input label="Field" formControlName="conditionField" placeholder="e.g. Job.Code" />
+            <gl-input
+              [label]="'businessRules.form.field' | translate"
+              formControlName="conditionField"
+              [placeholder]="'businessRules.form.fieldPlaceholder' | translate"
+            />
             <label class="contract-form__field">
-              Operator
+              {{ 'businessRules.form.operator' | translate }}
               <select class="contract-form__select" formControlName="conditionOperator">
                 @for (op of conditionOperators; track op) {
-                  <option [ngValue]="op">{{ op }}</option>
+                  <option [ngValue]="op">{{ ('businessRules.form.operators.' + operatorKey(op)) | translate }}</option>
                 }
               </select>
             </label>
           </div>
-          <gl-input label="Value" formControlName="conditionValue" placeholder="e.g. ICU-RN" />
+          <gl-input
+            [label]="'businessRules.form.value' | translate"
+            formControlName="conditionValue"
+            [placeholder]="'businessRules.form.conditionValuePlaceholder' | translate"
+          />
 
-          <div class="contract-form__section-title">Actions</div>
+          <div class="contract-form__section-title">{{ 'businessRules.form.actionsSectionTitle' | translate }}</div>
           @for (action of actions(); track $index) {
             <div class="contract-form__row">
               <gl-input
-                label="Action Type"
+                [label]="'businessRules.form.actionType' | translate"
                 [ngModel]="action.actionType"
                 (ngModelChange)="updateAction($index, 'actionType', $event)"
                 [ngModelOptions]="{ standalone: true }"
-                placeholder="RequireCredentialType"
+                [placeholder]="'businessRules.form.actionTypePlaceholder' | translate"
               />
               <gl-input
-                label="Value"
+                [label]="'businessRules.form.value' | translate"
                 [ngModel]="action.value"
                 (ngModelChange)="updateAction($index, 'value', $event)"
                 [ngModelOptions]="{ standalone: true }"
-                placeholder="e.g. Bls"
+                [placeholder]="'businessRules.form.actionValuePlaceholder' | translate"
               />
-              <gl-button variant="ghost" (pressed)="removeAction($index)">Remove</gl-button>
+              <gl-button variant="ghost" (pressed)="removeAction($index)">{{ 'businessRules.form.removeAction' | translate }}</gl-button>
             </div>
           }
           <div class="master-data-page__form-actions" style="justify-content: flex-start;">
-            <gl-button variant="secondary" (pressed)="addAction()">+ Add Action</gl-button>
+            <gl-button variant="secondary" (pressed)="addAction()">{{ 'businessRules.form.addAction' | translate }}</gl-button>
           </div>
 
           <div class="contract-form__status-actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
             @if (isEditMode()) {
               <gl-button variant="danger" [loading]="togglingActive()" (pressed)="toggleActive()">
-                {{ isActive() ? 'Deactivate' : 'Activate' }}
+                {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid || (isEditMode() && isActive())" (pressed)="save()">Save</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid || (isEditMode() && isActive())" (pressed)="save()">{{
+              'common.save' | translate
+            }}</gl-button>
           </div>
         </form>
       </div>
@@ -105,6 +136,7 @@ export class BusinessRuleFormPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly conditionOperators = CONDITION_OPERATORS;
   protected readonly actions = signal<BusinessRuleAction[]>([{ actionType: 'RequireCredentialType', value: '' }]);
@@ -161,6 +193,10 @@ export class BusinessRuleFormPage {
     }
   }
 
+  protected operatorKey(operator: string): string {
+    return operator.charAt(0).toLowerCase() + operator.slice(1);
+  }
+
   protected updateAction(index: number, key: 'actionType' | 'value', value: string): void {
     this.actions.update((rows) => rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   }
@@ -190,11 +226,11 @@ export class BusinessRuleFormPage {
     request$.subscribe({
       next: () => {
         this.isActive.set(nextActive);
-        this.toastService.success(nextActive ? 'Business rule activated.' : 'Business rule deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'businessRules.toast.activated' : 'businessRules.toast.deactivated'));
         this.togglingActive.set(false);
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to update business rule status.');
+        this.toastService.error(err?.title ?? this.translate.instant('businessRules.toast.updateStatusFailed'));
         this.togglingActive.set(false);
       },
     });
@@ -230,11 +266,11 @@ export class BusinessRuleFormPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success(this.isEditMode() ? 'Business rule updated.' : 'Business rule created.');
+        this.toastService.success(this.translate.instant(this.isEditMode() ? 'businessRules.toast.updated' : 'businessRules.toast.created'));
         this.router.navigate(['/business-rules']);
       },
       error: (err) => {
-        this.toastService.error(err?.title ?? 'Failed to save business rule.');
+        this.toastService.error(err?.title ?? this.translate.instant('businessRules.toast.saveFailed'));
         this.saving.set(false);
       },
     });

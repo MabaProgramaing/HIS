@@ -54,6 +54,23 @@ public sealed class InventoryTransaction : AuditableEntity
 
     public DateOnly? ExpiryDate { get; private set; }
 
+    /// <summary>
+    /// Cost per base unit at the moment this movement posted (spec §25.2). Null for rows written
+    /// before costing existed and for items never received at a recorded cost -- a null here means
+    /// "not known", never "free".
+    ///
+    /// Frozen at creation and never recalculated. That is the whole requirement: spec §34 says
+    /// costing "must not depend on mutable current values without versioning", so what a movement was
+    /// worth cannot change because somebody later bought the same item at a different price.
+    /// </summary>
+    public decimal? UnitCost { get; private set; }
+
+    /// <summary>Extended value of this movement, kept alongside the unit cost so a report never re-multiplies.</summary>
+    public decimal? TotalCost { get; private set; }
+
+    /// <summary>How <see cref="UnitCost"/> was arrived at, so a valuation can explain itself.</summary>
+    public CostMethod? CostMethod { get; private set; }
+
     private InventoryTransaction()
     {
     }
@@ -103,6 +120,24 @@ public sealed class InventoryTransaction : AuditableEntity
     }
 
     /// <summary>
+    /// Stamps the cost basis onto the row (spec §25.2). Callable once, before the transaction is
+    /// saved: the ledger is append-only, and a cost that could be revised later would defeat the
+    /// point of recording it at all.
+    /// </summary>
+    public void ApplyCost(decimal unitCost, CostMethod method)
+    {
+        if (UnitCost is not null)
+            throw new InvalidOperationException("This transaction already carries a cost basis; the ledger is append-only.");
+
+        if (unitCost < 0)
+            throw new ArgumentOutOfRangeException(nameof(unitCost), "Unit cost cannot be negative.");
+
+        UnitCost = unitCost;
+        TotalCost = Math.Round(unitCost * Quantity, 4);
+        CostMethod = method;
+    }
+
+    /// <summary>
     /// Deliberate, narrow exception to this entity's append-only immutability: corrects only the free-text
     /// ReferenceNumber/ReasonCode metadata fields (e.g. a typo in a requisition slip number). Quantity,
     /// Type, ItemId, WarehouseId, and every other field that affects stock balance or the ledger's
@@ -127,6 +162,13 @@ public sealed class InventoryTransaction : AuditableEntity
     /// </summary>
     public void RaiseStockLow(decimal availableQuantity, decimal reorderPoint) =>
         AddDomainEvent(new StockLowDetectedDomainEvent(ItemId, WarehouseId, availableQuantity, reorderPoint));
+
+    /// <summary>
+    /// Raises <see cref="QuarantineReleasedDomainEvent"/> on the inbound leg of a release, so the
+    /// event describes stock arriving back in Available rather than leaving the hold (spec §21).
+    /// </summary>
+    public void RaiseQuarantineReleased(Guid releasedByUserId) =>
+        AddDomainEvent(new QuarantineReleasedDomainEvent(ItemId, WarehouseId, StockLotId, Quantity, releasedByUserId));
 
     private static readonly HashSet<InventoryTransactionType> InboundTypes =
     [

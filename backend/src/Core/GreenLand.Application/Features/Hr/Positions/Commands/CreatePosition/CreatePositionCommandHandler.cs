@@ -7,7 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.Positions.Commands.CreatePosition;
 
-public sealed class CreatePositionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+/// <summary>A future <see cref="CreatePositionCommand.EffectiveDate"/> lands the new position on
+/// <see cref="PositionStatus.Future"/> (P1 gap-analysis finding) instead of the ordinary
+/// <see cref="PositionStatus.Vacant"/> default -- see <see cref="Position.ScheduleForFuture"/>. Omitting
+/// it (the default) keeps the original behavior exactly.</summary>
+public sealed class CreatePositionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<CreatePositionCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreatePositionCommand request, CancellationToken cancellationToken)
@@ -108,6 +112,9 @@ public sealed class CreatePositionCommandHandler(IUnitOfWork unitOfWork, IApplic
             request.IsTemporary,
             request.IsActingRole,
             request.IsBudgeted);
+
+        if (request.EffectiveDate > DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date))
+            position.ScheduleForFuture(request.EffectiveDate.Value);
 
         await repository.AddAsync(position, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

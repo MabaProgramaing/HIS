@@ -1,12 +1,16 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.GrievanceManagement.DTOs;
+using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.GrievanceManagement.Queries.ListGrievances;
 
-public sealed class ListGrievancesQueryHandler(IApplicationDbContext dbContext)
+/// <summary>Masks each Restricted grievance's free-text fields (see <see cref="GetGrievanceById.GetGrievanceByIdQueryHandler"/>
+/// for the same treatment on a single grievance) unless the caller holds <see cref="GrievanceDto.RestrictedPermissionCode"/>.</summary>
+public sealed class ListGrievancesQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser, IAuditService auditService)
     : IRequestHandler<ListGrievancesQuery, Result<PagedResult<GrievanceDto>>>
 {
     public async Task<Result<PagedResult<GrievanceDto>>> Handle(ListGrievancesQuery request, CancellationToken cancellationToken)
@@ -30,7 +34,9 @@ public sealed class ListGrievancesQueryHandler(IApplicationDbContext dbContext)
             from ae in aeJoin.DefaultIfEmpty()
             join iv in dbContext.Employees.AsNoTracking() on g.InvestigatorId equals iv.Id into ivJoin
             from iv in ivJoin.DefaultIfEmpty()
-            orderby g.CreatedAt descending
+            // Order by Id (time-ordered GUID v7) not CreatedAt -- the SQLite test fixture cannot
+            // ORDER BY a DateTimeOffset column, and Id preserves creation order anyway.
+            orderby g.Id descending
             select new { g, e, ae, iv };
 
         var totalCount = await joined.CountAsync(cancellationToken);
@@ -47,6 +53,27 @@ public sealed class ListGrievancesQueryHandler(IApplicationDbContext dbContext)
                 x.g.ResolutionNotes, x.g.ResolvedAt, x.g.DismissalReason, x.g.DismissedAt, x.g.IsAppealed,
                 x.g.AppealReason, x.g.AppealFiledAt, x.g.AppealOutcome, x.g.AppealResolvedAt, x.g.CreatedAt))
             .ToListAsync(cancellationToken);
+
+        var hasRestrictedPermission = currentUser.HasPermission(GrievanceDto.RestrictedPermissionCode);
+        var restrictedItems = items.Where(x => x.ConfidentialityLevel == nameof(ConfidentialityLevel.Restricted)).ToList();
+
+        if (restrictedItems.Count > 0)
+        {
+            if (!hasRestrictedPermission)
+            {
+                items = items
+                    .Select(x => x.ConfidentialityLevel == nameof(ConfidentialityLevel.Restricted) ? x.WithSensitiveFieldsMasked() : x)
+                    .ToList();
+            }
+            else
+            {
+                await auditService.RecordAsync(
+                    AuditEventTypes.HrGrievanceRestrictedContentViewed, AuditResults.Success,
+                    actorUserId: currentUser.UserId, actorUsername: currentUser.Username,
+                    metadata: $"{{\"grievanceIds\":[{string.Join(",", restrictedItems.Select(x => $"\"{x.Id}\""))}]}}",
+                    cancellationToken: cancellationToken);
+            }
+        }
 
         return Result.Success(new PagedResult<GrievanceDto>(items, totalCount, request.PageNumber, request.PageSize));
     }

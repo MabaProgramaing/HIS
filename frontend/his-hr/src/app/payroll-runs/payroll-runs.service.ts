@@ -35,8 +35,8 @@ export class PayrollRunService {
     return this.apiClient.put<void>(`/hr/payroll-runs/${id}/validate`, {});
   }
 
-  completeExceptionReview(id: string): Observable<void> {
-    return this.apiClient.put<void>(`/hr/payroll-runs/${id}/complete-exception-review`, {});
+  completeExceptionReview(id: string, acknowledgeExceptions: boolean): Observable<void> {
+    return this.apiClient.put<void>(`/hr/payroll-runs/${id}/complete-exception-review`, { acknowledgeExceptions });
   }
 
   submitForApproval(id: string): Observable<void> {

@@ -1,0 +1,87 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.recall-list {
+  @include page.shell;
+}
+
+.recall-list__header {
+  @include page.page-header;
+}
+
+.recall-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.recall-list__filters {
+  @include page.filter-bar;
+}
+
+.recall-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.recall-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.recall-list__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.recall-list__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.recall-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.recall-list__external {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.recall-list__impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+
+  h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.recall-list__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.recall-list__none {
+  margin: 0;
+  opacity: 0.7;
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.recall-list__row {
+  @include layout.clickable-row;
+}

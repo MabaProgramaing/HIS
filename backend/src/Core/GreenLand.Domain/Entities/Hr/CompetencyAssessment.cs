@@ -19,6 +19,8 @@ public sealed class CompetencyAssessment : AuditableEntity
 
     public CompetencyAssessmentResult Result { get; private set; }
 
+    public CompetencyLevel Level { get; private set; }
+
     public string? Evidence { get; private set; }
 
     public DateOnly? ExpiryDate { get; private set; }
@@ -31,7 +33,8 @@ public sealed class CompetencyAssessment : AuditableEntity
 
     public static CompetencyAssessment Create(
         Guid employeeId, Guid competencyId, Guid assessorId, DateOnly assessmentDate, string? assessmentMethod,
-        decimal? score, CompetencyAssessmentResult result, string? evidence, DateOnly? expiryDate, DateOnly? reassessmentDate)
+        decimal? score, CompetencyAssessmentResult result, CompetencyLevel level, string? evidence, DateOnly? expiryDate,
+        DateOnly? reassessmentDate)
     {
         if (employeeId == Guid.Empty)
             throw new ArgumentException("Employee is required.", nameof(employeeId));
@@ -51,6 +54,7 @@ public sealed class CompetencyAssessment : AuditableEntity
             AssessmentMethod = string.IsNullOrWhiteSpace(assessmentMethod) ? null : assessmentMethod.Trim(),
             Score = score,
             Result = result,
+            Level = level,
             Evidence = string.IsNullOrWhiteSpace(evidence) ? null : evidence.Trim(),
             ExpiryDate = expiryDate,
             ReassessmentDate = reassessmentDate

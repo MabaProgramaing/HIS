@@ -1,4 +1,15 @@
-export type PurchaseOrderStatus = 'Draft' | 'Submitted' | 'Approved' | 'PartiallyReceived' | 'Received' | 'Cancelled';
+export type PurchaseOrderStatus =
+  | 'Draft'
+  | 'Submitted'
+  | 'PendingExternalApproval'
+  | 'Approved'
+  | 'Sent'
+  | 'SupplierConfirmed'
+  | 'PartiallyReceived'
+  | 'Received'
+  | 'FullyReceived'
+  | 'Closed'
+  | 'Cancelled';
 
 export type TagSeverity = 'secondary' | 'info' | 'success' | 'warn' | 'danger';
 
@@ -6,9 +17,14 @@ export type TagSeverity = 'secondary' | 'info' | 'success' | 'warn' | 'danger';
 export const PURCHASE_ORDER_STATUS_SEVERITY: Record<PurchaseOrderStatus, TagSeverity> = {
   Draft: 'secondary',
   Submitted: 'info',
+  PendingExternalApproval: 'warn',
   Approved: 'info',
+  Sent: 'info',
+  SupplierConfirmed: 'info',
   PartiallyReceived: 'warn',
   Received: 'success',
+  FullyReceived: 'success',
+  Closed: 'secondary',
   Cancelled: 'danger',
 };
 
@@ -88,4 +104,84 @@ export interface UpdatePurchaseOrderLineRequest {
   orderedQuantity: number | null;
   orderedQuantityInCartons: number | null;
   bonusQuantity: number | null;
+}
+
+export type SupplierConfirmationOutcome = 'Confirmed' | 'PartiallyConfirmed' | 'Unavailable' | 'SubstituteProposed';
+
+export const SUPPLIER_CONFIRMATION_OUTCOMES: SupplierConfirmationOutcome[] = [
+  'Confirmed',
+  'PartiallyConfirmed',
+  'Unavailable',
+  'SubstituteProposed',
+];
+
+export interface PurchaseOrderDeliverySchedule {
+  id: string;
+  purchaseOrderLineId: string;
+  quantity: number;
+  requestedDate: string;
+  confirmedDate: string | null;
+  dueDate: string;
+  note: string | null;
+}
+
+export interface PurchaseOrderAmendment {
+  id: string;
+  amendmentNumber: number;
+  changeSummary: string;
+  reason: string | null;
+  amendedByUserId: string | null;
+  amendedAt: string;
+}
+
+export interface SupplierConfirmationLine {
+  id: string;
+  purchaseOrderLineId: string;
+  outcome: SupplierConfirmationOutcome;
+  confirmedQuantity: number;
+  expectedDeliveryDate: string | null;
+  substituteDescription: string | null;
+  note: string | null;
+}
+
+export interface SupplierConfirmation {
+  id: string;
+  purchaseOrderId: string;
+  confirmationDate: string;
+  supplierReference: string | null;
+  note: string | null;
+  createdAt: string;
+  lines: SupplierConfirmationLine[];
+}
+
+export interface PurchaseOrderLineOpenQuantity {
+  lineId: string;
+  itemId: string;
+  itemCode: string;
+  orderedQuantity: number;
+  receivedQuantity: number;
+  rejectedQuantity: number;
+  returnedQuantity: number;
+  openQuantity: number;
+}
+
+export interface PurchaseOrderLifecycle {
+  id: string;
+  number: string;
+  status: PurchaseOrderStatus;
+  sourceRequisitionId: string | null;
+  sourceQuotationId: string | null;
+  currency: string | null;
+  paymentTerms: string | null;
+  deliveryTerms: string | null;
+  taxPercent: number | null;
+  discountPercent: number | null;
+  totalOpenQuantity: number;
+  closureExplanation: string | null;
+  sentAt: string | null;
+  closedAt: string | null;
+  lines: PurchaseOrderLineOpenQuantity[];
+  deliverySchedules: PurchaseOrderDeliverySchedule[];
+  amendments: PurchaseOrderAmendment[];
+  confirmations: SupplierConfirmation[];
 }

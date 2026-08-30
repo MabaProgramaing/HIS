@@ -19,8 +19,6 @@ public sealed class GetShiftByIdQueryHandler(IApplicationDbContext dbContext)
                 s.Id, s.FacilityId, f.Name, s.Code, s.Name, s.Type.ToString(),
                 s.StartTime, s.EndTime, s.CrossesMidnight, s.BreakMinutes, s.GracePeriodMinutes,
                 s.MinimumHours, s.MaximumHours, s.NightWindowStart, s.NightWindowEnd,
-                s.WeekendDay1 == null ? null : s.WeekendDay1.ToString(),
-                s.WeekendDay2 == null ? null : s.WeekendDay2.ToString(),
                 s.IsActive))
             .FirstOrDefaultAsync(cancellationToken);
 

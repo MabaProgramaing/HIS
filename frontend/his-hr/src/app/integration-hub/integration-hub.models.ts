@@ -1,5 +1,5 @@
-/** Matches GreenLand.Domain.Entities.Hr.IntegrationMessageStatus exactly. */
-export const INTEGRATION_HUB_STATUSES = ['Delivered', 'Failed', 'DeadLettered'] as const;
+/** Matches GreenLand.Domain.Entities.Integration.OutboxMessageStatus exactly. */
+export const INTEGRATION_HUB_STATUSES = ['Pending', 'Published', 'Failed'] as const;
 
 export type IntegrationMessageStatus = (typeof INTEGRATION_HUB_STATUSES)[number];
 

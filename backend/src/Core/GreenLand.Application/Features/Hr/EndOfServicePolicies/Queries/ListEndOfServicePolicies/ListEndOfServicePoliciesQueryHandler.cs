@@ -23,8 +23,8 @@ public sealed class ListEndOfServicePoliciesQueryHandler(IApplicationDbContext d
             from p in query
             join f in dbContext.Facilities.AsNoTracking() on p.FacilityId equals f.Id into facilities
             from f in facilities.DefaultIfEmpty()
-            orderby p.FacilityId
-            select new EndOfServicePolicyDto(p.Id, p.FacilityId, f == null ? null : f.Name, p.DaysPerYear, p.IsActive, p.CreatedAt);
+            orderby p.FacilityId, p.EffectiveFrom descending
+            select new EndOfServicePolicyDto(p.Id, p.FacilityId, f == null ? null : f.Name, p.DaysPerYear, p.EffectiveFrom, p.IsActive, p.CreatedAt);
 
         var policies = await joined.ToListAsync(cancellationToken);
 

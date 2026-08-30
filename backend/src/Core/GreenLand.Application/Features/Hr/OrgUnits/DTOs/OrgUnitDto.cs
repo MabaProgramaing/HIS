@@ -13,4 +13,6 @@ public sealed record OrgUnitDto(
     Guid? CostCenterId,
     string? CostCenterName,
     bool IsActive,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? HeadEmployeeId,
+    string? HeadEmployeeName);

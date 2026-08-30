@@ -1,0 +1,48 @@
+@use '../shared/pharmacy-page' as page;
+
+.profiles {
+  @include page.shell;
+}
+
+.profiles__header {
+  @include page.page-header;
+}
+
+.profiles__subtitle {
+  @include page.page-subtitle;
+}
+
+.profiles__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.profiles__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.profiles__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.profiles__hint {
+  @include page.field-hint;
+}
+
+.profiles__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.profiles__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

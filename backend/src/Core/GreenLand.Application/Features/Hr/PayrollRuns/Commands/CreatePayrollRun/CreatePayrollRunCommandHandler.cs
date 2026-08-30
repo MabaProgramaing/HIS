@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.PayrollRuns.Commands.CreatePayrollRun;
 
-public sealed class CreatePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class CreatePayrollRunCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<CreatePayrollRunCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreatePayrollRunCommand request, CancellationToken cancellationToken)
@@ -23,7 +23,9 @@ public sealed class CreatePayrollRunCommandHandler(IUnitOfWork unitOfWork, IAppl
         if (request.AdjustsPayrollRunId is not null && await unitOfWork.Repository<PayrollRun>().GetByIdAsync(request.AdjustsPayrollRunId.Value, cancellationToken) is null)
             return Result.Failure<Guid>(Error.NotFound("PayrollRun.NotFound", $"Payroll run '{request.AdjustsPayrollRunId}' was not found."));
 
-        var run = PayrollRun.Create(request.PayrollRunNumber, request.FacilityId, request.RunType, request.PayPeriodStart, request.PayPeriodEnd, request.AdjustsPayrollRunId);
+        var run = PayrollRun.Create(
+            request.PayrollRunNumber, request.FacilityId, request.RunType, request.PayPeriodStart, request.PayPeriodEnd, request.AdjustsPayrollRunId,
+            currentUser.UserId);
 
         await unitOfWork.Repository<PayrollRun>().AddAsync(run, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

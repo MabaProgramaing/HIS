@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   CreateEndOfServicePolicyRequest,
   EndOfServicePolicy,
-  UpdateEndOfServicePolicyRequest,
+  ReviseEndOfServicePolicyRequest,
 } from './end-of-service-policy.models';
 
 @Injectable({ providedIn: 'root' })
@@ -22,8 +22,8 @@ export class EndOfServicePolicyService {
     return this.apiClient.post<{ id: string }>('/hr/end-of-service-policies', request, idempotencyKey);
   }
 
-  update(request: UpdateEndOfServicePolicyRequest): Observable<void> {
-    return this.apiClient.put<void>(`/hr/end-of-service-policies/${request.id}`, request);
+  revise(request: ReviseEndOfServicePolicyRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/hr/end-of-service-policies/${request.previousPolicyId}/revise`, request, idempotencyKey);
   }
 
   setActive(id: string, isActive: boolean): Observable<void> {

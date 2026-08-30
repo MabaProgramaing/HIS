@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { INTEGRATION_HUB_EVENT_TYPES, INTEGRATION_HUB_STATUSES, IntegrationMessageLog } from './integration-hub.models';
 import { IntegrationHubService } from './integration-hub.service';
@@ -11,7 +12,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-integration-hub-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, DatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, DatePipe, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,71 +20,70 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="dashboard-page">
-        <h1>Integration Hub</h1>
+        <h1>{{ 'integrationHub.title' | translate }}</h1>
         <p class="dashboard-page__note">
-          Read-only monitoring of every HR domain event dispatched toward another system (spec §137). Each row is one
-          durably logged dispatch -- click a row to inspect its raw payload.
+          {{ 'integrationHub.note' | translate }}
         </p>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Event Type
+            {{ 'integrationHub.eventTypeLabel' | translate }}
             <select class="dashboard-page__select" [ngModel]="eventType()" (ngModelChange)="onEventTypeChange($event)">
-              <option [ngValue]="null">All event types</option>
+              <option [ngValue]="null">{{ 'integrationHub.allEventTypes' | translate }}</option>
               @for (t of eventTypes; track t) {
-                <option [ngValue]="t">{{ t }}</option>
+                <option [ngValue]="t">{{ ('integrationHub.eventTypes.' + eventTypeKey(t)) | translate }}</option>
               }
             </select>
           </label>
 
           <label class="dashboard-page__field">
-            Status
+            {{ 'common.status' | translate }}
             <select class="dashboard-page__select" [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
-              <option [ngValue]="null">All statuses</option>
+              <option [ngValue]="null">{{ 'integrationHub.allStatuses' | translate }}</option>
               @for (s of statuses; track s) {
-                <option [ngValue]="s">{{ s }}</option>
+                <option [ngValue]="s">{{ ('integrationHub.statuses.' + statusKey(s)) | translate }}</option>
               }
             </select>
           </label>
 
           <label class="dashboard-page__field">
-            Correlation ID
+            {{ 'integrationHub.correlationId' | translate }}
             <input
               class="dashboard-page__select"
               type="text"
-              placeholder="00000000-0000-0000-0000-000000000000"
+              [placeholder]="'integrationHub.correlationIdPlaceholder' | translate"
               [ngModel]="correlationId()"
               (ngModelChange)="onCorrelationIdChange($event)"
             />
           </label>
 
           <label class="dashboard-page__field">
-            From
+            {{ 'integrationHub.from' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="fromDate()" (ngModelChange)="onFromDateChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            To
+            {{ 'integrationHub.to' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="toDate()" (ngModelChange)="onToDateChange($event)" />
           </label>
         </div>
 
         @if (loading()) {
-          <p class="dashboard-page__empty">Loading...</p>
+          <p class="dashboard-page__empty">{{ 'integrationHub.loading' | translate }}</p>
         } @else if (messages().length === 0) {
-          <p class="dashboard-page__empty">No integration messages found for the selected filters.</p>
+          <p class="dashboard-page__empty">{{ 'integrationHub.noResults' | translate }}</p>
         } @else {
           <div class="dashboard-page__table-wrap">
             <table class="dashboard-page__table">
               <thead>
                 <tr>
                   <th></th>
-                  <th>Occurred At</th>
-                  <th>Event Type</th>
-                  <th>Route</th>
-                  <th>Status</th>
-                  <th>Retries</th>
-                  <th>Correlation ID</th>
+                  <th>{{ 'integrationHub.occurredAt' | translate }}</th>
+                  <th>{{ 'integrationHub.eventTypeLabel' | translate }}</th>
+                  <th>{{ 'integrationHub.route' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'integrationHub.retries' | translate }}</th>
+                  <th>{{ 'integrationHub.correlationId' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -91,10 +91,12 @@ const PAGE_SIZE = 20;
                   <tr class="integration-hub-page__row" (click)="toggleExpanded(m)">
                     <td>{{ expandedId() === m.id ? '▾' : '▸' }}</td>
                     <td>{{ m.occurredAtUtc | date: 'medium' }}</td>
-                    <td>{{ m.eventType }}</td>
+                    <td>{{ ('integrationHub.eventTypes.' + eventTypeKey(m.eventType)) | translate }}</td>
                     <td>{{ m.sourceSystem }} → {{ m.targetSystem }}</td>
                     <td>
-                      <span class="dashboard-page__badge" [class.dashboard-page__badge--danger]="isUnhealthy(m)">{{ m.status }}</span>
+                      <span class="dashboard-page__badge" [class.dashboard-page__badge--danger]="isUnhealthy(m)">{{
+                        ('integrationHub.statuses.' + statusKey(m.status)) | translate
+                      }}</span>
                     </td>
                     <td>{{ m.retryCount }}</td>
                     <td [title]="m.correlationId">{{ m.correlationId.slice(0, 8) }}</td>
@@ -116,9 +118,11 @@ const PAGE_SIZE = 20;
 
           @if (totalCount() > 0) {
             <div class="integration-hub-page__pager">
-              <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-              <span class="integration-hub-page__pager-label">Page {{ pageNumber() }} of {{ totalPages() }} ({{ totalCount() }} total)</span>
-              <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+              <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+              <span class="integration-hub-page__pager-label">{{
+                translate.instant('integrationHub.pagerLabel', { page: pageNumber(), total: totalPages(), count: totalCount() })
+              }}</span>
+              <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
             </div>
           }
         }
@@ -130,6 +134,7 @@ const PAGE_SIZE = 20;
 export class IntegrationHubPage {
   private readonly integrationHubService = inject(IntegrationHubService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly eventTypes = INTEGRATION_HUB_EVENT_TYPES;
   protected readonly statuses = INTEGRATION_HUB_STATUSES;
@@ -150,6 +155,14 @@ export class IntegrationHubPage {
 
   constructor() {
     this.load();
+  }
+
+  protected eventTypeKey(type: string): string {
+    return type.charAt(0).toLowerCase() + type.slice(1);
+  }
+
+  protected statusKey(status: string): string {
+    return status.charAt(0).toLowerCase() + status.slice(1);
   }
 
   protected onEventTypeChange(value: string | null): void {
@@ -195,7 +208,7 @@ export class IntegrationHubPage {
   }
 
   protected isUnhealthy(message: IntegrationMessageLog): boolean {
-    return message.status === 'Failed' || message.status === 'DeadLettered';
+    return message.status === 'Failed';
   }
 
   protected previousPage(): void {
@@ -226,7 +239,7 @@ export class IntegrationHubPage {
           this.loading.set(false);
         },
         error: (err) => {
-          this.toastService.error(err?.title ?? 'Failed to load integration hub messages.');
+          this.toastService.error(err?.title ?? this.translate.instant('integrationHub.toast.loadFailed'));
           this.loading.set(false);
         },
       });

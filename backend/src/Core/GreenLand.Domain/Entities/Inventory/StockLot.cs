@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -28,6 +29,16 @@ public sealed class StockLot : AuditableEntity
 
     /// <summary>Set when a recall (P64) blocks this lot — no stock in a blocked lot may be issued.</summary>
     public bool IsRecallBlocked { get; private set; }
+
+    /// <summary>
+    /// Set when the batch arrived under a consignment agreement (spec §22): it is on our shelf but
+    /// the supplier's property until it is used. Ownership is tracked here rather than as a stock
+    /// status, because status answers "is this usable" and consigned stock has a usability status of
+    /// its own -- a consigned batch can perfectly well be quarantined.
+    /// </summary>
+    public Guid? ConsignmentAgreementId { get; private set; }
+
+    public bool IsConsigned => ConsignmentAgreementId is not null;
 
     private StockLot()
     {
@@ -79,4 +90,41 @@ public sealed class StockLot : AuditableEntity
     public void BlockForRecall() => IsRecallBlocked = true;
 
     public void ReleaseRecallBlock() => IsRecallBlocked = false;
+
+    /// <summary>Marks the batch as the supplier's property, held under the given agreement.</summary>
+    public void MarkConsigned(Guid consignmentAgreementId)
+    {
+        if (consignmentAgreementId == Guid.Empty)
+            throw new ArgumentException("Agreement is required.", nameof(consignmentAgreementId));
+
+        ConsignmentAgreementId = consignmentAgreementId;
+    }
+
+    /// <summary>
+    /// Transfers ownership to the hospital -- on consumption, or when the batch is bought outright.
+    /// Irreversible by design: stock that has been paid for does not become the supplier's again.
+    /// </summary>
+    public void TakeOwnership() => ConsignmentAgreementId = null;
+
+    /// <summary>
+    /// Flags this lot as approaching expiry (spec §18.2, §36). Raised by the expiry sweep rather than
+    /// stored, because "expiring soon" is a fact about today rather than a property of the lot: the
+    /// same lot is not expiring soon a year earlier.
+    /// </summary>
+    public void RaiseExpiringSoon(int daysRemaining, decimal quantityAtRisk)
+    {
+        if (ExpiryDate is not { } expiry)
+            throw new InvalidOperationException("This lot has no expiry date.");
+
+        AddDomainEvent(new StockExpiringSoonDomainEvent(Id, ItemId, LotNumber, expiry, daysRemaining, quantityAtRisk));
+    }
+
+    /// <summary>Flags this lot as expired (spec §18.2, §36).</summary>
+    public void RaiseExpired(decimal quantityExpired)
+    {
+        if (ExpiryDate is not { } expiry)
+            throw new InvalidOperationException("This lot has no expiry date.");
+
+        AddDomainEvent(new StockExpiredDomainEvent(Id, ItemId, LotNumber, expiry, quantityExpired));
+    }
 }

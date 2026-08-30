@@ -74,7 +74,7 @@ public sealed class FinalSettlementCalculatorTests : IDisposable
     {
         var facility = Facility.Create(_organizationId, "FAC-A", "Facility A", FacilityType.Hospital);
         _fixture.DbContext.Facilities.Add(facility);
-        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(facility.Id, 30m));
+        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(facility.Id, new DateOnly(2000, 1, 1), 30m));
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
@@ -91,7 +91,7 @@ public sealed class FinalSettlementCalculatorTests : IDisposable
     {
         var facility = Facility.Create(_organizationId, "FAC-B", "Facility B", FacilityType.Hospital);
         _fixture.DbContext.Facilities.Add(facility);
-        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(null, 25m));
+        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(null, new DateOnly(2000, 1, 1), 25m));
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
@@ -125,7 +125,7 @@ public sealed class FinalSettlementCalculatorTests : IDisposable
     {
         var facility = Facility.Create(_organizationId, "FAC-D", "Facility D", FacilityType.Hospital);
         _fixture.DbContext.Facilities.Add(facility);
-        var inactivePolicy = EndOfServicePolicy.Create(facility.Id, 99m);
+        var inactivePolicy = EndOfServicePolicy.Create(facility.Id, new DateOnly(2000, 1, 1), 99m);
         inactivePolicy.Deactivate();
         _fixture.DbContext.EndOfServicePolicies.Add(inactivePolicy);
         await _fixture.DbContext.SaveChangesAsync();
@@ -136,6 +136,27 @@ public sealed class FinalSettlementCalculatorTests : IDisposable
         var result = await FinalSettlementCalculator.ComputeAsync(_fixture.DbContext, employee, LastWorkingDate, CancellationToken.None);
 
         Assert.Equal(6300m, result.EndOfServiceBenefit); // inactive policy ignored -> falls all the way back to 21m default
+    }
+
+    /// <summary>P1 gap-analysis finding: policy versioning. A revision effective after this employee's own
+    /// LastWorkingDate must never change the rate their settlement resolves to -- otherwise editing the
+    /// policy today would silently rewrite a past employee's already-explainable settlement.</summary>
+    [Fact]
+    public async Task ComputeAsync_WithRevisionEffectiveAfterLastWorkingDate_StillUsesTheOlderRate()
+    {
+        var facility = Facility.Create(_organizationId, "FAC-E", "Facility E", FacilityType.Hospital);
+        _fixture.DbContext.Facilities.Add(facility);
+        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(facility.Id, new DateOnly(2000, 1, 1), 30m));
+        // A revision that only takes effect the day after this employee's LastWorkingDate.
+        _fixture.DbContext.EndOfServicePolicies.Add(EndOfServicePolicy.Create(facility.Id, LastWorkingDate.AddDays(1), 45m));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var employee = await CreateEmployeeInFacilityAsync("REVISED", facility.Id);
+
+        var result = await FinalSettlementCalculator.ComputeAsync(_fixture.DbContext, employee, LastWorkingDate, CancellationToken.None);
+
+        Assert.Equal(9000m, result.EndOfServiceBenefit); // still 3 years * 30 (the rate in effect on LastWorkingDate), not 45
     }
 
     public void Dispose() => _fixture.Dispose();

@@ -7,6 +7,7 @@ public sealed record PayslipDto(
     string EmployeeName,
     Guid PositionId,
     decimal BaseSalarySnapshot,
+    string? Currency,
     decimal GrossEarnings,
     decimal TotalDeductions,
     decimal TotalEmployerContributions,

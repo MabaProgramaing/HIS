@@ -17,7 +17,8 @@ public sealed record LeaveRequestDto(
     string? RejectionReason,
     DateTimeOffset? CancelledAt,
     string? CancelledReason,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool IsRoutedThroughWorkflowPlatform = false);
 
 public sealed record LeaveRequestApprovalDto(
     Guid Id,

@@ -1,6 +1,15 @@
 @use '../../his-shared/src/lib/ui/styles/tokens.scss';
+@use '../../his-shared/src/lib/ui/styles/forms.scss';
+@use '../../his-shared/src/lib/ui/styles/print.scss';
 
 html, body {
   margin: 0;
   padding: 0;
+}
+
+// Wide catalog tables scroll inside their own container so the page never scrolls horizontally.
+p-table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }

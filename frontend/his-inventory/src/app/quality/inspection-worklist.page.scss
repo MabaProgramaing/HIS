@@ -1,0 +1,66 @@
+@use '../shared/inventory-page' as page;
+
+.inspection-worklist {
+  @include page.shell;
+}
+
+.inspection-worklist__header {
+  @include page.page-header;
+}
+
+.inspection-worklist__subtitle {
+  @include page.page-subtitle;
+}
+
+.inspection-worklist__history-link {
+  font-size: 0.875rem;
+}
+
+.inspection-worklist__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.inspection-worklist__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.inspection-worklist__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: 0.75rem 0;
+  border-block-start: 1px solid var(--p-content-border-color);
+}
+
+.inspection-worklist__line-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gl-space-4);
+  font-size: 0.875rem;
+}
+
+.inspection-worklist__line-fields,
+.inspection-worklist__line-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+}
+
+.inspection-worklist__field--grow {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.inspection-worklist__error {
+  color: var(--p-red-500);
+  font-size: 0.8125rem;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

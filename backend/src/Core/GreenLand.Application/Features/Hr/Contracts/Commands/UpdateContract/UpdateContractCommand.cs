@@ -14,7 +14,8 @@ public sealed record UpdateContractCommand(
     decimal? BaseSalary,
     decimal? AllowancesTotal,
     decimal? WorkHoursPerWeek,
-    string? Clauses) : ICommand<Result>, IRequirePermission
+    string? Clauses,
+    string? Currency) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "hr:contracts:write";
 }

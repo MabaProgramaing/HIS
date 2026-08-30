@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -15,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-staffing-standard-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,15 +25,15 @@ const PAGE_SIZE = 20;
 
       <div class="we-list">
         <header class="we-list__header">
-          <h1>Staffing Standards</h1>
-          <gl-button routerLink="/staffing-standards/new">+ New Standard</gl-button>
+          <h1>{{ 'staffingStandards.list.title' | translate }}</h1>
+          <gl-button routerLink="/staffing-standards/new">{{ 'staffingStandards.list.new' | translate }}</gl-button>
         </header>
 
         <div class="we-list__filters">
           <label class="we-list__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="we-list__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'staffingStandards.list.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -41,9 +42,9 @@ const PAGE_SIZE = 20;
 
           @if (facilityId()) {
             <label class="we-list__field">
-              Org Unit
+              {{ 'staffingStandards.list.orgUnit' | translate }}
               <select class="we-list__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'staffingStandards.list.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -52,10 +53,10 @@ const PAGE_SIZE = 20;
           }
 
           <label class="we-list__field">
-            Metric Type
+            {{ 'staffingStandards.list.metricType' | translate }}
             <select class="we-list__select" [ngModel]="metricType()" (ngModelChange)="onMetricTypeChange($event)">
-              <option [ngValue]="null">All metric types</option>
-              @for (metric of metricTypes; track metric.value) {
+              <option [ngValue]="null">{{ 'staffingStandards.list.allMetricTypes' | translate }}</option>
+              @for (metric of metricTypes(); track metric.value) {
                 <option [ngValue]="metric.value">{{ metric.label }}</option>
               }
             </select>
@@ -66,30 +67,30 @@ const PAGE_SIZE = 20;
           <table class="we-list__table">
             <thead>
               <tr>
-                <th>Job</th>
-                <th>Org Unit</th>
-                <th>Metric Type</th>
-                <th>Units Per Staff</th>
-                <th>Effective From</th>
-                <th>Effective To</th>
-                <th>Status</th>
+                <th>{{ 'staffingStandards.list.columnJob' | translate }}</th>
+                <th>{{ 'staffingStandards.list.orgUnit' | translate }}</th>
+                <th>{{ 'staffingStandards.list.metricType' | translate }}</th>
+                <th>{{ 'staffingStandards.list.columnUnitsPerStaff' | translate }}</th>
+                <th>{{ 'staffingStandards.list.columnEffectiveFrom' | translate }}</th>
+                <th>{{ 'staffingStandards.list.columnEffectiveTo' | translate }}</th>
+                <th>{{ 'common.status' | translate }}</th>
               </tr>
             </thead>
             <tbody>
               @if (loading()) {
-                <tr><td colspan="7" class="we-list__loading">Loading...</td></tr>
+                <tr><td colspan="7" class="we-list__loading">{{ 'staffingStandards.list.loading' | translate }}</td></tr>
               } @else if (standards().length === 0) {
-                <tr><td colspan="7" class="we-list__loading">No staffing standards found.</td></tr>
+                <tr><td colspan="7" class="we-list__loading">{{ 'staffingStandards.list.noResults' | translate }}</td></tr>
               } @else {
                 @for (s of standards(); track s.id) {
                   <tr (click)="edit(s)" class="we-list__row">
                     <td>{{ s.jobName }}</td>
                     <td>{{ s.orgUnitName }}</td>
-                    <td>{{ s.metricType }}</td>
+                    <td>{{ metricTypeLabel(s.metricType) }}</td>
                     <td>{{ s.workloadUnitsPerStaff }}</td>
                     <td>{{ s.effectiveFrom }}</td>
                     <td>{{ s.effectiveTo ?? '—' }}</td>
-                    <td>{{ s.isActive ? 'Active' : 'Inactive' }}</td>
+                    <td>{{ (s.isActive ? 'common.active' : 'common.inactive') | translate }}</td>
                   </tr>
                 }
               }
@@ -99,9 +100,9 @@ const PAGE_SIZE = 20;
 
         @if (totalCount() > 0) {
           <div class="we-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="we-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="we-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -115,8 +116,12 @@ export class StaffingStandardListPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly metricTypes = WORKLOAD_METRIC_TYPES;
+  protected readonly metricTypes = computed(() => {
+    this.translate.currentLang();
+    return WORKLOAD_METRIC_TYPES.map((m) => ({ value: m.value, label: this.translate.instant(`staffingStandards.metricTypes.${m.translationKey}`) }));
+  });
 
   protected readonly standards = signal<StaffingStandard[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
@@ -177,6 +182,11 @@ export class StaffingStandardListPage {
     this.router.navigate(['/staffing-standards', standard.id]);
   }
 
+  protected metricTypeLabel(name: string): string {
+    const metric = WORKLOAD_METRIC_TYPES.find((m) => m.name === name);
+    return metric ? this.translate.instant(`staffingStandards.metricTypes.${metric.translationKey}`) : name;
+  }
+
   private load(): void {
     this.loading.set(true);
 
@@ -190,7 +200,7 @@ export class StaffingStandardListPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load staffing standards.');
+          this.toastService.error(this.translate.instant('staffingStandards.toast.loadFailed'));
           this.loading.set(false);
         },
       });

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -9,9 +10,10 @@ import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { EmployeeDependent } from '../employee-dependents/employee-dependents.models';
 import { EmployeeDependentService } from '../employee-dependents/employee-dependents.service';
-import { INSURANCE_COVERAGE_TYPES, InsuranceEnrollment, InsurancePlan, InsuranceProvider } from './insurance.models';
+import { INSURANCE_COVERAGE_TYPES, INSURANCE_ENROLLMENT_STATUSES, InsuranceEnrollment, InsurancePlan, InsuranceProvider } from './insurance.models';
 import { InsuranceService } from './insurance.service';
 
 type InsuranceTab = 'providers' | 'plans' | 'enrollments';
@@ -32,6 +34,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
     TabsModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,40 +43,42 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
       </div>
 
       <div class="master-data-page">
-        <h1>Insurance</h1>
+        <h1>{{ 'insurance.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="providers">Providers</p-tab>
-            <p-tab value="plans">Plans</p-tab>
-            <p-tab value="enrollments">Enrollments</p-tab>
+            <p-tab value="providers">{{ 'insurance.tabs.providers' | translate }}</p-tab>
+            <p-tab value="plans">{{ 'insurance.tabs.plans' | translate }}</p-tab>
+            <p-tab value="enrollments">{{ 'insurance.tabs.enrollments' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'providers') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Provider</h2>
+              <h2 class="master-data-page__card-title">{{ 'insurance.providers.newTitle' | translate }}</h2>
               <form [formGroup]="providerForm" (ngSubmit)="createProvider()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" />
-                <gl-input label="Name" formControlName="name" [required]="true" />
-                <gl-input label="Contact Info" formControlName="contactInfo" placeholder="optional" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" />
+                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
+                <gl-input [label]="'insurance.providers.contactInfo' | translate" formControlName="contactInfo" [placeholder]="'insurance.optionalPlaceholder' | translate" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingProvider()" [disabled]="providerForm.invalid" (pressed)="createProvider()">Add Provider</gl-button>
+                  <gl-button [loading]="creatingProvider()" [disabled]="providerForm.invalid" (pressed)="createProvider()">
+                    {{ 'insurance.providers.addButton' | translate }}
+                  </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Providers</h2>
+              <h2 class="master-data-page__card-title">{{ 'insurance.providers.listTitle' | translate }}</h2>
               <p-table [value]="providers()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Contact</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'insurance.providers.columnContact' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-p>
@@ -81,14 +86,14 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                     <td class="master-data-page__code">{{ p.code }}</td>
                     <td>{{ p.name }}</td>
                     <td>{{ p.contactInfo ?? '—' }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleProviderActive(p)">{{ p.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="toggleProviderActive(p)">{{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No insurance providers yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'insurance.providers.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -98,55 +103,55 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
         @if (activeTab() === 'plans') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Plan</h2>
+              <h2 class="master-data-page__card-title">{{ 'insurance.plans.newTitle' | translate }}</h2>
               <form [formGroup]="planForm" (ngSubmit)="createPlan()" class="master-data-page__form">
                 <label class="master-data-page__field" for="insurance-plan-provider">
-                  Provider <span aria-hidden="true">*</span>
+                  {{ 'insurance.plans.provider' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="insurance-plan-provider"
                     formControlName="insuranceProviderId"
                     [options]="providers()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select provider..."
+                    [placeholder]="'insurance.plans.selectProvider' | translate"
                     fluid
                   />
                 </label>
-                <gl-input label="Code" formControlName="code" [required]="true" />
-                <gl-input label="Name" formControlName="name" [required]="true" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" />
+                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
                 <label class="master-data-page__field" for="insurance-coverage-type">
-                  Coverage Type
+                  {{ 'insurance.plans.coverageType' | translate }}
                   <p-select
                     inputId="insurance-coverage-type"
                     formControlName="coverageType"
-                    [options]="coverageTypes"
+                    [options]="coverageTypes()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
                 <div class="eval-page__row">
-                  <gl-input label="Default Employee Contribution" type="number" formControlName="defaultEmployeeContribution" [required]="true" />
-                  <gl-input label="Default Employer Contribution" type="number" formControlName="defaultEmployerContribution" [required]="true" />
+                  <gl-input [label]="'insurance.plans.defaultEmployeeContribution' | translate" type="number" formControlName="defaultEmployeeContribution" [required]="true" />
+                  <gl-input [label]="'insurance.plans.defaultEmployerContribution' | translate" type="number" formControlName="defaultEmployerContribution" [required]="true" />
                 </div>
-                <gl-input label="Coverage Details" formControlName="coverageDetails" placeholder="optional" />
+                <gl-input [label]="'insurance.plans.coverageDetails' | translate" formControlName="coverageDetails" [placeholder]="'insurance.optionalPlaceholder' | translate" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingPlan()" [disabled]="planForm.invalid" (pressed)="createPlan()">Add Plan</gl-button>
+                  <gl-button [loading]="creatingPlan()" [disabled]="planForm.invalid" (pressed)="createPlan()">{{ 'insurance.plans.addButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Plans</h2>
+              <h2 class="master-data-page__card-title">{{ 'insurance.plans.listTitle' | translate }}</h2>
               <p-table [value]="plans()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Provider</th>
-                    <th>Coverage</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'insurance.plans.columnProvider' | translate }}</th>
+                    <th>{{ 'insurance.plans.columnCoverage' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-p>
@@ -154,15 +159,15 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                     <td class="master-data-page__code">{{ p.code }}</td>
                     <td>{{ p.name }}</td>
                     <td>{{ p.providerName }}</td>
-                    <td>{{ p.coverageType }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>{{ coverageTypeLabel(p.coverageType) }}</td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="togglePlanActive(p)">{{ p.isActive ? 'Deactivate' : 'Activate' }}</gl-button>
+                      <gl-button variant="ghost" (pressed)="togglePlanActive(p)">{{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">No insurance plans yet.</td></tr>
+                  <tr><td colspan="6" class="master-data-page__empty">{{ 'insurance.plans.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -171,9 +176,9 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
 
         @if (activeTab() === 'enrollments') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Employee</h2>
+            <h2 class="master-data-page__card-title">{{ 'insurance.enrollments.employeeCardTitle' | translate }}</h2>
             <label class="master-data-page__field" for="insurance-employee">
-              Employee
+              {{ 'insurance.enrollments.employee' | translate }}
               <p-select
                 inputId="insurance-employee"
                 [(ngModel)]="selectedEmployeeIdInput"
@@ -182,7 +187,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                 [options]="employeeOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="Select employee..."
+                [placeholder]="'insurance.enrollments.selectEmployee' | translate"
                 [showClear]="true"
                 [filter]="true"
                 fluid
@@ -193,29 +198,29 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
           @if (selectedEmployeeIdInput) {
             <div class="master-data-page__grid">
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">New Enrollment</h2>
+                <h2 class="master-data-page__card-title">{{ 'insurance.enrollments.newTitle' | translate }}</h2>
                 <form [formGroup]="enrollForm" (ngSubmit)="enroll()" class="master-data-page__form">
                   <label class="master-data-page__field" for="insurance-enrollment-plan">
-                    Insurance Plan <span aria-hidden="true">*</span>
+                    {{ 'insurance.enrollments.plan' | translate }} <span aria-hidden="true">*</span>
                     <p-select
                       inputId="insurance-enrollment-plan"
                       formControlName="insurancePlanId"
                       [options]="planOptions()"
                       optionLabel="label"
                       optionValue="value"
-                      placeholder="Select plan..."
+                      [placeholder]="'insurance.enrollments.selectPlan' | translate"
                       fluid
                     />
                   </label>
-                  <gl-input label="Start Date" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
+                  <gl-input [label]="'insurance.enrollments.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
                   <div class="eval-page__row">
-                    <gl-input label="Employee Contribution" type="number" formControlName="employeeContribution" [required]="true" />
-                    <gl-input label="Employer Contribution" type="number" formControlName="employerContribution" [required]="true" />
+                    <gl-input [label]="'insurance.enrollments.employeeContribution' | translate" type="number" formControlName="employeeContribution" [required]="true" />
+                    <gl-input [label]="'insurance.enrollments.employerContribution' | translate" type="number" formControlName="employerContribution" [required]="true" />
                   </div>
 
                   @if (dependents().length > 0) {
                     <div class="master-data-page__field">
-                      Dependents to Cover
+                      {{ 'insurance.enrollments.dependentsToCover' | translate }}
                       @for (d of dependents(); track d.id) {
                         <label class="master-data-page__toggle" for="insurance-dependent-{{ d.id }}">
                           <p-checkbox
@@ -232,92 +237,104 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                   }
 
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enroll()">Enroll</gl-button>
+                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enroll()">{{ 'insurance.enrollments.enrollButton' | translate }}</gl-button>
                   </div>
                 </form>
               </section>
 
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">Enrollments</h2>
+                <h2 class="master-data-page__card-title">{{ 'insurance.enrollments.listTitle' | translate }}</h2>
                 <p-table [value]="enrollments()" [rowHover]="true">
                   <ng-template #header>
                     <tr>
-                      <th>Plan</th>
-                      <th>Coverage</th>
-                      <th>Start</th>
-                      <th>Card</th>
-                      <th>Dependents</th>
-                      <th>Status</th>
-                      <th class="master-data-page__actions-col">Actions</th>
+                      <th>{{ 'insurance.enrollments.columnPlan' | translate }}</th>
+                      <th>{{ 'insurance.enrollments.columnCoverage' | translate }}</th>
+                      <th>{{ 'insurance.enrollments.columnStart' | translate }}</th>
+                      <th>{{ 'insurance.enrollments.columnCard' | translate }}</th>
+                      <th>{{ 'insurance.enrollments.columnDependents' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-e>
                     <tr>
                       <td>{{ e.planName }}</td>
-                      <td>{{ e.coverageType }}</td>
+                      <td>{{ coverageTypeLabel(e.coverageType) }}</td>
                       <td>{{ e.startDate }}</td>
                       <td>{{ e.cardNumber ?? '—' }}</td>
                       <td>{{ e.dependentNames.length > 0 ? e.dependentNames.join(', ') : '—' }}</td>
-                      <td>{{ e.status }}</td>
+                      <td>{{ enrollmentStatusLabel(e.status) }}</td>
                       <td class="master-data-page__actions-col">
                         @if (e.status === 'PendingApproval') {
-                          <gl-button variant="ghost" (pressed)="startAction(e, 'approve')">Approve</gl-button>
-                          <gl-button variant="ghost" (pressed)="startAction(e, 'reject')">Reject</gl-button>
+                          <gl-button variant="ghost" (pressed)="startAction(e, 'approve')">{{ 'insurance.enrollments.approve' | translate }}</gl-button>
+                          <gl-button variant="ghost" (pressed)="startAction(e, 'reject')">{{ 'insurance.enrollments.reject' | translate }}</gl-button>
                         }
                         @if (e.status === 'Approved') {
-                          <gl-button variant="ghost" (pressed)="startAction(e, 'terminate')">Terminate</gl-button>
+                          <gl-button variant="ghost" (pressed)="startAction(e, 'terminate')">{{ 'insurance.enrollments.terminate' | translate }}</gl-button>
                         }
                       </td>
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
-                    <tr><td colspan="7" class="master-data-page__empty">No insurance enrollments for this employee yet.</td></tr>
+                    <tr><td colspan="7" class="master-data-page__empty">{{ 'insurance.enrollments.empty' | translate }}</td></tr>
                   </ng-template>
                 </p-table>
 
                 @if (actingEnrollment(); as e) {
                   <div class="master-data-page__form">
                     @if (actingType() === 'approve') {
-                      <div class="master-data-page__card-title">Approve {{ e.planName }}</div>
+                      <div class="master-data-page__card-title">{{ 'insurance.enrollments.approveTitle' | translate: { plan: e.planName } }}</div>
+                      <p>{{ 'insurance.enrollments.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+                      @if (!myEmployeeId()) {
+                        <p>{{ 'insurance.enrollments.approverNotLinked' | translate }}</p>
+                      }
                       <div class="eval-page__row">
-                        <label class="master-data-page__field" for="insurance-approver">
-                          Approving As <span aria-hidden="true">*</span>
-                          <p-select
-                            inputId="insurance-approver"
-                            [(ngModel)]="approverIdInput"
-                            [ngModelOptions]="{ standalone: true }"
-                            [options]="employees()"
-                            optionLabel="fullName"
-                            optionValue="id"
-                            placeholder="Select employee..."
-                            [filter]="true"
-                            fluid
-                          />
-                        </label>
-                        <gl-input label="Card Number" [(ngModel)]="cardNumberInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                        <gl-input
+                          [label]="'insurance.enrollments.cardNumber' | translate"
+                          [(ngModel)]="cardNumberInput"
+                          [ngModelOptions]="{ standalone: true }"
+                          [placeholder]="'insurance.optionalPlaceholder' | translate"
+                        />
                       </div>
                       <div class="master-data-page__form-actions">
-                        <gl-button variant="secondary" (pressed)="cancelAction()">Cancel</gl-button>
-                        <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="confirmApprove()">Confirm Approval</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelAction()">{{ 'common.cancel' | translate }}</gl-button>
+                        <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="confirmApprove()">
+                          {{ 'insurance.enrollments.confirmApproval' | translate }}
+                        </gl-button>
                       </div>
                     }
                     @if (actingType() === 'reject') {
-                      <div class="master-data-page__card-title">Reject {{ e.planName }}</div>
-                      <gl-input label="Reason" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
+                      <div class="master-data-page__card-title">{{ 'insurance.enrollments.rejectTitle' | translate: { plan: e.planName } }}</div>
+                      <gl-input [label]="'insurance.enrollments.reason' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
                       <div class="master-data-page__form-actions">
-                        <gl-button variant="secondary" (pressed)="cancelAction()">Cancel</gl-button>
-                        <gl-button variant="danger" [disabled]="!rejectReasonInput" [loading]="actionLoading()" (pressed)="confirmReject()">Confirm Rejection</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelAction()">{{ 'common.cancel' | translate }}</gl-button>
+                        <gl-button variant="danger" [disabled]="!rejectReasonInput" [loading]="actionLoading()" (pressed)="confirmReject()">
+                          {{ 'insurance.enrollments.confirmRejection' | translate }}
+                        </gl-button>
                       </div>
                     }
                     @if (actingType() === 'terminate') {
-                      <div class="master-data-page__card-title">Terminate {{ e.planName }}</div>
+                      <div class="master-data-page__card-title">{{ 'insurance.enrollments.terminateTitle' | translate: { plan: e.planName } }}</div>
                       <div class="eval-page__row">
-                        <gl-input label="End Date" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="terminateEndDateInput" [ngModelOptions]="{ standalone: true }" />
-                        <gl-input label="Reason" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" placeholder="optional" />
+                        <gl-input
+                          [label]="'insurance.enrollments.endDate' | translate"
+                          type="date"
+                          placeholder="YYYY-MM-DD"
+                          [(ngModel)]="terminateEndDateInput"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                        <gl-input
+                          [label]="'insurance.enrollments.reason' | translate"
+                          [(ngModel)]="terminateReasonInput"
+                          [ngModelOptions]="{ standalone: true }"
+                          [placeholder]="'insurance.optionalPlaceholder' | translate"
+                        />
                       </div>
                       <div class="master-data-page__form-actions">
-                        <gl-button variant="secondary" (pressed)="cancelAction()">Cancel</gl-button>
-                        <gl-button variant="danger" [disabled]="!terminateEndDateInput" [loading]="actionLoading()" (pressed)="confirmTerminate()">Confirm Termination</gl-button>
+                        <gl-button variant="secondary" (pressed)="cancelAction()">{{ 'common.cancel' | translate }}</gl-button>
+                        <gl-button variant="danger" [disabled]="!terminateEndDateInput" [loading]="actionLoading()" (pressed)="confirmTerminate()">
+                          {{ 'insurance.enrollments.confirmTermination' | translate }}
+                        </gl-button>
                       </div>
                     }
                   </div>
@@ -334,12 +351,17 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
 export class InsurancePage {
   private readonly insuranceService = inject(InsuranceService);
   private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly dependentService = inject(EmployeeDependentService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<InsuranceTab>('providers');
-  protected readonly coverageTypes = [...INSURANCE_COVERAGE_TYPES];
+  protected readonly coverageTypes = computed(() => {
+    this.translate.currentLang();
+    return INSURANCE_COVERAGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`insurance.coverageTypes.${t.translationKey}`) }));
+  });
 
   protected readonly providers = signal<InsuranceProvider[]>([]);
   protected readonly creatingProvider = signal(false);
@@ -360,7 +382,8 @@ export class InsurancePage {
   protected readonly actingEnrollment = signal<InsuranceEnrollment | null>(null);
   protected readonly actingType = signal<EnrollmentActionType | null>(null);
   protected readonly actionLoading = signal(false);
-  protected approverIdInput: string | null = null;
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected cardNumberInput = '';
   protected rejectReasonInput = '';
   protected terminateEndDateInput = '';
@@ -391,6 +414,16 @@ export class InsurancePage {
 
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
     this.loadProviders();
     this.loadPlans();
   }
@@ -399,6 +432,16 @@ export class InsurancePage {
     if (value !== undefined) {
       this.activeTab.set(value as InsuranceTab);
     }
+  }
+
+  protected coverageTypeLabel(name: string): string {
+    const type = INSURANCE_COVERAGE_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`insurance.coverageTypes.${type.translationKey}`) : name;
+  }
+
+  protected enrollmentStatusLabel(status: string): string {
+    const s = INSURANCE_ENROLLMENT_STATUSES.find((t) => t.name === status);
+    return s ? this.translate.instant(`insurance.enrollmentStatuses.${s.translationKey}`) : status;
   }
 
   protected createProvider(): void {
@@ -411,13 +454,13 @@ export class InsurancePage {
 
     this.insuranceService.createProvider({ ...value, contactInfo: value.contactInfo || null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Insurance provider created.');
+        this.toastService.success(this.translate.instant('insurance.providers.toast.created'));
         this.providerForm.reset({ contactInfo: '' });
         this.creatingProvider.set(false);
         this.loadProviders();
       },
       error: () => {
-        this.toastService.error('Failed to create insurance provider.');
+        this.toastService.error(this.translate.instant('insurance.providers.toast.createFailed'));
         this.creatingProvider.set(false);
       },
     });
@@ -428,10 +471,10 @@ export class InsurancePage {
 
     this.insuranceService.setProviderActive(provider.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Provider activated.' : 'Provider deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'insurance.providers.toast.activated' : 'insurance.providers.toast.deactivated'));
         this.loadProviders();
       },
-      error: () => this.toastService.error('Failed to update provider status.'),
+      error: () => this.toastService.error(this.translate.instant('insurance.providers.toast.updateStatusFailed')),
     });
   }
 
@@ -456,13 +499,13 @@ export class InsurancePage {
       .createPlan({ ...value, insuranceProviderId: value.insuranceProviderId, coverageDetails: value.coverageDetails || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Insurance plan created.');
+          this.toastService.success(this.translate.instant('insurance.plans.toast.created'));
           this.planForm.reset({ coverageType: 0, defaultEmployeeContribution: 0, defaultEmployerContribution: 0, coverageDetails: '' });
           this.creatingPlan.set(false);
           this.loadPlans();
         },
         error: () => {
-          this.toastService.error('Failed to create insurance plan.');
+          this.toastService.error(this.translate.instant('insurance.plans.toast.createFailed'));
           this.creatingPlan.set(false);
         },
       });
@@ -473,10 +516,10 @@ export class InsurancePage {
 
     this.insuranceService.setPlanActive(plan.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Plan activated.' : 'Plan deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'insurance.plans.toast.activated' : 'insurance.plans.toast.deactivated'));
         this.loadPlans();
       },
-      error: () => this.toastService.error('Failed to update plan status.'),
+      error: () => this.toastService.error(this.translate.instant('insurance.plans.toast.updateStatusFailed')),
     });
   }
 
@@ -539,14 +582,14 @@ export class InsurancePage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Employee enrolled.');
+          this.toastService.success(this.translate.instant('insurance.enrollments.toast.enrolled'));
           this.enrollForm.reset({ employeeContribution: 0, employerContribution: 0 });
           this.selectedDependentIds = [];
           this.enrolling.set(false);
           this.loadEnrollments();
         },
         error: () => {
-          this.toastService.error('Failed to enroll employee.');
+          this.toastService.error(this.translate.instant('insurance.enrollments.toast.enrollFailed'));
           this.enrolling.set(false);
         },
       });
@@ -555,7 +598,6 @@ export class InsurancePage {
   protected startAction(enrollment: InsuranceEnrollment, type: EnrollmentActionType): void {
     this.actingEnrollment.set(enrollment);
     this.actingType.set(type);
-    this.approverIdInput = null;
     this.cardNumberInput = '';
     this.rejectReasonInput = '';
     this.terminateEndDateInput = '';
@@ -569,22 +611,23 @@ export class InsurancePage {
 
   protected confirmApprove(): void {
     const enrollment = this.actingEnrollment();
+    const approverId = this.myEmployeeId();
 
-    if (!enrollment || !this.approverIdInput) {
+    if (!enrollment || !approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.insuranceService.approveEnrollment(enrollment.id, this.approverIdInput, this.cardNumberInput || null).subscribe({
+    this.insuranceService.approveEnrollment(enrollment.id, approverId, this.cardNumberInput || null).subscribe({
       next: () => {
-        this.toastService.success('Insurance enrollment approved.');
+        this.toastService.success(this.translate.instant('insurance.enrollments.toast.approved'));
         this.actionLoading.set(false);
         this.cancelAction();
         this.loadEnrollments();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('insurance.enrollments.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -601,13 +644,13 @@ export class InsurancePage {
 
     this.insuranceService.rejectEnrollment(enrollment.id, this.rejectReasonInput).subscribe({
       next: () => {
-        this.toastService.success('Insurance enrollment rejected.');
+        this.toastService.success(this.translate.instant('insurance.enrollments.toast.rejected'));
         this.actionLoading.set(false);
         this.cancelAction();
         this.loadEnrollments();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('insurance.enrollments.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });
@@ -624,13 +667,13 @@ export class InsurancePage {
 
     this.insuranceService.terminateEnrollment(enrollment.id, this.terminateEndDateInput, this.terminateReasonInput || null).subscribe({
       next: () => {
-        this.toastService.success('Insurance enrollment terminated.');
+        this.toastService.success(this.translate.instant('insurance.enrollments.toast.terminated'));
         this.actionLoading.set(false);
         this.cancelAction();
         this.loadEnrollments();
       },
       error: () => {
-        this.toastService.error('That action is not valid right now.');
+        this.toastService.error(this.translate.instant('insurance.enrollments.toast.actionInvalid'));
         this.actionLoading.set(false);
       },
     });

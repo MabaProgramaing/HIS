@@ -2,9 +2,9 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient, OffsetPagedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  DuplicateEmployee,
   Employee,
   EmployeeCredentialCompliance,
-  EmployeeDirectoryEntry,
   HireEmployeeRequest,
   RehireEmployeeRequest,
   TransferEmployeeRequest,
@@ -32,12 +32,6 @@ export class EmployeeService {
       pageNumber,
       pageSize,
     });
-  }
-
-  /** Minimal name/number picker (spec §100 delegation, etc.) -- gated on `hr:workflows:access`, not the
-   * full `hr:employees:read` `list()` needs, so any employee/manager who can reach My Approvals can use it. */
-  listDirectory(): Observable<EmployeeDirectoryEntry[]> {
-    return this.apiClient.get<EmployeeDirectoryEntry[]>('/hr/employees/directory');
   }
 
   getById(id: string): Observable<Employee> {
@@ -74,6 +68,10 @@ export class EmployeeService {
 
   getCredentialCompliance(id: string): Observable<EmployeeCredentialCompliance> {
     return this.apiClient.get<EmployeeCredentialCompliance>(`/hr/employees/${id}/credential-compliance`);
+  }
+
+  findDuplicates(id: string): Observable<DuplicateEmployee[]> {
+    return this.apiClient.get<DuplicateEmployee[]>(`/hr/employees/${id}/duplicate-candidates`);
   }
 
   linkAppUser(id: string, appUserId: string | null): Observable<void> {

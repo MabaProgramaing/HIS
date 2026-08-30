@@ -7,6 +7,7 @@ using GreenLand.Application.Features.Emr.Patients.Commands.UpdatePatientDemograp
 using GreenLand.Application.Features.Emr.Patients.Commands.UpdatePatientExtendedDemographics;
 using GreenLand.Application.Features.Emr.Patients.Queries.FindDuplicateCandidates;
 using GreenLand.Application.Features.Emr.Patients.Queries.GetPatientById;
+using GreenLand.Application.Features.Emr.Patients.Queries.GetPatientChartContext;
 using GreenLand.Application.Features.Emr.Patients.Queries.SearchPatients;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
@@ -34,6 +35,13 @@ public sealed class PatientsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetPatientByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/chart-context")]
+    public async Task<IActionResult> GetChartContext(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPatientChartContextQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 

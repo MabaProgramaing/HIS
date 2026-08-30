@@ -1,8 +1,10 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.ImmunityStatus enum member exactly -- the API returns the status as ToString().
+ * `translationKey` maps to `vaccinations.immunityStatuses.*` in the i18n catalogs. */
 export const IMMUNITY_STATUSES = [
-  { value: 0, label: 'Pending' },
-  { value: 1, label: 'Immune' },
-  { value: 2, label: 'Not Immune' },
-  { value: 3, label: 'Unknown' },
+  { value: 0, name: 'Pending', translationKey: 'pending' },
+  { value: 1, name: 'Immune', translationKey: 'immune' },
+  { value: 2, name: 'NotImmune', translationKey: 'notImmune' },
+  { value: 3, name: 'Unknown', translationKey: 'unknown' },
 ] as const;
 
 export interface VaccinationRecord {

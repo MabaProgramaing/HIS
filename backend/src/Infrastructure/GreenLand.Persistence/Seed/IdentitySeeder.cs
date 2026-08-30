@@ -77,8 +77,26 @@ public static class IdentitySeeder
         ("emr:follow-ups:write", "Create and progress follow-ups."),
         ("emr:discharge:read", "View discharge summaries."),
         ("emr:discharge:write", "Prepare and finalize discharge summaries."),
-        ("emr:triage:read", "View triage assessments."),
+        ("emr:order-sets:manage", "Author, publish and retire clinical order sets."),
+        ("emr:surgery:read", "View surgical cases and operative reports."),
+        ("emr:surgery:write", "Book and document surgical cases."),
+        ("emr:surgery:sign", "Sign operative reports."),
+        ("emr:anaesthesia:read", "View anaesthesia records."),
+        ("emr:anaesthesia:write", "Record and complete anaesthesia records."),
+        ("emr:triage:read", "View triage assessments and the emergency department board."),
         ("emr:triage:write", "Record triage assessments."),
+        ("emr:handover:read", "View the nursing handover board."),
+        ("emr:handover:write", "Give and acknowledge nursing shift handovers."),
+        ("emr:audit:read", "Read who has accessed a patient's chart."),
+        ("emr:record-corrections:read", "View requests to correct signed records."),
+        ("emr:record-corrections:write", "Request a correction to a signed record."),
+        ("emr:record-corrections:review", "Approve or reject record-correction requests."),
+        ("emr:decision-support:read", "View the clinical decision-support rule base."),
+        ("emr:decision-support:manage", "Author and retire clinical decision-support rules."),
+        ("emr:patient-merge:read", "View patient merge requests."),
+        ("emr:patient-merge:request", "Request the merge of duplicate patient charts."),
+        ("emr:patient-merge:review", "Approve or reject patient merge requests."),
+        ("emr:patient-merge:execute", "Execute an approved patient merge."),
         ("emr:patients:read", "View patient demographics and search patients."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),
@@ -166,6 +184,7 @@ public static class IdentitySeeder
         ("hr:probation:write", "Start probation and record probation reviews/decisions."),
         ("hr:documents:read", "View and download employee documents."),
         ("hr:documents:write", "Upload, verify, and delete employee documents."),
+        ("hr:documents:restricted:read", "Download an employee document classified Restricted -- a separate tier from the blanket hr:documents:read, since a Restricted document is meant to be gated beyond ordinary HR staff access."),
         ("hr:letters:read", "View letter templates and generated letters."),
         ("hr:letters:write", "Manage letter templates and generate letters."),
         ("hr:requisitions:read", "View job requisitions and their approval history."),
@@ -206,6 +225,10 @@ public static class IdentitySeeder
         ("hr:rostering:write", "Manage roster requirements, build and publish roster periods, and resolve conflicts."),
         ("hr:shift-marketplace:read", "View shift swap/offer/pickup requests."),
         ("hr:shift-marketplace:write", "Create shift marketplace requests and approve/reject/cancel them."),
+        ("hr:scheduling-policies:read", "View minimum-rest and maximum-consecutive-days scheduling policies (spec §12)."),
+        ("hr:scheduling-policies:write", "Create, revise, and activate/deactivate scheduling policies."),
+        ("hr:work-calendars:read", "View facility/company-wide weekend calendars (spec §46.1)."),
+        ("hr:work-calendars:write", "Create, revise, and activate/deactivate work calendars."),
         ("hr:on-call:read", "View on-call assignments and activations."),
         ("hr:on-call:write", "Schedule on-call assignments and record activations."),
         ("hr:call-back:read", "View emergency call-back events."),
@@ -267,8 +290,10 @@ public static class IdentitySeeder
         ("hr:disciplinary:case-notes:read", "View the free-text notes on a disciplinary case (description, hearing notes, decision summary, closure notes) -- a separate tier from the blanket hr:disciplinary:read (spec §204 case notes security)."),
         ("hr:grievances:read", "View grievances and their investigation notes."),
         ("hr:grievances:write", "File grievances and drive them through investigation, escalation, resolution, dismissal, and appeal."),
+        ("hr:grievances:restricted:read", "View the free-text fields and investigation notes on a grievance classified Restricted -- a separate tier from the blanket hr:grievances:read (spec §81/§204-style case notes security)."),
         ("hr:occupational-health:read", "View occupational health assessments."),
         ("hr:occupational-health:write", "Schedule, complete, and cancel occupational health assessments."),
+        ("hr:occupational-health:details:read", "View the free-text detail fields (notes, restriction details, cancellation reason) on an occupational health assessment -- a separate tier from the blanket hr:occupational-health:read (spec §82 minimized-vs-detailed access)."),
         ("hr:vaccinations:read", "View employee vaccination records."),
         ("hr:vaccinations:write", "Record vaccination doses and titer/immunity results."),
         ("hr:exposure-incidents:read", "View exposure incidents and their follow-up tests."),
@@ -280,8 +305,16 @@ public static class IdentitySeeder
         ("hr:staffing-pools:read", "View staffing/float pools, their members, eligible departments, and department eligibility results (spec §163)."),
         ("hr:staffing-pools:write", "Manage staffing/float pools, their members, and their eligible departments."),
         ("hr:workforce-planning:read", "View the workforce planning summary (headcount, FTE, vacancies, turnover, absence, overtime, retirement risk, labor cost)."),
+        ("hr:workforce-planning:write", "Create, edit, and activate/deactivate workforce-planning what-if scenarios."),
+        ("hr:workforce-operations:read", "View the live Workforce Operations dashboard (today's coverage, active on-call, unresolved attendance punches)."),
+        ("hr:record-retention-policies:read", "View configured record-retention periods and the employee-file retention compliance review list (spec §52)."),
+        ("hr:record-retention-policies:write", "Configure and revise record-retention periods per record category."),
+        ("hr:legal-holds:read", "View legal holds placed on employee records (spec §52)."),
+        ("hr:legal-holds:write", "Place and lift legal holds on employee records."),
         ("hr:workforce-costing:read", "View the workforce costing report (salary, overtime, allowance, insurance, employer contribution, benefit, and training cost)."),
         ("hr:reports:read", "View standard HR reports (employee, workforce, credentialing, attendance, roster, leave, payroll, performance, training) and export them."),
+        ("hr:reports:sensitive:read", "See individually-identifying sensitive figures within reports (per-employee pay amounts, leave liability, peer-review outcomes, PIP details) instead of a redacted placeholder."),
+        ("hr:reports:cross-facility:read", "See report data across every facility instead of being restricted to the caller's own -- for corporate/multi-facility HR roles (spec §31 row-level scoping)."),
         ("hr:dashboards:read", "View HR dashboards (Executive HR, Clinical Workforce, Payroll, Compliance)."),
         ("hr:analytics:read", "View predictive HR analytics (turnover risk, credential renewal risk, training gap, understaffing risk, payroll anomaly detection)."),
         ("hr:access-management:read", "View an employee's linked-account (ESS/MSS access) status."),
@@ -314,7 +347,11 @@ public static class IdentitySeeder
         ("hr:committees:write", "Manage committees and members, schedule/hold/cancel meetings, record attendance, and record decisions."),
         ("hr:surveys:read", "View surveys, their questions, and aggregated (and, where not anonymous, individual) results."),
         ("hr:surveys:write", "Create, publish, and close surveys."),
-        ("hr:surveys:respond", "Submit a response to an open survey.")
+        ("hr:surveys:respond", "Submit a response to an open survey."),
+        ("hr:request-types:read", "View the HR request-type registry (spec §15.3)."),
+        ("hr:request-types:write", "Create, update, and activate/deactivate HR request types."),
+        ("hr:resignation-requests:read", "View employee-submitted resignation requests."),
+        ("hr:resignation-requests:write", "Acknowledge or reject employee-submitted resignation requests.")
     ];
 
     private static readonly (string Code, string Description)[] InventoryPermissions =
@@ -336,6 +373,9 @@ public static class IdentitySeeder
         ("inventory:purchase-orders:read", "View purchase orders."),
         ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
         ("inventory:purchase-orders:update", "Edit a Draft purchase order's header and lines."),
+        ("inventory:purchase-orders:amend", "Record a post-approval amendment to a purchase order (versioned, never a silent overwrite)."),
+        ("inventory:purchase-orders:confirm", "Record a supplier's confirmation of quantities and delivery dates."),
+        ("inventory:purchase-orders:close", "Close a purchase order, including closing one with an explained open quantity."),
         ("inventory:goods-receipts:read", "View goods receipts."),
         ("inventory:goods-receipts:write", "Confirm goods receipts against purchase orders."),
         ("inventory:ledger:read", "View stock balances and the inventory transaction ledger."),
@@ -343,6 +383,11 @@ public static class IdentitySeeder
         ("inventory:transfers:read", "View warehouse-to-warehouse transfers."),
         ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
+        ("inventory:cost:view", "View inventory cost and stock valuation. Distinct from reports because unit cost is commercially sensitive: seeing what stock is worth is not the same right as seeing how much of it there is."),
+        ("inventory:contracts:read", "View supplier contracts, contract prices, and flagged purchase-order price variances."),
+        ("inventory:contracts:write", "Draft supplier contracts, price items, and reprice them with effective dating."),
+        ("inventory:contracts:approve", "Activate and terminate supplier contracts -- distinct from drafting them, per segregation of duties."),
+        ("inventory:replenishment:plan", "Generate replenishment suggestions and accept, override, or dismiss them. Distinct from viewing par levels: a suggestion raises a requisition."),
         ("inventory:cycle-counts:read", "View cycle counts."),
         ("inventory:cycle-counts:write", "Create and manage the cycle counting workflow."),
         ("inventory:issues:read", "View the issue/consumption history report."),
@@ -354,6 +399,60 @@ public static class IdentitySeeder
         ("inventory:adjustments:read", "View inventory adjustments."),
         ("inventory:adjustments:write", "Create, propose, and cancel inventory adjustments."),
         ("inventory:adjustments:authorize", "Authorize and post inventory adjustments to the ledger (distinct from creating them, per segregation of duties)."),
+        ("inventory:inspect:read", "View quality inspections and the pending-inspection worklist."),
+        ("inventory:inspect:write", "Record quality inspections and set the disposition of rejected material."),
+        ("inventory:quarantine:release", "Release quarantined or rejected stock back into availability (distinct from inspecting it, per segregation of duties)."),
+        ("inventory:department-requisitions:read", "View department requisitions."),
+        ("inventory:department-requisitions:write", "Create, submit, and close department requisitions."),
+        ("inventory:department-requisitions:approve", "Approve or reject department requisitions."),
+        ("inventory:picking:read", "View pick lists and the picking worklist."),
+        ("inventory:picking:write", "Generate pick lists and confirm picked lots and quantities."),
+        ("inventory:picking:issue", "Complete a pick and issue the stock into the department's custody."),
+        ("inventory:picking:override", "Pick a batch other than the one the picking strategy suggested."),
+        ("inventory:returns:read", "View returns."),
+        ("inventory:returns:write", "Raise and cancel returns."),
+        ("inventory:returns:post", "Post a return to the ledger, deciding whether the stock becomes usable again."),
+        ("inventory:disposals:read", "View disposal requests and destruction records."),
+        ("inventory:disposals:write", "Raise and cancel disposal requests."),
+        ("inventory:disposals:approve", "Authorize the destruction of stock."),
+        ("inventory:disposals:dispose", "Record that stock was physically destroyed and post the write-off."),
+        ("inventory:recalls:read", "View product recalls and their patient impact."),
+        ("inventory:recalls:write", "Record incoming recall notices."),
+        ("inventory:recalls:activate", "Activate, close, and withdraw recalls, blocking or releasing the affected batches."),
+        ("inventory:consignment:read", "View consignment agreements, held stock, and settlement status."),
+        ("inventory:consignment:write", "Create and amend consignment agreements and mark batches as consigned."),
+        ("inventory:consignment:consume", "Record consumption of consigned stock, transferring ownership to the hospital."),
+        ("inventory:consignment:settle", "Invoice, settle, and dispute consigned consumption."),
+        ("inventory:parlevels:read", "View per-warehouse par levels and kanban bins."),
+        ("inventory:parlevels:write", "Set per-warehouse par levels and configure kanban bins."),
+        ("inventory:kanban:signal", "Flag a kanban bin empty and record its refill."),
+        ("inventory:classification:read", "View ABC/VED item classifications."),
+        ("inventory:classification:write", "Set an item's clinical criticality (VED)."),
+        ("inventory:classification:run", "Run the ABC consumption-value analysis."),
+        ("inventory:barcodes:read", "Resolve scanned barcodes and view registered codes."),
+        ("inventory:barcodes:write", "Register and retire item barcodes."),
+        ("inventory:labels:read", "View label templates."),
+        ("inventory:labels:write", "Create and configure label templates."),
+        ("inventory:coldchain:read", "View temperature readings, excursions, and cold-chain status."),
+        ("inventory:coldchain:record", "Record temperature readings."),
+        ("inventory:coldchain:review", "Assess whether stock survived a temperature excursion."),
+        ("inventory:suppliers:scorecard", "View measured supplier delivery and quality performance."),
+        ("inventory:analytics:read", "View inventory KPIs, write-off concentration, and slow-moving stock."),
+        ("inventory:patient-consumption:read", "View patient-level consumption and trace chains (clinical authorization required)."),
+        ("inventory:integration:consume", "Accept inbound consumption messages from clinical systems (service-to-service)."),
+        ("inventory:procedure-templates:read", "View procedure templates, kits, and material demand."),
+        ("inventory:procedure-templates:write", "Draft procedure templates, template versions, and kits."),
+        ("inventory:procedure-templates:publish", "Publish a template version into clinical use."),
+        ("inventory:picking-policies:read", "View picking strategy and shelf-life policies."),
+        ("inventory:picking-policies:write", "Configure picking strategy and minimum shelf-life policies."),
+        ("inventory:transfers:approve", "Approve or reject multi-step inter-warehouse transfers."),
+        ("inventory:transfers:receive", "Confirm receipt of transferred or issued stock at the destination."),
+        ("inventory:reservations:read", "View stock reservations and reservation coverage."),
+        ("inventory:reservations:write", "Create, release, and issue against stock reservations."),
+        ("inventory:invoice-matching:read", "View three-way match data and the invoice-matching worklist."),
+        ("inventory:invoice-matching:write", "Capture supplier invoice references for three-way matching."),
+        ("inventory:supplier-returns:read", "View supplier returns."),
+        ("inventory:supplier-returns:write", "Create, complete, and cancel supplier returns."),
         ("inventory:supplier-items:read", "View the supplier-item catalog (supplier part numbers, pack sizes, lead times, contract prices)."),
         ("inventory:supplier-items:write", "Maintain the supplier-item catalog."),
         ("inventory:unit-conversions:read", "View item unit conversions."),
@@ -361,7 +460,13 @@ public static class IdentitySeeder
         ("inventory:requisitions:read", "View purchase requisitions."),
         ("inventory:requisitions:write", "Create, edit, and cancel draft purchase requisitions."),
         ("inventory:requisitions:submit", "Submit a purchase requisition for approval (distinct from creating it)."),
-        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter).")
+        ("inventory:requisitions:approve", "Record the approval decision on a submitted purchase requisition (segregation of duties: not the submitter)."),
+        ("inventory:rfqs:read", "View requests for quotation and their invited suppliers."),
+        ("inventory:rfqs:write", "Create, send, amend, close, and cancel requests for quotation."),
+        ("inventory:quotations:read", "View supplier quotations and the award comparison."),
+        ("inventory:quotations:write", "Capture supplier quotations against an RFQ."),
+        ("inventory:quotations:award", "Award quotation lines to suppliers (distinct from capturing them, per segregation of duties)."),
+        ("inventory:quotations:award-expired", "Award a quotation that is outside its validity period — an authorized exception.")
     ];
 
     private static readonly (string Code, string Description)[] AuditLogPermissions =
@@ -439,6 +544,51 @@ public static class IdentitySeeder
         ("billing:prepaid-schedules:write", "Create a prepaid expense/deferred revenue schedule and recognize its schedule lines -- each recognition posts its own journal entry.")
     ];
 
+    /// <summary>
+    /// Pharmacy grants are split by function and by risk class (spec §47): controlled-drug and
+    /// hazardous operations are separate from routine dispensing, and formulary governance is
+    /// separate from reading the catalog, so segregation of duties can be expressed by role rather
+    /// than assumed.
+    /// </summary>
+    private static readonly (string Code, string Description)[] PharmacyPermissions =
+    [
+        ("pharmacy:reference-data:read", "Use pharmacy reference lookups (dose form, storage condition, controlled category) in pharmacy forms."),
+        ("pharmacy:locations:read", "View pharmacy service locations and their Inventory warehouse links."),
+        ("pharmacy:locations:write", "Create, update, and deactivate pharmacy service locations."),
+        ("pharmacy:medications:read", "Search and view the medication concept master."),
+        ("pharmacy:medications:write", "Create, update, and deactivate medication concepts, ingredients, routes, and synonyms."),
+        ("pharmacy:products:read", "View pharmaceutical products and their Inventory item links."),
+        ("pharmacy:products:write", "Create, update, and deactivate pharmaceutical products."),
+        ("pharmacy:formulary:read", "View formulary status, restrictions, and decision history."),
+        ("pharmacy:formulary:govern", "Record and supersede formulary decisions and their restrictions -- the governance side, distinct from reading the formulary."),
+        ("pharmacy:alternatives:read", "View therapeutic and generic substitution relationships."),
+        ("pharmacy:alternatives:write", "Maintain therapeutic and generic substitution relationships."),
+        ("pharmacy:orders:read", "View the pharmacy order queue and order detail."),
+        ("pharmacy:orders:manage", "Map an order to a catalog medication, route it to a pharmacy location, and re-grade its priority."),
+        ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
+        ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
+        ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
+        ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
+        ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),
+        ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
+        ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
+        ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),
+        ("pharmacy:interventions:record", "Record a clinical pharmacy intervention and the prescriber's response."),
+        ("pharmacy:controlled:read", "View the controlled-drug register, reconciliations, and discrepancies -- an enhanced-audit read (spec §47)."),
+        ("pharmacy:controlled:reconcile", "Record and close a controlled-drug shift or daily count."),
+        ("pharmacy:controlled:investigate", "Own, escalate, and resolve a controlled-drug discrepancy -- deliberately separate from counting, so the counter cannot close their own variance."),
+        ("pharmacy:compounding:read", "View compounding formulas, orders, and preparation records."),
+        ("pharmacy:compounding:author", "Draft and edit compounding formula versions."),
+        ("pharmacy:compounding:publish", "Publish or retire a compounding formula version -- only a published version may be produced from, so this is a governance grant."),
+        ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
+        ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
+        ("pharmacy:shortages:read", "View the medication shortage board and its alternatives."),
+        ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
+        ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
+        ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact."),
+        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics.")
+    ];
+
     private const string AdministratorRoleName = "Administrator";
 
     /// <summary>
@@ -452,8 +602,113 @@ public static class IdentitySeeder
     private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
     [
         ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
-        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"])
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"]),
+
+        // Not automatically granted to anyone (spec §90 role model, §51 representative role list): these
+        // exist only so an administrator can assign them to real payroll/finance staff, which is what lets
+        // the "hr-payroll-run-approval" shared workflow definition actually resolve a task assignee for its
+        // two maker/checker stages -- see HrPayrollWorkflowCodes' doc comments. Deliberately excludes any
+        // occupational-health/disciplinary/unrelated-HR permission per the spec's role-boundary table.
+        ("Payroll Officer", "Reviews a calculated payroll run before it goes to Finance for final authorization.",
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read"]),
+        ("Payroll Finalizer", "Gives the final authorization on a payroll run before it becomes immutable -- segregated from routine data entry.",
+            ["module:hr", "hr:payroll-runs:read", "hr:payroll-runs:write", "hr:payslips:read", "hr:bank-payments:read", "hr:bank-payments:write"]),
+
+        // Not automatically granted to anyone (same rationale as the payroll pair above): these let an
+        // administrator assign real HR/finance/executive staff to the three review stages the
+        // "hr-requisition-approval" shared workflow definition resolves by role -- see
+        // HrRequisitionWorkflowCodes' doc comments. The department-manager stage needs no role since it
+        // resolves the hiring manager's own manager from org data instead.
+        // Reused unchanged as the HR stage of attendance adjustment requests (see
+        // HrAttendanceAdjustmentWorkflowCodes.HrReviewerRole's doc comment) -- one real-world HR Officer
+        // role, not a bespoke one per HR entity it reviews.
+        ("HR Officer", "Reviews a recruitment requisition after the hiring manager's own manager approves it, and applies HR-cleared attendance adjustments.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write", "hr:attendance-adjustments:read", "hr:attendance-adjustments:write"]),
+        // One real-world Finance department role reused across every HR entity whose approval chain has a
+        // finance stage -- not a bespoke role per entity. Currently backs the requisition budget stage and
+        // the expense-claim reimbursement stage (see HrExpenseClaimWorkflowCodes.FinanceReviewerRole's doc
+        // comment); grant set grows as more finance-stage entities are migrated onto the platform.
+        ("Finance Approver", "Approves the finance stage of recruitment requisitions and expense claims.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write", "hr:expense-claims:read", "hr:expense-claims:write"]),
+        ("Executive Approver", "Gives the final headcount authorization on a recruitment requisition before it can be published.",
+            ["module:hr", "hr:requisitions:read", "hr:requisitions:write"]),
+
+        // Not automatically granted to anyone (same rationale as the two pairs above): these let an
+        // administrator assign real credentialing/medical staff to the four role-resolved stages the
+        // "hr-privilege-approval" shared workflow definition needs -- see HrPrivilegeWorkflowCodes' doc
+        // comments. The department-head stage needs no role since it resolves the employee's own manager
+        // from org data instead. "Credentialing Officer" matches the spec's own §51 representative role
+        // name exactly.
+        ("Credentialing Officer", "Verifies credentials and reviews the first stage of a clinical privilege request.",
+            ["module:hr", "hr:credentials:read", "hr:credentials:write", "hr:privileges:read", "hr:privileges:write"]),
+        ("Medical Director", "Reviews a clinical privilege request after credentialing and department-head review.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+        ("Credentials Committee Chair", "Decides the Credentials Committee stage of a clinical privilege request on the committee's behalf.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+        ("Medical Executive Committee Chair", "Gives the final authorization on a clinical privilege request before the grant is created.",
+            ["module:hr", "hr:privileges:read", "hr:privileges:write"]),
+
+        // The remaining seven of spec §51's exact 13-role representative table -- Employee, Direct Manager
+        // (seeded above as "Manager"), HR Officer, Payroll Officer, Payroll Finalizer, and Credentialing
+        // Officer were already covered by name. None of these seven back a workflow-platform resolver step
+        // today (unlike the roles above) -- they exist purely so an administrator can assign the spec's own
+        // named role to real staff, granted to nobody by default like every other role in this list. Each
+        // permission set is scoped to that row's exact "Typical Capabilities" column and deliberately
+        // excludes its "Restricted/Excluded by Default" column.
+        ("HR Manager/Director", "Broader HR administration, policy oversight, and reports -- infrastructure/system admin rights do not automatically follow.",
+            ["module:hr", "hr:employees:read", "hr:employees:write", "hr:org-units:read", "hr:org-units:write",
+             "hr:leave-policies:read", "hr:leave-policies:write", "hr:end-of-service-policies:read", "hr:end-of-service-policies:write",
+             "hr:scheduling-policies:read", "hr:scheduling-policies:write", "hr:reports:read", "hr:reports:cross-facility:read"]),
+        ("Recruiter", "Vacancies, candidates, interviews, and offers -- no employee payroll/disciplinary data.",
+            ["module:hr", "hr:requisitions:read", "hr:candidates:read", "hr:candidates:write", "hr:applications:read", "hr:applications:write",
+             "hr:offers:read", "hr:offers:write"]),
+        ("Scheduler/Workforce Coordinator", "Rosters, coverage, shifts, and on-call -- no salary/bank data or restricted personnel files.",
+            ["module:hr", "hr:shifts:read", "hr:shifts:write", "hr:rostering:read", "hr:rostering:write",
+             "hr:on-call:read", "hr:on-call:write", "hr:call-back:read", "hr:call-back:write",
+             "hr:shift-marketplace:read", "hr:shift-marketplace:write"]),
+        ("Occupational Health User", "Restricted compliance/fitness records -- no payroll or unrelated HR case detail.",
+            ["module:hr", "hr:occupational-health:read", "hr:occupational-health:write", "hr:occupational-health:details:read",
+             "hr:vaccinations:read", "hr:vaccinations:write", "hr:exposure-incidents:read", "hr:exposure-incidents:write"]),
+        ("Employee Relations User", "Restricted cases, grievances, and disciplinary actions -- no occupational health or payroll unless separately authorized.",
+            ["module:hr", "hr:disciplinary:read", "hr:disciplinary:write", "hr:disciplinary:case-notes:read",
+             "hr:grievances:read", "hr:grievances:write", "hr:grievances:restricted:read"]),
+        ("HR Auditor/Read Only", "Authorized read/report/audit scope -- no mutations anywhere; sensitive fields stay out of scope unless separately granted.",
+            ["module:hr", "hr:employees:read", "hr:org-units:read", "hr:contracts:read", "hr:requisitions:read",
+             "hr:candidates:read", "hr:applications:read", "hr:offers:read", "hr:credentials:read", "hr:privileges:read",
+             "hr:payroll-runs:read", "hr:payslips:read", "hr:disciplinary:read", "hr:grievances:read",
+             "hr:occupational-health:read", "hr:reports:read", "audit:log:read"]),
+        ("Technical Administrator", "Service/infrastructure configuration as assigned -- no implicit business access to payroll, health, discipline, or documents.",
+            ["module:shell", "admin:users:create", "admin:users:read", "admin:users:update",
+             "admin:roles:create", "admin:roles:read", "admin:roles:update", "admin:roles:assign", "admin:audit:read",
+             "module:workflow", "workflow:definitions:manage", "workflow:definitions:publish"])
     ];
+
+    /// <summary>
+    /// Spec §33.2 Segregation of Duties would normally keep payroll, occupational health, employee
+    /// relations/investigation, and credentialing (§33.1) separated from general HR administration, and this
+    /// codebase enforced exactly that for most of this session. Deliberately reverted to an empty list at the
+    /// user's explicit request (2026-08-29) so their own local Administrator account has unrestricted access
+    /// across every HR area for exploration/demo purposes -- a real access-control policy decision, not a bug
+    /// fix, made the same way the original restriction was: confirmed with the user before changing it. A real
+    /// production deployment that wants the segregation back should repopulate this list with the category
+    /// prefixes below (kept here for that purpose, not because they are currently enforced).
+    /// </summary>
+    private static readonly string[] RestrictedFromAdministratorPermissionPrefixes =
+    [
+        // Reference list only -- currently unused (see the class remarks above). If segregation-of-duties is
+        // reinstated, these are the four §33.1 categories (plus the report sensitive-data tier that surfaces
+        // the same data through a different door) to restore:
+        // "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
+        // "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
+        // "hr:facility-bank-accounts", "hr:end-of-service-policies",
+        // "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
+        // "hr:disciplinary", "hr:grievances",
+        // "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
+        // "hr:reports:sensitive",
+    ];
+
+    private static bool IsRestrictedFromAdministrator(string permissionCode) =>
+        RestrictedFromAdministratorPermissionPrefixes.Any(prefix => permissionCode.StartsWith(prefix + ":", StringComparison.Ordinal));
 
     public static async Task SeedAsync(
         ApplicationDbContext dbContext,
@@ -464,7 +719,7 @@ public static class IdentitySeeder
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
         var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
-            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions);
+            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
 
         var missingPermissions = catalog
             .Where(p => !existingCodes.Contains(p.Code))
@@ -483,14 +738,22 @@ public static class IdentitySeeder
 
         if (administrator is null)
         {
-            administrator = Role.Create(AdministratorRoleName, "Full access to every GreenLand HIS module and admin capability.");
+            administrator = Role.Create(
+                AdministratorRoleName,
+                "Full access to every GreenLand HIS module, admin capability, and business-content permission.");
             dbContext.Roles.Add(administrator);
         }
 
         var allPermissions = await dbContext.Permissions.ToListAsync(cancellationToken);
 
-        foreach (var permission in allPermissions)
+        foreach (var permission in allPermissions.Where(p => !IsRestrictedFromAdministrator(p.Code)))
             administrator.AddPermission(permission);
+
+        // Idempotent self-correction, not just a one-time grant: re-running this seeder (it runs on every
+        // startup) against a database seeded before this restriction existed must actually revoke these
+        // codes from Administrator, not just stop adding new ones.
+        foreach (var permission in administrator.Permissions.Where(p => IsRestrictedFromAdministrator(p.Code)).ToList())
+            administrator.RemovePermission(permission.Id);
 
         var permissionsByCode = allPermissions.ToDictionary(p => p.Code);
 
@@ -524,7 +787,8 @@ public static class IdentitySeeder
     [
         (NumberingSequenceType.EmployeeNumber, "EMP-", 5),
         (NumberingSequenceType.RequisitionNumber, "REQ-", 5),
-        (NumberingSequenceType.PayrollBatchNumber, "BATCH-", 5)
+        (NumberingSequenceType.PayrollBatchNumber, "BATCH-", 5),
+        (NumberingSequenceType.PayrollJournalBatchNumber, "JRNL-", 5)
     ];
 
     /// <summary>

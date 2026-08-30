@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
@@ -9,16 +10,25 @@ import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
 import { OrgUnit } from '../org-units/org-unit.models';
 import { OrgUnitService } from '../org-units/org-unit.service';
-import { Position } from './position.models';
+import { POSITION_EMPLOYMENT_TYPES, POSITION_STATUSES, Position } from './position.models';
 import { PositionService } from './position.service';
 
 const PAGE_SIZE = 20;
-const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
 
 @Component({
   selector: 'his-hr-position-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent],
+  imports: [
+    AppShellLayoutComponent,
+    ButtonComponent,
+    InputComponent,
+    FormsModule,
+    RouterLink,
+    SelectModule,
+    TableModule,
+    HrNavComponent,
+    TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -27,20 +37,20 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
 
       <div class="position-list">
         <header class="position-list__header">
-          <h1>Positions</h1>
-          <gl-button routerLink="/positions/new">+ New Position</gl-button>
+          <h1>{{ 'positions.list.title' | translate }}</h1>
+          <gl-button routerLink="/positions/new">{{ 'positions.list.new' | translate }}</gl-button>
         </header>
 
         <div class="position-list__filters">
           <gl-input
-            label="Search"
-            placeholder="Search by code..."
+            [label]="'common.search' | translate"
+            [placeholder]="'positions.list.searchPlaceholder' | translate"
             [ngModel]="search()"
             (ngModelChange)="onSearchChange($event)"
           />
 
           <label class="position-list__field" for="position-list-sel-1">
-            Facility
+            {{ 'common.facility' | translate }}
             <p-select
                 inputId="position-list-sel-1"
                 [ngModel]="facilityId()"
@@ -48,7 +58,7 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
                 [options]="facilities()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="All facilities"
+                [placeholder]="'positions.list.allFacilities' | translate"
                 [showClear]="true"
                 fluid
               />
@@ -56,7 +66,7 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
 
           @if (facilityId()) {
             <label class="position-list__field" for="position-list-sel-2">
-              Org Unit
+              {{ 'positions.list.orgUnit' | translate }}
               <p-select
                 inputId="position-list-sel-2"
                 [ngModel]="orgUnitId()"
@@ -64,7 +74,7 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
                 [options]="orgUnits()"
                 optionLabel="name"
                 optionValue="id"
-                placeholder="All org units"
+                [placeholder]="'positions.list.allOrgUnits' | translate"
                 [showClear]="true"
                 fluid
               />
@@ -72,13 +82,15 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
           }
 
           <label class="position-list__field" for="position-status-filter">
-            Status
+            {{ 'common.status' | translate }}
             <p-select
               inputId="position-status-filter"
-              [options]="statuses"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
               [ngModel]="status()"
               (ngModelChange)="onStatusChange($event)"
-              placeholder="All statuses"
+              [placeholder]="'positions.list.allStatuses' | translate"
               [showClear]="true"
               fluid
             />
@@ -88,12 +100,12 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
         <p-table [value]="positions()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Code</th>
-              <th>Job</th>
-              <th>Org Unit</th>
-              <th>FTE</th>
-              <th>Type</th>
-              <th>Status</th>
+              <th>{{ 'common.code' | translate }}</th>
+              <th>{{ 'positions.list.job' | translate }}</th>
+              <th>{{ 'positions.list.orgUnit' | translate }}</th>
+              <th>{{ 'positions.list.fte' | translate }}</th>
+              <th>{{ 'common.type' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-position>
@@ -102,22 +114,22 @@ const STATUSES = ['Vacant', 'Filled', 'Frozen', 'Abolished'];
               <td>{{ position.jobName }}</td>
               <td>{{ position.orgUnitName }}</td>
               <td>{{ position.fte }}</td>
-              <td>{{ position.employmentType }}</td>
+              <td>{{ employmentTypeLabel(position.employmentType) }}</td>
               <td>
-                <span class="position-list__status" [attr.data-status]="position.status">{{ position.status }}</span>
+                <span class="position-list__status" [attr.data-status]="position.status">{{ statusLabel(position.status) }}</span>
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="6" class="position-list__loading">No positions found.</td></tr>
+            <tr><td colspan="6" class="position-list__loading">{{ 'positions.list.noResults' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         @if (totalCount() > 0) {
           <div class="position-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-            <span class="position-list__pager-label">Page {{ pageNumber() }} of {{ totalPages() }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
+            <span class="position-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
+            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
           </div>
         }
       </div>
@@ -131,8 +143,12 @@ export class PositionListPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly statuses = STATUSES;
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return POSITION_STATUSES.map((s) => ({ value: s.name, label: this.translate.instant(`positions.statuses.${s.translationKey}`) }));
+  });
   protected readonly positions = signal<Position[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -204,6 +220,16 @@ export class PositionListPage {
     this.router.navigate(['/positions', position.id]);
   }
 
+  protected employmentTypeLabel(name: string): string {
+    const type = POSITION_EMPLOYMENT_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`positions.employmentTypes.${type.translationKey}`) : name;
+  }
+
+  protected statusLabel(name: string): string {
+    const status = POSITION_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`positions.statuses.${status.translationKey}`) : name;
+  }
+
   private load(): void {
     this.loading.set(true);
 
@@ -217,7 +243,7 @@ export class PositionListPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load positions.');
+          this.toastService.error(this.translate.instant('positions.toast.loadFailed'));
           this.loading.set(false);
         },
       });

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -17,7 +18,7 @@ import { EmployeeService } from './employee.service';
 @Component({
   selector: 'his-hr-employee-rehire-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,32 +27,39 @@ import { EmployeeService } from './employee.service';
 
       <div class="employee-hire">
         @if (previousEmployee(); as prev) {
-          <h1>Rehire {{ prev.fullName }}</h1>
-          <p class="employee-hire__field">Previously {{ prev.employeeNumber }} · {{ prev.currentJobName }}</p>
+          <h1>{{ 'employees.rehire.title' | translate: { name: prev.fullName } }}</h1>
+          <p class="employee-hire__field">
+            {{ 'employees.rehire.previously' | translate }} {{ prev.employeeNumber }} · {{ prev.currentJobName }}
+          </p>
 
           @if (lastClosedCase(); as lastCase) {
             @if (lastCase.rehireEligible === false && !overrideIneligibilityInput) {
               <p class="employee-hire__field">
-                <strong>Not marked rehire-eligible</strong> at closure of the previous case
-                @if (lastCase.rehireNotes) { ({{ lastCase.rehireNotes }}) }. Check "Override ineligibility" below to proceed anyway.
+                <strong>{{ 'employees.rehire.notEligible' | translate }}</strong> {{ 'employees.rehire.atClosure' | translate }}
+                @if (lastCase.rehireNotes) { ({{ lastCase.rehireNotes }}) }. {{ 'employees.rehire.checkOverride' | translate }}
               </p>
             } @else if (lastCase.rehireEligible === true) {
-              <p class="employee-hire__field">Marked rehire-eligible at closure of the previous case.</p>
+              <p class="employee-hire__field">{{ 'employees.rehire.eligibleMessage' | translate }}</p>
             }
           } @else {
-            <p class="employee-hire__field">No closed offboarding case found for this employee — override will be required.</p>
+            <p class="employee-hire__field">{{ 'employees.rehire.noClosedCase' | translate }}</p>
           }
         }
 
         <form [formGroup]="form" (ngSubmit)="save()" class="employee-hire__card">
-          <div class="employee-hire__section-title">Identification</div>
+          <div class="employee-hire__section-title">{{ 'employees.sections.identification' | translate }}</div>
 
           <div class="employee-hire__row">
-            <gl-input label="Employee Number" formControlName="employeeNumber" [required]="true" placeholder="e.g. EMP-000123" />
+            <gl-input
+              [label]="'employees.fields.employeeNumber' | translate"
+              formControlName="employeeNumber"
+              [required]="true"
+              placeholder="e.g. EMP-000123"
+            />
             <label class="employee-hire__field">
-              Gender <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.gender' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <select class="employee-hire__select" formControlName="gender">
-                @for (g of genders; track g.value) {
+                @for (g of genderOptions(); track g.value) {
                   <option [ngValue]="g.value">{{ g.label }}</option>
                 }
               </select>
@@ -59,59 +67,71 @@ import { EmployeeService } from './employee.service';
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="First Name" formControlName="firstName" [required]="true" />
-            <gl-input label="Last Name" formControlName="lastName" [required]="true" />
+            <gl-input [label]="'employees.fields.firstName' | translate" formControlName="firstName" [required]="true" />
+            <gl-input [label]="'employees.fields.lastName' | translate" formControlName="lastName" [required]="true" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Middle Name" formControlName="middleName" />
-            <gl-input label="Full Name (Arabic)" formControlName="arabicFullName" dir="rtl" />
+            <gl-input [label]="'employees.fields.middleName' | translate" formControlName="middleName" />
+            <gl-input [label]="'employees.fields.arabicFullName' | translate" formControlName="arabicFullName" dir="rtl" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Preferred Name" formControlName="preferredName" />
-            <gl-input type="date" label="Date of Birth" formControlName="dateOfBirth" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input [label]="'employees.fields.preferredName' | translate" formControlName="preferredName" />
+            <gl-input
+              type="date"
+              [label]="'employees.fields.dateOfBirth' | translate"
+              formControlName="dateOfBirth"
+              [required]="true"
+              placeholder="YYYY-MM-DD"
+            />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Nationality" formControlName="nationality" />
-            <gl-input label="National ID" formControlName="nationalId" />
+            <gl-input [label]="'employees.fields.nationality' | translate" formControlName="nationality" />
+            <gl-input [label]="'employees.fields.nationalId' | translate" formControlName="nationalId" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Passport Number" formControlName="passportNumber" />
-            <gl-input label="Marital Status" formControlName="maritalStatus" placeholder="e.g. Single" />
+            <gl-input [label]="'employees.fields.passportNumber' | translate" formControlName="passportNumber" />
+            <gl-input [label]="'employees.fields.maritalStatus' | translate" formControlName="maritalStatus" placeholder="e.g. Single" />
           </div>
 
-          <div class="employee-hire__section-title">Contact</div>
+          <div class="employee-hire__section-title">{{ 'employees.sections.contact' | translate }}</div>
 
           <div class="employee-hire__row">
-            <gl-input label="Phone" formControlName="phoneNumber" />
-            <gl-input label="Mobile" formControlName="mobileNumber" />
-          </div>
-
-          <div class="employee-hire__row">
-            <gl-input label="Personal Email" formControlName="personalEmail" type="email" />
-            <gl-input label="Work Email" formControlName="workEmail" type="email" />
+            <gl-input [label]="'employees.fields.phone' | translate" formControlName="phoneNumber" />
+            <gl-input [label]="'employees.fields.mobile' | translate" formControlName="mobileNumber" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Address" formControlName="addressLine" />
-            <gl-input label="City" formControlName="city" />
+            <gl-input [label]="'employees.fields.personalEmail' | translate" formControlName="personalEmail" type="email" />
+            <gl-input [label]="'employees.fields.workEmail' | translate" formControlName="workEmail" type="email" />
           </div>
 
           <div class="employee-hire__row">
-            <gl-input label="Country" formControlName="country" />
+            <gl-input [label]="'common.address' | translate" formControlName="addressLine" />
+            <gl-input [label]="'common.city' | translate" formControlName="city" />
           </div>
 
-          <div class="employee-hire__section-title">Employment</div>
+          <div class="employee-hire__row">
+            <gl-input [label]="'common.country' | translate" formControlName="country" />
+          </div>
+
+          <div class="employee-hire__section-title">{{ 'employees.sections.employment' | translate }}</div>
 
           <div class="employee-hire__row">
-            <gl-input type="date" label="Hire Date" formControlName="hireDate" [required]="true" placeholder="YYYY-MM-DD" />
+            <gl-input
+              type="date"
+              [label]="'employees.fields.hireDate' | translate"
+              formControlName="hireDate"
+              [required]="true"
+              placeholder="YYYY-MM-DD"
+            />
             <label class="employee-hire__field">
-              Employee Type <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.employeeType' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <select class="employee-hire__select" formControlName="employeeType">
-                @for (t of employeeTypes; track t.value) {
+                @for (t of employeeTypeOptions(); track t.value) {
                   <option [ngValue]="t.value">{{ t.label }}</option>
                 }
               </select>
@@ -120,18 +140,18 @@ import { EmployeeService } from './employee.service';
 
           <div class="employee-hire__row">
             <label class="employee-hire__field">
-              Facility <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'common.facility' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <select class="employee-hire__select" formControlName="facilityId">
-                <option [ngValue]="null">Select facility...</option>
+                <option [ngValue]="null">{{ 'employees.placeholders.selectFacility' | translate }}</option>
                 @for (facility of facilities(); track facility.id) {
                   <option [ngValue]="facility.id">{{ facility.name }}</option>
                 }
               </select>
             </label>
             <label class="employee-hire__field">
-              Org Unit <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.orgUnit' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <select class="employee-hire__select" formControlName="orgUnitId">
-                <option [ngValue]="null">Select org unit...</option>
+                <option [ngValue]="null">{{ 'employees.placeholders.selectOrgUnit' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -141,22 +161,22 @@ import { EmployeeService } from './employee.service';
 
           <div class="employee-hire__row">
             <label class="employee-hire__field">
-              Position (vacant) <span class="employee-hire__required" aria-hidden="true">*</span>
+              {{ 'employees.fields.position' | translate }} <span class="employee-hire__required" aria-hidden="true">*</span>
               <select class="employee-hire__select" formControlName="positionId">
-                <option [ngValue]="null">Select position...</option>
+                <option [ngValue]="null">{{ 'employees.placeholders.selectPosition' | translate }}</option>
                 @for (position of vacantPositions(); track position.id) {
                   <option [ngValue]="position.id">{{ position.code }} — {{ position.jobName }}</option>
                 }
               </select>
             </label>
-            <gl-input label="FTE" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
+            <gl-input [label]="'employees.fields.fte' | translate" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
           </div>
 
           <div class="employee-hire__row">
             <label class="employee-hire__field">
-              Manager
+              {{ 'employees.fields.manager' | translate }}
               <select class="employee-hire__select" formControlName="managerId">
-                <option [ngValue]="null">— (none)</option>
+                <option [ngValue]="null">{{ 'employees.placeholders.noneOption' | translate }}</option>
                 @for (employee of managers(); track employee.id) {
                   <option [ngValue]="employee.id">{{ employee.fullName }}</option>
                 }
@@ -164,16 +184,16 @@ import { EmployeeService } from './employee.service';
             </label>
           </div>
 
-          <div class="employee-hire__section-title">Eligibility</div>
+          <div class="employee-hire__section-title">{{ 'employees.sections.eligibility' | translate }}</div>
 
           <label class="employee-hire__checkbox">
             <input type="checkbox" formControlName="overrideIneligibility" />
-            Override ineligibility (rehire even though not marked eligible, or no closed case exists)
+            {{ 'employees.rehire.overrideCheckbox' | translate }}
           </label>
 
           <div class="employee-hire__actions">
-            <gl-button variant="secondary" (pressed)="cancel()">Cancel</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Rehire</gl-button>
+            <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'employees.rehire.submit' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -191,9 +211,19 @@ export class EmployeeRehirePage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly genders = GENDERS;
-  protected readonly employeeTypes = EMPLOYEE_TYPES;
+  protected readonly genderOptions = computed(() => {
+    this.translate.currentLang();
+    return GENDERS.map((g) => ({ value: g.value, label: this.translate.instant(`employees.types.genders.${this.typeKey(g.name)}`) }));
+  });
+  protected readonly employeeTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return EMPLOYEE_TYPES.map((t) => ({
+      value: t.value,
+      label: this.translate.instant(`employees.types.employeeTypes.${this.typeKey(t.name)}`),
+    }));
+  });
   protected readonly previousEmployee = signal<Employee | null>(null);
   protected readonly lastClosedCase = signal<OffboardingCase | null>(null);
   protected readonly facilities = signal<Facility[]>([]);
@@ -254,7 +284,7 @@ export class EmployeeRehirePage {
         firstName: employee.firstName,
         lastName: employee.lastName,
         middleName: employee.middleName ?? '',
-        gender: this.genders.find((g) => g.name === employee.gender)?.value ?? 1,
+        gender: GENDERS.find((g) => g.name === employee.gender)?.value ?? 1,
         dateOfBirth: employee.dateOfBirth,
         arabicFullName: employee.arabicFullName ?? '',
         preferredName: employee.preferredName ?? '',
@@ -275,6 +305,10 @@ export class EmployeeRehirePage {
     this.offboardingCaseService.list(this.previousEmployeeId, 7 /* Closed */, 1, 1).subscribe((page) => {
       this.lastClosedCase.set(page.items[0] ?? null);
     });
+  }
+
+  private typeKey(name: string): string {
+    return name.charAt(0).toLowerCase() + name.slice(1);
   }
 
   private onFacilityChange(facilityId: string | null): void {
@@ -351,12 +385,12 @@ export class EmployeeRehirePage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Employee rehired.');
+          this.toastService.success(this.translate.instant('employees.toast.rehired'));
           this.saving.set(false);
           this.router.navigate(['/employees', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to rehire employee. Check rehire eligibility or try Override.');
+          this.toastService.error(this.translate.instant('employees.toast.rehireFailed'));
           this.saving.set(false);
         },
       });

@@ -26,21 +26,30 @@ public sealed class GetCareerDevelopmentGapAnalysisQueryHandler(IUnitOfWork unit
             where pc.PositionId == request.TargetPositionId
             join c in dbContext.Competencies.AsNoTracking() on pc.CompetencyId equals c.Id
             orderby c.Name
-            select new { pc.CompetencyId, c.Name, pc.IsMandatory })
+            select new { pc.CompetencyId, c.Name, pc.IsMandatory, pc.RequiredLevel })
             .ToListAsync(cancellationToken);
 
         var employeeCompetencies = await dbContext.EmployeeCompetencies.AsNoTracking()
             .Where(ec => ec.EmployeeId == request.EmployeeId)
-            .ToDictionaryAsync(ec => ec.CompetencyId, ec => ec.Status, cancellationToken);
+            .ToDictionaryAsync(ec => ec.CompetencyId, ec => new { ec.Status, ec.AchievedLevel }, cancellationToken);
 
         var competencies = requiredCompetencies
             .Select(rc =>
             {
-                var isAssessed = employeeCompetencies.TryGetValue(rc.CompetencyId, out var status);
-                var employeeStatus = isAssessed ? status.ToString() : "NotAssessed";
-                var isGap = rc.IsMandatory && (!isAssessed || status != CompetencyAssessmentResult.Competent);
+                var isAssessed = employeeCompetencies.TryGetValue(rc.CompetencyId, out var achieved);
+                var employeeStatus = isAssessed ? achieved!.Status.ToString() : "NotAssessed";
 
-                return new CompetencyGapDto(rc.CompetencyId, rc.Name, rc.IsMandatory, employeeStatus, isGap);
+                // A gap is either the old binary signal (never Competent) OR, now that gap analysis is
+                // level-based (P1 gap-analysis finding), Competent but below the level this specific role
+                // requires (e.g. Competent-at-Novice against a role requiring Expert is still a real gap).
+                var isGap = rc.IsMandatory && (!isAssessed
+                    || achieved!.Status != CompetencyAssessmentResult.Competent
+                    || achieved.AchievedLevel is null
+                    || achieved.AchievedLevel.Value < rc.RequiredLevel);
+
+                return new CompetencyGapDto(
+                    rc.CompetencyId, rc.Name, rc.IsMandatory, employeeStatus, rc.RequiredLevel.ToString(),
+                    isAssessed ? achieved!.AchievedLevel?.ToString() : null, isGap);
             })
             .ToList();
 

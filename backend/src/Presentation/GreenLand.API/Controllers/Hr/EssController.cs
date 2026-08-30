@@ -15,6 +15,7 @@ using GreenLand.Application.Features.Hr.Ess.Preferences;
 using GreenLand.Application.Features.Hr.EmployeePreferences.DTOs;
 using GreenLand.Application.Features.Hr.Ess.Performance;
 using GreenLand.Application.Features.Hr.Ess.Profile;
+using GreenLand.Application.Features.Hr.Ess.Resignation;
 using GreenLand.Application.Features.Hr.Ess.Roster;
 using GreenLand.Application.Features.Hr.Ess.ServiceDesk;
 using GreenLand.Application.Features.Hr.Ess.ShiftSwap;
@@ -151,6 +152,24 @@ public sealed class EssController(ISender sender) : ControllerBase
         [FromQuery] AttendanceAdjustmentStatus? status, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
     {
         var result = await sender.Send(new EssListMyAttendanceCorrectionsQuery(status, pageNumber, pageSize), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    // ---- Resignation ----
+
+    public sealed record ResignationRequestBody(DateOnly RequestedLastWorkingDate, string? Reason);
+
+    [HttpPost("resignation-requests")]
+    public async Task<IActionResult> SubmitResignationRequest([FromBody] ResignationRequestBody request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssSubmitResignationRequestCommand(request.RequestedLastWorkingDate, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("resignation-requests")]
+    public async Task<IActionResult> ListResignationRequests(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssListMyResignationRequestsQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -367,6 +386,19 @@ public sealed class EssController(ISender sender) : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await sender.Send(new EssListMyPerformanceReviewsQuery(cycleId, status, pageNumber, pageSize), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record SelfAssessmentRequest(
+        decimal SelfGoalsScore, decimal SelfCompetenciesScore, decimal SelfBehaviorScore, decimal SelfAttendanceScore, string? SelfComments);
+
+    [HttpPut("performance-reviews/{id:guid}/self-assessment")]
+    public async Task<IActionResult> SubmitMyPerformanceReviewSelfAssessment(Guid id, [FromBody] SelfAssessmentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new EssSubmitMyPerformanceReviewSelfAssessmentCommand(
+                id, request.SelfGoalsScore, request.SelfCompetenciesScore, request.SelfBehaviorScore, request.SelfAttendanceScore, request.SelfComments),
+            cancellationToken);
         return result.ToActionResult(this);
     }
 

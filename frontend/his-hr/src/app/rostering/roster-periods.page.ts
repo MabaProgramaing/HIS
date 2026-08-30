@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -12,10 +13,21 @@ import { OrgUnitService } from '../org-units/org-unit.service';
 import { RosterPeriod } from './roster.models';
 import { RosterPeriodService } from './roster.service';
 
+/** Maps the raw `RosterPeriod.status` value (matches GreenLand.Domain.Entities.Hr.RosterPeriodStatus.ToString()) to `rostering.periodStatuses.*`. */
+const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
+  Draft: 'draft',
+  Review: 'review',
+  Approval: 'approval',
+  Published: 'published',
+  Modified: 'modified',
+  Locked: 'locked',
+  Closed: 'closed',
+};
+
 @Component({
   selector: 'his-hr-roster-periods-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,15 +35,15 @@ import { RosterPeriodService } from './roster.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Roster Periods</h1>
+        <h1>{{ 'rostering.periods.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Roster Period</h2>
+            <h2 class="master-data-page__card-title">{{ 'rostering.periods.newTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="period-facility">
-                Facility
+                {{ 'common.facility' | translate }}
                 <p-select
                   inputId="period-facility"
                   [options]="facilities()"
@@ -40,41 +52,41 @@ import { RosterPeriodService } from './roster.service';
                   [ngModel]="selectedFacilityId()"
                   (ngModelChange)="onFacilityChange($event)"
                   [ngModelOptions]="{ standalone: true }"
-                  placeholder="Select facility..."
+                  [placeholder]="'rostering.periods.selectFacilityPlaceholder' | translate"
                   [showClear]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="period-org-unit">
-                Org Unit <span aria-hidden="true">*</span>
+                {{ 'rostering.periods.orgUnit' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="period-org-unit"
                   formControlName="orgUnitId"
                   [options]="orgUnits()"
                   optionLabel="name"
                   optionValue="id"
-                  placeholder="Select org unit..."
+                  [placeholder]="'rostering.periods.selectOrgUnitPlaceholder' | translate"
                   fluid
                 />
               </label>
-              <gl-input label="Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input label="Period End" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+              <gl-input [label]="'rostering.periods.periodStart' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
+              <gl-input [label]="'rostering.periods.periodEnd' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Period</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'rostering.periods.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Periods</h2>
+            <h2 class="master-data-page__card-title">{{ 'rostering.periods.listTitle' | translate }}</h2>
 
             <p-table [value]="periods()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Org Unit</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Status</th>
+                  <th>{{ 'rostering.periods.orgUnit' | translate }}</th>
+                  <th>{{ 'rostering.periods.columns.start' | translate }}</th>
+                  <th>{{ 'rostering.periods.columns.end' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
@@ -82,11 +94,11 @@ import { RosterPeriodService } from './roster.service';
                   <td>{{ p.orgUnitName }}</td>
                   <td>{{ p.periodStart }}</td>
                   <td>{{ p.periodEnd }}</td>
-                  <td>{{ p.status }}</td>
+                  <td>{{ statusLabel(p.status) }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">No roster periods yet.</td></tr>
+                <tr><td colspan="4" class="master-data-page__empty">{{ 'rostering.periods.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -103,6 +115,7 @@ export class RosterPeriodsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly selectedFacilityId = signal<string | null>(null);
@@ -119,6 +132,11 @@ export class RosterPeriodsPage {
   constructor() {
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadPeriods();
+  }
+
+  protected statusLabel(status: string): string {
+    const key = PERIOD_STATUS_TRANSLATION_KEYS[status] ?? status;
+    return this.translate.instant(`rostering.periodStatuses.${key}`);
   }
 
   protected onFacilityChange(facilityId: string | null | undefined): void {
@@ -148,12 +166,12 @@ export class RosterPeriodsPage {
 
     this.periodService.create(value.orgUnitId, value.periodStart, value.periodEnd, crypto.randomUUID()).subscribe({
       next: (result) => {
-        this.toastService.success('Roster period created.');
+        this.toastService.success(this.translate.instant('rostering.periods.toast.created'));
         this.creating.set(false);
         this.router.navigate(['/roster-periods', result.id]);
       },
       error: () => {
-        this.toastService.error('Failed to create roster period.');
+        this.toastService.error(this.translate.instant('rostering.periods.toast.createFailed'));
         this.creating.set(false);
       },
     });

@@ -9,7 +9,11 @@ namespace GreenLand.Application.Features.Hr.Offboarding.Commands.MarkExperienceC
 /// -- HR renders a certificate-type <c>LetterTemplate</c> for the employee there; this command only flips
 /// the recorded flag on the case once that's done, rather than this phase building a second document engine.
 /// </summary>
-public sealed record MarkExperienceCertificateIssuedCommand(Guid CaseId) : ICommand<Result>, IRequirePermission
+public sealed record MarkExperienceCertificateIssuedCommand(Guid CaseId) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:offboarding:write";
+
+    public string EntityName => "OffboardingCase";
+
+    public string? EntityId => CaseId.ToString();
 }

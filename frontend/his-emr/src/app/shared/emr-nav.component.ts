@@ -1,22 +1,108 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ModuleNavComponent, ModuleNavItem, PermissionService } from '@greenland/his-shared';
 
+interface EmrNavItem extends ModuleNavItem {
+  permission: string;
+}
+
+/**
+ * EMR module navigation, grouped the way the spec structures the module (spec §9): find a patient,
+ * work the clinical worklists, run the theatre and the handover round, then administration. Entries
+ * the signed-in user has no permission for are removed rather than shown and refused (spec §33).
+ *
+ * A group heading only survives permission filtering if something under it does, so a user who can
+ * see none of a section never sees an empty section either -- the heading moves to the first
+ * surviving item of that group.
+ */
 @Component({
   selector: 'his-emr-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items" />`,
+  template: `<gl-module-nav [items]="items()" />`,
 })
 export class EmrNavComponent {
-  protected readonly items: ModuleNavItem[] = [
-    { label: 'Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard' },
-    { label: 'Patients', icon: 'pi-users', routerLink: '/patients' },
-    { label: 'Open Encounters', icon: 'pi-calendar-clock', routerLink: '/open-encounters' },
-    { label: 'Active Alerts', icon: 'pi-bell', routerLink: '/active-alerts' },
-    { label: 'Critical Labs', icon: 'pi-exclamation-triangle', routerLink: '/critical-labs' },
-    { label: 'Pending Referrals', icon: 'pi-share-alt', routerLink: '/pending-referrals' },
-    { label: 'Note Templates', icon: 'pi-file-edit', routerLink: '/note-templates' },
-    { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data' },
-    { label: 'Wards & Beds', icon: 'pi-building', routerLink: '/adt-structure' },
+  private readonly permissionService = inject(PermissionService);
+
+  private readonly allItems: EmrNavItem[] = [
+    { label: 'Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard', permission: 'emr:dashboard:read', group: 'Overview' },
+    { label: 'Patient Search', icon: 'pi-users', routerLink: '/patients', permission: 'emr:patients:read' },
+    { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board', permission: 'emr:adt:read' },
+    { label: 'ED Board', icon: 'pi-truck', routerLink: '/ed-board', permission: 'emr:triage:read' },
+    { label: 'Critical Care', icon: 'pi-heart-fill', routerLink: '/icu-board', permission: 'emr:adt:read' },
+    { label: 'Open Encounters', icon: 'pi-calendar-clock', routerLink: '/open-encounters', permission: 'emr:encounters:read' },
+
+    {
+      label: 'Critical Labs',
+      icon: 'pi-exclamation-triangle',
+      routerLink: '/critical-labs',
+      permission: 'emr:lab-results:read',
+      group: 'Clinical Worklists',
+    },
+    { label: 'Active Alerts', icon: 'pi-bell', routerLink: '/active-alerts', permission: 'emr:alerts:read' },
+    { label: 'Medications Due', icon: 'pi-clock', routerLink: '/medications-due', permission: 'emr:mar:read' },
+    { label: 'Unsigned Notes', icon: 'pi-file-edit', routerLink: '/unsigned-notes', permission: 'emr:clinical-notes:read' },
+    { label: 'Consultations', icon: 'pi-comments', routerLink: '/pending-consultations', permission: 'emr:consultations:read' },
+    { label: 'Referrals', icon: 'pi-share-alt', routerLink: '/pending-referrals', permission: 'emr:referrals:read' },
+    {
+      label: 'Discharge Summaries',
+      icon: 'pi-sign-out',
+      routerLink: '/draft-discharge-summaries',
+      permission: 'emr:discharge:read',
+    },
+
+    { label: 'Theatre List', icon: 'pi-briefcase', routerLink: '/theatre-list', permission: 'emr:surgery:read', group: 'Theatre & Ward Round' },
+    { label: 'Shift Handover', icon: 'pi-sync', routerLink: '/handover', permission: 'emr:handover:read' },
+
+    {
+      label: 'Record Corrections',
+      icon: 'pi-pencil',
+      routerLink: '/record-corrections',
+      permission: 'emr:record-corrections:read',
+      group: 'Governance',
+    },
+    { label: 'Patient Merges', icon: 'pi-users', routerLink: '/patient-merges', permission: 'emr:patient-merge:read' },
+
+    {
+      label: 'Note Templates',
+      icon: 'pi-book',
+      routerLink: '/note-templates',
+      permission: 'emr:clinical-note-templates:read',
+      group: 'Administration',
+    },
+    { label: 'Order Sets', icon: 'pi-list-check', routerLink: '/order-sets', permission: 'emr:order-sets:manage' },
+    { label: 'Decision Support', icon: 'pi-shield', routerLink: '/decision-support', permission: 'emr:decision-support:read' },
+    { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference-data', permission: 'emr:reference-data:read' },
+    { label: 'Growth References', icon: 'pi-chart-line', routerLink: '/growth-references', permission: 'emr:reference-data:read' },
+    { label: 'Early Warning Bands', icon: 'pi-gauge', routerLink: '/early-warning-bands', permission: 'emr:reference-data:read' },
+    { label: 'PACS Viewer', icon: 'pi-images', routerLink: '/pacs-settings', permission: 'emr:reference-data:read' },
+    { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/adt-structure', permission: 'emr:adt:manage' },
   ];
+
+  protected readonly items = computed<ModuleNavItem[]>(() =>
+    carryGroupHeadings(this.allItems, (item) => this.permissionService.hasPermission(item.permission)),
+  );
+}
+
+/**
+ * Filters a grouped nav, moving a heading down to the first item that survives so a group whose
+ * opening item was filtered out does not silently lose its heading.
+ */
+function carryGroupHeadings<T extends ModuleNavItem>(items: T[], keep: (item: T) => boolean): ModuleNavItem[] {
+  const result: ModuleNavItem[] = [];
+  let pendingGroup: string | undefined;
+
+  for (const item of items) {
+    if (item.group) {
+      pendingGroup = item.group;
+    }
+
+    if (!keep(item)) {
+      continue;
+    }
+
+    result.push(pendingGroup ? { ...item, group: pendingGroup } : { ...item, group: undefined });
+    pendingGroup = undefined;
+  }
+
+  return result;
 }

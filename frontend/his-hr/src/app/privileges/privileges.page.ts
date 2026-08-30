@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -10,10 +11,37 @@ import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { CREDENTIAL_CATEGORIES, ClinicalPrivilege, PRIVILEGE_TYPES, PrivilegeRequest } from './privilege.models';
+import {
+  CREDENTIAL_CATEGORIES,
+  ClinicalPrivilege,
+  PRIVILEGE_APPROVAL_STAGES,
+  PRIVILEGE_REQUEST_STATUSES,
+  PRIVILEGE_TYPES,
+  PrivilegeRequest,
+} from './privilege.models';
 import { PrivilegeService } from './privilege.service';
 
 type PrivilegesTab = 'catalog' | 'requests';
+
+/** `CREDENTIAL_CATEGORIES` is shared with the credentials feature and keeps plain English `label`s
+ * there; this local map supplies `privileges.credentialCategories.*` translation keys without
+ * touching that shared model file. */
+const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
+  ProfessionalLicense: 'professionalLicense',
+  ProfessionalRegistration: 'professionalRegistration',
+  UniversityDegree: 'universityDegree',
+  BoardCertification: 'boardCertification',
+  Residency: 'residency',
+  Fellowship: 'fellowship',
+  Specialty: 'specialty',
+  Subspecialty: 'subspecialty',
+  Bls: 'bls',
+  Acls: 'acls',
+  Pals: 'pals',
+  Atls: 'atls',
+  ProfessionalMembership: 'professionalMembership',
+  Other: 'other',
+};
 
 @Component({
   selector: 'his-hr-privileges-page',
@@ -30,6 +58,7 @@ type PrivilegesTab = 'catalog' | 'requests';
     TabsModule,
     TagModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,41 +67,41 @@ type PrivilegesTab = 'catalog' | 'requests';
       </div>
 
       <div class="master-data-page">
-        <h1>Clinical Privileging</h1>
+        <h1>{{ 'privileges.list.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="catalog">Privilege Catalog</p-tab>
-            <p-tab value="requests">Privilege Requests</p-tab>
+            <p-tab value="catalog">{{ 'privileges.list.tabCatalog' | translate }}</p-tab>
+            <p-tab value="requests">{{ 'privileges.list.tabRequests' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
         @if (activeTab() === 'catalog') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Privilege</h2>
+              <h2 class="master-data-page__card-title">{{ 'privileges.list.newPrivilegeTitle' | translate }}</h2>
 
               <form [formGroup]="catalogForm" (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
-                <gl-input label="Code" formControlName="code" [required]="true" placeholder="e.g. APPY" />
-                <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. Perform appendectomy" />
-                <gl-input label="Specialty" formControlName="specialty" />
+                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" [placeholder]="'privileges.list.codePlaceholder' | translate" />
+                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" [placeholder]="'privileges.list.namePlaceholder' | translate" />
+                <gl-input [label]="'privileges.list.specialty' | translate" formControlName="specialty" />
                 <label class="master-data-page__field" for="privilege-credential-category">
-                  Required Credential Category
+                  {{ 'privileges.list.requiredCredentialCategory' | translate }}
                   <p-select
                     inputId="privilege-credential-category"
                     formControlName="requiredCredentialCategory"
-                    [options]="credentialCategories"
+                    [options]="credentialCategoryOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="— (none)"
+                    [placeholder]="'privileges.list.noneOption' | translate"
                     [showClear]="true"
                     fluid
                   />
                 </label>
-                <gl-input label="Description" formControlName="description" />
+                <gl-input [label]="'privileges.list.description' | translate" formControlName="description" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingCatalogEntry()" [disabled]="catalogForm.invalid" (pressed)="createCatalogEntry()">
-                    Add Privilege
+                    {{ 'privileges.list.addPrivilege' | translate }}
                   </gl-button>
                 </div>
               </form>
@@ -80,7 +109,7 @@ type PrivilegesTab = 'catalog' | 'requests';
 
             <section class="master-data-page__card">
               <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">Privilege Catalog</h2>
+                <h2 class="master-data-page__card-title">{{ 'privileges.list.catalogTitle' | translate }}</h2>
                 <label class="master-data-page__toggle" for="privilege-catalog-show-inactive">
                   <p-checkbox
                     inputId="privilege-catalog-show-inactive"
@@ -88,18 +117,18 @@ type PrivilegesTab = 'catalog' | 'requests';
                     [ngModel]="showInactiveCatalog()"
                     (onChange)="toggleShowInactiveCatalog()"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
 
               <p-table [value]="catalog()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Specialty</th>
-                    <th>Status</th>
-                    <th class="master-data-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'privileges.list.specialty' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-p>
@@ -107,16 +136,16 @@ type PrivilegesTab = 'catalog' | 'requests';
                     <td class="master-data-page__code">{{ p.code }}</td>
                     <td>{{ p.name }}</td>
                     <td>{{ p.specialty ?? '—' }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
                       <gl-button variant="ghost" (pressed)="toggleCatalogActive(p)">
-                        {{ p.isActive ? 'Deactivate' : 'Activate' }}
+                        {{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                       </gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No privileges defined yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'privileges.list.catalogEmpty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -126,80 +155,80 @@ type PrivilegesTab = 'catalog' | 'requests';
         @if (activeTab() === 'requests') {
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">New Privilege Request</h2>
+              <h2 class="master-data-page__card-title">{{ 'privileges.list.newRequestTitle' | translate }}</h2>
 
               <form [formGroup]="requestForm" (ngSubmit)="createRequest()" class="master-data-page__form">
                 <label class="master-data-page__field" for="privilege-request-employee">
-                  Employee <span aria-hidden="true">*</span>
+                  {{ 'privileges.list.employee' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="privilege-request-employee"
                     formControlName="employeeId"
                     [options]="employees()"
                     optionLabel="fullName"
                     optionValue="id"
-                    placeholder="Select employee..."
+                    [placeholder]="'privileges.list.selectEmployee' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="privilege-request-privilege">
-                  Privilege <span aria-hidden="true">*</span>
+                  {{ 'privileges.list.privilege' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="privilege-request-privilege"
                     formControlName="clinicalPrivilegeId"
                     [options]="activeCatalog()"
                     optionLabel="name"
                     optionValue="id"
-                    placeholder="Select privilege..."
+                    [placeholder]="'privileges.list.selectPrivilege' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
                 <label class="master-data-page__field" for="privilege-request-type">
-                  Type <span aria-hidden="true">*</span>
+                  {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="privilege-request-type"
                     formControlName="privilegeType"
-                    [options]="privilegeTypes"
+                    [options]="privilegeTypeOptions()"
                     optionLabel="label"
                     optionValue="value"
                     fluid
                   />
                 </label>
-                <gl-input label="Justification" formControlName="justification" [required]="true" />
-                <gl-input label="Supporting Evidence" formControlName="supportingEvidence" />
+                <gl-input [label]="'privileges.list.justification' | translate" formControlName="justification" [required]="true" />
+                <gl-input [label]="'privileges.list.supportingEvidence' | translate" formControlName="supportingEvidence" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingRequest()" [disabled]="requestForm.invalid" (pressed)="createRequest()">
-                    Create Request
+                    {{ 'privileges.list.createRequest' | translate }}
                   </gl-button>
                 </div>
               </form>
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">Privilege Requests</h2>
+              <h2 class="master-data-page__card-title">{{ 'privileges.list.requestsTitle' | translate }}</h2>
 
               <p-table [value]="requests()" [rowHover]="true">
                 <ng-template #header>
                   <tr>
-                    <th>Employee</th>
-                    <th>Privilege</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th>Stage</th>
+                    <th>{{ 'privileges.list.employee' | translate }}</th>
+                    <th>{{ 'privileges.list.privilege' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th>{{ 'privileges.list.stage' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-r>
                   <tr (click)="openRequest(r)" class="master-data-page__row">
                     <td>{{ r.employeeName }}</td>
                     <td>{{ r.clinicalPrivilegeName }}</td>
-                    <td>{{ r.privilegeType }}</td>
-                    <td>{{ r.status }}</td>
-                    <td>{{ r.currentApprovalStage ?? '—' }}</td>
+                    <td>{{ privilegeTypeLabel(r.privilegeType) }}</td>
+                    <td>{{ requestStatusLabel(r.status) }}</td>
+                    <td>{{ approvalStageLabel(r.currentApprovalStage) }}</td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">No privilege requests yet.</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'privileges.list.requestsEmpty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -216,9 +245,19 @@ export class PrivilegesPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly credentialCategories = [...CREDENTIAL_CATEGORIES];
-  protected readonly privilegeTypes = [...PRIVILEGE_TYPES];
+  protected readonly credentialCategoryOptions = computed(() => {
+    this.translate.currentLang();
+    return CREDENTIAL_CATEGORIES.map((c) => ({
+      value: c.value,
+      label: this.translate.instant(`privileges.credentialCategories.${CREDENTIAL_CATEGORY_TRANSLATION_KEYS[c.name] ?? c.name}`),
+    }));
+  });
+  protected readonly privilegeTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return PRIVILEGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`privileges.types.${t.translationKey}`) }));
+  });
   protected readonly activeTab = signal<PrivilegesTab>('catalog');
   protected readonly catalog = signal<ClinicalPrivilege[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((p) => p.isActive));
@@ -251,7 +290,10 @@ export class PrivilegesPage {
   }
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.employeeService.list(null, null, null, false, 1, 200).subscribe({
+      next: (page) => this.employees.set([...page.items]),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
+    });
     this.loadCatalog();
     this.loadRequests();
   }
@@ -271,13 +313,13 @@ export class PrivilegesPage {
 
     this.privilegeService.createCatalogEntry(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Privilege added.');
+        this.toastService.success(this.translate.instant('privileges.toast.privilegeAdded'));
         this.creatingCatalogEntry.set(false);
         this.catalogForm.reset({ requiredCredentialCategory: null });
         this.loadCatalog();
       },
       error: () => {
-        this.toastService.error('Failed to add privilege.');
+        this.toastService.error(this.translate.instant('privileges.toast.addPrivilegeFailed'));
         this.creatingCatalogEntry.set(false);
       },
     });
@@ -288,10 +330,10 @@ export class PrivilegesPage {
 
     this.privilegeService.setCatalogEntryActive(privilege.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Privilege activated.' : 'Privilege deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'privileges.toast.activated' : 'privileges.toast.deactivated'));
         this.loadCatalog();
       },
-      error: () => this.toastService.error('Failed to update privilege status.'),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.updateStatusFailed')),
     });
   }
 
@@ -321,12 +363,12 @@ export class PrivilegesPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success('Privilege request created.');
+          this.toastService.success(this.translate.instant('privileges.toast.requestCreated'));
           this.creatingRequest.set(false);
           this.router.navigate(['/privileges/requests', result.id]);
         },
         error: () => {
-          this.toastService.error('Failed to create privilege request.');
+          this.toastService.error(this.translate.instant('privileges.toast.requestCreateFailed'));
           this.creatingRequest.set(false);
         },
       });
@@ -336,11 +378,36 @@ export class PrivilegesPage {
     this.router.navigate(['/privileges/requests', request.id]);
   }
 
+  protected privilegeTypeLabel(name: string): string {
+    const type = PRIVILEGE_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`privileges.types.${type.translationKey}`) : name;
+  }
+
+  protected requestStatusLabel(name: string): string {
+    const status = PRIVILEGE_REQUEST_STATUSES.find((s) => s.name === name);
+    return status ? this.translate.instant(`privileges.requestStatuses.${status.translationKey}`) : name;
+  }
+
+  protected approvalStageLabel(name: string | null): string {
+    if (!name) {
+      return '—';
+    }
+
+    const stage = PRIVILEGE_APPROVAL_STAGES.find((s) => s.name === name);
+    return stage ? this.translate.instant(`privileges.approvalStages.${stage.translationKey}`) : name;
+  }
+
   private loadCatalog(): void {
-    this.privilegeService.listCatalog(this.showInactiveCatalog()).subscribe((catalog) => this.catalog.set([...catalog]));
+    this.privilegeService.listCatalog(this.showInactiveCatalog()).subscribe({
+      next: (catalog) => this.catalog.set([...catalog]),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
+    });
   }
 
   private loadRequests(): void {
-    this.privilegeService.listRequests(null, null, 1, 50).subscribe((page) => this.requests.set([...page.items]));
+    this.privilegeService.listRequests(null, null, 1, 50).subscribe({
+      next: (page) => this.requests.set([...page.items]),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
+    });
   }
 }

@@ -1,0 +1,139 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import {PermissionService, ToastService} from '@greenland/his-shared';
+import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { RfqStatus, RfqSummary } from './rfq.models';
+import { RfqService } from './rfq.service';
+
+const STATUS_SEVERITY: Record<RfqStatus, 'secondary' | 'info' | 'success' | 'warn' | 'danger'> = {
+  Draft: 'secondary',
+  Sent: 'info',
+  Closed: 'warn',
+  Awarded: 'success',
+  Cancelled: 'secondary',
+};
+
+const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', 'Awarded', 'Cancelled'];
+
+/** P52: requests for quotation list (spec §6.3). */
+@Component({
+  selector: 'his-inventory-rfq-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    InventoryPageComponent,
+    DatePipe,
+    FormsModule,
+    ButtonModule,
+    SelectModule,
+    TableModule,
+    TagModule,
+    TranslatePipe,
+  ],
+  template: `
+    <his-inventory-page [title]="'rfqs.title' | translate"
+      [subtitle]="'rfqs.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:rfqs:write')) {
+        <p-button actions icon="pi pi-plus" [label]="'rfqs.newButton' | translate" routerLink="/rfqs/new" />
+      }
+
+      <div class="rfqs__filters">
+        <div class="inventory-field">
+          <label for="rfq-status">{{ 'common.status' | translate }}</label>
+          <p-select
+            inputId="rfq-status"
+            [options]="statusOptions"
+            [ngModel]="statusFilter()"
+            (ngModelChange)="onStatusChange($event)"
+            [placeholder]="'rfqs.allStatuses' | translate"
+          >
+            <ng-template #selectedItem let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
+            <ng-template #item let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
+          </p-select>
+        </div>
+      </div>
+
+      <div class="rfqs__card">
+        <p-table [value]="rfqs()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
+          <ng-template #header>
+            <tr>
+              <th>{{ 'rfqs.number' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
+              <th>{{ 'rfqs.version' | translate }}</th>
+              <th>{{ 'rfqs.lineCount' | translate }}</th>
+              <th>{{ 'rfqs.responses' | translate }}</th>
+              <th>{{ 'rfqs.responseDue' | translate }}</th>
+              <th>{{ 'common.createdAt' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-r>
+            <tr class="rfqs__row" (click)="open(r)">
+              <td class="rfqs__code">{{ r.number }}</td>
+              <td><p-tag [severity]="severity(r.status)" [value]="'rfqStatus.' + r.status | translate" /></td>
+              <td>v{{ r.version }}</td>
+              <td>{{ r.lineCount }}</td>
+              <td>{{ r.respondedCount }} / {{ r.invitedCount }}</td>
+              <td>{{ r.responseDueDate ? (r.responseDueDate | date: 'yyyy-MM-dd') : '—' }}</td>
+              <td>{{ r.createdAt | date: 'medium' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="7">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-send" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'rfqs.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">{{ 'rfqs.emptySubtitle' | translate }}</p>
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </his-inventory-page>
+  `,
+  styleUrl: './rfqs.page.scss',
+})
+export class RfqListPage {
+  private readonly rfqService = inject(RfqService);
+  private readonly router = inject(Router);
+  private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+  protected readonly permissionService = inject(PermissionService);
+
+  protected readonly rfqs = signal<RfqSummary[]>([]);
+  protected readonly statusFilter = signal<RfqStatus | null>(null);
+  protected readonly statusOptions = STATUS_OPTIONS;
+
+  constructor() {
+    this.load();
+  }
+
+  protected severity(s: RfqStatus) {
+    return STATUS_SEVERITY[s];
+  }
+
+  protected onStatusChange(s: RfqStatus | null): void {
+    this.statusFilter.set(s);
+    this.load();
+  }
+
+  protected open(r: RfqSummary): void {
+    this.router.navigate(['/rfqs', r.id]);
+  }
+
+  private load(): void {
+    this.rfqService.list(this.statusFilter()).subscribe({
+      next: (list) => this.rfqs.set(list),
+      error: () => this.toastService.error(this.translate.instant('rfqs.loadError')),
+    });
+  }
+}

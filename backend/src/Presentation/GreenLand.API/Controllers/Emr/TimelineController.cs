@@ -18,11 +18,13 @@ public sealed class TimelineController(ISender sender) : ControllerBase
         [FromQuery] DateTimeOffset? fromDate,
         [FromQuery] DateTimeOffset? toDate,
         [FromQuery] string? eventType,
+        [FromQuery] string? eventTypePrefix,
         [FromQuery] Guid? afterId,
         [FromQuery] int pageSize,
         CancellationToken cancellationToken)
     {
-        var query = new GetPatientTimelineQuery(patientId, fromDate, toDate, eventType, afterId, pageSize == 0 ? 20 : pageSize);
+        var query = new GetPatientTimelineQuery(
+            patientId, fromDate, toDate, eventType, eventTypePrefix, afterId, pageSize == 0 ? 20 : pageSize);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

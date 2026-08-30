@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -16,7 +17,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, TagModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, TagModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,36 +25,36 @@ import { SuccessionPlanService } from './succession-plans.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Succession Plans</h1>
+        <h1>{{ 'successionPlans.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Succession Plan</h2>
+            <h2 class="master-data-page__card-title">{{ 'successionPlans.list.newPlanTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="succession-position-id">
-                Position <span aria-hidden="true">*</span>
+                {{ 'successionPlans.fields.position' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="succession-position-id"
                   formControlName="positionId"
                   [options]="positionOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select position..."
+                  [placeholder]="'successionPlans.list.selectPositionPlaceholder' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
 
               <label class="master-data-page__field" for="succession-current-holder-employee-id">
-                Current Holder (optional)
+                {{ 'successionPlans.list.currentHolderOptionalLabel' | translate }}
                 <p-select
                   inputId="succession-current-holder-employee-id"
                   formControlName="currentHolderEmployeeId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="— (vacant)"
+                  [placeholder]="'successionPlans.fields.vacantPlaceholder' | translate"
                   [showClear]="true"
                   [filter]="true"
                   fluid
@@ -61,47 +62,47 @@ import { SuccessionPlanService } from './succession-plans.service';
               </label>
 
               <label class="master-data-page__field" for="succession-risk-of-vacancy">
-                Risk of Vacancy
+                {{ 'successionPlans.fields.riskOfVacancy' | translate }}
                 <p-select
                   inputId="succession-risk-of-vacancy"
                   formControlName="riskOfVacancy"
-                  [options]="riskLevels"
+                  [options]="riskLevels()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
 
-              <gl-input label="Notes" formControlName="notes" placeholder="optional" />
+              <gl-input [label]="'successionPlans.fields.notes' | translate" formControlName="notes" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Plan</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'successionPlans.list.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Plans</h2>
+            <h2 class="master-data-page__card-title">{{ 'successionPlans.list.plansTitle' | translate }}</h2>
 
             <p-table [value]="plans()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Position</th>
-                  <th>Current Holder</th>
-                  <th>Risk</th>
-                  <th>Status</th>
+                  <th>{{ 'successionPlans.fields.position' | translate }}</th>
+                  <th>{{ 'successionPlans.fields.currentHolder' | translate }}</th>
+                  <th>{{ 'successionPlans.fields.risk' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
                 <tr (click)="open(p)" class="master-data-page__row">
                   <td>{{ p.positionCode }}</td>
-                  <td>{{ p.currentHolderName ?? 'Vacant' }}</td>
-                  <td>{{ p.riskOfVacancy }}</td>
-                  <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="p.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td>{{ p.currentHolderName ?? ('successionPlans.list.vacant' | translate) }}</td>
+                  <td>{{ riskLevelLabel(p.riskOfVacancy) }}</td>
+                  <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">No succession plans yet.</td></tr>
+                <tr><td colspan="4" class="master-data-page__empty">{{ 'successionPlans.list.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -118,8 +119,12 @@ export class SuccessionPlansPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly riskLevels = [...RISK_LEVELS];
+  protected readonly riskLevels = computed(() => {
+    this.translate.currentLang();
+    return RISK_LEVELS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.riskLevels.${r.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly positions = signal<Position[]>([]);
   protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
@@ -137,6 +142,11 @@ export class SuccessionPlansPage {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
     this.loadPlans();
+  }
+
+  protected riskLevelLabel(name: string): string {
+    const level = RISK_LEVELS.find((r) => r.name === name);
+    return level ? this.translate.instant(`successionPlans.riskLevels.${level.translationKey}`) : name;
   }
 
   protected create(): void {
@@ -159,12 +169,12 @@ export class SuccessionPlansPage {
       )
       .subscribe({
         next: (id) => {
-          this.toastService.success('Succession plan created.');
+          this.toastService.success(this.translate.instant('successionPlans.toast.created'));
           this.creating.set(false);
           this.router.navigate(['/succession-plans', id]);
         },
         error: () => {
-          this.toastService.error('Failed to create succession plan. A plan may already exist for that position.');
+          this.toastService.error(this.translate.instant('successionPlans.toast.createFailed'));
           this.creating.set(false);
         },
       });

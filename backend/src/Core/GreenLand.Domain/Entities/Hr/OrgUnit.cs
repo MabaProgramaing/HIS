@@ -25,6 +25,14 @@ public sealed class OrgUnit : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Who currently heads this unit (P1 gap-analysis finding: no such concept existed at all)
+    /// -- a single, always-current field rather than a separate "acting" variant, since "acting" and
+    /// "permanent" both answer the same real question ("who do I report to as this unit's head right
+    /// now") and modeling them as two competing fields would just create ambiguity about which one is
+    /// authoritative. Set via <see cref="SetHead"/>/<see cref="ClearHead"/>, not tracked historically here
+    /// -- see those methods' own doc comments for why.</summary>
+    public Guid? HeadEmployeeId { get; private set; }
+
     private OrgUnit()
     {
     }
@@ -83,4 +91,16 @@ public sealed class OrgUnit : AuditableEntity
     public void Activate() => IsActive = true;
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>Assigns (or reassigns) this unit's head. The handler validates the employee exists;
+    /// this method only guards against an empty id.</summary>
+    public void SetHead(Guid employeeId)
+    {
+        if (employeeId == Guid.Empty)
+            throw new ArgumentException("Employee is required.", nameof(employeeId));
+
+        HeadEmployeeId = employeeId;
+    }
+
+    public void ClearHead() => HeadEmployeeId = null;
 }

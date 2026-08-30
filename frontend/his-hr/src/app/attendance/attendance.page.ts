@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -8,10 +10,17 @@ import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { AttendanceRecord, MANUAL_ATTENDANCE_SOURCES, PUNCH_TYPES, RawAttendanceTransaction } from './attendance.models';
+import {
+  ATTENDANCE_SOURCES,
+  AttendanceRecalculationBacklogItem,
+  AttendanceRecord,
+  MANUAL_ATTENDANCE_SOURCES,
+  PUNCH_TYPES,
+  RawAttendanceTransaction,
+} from './attendance.models';
 import { AttendanceService } from './attendance.service';
 
-type AttendanceTab = 'records' | 'raw';
+type AttendanceTab = 'records' | 'raw' | 'backlog';
 
 @Component({
   selector: 'his-hr-attendance-page',
@@ -26,6 +35,7 @@ type AttendanceTab = 'records' | 'raw';
     TableModule,
     TabsModule,
     HrNavComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -34,34 +44,37 @@ type AttendanceTab = 'records' | 'raw';
       </div>
 
       <div class="master-data-page">
-        <h1>Attendance</h1>
+        <h1>{{ 'attendance.title' | translate }}</h1>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
           <p-tablist>
-            <p-tab value="records">Attendance Records</p-tab>
-            <p-tab value="raw">Raw Punches</p-tab>
+            <p-tab value="records">{{ 'attendance.tabs.records' | translate }}</p-tab>
+            <p-tab value="raw">{{ 'attendance.tabs.raw' | translate }}</p-tab>
+            <p-tab value="backlog">{{ 'attendance.tabs.backlog' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
-        <div class="eval-page__row">
-          <label class="master-data-page__field" for="attendance-employee-filter">
-            Employee
-            <p-select
-              inputId="attendance-employee-filter"
-              [(ngModel)]="employeeIdFilter"
-              [ngModelOptions]="{ standalone: true }"
-              [options]="employees()"
-              optionLabel="fullName"
-              optionValue="id"
-              placeholder="All employees"
-              [showClear]="true"
-              [filter]="true"
-              fluid
-            />
-          </label>
-          <gl-input label="From" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
-          <gl-input label="To" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
-        </div>
+        @if (activeTab() !== 'backlog') {
+          <div class="eval-page__row">
+            <label class="master-data-page__field" for="attendance-employee-filter">
+              {{ 'attendance.employee' | translate }}
+              <p-select
+                inputId="attendance-employee-filter"
+                [(ngModel)]="employeeIdFilter"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                [placeholder]="'attendance.allEmployees' | translate"
+                [showClear]="true"
+                [filter]="true"
+                fluid
+              />
+            </label>
+            <gl-input [label]="'attendance.from' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
+            <gl-input [label]="'attendance.to' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
+          </div>
+        }
 
         @if (activeTab() === 'records') {
           <div class="eval-page__actions">
@@ -72,11 +85,11 @@ type AttendanceTab = 'records' | 'raw';
                 [(ngModel)]="exceptionsOnlyFilter"
                 [ngModelOptions]="{ standalone: true }"
               />
-              Exceptions only
+              {{ 'attendance.records.exceptionsOnly' | translate }}
             </label>
-            <gl-button (pressed)="loadRecords()">Apply Filter</gl-button>
+            <gl-button (pressed)="loadRecords()">{{ 'attendance.applyFilter' | translate }}</gl-button>
             @if (employeeIdFilter) {
-              <gl-button variant="secondary" [loading]="recalculating()" (pressed)="recalculate()">Recalculate</gl-button>
+              <gl-button variant="secondary" [loading]="recalculating()" (pressed)="recalculate()">{{ 'attendance.records.recalculate' | translate }}</gl-button>
             }
           </div>
 
@@ -84,15 +97,15 @@ type AttendanceTab = 'records' | 'raw';
             <p-table [value]="records()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Date</th>
-                  <th>Shift</th>
-                  <th>Check In</th>
-                  <th>Check Out</th>
-                  <th>Working</th>
-                  <th>Late</th>
-                  <th>Overtime</th>
-                  <th>Flags</th>
+                  <th>{{ 'attendance.employee' | translate }}</th>
+                  <th>{{ 'attendance.records.columnDate' | translate }}</th>
+                  <th>{{ 'attendance.records.columnShift' | translate }}</th>
+                  <th>{{ 'attendance.records.columnCheckIn' | translate }}</th>
+                  <th>{{ 'attendance.records.columnCheckOut' | translate }}</th>
+                  <th>{{ 'attendance.records.columnWorking' | translate }}</th>
+                  <th>{{ 'attendance.records.columnLate' | translate }}</th>
+                  <th>{{ 'attendance.records.columnOvertime' | translate }}</th>
+                  <th>{{ 'attendance.records.columnFlags' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-r>
@@ -106,15 +119,15 @@ type AttendanceTab = 'records' | 'raw';
                   <td>{{ r.lateMinutes }}m</td>
                   <td>{{ r.overtimeMinutes }}m</td>
                   <td>
-                    @if (r.isAbsent) { <span class="eval-page__status-badge">Absent</span> }
-                    @if (r.hasMissingPunch) { <span class="eval-page__status-badge">Missing Punch</span> }
-                    @if (r.isWeekend) { <span class="eval-page__status-badge">Weekend</span> }
-                    @if (r.isHoliday) { <span class="eval-page__status-badge">Holiday</span> }
+                    @if (r.isAbsent) { <span class="eval-page__status-badge">{{ 'attendance.records.flagAbsent' | translate }}</span> }
+                    @if (r.hasMissingPunch) { <span class="eval-page__status-badge">{{ 'attendance.records.flagMissingPunch' | translate }}</span> }
+                    @if (r.isWeekend) { <span class="eval-page__status-badge">{{ 'attendance.records.flagWeekend' | translate }}</span> }
+                    @if (r.isHoliday) { <span class="eval-page__status-badge">{{ 'attendance.records.flagHoliday' | translate }}</span> }
                   </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="9" class="master-data-page__empty">No attendance records for this range.</td></tr>
+                <tr><td colspan="9" class="master-data-page__empty">{{ 'attendance.records.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -122,10 +135,10 @@ type AttendanceTab = 'records' | 'raw';
 
         @if (activeTab() === 'raw') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Record Manual Punch</h2>
+            <h2 class="master-data-page__card-title">{{ 'attendance.raw.recordPunchTitle' | translate }}</h2>
             <div class="eval-page__row">
               <label class="master-data-page__field" for="punch-employee">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'attendance.employee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="punch-employee"
                   [(ngModel)]="punchEmployeeIdInput"
@@ -133,18 +146,18 @@ type AttendanceTab = 'records' | 'raw';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select employee..."
+                  [placeholder]="'attendance.raw.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="punch-type">
-                Punch Type <span aria-hidden="true">*</span>
+                {{ 'attendance.raw.punchTypeLabel' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="punch-type"
                   [(ngModel)]="punchTypeInput"
                   [ngModelOptions]="{ standalone: true }"
-                  [options]="punchTypes"
+                  [options]="punchTypes()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -152,14 +165,14 @@ type AttendanceTab = 'records' | 'raw';
               </label>
             </div>
             <div class="eval-page__row">
-              <gl-input label="Punch Timestamp (UTC)" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" [(ngModel)]="punchTimestampInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [label]="'attendance.raw.punchTimestamp' | translate" type="text" placeholder="YYYY-MM-DDTHH:mm:ssZ" [(ngModel)]="punchTimestampInput" [ngModelOptions]="{ standalone: true }" />
               <label class="master-data-page__field" for="punch-source">
-                Source
+                {{ 'attendance.source' | translate }}
                 <p-select
                   inputId="punch-source"
                   [(ngModel)]="punchSourceInput"
                   [ngModelOptions]="{ standalone: true }"
-                  [options]="sources"
+                  [options]="sources()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
@@ -168,39 +181,72 @@ type AttendanceTab = 'records' | 'raw';
             </div>
             <div class="master-data-page__form-actions">
               <gl-button [loading]="recordingPunch()" [disabled]="!punchEmployeeIdInput || !punchTimestampInput" (pressed)="recordManualPunch()">
-                Record Punch
+                {{ 'attendance.raw.recordButton' | translate }}
               </gl-button>
             </div>
           </section>
 
           <div class="master-data-page__form-actions">
-            <gl-button (pressed)="loadRawTransactions()">Apply Filter</gl-button>
+            <gl-button (pressed)="loadRawTransactions()">{{ 'attendance.applyFilter' | translate }}</gl-button>
           </div>
 
           <section class="master-data-page__card">
             <p-table [value]="rawTransactions()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Employee</th>
-                  <th>Timestamp (UTC)</th>
-                  <th>Type</th>
-                  <th>Source</th>
-                  <th>Device</th>
-                  <th>Location</th>
+                  <th>{{ 'attendance.employee' | translate }}</th>
+                  <th>{{ 'attendance.raw.columnTimestamp' | translate }}</th>
+                  <th>{{ 'attendance.raw.columnType' | translate }}</th>
+                  <th>{{ 'attendance.source' | translate }}</th>
+                  <th>{{ 'attendance.raw.columnDevice' | translate }}</th>
+                  <th>{{ 'attendance.raw.columnLocation' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-t>
                 <tr>
                   <td>{{ t.employeeName }}</td>
                   <td>{{ t.punchTimestamp }}</td>
-                  <td>{{ t.punchType }}</td>
-                  <td>{{ t.source }}</td>
+                  <td>{{ punchTypeLabel(t.punchType) }}</td>
+                  <td>{{ sourceLabel(t.source) }}</td>
                   <td>{{ t.deviceName ?? '—' }}</td>
                   <td>{{ t.location ?? '—' }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">No raw punches for this range.</td></tr>
+                <tr><td colspan="6" class="master-data-page__empty">{{ 'attendance.raw.empty' | translate }}</td></tr>
+              </ng-template>
+            </p-table>
+          </section>
+        }
+
+        @if (activeTab() === 'backlog') {
+          <section class="master-data-page__card">
+            <div class="master-data-page__card-header">
+              <h2 class="master-data-page__card-title">{{ 'attendance.backlog.title' | translate }}</h2>
+              <gl-button variant="secondary" (pressed)="loadBacklog()">{{ 'attendance.applyFilter' | translate }}</gl-button>
+            </div>
+            <p>{{ 'attendance.backlog.description' | translate }}</p>
+            <p-table [value]="backlog()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>{{ 'attendance.employee' | translate }}</th>
+                  <th>{{ 'attendance.backlog.columnDate' | translate }}</th>
+                  <th>{{ 'attendance.backlog.columnDetectedAt' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-b>
+                <tr>
+                  <td>{{ b.employeeName }}</td>
+                  <td>{{ b.attendanceDate }}</td>
+                  <td>{{ b.detectedAt.substring(0, 16) }}</td>
+                  <td class="master-data-page__actions-col">
+                    <gl-button variant="ghost" (pressed)="createAdjustmentFor(b)">{{ 'attendance.backlog.createAdjustment' | translate }}</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">{{ 'attendance.backlog.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -214,13 +260,22 @@ export class AttendancePage {
   private readonly attendanceService = inject(AttendanceService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
-  protected readonly punchTypes = [...PUNCH_TYPES];
-  protected readonly sources = [...MANUAL_ATTENDANCE_SOURCES];
+  protected readonly punchTypes = computed(() => {
+    this.translate.currentLang();
+    return PUNCH_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`attendance.punchTypes.${t.translationKey}`) }));
+  });
+  protected readonly sources = computed(() => {
+    this.translate.currentLang();
+    return MANUAL_ATTENDANCE_SOURCES.map((s) => ({ value: s.value, label: this.translate.instant(`attendance.sources.${s.translationKey}`) }));
+  });
   protected readonly activeTab = signal<AttendanceTab>('records');
   protected readonly employees = signal<Employee[]>([]);
   protected readonly records = signal<AttendanceRecord[]>([]);
   protected readonly rawTransactions = signal<RawAttendanceTransaction[]>([]);
+  protected readonly backlog = signal<AttendanceRecalculationBacklogItem[]>([]);
   protected readonly recalculating = signal(false);
   protected readonly recordingPunch = signal(false);
 
@@ -247,23 +302,50 @@ export class AttendancePage {
   }
 
   protected onTabChange(value: string | number | undefined): void {
-    if (value !== undefined) {
-      this.activeTab.set(value as AttendanceTab);
+    if (value === undefined) {
+      return;
     }
+
+    this.activeTab.set(value as AttendanceTab);
+
+    if (value === 'backlog' && this.backlog().length === 0) {
+      this.loadBacklog();
+    }
+  }
+
+  protected punchTypeLabel(name: string): string {
+    const type = PUNCH_TYPES.find((t) => t.name === name);
+    return type ? this.translate.instant(`attendance.punchTypes.${type.translationKey}`) : name;
+  }
+
+  protected sourceLabel(name: string): string {
+    const source = ATTENDANCE_SOURCES.find((s) => s.name === name);
+    return source ? this.translate.instant(`attendance.sources.${source.translationKey}`) : name;
   }
 
   protected loadRecords(): void {
     this.attendanceService.listRecords(this.employeeIdFilter, this.dateFromFilter, this.dateToFilter, this.exceptionsOnlyFilter).subscribe({
       next: (records) => this.records.set([...records]),
-      error: () => this.toastService.error('Failed to load attendance records.'),
+      error: () => this.toastService.error(this.translate.instant('attendance.toast.loadRecordsFailed')),
     });
   }
 
   protected loadRawTransactions(): void {
     this.attendanceService.listRawTransactions(this.employeeIdFilter, null, this.dateFromFilter, this.dateToFilter).subscribe({
       next: (transactions) => this.rawTransactions.set([...transactions]),
-      error: () => this.toastService.error('Failed to load raw punches.'),
+      error: () => this.toastService.error(this.translate.instant('attendance.toast.loadRawFailed')),
     });
+  }
+
+  protected loadBacklog(): void {
+    this.attendanceService.getRecalculationBacklog().subscribe({
+      next: (items) => this.backlog.set([...items]),
+      error: () => this.toastService.error(this.translate.instant('attendance.toast.loadBacklogFailed')),
+    });
+  }
+
+  protected createAdjustmentFor(item: AttendanceRecalculationBacklogItem): void {
+    this.router.navigate(['/attendance-adjustments'], { queryParams: { employeeId: item.employeeId, attendanceDate: item.attendanceDate } });
   }
 
   protected recalculate(): void {
@@ -275,12 +357,12 @@ export class AttendancePage {
 
     this.attendanceService.recalculate(this.employeeIdFilter, this.dateFromFilter, this.dateToFilter).subscribe({
       next: () => {
-        this.toastService.success('Attendance recalculated.');
+        this.toastService.success(this.translate.instant('attendance.toast.recalculated'));
         this.recalculating.set(false);
         this.loadRecords();
       },
       error: () => {
-        this.toastService.error('Failed to recalculate attendance.');
+        this.toastService.error(this.translate.instant('attendance.toast.recalculateFailed'));
         this.recalculating.set(false);
       },
     });
@@ -306,14 +388,14 @@ export class AttendancePage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Punch recorded.');
+          this.toastService.success(this.translate.instant('attendance.toast.punchRecorded'));
           this.recordingPunch.set(false);
           this.punchTimestampInput = '';
           this.loadRawTransactions();
           this.loadRecords();
         },
         error: () => {
-          this.toastService.error('Failed to record punch.');
+          this.toastService.error(this.translate.instant('attendance.toast.recordPunchFailed'));
           this.recordingPunch.set(false);
         },
       });

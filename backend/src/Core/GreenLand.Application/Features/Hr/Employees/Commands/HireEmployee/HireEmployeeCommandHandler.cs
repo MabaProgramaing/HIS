@@ -9,7 +9,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.Employees.Commands.HireEmployee;
 
-public sealed class HireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+/// <summary>A future-dated <see cref="HireEmployeeCommand.HireDate"/> lands the new employee on
+/// <see cref="EmploymentStatus.PreHire"/> (P1 gap-analysis finding), not the ordinary
+/// Active/<c>IsActive</c>-true default -- see <see cref="Employee.MarkAsPreHire"/>. A same-day-or-past
+/// hire date is completely unaffected and keeps the original behavior exactly.</summary>
+public sealed class HireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<HireEmployeeCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(HireEmployeeCommand request, CancellationToken cancellationToken)
@@ -93,6 +97,9 @@ public sealed class HireEmployeeCommandHandler(IUnitOfWork unitOfWork, IApplicat
             request.AddressLine,
             request.City,
             request.Country);
+
+        if (request.HireDate > DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date))
+            employee.MarkAsPreHire();
 
         await employeeRepository.AddAsync(employee, cancellationToken);
 

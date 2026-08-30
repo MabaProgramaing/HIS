@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { OPPE_RESULTS, OppeEvaluation } from './oppe.models';
+import { OPPE_RESULTS, OPPE_STATUSES, OppeEvaluation } from './oppe.models';
 import { OppeService } from './oppe.service';
 
 @Component({
   selector: 'his-hr-oppe-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -19,41 +20,41 @@ import { OppeService } from './oppe.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Ongoing Professional Practice Evaluation (OPPE)</h1>
+        <h1>{{ 'oppe.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Evaluation</h2>
+            <h2 class="master-data-page__card-title">{{ 'oppe.form.newTitle' | translate }}</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="oppe-employee">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'oppe.form.employeeLabel' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="oppe-employee"
                   formControlName="employeeId"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select employee..."
+                  [placeholder]="'oppe.form.selectEmployeePlaceholder' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
-              <gl-input label="Period Start" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input label="Period End" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
-              <gl-input label="Metrics Summary" formControlName="metricsSummary" />
-              <gl-input label="Notes" formControlName="notes" />
+              <gl-input [label]="'oppe.form.periodStart' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
+              <gl-input [label]="'oppe.form.periodEnd' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+              <gl-input [label]="'oppe.form.metricsSummary' | translate" formControlName="metricsSummary" />
+              <gl-input [label]="'oppe.form.notes' | translate" formControlName="notes" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">Create Evaluation</gl-button>
+                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'oppe.form.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Evaluations</h2>
+            <h2 class="master-data-page__card-title">{{ 'oppe.list.title' | translate }}</h2>
 
             @if (evaluations().length === 0) {
-              <p class="master-data-page__empty">No OPPE evaluations yet.</p>
+              <p class="master-data-page__empty">{{ 'oppe.list.empty' | translate }}</p>
             } @else {
               <div class="eval-page__list">
                 @for (evaluation of evaluations(); track evaluation.id) {
@@ -61,8 +62,8 @@ import { OppeService } from './oppe.service';
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(evaluation.id)">
                       <span>{{ evaluation.employeeName }}</span>
                       <span>{{ evaluation.periodStart }} – {{ evaluation.periodEnd }}</span>
-                      <span>{{ evaluation.overallResult ?? '—' }}</span>
-                      <span class="eval-page__status-badge">{{ evaluation.status }}</span>
+                      <span>{{ evaluation.overallResult ? oppeResultLabel(evaluation.overallResult) : '—' }}</span>
+                      <span class="eval-page__status-badge">{{ oppeStatusLabel(evaluation.status) }}</span>
                     </button>
 
                     @if (expandedId() === evaluation.id) {
@@ -73,16 +74,16 @@ import { OppeService } from './oppe.service';
 
                         @if (evaluation.status === 'InProgress') {
                           <div class="eval-page__row">
-                            <gl-input label="Update Metrics Summary" [(ngModel)]="metricsInput" [ngModelOptions]="{ standalone: true }" />
-                            <gl-input label="Notes" [(ngModel)]="notesInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [label]="'oppe.detail.updateMetricsLabel' | translate" [(ngModel)]="metricsInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [label]="'oppe.form.notes' | translate" [(ngModel)]="notesInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <div class="eval-page__actions">
-                            <gl-button variant="secondary" (pressed)="updateMetrics(evaluation)">Update Metrics</gl-button>
+                            <gl-button variant="secondary" (pressed)="updateMetrics(evaluation)">{{ 'oppe.detail.updateMetricsButton' | translate }}</gl-button>
                           </div>
 
                           <div class="eval-page__row">
                             <label class="master-data-page__field" for="oppe-reviewer">
-                              Reviewer
+                              {{ 'oppe.detail.reviewerLabel' | translate }}
                               <p-select
                                 inputId="oppe-reviewer"
                                 [(ngModel)]="reviewerIdInput"
@@ -90,18 +91,18 @@ import { OppeService } from './oppe.service';
                                 [options]="employees()"
                                 optionLabel="fullName"
                                 optionValue="id"
-                                placeholder="Select reviewer..."
+                                [placeholder]="'oppe.detail.selectReviewerPlaceholder' | translate"
                                 [filter]="true"
                                 fluid
                               />
                             </label>
                             <label class="master-data-page__field" for="oppe-overall-result">
-                              Overall Result
+                              {{ 'oppe.detail.overallResultLabel' | translate }}
                               <p-select
                                 inputId="oppe-overall-result"
                                 [(ngModel)]="overallResultInput"
                                 [ngModelOptions]="{ standalone: true }"
-                                [options]="results"
+                                [options]="results()"
                                 optionLabel="label"
                                 optionValue="value"
                                 fluid
@@ -109,7 +110,7 @@ import { OppeService } from './oppe.service';
                             </label>
                           </div>
                           <div class="eval-page__actions">
-                            <gl-button [disabled]="!reviewerIdInput" (pressed)="complete(evaluation)">Complete Evaluation</gl-button>
+                            <gl-button [disabled]="!reviewerIdInput" (pressed)="complete(evaluation)">{{ 'oppe.detail.completeButton' | translate }}</gl-button>
                           </div>
                         }
                       </div>
@@ -130,8 +131,12 @@ export class OppePage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
-  protected readonly results = [...OPPE_RESULTS];
+  protected readonly results = computed(() => {
+    this.translate.currentLang();
+    return OPPE_RESULTS.map((r) => ({ value: r.value, label: this.translate.instant(`oppe.results.${r.translationKey}`) }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly evaluations = signal<OppeEvaluation[]>([]);
   protected readonly creating = signal(false);
@@ -153,6 +158,16 @@ export class OppePage {
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.load();
+  }
+
+  protected oppeResultLabel(resultName: string): string {
+    const result = OPPE_RESULTS.find((r) => r.name === resultName);
+    return result ? this.translate.instant(`oppe.results.${result.translationKey}`) : resultName;
+  }
+
+  protected oppeStatusLabel(statusName: string): string {
+    const status = OPPE_STATUSES.find((s) => s.name === statusName);
+    return status ? this.translate.instant(`oppe.statuses.${status.translationKey}`) : statusName;
   }
 
   protected toggleExpanded(id: string): void {
@@ -178,13 +193,13 @@ export class OppePage {
 
     this.oppeService.create(value.employeeId, value.periodStart, value.periodEnd, value.metricsSummary, value.notes, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('OPPE evaluation created.');
+        this.toastService.success(this.translate.instant('oppe.toast.created'));
         this.creating.set(false);
         this.createForm.reset();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to create evaluation.');
+        this.toastService.error(this.translate.instant('oppe.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -193,10 +208,10 @@ export class OppePage {
   protected updateMetrics(evaluation: OppeEvaluation): void {
     this.oppeService.updateMetrics(evaluation.id, this.metricsInput || null, this.notesInput || null).subscribe({
       next: () => {
-        this.toastService.success('Metrics updated.');
+        this.toastService.success(this.translate.instant('oppe.toast.metricsUpdated'));
         this.load();
       },
-      error: () => this.toastService.error('Failed to update metrics.'),
+      error: () => this.toastService.error(this.translate.instant('oppe.toast.updateMetricsFailed')),
     });
   }
 
@@ -207,11 +222,11 @@ export class OppePage {
 
     this.oppeService.complete(evaluation.id, this.reviewerIdInput, this.overallResultInput).subscribe({
       next: () => {
-        this.toastService.success('Evaluation completed.');
+        this.toastService.success(this.translate.instant('oppe.toast.completed'));
         this.expandedId.set(null);
         this.load();
       },
-      error: () => this.toastService.error('Failed to complete evaluation.'),
+      error: () => this.toastService.error(this.translate.instant('oppe.toast.completeFailed')),
     });
   }
 

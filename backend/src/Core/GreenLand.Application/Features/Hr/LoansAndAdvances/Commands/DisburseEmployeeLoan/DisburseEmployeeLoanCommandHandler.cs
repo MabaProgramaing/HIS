@@ -22,6 +22,11 @@ public sealed class DisburseEmployeeLoanCommandHandler(IUnitOfWork unitOfWork, I
         loan.Disburse(dateTimeProvider.UtcNow);
 
         repository.Update(loan);
+
+        await LoanLedgerPoster.PostAsync(
+            unitOfWork, loan, LoanLedgerEntryType.Disbursed, loan.TotalRepayable, DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date),
+            "EmployeeLoan", loan.Id, null, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

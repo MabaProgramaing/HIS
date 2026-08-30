@@ -1,19 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
 import { RosterEntry, RosterPeriod } from '../rostering/roster.models';
 import { RosterPeriodService } from '../rostering/roster.service';
-import { SHIFT_SWAP_TYPES, ShiftSwapRequest } from './shift-marketplace.models';
+import { SHIFT_SWAP_STATUSES, SHIFT_SWAP_TYPES, ShiftSwapRequest } from './shift-marketplace.models';
 import { ShiftMarketplaceService } from './shift-marketplace.service';
 
 @Component({
   selector: 'his-hr-shift-marketplace-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,13 +22,13 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
       </div>
 
       <div class="master-data-page">
-        <h1>Shift Marketplace</h1>
+        <h1>{{ 'shiftMarketplace.title' | translate }}</h1>
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">New Request</h2>
+          <h2 class="master-data-page__card-title">{{ 'shiftMarketplace.form.title' | translate }}</h2>
 
           <label class="master-data-page__field" for="marketplace-period">
-            Roster Period <span aria-hidden="true">*</span>
+            {{ 'shiftMarketplace.form.rosterPeriod' | translate }} <span aria-hidden="true">*</span>
             <p-select
               inputId="marketplace-period"
               [options]="periodOptions()"
@@ -36,7 +37,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
               [ngModel]="selectedPeriodId()"
               (ngModelChange)="onPeriodChange($event)"
               [ngModelOptions]="{ standalone: true }"
-              placeholder="Select a roster period..."
+              [placeholder]="'shiftMarketplace.form.selectRosterPeriod' | translate"
               [showClear]="true"
               [filter]="true"
               fluid
@@ -46,19 +47,19 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
           @if (selectedPeriodId()) {
             <div class="eval-page__row">
               <label class="master-data-page__field" for="marketplace-type">
-                Type <span aria-hidden="true">*</span>
+                {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="marketplace-type"
                   [(ngModel)]="typeInput"
                   [ngModelOptions]="{ standalone: true }"
-                  [options]="types"
+                  [options]="types()"
                   optionLabel="label"
                   optionValue="value"
                   fluid
                 />
               </label>
               <label class="master-data-page__field" for="marketplace-requester-entry">
-                Requester Entry <span aria-hidden="true">*</span>
+                {{ 'shiftMarketplace.form.requesterEntry' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="marketplace-requester-entry"
                   [(ngModel)]="requesterEntryIdInput"
@@ -66,7 +67,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                   [options]="entryOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select entry..."
+                  [placeholder]="'shiftMarketplace.form.selectEntry' | translate"
                   [filter]="true"
                   fluid
                 />
@@ -74,7 +75,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
             </div>
             <div class="eval-page__row">
               <label class="master-data-page__field" for="marketplace-target-employee">
-                Target Employee <span aria-hidden="true">*</span>
+                {{ 'shiftMarketplace.form.targetEmployee' | translate }} <span aria-hidden="true">*</span>
                 <p-select
                   inputId="marketplace-target-employee"
                   [(ngModel)]="targetEmployeeIdInput"
@@ -82,14 +83,14 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
-                  placeholder="Select employee..."
+                  [placeholder]="'shiftMarketplace.selectEmployee' | translate"
                   [filter]="true"
                   fluid
                 />
               </label>
               @if (typeInput === 1) {
                 <label class="master-data-page__field" for="marketplace-target-entry">
-                  Target Entry (given in exchange) <span aria-hidden="true">*</span>
+                  {{ 'shiftMarketplace.form.targetEntry' | translate }} <span aria-hidden="true">*</span>
                   <p-select
                     inputId="marketplace-target-entry"
                     [(ngModel)]="targetEntryIdInput"
@@ -97,47 +98,49 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                     [options]="entryOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Select entry..."
+                    [placeholder]="'shiftMarketplace.form.selectEntry' | translate"
                     [filter]="true"
                     fluid
                   />
                 </label>
               }
             </div>
-            <gl-input label="Reason" [(ngModel)]="reasonInput" [ngModelOptions]="{ standalone: true }" />
+            <gl-input [label]="'shiftMarketplace.reason' | translate" [(ngModel)]="reasonInput" [ngModelOptions]="{ standalone: true }" />
             <div class="master-data-page__form-actions">
               <gl-button [loading]="creating()" [disabled]="!requesterEntryIdInput || !targetEmployeeIdInput" (pressed)="create()">
-                Create Request
+                {{ 'shiftMarketplace.form.submit' | translate }}
               </gl-button>
             </div>
           }
         </section>
 
         <section class="master-data-page__card">
-          <h2 class="master-data-page__card-title">Requests</h2>
+          <h2 class="master-data-page__card-title">{{ 'shiftMarketplace.list.title' | translate }}</h2>
 
           @if (requests().length === 0) {
-            <p class="master-data-page__empty">No shift marketplace requests yet.</p>
+            <p class="master-data-page__empty">{{ 'shiftMarketplace.list.noResults' | translate }}</p>
           } @else {
             <div class="eval-page__list">
               @for (r of requests(); track r.id) {
                 <div class="eval-page__item">
                   <button type="button" class="eval-page__item-header" (click)="toggleExpanded(r.id)">
-                    <span>{{ r.type }}: {{ r.requesterEmployeeName }} → {{ r.targetEmployeeName }}</span>
+                    <span>{{ typeLabel(r.type) }}: {{ r.requesterEmployeeName }} → {{ r.targetEmployeeName }}</span>
                     <span>{{ r.requesterEntryDate }} ({{ r.requesterShiftName }})</span>
                     <span>{{ r.targetEntryDate ? r.targetEntryDate + ' (' + r.targetShiftName + ')' : '—' }}</span>
-                    <span class="eval-page__status-badge">{{ r.status }}</span>
+                    <span class="eval-page__status-badge">{{ statusLabel(r.status) }}</span>
                   </button>
 
                   @if (expandedId() === r.id) {
                     <div class="eval-page__item-body">
-                      @if (r.reason) { <p>Reason: {{ r.reason }}</p> }
-                      @if (r.decidedByEmployeeName) { <p>Decided by {{ r.decidedByEmployeeName }}@if (r.decisionComments) { — {{ r.decisionComments }} }</p> }
+                      @if (r.reason) { <p>{{ 'shiftMarketplace.reason' | translate }}: {{ r.reason }}</p> }
+                      @if (r.decidedByEmployeeName) {
+                        <p>{{ 'shiftMarketplace.decidedBy' | translate }} {{ r.decidedByEmployeeName }}@if (r.decisionComments) { — {{ r.decisionComments }} }</p>
+                      }
 
                       @if (r.status === 'Pending') {
                         <div class="eval-page__row">
                           <label class="master-data-page__field" for="marketplace-decider">
-                            Decided By
+                            {{ 'shiftMarketplace.decidedBy' | translate }}
                             <p-select
                               inputId="marketplace-decider"
                               [(ngModel)]="deciderIdInput"
@@ -145,17 +148,17 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                               [options]="employees()"
                               optionLabel="fullName"
                               optionValue="id"
-                              placeholder="Select employee..."
+                              [placeholder]="'shiftMarketplace.selectEmployee' | translate"
                               [filter]="true"
                               fluid
                             />
                           </label>
-                          <gl-input label="Comments" [(ngModel)]="decisionCommentsInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [label]="'shiftMarketplace.list.comments' | translate" [(ngModel)]="decisionCommentsInput" [ngModelOptions]="{ standalone: true }" />
                         </div>
                         <div class="eval-page__actions">
-                          <gl-button [disabled]="!deciderIdInput" (pressed)="approve(r)">Approve</gl-button>
-                          <gl-button variant="danger" [disabled]="!deciderIdInput" (pressed)="reject(r)">Reject</gl-button>
-                          <gl-button variant="secondary" (pressed)="cancel(r)">Cancel Request</gl-button>
+                          <gl-button [disabled]="!deciderIdInput" (pressed)="approve(r)">{{ 'shiftMarketplace.list.approve' | translate }}</gl-button>
+                          <gl-button variant="danger" [disabled]="!deciderIdInput" (pressed)="reject(r)">{{ 'shiftMarketplace.list.reject' | translate }}</gl-button>
+                          <gl-button variant="secondary" (pressed)="cancel(r)">{{ 'shiftMarketplace.list.cancelRequest' | translate }}</gl-button>
                         </div>
                       }
                     </div>
@@ -175,16 +178,24 @@ export class ShiftMarketplacePage {
   private readonly periodService = inject(RosterPeriodService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly types = [...SHIFT_SWAP_TYPES];
+  protected readonly types = computed(() => {
+    this.translate.currentLang();
+    return SHIFT_SWAP_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`shiftMarketplace.types.${t.translationKey}`) }));
+  });
   protected readonly periods = signal<RosterPeriod[]>([]);
   protected readonly periodOptions = computed(() =>
     this.periods().map((p) => ({ label: `${p.orgUnitName} (${p.periodStart} – ${p.periodEnd})`, value: p.id })),
   );
   protected readonly entries = signal<RosterEntry[]>([]);
-  protected readonly entryOptions = computed(() =>
-    this.entries().map((e) => ({ label: `${e.entryDate} — ${e.shiftCode} (${e.employeeName ?? 'open'})`, value: e.id })),
-  );
+  protected readonly entryOptions = computed(() => {
+    this.translate.currentLang();
+    return this.entries().map((e) => ({
+      label: `${e.entryDate} — ${e.shiftCode} (${e.employeeName ?? this.translate.instant('shiftMarketplace.form.openSlot')})`,
+      value: e.id,
+    }));
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly requests = signal<ShiftSwapRequest[]>([]);
   protected readonly selectedPeriodId = signal<string | null>(null);
@@ -204,6 +215,16 @@ export class ShiftMarketplacePage {
     this.periodService.list(null, null).subscribe((periods) => this.periods.set([...periods]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRequests();
+  }
+
+  protected typeLabel(typeName: string): string {
+    const type = SHIFT_SWAP_TYPES.find((t) => t.name === typeName);
+    return type ? this.translate.instant(`shiftMarketplace.types.${type.translationKey}`) : typeName;
+  }
+
+  protected statusLabel(status: string): string {
+    const match = SHIFT_SWAP_STATUSES.find((s) => s.name === status);
+    return match ? this.translate.instant(`shiftMarketplace.statuses.${match.translationKey}`) : status;
   }
 
   protected onPeriodChange(periodId: string | null | undefined): void {
@@ -227,14 +248,14 @@ export class ShiftMarketplacePage {
     }
 
     if (this.typeInput === 1 && !this.targetEntryIdInput) {
-      this.toastService.error('A swap request needs the target entry given up in exchange.');
+      this.toastService.error(this.translate.instant('shiftMarketplace.toast.targetEntryRequired'));
       return;
     }
 
     const requesterEmployeeId = this.typeInput === 3 ? this.targetEmployeeIdInput : requesterEntry.employeeId;
 
     if (!requesterEmployeeId) {
-      this.toastService.error('The requester entry has no assigned employee.');
+      this.toastService.error(this.translate.instant('shiftMarketplace.toast.noRequesterEmployee'));
       return;
     }
 
@@ -254,7 +275,7 @@ export class ShiftMarketplacePage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Shift marketplace request created.');
+          this.toastService.success(this.translate.instant('shiftMarketplace.toast.created'));
           this.creating.set(false);
           this.requesterEntryIdInput = null;
           this.targetEmployeeIdInput = null;
@@ -263,7 +284,7 @@ export class ShiftMarketplacePage {
           this.loadRequests();
         },
         error: () => {
-          this.toastService.error('Failed to create request.');
+          this.toastService.error(this.translate.instant('shiftMarketplace.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -282,11 +303,11 @@ export class ShiftMarketplacePage {
 
     this.marketplaceService.approve(request.id, this.deciderIdInput, this.decisionCommentsInput || null).subscribe({
       next: () => {
-        this.toastService.success('Request approved.');
+        this.toastService.success(this.translate.instant('shiftMarketplace.toast.approved'));
         this.expandedId.set(null);
         this.loadRequests();
       },
-      error: () => this.toastService.error('Failed to approve request.'),
+      error: () => this.toastService.error(this.translate.instant('shiftMarketplace.toast.approveFailed')),
     });
   }
 
@@ -297,22 +318,22 @@ export class ShiftMarketplacePage {
 
     this.marketplaceService.reject(request.id, this.deciderIdInput, this.decisionCommentsInput || null).subscribe({
       next: () => {
-        this.toastService.success('Request rejected.');
+        this.toastService.success(this.translate.instant('shiftMarketplace.toast.rejected'));
         this.expandedId.set(null);
         this.loadRequests();
       },
-      error: () => this.toastService.error('Failed to reject request.'),
+      error: () => this.toastService.error(this.translate.instant('shiftMarketplace.toast.rejectFailed')),
     });
   }
 
   protected cancel(request: ShiftSwapRequest): void {
     this.marketplaceService.cancel(request.id).subscribe({
       next: () => {
-        this.toastService.success('Request cancelled.');
+        this.toastService.success(this.translate.instant('shiftMarketplace.toast.cancelled'));
         this.expandedId.set(null);
         this.loadRequests();
       },
-      error: () => this.toastService.error('Failed to cancel request.'),
+      error: () => this.toastService.error(this.translate.instant('shiftMarketplace.toast.cancelFailed')),
     });
   }
 

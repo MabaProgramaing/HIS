@@ -1,6 +1,965 @@
 # Inventory Module — Status
 
-_Last updated: 2026-08-27 (Phase 51: PurchaseRequisition + approval-boundary + workflow integration)_
+_Last updated: 2026-08-29 (backend detail pass: validation, an N+1, and mid-era debt)_
+
+- **Backend detail pass (2026-08-29): request validation, one query bug, and older debt.**
+
+  **The headline was a real bug class, not polish.** 18 commands across the P62–P71 features had no
+  FluentValidation validator, and the established validators check things nothing else in the stack
+  checks — string lengths, enum ranges, GUID non-emptiness. Handlers check existence; aggregates check
+  invariants; **nothing checked field length**. `ValidationBehavior` short-circuits when no validator
+  is registered, `ExceptionHandlingBehavior` rethrows, and no source file handles `DbUpdateException`,
+  so an over-length string reached EF and came back as **HTTP 500 rather than 400**.
+
+  The certain crash was `AddConsignmentLineCommand.CurrencyCode`: the domain trimmed and upper-cased
+  it but never checked its length, against a three-character column. Any four-character currency code
+  was a guaranteed 500. 39 validators added across eight features, taking inventory coverage from
+  38/163 to **77/163** and those eight features from 0% to 100%. Lengths were read from the EF
+  configurations rather than from memory — a validator that disagrees with its column is worse than
+  none, because it rejects input the database would have accepted. 18 new tests pin the two together.
+
+  **One N+1, in recall cancellation.** `ProductRecallFeature` ran a query per lot inside a `foreach`
+  — and a recall is exactly the case with many lots, so it was slowest on the biggest withdrawals.
+  Both lookups are now batched with the `Contains` prefetch the module already uses elsewhere. A
+  multi-lot test covers it; a single-lot recall would have passed either way.
+
+  **One error code, two meanings.** `Disposal.InsufficientStock` was returned as both a 400 (at
+  creation) and a 409 (at destruction). The conflict case became `Disposal.StockNoLongerAvailable`:
+  one means the request was never satisfiable, the other that an approved quantity has since moved,
+  and a caller needs to tell a mistake from a race.
+
+  **Then debt that predates these phases**, at the user's request. `[Idempotent]` was missing from 22
+  state-changing POSTs — including `rebuild-stock-balance`, which rebuilds the whole projection. That
+  mattered more than it looks: the filter is opt-in per request and the shared API client *does* send
+  an `Idempotency-Key`, so those retries genuinely re-executed. Every Inventory POST now carries it,
+  and the attribute is a no-op without the header, so nothing existing changed. ~30 endpoints across
+  six mid-era controllers also gained `<summary>` docs; every Inventory endpoint is now documented.
+
+  **Measured clean, so deliberately untouched:** cancellation-token propagation (zero EF calls without
+  a token), `AsNoTracking` on read paths (all 61 query handlers), and multi-prefix error codes (each
+  tracks a distinct aggregate root — the established convention). Worth recording because it corrects
+  my own framing: the recent features were *fully compliant* on those, and the documentation and
+  idempotency debt lived entirely in older controllers.
+
+- **UI pass (2026-08-29): bringing the P62–P71 pages up to the module standard.**
+
+  Ten pages were added across P62–P71. Each built and linted green, so what follows never surfaced as
+  an error — but measured against the pages that came before, all ten diverged the same ways.
+
+  **Every empty state was rendering unstyled.** The pages emit `.inventory-empty` markup, but that
+  class is only a *mixin* in `shared/inventory-page.scss` — without a local `@include page.empty-state`
+  there is no centring, no padding, no muted colour and no icon circle, so it degraded to left-aligned
+  stacked text. All ~29 older pages include it; none of the ten did. One rule per stylesheet fixes it.
+
+  **Four dead `getById` endpoints are now live.** `returns`, `disposals`, `recalls` and `consignment`
+  are transactional records with lifecycle state and approval trails — the same shape as
+  supplier-returns and adjustments, which both have detail pages. Their services had `getById` methods
+  called by *zero* pages: dead code on both ends of the wire. They now have `:id` routes, clickable
+  rows and `[rowHover]`, and the read-heavy content (audit trail, evidence, linked ledger entry) moved
+  onto the detail page. The recall impact report moved there too — a list of patients to contact is
+  work to be done, not something to glance at in a dialog and dismiss.
+
+  **Consignment dropped from 1005 to 855 lines** by moving its agreement-line table and editing form
+  onto the detail page. Mature *list* pages run 238–375 lines; complexity belongs on a detail page,
+  which is where the 1038-line purchase-order detail sits.
+
+  **Banners cut from 65 to 22.** Ten pages carried nearly double the banner density of five mature
+  ones, stacking two or three explainers above the data. Tab-level explainers that restated what the
+  page is for — the subtitle already says that — became quiet hint lines via the `field-hint` mixin.
+  Banners that warn about consequence at the point of decision stayed: the disposal write-off warning,
+  the cold-chain stability assessment, the returns disposition rule.
+
+  **Summary tiles** on returns, disposals, recalls, cold-chain and replenishment, using the existing
+  `.inventory-kpi-grid` classes that eight mature pages already use. Cold-chain's two alert banners
+  became tiles rather than being duplicated.
+
+  **Barcode retirement now asks first.** It had three deactivate paths and no confirmation, while
+  replenishment confirmed for the same class of action — an inconsistency in my own work. On a scanner
+  the failure is silent: the code simply stops resolving with nothing to say why.
+
+  **Navigation rebalanced.** 46 links sat in sections of 2/8/4/4/**15**/**13**. Stock Operations split
+  into Stock Movement and Stock Control, Monitoring into Monitoring and Analysis, giving
+  2/8/4/4/7/7/5/8 — no section is a wall.
+
+  **The i18n parity spec was failing and I had not run it.** It flagged 10 keys as untranslated, all
+  false positives: "ABC", "VED", "GTIN", "EAN-13", "UPC", "Code 128" and "GS1 DataMatrix" are
+  standards-body identifiers written identically in Arabic. Fixed the *test* with a documented
+  allowlist rather than mistranslating them; the check stays strict for everything else.
+
+  Deliberately out of scope, because measurement showed they are app-wide traits rather than
+  regressions from these phases: inline validation errors (one file in 65 displays validation state)
+  and skeleton loaders (no page uses them).
+
+- **P71 (2026-08-29): inventory KPIs and analytics (spec §30). Final phase of the plan.**
+
+  The existing dashboard answers *what happened* — volumes, top items, movement by warehouse. These
+  answer *how well the operation is run*: is stock turning over or sitting, how much is expiring
+  unused, how often is a ward short, how much cash is on the shelves.
+
+  **Every ratio is nullable and ships with its numerator and denominator.** A percentage without its
+  basis is a trap — 100% availability across two items reads identically to 100% across two thousand —
+  and where nothing was measured the value is null rather than zero. The two mean opposite things and
+  only one of them is an achievement. A test caught the corollary mid-build: turnover with nothing
+  consumed was returning `0` (a real collapse) when it should return null (unmeasured), and the fix
+  extends the empty-denominator rule to an empty numerator on rate KPIs.
+
+  **Turnover is annualised.** A quarterly figure compared against an annual benchmark looks like a
+  catastrophe, so the period is normalised to 365 days and the raw window length is not something the
+  reader has to correct for mentally.
+
+  **Concentration lists rank by value, not volume.** Ten expensive units written off matter more than
+  a hundred cheap ones. Among slow movers, items **never issued at all** are listed first with a null
+  days-of-stock: that is the worst case, and inventing an "infinite days" figure would sort them
+  quietly among real numbers.
+
+  Valuation reuses the ABC analysis basis — most recent recorded receipt cost — so the two reports
+  cannot disagree about what an item is worth, and items never received at a recorded cost contribute
+  nothing rather than a guessed price on a finance-facing figure.
+
+  Backend: `InventoryKpiFeature`, `InventoryAnalyticsController`, one permission, 29 application tests.
+  Frontend: `/analytics` with KPI tiles that show their basis under each value, plus write-off
+  concentration and slow-moving tables. No migration, no new table, no seed data — like the scorecards,
+  it reads history the module already records.
+
+  **This completes the P45–P71 plan.**
+
+- **P70 (2026-08-29): supplier performance scorecards (spec §28).**
+
+  **Nothing is stored.** Every figure is derived from documents the hospital already holds — purchase
+  orders, delivery schedules, receipts, inspections. A scorecard that keeps its own copy of the numbers
+  drifts away from the ledger, and then two screens disagree about the same supplier with no way to
+  tell which is right. So this phase adds no table and no migration: one query and a controller.
+
+  **Three measures, because a supplier can be strong on one and weak on another.** On-time (did it
+  arrive when they said), quality (how much passed inspection), fill rate (did they send what was
+  ordered). The composite is weighted — 40/40/20 by default, all three adjustable — and every component
+  is reported beside it rather than collapsed into a single number nobody can argue with.
+
+  **Lateness is measured against the confirmed date where the supplier gave one**, falling back to the
+  requested date. Judging a supplier against a date they never agreed to measures the buyer's optimism,
+  not the supplier's reliability. The separate `ShipmentDelayed` event still fires at confirmation
+  time, so a supplier who confirms late and then meets it is visible as late-against-request without
+  being scored as late-against-promise.
+
+  **Unrated is not zero-rated.** Every ratio returns null when its denominator is empty, because "no
+  deliveries" and "no deliveries on time" look identical as a number and mean opposite things. The
+  composite renormalises over whichever measures have data: goods not yet inspected have not *failed*
+  inspection, and scoring the absence as failure would rank a new supplier below a genuinely bad one.
+  Fill rate is capped at 100 so over-delivery cannot offset short shipments elsewhere.
+
+  Backend: `SupplierScorecardFeature`, `SupplierScorecardsController`, one permission, and 17
+  application tests. Frontend: `/supplier-scorecards` with a period picker, grades, and per-measure
+  detail. No migration and no seed data — the scorecard reads the procurement history the seeders
+  already produce.
+
+- **P70 side-sweep: three orphaned domain events (found by audit, not by a failing test).**
+
+  A sweep for events with no handler and event-type constants never published turned up three:
+
+  - **`InventoryAdjustedDomainEvent`** — raised when an adjustment posts, published nowhere. Finance
+    needs to know about a stock write-up or write-down; every other posting event reaches the outbox.
+    Now wired.
+  - **`ShipmentDelayedDomainEvent`** — raised when a supplier confirms a date later than the one asked
+    for, and nothing listened. That is a supplier-performance signal, and P70 is exactly what consumes
+    it. Now wired.
+  - **`ProcedureMaterialDemandCalculatedDomainEvent`** — never raised at all, its constant never used.
+    Demand calculation is a **query**, and raising a domain event from a read path would fire every
+    time a surgeon merely looked at a template. Deleted rather than wired: it documented a producer
+    that should not exist.
+
+  The audit is now clean in both directions — no Inventory domain event lacks a handler, and no event
+  type constant goes unpublished.
+
+- **P69 (2026-08-28): cold chain monitoring (spec §27).**
+
+  Temperature was captured only as a one-off reading at the receiving dock. That tells you whether a
+  shipment arrived cold; it says nothing about whether the fridge held it afterwards, which is where
+  most cold-chain loss actually happens. `WarehouseLocation` already declared min/max temperature and
+  **nothing recorded readings against it** — this phase supplies the monitoring those limits implied.
+
+  **An excursion is an interval, not a pile of readings.** A fridge at 12 °C for six hours and one
+  touching 9 °C for ninety seconds are different events, and what matters to a vaccine is the duration
+  and the peak, not how many readings someone happened to take. So an out-of-range reading opens or
+  **extends** the excursion running for that location, an in-range reading ends it, and the peak keeps
+  the worst reading rather than the latest — in whichever direction the excursion is running, so a
+  too-cold failure tracks its minimum.
+
+  **Readings are append-only and carry their own limits.** A cold-chain record whose history can be
+  edited proves nothing to an inspector. The allowed range is frozen onto each reading, so widening a
+  location's range later cannot retroactively un-flag an excursion that happened — a test pins that.
+
+  **Whether stock survived is never inferred.** It depends on the product: some vaccines tolerate hours
+  above range, others minutes. So review takes a person, a verdict *and* a written rationale — a blank
+  reason is refused, because "it looked fine" recorded as nothing is worse than no record. Reviewing is
+  separately permissioned from recording: reading a thermometer is routine, deciding that stock which
+  sat above range is safe to give a patient is a pharmacist's call. An excursion still running cannot
+  be assessed at all.
+
+  **Locations nobody has ever read are listed and flagged**, not omitted. A fridge with no readings
+  looks identical to a healthy one if the screen only shows what was measured, and that silence is
+  precisely the failure worth surfacing.
+
+  Backend: `TemperatureReading` + `TemperatureExcursion`, two domain events, EF configuration,
+  `ColdChainFeature` (record / review / status / list), `ColdChainController`, two outbox translators,
+  the additive `AddColdChainMonitoring` migration, and 22 application tests. Frontend: `/cold-chain`
+  with now/excursions/readings tabs, failing and unread locations called out at the top. Seeded with a
+  week of sensor readings plus one real overnight compressor failure, recovered and awaiting assessment.
+
+- **P68 (2026-08-28): barcodes, GS1 parsing and label templates (spec §26).**
+
+  `Item.Barcode` was a single string, which is not how stock arrives: the same product carries a
+  manufacturer GTIN on the unit, a different code on the carton, and often a hospital-printed label on
+  top of both. A one-string field silently makes two of the three unscannable. `ItemBarcode` holds as
+  many as an item needs, each unique across the catalogue — one code cannot mean two things at a
+  scanner — and each recording **how many units it stands for**, because a carton code that resolves
+  without saying it means 24 is how a receipt gets booked as 1.
+
+  **The GS1 parser is the substance of the phase.** A DataMatrix on a drug carton encodes product,
+  batch and expiry in one scan; reading only the product number and asking a nurse to key the batch by
+  hand throws away the part that makes scanning safer than typing. The parser handles the distinction
+  that trips naive implementations: fixed-length AIs run straight into the next field, variable-length
+  ones terminate at the FNC1 separator, and getting that wrong reads a lot number as part of a date.
+  Day `00` is treated as end-of-month (standard on drug packaging, not an invalid date), unknown AIs are
+  **reported rather than dropped**, and truncated input is reported rather than read past. 18 domain
+  tests pin those rules.
+
+  **Resolution flags rather than resolves silently.** A recalled or expired batch comes back with a
+  warning, and a scanned expiry that disagrees with the recorded one is surfaced loudly — one of the two
+  is wrong, and acting on either without noticing is the failure mode. A scan that returns clean on
+  recalled stock is worse than no scan, because it carries the authority of the machine. Lookup is
+  layered: GTIN, then the raw string, then the legacy `Item.Barcode` so pre-existing items still scan.
+  An unknown code returns `resolved: false` rather than a 404 — an unrecognised scan is an ordinary
+  outcome at a scanner, not an error.
+
+  **Label templates record fields and dimensions, not a rendered image**; rendering belongs to the
+  printer driver, and baking a bitmap here would freeze the layout against every printer the hospital
+  ever buys. Lot and expiry are opt-in per template, because a location label has neither and a blank
+  date field reads as "no expiry checked" rather than "not applicable". A GS1 stock label carrying
+  neither is refused: it would pay for the complexity and get none of the benefit. Defaults are scoped
+  per purpose, since a stock label and a location label are never interchangeable.
+
+  Backend: `ItemBarcode`, `LabelTemplate`, `Gs1Parser` + `Gs1ParseResult`, EF configuration,
+  `BarcodeFeature`, `BarcodesController`, the additive `AddBarcodesAndLabels` migration, and 35 tests
+  (18 domain, 17 application). Frontend: `/barcodes` with a scan tab that clears and refocuses between
+  reads, registered codes, and label templates. Seeded with a unit code per item, carton codes at 24
+  units for the two cold-chain items, and three default templates.
+
+- **P67 (2026-08-28): ABC/VED classification (spec §25).**
+
+  Two axes that answer different questions and are assigned by entirely different means — that
+  separation *is* the feature. **ABC is computed** from what was actually consumed times what it costs.
+  **VED is a judgement a person makes**, and `ApplyAbc` never touches it: a cheap ampoule of adrenaline
+  is class C by spend and Vital by consequence, and any system that let the arithmetic overwrite the
+  clinical call would eventually let it run out. A test pins exactly that — set Vital, re-run the
+  analysis, and the item comes back `CV` with its rationale intact.
+
+  **Consumption is measured from issues, not purchases.** What left the shelf is what the hospital
+  uses; buying patterns lag or lead it. Cost comes from the most recent receipt that recorded one, and
+  items never received at a recorded cost contribute **zero** and fall into C — the honest answer rather
+  than inventing a price. Both Pareto cut-points are parameters, because 80/95 is a rule of thumb and a
+  hospital's curve is not obliged to match it.
+
+  One bug worth recording, caught by a test: classifying on the cumulative share *after* adding each
+  item pushes a single dominant item straight past every threshold into C. The cut has to be taken on
+  the share **before** the item is added, which is what makes the highest-value item class A by
+  definition.
+
+  **The combination drives counting cadence.** `SuggestedCountIntervalDays` returns 30 days for anything
+  Vital regardless of cost — the consequence of being wrong there is a stockout of something a patient
+  needs, not a variance on a report — and 180 for the CD tail. Unclassified items return null rather
+  than a guessed cadence, and have their own screen, because every downstream policy treats an unjudged
+  item as low priority and a Vital item nobody marked is silently under-protected.
+
+  Backend: `ItemClassification` with `AbcClass`/`VedClass`, EF configuration (one row per item), the
+  feature (run analysis / set VED / list / unclassified), `ClassificationController`, the additive
+  `AddItemClassification` migration, and 16 application tests. Frontend: `/classification` with
+  classified and unjudged tabs, an analysis dialog, and a VED dialog that states plainly it is asking
+  about patient consequence rather than cost. Seeded with VED judgements only — seeding ABC by hand
+  would misrepresent a figure whose entire value is that it came from real consumption.
+
+- **P66 (2026-08-28): per-warehouse par levels and two-bin kanban (spec §23).**
+
+  `Item.MinQuantity` is a **single global number**, and the shortage report applied it to every
+  warehouse. A hospital does not stock a ward the way it stocks the main store — the same item can
+  sensibly sit at 500 in central stores and 12 on a ward trolley, and one figure for both either floods
+  the ward or starves it. `StockParLevel` sets the level per (item, warehouse, location); the item
+  minimum stays the fallback for locations nobody has configured, so nothing that worked before breaks.
+
+  **The shortage report now consults par levels first**, which is the point — a par level nothing reads
+  is just a second unused mechanism. Tests cover both directions: a ward holding 20 against its own
+  level of 12 is *not* flagged even though the global minimum is 100, and the same ward at 5 is. A
+  deactivated level falls that warehouse back to the global minimum, also tested.
+
+  **Only Available stock counts as cover.** Quarantined or recall-held stock is physically present but
+  cannot be issued, so counting it would leave a ward short with the report showing green.
+
+  **Kanban is the same problem answered differently.** Par levels need someone to read a report; a
+  two-bin loop needs nobody to read anything — stock is drawn from one bin while the other stands full,
+  and when the first empties, that bin *is* the signal. `KanbanBin` models it as a real entity with a
+  person and a timestamp rather than deriving it from quantities, because collapsing it back into
+  "on hand ≤ X" throws away exactly the property that makes kanban work on a ward where nobody is
+  watching stock levels. Refilling clears the signal fields, or a stale emptied-at leaves the bin
+  looking overdue forever.
+
+  Flagging a bin empty is the **lightest permission in the module** (`inventory:kanban:signal`), separate
+  from configuring levels: it is a storekeeper turning a card, not a controller setting policy. Gating it
+  behind an administrative permission would push people back to phoning the store, which is the
+  behaviour kanban exists to replace. Bins are refused on par-level locations, since nobody would look
+  at them.
+
+  Backend: `StockParLevel` + `KanbanBin`, a domain event, EF configuration with a uniqueness constraint
+  per (item, warehouse, location), the feature, `ReplenishmentController`, an outbox translator, the
+  shortage-report integration, the additive `AddParLevelsAndKanban` migration, and 19 application tests.
+  Frontend: `/replenishment` with par-level and kanban tabs, breached rows highlighted. Seeded with
+  pharmacy-store par levels well below the main-store minimums, plus a two-bin loop with one bin already
+  empty and waiting.
+
+- **P65 (2026-08-28): consignment and VMI — stock we hold but do not own (spec §22).**
+
+  The arrangement exists because **possession and ownership come apart**. The supplier's stock sits on
+  our shelves, on hand and pickable and counted like anything else, but the hospital owes nothing for
+  it until it is used. Getting that wrong in either direction is expensive: treat it as owned and the
+  balance sheet carries inventory we do not own; treat it as absent and clinicians cannot find stock
+  that is physically there.
+
+  **Ownership is deliberately not a stock status.** Status answers *is this usable* — available,
+  quarantined, recall-held — and a consigned batch has a usability status of its own; it can perfectly
+  well be quarantined. Making ownership a status would double every bucket and conflate two orthogonal
+  questions. It rides on `StockLot.ConsignmentAgreementId` instead, because a batch arrives whole under
+  one agreement and the marker has to survive the stock moving between statuses and locations.
+
+  **Consumption is where ownership transfers**, creating a `ConsignmentConsumption` — the payable —
+  at a price **frozen from the agreement at that moment**. Agreement prices change, and re-deriving the
+  price at invoicing time would silently re-bill history at today's rate; a unit used at last quarter's
+  price is owed at last quarter's price, and a test pins exactly that. Partial draws leave the rest of
+  the batch with the supplier; only an outright purchase clears the lot's marker.
+
+  **Termination is refused while the supplier's stock is still on the shelf.** Ending the paperwork
+  does not settle their goods, and orphaned consigned batches are stock nobody can account for.
+  Suspension is the softer move: it stops new deliveries without retroactively changing who owns what
+  is already there. Disputing a charge does not reverse the movement — the goods were used regardless
+  of who is right about the price.
+
+  **Replenishment advice is VMI-only and advisory.** Under vendor-managed inventory the supplier
+  watches the levels and delivers unasked, so this is a report they act on. Under plain consignment the
+  hospital orders, and issuing advice for those agreements would misstate whose job it is — a test
+  covers that distinction.
+
+  Backend: `ConsignmentAgreement` + line + `ConsignmentConsumption`, the lot ownership marker, a domain
+  event, EF configuration, the feature (agreement CRUD/lifecycle, consign-lot, consumption, invoice /
+  settle / dispute, held-stock and replenishment reads), `ConsignmentController`, an outbox translator,
+  the additive `AddConsignment` migration, and 19 application tests. Frontend: `/consignment` with
+  agreements, settlement, and replenishment tabs. Seeded with one active VMI agreement holding real
+  stock plus a consumption awaiting settlement.
+
+- **P65 fix: the seeders were silently producing nothing (found by a new seeder test).**
+
+  Writing the seeder test for P62–P65 exposed that `InventorySeeder` **never created a single
+  `StockLot`** — lot numbers existed only as loose strings on transactions — and **never projected its
+  ledger rows into `StockBalances`**, because it appends transactions directly rather than going
+  through the command handlers that call `StockBalanceProjector`.
+
+  Everything downstream that reads balances or batches was therefore a no-op on a fresh database: the
+  P58 distribution seeder, and the new returns, disposal, recall and consignment seeders. They were not
+  failing — they were quietly returning early, which is worse. Fixed by creating real `StockLot` rows
+  in the opening-balance seeder and projecting seeded ledger rows into balances at two points, before
+  each group of balance-reading seeders. The disposal seeder also stopped scavenging quarantined stock
+  that does not exist on a fresh database (the inspection seeder ships rejected stock straight back to
+  the supplier) and now quarantines an expired batch of its own.
+
+- **P64 (2026-08-28): `ProductRecall` — blocking the shelf and finding the patients (spec §21.3, §29).**
+
+  Most of the recall machinery was already here and **unreachable**: `StockLot.IsRecallBlocked`, the
+  `RecallBlockOut` / `RecallReleaseIn` ledger types, and refusal checks in picking, lot suggestion and
+  patient consumption. Nothing set the flag — only tests called `BlockForRecall()`. This phase supplies
+  the document that drives all of it, rather than adding a parallel mechanism beside it.
+
+  **A recall asks two questions and only one is about stock.** *What is still on the shelf* is answered
+  by activation: every affected lot is flagged, and each warehouse holding it moves its available
+  quantity into `RecallHold` through a paired `RecallBlockOut` / `StatusChangeIn`. The flag alone would
+  not do — it stops new issues, but the balance would still read as available to anyone looking at the
+  numbers instead of the flag. *Which patients already received it* is answered by
+  `GET /recalls/{id}/impact`, read from the consumption records — and no amount of stock blocking helps
+  a patient dosed last week, which is why that is a first-class endpoint rather than a footnote. It
+  returns **identifiers only**, never clinical content (spec §41), and excludes consumption that names
+  no patient, because an unattributable row cannot be followed up.
+
+  **A batch with nothing left on the shelf is still recorded, with zero blocked.** That is not a no-op:
+  it is the case where the whole batch already reached patients, which is exactly what the impact
+  report exists to surface.
+
+  **Withdrawal is real, closure is not release.** Manufacturers retract notices, and recalled stock is
+  *held*, never destroyed — so cancelling an active recall unflags the lots and returns the stock to
+  available. Closing does the opposite: it records that every affected unit was accounted for and
+  deliberately leaves the stock held. Destroying it is a `DisposalRequest`, with its own approval.
+
+  Naming lot ids on activation scopes the recall to the batches a notice identifies; omitting them
+  catches every lot of the item, which is the right reading of a notice that names no batch.
+
+  Backend: `ProductRecall` + `ProductRecallLot`, three domain events, EF configuration,
+  `ProductRecallFeature` (create / activate / close / cancel / get / list / impact), `RecallsController`,
+  three outbox translators, the additive `AddProductRecall` migration, and 13 application tests.
+  Frontend: `/recalls` list with status and classification filters and an impact dialog showing blocked
+  batches beside affected patients. Seeded with one active Class II recall against a real lot.
+
+  One EF trap worth recording: adding a child into the aggregate's field-backed collection leaves EF
+  tracking it as `Modified`, so `SaveChanges` UPDATEs a row that was never inserted. The new lot is
+  registered through its DbSet as well.
+
+- **P63 (2026-08-28): `DisposalRequest` — destroying stock, gated on approval (spec §21.2, §34).**
+
+  Disposal is the only movement in the module with **no reversing entry**. Every other mistake can be
+  corrected by another movement; once goods are incinerated there is nothing to put back. So the
+  authorization comes *before* the ledger write, never after: `MarkDisposed` refuses to run from any
+  status but `Approved`, and that guard lives in the aggregate rather than a handler because it is the
+  rule the whole document exists to enforce.
+
+  **Four verbs, four permissions** (`:read` / `:write` / `:approve` / `:dispose`). The person who wants
+  stock gone, the person who agrees it should go, and the person who confirms it did should not have to
+  be the same person. Approval **authorizes** the destruction; it does not perform it. Collapsing the
+  two would have the system claim stock was destroyed the moment a manager clicked approve, which is
+  both false and unauditable.
+
+  **Availability is checked twice, and the second check is not redundant.** At creation, so a request
+  cannot be raised for stock that is not there; and again at destruction under the concurrency lock,
+  because an approval can sit for days and what was approved may since have been released, transferred,
+  or written off. A test covers exactly that: approve five quarantined units, release them, and the
+  disposal is refused rather than driving the balance negative.
+
+  **Destruction evidence is structured, not a note.** Waste stream (`DisposalMethod` — pharmaceutical,
+  cytotoxic, sharps, incineration…), witness, and certificate-of-destruction reference are their own
+  fields, because they are what an inspector asks for and free text cannot be queried when they do. A
+  witness who is the same person as the disposer is rejected: a single-signed destruction is not
+  evidence.
+
+  **Workflow.** `inventory-disposal-approval` fills in the `DisposalRequest` entity type that was
+  already reserved in the platform's starter catalog, with start and outcome handlers alongside the
+  codes. Unlike the purchase-order and quarantine seams it is seeded **published**, with
+  self-approval disallowed — for something irreversible the safe default is that a second person signs,
+  not that it passes unchecked. Quantity, reason, method and estimated value all go into the start
+  context so a facility can branch on spend or on regulated waste streams without a contract change.
+
+  Backend: entity, `DisposalRequestedDomainEvent` + `StockDisposedDomainEvent`, EF configuration,
+  `DisposalRequestFeature` (create / submit / approve / reject / dispose / cancel / get / list),
+  `DisposalsController`, the `Inventory.Stock.Disposed.v1` outbox translator, the workflow seam, the
+  additive `AddDisposalRequest` migration, and 15 application tests. Frontend: `/disposals` list with
+  status and reason filters, a create dialog, and per-status inline actions gated on the four
+  permissions, with the destruction dialog warning that the write-off is permanent. Seeded with one
+  request awaiting a signature and one already destroyed with its certificate on file.
+
+- **P62 (2026-08-28): `ReturnTransaction` — stock coming back, and whether it may be used again
+  (spec §21.1, §34).**
+
+  Departments over-order, patients leave doses untaken, pharmacies send packs back, transfers get
+  mis-keyed. All four are recorded the same way: an explicit **inbound ledger entry that reverses the
+  business effect without erasing the original issue**. The issue stays exactly as posted, so the
+  ledger reads "it went out, then it came back" rather than "it never left" — which is what an auditor
+  needs to see and what a reversal-by-deletion would destroy.
+
+  **Disposition is a separate decision from the return.** Coming back is not the same as being usable
+  again, so `ReturnedCondition` (what physically arrived) and `ReturnDisposition` (what we do about it)
+  are distinct fields, and the domain refuses to conflate them: only `SealedUnopened` stock may go
+  straight to `ReturnToAvailable`. Anything opened, damaged, expired, temperature-compromised,
+  contaminated, or of unknown provenance is rejected if the caller asks for available, and defaults
+  conservatively — expired and contaminated to `Dispose`, everything else to `Quarantine`. That guard
+  lives in `ReturnTransaction.Create`, not in a handler, because it is the rule that keeps returned
+  stock from reaching a patient on a caller's say-so. `defaultDispositionFor` is mirrored client-side so
+  the form shows the same answer the API would pick.
+
+  **Posting is its own permission** (`inventory:returns:post`, alongside `:read`/`:write`). Recording
+  that goods came back and deciding they may be dispensed again are different acts, and only the second
+  puts stock back in front of a patient. Nothing moves until posting, so a return can be raised at
+  hand-over and settled once someone has actually looked at the goods; the posted quantity lands in the
+  status its disposition dictates (Available / Quarantine / Damaged / RecallHold). A draft can be
+  cancelled; a posted return cannot — the stock has physically moved, so undoing it is another
+  movement, not a deleted row.
+
+  Backend: entity, `StockReturnedDomainEvent`, EF configuration, `ReturnTransactionFeature` (create /
+  post / cancel / get / list), `ReturnsController`, the additive `AddReturnTransaction` migration, and
+  13 application tests. Frontend: `/returns` list with type and status filters, a create dialog whose
+  disposition tracks the selected condition, and inline post/cancel gated on permission. Seeded with two
+  drafts sitting either side of the rule — a sealed ward over-order and a crushed pharmacy pack.
+
+- **P61 (2026-08-28): PatientConsumption + inbound clinical contracts + trace chain (spec §12.2,
+  §12.3, §13.2, §29, §41).**
+
+  **`PatientConsumption`** is the link between the stock ledger and the clinical record, and it is
+  deliberately thin. It stores patient, encounter, admission, procedure and provider **identifiers
+  only** — never names, diagnoses, or any other clinical content (spec §41). Inventory has no business
+  holding that data, and a module that accumulated it would quietly become a second, unguarded patient
+  record. The lot or serial *is* captured, because that is the point: when a batch is recalled, this is
+  the row that answers which patients received it.
+
+  **Three inbound contracts, all inbox-guarded** (spec §40.2). `RecordPatientConsumption` (EMR/OR) and
+  `RecordPharmacyDispenseConsumption` share the ledger effect but differ in what they check first: the
+  pharmacy path validates the batch against recall and expiry **before any deduction** (spec §13.2),
+  because a dispense of recalled stock discovered afterwards has already reached a patient. Replay
+  returns the existing record rather than failing — at-least-once delivery is the normal case, not an
+  error, and a sender that gets a failure will simply retry forever.
+
+  **`ReversePatientConsumption` respects return eligibility.** The caller states whether the stock
+  physically came back; a return leg posts only when it did. An unopened box goes back on the shelf, an
+  opened vial does not, and the record cannot tell which — so reversing the paperwork while silently
+  re-creating discarded stock would corrupt the balance. The UI defaults the checkbox to unticked for
+  the same reason.
+
+  **`GetTraceChain`** answers both directions (spec §12.3, §29): backward through inspection, goods
+  receipt, purchase order and supplier; forward through every movement, patient and supplier return the
+  batch reached. Entry by lot number, lot id, serial, or patient. It is gated on
+  `inventory:patient-consumption:read` rather than plain ledger read, because a trace chain terminates
+  in patient identifiers and therefore carries the same authorization weight as the consumption report.
+  Returned as a flat timeline rather than a nested tree — the question a recall actually asks is "in
+  what order did this happen and who ended up with it".
+
+  **`IClinicalConsumptionAdapter`** is the whole inventory-side integration surface, with a wire
+  contract deliberately kept primitive-typed and flat so internal refactors are not breaking changes for
+  EMR, Pharmacy, OR and Lab. A `NoOpClinicalConsumptionAdapter` proves the shape without touching stock
+  (spec Appendix B), which lets a sender validate its payload and idempotency key before a live message
+  deducts anything. **Nothing in this phase modifies EMR, Pharmacy, OR or Lab.**
+
+  **Events:** `PatientItemConsumed`, `PatientItemConsumptionReversed` (carrying `ReturnedToStock`, since
+  billing reverses either way but stock only returns when the item was returnable), and
+  `UnusedItemReturned`, all with outbox translators. **Migration** `AddPatientConsumption`: one new
+  table, purely additive. **Permissions:** `inventory:patient-consumption:read` (clinical) and
+  `inventory:integration:consume` (service-to-service). **Frontend:** consumption report with a reverse
+  dialog, and a trace explorer searching by lot/serial/patient and rendering both directions as
+  timelines; two nav entries, En/Ar keys. **Tests:** 16 application, covering the spec's "Procedure
+  Consumption" and "Duplicate Message" scenarios plus the controlled-batch gate (recalled and expired
+  both rejected with nothing deducted), pharmacy replay, reverse with and without return-to-stock,
+  double-reversal rejection, and trace chain forward, backward, and by patient. Full backend suite 1118
+  domain + 1171 application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+- **P60 (2026-08-28): ProcedureTemplate / medical BOM + kits + demand calculation (spec §10.1, §10.3,
+  §11.1).** Opens SPEC PHASE 4 (Clinical Consumption).
+
+  **`ProcedureTemplate`** is the standard material list for a clinical procedure. Inventory does not
+  own procedures — `ProcedureCode` is a plain string referencing the EMR/OR catalogue, so this module
+  never depends on that schema (spec §3.3). **Versioning is the point of the aggregate:** published
+  versions are immutable, and `VersionInForceOn(date)` resolves the protocol that was actually in force
+  then. A case performed in March must keep resolving to the March protocol — for audit, cost analysis,
+  and answering "what should have been used" about a case months later. Publishing supersedes the
+  previous version; editing a published one is refused outright, since history is only intact if the
+  definition cannot change underneath it. Only one draft at a time, or "the next version" is ambiguous.
+
+  **`LogicalKit`** is issued as one line but stocked as components. The word *logical* is load-bearing:
+  the kit itself is never stocked, so a kit line explodes into components at demand and issue time and
+  each component keeps its own lot traceability. A kit stocked as a single SKU would lose exactly that,
+  which is unacceptable for anything implanted or expiring.
+
+  **`CalculateProcedureMaterialDemand`** explodes kits, sums the same item arriving from several
+  sources, and multiplies by case count. It reports availability **twice on purpose**:
+  `AvailableQuantity` is everything on the shelf, `EligibleQuantity` is what P59's picking service
+  would actually release once expiry, recall, quarantine and shelf-life rules apply. Shortage is
+  measured against the eligible figure — a store holding fifty expired gauze pads is short, and a
+  demand view that said otherwise would be worse than no view. Mandatory and optional shortages are
+  distinguished, because only the former stops the case.
+
+  **`ReserveProcedureMaterials`** verifies every line before holding any of them: a partially-reserved
+  theatre case is worse than none, since the surgeon believes the stock is held when only part of it
+  is. Optional components are skipped by default — reserving what the case may not use creates phantom
+  shortages elsewhere.
+
+  **Events:** `ProcedureMaterialDemandCalculated` and `ProcedureMaterialsReserved`, the latter raised
+  from the aggregate so it dispatches inside the same transaction as the holds themselves. **Migration**
+  `AddProcedureTemplatesAndKits`: five new tables, purely additive.
+  **Permissions:** `inventory:procedure-templates:read|write|publish` — publishing is separate from
+  editing, because drafting a revised protocol and putting it into clinical use are different decisions.
+  **Frontend:** template list, detail with a version editor (add/remove lines on drafts only, publish
+  action) and an inline demand calculator showing required vs on-shelf vs usable vs short per item with
+  kit provenance tagged; nav entry, En/Ar keys. **Seed data:** a dressing-pack kit and a published
+  wound-care protocol that mixes a direct material with a kit line — the case that makes the exploded
+  view worth looking at. **Tests:** 20 domain (version numbering, single-draft rule, publish
+  supersedes, immutability of published versions, min/max validation, date-based version resolution,
+  drafts excluded from "in force", kit component rules) + 11 application (multiplier arithmetic, kit
+  explosion, same-item summing across sources, shortage against eligible not on-shelf, expired stock
+  counted on-shelf but not eligible, optional shortage not flagged as mandatory, date-bound version
+  selection, no-published-version rejection, reserve-all-or-nothing, optional lines skipped). Full
+  backend suite 1118 domain + 1155 application green. Frontend build, lint, and 7 tests (incl. i18n
+  parity) green.
+
+  _`AddDomainEvent` is protected on `AuditableEntity`, so the reservation event is raised through a
+  named method on `ProcedureTemplate` rather than from the handler. That is the right shape anyway —
+  an announcement that outlived a rolled-back hold would be worse than none._
+
+- **P59 (2026-08-28): FEFO / FIFO / specific-lot picking strategy, configurable (spec §17.1, §18.2).**
+  P58 shipped a hard-coded FEFO helper inside the picking feature; this replaces it with a policy-driven
+  service that also enforces the eligibility rules the inline version never had.
+
+  **`PickingStrategyPolicy`** scopes strategy and minimum shelf life by item category, warehouse, and
+  facility. Scope is hierarchical rather than a single global setting because the real requirement is
+  mixed: a hospital runs FEFO on pharmaceuticals and FIFO on consumables, and a slow-turnover satellite
+  store needs a longer shelf-life floor than the main pharmacy. `Specificity` lives on the entity and
+  breaks ties — category+warehouse beats category alone beats the default — so the resolution rule sits
+  with the rule it governs. A unique filtered index prevents two active policies sharing a scope, since
+  that would make the winner depend on insertion order. Retiring deactivates rather than deletes: the
+  policy that governed last month's picks is part of why a particular batch went out.
+
+  **`IPickLotSuggestionService`** returns eligible batches in pick order plus the ineligible ones and
+  why. Four rules are enforced regardless of strategy: expired is never proposed, recall-blocked is
+  never proposed (that is what blocking means), only `Available` status counts — quarantined,
+  pending-inspection, and in-transit stock exists but is not the store's to give — and a batch below the
+  configured shelf-life floor is excluded when policy blocks or flagged when it only warns. **Ineligible
+  batches are returned rather than dropped**: a picker facing an empty suggestion needs to see the stock
+  is quarantined or short-dated, not conclude the shelf is bare. Under FEFO undated lots sort last —
+  something that never expires has no urgency, and ranking it ahead of a dated batch would be actively
+  wrong. The fallback with no policy is FEFO, because getting expiry wrong causes waste and a
+  patient-safety problem while getting non-expiring stock wrong costs nothing.
+
+  **Override (spec §17.1)** now needs *both* a reason and `inventory:picking:override`. P58 required
+  only the reason; a reason documents the deviation, but the permission decides who may make it at all.
+  `ConfirmPick` also **re-checks the named batch** against expiry and recall — a picker naming a lot
+  directly must not be able to route around rules the suggestion enforces.
+
+  **Event:** `MinimumShelfLifeViolationDetected`, raised whether or not policy blocks, because a site
+  that merely flags short-dated stock still needs the pattern that reveals a store turning over too
+  slowly. **Migration** `AddPickingStrategyPolicy`: one new table, purely additive.
+  **Permissions:** `inventory:picking:override`, `inventory:picking-policies:read|write`.
+  **Frontend:** a policy admin page (scope fixed at creation, strategy and shelf-life editable, retire
+  action) plus a `suggest` endpoint the picking and issue screens can query; nav entry, En/Ar keys.
+  **Seed data:** the rules a hospital would actually set — medications FEFO with a 90-day floor that
+  blocks, surgical supplies FEFO/60 blocking, lab reagents FEFO/30 flagging only, consumables and PPE
+  FIFO with no floor. **Tests:** 14 service + 3 override, covering both spec scenarios — "FEFO"
+  (nearest eligible expiry wins; expired, recalled, quarantined, and pending-inspection batches refused)
+  and "Expiry Threshold" (below-minimum flagged when policy warns, excluded when it blocks) — plus the
+  FIFO path, most-specific-policy-wins, inactive-policy-ignored, caller-supplied shelf-life override,
+  short-coverage reporting, and the three override guards. Full backend suite 1098 domain + 1144
+  application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _P58's `PickSuggestion` helper is deleted, not deprecated: leaving a second FEFO implementation in
+  place that silently ignores quarantine and expiry would be worse than not having it._
+
+- **P58 (2026-08-28): DepartmentRequisition + PickList + Issue + two-step transfer receive
+  (spec §14.2, §15, §17, Appendix A).** The largest phase in this roadmap section: six new tables,
+  three application features, five screens.
+
+  **`DepartmentRequisition`** runs Draft → Requested → PendingExternalApproval → Approved → Picking →
+  InTransit → Received → Closed. Partial fulfilment is first-class: a line tracks requested, issued,
+  and explicitly-written-off quantity, so `OutstandingQuantity` is a real backorder rather than an
+  inferred gap. Closing a requisition that still has outstanding quantity **requires an explanation** —
+  silently closing a shortfall would lose the fact that the ward never got what it asked for. Patient
+  and procedure references are opaque Guids: inventory does not own those records and must not depend
+  on their schemas (spec §3.3).
+
+  **`PickList`** carries, per line, both the lot the system suggested and the lot the picker actually
+  took. That separation is the whole point (spec §17.2) — the ledger posts what was physically taken,
+  and the difference between the two columns is the audit trail showing when FEFO was overridden.
+  Taking a different lot **requires a reason**, otherwise an override is indistinguishable from a
+  mistake. The suggestion itself is nearest-expiry-first, with undated lots sorted last and
+  recall-blocked lots excluded; P59 makes the strategy configurable and adds the shelf-life rules.
+  Completing a pick requires every line resolved — picked, partially picked, or explicitly unavailable
+  — so an untouched line cannot be mistaken for a deliberate zero.
+
+  **Custody is the reason both flows are multi-step.** Issuing moves stock out of the supplying store's
+  Available and into `StockStatus.InTransit` at the destination, which belongs to *neither* store's
+  usable balance until someone at the receiving end confirms it. That is what stops in-flight stock
+  being issued twice or vanishing unnoticed.
+
+  **`StockTransfer`** adds the full lifecycle alongside — not replacing — the existing one-step
+  `WarehouseTransfer`. **Decision:** the quick transfer stays. It is shipped, tested, and genuinely
+  right for same-site moves where stock never meaningfully leaves anyone's custody; forcing a
+  dispatch/receive handshake on those would be ceremony without safety. Split shipments are supported
+  (dispatch less than the line, the rest goes later), and `ConfirmReceipt` **rejects the dispatcher as
+  receiver** (spec §15.3): a transfer signed for by the same hands that sent it proves nothing about
+  whether it arrived. A shortfall stays in transit as a recorded variance; closing is blocked until
+  every discrepancy is resolved, and resolutions that mean "it never arrived" (accepted shortage,
+  written off, returned to source) clear the stranded in-transit quantity, while "found in transit" and
+  "under investigation" leave it — the goods may still turn up.
+
+  **Events:** `DepartmentRequisitionSubmitted`, `StockIssuedToDepartment` (carrying the backorder flag),
+  `TransferDiscrepancyDetected`, all with outbox translators. **Workflow seams:**
+  `Integration/DepartmentRequisition/` with full start + outcome handlers, and
+  `Integration/StockTransfer/` codes; approval is optional by policy, so a site that publishes no
+  definition simply approves inline. **Migration** `AddDistributionAndPicking`: six new tables, purely
+  additive. **Permissions:** `inventory:department-requisitions:read|write|approve`,
+  `inventory:picking:read|write|issue`, `inventory:transfers:approve|receive`.
+
+  **Frontend:** requisition list + detail (availability-at-supplier per line, approve, generate pick
+  list, confirm receipt, write-off, close-with-explanation), picking worklist + pick-execution screen
+  (suggested vs picked lot, override reason, mark unavailable, issue), transfer list + detail (dispatch
+  and receive share one dialog differing only in the per-line ceiling, discrepancy resolution); three
+  nav entries, En/Ar keys. **Seed data:** a requisition picked, issued, and sitting in transit with a
+  live backorder, plus a transfer that arrived one unit short with the variance unresolved.
+  **Tests:** 43 domain + 8 application, covering both spec scenarios end to end — "Partial Department
+  Fulfillment" (backorder stays explicit through issue and receipt, close blocked without an
+  explanation, write-off then closes it) and "Transfer Discrepancy" (dispatch 10, receive 9, shortfall
+  stays in transit, close blocked, resolution clears it) — plus FEFO suggestion, override-without-reason
+  rejection, the ledger following the picked lot rather than the suggestion, dispatcher-cannot-receive,
+  and dispatch-beyond-stock moving nothing. Full backend suite 1098 domain + 1127 application green.
+  Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _One real bug caught by the discrepancy test: the legs draining the in-transit bucket were posted as
+  `TransferReceiveIn`, which `InventoryTransaction.IsInbound` classifies as inbound — so receiving
+  **added** to in-transit instead of emptying it (19 where 1 was expected). Both the receive and the
+  write-off path now post `StatusChangeOut`. Worth noting the type name reads as the right choice and
+  is not; the inbound/outbound classification is what actually governs the arithmetic._
+
+- **P57 (2026-08-28): StockReservation + allocation model + reservation controls (spec §25, §16.3, §38).**
+  Opens SPEC PHASE 3 (Distribution). **`StockReservation`**: item, warehouse, quantity, consumed
+  quantity, type (Patient / Procedure / DepartmentRequest / PlannedKit / EmergencyAllocation),
+  strength, opaque source reference (inventory does not own patient or procedure records and must not
+  depend on their schemas), owner, optional lot and location, optional expiry, status
+  (Active / Consumed / Released / Expired).
+
+  **Hard vs soft is the load-bearing distinction.** A hard reservation posts a `ReservationHold` pair
+  moving quantity out of Available into Reserved, so it genuinely cannot be promised twice. A soft one
+  posts nothing and is allowed to exceed available stock — it records intent for planning without
+  withholding anything, so an urgent case is never blocked by a provisional booking. `Release` returns
+  the quantity that was actually being withheld: a partially consumed reservation releases only its
+  remainder, and a soft one releases zero.
+
+  **The race (spec §16.3, test "Reservation Race").** `CreateStockReservationCommandHandler` takes the
+  item/warehouse advisory lock **before** reading availability, inside the pipeline transaction.
+  Reversing those two lines is exactly the double-allocation bug; the test that proves it makes two
+  reservations that are each legal alone and together exceed stock, and asserts the second is refused.
+  `ConvertReservationToIssue` issues straight out of the Reserved bucket rather than releasing to
+  Available first — releasing then issuing would open a window for another caller to take the very
+  stock the reservation was protecting.
+
+  **Expiry:** `ExpireStaleReservationsCommand` releases lapsed claims, driven both by
+  `ReservationExpiryHostedService` (5-minute sweep) and an on-demand endpoint. The command deliberately
+  carries **no** `IRequirePermission` — the scheduled run has no signed-in user and
+  `AuthorizationBehavior` would reject it as unauthenticated — so the HTTP path goes through
+  `RequestReservationExpirySweepCommand`, which carries the permission and delegates. (The obvious
+  alternative, `[Authorize(Policy = ...)]` on the controller, does not work here: this codebase has no
+  per-permission policy provider registered, so the attribute would fail at runtime.)
+
+  **Events:** `StockReserved` / `ReservationReleased` (expiry flagged separately — a claim that quietly
+  timed out is a planning signal, not a decision), with outbox translators and versioned types.
+  **Migration** `AddStockReservation`: one new table, purely additive.
+  **Permissions:** `inventory:reservations:read|write`. **Frontend:** reservations list with status and
+  type filters, create / release / issue actions, and a coverage tab reporting available, hard-held,
+  soft-held, and available-to-promise per item (hard holds already left Available, so only soft claims
+  are netted off again); nav entry, En/Ar keys. **Tests:** 14 domain + 12 application, the race test run
+  3× consecutively green as the spec requires. Full backend suite 1043 domain + 1091 application green.
+  Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _Second instance of the same portability trap as P55: the expiry sweep's `DateTimeOffset` comparison
+  could not translate on SQLite. Fetching active reservations that carry any expiry and filtering with
+  the entity's own `IsExpired` in memory fixes it — and keeps the expiry rule in one place._
+
+- **P56 (2026-08-28): 3-way match data + GoodsReceiptReadyForMatching (spec §6.10, §25.2, §32.2).**
+  **`PurchaseInvoiceReference`**: PO, optional GRN, supplier invoice number/date, invoiced quantity and
+  amount, currency, per-reference quantity and price tolerances, and a derived `MatchStatus`
+  (Unmatched / Matched / VarianceQuantity / VariancePrice / VarianceBoth). Inventory does **not** own AP
+  — no posting, approval, or payment state is stored — it owns only the two sides of the comparison an
+  AP layer cannot compute for itself. Tolerances live on the reference rather than globally because
+  tolerance is a per-supplier, per-contract term.
+
+  **The match is against accepted, not received.** `ThreeWayMatchCalculator` joins receipt lines to
+  their inspection lines and takes the accepted quantity; an uninspected batch contributes zero, because
+  it has arrived but is not yet claimable. That is the whole point — being invoiced for goods that
+  failed inspection is exactly what the three-way match exists to catch, and comparing against received
+  quantity would let it through. `GetThreeWayMatchQuery` returns ordered vs received vs accepted vs
+  invoiced, per item and in total, with the captured invoices and their status;
+  `GetMatchingWorklistQuery` lists orders whose receipts are fully `Inspected` (with a variance-only
+  filter). `CaptureInvoiceReferenceCommand` records an invoice and evaluates the match immediately,
+  rejecting a duplicate invoice number on the same order (unique index backs it) and a receipt that
+  belongs to a different order.
+
+  **`GoodsReceiptReadyForMatchingDomainEvent`** fires from `QualityInspection.Complete` — on inspection,
+  not on receipt, since accepted quantity is not settled until inspection ends — with an outbox
+  translator and versioned type. `Complete` gained a `purchaseOrderId` parameter for it: an inspection is
+  anchored to a receipt, not an order, but the announcement is what procurement keys off.
+  **Migration** `AddPurchaseInvoiceReference`: one new table, purely additive.
+  **Permissions:** `inventory:invoice-matching:read|write`. **Frontend:** a matching worklist with the
+  variance filter, a three-way match dialog (totals plus per-item breakdown plus captured invoices), and
+  a capture-invoice form that pre-fills the accepted quantity so any difference is a deliberate edit;
+  nav entry, En/Ar keys. **Tests:** 11 domain (tolerance boundaries, over- and under-billing, invoicing
+  against nothing accepted, recomputation) + 9 application (match reads accepted not received;
+  uninspected receipt contributes nothing; billed-for-rejected-goods flags variance; within-tolerance
+  matches; duplicate invoice rejected; worklist appears only post-inspection and filters to variances;
+  receipt-on-another-order rejected). Full backend suite 1029 domain + 1079 application green. Frontend
+  build, lint, and 7 tests (incl. i18n parity) green.
+
+  _Not built: the `InvoiceVarianceDetected` inbound contract. It is consumed *from* a future matching
+  layer that does not exist yet, and an inbox handler with no sender and no agreed payload would be
+  guesswork — the outbound half (ReadyForMatching) is what other modules actually need today._
+
+- **P55 (2026-08-28): QualityInspection + Quarantine + SupplierReturn (spec §6.8, §6.9, §21, §31.2).**
+  P54 left received stock sitting in `PendingInspection` with nothing able to release it; this is the
+  phase that closes that loop. **`QualityInspection`** (+ lines) records the decision per received
+  batch: accepted / rejected / damaged / missing / extra quantities, specification-variance and
+  temperature-deviation flags, inspector notes. The domain enforces that accepted + rejected + missing
+  equals the batch's received quantity — a quantity cannot go missing between receiving and inspection
+  — and derives the line outcome rather than trusting a caller-supplied one: rejected-but-undecided
+  (or rework) is `Quarantined`, rejected-and-dispositioned is `Rejected`/`PartiallyAccepted`. That
+  distinction is the whole point of the quarantine bucket: material that may yet come back is held,
+  material that will not is not. **SoD (spec §31.2):** the receipt's `ReceivedByUserId` cannot be the
+  inspector — enforced in the handler, which is the only layer that can see both records.
+
+  **Ledger:** each inspected batch posts a paired status move — everything leaves `PendingInspection`
+  in one leg, then accepted re-enters `Available` and rejected re-enters `Quarantine`/`Rejected`.
+  Missing quantity leaves and re-enters nothing: it was never physically there, so it is written off
+  rather than moved. These are the module's first uses of the `StatusChangeOut`/`StatusChangeIn`/
+  `QuarantineRelease` types that P45–P48 had defined but nothing yet posted; `StockBalanceProjector`
+  already keyed on `(item, warehouse, location, lot, status)`, so per-status balances came for free.
+
+  **`ReleaseQuarantinedStockCommand`** is separately permissioned (`inventory:quarantine:release`) and
+  checks the requested quantity against the bucket it claims to leave. **`SupplierReturn`** (+ lines)
+  is drafted first and moves no stock until Complete, which posts one outbound entry per line **out of
+  the status that line was held in** — rejected material leaves `Rejected`/`Quarantine`, never
+  `Available` — and raises `SupplierReturnCompleted` for Finance (contract only). Every line is checked
+  before any of them moves, so a return cannot half-ship. A completed return is not cancellable: the
+  stock has physically left, so correcting it means receiving it back.
+
+  **Events:** `QualityInspectionCompleted` / `QualityAccepted` / `QualityRejected` / `StockQuarantined`
+  / `QuarantineReleased` / `SupplierReturnCompleted`, all with outbox translators and versioned types.
+  **Workflow seam:** `Integration/QuarantineRelease/QuarantineReleaseWorkflowCodes.cs` reserves the
+  approval contract. Unlike the requisition/adjustment/PO seams it is codes-only — a release is a ledger
+  movement with no request document to park in `PendingExternalApproval`, so there is nothing to
+  transition yet; the release is permission-gated today and the codes are fixed now so the platform side
+  can be configured without a later rename. **Migration** `AddQualityInspectionAndSupplierReturn`: four
+  new tables, purely additive, no columns added to existing tables. A unique index on
+  `QualityInspectionLines.GoodsReceiptLineId` enforces one decision per batch at the database level, since
+  a second line for the same batch would double the status move derived from it.
+
+  **Permissions:** `inventory:inspect:read|write`, `inventory:quarantine:release`,
+  `inventory:supplier-returns:read|write`. **Frontend:** inspector worklist (receipts with batches still
+  awaiting a decision, with an inspection dialog that mirrors the server's add-up rule client-side so the
+  mismatch shows before submitting), quarantine view with a release dialog, supplier-return list and
+  detail with complete/cancel and full source-document linkage; three nav entries, En/Ar keys.
+  **Seed data:** every seeded receipt is now walked through inspection — clean deliveries accepted
+  outright, problem deliveries partially rejected — which leaves quarantined stock and a completed
+  supplier return for those screens to show. **Tests:** 29 domain + 12 application, covering the spec's
+  "Rejected Quality" path end to end (receive → pending → reject part/all → never Available → return),
+  inspector≠receiver, the add-up rule, one-decision-per-batch, quarantine release including the
+  over-release guard, and a return that cannot ship in full moving nothing. Full backend suite 1018
+  domain + 1070 application green. Frontend build, lint, and 7 tests (incl. i18n parity) green.
+
+  _One portability fix landed here: the pending-inspection worklist ordered by `ReceivedAt` server-side,
+  which SQLite cannot do for `DateTimeOffset`. Ordering moved client-side — the worklist is a bounded set,
+  so materializing first is cheap._
+
+- **P54 (2026-08-28): GoodsReceipt rework — multi-lot receiving, condition/evidence capture,
+  discrepancies, received-not-available (spec §6.7, §14.2, §34).** Receiving could previously record
+  one lot per PO line and posted straight into `Available`; both are now wrong per spec. **Multi-lot:**
+  lot/expiry/manufacturing/manufacturer/country/location moved onto `GoodsReceiptLine`, so one
+  purchase-order line can be satisfied by several rows. The handler groups rows by PO line for the
+  over-receipt check (a split delivery is invisible to the PO) and posts one ledger entry per batch,
+  attaching the resolved `StockLotId` back to each line. Same lot twice on one line is rejected
+  (`GoodsReceipt.DuplicateBatch`) — it is one batch entered twice, and accepting it would double the
+  received quantity. **Received-not-available:** receipts post into `StockStatus.PendingInspection`,
+  not `Available`, and the header starts in the new `PendingInspection` status; `PartiallyInspected`/
+  `Inspected` are appended for P55 to walk via `RecordInspection`. The pre-existing `StockStatus`
+  enum, `QuarantineRelease` transaction type and per-status `StockBalance` already supported this —
+  P54 only had to stop defaulting to Available. **Header depth:** delivery-note/invoice refs,
+  warehouse (denormalized so the receipt stands alone), receiving location, receiver (from
+  `ICurrentUserService`), package condition + note, dock temperature and cold-chain flag, notes.
+  **`ReceiptDiscrepancy`** (new table): type, expected/actual/damaged quantities, temperature, with a
+  `Pending` → settled resolution path that cannot be re-settled; `ResolveReceiptDiscrepancyCommand` +
+  endpoint records the commercial outcome only (releasing stock stays inspection's job).
+
+  **Void was quietly broken by both changes and is fixed here:** its balance check keyed on item
+  alone, so it would have compared a PendingInspection reversal against Available stock; it now keys
+  on (item, status) and the reversal carries the line's lot/location/status. It also never gave the
+  quantity back to the purchase order — new `PurchaseOrder.ReverseReceipt` / `PurchaseOrderLine.ReverseReceipt`
+  (distinct from rejection/return: voiding says the receipt should not have been booked, so the
+  quantity is removed rather than reopened alongside it). A fully `Inspected` receipt can no longer be
+  voided — its stock is in circulation, so it is corrected by adjustment or supplier return.
+  Error code `GoodsReceipt.NotPosted` → `GoodsReceipt.NotVoidable`.
+
+  **Events:** `PartialReceiptRecordedDomainEvent` (raised alongside `GoodsReceived` only when the
+  order still has open quantity) and `ReceiptDiscrepancyDetectedDomainEvent`, both with outbox
+  translators + versioned event types. `[Idempotent]` was already on the create endpoint.
+  **Migration** `AddGoodsReceiptReceivingDepth`: additive, and backfills existing receipts'
+  `WarehouseId` from their purchase order before the FK is added; enum-as-string columns default to
+  real members (`Intact`, and `Available` for pre-P54 lines, which is what those historical rows
+  actually were). **Frontend:** a **GRN detail page** (closes a standing Known Gap — the list used to
+  bounce to the PO), showing delivery/condition panels, the batch table with per-lot expiry and
+  landed status, and a discrepancy table with a resolve dialog; the receive form on the PO detail
+  page is now nested (batch rows per line, add/remove, running batch total, client-side duplicate-lot
+  check) with header condition/evidence fields and a discrepancy panel; the list gains delivery-note,
+  batch-count and open-discrepancy columns plus status / open-issues filters. **Seed data:** every
+  third seeded delivery now arrives imperfectly — a line split across two lots with different
+  expiries, minor package damage, an out-of-range cold-chain reading, and two discrepancies — so the
+  new screens have realistic material. **Tests:** 33 GRN tests green (received stock is
+  PendingInspection not Available; multi-batch posts one entry per lot and closes the line; partial
+  receipt across two deliveries tracks open quantity; batches summing over the order are rejected;
+  duplicate lot rejected; discrepancy recorded; header evidence captured) plus domain coverage of
+  discrepancy resolution and the inspection/void transitions. Full backend suite 989 domain + 1058
+  application green. Frontend build, lint, and 7 tests (incl. i18n parity) green; new keys in En/Ar.
+
+- **P53 (2026-08-28): PurchaseOrder rework — full lifecycle, amendments, delivery schedules,
+  supplier confirmation, open-quantity close guard (spec §6.5, §6.6, §34).** The shipped
+  `PurchaseOrder` aggregate is **extended additively**: the six original status values keep their
+  stored numbers, and five more are appended (PendingExternalApproval, Sent, SupplierConfirmed,
+  FullyReceived, Closed), so existing rows are untouched. `PurchaseOrderLine` stays a plain class
+  (not `AuditableEntity`) as before, gaining `RejectedQuantity` / `ReturnedQuantity` (both defaulted
+  to 0 in the migration) and a computed `OpenQuantity` = receivable − received + rejected + returned:
+  rejected and returned stock was received but did not stay, so it **reopens** the line.
+  Header gains source references (`SourceRequisitionId`, `SourceQuotationId` — the P51/P52 seam),
+  commercial terms (currency, payment/delivery terms, tax and discount percentages), `SentAt`,
+  `ClosedAt`, and `ClosureExplanation`.
+  Three new supporting entities: `PurchaseOrderDeliverySchedule` (per-line instalments, requested vs
+  supplier-confirmed date, guarded so scheduled quantity cannot exceed the line), 
+  `PurchaseOrderAmendment` (**post-approval changes are numbered amendments, never a silent
+  overwrite** — spec §34; commercial terms can only change through one), and `SupplierConfirmation`
+  (+ lines) supporting partial confirmation, unavailable lines, and proposed substitutes.
+  Applying a confirmation stamps the matching schedules and raises `ShipmentDelayedDomainEvent` for
+  any confirmed date later than requested — which is also what finally gives P52's comparison grid a
+  promised date to measure reliability against.
+  `Close` refuses to close an order with open quantity unless an explanation is recorded (spec §34).
+  New workflow seam `Features/Workflow/Integration/PurchaseOrder/` (Codes + Start + Apply-outcome).
+  The definition JSON is seeded as a constant but **deliberately not published**: the spec makes PO
+  approval optional by policy, and publishing it would force every order through a workflow.
+  New permissions `inventory:purchase-orders:amend|confirm|close`.
+  Frontend: PO status union + severity/label maps extended (all three `Record<PurchaseOrderStatus,…>`
+  maps updated together), new lifecycle panel on the PO detail page showing open quantity by line,
+  delivery schedules with a Delayed tag, the amendment history, and supplier confirmations, plus
+  Send and Close actions (Close prompts for the explanation when quantity is still open).
+  Migration `AddPurchaseOrderLifecycle` (4 tables + 2 defaulted line columns + 9 header columns,
+  generated + read-back verified, not applied). Tests: `PurchaseOrderLifecycleTests` (7) — amendment
+  numbering and non-overwrite, amend-a-draft rejected, close-with-open-quantity requires an
+  explanation, close-when-fully-received does not, supplier confirmation stamps the schedule,
+  over-scheduling rejected, rejection reopens a received line.
+  _Bug found and fixed while writing those tests: appending a child to an already-tracked aggregate
+  produced a `DbUpdateConcurrencyException`. `AuditableEntity` assigns its own Id in the field
+  initializer, so EF sees a non-default key on a reachable new child and tracks it as **Modified**,
+  issuing an UPDATE against a row that does not exist. `PurchaseOrderMutation` now diffs the child
+  collections and explicitly adds the new ones. **Any later phase whose aggregate appends children
+  will hit the same trap.**_
+  _Deferred: line-level amendment of quantities/prices (only header commercial terms are amendable
+  today), and wiring `RecordRejection` / `RecordReturn` into real flows — those are P55's quality
+  inspection and supplier return._
+
+- **P52 (2026-08-28): RFQ + SupplierQuotation + comparison grid + line-level award (spec §6.3, §6.4).**
+  New `RequestForQuotation` (+ `RfqLine`, `RfqSupplierInvitation`) and `SupplierQuotation`
+  (+ `SupplierQuotationLine`) aggregates. An RFQ is built from approved-requisition lines or
+  standalone, sent to invited suppliers, and answered by quotations. **Post-send changes bump
+  `Version` instead of silently editing what suppliers were sent** (spec §6.3/§34); a quotation
+  records the `RfqVersion` it answered, so the read models expose `IsStaleVersion` and a buyer can
+  see which quotes are against superseded terms. Invitations track Invited / Responded / Declined /
+  NoResponse (closing the RFQ marks non-responders NoResponse) — the raw material for the supplier
+  responsiveness criteria in P70.
+  Quotations carry currency, a validity period, lead time, payment/delivery terms, tax and discount
+  percentages, and per-line unit price + availability. `GrossTotal`/`NetTotal` apply discount then
+  tax. **Expired quotations cannot be awarded** unless the caller both requests the exception and
+  holds `inventory:quotations:award-expired` — a second grant beyond `:award`, which is itself
+  distinct from `:write` (capture), per SoD §31.2.
+  Awarding is **line-level so sourcing can be split across suppliers**: awarding lines on one
+  quotation explicitly declines the same RFQ lines on every competing quotation with a recorded
+  reason (both awarded and non-awarded rationales are stored, spec §6.4), recomputes each
+  quotation's Awarded / PartiallyAwarded / NotAwarded status, and marks the RFQ Awarded.
+  `GetQuotationComparison` returns one row per RFQ line with one cell per supplier that quoted it —
+  price, line total, lead time, currency, expiry and stale-version flags, award state, and prior
+  trading history. **The on-time-delivery rate is deliberately null**: a purchase order carries no
+  expected-delivery date until the P53 delivery schedules land, and publishing a reliability
+  percentage with no promised date to compare against would be fabricated rather than merely
+  incomplete — only the prior-receipt count is shown.
+  Frontend: RFQ list (status filter, responses count), create form (multi-select supplier invite +
+  FormArray of lines), and a detail page carrying lines, invitations, the captured quotations, and
+  the **award comparison grid** with the cheapest available offer highlighted and a per-cell Award
+  button. Nav entry `nav.rfqs` after Requisitions. Migration `AddRfqsAndSupplierQuotations`
+  (5 tables, generated + read-back verified, not applied). Tests: `RfqAndQuotationTests` — amendment
+  versioning marks earlier quotations stale, expired-award refused without the override and allowed
+  with it, split award across two suppliers declines the losing lines, uninvited supplier rejected,
+  comparison shape. _Fixed while writing them: two assertions indexed RFQ lines positionally, but
+  both lines are created in the same tick so their time-ordered GUIDs do not reliably preserve
+  insertion order — a genuine 1-in-3 flake, now looked up by item instead and stable over 5
+  consecutive runs._
+  _Deferred: creating an RFQ directly from an approved requisition's lines in the UI (the backend
+  already accepts `SourceRequisitionId` / `SourceRequisitionLineId`), and converting an award into a
+  purchase order — that lands with the PO rework in P53._
 
 - **P51 (2026-08-27): PurchaseRequisition + approval-boundary + workflow integration seam
   (spec §6.1, §6.2, §37).** New `PurchaseRequisition` + `PurchaseRequisitionLine` entities. Header:
@@ -3707,7 +4666,7 @@ limitation._
 - **Purchase Order KPI bar counts are computed from the currently-loaded page of orders, not the full dataset** — the list endpoint is cursor-paginated with no aggregate-count response. If there are more orders than fit on the first page(s) loaded, the KPI numbers under-count until "Load more" is used enough to pull in everything. A real fix would need a dedicated backend aggregate endpoint (e.g. `GET .../purchase-orders/summary`); not built this pass since it weighs a new endpoint for a stat strip against how it's actually the smallest gap here.
 - **This CRUD/filtering pass above was verified by build/lint/test only, not by viewing it in a running browser** — same dev-server limitation noted below for earlier passes. Run `nx serve his-inventory` locally and click through: edit a Category/UOM/Warehouse/Location/Supplier, search each list, filter Purchase Orders by status, browse `/goods-receipts` and `/stock-overview`.
 - **Item, PurchaseOrder, and InventoryTransaction still have no hard/soft delete** — Item and PurchaseOrder have Activate/Deactivate and a Cancel workflow respectively (by design, matching real inventory/procurement semantics where records are never truly deleted), and InventoryTransaction is an intentionally append-only ledger (Reverse, not delete, per rule 18) — none of these are bugs, just noting the "all CRUDs" request doesn't map onto every entity the same way; a ledger or a submitted PO should never be deletable.
-- **GoodsReceipt still has no dedicated detail page or Update/Cancel** — it only has List (added this session) and GetById/Create. A receipt is a record of what physically arrived; correcting a mis-receipt would need a real reversal workflow (analogous to the ledger's Reverse), not a plain Update — deliberately not built speculatively without a concrete correction scenario driving the design.
+- ~~**GoodsReceipt still has no dedicated detail page or Update/Cancel**~~ — **detail page closed by P54** (`/goods-receipts/:id`: delivery + condition panels, batch table, discrepancy table with a resolve dialog). Update/Cancel remains deliberately unbuilt: correcting a mis-receipt goes through Void (which now also reverses the purchase order's received quantity) and re-entry, not a plain Update.
 - **The PrimeNG rebuild above was verified by build/lint/test only, not by viewing it in a running browser** (same dev-server limitation as the redesign pass below). Templates follow established PrimeNG patterns consistently across all 9 screens and build/lint clean, but a real visual pass (Aura theme rendering, dark mode via `[data-theme='dark']`, `p-select`/`p-table` responsiveness on narrow screens) hasn't happened. Run `nx serve his-inventory` locally and eyeball all 9 screens before considering this fully done.
 - **The UI redesign above was verified by build/lint/test only, not by viewing it in a running browser.** `nx serve his-inventory` was attempted in this environment but didn't come up reliably in the background-job tooling available here. The templates and SCSS were reviewed carefully and follow the existing design-token system, but a real visual pass (does the tab strip look right, does RTL actually render correctly, does the two-column grid collapse sensibly on narrow screens) hasn't happened. Whoever picks this up next should run `nx serve his-inventory` locally and eyeball `/item-master-data`, `/items`, `/items/new`, and `/warehouses` before considering this "done" rather than "should build correctly."
 

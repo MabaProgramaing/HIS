@@ -16,7 +16,7 @@ public sealed class GetPayslipByIdQueryHandler(IApplicationDbContext dbContext)
             where p.Id == request.Id
             join e in dbContext.Employees.AsNoTracking() on p.EmployeeId equals e.Id
             select new PayslipDto(
-                p.Id, p.PayrollRunId, p.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, p.PositionId, p.BaseSalarySnapshot,
+                p.Id, p.PayrollRunId, p.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, p.PositionId, p.BaseSalarySnapshot, p.Currency,
                 p.GrossEarnings, p.TotalDeductions, p.TotalEmployerContributions, p.NetPay, p.YtdGrossEarnings, p.YtdTotalDeductions, p.YtdNetPay,
                 p.Status.ToString(), p.VoidReason, p.ReverseReason))
             .FirstOrDefaultAsync(cancellationToken);

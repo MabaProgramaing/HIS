@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   ENCOUNTER_DISPOSITION_OPTIONS,
   ENCOUNTER_TYPE_OPTIONS,
@@ -14,102 +14,168 @@ import {
 import { EncounterService } from '../../encounters/encounter.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { SectionCardComponent } from '../../shared/section-card.component';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
 
+/**
+ * Screen 06 -- the encounter history. The encounter the patient is in right now is a different
+ * thing from the twenty they had before, so it gets its own panel with its full context and its
+ * actions; the rest is a dense history table (spec §15, §79).
+ */
 @Component({
   selector: 'his-emr-encounters-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputComponent,
+    SlicePipe,
+    SelectModule,
+    TableModule,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="encounters-tab">
-      <section class="encounters-tab__form">
-        <h2>Open Encounter</h2>
-        <form [formGroup]="form" (ngSubmit)="openEncounter()">
-          <label class="encounters-tab__field" for="encounters-tab-type">
-            Type
-            <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions" />
-          </label>
-          <gl-input label="Reason" formControlName="reason" />
-          <gl-input label="Chief Complaint" formControlName="chiefComplaint" />
-          <gl-input label="Facility" formControlName="facility" />
-          <gl-input label="Department" formControlName="department" />
-          <gl-button [loading]="opening()" [disabled]="form.invalid" (pressed)="openEncounter()">
-            Open Encounter
+      <his-emr-section heading="Current encounter">
+        @if (canWrite()) {
+          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+            {{ formOpen() ? 'Cancel' : 'Open encounter' }}
           </gl-button>
-        </form>
-      </section>
+        }
 
-      <section>
-        <h2>Encounters</h2>
-        @if (loading()) {
-          <p>Loading...</p>
-        } @else if (encounters().length === 0) {
-          <p class="encounters-tab__empty">No encounters recorded.</p>
+        @if (formOpen()) {
+          <form class="encounters-tab__inline-form" [formGroup]="form" (ngSubmit)="openEncounter()">
+            <label class="encounters-tab__field" for="encounters-tab-type">
+              Type
+              <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions" />
+            </label>
+            <gl-input label="Reason" formControlName="reason" />
+            <gl-input label="Chief Complaint" formControlName="chiefComplaint" />
+            <gl-input label="Facility" formControlName="facility" />
+            <gl-input label="Department" formControlName="department" />
+            <gl-button [loading]="opening()" [disabled]="form.invalid" (pressed)="openEncounter()">Open Encounter</gl-button>
+          </form>
+        }
+
+        @if (loading() && encounters().length === 0) {
+          <p class="encounters-tab__meta">Loading encounters…</p>
+        } @else if (openEncounters().length === 0) {
+          <his-emr-empty
+            message="No open encounter."
+            hint="Clinical documentation, orders and prescriptions all attach to an encounter — open one before documenting."
+            [actionLabel]="canWrite() && !formOpen() ? 'Open encounter' : null"
+            (action)="formOpen.set(true)"
+          />
         } @else {
-          <p-table [value]="encounters()">
+          @for (encounter of openEncounters(); track encounter.id) {
+            <div class="encounters-tab__current">
+              <div class="encounters-tab__current-head">
+                <span class="encounters-tab__name">{{ encounter.encounterType }} — {{ encounter.reason }}</span>
+                <his-emr-status-badge [value]="encounter.status" />
+              </div>
+              <dl class="encounters-tab__detail">
+                <div><dt>Started</dt><dd>{{ encounter.startedAt | slice: 0 : 16 }}</dd></div>
+                <div><dt>Facility</dt><dd>{{ encounter.facility }}</dd></div>
+                <div><dt>Department</dt><dd>{{ encounter.department || '—' }}</dd></div>
+                <div><dt>Provider</dt><dd>{{ encounter.providerName || '—' }}</dd></div>
+                <div><dt>Location</dt><dd>{{ encounter.location || '—' }}</dd></div>
+                <div><dt>Chief complaint</dt><dd>{{ encounter.chiefComplaint || '—' }}</dd></div>
+              </dl>
+              @if (canWrite()) {
+                <div class="encounters-tab__actions">
+                  <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
+                  @if (encounter.encounterType === 'Inpatient') {
+                    <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">Transfer</gl-button>
+                  }
+                  <gl-button variant="danger" (pressed)="openCancelForm(encounter)">Cancel</gl-button>
+                </div>
+              }
+            </div>
+          }
+        }
+      </his-emr-section>
+
+      <his-emr-section heading="Encounter history" [count]="pastEncounters().length">
+        @if (pastEncounters().length === 0) {
+          <his-emr-empty message="No previous encounters recorded." />
+        } @else {
+          <p-table [value]="pastEncounters()" styleClass="gl-dense">
             <ng-template #header>
-              <tr><th>Date</th><th>Type</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Department</th>
+                <th>Provider</th>
+                <th>Reason</th>
+                <th>Chief complaint</th>
+                <th>Disposition</th>
+                <th>Status</th>
+              </tr>
             </ng-template>
             <ng-template #body let-encounter>
-              <tr>
+              <tr class="gl-row--inactive">
                 <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
                 <td>{{ encounter.encounterType }}</td>
+                <td>{{ encounter.department || '—' }}</td>
+                <td>{{ encounter.providerName || '—' }}</td>
                 <td>{{ encounter.reason }}</td>
-                <td>{{ encounter.status }}</td>
-                <td>
-                  @if (encounter.status === 'InProgress' || encounter.status === 'Planned') {
-                    <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
-                    <gl-button variant="danger" (pressed)="openCancelForm(encounter)">Cancel</gl-button>
-                    @if (encounter.encounterType === 'Inpatient') {
-                      <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">Transfer</gl-button>
-                    }
-                  }
-                  @if (encounter.disposition) {
-                    <div class="encounters-tab__disposition">{{ encounter.disposition }}</div>
-                  }
-                </td>
+                <td>{{ encounter.chiefComplaint || '—' }}</td>
+                <td>{{ encounter.disposition || '—' }}</td>
+                <td><his-emr-status-badge [value]="encounter.status" /></td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older encounters</gl-button>
           }
         }
-      </section>
+      </his-emr-section>
 
       @if (cancellingEncounter(); as encounter) {
-        <section class="encounters-tab__inline-form">
-          <h3>Cancel Encounter</h3>
-          <form [formGroup]="cancelForm" (ngSubmit)="submitCancel(encounter.id)">
-            <his-emr-clinical-lookup [source]="cancelReasonSource" label="Reason" [required]="true"
-              [item]="cancelReasonItem()" (itemChange)="cancelReasonItem.set($event)" />
+        <his-emr-section [heading]="'Cancel encounter — ' + encounter.reason">
+          <form class="encounters-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(encounter.id)">
+            <his-emr-clinical-lookup
+              [source]="cancelReasonSource"
+              label="Reason"
+              [required]="true"
+              [item]="cancelReasonItem()"
+              (itemChange)="cancelReasonItem.set($event)"
+            />
             @if (!cancelReasonItem()) {
               <gl-input label="Reason (other — free text)" formControlName="reason" />
             }
-            <gl-button [loading]="cancelling()" [disabled]="!canCancel()" (pressed)="submitCancel(encounter.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="cancellingEncounter.set(null)">Close</gl-button>
+            <gl-button variant="danger" [loading]="cancelling()" [disabled]="!canCancel()" (pressed)="submitCancel(encounter.id)">
+              Cancel encounter
+            </gl-button>
+            <gl-button variant="secondary" (pressed)="cancellingEncounter.set(null)">Keep encounter</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
 
       @if (transferringEncounter(); as encounter) {
-        <section class="encounters-tab__inline-form">
-          <h3>Transfer — {{ encounter.department ?? 'Unassigned' }} / {{ encounter.location ?? 'Unassigned' }}</h3>
-          <form [formGroup]="transferForm" (ngSubmit)="submitTransfer(encounter.id)">
+        <his-emr-section
+          [heading]="'Transfer encounter'"
+          [subtitle]="(encounter.department || 'Unassigned') + ' / ' + (encounter.location || 'Unassigned')"
+        >
+          <form class="encounters-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(encounter.id)">
             <gl-input label="New Department" formControlName="department" />
             <gl-input label="New Location" formControlName="location" />
             <gl-input label="Reason" formControlName="reason" />
             <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="submitTransfer(encounter.id)">
-              Submit
+              Transfer
             </gl-button>
             <gl-button variant="secondary" (pressed)="transferringEncounter.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
 
       @if (completingEncounter(); as encounter) {
-        <section class="encounters-tab__inline-form">
-          <h3>Complete — {{ encounter.reason }}</h3>
-          <form [formGroup]="completeForm" (ngSubmit)="submitComplete(encounter.id)">
+        <his-emr-section [heading]="'Complete encounter — ' + encounter.reason">
+          <form class="encounters-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(encounter.id)">
             <label class="encounters-tab__field" for="encounters-tab-disposition">
               Disposition
               <p-select inputId="encounters-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
@@ -118,7 +184,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
             <gl-button [loading]="completing()" (pressed)="submitComplete(encounter.id)">Complete Encounter</gl-button>
             <gl-button variant="secondary" (pressed)="completingEncounter.set(null)">Cancel</gl-button>
           </form>
-        </section>
+        </his-emr-section>
       }
     </div>
   `,
@@ -128,12 +194,14 @@ export class EncountersTabComponent implements OnInit {
 
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
   protected readonly opening = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly formOpen = signal(false);
   protected readonly transferringEncounter = signal<Encounter | null>(null);
   protected readonly cancellingEncounter = signal<Encounter | null>(null);
   protected readonly cancelling = signal(false);
@@ -142,6 +210,16 @@ export class EncountersTabComponent implements OnInit {
   protected readonly transferring = signal(false);
   protected readonly completingEncounter = signal<Encounter | null>(null);
   protected readonly completing = signal(false);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:encounters:write'));
+
+  protected readonly openEncounters = computed(() =>
+    this.encounters().filter((encounter) => encounter.status === 'InProgress' || encounter.status === 'Planned'),
+  );
+
+  protected readonly pastEncounters = computed(() =>
+    this.encounters().filter((encounter) => encounter.status !== 'InProgress' && encounter.status !== 'Planned'),
+  );
 
   protected readonly encounterTypeOptions = ENCOUNTER_TYPE_OPTIONS;
   protected readonly dispositionOptions = ENCOUNTER_DISPOSITION_OPTIONS;
@@ -201,12 +279,13 @@ export class EncountersTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Encounter opened.');
-          this.form.reset({ encounterType: 'Outpatient', reason: '', chiefComplaint: '', facility: '', department: '' });
+          this.form.reset({ encounterType: 'Outpatient', reason: '', chiefComplaint: '', facility: value.facility, department: '' });
           this.opening.set(false);
+          this.formOpen.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to open encounter.');
+          this.toastService.error('Failed to open the encounter. Nothing was saved.');
           this.opening.set(false);
         },
       });
@@ -224,7 +303,7 @@ export class EncountersTabComponent implements OnInit {
         this.toastService.success('Encounter completed.');
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to complete encounter.'),
+      error: () => this.toastService.error('Failed to complete the encounter. No change was saved.'),
     });
   }
 
@@ -240,7 +319,7 @@ export class EncountersTabComponent implements OnInit {
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to complete encounter.');
+        this.toastService.error('Failed to complete the encounter. No change was saved.');
         this.completing.set(false);
       },
     });
@@ -274,7 +353,7 @@ export class EncountersTabComponent implements OnInit {
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to cancel encounter.');
+        this.toastService.error('Failed to cancel the encounter. No change was saved.');
         this.cancelling.set(false);
       },
     });
@@ -283,6 +362,7 @@ export class EncountersTabComponent implements OnInit {
   protected openTransferForm(encounter: Encounter): void {
     this.transferForm.reset({ department: '', location: '', reason: '' });
     this.transferringEncounter.set(encounter);
+    this.cancellingEncounter.set(null);
   }
 
   protected submitTransfer(id: string): void {
@@ -301,7 +381,7 @@ export class EncountersTabComponent implements OnInit {
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to transfer encounter.');
+        this.toastService.error('Failed to transfer the encounter. No change was saved.');
         this.transferring.set(false);
       },
     });

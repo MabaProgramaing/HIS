@@ -1,0 +1,45 @@
+@use '../shared/pharmacy-page' as page;
+
+.medication-list {
+  @include page.shell;
+}
+
+.medication-list__header {
+  @include page.page-header;
+}
+
+.medication-list__subtitle {
+  @include page.page-subtitle;
+}
+
+.medication-list__filters {
+  @include page.filter-bar;
+}
+
+.medication-list__search {
+  display: block;
+  min-width: 20rem;
+}
+
+.medication-list__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.medication-list__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.medication-list__muted {
+  color: var(--gl-color-text-muted);
+}
+
+.medication-list__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

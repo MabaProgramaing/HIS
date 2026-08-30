@@ -14,7 +14,7 @@
 .adjustment-detail__meta { display: grid; grid-template-columns: max-content 1fr; gap: var(--gl-space-1) var(--gl-space-4); margin-top: var(--gl-space-3); }
 .adjustment-detail__meta dt { font-weight: 600; color: var(--gl-color-text-muted); }
 .adjustment-detail__actions { display: flex; gap: var(--gl-space-2); margin: var(--gl-space-4) 0; }
-.adjustment-detail__error { color: var(--gl-color-danger, #dc2626); }
+.adjustment-detail__error { color: var(--gl-color-danger); }
 
 .adjustment-form__form { display: flex; flex-direction: column; gap: var(--gl-space-3); }
 .adjustment-form__section-title { font-weight: 600; margin-top: var(--gl-space-4); }

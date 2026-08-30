@@ -26,6 +26,7 @@ public sealed class GetFacilityByIdQueryHandler(IApplicationDbContext dbContext)
                 f.City,
                 f.Address,
                 f.TimeZone,
+                f.Currency,
                 f.IsActive,
                 f.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);

@@ -1,0 +1,136 @@
+@use '../shared/inventory-page' as page;
+
+.scorecards {
+  @include page.shell;
+}
+
+.scorecards__header {
+  @include page.page-header;
+}
+
+.scorecards__subtitle {
+  @include page.page-subtitle;
+}
+
+.scorecards__filters {
+  @include page.filter-bar;
+}
+
+.scorecards__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.scorecards__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.scorecards__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.scorecards__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.scorecards__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.scorecards__external {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.scorecards__impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+
+  h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.scorecards__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.scorecards__none {
+  margin: 0;
+  opacity: 0.7;
+}
+
+.scorecards__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.scorecards__line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  align-items: center;
+
+  input {
+    max-width: 9rem;
+  }
+}
+
+.scorecards__row--breached td {
+  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+}
+
+.scorecards__none {
+  opacity: 0.6;
+  font-size: 0.85rem;
+}
+
+.scorecards__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.scorecards__score {
+  margin-inline-start: 0.5rem;
+  font-weight: 600;
+}
+
+.scorecards__unrated {
+  opacity: 0.6;
+  font-size: 0.85rem;
+}
+
+.scorecards__detail {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.scorecards__problems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}

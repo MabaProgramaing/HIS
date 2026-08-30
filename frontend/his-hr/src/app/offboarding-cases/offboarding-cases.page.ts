@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +14,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-offboarding-cases-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,17 +22,17 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="master-data-page">
-        <h1>Offboarding Cases</h1>
+        <h1>{{ 'offboardingCases.list.title' | translate }}</h1>
 
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">New Case</h2>
+            <h2 class="master-data-page__card-title">{{ 'offboardingCases.list.newCaseTitle' | translate }}</h2>
 
             <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field">
-                Employee <span aria-hidden="true">*</span>
+                {{ 'offboardingCases.list.employee' | translate }} <span aria-hidden="true">*</span>
                 <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">Select employee...</option>
+                  <option [ngValue]="null">{{ 'offboardingCases.list.selectEmployeePlaceholder' | translate }}</option>
                   @for (e of employees(); track e.id) {
                     <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
                   }
@@ -39,71 +40,85 @@ const PAGE_SIZE = 20;
               </label>
 
               <label class="master-data-page__field">
-                Termination Reason
+                {{ 'offboardingCases.list.terminationReasonLabel' | translate }}
                 <select class="master-data-page__select" formControlName="terminationReason">
                   @for (r of terminationReasons; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
+                    <option [ngValue]="r.value">{{ ('offboardingCases.reasons.' + r.translationKey) | translate }}</option>
                   }
                 </select>
               </label>
 
-              <gl-input type="date" label="Notice Date" formControlName="noticeDate" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input type="date" label="Last Working Date" formControlName="lastWorkingDate" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input label="Initiated By" formControlName="initiatedBy" [required]="true" />
+              <gl-input
+                type="date"
+                [label]="'offboardingCases.list.noticeDate' | translate"
+                formControlName="noticeDate"
+                [required]="true"
+                placeholder="YYYY-MM-DD"
+              />
+              <gl-input
+                type="date"
+                [label]="'offboardingCases.list.lastWorkingDate' | translate"
+                formControlName="lastWorkingDate"
+                [required]="true"
+                placeholder="YYYY-MM-DD"
+              />
+              <gl-input [label]="'offboardingCases.list.initiatedBy' | translate" formControlName="initiatedBy" [required]="true" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Case</gl-button>
+                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                  {{ 'offboardingCases.list.createCase' | translate }}
+                </gl-button>
               </div>
             </form>
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">Cases</h2>
+            <h2 class="master-data-page__card-title">{{ 'offboardingCases.list.casesTitle' | translate }}</h2>
 
             <div class="master-data-page__form" style="flex-direction: row; flex-wrap: wrap; gap: var(--gl-space-4);">
               <label class="master-data-page__field">
-                Status
+                {{ 'common.status' | translate }}
                 <select class="master-data-page__select" [ngModel]="statusFilter()" (ngModelChange)="onStatusFilterChange($event)">
-                  <option [ngValue]="null">All statuses</option>
+                  <option [ngValue]="null">{{ 'offboardingCases.list.allStatuses' | translate }}</option>
                   @for (s of statuses; track s.value) {
-                    <option [ngValue]="s.value">{{ s.label }}</option>
+                    <option [ngValue]="s.value">{{ ('offboardingCases.statuses.' + s.translationKey) | translate }}</option>
                   }
                 </select>
               </label>
 
               <label class="master-data-page__field">
-                Termination Reason
+                {{ 'offboardingCases.list.terminationReasonLabel' | translate }}
                 <select class="master-data-page__select" [ngModel]="reasonFilter()" (ngModelChange)="onReasonFilterChange($event)">
-                  <option [ngValue]="null">All reasons</option>
+                  <option [ngValue]="null">{{ 'offboardingCases.list.allReasons' | translate }}</option>
                   @for (r of terminationReasons; track r.value) {
-                    <option [ngValue]="r.value">{{ r.label }}</option>
+                    <option [ngValue]="r.value">{{ ('offboardingCases.reasons.' + r.translationKey) | translate }}</option>
                   }
                 </select>
               </label>
             </div>
 
             @if (loading()) {
-              <p class="master-data-page__empty">Loading...</p>
+              <p class="master-data-page__empty">{{ 'offboardingCases.list.loading' | translate }}</p>
             } @else if (filteredCases().length === 0) {
-              <p class="master-data-page__empty">No offboarding cases found.</p>
+              <p class="master-data-page__empty">{{ 'offboardingCases.list.noResults' | translate }}</p>
             } @else {
               <div class="master-data-page__table-wrap">
                 <table class="master-data-page__table">
                   <thead>
                     <tr>
-                      <th>Employee</th>
-                      <th>Reason</th>
-                      <th>Last Working Date</th>
-                      <th>Status</th>
+                      <th>{{ 'offboardingCases.list.employee' | translate }}</th>
+                      <th>{{ 'offboardingCases.list.reason' | translate }}</th>
+                      <th>{{ 'offboardingCases.list.lastWorkingDate' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (c of filteredCases(); track c.id) {
                       <tr (click)="open(c)" class="master-data-page__row">
                         <td>{{ c.employeeName }}</td>
-                        <td>{{ c.terminationReason }}</td>
+                        <td>{{ ('offboardingCases.reasons.' + reasonTranslationKey(c.terminationReason)) | translate }}</td>
                         <td>{{ c.lastWorkingDate }}</td>
-                        <td>{{ c.status }}</td>
+                        <td>{{ ('offboardingCases.statuses.' + statusTranslationKey(c.status)) | translate }}</td>
                       </tr>
                     }
                   </tbody>
@@ -112,10 +127,16 @@ const PAGE_SIZE = 20;
 
               @if (totalCount() > 0) {
                 <div class="master-data-page__form-actions" style="justify-content: space-between; align-items: center;">
-                  <span class="master-data-page__empty">Page {{ pageNumber() }} of {{ totalPages() }} ({{ totalCount() }} total)</span>
+                  <span class="master-data-page__empty">{{
+                    translate.instant('offboardingCases.list.pageOfTotal', { page: pageNumber(), total: totalPages(), count: totalCount() })
+                  }}</span>
                   <div style="display: flex; gap: var(--gl-space-2);">
-                    <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">Previous</gl-button>
-                    <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">Next</gl-button>
+                    <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{
+                      'common.previous' | translate
+                    }}</gl-button>
+                    <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{
+                      'common.next' | translate
+                    }}</gl-button>
                   </div>
                 </div>
               }
@@ -133,6 +154,7 @@ export class OffboardingCasesPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly terminationReasons = TERMINATION_REASONS;
   protected readonly statuses = OFFBOARDING_CASE_STATUSES;
@@ -158,6 +180,14 @@ export class OffboardingCasesPage {
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadCases();
+  }
+
+  protected reasonTranslationKey(name: string): string {
+    return TERMINATION_REASONS.find((r) => r.name === name)?.translationKey ?? name;
+  }
+
+  protected statusTranslationKey(name: string): string {
+    return OFFBOARDING_CASE_STATUSES.find((s) => s.name === name)?.translationKey ?? name;
   }
 
   /** Client-side, since the reason filter has no server-side query parameter (only employeeId/status do). */
@@ -222,12 +252,12 @@ export class OffboardingCasesPage {
       )
       .subscribe({
         next: (id) => {
-          this.toastService.success('Offboarding case created.');
+          this.toastService.success(this.translate.instant('offboardingCases.toast.created'));
           this.creating.set(false);
           this.router.navigate(['/offboarding-cases', id]);
         },
         error: () => {
-          this.toastService.error('Failed to create offboarding case.');
+          this.toastService.error(this.translate.instant('offboardingCases.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -248,7 +278,7 @@ export class OffboardingCasesPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load offboarding cases.');
+        this.toastService.error(this.translate.instant('offboardingCases.toast.loadFailed'));
         this.loading.set(false);
       },
     });

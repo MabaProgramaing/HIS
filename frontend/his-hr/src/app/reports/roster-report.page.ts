@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -24,7 +25,7 @@ function today(): string {
 @Component({
   selector: 'his-hr-roster-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent],
+  imports: [AppShellLayoutComponent, FormsModule, HrNavComponent, ReportViewerComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -32,22 +33,22 @@ function today(): string {
       </div>
 
       <div class="dashboard-page">
-        <h1>Roster Reports</h1>
+        <h1>{{ 'reports.roster.title' | translate }}</h1>
 
         <div class="dashboard-page__filters">
           <label class="dashboard-page__field">
-            Report Type
+            {{ 'reports.filters.reportType' | translate }}
             <select class="dashboard-page__select" [ngModel]="reportType()" (ngModelChange)="onReportTypeChange($event)">
-              @for (t of reportTypes; track t.value) {
+              @for (t of reportTypes(); track t.value) {
                 <option [ngValue]="t.value">{{ t.label }}</option>
               }
             </select>
           </label>
 
           <label class="dashboard-page__field">
-            Facility
+            {{ 'common.facility' | translate }}
             <select class="dashboard-page__select" [ngModel]="facilityId()" (ngModelChange)="onFacilityChange($event)">
-              <option [ngValue]="null">All facilities</option>
+              <option [ngValue]="null">{{ 'reports.filters.allFacilities' | translate }}</option>
               @for (facility of facilities(); track facility.id) {
                 <option [ngValue]="facility.id">{{ facility.name }}</option>
               }
@@ -56,9 +57,9 @@ function today(): string {
 
           @if (facilityId()) {
             <label class="dashboard-page__field">
-              Org Unit
+              {{ 'reports.filters.orgUnit' | translate }}
               <select class="dashboard-page__select" [ngModel]="orgUnitId()" (ngModelChange)="onOrgUnitChange($event)">
-                <option [ngValue]="null">All org units</option>
+                <option [ngValue]="null">{{ 'reports.filters.allOrgUnits' | translate }}</option>
                 @for (unit of orgUnits(); track unit.id) {
                   <option [ngValue]="unit.id">{{ unit.name }}</option>
                 }
@@ -67,12 +68,12 @@ function today(): string {
           }
 
           <label class="dashboard-page__field">
-            Period Start
+            {{ 'reports.filters.periodStart' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="periodStart()" (ngModelChange)="onPeriodStartChange($event)" />
           </label>
 
           <label class="dashboard-page__field">
-            Period End
+            {{ 'reports.filters.periodEnd' | translate }}
             <input class="dashboard-page__select" type="date" [ngModel]="periodEnd()" (ngModelChange)="onPeriodEndChange($event)" />
           </label>
         </div>
@@ -97,9 +98,13 @@ export class RosterReportPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly PAGE_SIZE = PAGE_SIZE;
-  protected readonly reportTypes = ROSTER_REPORT_TYPES;
+  protected readonly reportTypes = computed(() => {
+    this.translate.currentLang();
+    return ROSTER_REPORT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`reports.roster.types.${t.translationKey}`) }));
+  });
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
@@ -183,7 +188,7 @@ export class RosterReportPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load roster report.');
+        this.toastService.error(this.translate.instant('reports.roster.toast.loadFailed'));
         this.loading.set(false);
       },
     });

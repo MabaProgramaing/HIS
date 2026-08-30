@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.DischargeSummaries.Commands;
 using GreenLand.Application.Features.Emr.DischargeSummaries.Queries;
+using GreenLand.Application.Features.Emr.DischargeSummaries.Queries.GetDraftDischargeSummaryWorklist;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -34,6 +35,35 @@ public sealed class DischargeSummariesController(ISender sender) : ControllerBas
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
         => (await sender.Send(new GetDischargeSummaryQuery(id), cancellationToken)).ToActionResult(this);
 
+    [HttpPut("{id:guid}/submit-for-review")]
+    public async Task<IActionResult> SubmitForReview(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SubmitDischargeSummaryForReviewCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/return-for-changes")]
+    public async Task<IActionResult> ReturnForChanges(
+        Guid id, [FromBody] ReturnForChangesRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ReturnDischargeSummaryForChangesCommand(id, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("{id:guid}/amendments")]
+    public async Task<IActionResult> Amend(Guid id, [FromBody] AmendDischargeSummaryRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AmendDischargeSummaryCommand(id, request.Amendment, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("draft-worklist")]
+    public async Task<IActionResult> GetDraftWorklist(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetDraftDischargeSummaryWorklistQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, CancellationToken cancellationToken)
         => (await sender.Send(new ListDischargeSummariesForPatientQuery(patientId), cancellationToken)).ToActionResult(this);
@@ -57,3 +87,7 @@ public sealed record UpdateDischargeSummaryRequest(
     string? Diet,
     string? Activity,
     string? WarningSigns);
+
+public sealed record ReturnForChangesRequest(string Reason);
+
+public sealed record AmendDischargeSummaryRequest(string Amendment, string Reason);

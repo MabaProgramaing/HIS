@@ -19,6 +19,7 @@ public sealed record ContractDto(
     decimal? BaseSalary,
     decimal? AllowancesTotal,
     decimal? WorkHoursPerWeek,
+    string? Currency,
     Guid? SalaryStepId,
     string? Clauses,
     string Status,

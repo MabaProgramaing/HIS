@@ -1,11 +1,12 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Workflow.Integration.HrPrivilege;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Hr.Privileges.Commands.RejectPrivilegeRequest;
 
-public sealed class RejectPrivilegeRequestCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class RejectPrivilegeRequestCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RejectPrivilegeRequestCommand, Result>
 {
     public async Task<Result> Handle(RejectPrivilegeRequestCommand request, CancellationToken cancellationToken)
@@ -18,6 +19,11 @@ public sealed class RejectPrivilegeRequestCommandHandler(IUnitOfWork unitOfWork,
 
         if (privilegeRequest.Status != PrivilegeRequestStatus.PendingApproval || privilegeRequest.CurrentApprovalStage is null)
             return Result.Failure(Error.Conflict("PrivilegeRequest.NotPendingApproval", "This request is not awaiting approval."));
+
+        if (await PrivilegeWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, privilegeRequest.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "PrivilegeRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
 
         var approverExists = await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is not null;
 

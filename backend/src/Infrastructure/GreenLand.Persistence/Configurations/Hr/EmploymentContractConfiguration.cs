@@ -20,6 +20,7 @@ public sealed class EmploymentContractConfiguration : IEntityTypeConfiguration<E
         builder.Property(c => c.BaseSalary).HasPrecision(18, 2);
         builder.Property(c => c.AllowancesTotal).HasPrecision(18, 2);
         builder.Property(c => c.WorkHoursPerWeek).HasPrecision(5, 2);
+        builder.Property(c => c.Currency).HasMaxLength(3);
         builder.Property(c => c.EmployeeSignedBy).HasMaxLength(256);
         builder.Property(c => c.HrSignedBy).HasMaxLength(256);
         builder.Property(c => c.TerminationReason).HasMaxLength(1024);

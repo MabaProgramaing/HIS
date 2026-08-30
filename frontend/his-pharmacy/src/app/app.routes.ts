@@ -6,6 +6,85 @@ export const appRoutes: Route[] = [
     path: '',
     canActivate: [authGuard, permissionGuard],
     data: { permission: 'module:pharmacy' },
-    loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        loadComponent: () => import('./dashboard/pharmacy-dashboard.page').then((m) => m.PharmacyDashboardPage),
+      },
+      {
+        path: 'queue',
+        loadComponent: () => import('./queue/queue.page').then((m) => m.QueuePage),
+      },
+      {
+        path: 'queue/:id',
+        loadComponent: () => import('./queue/order-review.page').then((m) => m.OrderReviewPage),
+      },
+      {
+        path: 'controlled',
+        loadComponent: () => import('./controlled/controlled.page').then((m) => m.ControlledDrugsPage),
+      },
+      {
+        path: 'interventions',
+        loadComponent: () => import('./interventions/interventions.page').then((m) => m.InterventionsPage),
+      },
+      {
+        path: 'compounding',
+        loadComponent: () => import('./compounding/compounding.page').then((m) => m.CompoundingPage),
+      },
+      {
+        path: 'compounding/:id',
+        loadComponent: () => import('./compounding/order-detail.page').then((m) => m.CompoundingOrderDetailPage),
+      },
+      {
+        path: 'formulas',
+        loadComponent: () => import('./compounding/formulas.page').then((m) => m.FormulasPage),
+      },
+      {
+        path: 'nutrition-profiles',
+        loadComponent: () => import('./compounding/nutrition-profiles.page').then((m) => m.NutritionProfilesPage),
+      },
+      {
+        path: 'analytics',
+        loadComponent: () => import('./analytics/analytics.page').then((m) => m.PharmacyAnalyticsPage),
+      },
+      {
+        path: 'shortages',
+        loadComponent: () => import('./shortages/shortage-board.page').then((m) => m.ShortageBoardPage),
+      },
+      {
+        path: 'recalls',
+        loadComponent: () => import('./recalls/recalls.page').then((m) => m.RecallsPage),
+      },
+      {
+        path: 'medications',
+        loadComponent: () => import('./medications/medication-list.page').then((m) => m.MedicationListPage),
+      },
+      {
+        path: 'medications/new',
+        loadComponent: () => import('./medications/medication-form.page').then((m) => m.MedicationFormPage),
+      },
+      {
+        path: 'medications/:id',
+        loadComponent: () => import('./medications/medication-form.page').then((m) => m.MedicationFormPage),
+      },
+      {
+        path: 'products',
+        loadComponent: () => import('./products/product-list.page').then((m) => m.ProductListPage),
+      },
+      {
+        path: 'formulary',
+        loadComponent: () => import('./formulary/formulary-list.page').then((m) => m.FormularyListPage),
+      },
+      {
+        path: 'alternatives',
+        loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
+      },
+      {
+        path: 'locations',
+        loadComponent: () => import('./locations/location-list.page').then((m) => m.LocationListPage),
+      },
+      { path: '**', redirectTo: 'dashboard' },
+    ],
   },
 ];

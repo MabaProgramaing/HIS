@@ -23,6 +23,12 @@ public sealed class PerformanceReviewConfiguration : IEntityTypeConfiguration<Pe
         builder.Property(r => r.OverallScore).HasPrecision(4, 2);
         builder.Property(r => r.ManagerComments).HasMaxLength(2000);
         builder.Property(r => r.EmployeeComments).HasMaxLength(2000);
+        builder.Property(r => r.SelfGoalsScore).HasPrecision(4, 2);
+        builder.Property(r => r.SelfCompetenciesScore).HasPrecision(4, 2);
+        builder.Property(r => r.SelfBehaviorScore).HasPrecision(4, 2);
+        builder.Property(r => r.SelfAttendanceScore).HasPrecision(4, 2);
+        builder.Property(r => r.SelfAssessmentComments).HasMaxLength(2000);
+        builder.Property(r => r.SelfAssessmentSkipped).IsRequired();
 
         builder.Property(r => r.CreatedAt).IsRequired();
         builder.Property(r => r.RowVersion).IsConcurrencyToken();

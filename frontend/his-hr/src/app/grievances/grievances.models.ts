@@ -1,18 +1,32 @@
+/** `name` must match the GreenLand.Domain.Entities.Hr.GrievanceCategory enum member exactly -- the API returns Category.ToString().
+ * `translationKey` maps to `grievances.categories.*` in the i18n catalogs. */
 export const GRIEVANCE_CATEGORIES = [
-  { value: 0, label: 'Harassment' },
-  { value: 1, label: 'Discrimination' },
-  { value: 2, label: 'Workplace Conflict' },
-  { value: 3, label: 'Unfair Treatment' },
-  { value: 4, label: 'Compensation' },
-  { value: 5, label: 'Working Conditions' },
-  { value: 6, label: 'Other' },
+  { value: 0, name: 'Harassment', translationKey: 'harassment' },
+  { value: 1, name: 'Discrimination', translationKey: 'discrimination' },
+  { value: 2, name: 'WorkplaceConflict', translationKey: 'workplaceConflict' },
+  { value: 3, name: 'UnfairTreatment', translationKey: 'unfairTreatment' },
+  { value: 4, name: 'Compensation', translationKey: 'compensation' },
+  { value: 5, name: 'WorkingConditions', translationKey: 'workingConditions' },
+  { value: 6, name: 'Other', translationKey: 'other' },
 ] as const;
 
+/** `name` must match the GreenLand.Domain.Entities.Hr.ConfidentialityLevel enum member exactly -- the API returns ConfidentialityLevel.ToString().
+ * `translationKey` maps to `grievances.confidentialityLevels.*` in the i18n catalogs. */
 export const CONFIDENTIALITY_LEVELS = [
-  { value: 0, label: 'Public' },
-  { value: 1, label: 'Internal' },
-  { value: 2, label: 'Confidential' },
-  { value: 3, label: 'Restricted' },
+  { value: 0, name: 'Public', translationKey: 'public' },
+  { value: 1, name: 'Internal', translationKey: 'internal' },
+  { value: 2, name: 'Confidential', translationKey: 'confidential' },
+  { value: 3, name: 'Restricted', translationKey: 'restricted' },
+] as const;
+
+/** `name` must match the GreenLand.Domain.Entities.Hr.GrievanceStatus enum member exactly -- the API returns Status.ToString().
+ * `translationKey` maps to `grievances.statuses.*` in the i18n catalogs. */
+export const GRIEVANCE_STATUSES = [
+  { name: 'Filed', translationKey: 'filed' },
+  { name: 'UnderReview', translationKey: 'underReview' },
+  { name: 'Resolved', translationKey: 'resolved' },
+  { name: 'Escalated', translationKey: 'escalated' },
+  { name: 'Dismissed', translationKey: 'dismissed' },
 ] as const;
 
 export interface Grievance {

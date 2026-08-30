@@ -17,7 +17,7 @@ public sealed class UpdateFacilityCommandHandler(IUnitOfWork unitOfWork)
         if (facility is null)
             return Result.Failure(Error.NotFound("Facility.NotFound", $"Facility '{request.Id}' was not found."));
 
-        facility.Update(request.Name, request.Type, request.ArabicName, request.Country, request.City, request.Address, request.TimeZone);
+        facility.Update(request.Name, request.Type, request.ArabicName, request.Country, request.City, request.Address, request.TimeZone, request.Currency);
 
         repository.Update(facility);
         await unitOfWork.SaveChangesAsync(cancellationToken);

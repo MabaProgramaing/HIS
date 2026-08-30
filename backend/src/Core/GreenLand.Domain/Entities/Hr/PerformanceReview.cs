@@ -48,6 +48,22 @@ public sealed class PerformanceReview : AuditableEntity
 
     public DateTimeOffset? AcknowledgedAt { get; private set; }
 
+    public decimal? SelfGoalsScore { get; private set; }
+
+    public decimal? SelfCompetenciesScore { get; private set; }
+
+    public decimal? SelfBehaviorScore { get; private set; }
+
+    public decimal? SelfAttendanceScore { get; private set; }
+
+    public string? SelfAssessmentComments { get; private set; }
+
+    public bool SelfAssessmentSkipped { get; private set; }
+
+    public DateTimeOffset? SelfAssessmentSubmittedAt { get; private set; }
+
+    public DateTimeOffset? CalibrationCompletedAt { get; private set; }
+
     private PerformanceReview()
     {
     }
@@ -79,11 +95,48 @@ public sealed class PerformanceReview : AuditableEntity
         };
     }
 
+    /// <summary>Draft -> SelfReview (spec §19.1) -- the employee's own assessment window opens before the
+    /// manager scores anything. A review type that doesn't use self-review skips straight past it via
+    /// <see cref="SkipSelfAssessment"/> immediately after this, never by changing this transition's target.</summary>
     public void Start()
     {
         if (Status != PerformanceReviewStatus.Draft)
             throw new InvalidOperationException("Only a draft review can be started.");
 
+        Status = PerformanceReviewStatus.SelfReview;
+    }
+
+    public void SubmitSelfAssessment(
+        decimal selfGoalsScore, decimal selfCompetenciesScore, decimal selfBehaviorScore, decimal selfAttendanceScore,
+        string? selfComments, DateTimeOffset submittedAt)
+    {
+        if (Status != PerformanceReviewStatus.SelfReview)
+            throw new InvalidOperationException("Only a review awaiting self-review can have a self-assessment submitted.");
+
+        ValidateScore(selfGoalsScore, nameof(selfGoalsScore));
+        ValidateScore(selfCompetenciesScore, nameof(selfCompetenciesScore));
+        ValidateScore(selfBehaviorScore, nameof(selfBehaviorScore));
+        ValidateScore(selfAttendanceScore, nameof(selfAttendanceScore));
+
+        SelfGoalsScore = selfGoalsScore;
+        SelfCompetenciesScore = selfCompetenciesScore;
+        SelfBehaviorScore = selfBehaviorScore;
+        SelfAttendanceScore = selfAttendanceScore;
+        SelfAssessmentComments = string.IsNullOrWhiteSpace(selfComments) ? null : selfComments.Trim();
+        SelfAssessmentSkipped = false;
+        SelfAssessmentSubmittedAt = submittedAt;
+        Status = PerformanceReviewStatus.InProgress;
+    }
+
+    /// <summary>For a review type that doesn't use self-review (spec §19.1's "as applicable") -- moves
+    /// straight to the manager's own scoring without recording any self-assessment fields, distinct from
+    /// leaving them null because the stage was never reached.</summary>
+    public void SkipSelfAssessment()
+    {
+        if (Status != PerformanceReviewStatus.SelfReview)
+            throw new InvalidOperationException("Only a review awaiting self-review can skip it.");
+
+        SelfAssessmentSkipped = true;
         Status = PerformanceReviewStatus.InProgress;
     }
 
@@ -122,8 +175,22 @@ public sealed class PerformanceReview : AuditableEntity
              + AttendanceScore.Value * attendanceWeight) / 100m,
             2, MidpointRounding.AwayFromZero);
 
-        Status = PerformanceReviewStatus.Submitted;
+        Status = PerformanceReviewStatus.Calibration;
         SubmittedAt = submittedAt;
+    }
+
+    /// <summary>InProgress -> Calibration -> Submitted (spec §19.1) -- the calibration window itself is
+    /// governed by the existing <see cref="CalibrationSession"/>/<see cref="CalibrationAdjustment"/>
+    /// mechanism (which requires <see cref="OverallScore"/> to already be set, true from <see cref="Submit"/>
+    /// onward); this method is the review-level gate a calibration session's closure calls to actually
+    /// advance the review once its own adjustments (if any) are recorded.</summary>
+    public void CompleteCalibration(DateTimeOffset completedAt)
+    {
+        if (Status != PerformanceReviewStatus.Calibration)
+            throw new InvalidOperationException("Only a review awaiting calibration can have calibration completed.");
+
+        CalibrationCompletedAt = completedAt;
+        Status = PerformanceReviewStatus.Submitted;
     }
 
     public void Acknowledge(string? employeeComments, DateTimeOffset acknowledgedAt)

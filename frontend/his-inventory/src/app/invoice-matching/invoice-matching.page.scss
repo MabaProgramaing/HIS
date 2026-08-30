@@ -1,0 +1,68 @@
+@use '../shared/inventory-page' as page;
+
+.invoice-matching {
+  @include page.shell;
+}
+
+.invoice-matching__header {
+  @include page.page-header;
+}
+
+.invoice-matching__subtitle {
+  @include page.page-subtitle;
+}
+
+.invoice-matching__filters {
+  @include page.filter-bar;
+}
+
+.invoice-matching__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.invoice-matching__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.invoice-matching__match {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+
+  h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+}
+
+.invoice-matching__totals {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.invoice-matching__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.invoice-matching__capture-target {
+  margin: 0;
+  font-weight: 600;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

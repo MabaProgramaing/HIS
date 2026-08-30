@@ -6,6 +6,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +58,73 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
 
+    public DbSet<ReceiptDiscrepancy> ReceiptDiscrepancies => Set<ReceiptDiscrepancy>();
+
+    public DbSet<QualityInspection> QualityInspections => Set<QualityInspection>();
+
+    public DbSet<QualityInspectionLine> QualityInspectionLines => Set<QualityInspectionLine>();
+
+    public DbSet<SupplierReturn> SupplierReturns => Set<SupplierReturn>();
+
+    public DbSet<SupplierReturnLine> SupplierReturnLines => Set<SupplierReturnLine>();
+
+    public DbSet<PurchaseInvoiceReference> PurchaseInvoiceReferences => Set<PurchaseInvoiceReference>();
+
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
+
+    public DbSet<DepartmentRequisition> DepartmentRequisitions => Set<DepartmentRequisition>();
+
+    public DbSet<DepartmentRequisitionLine> DepartmentRequisitionLines => Set<DepartmentRequisitionLine>();
+
+    public DbSet<PickList> PickLists => Set<PickList>();
+
+    public DbSet<PickLine> PickLines => Set<PickLine>();
+
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+
+    public DbSet<PickingStrategyPolicy> PickingStrategyPolicies => Set<PickingStrategyPolicy>();
+
+    public DbSet<ProcedureTemplate> ProcedureTemplates => Set<ProcedureTemplate>();
+
+    public DbSet<ProcedureTemplateVersion> ProcedureTemplateVersions => Set<ProcedureTemplateVersion>();
+
+    public DbSet<ProcedureBomLine> ProcedureBomLines => Set<ProcedureBomLine>();
+
+    public DbSet<LogicalKit> LogicalKits => Set<LogicalKit>();
+
+    public DbSet<KitComponent> KitComponents => Set<KitComponent>();
+
+    public DbSet<PatientConsumption> PatientConsumptions => Set<PatientConsumption>();
+
+    public DbSet<ReturnTransaction> ReturnTransactions => Set<ReturnTransaction>();
+    public DbSet<DisposalRequest> DisposalRequests => Set<DisposalRequest>();
+
+    public DbSet<ProductRecall> ProductRecalls => Set<ProductRecall>();
+
+    public DbSet<ProductRecallLot> ProductRecallLots => Set<ProductRecallLot>();
+
+    public DbSet<ConsignmentAgreement> ConsignmentAgreements => Set<ConsignmentAgreement>();
+
+    public DbSet<ConsignmentAgreementLine> ConsignmentAgreementLines => Set<ConsignmentAgreementLine>();
+
+    public DbSet<ConsignmentConsumption> ConsignmentConsumptions => Set<ConsignmentConsumption>();
+
+    public DbSet<StockParLevel> StockParLevels => Set<StockParLevel>();
+
+    public DbSet<KanbanBin> KanbanBins => Set<KanbanBin>();
+
+    public DbSet<ItemClassification> ItemClassifications => Set<ItemClassification>();
+
+    public DbSet<ItemBarcode> ItemBarcodes => Set<ItemBarcode>();
+
+    public DbSet<LabelTemplate> LabelTemplates => Set<LabelTemplate>();
+
+    public DbSet<TemperatureReading> TemperatureReadings => Set<TemperatureReading>();
+
+    public DbSet<TemperatureExcursion> TemperatureExcursions => Set<TemperatureExcursion>();
+
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
     public DbSet<WarehouseTransfer> WarehouseTransfers => Set<WarehouseTransfer>();
@@ -77,11 +145,39 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
 
+    public DbSet<RequestForQuotation> RequestsForQuotation => Set<RequestForQuotation>();
+
+    public DbSet<RfqLine> RfqLines => Set<RfqLine>();
+
+    public DbSet<RfqSupplierInvitation> RfqSupplierInvitations => Set<RfqSupplierInvitation>();
+
+    public DbSet<SupplierQuotation> SupplierQuotations => Set<SupplierQuotation>();
+
+    public DbSet<SupplierQuotationLine> SupplierQuotationLines => Set<SupplierQuotationLine>();
+
+    public DbSet<PurchaseOrderDeliverySchedule> PurchaseOrderDeliverySchedules => Set<PurchaseOrderDeliverySchedule>();
+
+    public DbSet<PurchaseOrderAmendment> PurchaseOrderAmendments => Set<PurchaseOrderAmendment>();
+
+    public DbSet<SupplierConfirmation> SupplierConfirmations => Set<SupplierConfirmation>();
+
+    public DbSet<SupplierConfirmationLine> SupplierConfirmationLines => Set<SupplierConfirmationLine>();
+
     public DbSet<StockLot> StockLots => Set<StockLot>();
 
     public DbSet<StockSerial> StockSerials => Set<StockSerial>();
 
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+
+    public DbSet<ItemCostState> ItemCostStates => Set<ItemCostState>();
+
+    public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
+
+    public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();
+
+    public DbSet<SupplierContractVolumeBreak> SupplierContractVolumeBreaks => Set<SupplierContractVolumeBreak>();
+
+    public DbSet<ReplenishmentSuggestion> ReplenishmentSuggestions => Set<ReplenishmentSuggestion>();
 
     public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();
 
@@ -164,6 +260,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Facility> Facilities => Set<Facility>();
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
+
+    public DbSet<OrgUnitParentHistory> OrgUnitParentHistories => Set<OrgUnitParentHistory>();
 
     public DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters => Set<GreenLand.Domain.Entities.Hr.CostCenter>();
 
@@ -265,6 +363,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
 
+    public DbSet<AttendancePeriod> AttendancePeriods => Set<AttendancePeriod>();
+
+    public DbSet<SkippedAttendanceRecalculation> SkippedAttendanceRecalculations => Set<SkippedAttendanceRecalculation>();
+
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
     public DbSet<BiometricDevice> BiometricDevices => Set<BiometricDevice>();
@@ -294,6 +396,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
 
     public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+
+    public DbSet<HrRequestType> HrRequestTypes => Set<HrRequestType>();
 
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
 
@@ -348,6 +452,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents => Set<InsuranceEnrollmentDependent>();
 
     public DbSet<EmployeeLoan> EmployeeLoans => Set<EmployeeLoan>();
+
+    public DbSet<LoanLedgerEntry> LoanLedgerEntries => Set<LoanLedgerEntry>();
 
     public DbSet<ExpenseClaim> ExpenseClaims => Set<ExpenseClaim>();
 
@@ -491,6 +597,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OffboardingCase> OffboardingCases => Set<OffboardingCase>();
 
+    public DbSet<ResignationRequest> ResignationRequests => Set<ResignationRequest>();
+
     public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
 
     public DbSet<KnowledgeTransferTask> KnowledgeTransferTasks => Set<KnowledgeTransferTask>();
@@ -499,33 +607,25 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ServiceBreak> ServiceBreaks => Set<ServiceBreak>();
 
-    // HR's own maker-checker/approval-routing engine -- see the IApplicationDbContext doc comment on
-    // WorkflowDefinitions for why this coexists with the generic cross-module Platform* engine below.
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDefinition> WorkflowDefinitions => Set<GreenLand.Domain.Entities.Hr.WorkflowDefinition>();
-
-    public DbSet<WorkflowStepDefinition> WorkflowStepDefinitions => Set<WorkflowStepDefinition>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowInstance> WorkflowInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowInstance>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowStepInstance> WorkflowStepInstances => Set<GreenLand.Domain.Entities.Hr.WorkflowStepInstance>();
-
-    public DbSet<WorkflowStepDecision> WorkflowStepDecisions => Set<WorkflowStepDecision>();
-
-    public DbSet<GreenLand.Domain.Entities.Hr.WorkflowDelegation> WorkflowDelegations => Set<GreenLand.Domain.Entities.Hr.WorkflowDelegation>();
-
-    public DbSet<WorkflowEscalationEvent> WorkflowEscalationEvents => Set<WorkflowEscalationEvent>();
-
     public DbSet<BusinessRuleDefinition> BusinessRuleDefinitions => Set<BusinessRuleDefinition>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
-
-    public DbSet<IntegrationMessageLog> IntegrationMessageLogs => Set<IntegrationMessageLog>();
 
     public DbSet<FacilityBankAccount> FacilityBankAccounts => Set<FacilityBankAccount>();
 
     public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
 
     public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
+
+    public DbSet<SchedulingPolicy> SchedulingPolicies => Set<SchedulingPolicy>();
+
+    public DbSet<WorkCalendar> WorkCalendars => Set<WorkCalendar>();
+
+    public DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios => Set<WorkforcePlanningScenario>();
+
+    public DbSet<RecordRetentionPolicy> RecordRetentionPolicies => Set<RecordRetentionPolicy>();
+
+    public DbSet<LegalHold> LegalHolds => Set<LegalHold>();
 
     public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
 
@@ -658,6 +758,112 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PrepaidScheduleLine> PrepaidScheduleLines => Set<PrepaidScheduleLine>();
 
+    public DbSet<OrderSet> OrderSets => Set<OrderSet>();
+
+    public DbSet<OrderSetItem> OrderSetItems => Set<OrderSetItem>();
+
+    public DbSet<ClinicianOrderFavourite> ClinicianOrderFavourites => Set<ClinicianOrderFavourite>();
+
+    public DbSet<SurgeryCase> SurgeryCases => Set<SurgeryCase>();
+
+    public DbSet<AnaesthesiaRecord> AnaesthesiaRecords => Set<AnaesthesiaRecord>();
+
+    public DbSet<AnaesthesiaEvent> AnaesthesiaEvents => Set<AnaesthesiaEvent>();
+
+    public DbSet<NursingHandover> NursingHandovers => Set<NursingHandover>();
+
+    public DbSet<RecordCorrectionRequest> RecordCorrectionRequests => Set<RecordCorrectionRequest>();
+
+    public DbSet<DrugInteractionRule> DrugInteractionRules => Set<DrugInteractionRule>();
+
+    public DbSet<AllergyCrossReactivityRule> AllergyCrossReactivityRules => Set<AllergyCrossReactivityRule>();
+
+    public DbSet<MedicationDoseRule> MedicationDoseRules => Set<MedicationDoseRule>();
+
+    public DbSet<DecisionSupportImportBatch> DecisionSupportImportBatches => Set<DecisionSupportImportBatch>();
+
+    public DbSet<GrowthReference> GrowthReferences => Set<GrowthReference>();
+
+    public DbSet<PatientMergeRequest> PatientMergeRequests => Set<PatientMergeRequest>();
+
+    public DbSet<PacsConfiguration> PacsConfigurations => Set<PacsConfiguration>();
+
+    public DbSet<LaborRecord> LaborRecords => Set<LaborRecord>();
+
+    public DbSet<LaborObservation> LaborObservations => Set<LaborObservation>();
+
+    public DbSet<DeliveryRecord> DeliveryRecords => Set<DeliveryRecord>();
+
+    public DbSet<NewbornRecord> NewbornRecords => Set<NewbornRecord>();
+
+    public DbSet<EarlyWarningBand> EarlyWarningBands => Set<EarlyWarningBand>();
+
+    public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
+
+    public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();
+
+    public DbSet<MedicationConceptIngredient> MedicationConceptIngredients => Set<MedicationConceptIngredient>();
+
+    public DbSet<MedicationConceptRoute> MedicationConceptRoutes => Set<MedicationConceptRoute>();
+
+    public DbSet<MedicationSynonym> MedicationSynonyms => Set<MedicationSynonym>();
+
+    public DbSet<MedicationProduct> MedicationProducts => Set<MedicationProduct>();
+
+    public DbSet<FormularyEntry> FormularyEntries => Set<FormularyEntry>();
+
+    public DbSet<FormularyRestriction> FormularyRestrictions => Set<FormularyRestriction>();
+
+    public DbSet<MedicationAlternative> MedicationAlternatives => Set<MedicationAlternative>();
+    public DbSet<PharmacyOrder> PharmacyOrders => Set<PharmacyOrder>();
+
+    public DbSet<PharmacyVerification> PharmacyVerifications => Set<PharmacyVerification>();
+
+    public DbSet<VerificationIssue> VerificationIssues => Set<VerificationIssue>();
+
+    public DbSet<PrescriberClarification> PrescriberClarifications => Set<PrescriberClarification>();
+
+    public DbSet<Dispense> Dispenses => Set<Dispense>();
+
+    public DbSet<DispenseLine> DispenseLines => Set<DispenseLine>();
+    public DbSet<PharmacyReturn> PharmacyReturns => Set<PharmacyReturn>();
+
+    public DbSet<PharmacyReturnLine> PharmacyReturnLines => Set<PharmacyReturnLine>();
+    public DbSet<ClinicalPharmacyIntervention> ClinicalPharmacyInterventions => Set<ClinicalPharmacyIntervention>();
+
+    public DbSet<ControlledDrugRegisterEntry> ControlledDrugRegisterEntries => Set<ControlledDrugRegisterEntry>();
+
+    public DbSet<ControlledDrugReconciliation> ControlledDrugReconciliations => Set<ControlledDrugReconciliation>();
+
+    public DbSet<ControlledDrugDiscrepancy> ControlledDrugDiscrepancies => Set<ControlledDrugDiscrepancy>();
+    public DbSet<CompoundingFormula> CompoundingFormulas => Set<CompoundingFormula>();
+
+    public DbSet<CompoundingFormulaVersion> CompoundingFormulaVersions => Set<CompoundingFormulaVersion>();
+
+    public DbSet<CompoundingFormulaIngredient> CompoundingFormulaIngredients => Set<CompoundingFormulaIngredient>();
+
+    public DbSet<CompoundingOrder> CompoundingOrders => Set<CompoundingOrder>();
+
+    public DbSet<CompoundedPreparation> CompoundedPreparations => Set<CompoundedPreparation>();
+
+    public DbSet<CompoundingIngredientUse> CompoundingIngredientUses => Set<CompoundingIngredientUse>();
+
+    public DbSet<PreparationClinicalContext> PreparationClinicalContexts => Set<PreparationClinicalContext>();
+
+    public DbSet<PreparationLabValue> PreparationLabValues => Set<PreparationLabValue>();
+
+    public DbSet<PreparationSafetyCheck> PreparationSafetyChecks => Set<PreparationSafetyCheck>();
+
+    public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
+
+    public DbSet<NutritionComponentProfile> NutritionComponentProfiles => Set<NutritionComponentProfile>();
+
+    public DbSet<NutritionOrderComponent> NutritionOrderComponents => Set<NutritionOrderComponent>();
+
+    public DbSet<MedicationShortage> MedicationShortages => Set<MedicationShortage>();
+
+    public DbSet<RecallFollowUp> RecallFollowUps => Set<RecallFollowUp>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
@@ -674,4 +880,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     async Task<int> IApplicationDbContext.SaveChangesAsync(CancellationToken cancellationToken) =>
         await base.SaveChangesAsync(cancellationToken);
+
+    void IApplicationDbContext.DetachAllTracked() => ChangeTracker.Clear();
 }

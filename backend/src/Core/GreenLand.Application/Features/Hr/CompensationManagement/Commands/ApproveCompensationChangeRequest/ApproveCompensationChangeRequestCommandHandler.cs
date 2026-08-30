@@ -1,7 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.Contracts.Specifications;
-using GreenLand.Application.Features.Hr.Workflows.Runtime;
+using GreenLand.Application.Features.Workflow.Integration.HrCompensation;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -9,19 +9,16 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Hr.CompensationManagement.Commands.ApproveCompensationChangeRequest;
 
 /// <summary>
-/// Routing (whose turn it is, quorum, conditional skip/auto-decide) is <c>IWorkflowRuntime.DecideAsync</c>'s
-/// job now, not this handler's -- see the class doc on <see cref="CompensationChangeRequest"/>. This
-/// handler only interprets the <see cref="WorkflowDecisionOutcome"/> it gets back: on
-/// <see cref="WorkflowDecisionOutcome.Approved"/> it performs the entity-specific "what does final
-/// approval actually DO" work this module has always owned -- creating the resulting
-/// <see cref="EmploymentContract"/> revision in the same transaction (the same "clearing the final stage
-/// both approves and creates the real outcome" shape <c>ApprovePrivilegeRequestCommandHandler</c>
-/// established in Phase 4). A workflow step can itself resolve to Rejected/ReturnedForModification even off
-/// an "Approved" human decision (e.g. a later step's AutoReject condition fires during advance), so every
-/// outcome is handled here, not just the two an "Approve" action might naively expect.
+/// Applies the final business effect of an approval -- creating the resulting <see cref="EmploymentContract"/>
+/// revision in the same transaction (the same "clearing the final stage both approves and creates the real
+/// outcome" shape <c>ApprovePrivilegeRequestCommandHandler</c> established) -- exactly the same "pure
+/// business-effect applier" role <c>ApproveLeaveRequestCommandHandler</c> plays for leave. Called either
+/// directly by HR/manager screens when no platform instance is routing the decision, or by
+/// <c>ApplyCompensationWorkflowOutcomeHandler</c> once the shared workflow platform's instance completes with
+/// an <c>Approved</c> decision (see the class doc on <see cref="CompensationChangeRequest"/>).
 /// </summary>
 public sealed class ApproveCompensationChangeRequestCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IWorkflowRuntime workflowRuntime)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<ApproveCompensationChangeRequestCommand, Result>
 {
     public async Task<Result> Handle(ApproveCompensationChangeRequestCommand request, CancellationToken cancellationToken)
@@ -35,51 +32,24 @@ public sealed class ApproveCompensationChangeRequestCommandHandler(
         if (changeRequest.Status != CompensationRequestStatus.Pending)
             return Result.Failure(Error.Conflict("CompensationChangeRequest.NotPendingApproval", "This request is not awaiting approval."));
 
+        // Once the shared workflow platform has actually started an instance for this request, it owns the
+        // decision until a terminal outcome comes back through ApplyCompensationWorkflowOutcomeHandler (which
+        // calls this same handler directly -- by then the instance is terminal and this check passes).
+        if (await CompensationWorkflowRoutingGuard.IsRoutedThroughPlatformAsync(dbContext, changeRequest.Id, cancellationToken))
+            return Result.Failure(Error.Conflict(
+                "CompensationChangeRequest.RoutedThroughWorkflowPlatform",
+                "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead."));
+
         if (await unitOfWork.Repository<Employee>().GetByIdAsync(request.ApproverId, cancellationToken) is null)
             return Result.Failure(Error.Validation("CompensationChangeRequest.InvalidApprover", "The specified approver does not exist."));
 
-        var workflowInstanceId = await dbContext.WorkflowInstances.AsNoTracking()
-            .Where(i => i.EntityType == "CompensationChangeRequest" && i.EntityId == changeRequest.Id && i.Status == WorkflowInstanceStatus.Running)
-            .Select(i => (Guid?)i.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+        changeRequest.MarkApproved();
+        repository.Update(changeRequest);
 
-        if (workflowInstanceId is null)
-            return Result.Failure(Error.Conflict("Workflow.NotRunning", "This request has no running workflow instance."));
+        var contractResult = await CreateResultingContractAsync(changeRequest, cancellationToken);
 
-        var decisionResult = await workflowRuntime.DecideAsync(
-            workflowInstanceId.Value, request.ApproverId, WorkflowStepDecisionType.Approved, request.Comments, cancellationToken);
-
-        if (decisionResult.IsFailure)
-            return Result.Failure(decisionResult.FirstError);
-
-        switch (decisionResult.Value)
-        {
-            case WorkflowDecisionOutcome.StillPending:
-                break;
-
-            case WorkflowDecisionOutcome.Approved:
-            {
-                changeRequest.MarkApproved();
-                repository.Update(changeRequest);
-
-                var contractResult = await CreateResultingContractAsync(changeRequest, cancellationToken);
-
-                if (contractResult.IsFailure)
-                    return contractResult;
-
-                break;
-            }
-
-            case WorkflowDecisionOutcome.Rejected:
-                changeRequest.MarkRejected(request.Comments);
-                repository.Update(changeRequest);
-                break;
-
-            case WorkflowDecisionOutcome.ReturnedForModification:
-                changeRequest.MarkReturnedForModification(request.Comments);
-                repository.Update(changeRequest);
-                break;
-        }
+        if (contractResult.IsFailure)
+            return contractResult;
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -125,7 +95,8 @@ public sealed class ApproveCompensationChangeRequestCommandHandler(
             activeContract.Version + 1,
             activeContract.Id,
             ContractRevisionType.Amendment,
-            salaryStepId: null);
+            salaryStepId: null,
+            currency: activeContract.Currency);
 
         newContract.Activate();
 

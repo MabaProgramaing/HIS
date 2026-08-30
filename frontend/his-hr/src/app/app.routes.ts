@@ -30,6 +30,12 @@ export const appRoutes: Route[] = [
       { path: 'org-units/new', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
       { path: 'org-units/:id', loadComponent: () => import('./org-units/org-unit-form.page').then((m) => m.OrgUnitFormPage) },
 
+      { path: 'staff-directory', loadComponent: () => import('./staff-directory/staff-directory.page').then((m) => m.StaffDirectoryPage) },
+
+      { path: 'hr-request-types', loadComponent: () => import('./hr-request-types/hr-request-types.page').then((m) => m.HrRequestTypesPage) },
+      { path: 'bulk-import', loadComponent: () => import('./bulk-import/bulk-import.page').then((m) => m.BulkImportPage) },
+      { path: 'record-retention', loadComponent: () => import('./record-retention/record-retention.page').then((m) => m.RecordRetentionPage) },
+
       {
         path: 'cost-centers',
         loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage),
@@ -136,6 +142,10 @@ export const appRoutes: Route[] = [
         path: 'offboarding-cases/:id',
         loadComponent: () => import('./offboarding-cases/offboarding-case-detail.page').then((m) => m.OffboardingCaseDetailPage),
       },
+      {
+        path: 'resignation-requests',
+        loadComponent: () => import('./resignation-requests/resignation-requests.page').then((m) => m.ResignationRequestsPage),
+      },
 
       { path: 'requisitions', loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage) },
       {
@@ -218,6 +228,16 @@ export const appRoutes: Route[] = [
         path: 'attendance-adjustments/:id',
         loadComponent: () =>
           import('./attendance-adjustments/attendance-adjustment-detail.page').then((m) => m.AttendanceAdjustmentDetailPage),
+      },
+
+      {
+        path: 'attendance-periods',
+        loadComponent: () => import('./attendance-periods/attendance-periods.page').then((m) => m.AttendancePeriodsPage),
+      },
+      {
+        path: 'attendance-periods/:id',
+        loadComponent: () =>
+          import('./attendance-periods/attendance-period-detail.page').then((m) => m.AttendancePeriodDetailPage),
       },
 
       {
@@ -429,6 +449,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./workforce-planning/workforce-planning.page').then((m) => m.WorkforcePlanningPage),
       },
       {
+        path: 'workforce-operations',
+        loadComponent: () => import('./workforce-operations/workforce-operations.page').then((m) => m.WorkforceOperationsPage),
+      },
+      {
         path: 'workforce-costing',
         loadComponent: () => import('./workforce-costing/workforce-costing.page').then((m) => m.WorkforceCostingPage),
       },
@@ -503,22 +527,17 @@ export const appRoutes: Route[] = [
       },
 
       {
+        path: 'kpi-dictionary',
+        loadComponent: () => import('./kpi-dictionary/kpi-dictionary.page').then((m) => m.KpiDictionaryPage),
+      },
+
+      {
         path: 'integration-hub',
         loadComponent: () => import('./integration-hub/integration-hub.page').then((m) => m.IntegrationHubPage),
       },
 
       { path: 'ess', loadComponent: () => import('./ess/ess.page').then((m) => m.EssPage) },
       { path: 'mss', loadComponent: () => import('./mss/mss.page').then((m) => m.MssPage) },
-
-      {
-        path: 'workflow-definitions',
-        loadComponent: () => import('./workflow-definitions/workflow-definitions.page').then((m) => m.WorkflowDefinitionsPage),
-      },
-      {
-        path: 'workflow-definitions/:id',
-        loadComponent: () =>
-          import('./workflow-definitions/workflow-definition-detail.page').then((m) => m.WorkflowDefinitionDetailPage),
-      },
 
       {
         path: 'business-rules',
@@ -532,8 +551,6 @@ export const appRoutes: Route[] = [
         path: 'business-rules/:id',
         loadComponent: () => import('./business-rules/business-rule-form.page').then((m) => m.BusinessRuleFormPage),
       },
-
-      { path: 'my-approvals', loadComponent: () => import('./my-approvals/my-approvals.page').then((m) => m.MyApprovalsPage) },
 
       { path: 'notifications', loadComponent: () => import('./notifications/notifications.page').then((m) => m.NotificationsPage) },
 
