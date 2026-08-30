@@ -6,9 +6,12 @@ import { ApiClient, AppShellLayoutComponent, ButtonComponent, ConfirmDialogServi
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
-import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType, PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS, PatientConfidentialityLevel } from './patient.models';
+import { BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType, PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS, PatientConfidentialityLevel } from './patient.models';
 import { PatientService } from './patient.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
+import { PhoneInputComponent } from '../shared/phone-input.component';
+import { COUNTRIES } from '../shared/countries';
+import { LanguageService } from '@greenland/his-shared';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { DuplicateCandidate } from './patient.models';
@@ -16,7 +19,7 @@ import { DuplicateCandidate } from './patient.models';
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent],
+  imports: [TranslatePipe, InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent, PhoneInputComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -39,11 +42,14 @@ import { DuplicateCandidate } from './patient.models';
           }
 
           <label class="patient-form__field" for="patient-form-biological-sex">
-            {{ 'emr.s.biologicalSex' | translate }}
-            <p-select inputId="patient-form-biological-sex" formControlName="biologicalSex" [options]="biologicalSexOptions" />
+            {{ 'emr.s.sex' | translate }}
+            <p-select
+              inputId="patient-form-biological-sex"
+              formControlName="biologicalSex"
+              [options]="biologicalSexOptions"
+              [placeholder]="'emr.s.select' | translate"
+            />
           </label>
-
-          <gl-input [label]="'emr.s.gender' | translate" formControlName="gender" />
 
           <label class="patient-form__field" for="patient-form-blood-type">
             {{ 'emr.s.bloodType' | translate }}
@@ -63,10 +69,11 @@ import { DuplicateCandidate } from './patient.models';
             </label>
           }
 
-          <gl-input [label]="'emr.s.phoneNumber' | translate" formControlName="phoneNumber" />
+          <his-emr-phone-input [label]="'emr.s.phoneNumber' | translate" formControlName="phoneNumber" />
           <gl-input [label]="'emr.s.email' | translate" formControlName="email" />
           <gl-input [label]="'emr.s.address' | translate" formControlName="addressLine" />
-          <gl-input [label]="'emr.s.city' | translate" formControlName="city" />
+          <his-emr-clinical-lookup [source]="citySource" [label]="'emr.s.city' | translate"
+            [item]="cityItem()" (itemChange)="cityItem.set($event)" />
           <gl-input [label]="'emr.s.nationalId' | translate" formControlName="nationalId" />
 
           <div class="patient-form__actions">
@@ -91,23 +98,34 @@ import { DuplicateCandidate } from './patient.models';
               [item]="languageItem()" (itemChange)="languageItem.set($event)" />
             <his-emr-clinical-lookup [source]="occupationSource" [label]="'emr.s.occupation' | translate"
               [item]="occupationItem()" (itemChange)="occupationItem.set($event)" />
-            <his-emr-clinical-lookup [source]="citySource" [label]="'emr.s.cityCatalog' | translate"
-              [item]="cityItem()" (itemChange)="cityItem.set($event)" />
 
-            <gl-input [label]="'emr.s.secondaryPhone' | translate" formControlName="secondaryPhoneNumber" />
-            <gl-input [label]="'emr.s.country' | translate" formControlName="country" />
+            <his-emr-phone-input [label]="'emr.s.secondaryPhone' | translate" formControlName="secondaryPhoneNumber" />
+            <label class="patient-form__field" for="patient-form-country">
+              {{ 'emr.s.country' | translate }}
+              <p-select
+                inputId="patient-form-country"
+                formControlName="country"
+                [options]="countryOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [filter]="true"
+                [showClear]="true"
+                [placeholder]="'emr.s.select' | translate"
+                appendTo="body"
+              />
+            </label>
 
             <h3>{{ 'emr.s.emergencyContact' | translate }}</h3>
             <gl-input [label]="'emr.s.name' | translate" formControlName="emergencyContactName" />
             <his-emr-clinical-lookup [source]="relationshipSource" [label]="'emr.s.relationship' | translate"
               [item]="emergencyRelationItem()" (itemChange)="emergencyRelationItem.set($event)" />
-            <gl-input [label]="'emr.s.phone' | translate" formControlName="emergencyContactPhone" />
+            <his-emr-phone-input [label]="'emr.s.phone' | translate" formControlName="emergencyContactPhone" />
 
             <h3>{{ 'emr.s.guardianMinorsDependents' | translate }}</h3>
             <gl-input [label]="'emr.s.name' | translate" formControlName="guardianName" />
             <his-emr-clinical-lookup [source]="relationshipSource" [label]="'emr.s.relationship' | translate"
               [item]="guardianRelationItem()" (itemChange)="guardianRelationItem.set($event)" />
-            <gl-input [label]="'emr.s.phone' | translate" formControlName="guardianPhone" />
+            <his-emr-phone-input [label]="'emr.s.phone' | translate" formControlName="guardianPhone" />
             <gl-input [label]="'emr.s.authorizationInfo' | translate" formControlName="guardianAuthorizationInfo" />
 
             <div class="patient-form__actions">
@@ -222,7 +240,15 @@ export class PatientFormPage {
   protected readonly emergencyRelationItem = signal<ClinicalLookupItem | null>(null);
   protected readonly guardianRelationItem = signal<ClinicalLookupItem | null>(null);
 
-  protected readonly biologicalSexOptions = BIOLOGICAL_SEX_OPTIONS;
+  private readonly languageService = inject(LanguageService);
+
+  // One merged sex/gender field; the record supports Male and Female only.
+  protected readonly biologicalSexOptions: BiologicalSex[] = ['Male', 'Female'];
+
+  protected readonly countryOptions = computed(() => {
+    const arabic = this.languageService.language() === 'ar';
+    return COUNTRIES.map((country) => ({ label: arabic ? country.ar : country.en, value: country.en }));
+  });
   protected readonly bloodTypeOptions = BLOOD_TYPE_OPTIONS;
   protected readonly confidentialityOptions = PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS;
   protected readonly confidentialityLevel = signal<PatientConfidentialityLevel>('Normal');
@@ -235,13 +261,11 @@ export class PatientFormPage {
     middleName: [''],
     lastName: ['', Validators.required],
     dateOfBirth: ['', Validators.required],
-    biologicalSex: ['Unknown' as BiologicalSex, Validators.required],
-    gender: [''],
+    biologicalSex: [null as BiologicalSex | null, Validators.required],
     bloodType: ['Unknown' as BloodType, Validators.required],
-    phoneNumber: [''],
+    phoneNumber: ['' as string | null],
     email: [''],
     addressLine: [''],
-    city: [''],
     nationalId: [''],
   });
 
@@ -272,13 +296,12 @@ export class PatientFormPage {
           middleName: patient.middleName ?? '',
           lastName: patient.lastName,
           dateOfBirth: patient.dateOfBirth,
-          biologicalSex: patient.biologicalSex,
-          gender: patient.gender ?? '',
+          // Only Male/Female are supported; a legacy Unknown/Other loads as unset and must be picked.
+          biologicalSex: patient.biologicalSex === 'Male' || patient.biologicalSex === 'Female' ? patient.biologicalSex : null,
           bloodType: patient.bloodType,
           phoneNumber: patient.phoneNumber ?? '',
           email: patient.email ?? '',
           addressLine: patient.addressLine ?? '',
-          city: patient.city ?? '',
           nationalId: patient.nationalId ?? '',
         });
         this.confidentialityLevel.set(patient.confidentialityLevel);
@@ -402,37 +425,31 @@ export class PatientFormPage {
     }
 
     const value = this.form.getRawValue();
+
+    if (value.biologicalSex === null) {
+      return;
+    }
+
     this.saving.set(true);
 
+    // Sex and gender are one merged field now; the stored gender mirrors the biological sex.
+    const shared = {
+      firstName: value.firstName,
+      middleName: value.middleName || null,
+      lastName: value.lastName,
+      biologicalSex: value.biologicalSex,
+      gender: value.biologicalSex as string,
+      bloodType: value.bloodType,
+      phoneNumber: value.phoneNumber || null,
+      email: value.email || null,
+      addressLine: value.addressLine || null,
+      city: this.cityItem()?.nameEn ?? null,
+      nationalId: value.nationalId || null,
+    };
+
     const request$: Observable<unknown> = this.isEditMode()
-      ? this.patientService.updateDemographics({
-          id: this.patientId as string,
-          firstName: value.firstName,
-          middleName: value.middleName || null,
-          lastName: value.lastName,
-          biologicalSex: value.biologicalSex,
-          gender: value.gender || null,
-          bloodType: value.bloodType,
-          phoneNumber: value.phoneNumber || null,
-          email: value.email || null,
-          addressLine: value.addressLine || null,
-          city: value.city || null,
-          nationalId: value.nationalId || null,
-        })
-      : this.patientService.create({
-          firstName: value.firstName,
-          middleName: value.middleName || null,
-          lastName: value.lastName,
-          dateOfBirth: value.dateOfBirth,
-          biologicalSex: value.biologicalSex,
-          gender: value.gender || null,
-          bloodType: value.bloodType,
-          phoneNumber: value.phoneNumber || null,
-          email: value.email || null,
-          addressLine: value.addressLine || null,
-          city: value.city || null,
-          nationalId: value.nationalId || null,
-        });
+      ? this.patientService.updateDemographics({ id: this.patientId as string, ...shared })
+      : this.patientService.create({ dateOfBirth: value.dateOfBirth, ...shared });
 
     if (this.isEditMode() && this.confidentialityLevel() !== this.originalConfidentialityLevel) {
       this.patientService.classifyConfidentiality(this.patientId as string, this.confidentialityLevel()).subscribe({
