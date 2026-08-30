@@ -8,15 +8,20 @@ export interface BankReconciliationSummary {
   status: BankReconciliationStatus;
 }
 
+export interface MatchedBankTransaction {
+  bankTransactionId: string;
+  number: string;
+  type: string;
+  amount: number;
+}
+
 export interface BankStatementLine {
   id: string;
   transactionDate: string;
   description: string | null;
   amount: number;
   referenceNumber: string | null;
-  matchedBankTransactionId: string | null;
-  matchedBankTransactionNumber: string | null;
-  matchedBankTransactionType: string | null;
+  matches: MatchedBankTransaction[];
 }
 
 export interface UnmatchedBankTransaction {

@@ -32,7 +32,7 @@ public class UnmatchBankStatementLineCommandHandlerTests : IDisposable
         var reconciliation = BankReconciliation.Create(bankAccount.Id, new DateOnly(2026, 1, 31), 500m);
         var matchedLine = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), "Deposit", 500m, null);
         var unmatchedLine = reconciliation.AddStatementLine(new DateOnly(2026, 1, 16), "Fee", -25m, null);
-        reconciliation.MatchLine(matchedLine.Id, deposit.Id);
+        reconciliation.MatchLine(matchedLine.Id, [deposit.Id]);
 
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(january);
@@ -58,8 +58,8 @@ public class UnmatchBankStatementLineCommandHandlerTests : IDisposable
         var result = await CreateHandler().Handle(new UnmatchBankStatementLineCommand(_reconciliationId, _matchedLineId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var reconciliation = await _fixture.DbContext.BankReconciliations.Include(r => r.StatementLines).FirstAsync(r => r.Id == _reconciliationId);
-        Assert.Null(reconciliation.StatementLines.Single(l => l.Id == _matchedLineId).MatchedBankTransactionId);
+        var reconciliation = await _fixture.DbContext.BankReconciliations.Include(r => r.StatementLines).ThenInclude(l => l.Matches).FirstAsync(r => r.Id == _reconciliationId);
+        Assert.Empty(reconciliation.StatementLines.Single(l => l.Id == _matchedLineId).Matches);
     }
 
     [Fact]

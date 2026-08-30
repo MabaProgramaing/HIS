@@ -327,9 +327,6 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid?>("MatchedBankTransactionId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("ReferenceNumber")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -352,11 +349,56 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("BankReconciliationId");
 
-                    b.HasIndex("MatchedBankTransactionId")
-                        .IsUnique()
-                        .HasFilter("\"MatchedBankTransactionId\" IS NOT NULL");
-
                     b.ToTable("BankStatementLines", "billing");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BankStatementLineMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankStatementLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankStatementLineId");
+
+                    b.HasIndex("BankTransactionId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("BankStatementLineMatches", "billing");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BankTransaction", b =>
@@ -24490,11 +24532,21 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("BankReconciliationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BankStatementLineMatch", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Billing.BankStatementLine", null)
+                        .WithMany("Matches")
+                        .HasForeignKey("BankStatementLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.BankTransaction", null)
                         .WithMany()
-                        .HasForeignKey("MatchedBankTransactionId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("BankTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BankTransaction", b =>
@@ -29120,6 +29172,11 @@ namespace GreenLand.Persistence.Migrations
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BankReconciliation", b =>
                 {
                     b.Navigation("StatementLines");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BankStatementLine", b =>
+                {
+                    b.Navigation("Matches");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.Budget", b =>

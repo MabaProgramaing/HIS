@@ -452,6 +452,8 @@ public interface IApplicationDbContext
 
     DbSet<BankStatementLine> BankStatementLines { get; }
 
+    DbSet<BankStatementLineMatch> BankStatementLineMatches { get; }
+
     DbSet<PettyCashFund> PettyCashFunds { get; }
 
     DbSet<PettyCashTransaction> PettyCashTransactions { get; }

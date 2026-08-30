@@ -58,7 +58,7 @@ Confirmed by direct codebase inventory:
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
@@ -2624,6 +2624,89 @@ just applying the two already-proven ones to the two remaining reports.
 found in passing (flagged as its own follow-up task, since it affects every module app's local dev
 workflow, not just Billing).
 
+## Vertical slice done end-to-end: One-to-Many Bank Matching
+
+Bank Reconciliation's own last standing gap (flagged since that slice shipped), picked up after
+every other remaining Billing candidate was reconfirmed genuinely blocked: reworking
+`BankStatementLine`'s matching model from a single nullable FK to a real one-to-many join entity,
+accepting the regression risk to the already-tested Match/Unmatch handlers and the adjusted-balance
+formula this required.
+
+- **`BankStatementLineMatch` replaces `MatchedBankTransactionId`** -- a new child entity under
+  `BankStatementLine` (`_matches` collection, same backing-field navigation pattern every other
+  child collection in this codebase already uses), letting one statement line hold several matched
+  transactions at once (several transactions clearing together as a single bank line). `Match` now
+  takes `IReadOnlyList<Guid>` instead of one `Guid` (guards: at least one id, line not already
+  matched); `Unmatch` stays all-or-nothing per line -- there is no "unmatch just one transaction out
+  of a multi-match group," fixing a mistake means unmatching the whole line and rematching correctly,
+  the same minimalism this session applies everywhere a narrower-but-real option exists.
+- **`Cascade`, not this codebase's otherwise-universal `Restrict`, for the new child relationship**
+  -- deliberately, and safely: `AuditableEntitySaveChangesInterceptor` already converts *every*
+  `EntityState.Deleted` entry into a soft delete at the SQL level regardless of EF's configured
+  `DeleteBehavior`, so nothing is ever physically removed either way. What `Cascade` actually buys
+  here is correctness: `Restrict` would stop EF's change tracker from marking an orphaned
+  `BankStatementLineMatch` (removed from `_matches` by `Unmatch()`) for deletion at all, since EF
+  refuses to auto-delete a required-relationship orphan under `Restrict`.
+- **Filtered unique index scoped to `IsDeleted = false`, not `IS NOT NULL`** -- the old model's own
+  index (`WHERE "MatchedBankTransactionId" IS NOT NULL`) doesn't translate directly: after
+  `Unmatch()` soft-deletes a match row, the row still physically exists, so a naive unique index on
+  `BankTransactionId` alone would permanently block that transaction from ever being matched again.
+  Scoping to only active rows correctly frees a transaction back up after unmatching, verified live
+  by matching, unmatching, and re-matching the same two transactions successfully.
+- **Amount-sum validation generalizes the old exact-equality check**: the combined *signed* sum of
+  every transaction in the request (Deposit/TransferIn positive, Withdrawal/TransferOut negative)
+  must equal the statement line's own signed amount exactly, batch-validated in one query (load all
+  N transactions, compare `Count` against the requested id count to catch missing/duplicate ids --
+  the same batch-validation shape this session's Fixed Asset Split/Merge slices already established)
+  rather than N individual round-trips.
+- **A real, caught-before-shipping EF footgun**: adding the new child rows via
+  `unitOfWork.Repository<BankReconciliation>().Update(reconciliation)` alone silently threw
+  `DbUpdateConcurrencyException` under test -- `DbSet.Update()`'s graph-walk marks any reachable
+  entity with a non-default key as `Modified` rather than `Added` when it isn't already tracked, and
+  since every entity in this codebase generates its own `Guid` at construction time (not on save),
+  a brand-new `BankStatementLineMatch` looks exactly like an existing, untouched row to that
+  heuristic. Fixed with the same explicit `dbContext.BankStatementLineMatches.AddRange(line.Matches)`
+  workaround `AddBankStatementLineCommandHandler` already documented for the identical parent/new-
+  child shape -- now cross-referenced from both call sites instead of being a one-off comment.
+- **A second real bug, this time in the frontend**: the initial multi-select UI bound
+  `[ngModel]="selectedForLine(line.id)"` where the getter returned `... ?? []` -- a fresh array
+  literal on every call. Under OnPush change detection with PrimeNG's multiselect, that unstable
+  reference identity was enough to hang the page's own change-detection cycle for real (reproduced
+  live in a real browser tab, not just a lint concern). Fixed with a single stable
+  `EMPTY_SELECTION` constant returned instead of a new literal each time -- the general lesson
+  (never return a fresh array/object from a template-bound getter) is now documented at the call
+  site for the next multi-select this codebase adds.
+- **Verified for real**: `dotnet build` clean. `dotnet test` clean -- Domain 1048/1048 (2 new:
+  `MatchLine_MultipleTransactions_AddsOneMatchPerTransaction`, `MatchLine_NoTransactions_Throws`),
+  Application 1129/1129 (1 new: `Handle_MultipleTransactionsSummingToLineAmount_Succeeds`, plus every
+  existing Bank Reconciliation test updated to the new list-based API). Migration
+  `AddBankStatementLineMatches` applied to the live database, including a data-migration step
+  (`INSERT ... SELECT`) copying the two real `MatchedBankTransactionId` rows that already existed
+  from this session's earlier Bank Reconciliation work into the new join table *before* the old
+  column was dropped -- confirmed live afterward that both rows carried over with the correct
+  `BankStatementLineId`/`BankTransactionId` pairs; `dotnet ef migrations has-pending-model-changes`
+  clean. `nx run his-billing:build:production` clean. Live end-to-end against the running API:
+  recorded a second real deposit ($50) alongside an existing outstanding one ($100), added a $150
+  statement line, matched both transactions to it in one call, confirmed the reconciliation report
+  correctly showed both as a single line's `Matches` and zero remaining outstanding transactions
+  with `AdjustedBankBalance` recalculated accordingly; unmatched and confirmed both transactions
+  returned to Outstanding; re-matched successfully, proving the soft-delete-scoped unique index
+  frees a transaction back up correctly. **Also verified in a real browser session** (his-shell +
+  his-billing + dev-proxy on :8090) -- discovered along the way that the dev-proxy's target API port
+  (5185, matching the API project's own `launchSettings.json` "http" profile) didn't match where
+  this session had been starting the backend (5080), which is what the last several slices' own
+  "browser click-through not attempted" notes were actually running into; starting the API on the
+  correct port resolved it. Logged in as `admin`, selected the reconciliation used for the curl
+  verification above, used the multi-select picker to match both outstanding transactions to the
+  $150 line in one action, confirmed both rendered as separate matched-transaction tags and the
+  Outstanding table correctly emptied, then unmatched through the UI and watched both transactions
+  reappear in Outstanding with `AdjustedBankBalance` updating live -- the full one-to-many workflow
+  confirmed working through the actual UI, not just the API.
+
+**Not** part of this slice: automatic/suggested matching (spec §34 lists it -- this stays
+manual-only), and a dedicated "unmatch one transaction out of a group" action (deliberately not
+modeled; see the all-or-nothing note above).
+
 ## Session log
 
 ### 2026-08-25
@@ -4191,3 +4274,37 @@ workflow, not just Billing).
   regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), or Step
   10 (Inventory) once ownership is resolved with the team. Every since-inception reporting gap
   flagged this session is now closed.
+
+### 2026-08-30
+- With every other remaining Billing candidate reconfirmed genuinely blocked (Budget Control's
+  cross-cutting `Result<T>` translation cost, Tax's line-item-tax prerequisite, Inventory's
+  team-ownership block), asked how to proceed; explicitly directed to take on one-to-many bank
+  matching and accept its regression risk to the already-tested Match/Unmatch handlers and the
+  adjusted-balance formula.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: One-to-Many Bank
+  Matching" above): `BankStatementLineMatch` join entity replacing `MatchedBankTransactionId`,
+  `Cascade` delete deliberately used for that one relationship (safe because
+  `AuditableEntitySaveChangesInterceptor` already turns every delete into a soft delete regardless),
+  a filtered unique index scoped to `IsDeleted = false` so unmatching correctly frees a transaction
+  back up, and a migration that copies the two real existing matches into the new table before
+  dropping the old column.
+- Caught two real bugs before shipping, both documented in the slice section above: a backend one
+  (`DbSet.Update()`'s graph-walk misclassifying the new child rows as `Modified` instead of `Added`,
+  fixed with the same explicit-`Add()` workaround `AddBankStatementLineCommandHandler` already used)
+  and a frontend one (an unstable `?? []` array reference in a template-bound getter genuinely
+  hanging the page's own change detection under OnPush + PrimeNG's multiselect, reproduced live in a
+  real browser tab before being fixed with a single stable empty-array constant).
+- Also found and fixed the actual cause behind this whole session's long run of "browser
+  click-through not attempted" / "blocked by an unrelated dev-tooling issue" notes: the dev-proxy
+  (`tools/dev-proxy.mjs`) forwards `/api/*` to port 5185 (the API project's own `launchSettings.json`
+  "http" profile), but this session had been starting the backend on 5080 instead. Starting it on the
+  correct port fixed the proxy's 502s immediately -- the dev-proxy itself was never broken.
+- Full test suite confirmed clean: Domain 1048/1048 (2 new), Application 1129/1129 (1 new, plus every
+  existing Bank Reconciliation test updated to the new list-based API). Live end-to-end verified both
+  via direct API calls and, for the first time in many slices, through a real browser session end to
+  end -- login, bank account selection, multi-select matching, and unmatching all confirmed working
+  against the live API and Postgres database.
+- Next: no specific slice chosen yet. Remaining candidates: Budget Control (§54, still needs a
+  cross-cutting `Result<T>`-translation mechanism), Tax's line-item-tax prerequisite, or Step 10
+  (Inventory) once ownership is resolved with the team. Every standing Cash/Bank gap this session's
+  roadmap ever flagged is now closed.

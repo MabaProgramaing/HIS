@@ -4,8 +4,9 @@ namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>One reconciliation session for a <see cref="BankAccount"/> against a real bank statement
 /// as of <see cref="StatementDate"/> (spec §34 Bank Reconciliation). Matching (§34's Manual Matching)
-/// is one-to-one only in this first slice -- one-to-many/many-to-one matching (e.g. several
-/// transactions clearing as a single bank line) is a documented follow-up. <see cref="Complete"/> is
+/// supports one-to-many (several transactions clearing as a single bank line, spec §34) via
+/// <see cref="BankStatementLine.Matches"/>; a given transaction can still only ever belong to one
+/// line's match group at a time. <see cref="Complete"/> is
 /// allowed with unmatched lines still outstanding: an incomplete match is exactly what Difference
 /// Detection/Bank Fees Detection/Missing Transaction Detection (§34) are for, not something this
 /// entity should block on -- the application layer's read side surfaces the gap instead.</summary>
@@ -52,12 +53,12 @@ public sealed class BankReconciliation : AuditableEntity
         return line;
     }
 
-    public void MatchLine(Guid statementLineId, Guid bankTransactionId)
+    public void MatchLine(Guid statementLineId, IReadOnlyList<Guid> bankTransactionIds)
     {
         if (Status != BankReconciliationStatus.InProgress)
             throw new InvalidOperationException($"Cannot match a line on a reconciliation in {Status} status.");
 
-        FindLine(statementLineId).Match(bankTransactionId);
+        FindLine(statementLineId).Match(bankTransactionIds);
     }
 
     public void UnmatchLine(Guid statementLineId)

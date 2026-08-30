@@ -449,6 +449,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
 
+    public DbSet<BankStatementLineMatch> BankStatementLineMatches => Set<BankStatementLineMatch>();
+
     public DbSet<PettyCashFund> PettyCashFunds => Set<PettyCashFund>();
 
     public DbSet<PettyCashTransaction> PettyCashTransactions => Set<PettyCashTransaction>();

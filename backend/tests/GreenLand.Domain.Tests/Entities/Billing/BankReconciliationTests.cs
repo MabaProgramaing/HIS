@@ -34,7 +34,7 @@ public class BankReconciliationTests
         Assert.Single(reconciliation.StatementLines);
         Assert.Equal(reconciliation.Id, line.BankReconciliationId);
         Assert.Equal(500m, line.Amount);
-        Assert.Null(line.MatchedBankTransactionId);
+        Assert.Empty(line.Matches);
     }
 
     [Fact]
@@ -65,15 +65,33 @@ public class BankReconciliationTests
     }
 
     [Fact]
-    public void MatchLine_ValidLine_SetsMatchedBankTransactionId()
+    public void MatchLine_ValidLine_AddsTheMatch()
     {
         var reconciliation = CreateReconciliation();
         var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), null, 500m, null);
         var transactionId = Guid.NewGuid();
 
-        reconciliation.MatchLine(line.Id, transactionId);
+        reconciliation.MatchLine(line.Id, [transactionId]);
 
-        Assert.Equal(transactionId, reconciliation.StatementLines.Single().MatchedBankTransactionId);
+        var match = Assert.Single(reconciliation.StatementLines.Single().Matches);
+        Assert.Equal(transactionId, match.BankTransactionId);
+        Assert.Equal(line.Id, match.BankStatementLineId);
+    }
+
+    [Fact]
+    public void MatchLine_MultipleTransactions_AddsOneMatchPerTransaction()
+    {
+        var reconciliation = CreateReconciliation();
+        var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), null, 500m, null);
+        var transactionIdA = Guid.NewGuid();
+        var transactionIdB = Guid.NewGuid();
+
+        reconciliation.MatchLine(line.Id, [transactionIdA, transactionIdB]);
+
+        var matches = reconciliation.StatementLines.Single().Matches;
+        Assert.Equal(2, matches.Count);
+        Assert.Contains(matches, m => m.BankTransactionId == transactionIdA);
+        Assert.Contains(matches, m => m.BankTransactionId == transactionIdB);
     }
 
     [Fact]
@@ -81,9 +99,18 @@ public class BankReconciliationTests
     {
         var reconciliation = CreateReconciliation();
         var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), null, 500m, null);
-        reconciliation.MatchLine(line.Id, Guid.NewGuid());
+        reconciliation.MatchLine(line.Id, [Guid.NewGuid()]);
 
-        Assert.Throws<InvalidOperationException>(() => reconciliation.MatchLine(line.Id, Guid.NewGuid()));
+        Assert.Throws<InvalidOperationException>(() => reconciliation.MatchLine(line.Id, [Guid.NewGuid()]));
+    }
+
+    [Fact]
+    public void MatchLine_NoTransactions_Throws()
+    {
+        var reconciliation = CreateReconciliation();
+        var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), null, 500m, null);
+
+        Assert.Throws<ArgumentException>(() => reconciliation.MatchLine(line.Id, []));
     }
 
     [Fact]
@@ -91,19 +118,19 @@ public class BankReconciliationTests
     {
         var reconciliation = CreateReconciliation();
 
-        Assert.Throws<ArgumentException>(() => reconciliation.MatchLine(Guid.NewGuid(), Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() => reconciliation.MatchLine(Guid.NewGuid(), [Guid.NewGuid()]));
     }
 
     [Fact]
-    public void UnmatchLine_MatchedLine_ClearsMatchedBankTransactionId()
+    public void UnmatchLine_MatchedLine_ClearsAllMatches()
     {
         var reconciliation = CreateReconciliation();
         var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), null, 500m, null);
-        reconciliation.MatchLine(line.Id, Guid.NewGuid());
+        reconciliation.MatchLine(line.Id, [Guid.NewGuid(), Guid.NewGuid()]);
 
         reconciliation.UnmatchLine(line.Id);
 
-        Assert.Null(reconciliation.StatementLines.Single().MatchedBankTransactionId);
+        Assert.Empty(reconciliation.StatementLines.Single().Matches);
     }
 
     [Fact]
