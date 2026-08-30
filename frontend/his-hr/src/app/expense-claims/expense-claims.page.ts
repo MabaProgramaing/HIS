@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -86,8 +86,8 @@ import { ExpenseClaimService } from './expense-claims.service';
                   <td class="master-data-page__code">{{ c.claimNumber }}</td>
                   <td>{{ c.employeeName }}</td>
                   <td>{{ c.totalAmount }} {{ c.currency }}</td>
-                  <td>{{ statusLabels()[c.status] ?? c.status }}</td>
-                  <td>{{ reimbursementStatusLabels()[c.reimbursementStatus] ?? c.reimbursementStatus }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.status)">{{ statusLabels()[c.status] ?? c.status }}</span></td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.reimbursementStatus)">{{ reimbursementStatusLabels()[c.reimbursementStatus] ?? c.reimbursementStatus }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -110,6 +110,7 @@ export class ExpenseClaimsPage {
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly costCenters = signal<CostCenter[]>([]);

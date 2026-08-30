@@ -169,6 +169,9 @@
 }
 
 .master-data-page__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
   appearance: none;
   background: none;
   border: none;
@@ -185,6 +188,10 @@
     color var(--gl-transition-fast),
     border-color var(--gl-transition-fast);
 
+  i {
+    font-size: 0.95em;
+  }
+
   &:hover {
     color: var(--gl-color-text);
   }
@@ -197,4 +204,29 @@
   &:hover {
     color: var(--gl-color-primary);
   }
+}
+
+// Colored status pill -- replaces a plain-text status cell.
+.master-data-page__badge {
+  @include layout.badge;
+}
+
+.master-data-page__badge--success {
+  @include layout.badge-tone('success');
+}
+
+.master-data-page__badge--warning {
+  @include layout.badge-tone('warning');
+}
+
+.master-data-page__badge--danger {
+  @include layout.badge-tone('danger');
+}
+
+.master-data-page__badge--info {
+  @include layout.badge-tone('info');
+}
+
+.master-data-page__badge--neutral {
+  @include layout.badge-tone('neutral');
 }

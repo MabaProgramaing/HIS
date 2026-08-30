@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -145,7 +145,7 @@ const PAGE_SIZE = 20;
                         <td>{{ a.serialNumber ?? '—' }}</td>
                         <td>{{ a.issueDate }}</td>
                         <td>{{ conditionLabel(a.condition) }}</td>
-                        <td>{{ assetStatusLabel(a.status) }}</td>
+                        <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(a.status)">{{ assetStatusLabel(a.status) }}</span></td>
                         <td class="master-data-page__actions-col">
                           @if (a.status === 'Issued') {
                             <gl-button variant="ghost" (pressed)="startReturn(a)">{{ 'employeeAssets.list.recordReturn' | translate }}</gl-button>
@@ -229,6 +229,7 @@ export class EmployeeAssetsPage {
     return ASSET_STATUSES.map((s) => ({ value: s.name, label: this.translate.instant(`employeeAssets.statuses.${s.translationKey}`) }));
   });
 
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly assets = signal<EmployeeAsset[]>([]);
   protected readonly issuing = signal(false);

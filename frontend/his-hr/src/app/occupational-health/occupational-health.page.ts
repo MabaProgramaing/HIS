@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -127,7 +127,7 @@ type RowActionKind = 'complete' | 'cancel';
                   <td>{{ a.employeeName }}</td>
                   <td>{{ assessmentTypeLabel(a.assessmentType) }}</td>
                   <td>{{ a.scheduledDate }}</td>
-                  <td>{{ assessmentStatusLabel(a.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(a.status)">{{ assessmentStatusLabel(a.status) }}</span></td>
                   <td>{{ fitnessStatusLabel(a.fitnessStatus) }}</td>
                   <td class="master-data-page__actions-col">
                     @if (activeRowId() === a.id && activeActionKind() === 'complete') {
@@ -218,6 +218,7 @@ export class OccupationalHealthPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly assessmentTypes = computed(() => {
     this.translate.currentLang();

@@ -56,6 +56,7 @@ function today(): string {
             [attr.aria-selected]="activeTab() === 'summary'"
             (click)="activeTab.set('summary')"
           >
+            <i class="pi pi-chart-bar" aria-hidden="true"></i>
             {{ 'workforcePlanning.tabs.summary' | translate }}
           </button>
           <button
@@ -66,6 +67,7 @@ function today(): string {
             [attr.aria-selected]="activeTab() === 'scenarios'"
             (click)="activeTab.set('scenarios')"
           >
+            <i class="pi pi-sitemap" aria-hidden="true"></i>
             {{ 'workforcePlanning.tabs.scenarios' | translate }}
           </button>
         </div>

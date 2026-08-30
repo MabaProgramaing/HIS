@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -32,7 +32,8 @@ import { CompensationRequestService } from './compensation-requests.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ statusLabel(r.status) }}</strong>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span>
               @if (r.currentStage) { &middot; {{ 'compensationRequests.detail.awaiting' | translate }}: {{ r.currentStage }} }
             </span>
             <div class="contract-form__status-actions">
@@ -106,7 +107,9 @@ import { CompensationRequestService } from './compensation-requests.service';
                 @for (a of approvals(); track a.id) {
                   <div class="privilege-detail__item">
                     <span>
-                      <strong>{{ a.stage }}</strong> — {{ decisionLabel(a.decision) }} {{ 'compensationRequests.detail.by' | translate }}
+                      <strong>{{ a.stage }}</strong> —
+                      <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.decision)">{{ decisionLabel(a.decision) }}</span>
+                      {{ 'compensationRequests.detail.by' | translate }}
                       {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})
                       @if (a.comments) { — {{ a.comments }} }
                     </span>
@@ -134,6 +137,7 @@ export class CompensationRequestDetailPage {
   protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected commentsInput = '';
   protected cancelReasonInput = '';

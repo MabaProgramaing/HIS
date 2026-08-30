@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService, type AppError } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { SURVEY_STATUSES, SURVEY_TYPES, Survey } from './survey.models';
@@ -71,7 +71,7 @@ const PAGE_SIZE = 20;
                     <td>{{ (s.isAnonymous ? 'surveys.yes' : 'surveys.no') | translate }}</td>
                     <td>{{ s.opensAt ? s.opensAt.substring(0, 10) : '—' }}</td>
                     <td>{{ s.closesAt ? s.closesAt.substring(0, 10) : '—' }}</td>
-                    <td><span class="contract-list__status" [attr.data-status]="s.status">{{ statusLabel(s.status) }}</span></td>
+                    <td><span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(s.status)">{{ statusLabel(s.status) }}</span></td>
                   </tr>
                 }
               }
@@ -96,6 +96,7 @@ export class SurveyListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly surveyTypes = computed(() => {
     this.translate.currentLang();

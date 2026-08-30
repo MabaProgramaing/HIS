@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
@@ -36,7 +36,7 @@ import { ContractService } from './contract.service';
 
         @if (isEditMode() && status()) {
           <div class="contract-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong> ({{ translate.instant('contracts.form.versionLabel', { version: version() }) }})</span>
+            <span>{{ 'common.status' | translate }}: <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(status())">{{ statusLabel() }}</span> ({{ translate.instant('contracts.form.versionLabel', { version: version() }) }})</span>
             <div class="contract-form__status-actions">
               @if (status() === 'Draft') {
                 <gl-button [loading]="actionLoading()" (pressed)="activate()">{{ 'contracts.form.activateButton' | translate }}</gl-button>
@@ -249,6 +249,8 @@ export class ContractFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly contractTypes = computed(() => {
     this.translate.currentLang();

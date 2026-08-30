@@ -30,6 +30,7 @@ type BulkImportTab = 'employees' | 'leaveBalances' | 'contracts';
             [attr.aria-selected]="activeTab() === 'employees'"
             (click)="activeTab.set('employees')"
           >
+            <i class="pi pi-users" aria-hidden="true"></i>
             {{ 'bulkImport.tabs.employees' | translate }}
           </button>
           <button
@@ -40,6 +41,7 @@ type BulkImportTab = 'employees' | 'leaveBalances' | 'contracts';
             [attr.aria-selected]="activeTab() === 'leaveBalances'"
             (click)="activeTab.set('leaveBalances')"
           >
+            <i class="pi pi-chart-pie" aria-hidden="true"></i>
             {{ 'bulkImport.tabs.leaveBalances' | translate }}
           </button>
           <button
@@ -50,6 +52,7 @@ type BulkImportTab = 'employees' | 'leaveBalances' | 'contracts';
             [attr.aria-selected]="activeTab() === 'contracts'"
             (click)="activeTab.set('contracts')"
           >
+            <i class="pi pi-file" aria-hidden="true"></i>
             {{ 'bulkImport.tabs.contracts' | translate }}
           </button>
         </div>

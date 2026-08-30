@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -48,7 +48,10 @@ import { CareerDevelopmentService } from './career-development.service';
           <h1>{{ p.employeeName }} — {{ p.careerGoal }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong></span>
+            <span>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(p.status)">{{ statusLabel() }}</span>
+            </span>
             <div class="contract-form__status-actions">
               @if (p.status === 'Active') {
                 <gl-button [loading]="actionLoading()" (pressed)="achieve()">{{ 'careerDevelopment.detail.achieve' | translate }}</gl-button>
@@ -115,7 +118,7 @@ import { CareerDevelopmentService } from './career-development.service';
                 <tr>
                   <td>{{ a.description }}</td>
                   <td>{{ a.targetDate }}</td>
-                  <td>{{ activityStatusLabel(a.status) }}</td>
+                  <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.status)">{{ activityStatusLabel(a.status) }}</span></td>
                   <td class="master-data-page__actions-col">
                     @if (a.status === 'Planned') {
                       <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">
@@ -190,7 +193,7 @@ import { CareerDevelopmentService } from './career-development.service';
                   <tr>
                     <td>{{ c.competencyName }}</td>
                     <td>{{ (c.isMandatory ? 'careerDevelopment.detail.yes' : 'careerDevelopment.detail.no') | translate }}</td>
-                    <td>{{ competencyStatusLabel(c.employeeStatus) }}</td>
+                    <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(c.employeeStatus)">{{ competencyStatusLabel(c.employeeStatus) }}</span></td>
                     <td>{{ competencyLevelLabel(c.requiredLevel) }}</td>
                     <td>{{ c.achievedLevel ? competencyLevelLabel(c.achievedLevel) : '—' }}</td>
                     <td>{{ (c.isGap ? 'careerDevelopment.detail.gap' : 'careerDevelopment.detail.ok') | translate }}</td>
@@ -243,6 +246,7 @@ export class CareerDevelopmentDetailPage {
   protected readonly gapAnalysis = signal<CareerDevelopmentGapAnalysis | null>(null);
   protected readonly generatingRecommendations = signal(false);
   protected readonly gapRecommendations = signal<string | null>(null);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusLabel = computed(() => {
     this.translate.currentLang();

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -206,7 +206,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                           <strong>{{ interviewTypeLabel(interview.interviewType) }}</strong> — {{ interview.scheduledAt.substring(0, 16).replace('T', ' ') }}
                           ({{ interview.durationMinutes }}{{ 'applications.detail.interviews.minutesUnit' | translate }})
                         </span>
-                        <span class="app-detail__status-badge">{{ interviewStatusLabel(interview.status) }}</span>
+                        <span class="app-detail__status-badge" [class]="'app-detail__status-badge--' + badgeTone(interview.status)">{{ interviewStatusLabel(interview.status) }}</span>
                       </div>
                       <span>{{ 'applications.detail.interviews.panelLabel' | translate }} {{ interview.panelMembers.length === 0 ? '—' : '' }}
                         @for (p of interview.panelMembers; track p.id) {
@@ -344,7 +344,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                           <strong>{{ offer.offerNumber }}</strong> {{ 'applications.detail.offers.versionPrefix' | translate }}{{ offer.version }} —
                           {{ offer.salary | number }} ({{ contractTypeLabel(offer.contractType) }})
                         </span>
-                        <span class="app-detail__status-badge">{{ offerStatusLabel(offer.status) }}</span>
+                        <span class="app-detail__status-badge" [class]="'app-detail__status-badge--' + badgeTone(offer.status)">{{ offerStatusLabel(offer.status) }}</span>
                       </div>
                       <span>
                         {{ 'applications.detail.offers.joiningLabel' | translate }} {{ offer.joiningDate }} &middot;
@@ -445,7 +445,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                     <div class="app-detail__item">
                       <div class="app-detail__item-header">
                         <span>{{ checkTypeLabel(check.checkType) }}</span>
-                        <span class="app-detail__status-badge">{{ checkStatusLabel(check.status) }}</span>
+                        <span class="app-detail__status-badge" [class]="'app-detail__status-badge--' + badgeTone(check.status)">{{ checkStatusLabel(check.status) }}</span>
                       </div>
                       @if (check.verifiedByEmployeeName) {
                         <span>{{ translate.instant('applications.detail.preemployment.verifiedBy', { name: check.verifiedByEmployeeName, date: check.verifiedAt?.substring(0, 10) }) }}</span>
@@ -513,6 +513,7 @@ export class ApplicationDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly stageOptions = computed(() => {
     this.translate.currentLang();

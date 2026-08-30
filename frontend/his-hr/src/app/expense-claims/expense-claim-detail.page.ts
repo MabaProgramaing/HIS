@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
@@ -35,9 +35,11 @@ import { ExpenseClaimService } from './expense-claims.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ statusLabels()[c.status] ?? c.status }}</strong>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(c.status)">{{ statusLabels()[c.status] ?? c.status }}</span>
               @if (c.currentStage) { &middot; {{ 'expenseClaims.detail.awaiting' | translate }}: {{ c.currentStage }} }
-              &middot; {{ 'expenseClaims.detail.reimbursement' | translate }}: {{ reimbursementStatusLabels()[c.reimbursementStatus] ?? c.reimbursementStatus }}
+              &middot; {{ 'expenseClaims.detail.reimbursement' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(c.reimbursementStatus)">{{ reimbursementStatusLabels()[c.reimbursementStatus] ?? c.reimbursementStatus }}</span>
             </span>
             <div class="contract-form__status-actions">
               @if (c.status === 'Draft') {
@@ -214,6 +216,7 @@ export class ExpenseClaimDetailPage {
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
   protected readonly addingLine = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected commentsInput = '';
   protected cancelReasonInput = '';

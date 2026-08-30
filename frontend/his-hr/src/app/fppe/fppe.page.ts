@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -86,7 +86,10 @@ import { FppeService } from './fppe.service';
                       <span>{{ evaluation.employeeName }}</span>
                       <span>{{ fppeReasonLabel(evaluation.reason) }}</span>
                       <span>{{ translate.instant('fppe.list.casesProgress', { reviewed: evaluation.casesReviewed, required: evaluation.requiredCases ?? '?' }) }}</span>
-                      <span class="eval-page__status-badge">
+                      <span
+                        class="eval-page__status-badge"
+                        [class]="'eval-page__status-badge--' + badgeTone(evaluation.status === 'Completed' ? evaluation.finalDecision : evaluation.status)"
+                      >
                         {{ evaluation.status === 'Completed' ? fppeFinalDecisionLabel(evaluation.finalDecision) : fppeStatusLabel(evaluation.status) }}
                       </span>
                     </button>
@@ -145,6 +148,7 @@ export class FppePage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly reasons = computed(() => {
     this.translate.currentLang();

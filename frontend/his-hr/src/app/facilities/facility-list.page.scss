@@ -37,3 +37,16 @@
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
 }
+
+.facility-list__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
+}
+
+.facility-list__dialog-form {
+  @include layout.form-stack;
+}
+
+.facility-list__dialog-row {
+  @include layout.form-row;
+}

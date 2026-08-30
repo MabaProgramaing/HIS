@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -106,7 +106,7 @@ const PAGE_SIZE = 20;
                     <td>{{ wa.expirationDate ?? '—' }}</td>
                     <td>{{ translate.instant('workAuthorizations.list.versionLabel', { version: wa.version }) }}</td>
                     <td>
-                      <span class="contract-list__status" [attr.data-status]="wa.status">{{ wa.statusLabel }}</span>
+                      <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(wa.status)">{{ wa.statusLabel }}</span>
                     </td>
                   </tr>
                 }
@@ -184,6 +184,7 @@ export class WorkAuthorizationListPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();

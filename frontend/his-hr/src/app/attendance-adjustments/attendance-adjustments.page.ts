@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -91,7 +91,7 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
                   <td>{{ r.employeeName }}</td>
                   <td>{{ r.attendanceDate }}</td>
                   <td>{{ adjustmentTypeLabel(r.adjustmentType) }}</td>
-                  <td>{{ statusLabel(r.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span></td>
                   <td>{{ r.currentStage ? stageLabel(r.currentStage) : '—' }}</td>
                 </tr>
               </ng-template>
@@ -122,6 +122,7 @@ export class AttendanceAdjustmentsPage {
     this.translate.currentLang();
     return ADJUSTMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`attendanceAdjustments.types.${t.translationKey}`) }));
   });
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly requests = signal<AttendanceAdjustmentRequest[]>([]);
   protected readonly creating = signal(false);

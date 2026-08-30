@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -114,7 +114,7 @@ import { GoalService } from './goals.service';
                   <td>{{ g.description }}</td>
                   <td>{{ g.progressPercent }}%</td>
                   <td>{{ g.dueDate }}</td>
-                  <td>{{ statusLabel(g.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(g.status)">{{ statusLabel(g.status) }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -141,6 +141,7 @@ export class GoalsPage {
     this.translate.currentLang();
     return GOAL_LEVELS.map((l) => ({ value: l.value, label: this.translate.instant(`goals.levels.${l.translationKey}`) }));
   });
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);

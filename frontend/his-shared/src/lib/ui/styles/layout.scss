@@ -223,3 +223,38 @@
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
 }
+
+// Colored status pill -- replaces a plain-text status cell. `badge` sets the shared geometry;
+// `badge-tone` maps a semantic tone onto the token pair already designed for this (e.g.
+// --gl-color-success / --gl-color-success-light). Call both against the page's own "__badge"
+// class name so the BEM prefix stays consistent with the rest of that page's classes:
+//   .my-page__badge { @include layout.badge; }
+//   .my-page__badge--success { @include layout.badge-tone('success'); }
+@mixin badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25em 0.75em;
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@mixin badge-tone($tone: 'neutral') {
+  @if $tone == 'success' {
+    background: var(--gl-color-success-light);
+    color: var(--gl-color-success);
+  } @else if $tone == 'warning' {
+    background: var(--gl-color-warning-light);
+    color: var(--gl-color-warning);
+  } @else if $tone == 'danger' {
+    background: var(--gl-color-danger-light);
+    color: var(--gl-color-danger);
+  } @else if $tone == 'info' {
+    background: var(--gl-color-info-light);
+    color: var(--gl-color-info);
+  } @else {
+    background: var(--gl-color-surface-hover);
+    color: var(--gl-color-text-muted);
+  }
+}

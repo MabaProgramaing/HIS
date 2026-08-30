@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
@@ -26,7 +26,10 @@ import { SafetyIncidentService } from './safety-incidents.service';
           <h1>{{ i.facilityName }} — {{ 'safetyIncidents.detail.titleSuffix' | translate }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel(i.status) }}</strong></span>
+            <span>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(i.status)">{{ statusLabel(i.status) }}</span>
+            </span>
             <div class="contract-form__status-actions">
               @if (i.status === 'Reported') {
                 <gl-button [loading]="actionLoading()" [disabled]="!investigatorIdInput" (pressed)="startInvestigation(i)">
@@ -143,6 +146,8 @@ export class SafetyIncidentDetailPage {
   protected readonly incident = signal<SafetyIncident | null>(null);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly actionLoading = signal(false);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected investigatorIdInput: string | null = null;
   protected rootCauseInput = '';
