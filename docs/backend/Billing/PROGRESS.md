@@ -62,7 +62,7 @@ Confirmed by direct codebase inventory:
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
-| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
+| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet); Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/cost-center combination past its fiscal-year-to-date budgeted amount, summed across every named budget that targets it -- warning and requiring-approval (the spec's other two listed modes) not built, and only Journal Entry posting is gated (not every other auto-posting command) |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
@@ -2707,6 +2707,66 @@ formula this required.
 manual-only), and a dedicated "unmatch one transaction out of a group" action (deliberately not
 modeled; see the all-or-nothing note above).
 
+## Vertical slice done end-to-end: Budget Control (spec §54)
+
+Budget's own last standing gap, re-examined fresh rather than deferred again on the strength of an
+earlier session's stale note: that note assumed a new pipeline behavior would need its own
+reflection-based mechanism to build a generically-typed `Result<T>` failure across ~30 posting-
+capable handlers. Neither half of that was still true -- `ResultFactory.CreateFailure<TResponse>`
+already exists and is already proven by `AuthorizationBehavior`/`ValidationBehavior`, and a real,
+shippable version only needs one entry point, not thirty.
+
+- **One new pipeline behavior, opt-in via one new marker interface** -- `IBudgetControlledCommand`
+  (`Common/Messaging`) exposes just a `JournalEntryId`; `BudgetControlBehavior<TRequest,TResponse>`
+  (`Common/Behaviors`, registered between `AuthorizationBehavior` and `TransactionBehavior` --
+  reject before a transaction is even opened) is a no-op pass-through for every request that doesn't
+  implement it. Currently only `PostJournalEntryCommand` opts in -- every other auto-posting command
+  (Deposits, Payments, Cheques, ...) is deliberately not covered by this slice, the same narrow-
+  entry-point scoping this session has applied to every other spec-optional feature.
+- **Blocking only, summed across every named budget, tolerant of accounts with no budget at all** --
+  the check loads the pending Journal Entry's own lines, groups them by (Account, Cost Center), and
+  for each combination that has at least one real `BudgetLine` (from *any* `Budget` targeting that
+  year -- `Budget.Code` is unique, not `FiscalYearId`, so more than one named budget can co-exist for
+  the same year) computes fiscal-year-to-date actual (reusing `PeriodToDateActivity.ResolvePeriodAsync`,
+  the same building block Financial Statements already share) plus this entry's own not-yet-posted
+  effect, and blocks if that projected total would exceed the summed budgeted amount. A combination
+  with zero budget lines is skipped entirely and cheaply, before either heavier query runs -- an
+  unbudgeted account posts exactly as freely as it always has. Warning and requiring-approval (spec
+  §54's other two listed modes) are not modeled -- blocking is the simplest real version, the same
+  deliberate narrowing every other spec-optional mode in this codebase has already gotten (Budget
+  itself only ever creates the `Original` version).
+- **Verified for real**: `dotnet build` clean. `dotnet test` clean -- Application 1137/1137 (8 new,
+  `BudgetControlBehaviorTests` exercising every branch: pass-through for a non-opted-in request, a
+  not-found entry, an unbudgeted account, comfortably within budget, exactly at budget (not blocked --
+  only *exceeding* blocks), over budget from this entry alone, and -- the case that actually proves
+  the check is cumulative rather than a naive per-entry comparison -- over budget only when combined
+  with *already-posted* fiscal-year-to-date activity that neither the prior posting nor this one would
+  exceed on its own). No migration needed (a pure query-time gate, no new persisted state); confirmed
+  via `dotnet ef migrations has-pending-model-changes`. Live end-to-end against the running API and
+  this session's own real accumulated budget data: an already-over-budget account (Office Supplies,
+  1,570 actual against a 1,000 budgeted line from earlier budget-slice testing) correctly blocked a
+  new $50 posting to it with a message naming the exact projected total and budgeted figure; a
+  Travel/CC-IT combination with real headroom (1,500 of 2,000) accepted a $300 posting, then correctly
+  blocked a second $300 posting that would have pushed the *cumulative* total to 2,100 -- proving the
+  check tracks real posted history, not just the single entry being posted; an unbudgeted account
+  accepted a deliberately huge ($999,999) posting without issue. **Also verified in a real browser
+  session**, which surfaced a second, unrelated, genuinely pre-existing bug along the way: the
+  Journal Entries page's own `post`/`submit`/`reverse` error handlers read `err?.error?.detail`, the
+  shape an `HttpErrorResponse` has *before* `error.interceptor.ts`'s global normalization -- but
+  every HTTP error reaching a `.subscribe({ error })` callback in this app has already been through
+  that interceptor for a long time now, flattened into an `AppError` with `detail` as a direct,
+  always-populated property, so `err?.error?.detail` was always `undefined` and silently fell back to
+  a generic message. Confirmed live: the toast read "Failed to post journal entry." instead of the
+  real Budget Control message, until fixed. Fixed the three call sites in this one file (the same bug
+  exists, unfixed, in 18 other files across three module apps -- flagged as its own follow-up task
+  rather than swept here, since fixing every occurrence is a large, purely mechanical change entirely
+  unrelated to Budget Control itself). After the fix, confirmed live in the browser that clicking
+  Post on the already-blocked entry shows the real, specific message.
+
+**Not** part of this slice: warning/requiring-approval modes (blocking only), Budget Control on any
+command besides `PostJournalEntryCommand`, and the pre-existing `err?.error?.detail` bug in the other
+18 affected files (flagged separately).
+
 ## Session log
 
 ### 2026-08-25
@@ -4308,3 +4368,35 @@ modeled; see the all-or-nothing note above).
   cross-cutting `Result<T>`-translation mechanism), Tax's line-item-tax prerequisite, or Step 10
   (Inventory) once ownership is resolved with the team. Every standing Cash/Bank gap this session's
   roadmap ever flagged is now closed.
+
+### 2026-08-30 (continued)
+- Re-examined the three remaining candidates fresh rather than trusting the old blocked notes:
+  Tax's line-item prerequisite and Inventory's team-ownership block both confirmed still genuinely
+  blocked, but Budget Control's own blocker turned out to be stale -- `ResultFactory.CreateFailure`
+  (the exact reflection-based generic-`Result<T>` mechanism the old note assumed didn't exist) was
+  already built and already proven by `AuthorizationBehavior`/`ValidationBehavior`, and a real,
+  shippable version only needs one entry point (`PostJournalEntryCommand`), not the ~30 handlers the
+  old assessment feared.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Budget Control"
+  above): one new marker interface (`IBudgetControlledCommand`) and one new pipeline behavior
+  (`BudgetControlBehavior`), registered between `AuthorizationBehavior` and `TransactionBehavior`,
+  blocking a Journal Entry Post when it would push a budgeted account/cost-center combination past
+  its fiscal-year-to-date budgeted amount.
+- Verified live against this session's own real, already-accumulated budget data (not manufactured
+  fixtures): an account already over budget from earlier testing correctly blocked a new posting to
+  it; an account with real headroom accepted one posting and correctly blocked a second that would
+  have pushed the *cumulative* total over budget, proving the check tracks real history rather than
+  comparing each entry in isolation; an unbudgeted account posted a deliberately huge amount without
+  issue.
+- Live browser verification surfaced a second, unrelated, genuinely pre-existing bug: the Journal
+  Entries page's own error handlers were reading the error the way it looked *before*
+  `error.interceptor.ts`'s global normalization, so every specific backend error message on that page
+  had been silently replaced by a generic fallback for some unknown span of this session. Fixed the
+  three call sites in that one file; flagged the same bug in 18 other files across three module apps
+  as its own separate follow-up task, since sweeping every occurrence is a large mechanical change
+  with nothing to do with Budget Control itself.
+- Full test suite confirmed clean: Domain 1048/1048 (unchanged), Application 1137/1137 (8 new).
+- Next: no specific slice chosen yet. Remaining candidates: Tax's line-item-tax prerequisite (still
+  blocked, needs a real invoice-line-item model first) or Step 10 (Inventory) once ownership is
+  resolved with the team -- every Billing candidate this session's roadmap can currently reach
+  without one of those two prerequisites is now built.

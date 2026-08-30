@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { startWith } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -352,7 +352,7 @@ export class JournalEntryListPage {
         this.toastService.success('Submitted for approval.');
         this.loadEntries();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to submit journal entry.'),
+      error: (err: AppError) => this.toastService.error(err.detail),
     });
   }
 
@@ -372,7 +372,7 @@ export class JournalEntryListPage {
         this.toastService.success('Journal entry posted.');
         this.loadEntries();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to post journal entry.'),
+      error: (err: AppError) => this.toastService.error(err.detail),
     });
   }
 
@@ -416,7 +416,7 @@ export class JournalEntryListPage {
           this.toastService.success('Journal entry reversed.');
           this.loadEntries();
         },
-        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to reverse journal entry.'),
+        error: (err: AppError) => this.toastService.error(err.detail),
       });
   }
 
