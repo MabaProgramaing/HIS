@@ -656,5 +656,11 @@ public interface IApplicationDbContext
 
     DbSet<TriageAssessment> TriageAssessments { get; }
 
+    DbSet<Accrual> Accruals { get; }
+
+    DbSet<PrepaidSchedule> PrepaidSchedules { get; }
+
+    DbSet<PrepaidScheduleLine> PrepaidScheduleLines { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

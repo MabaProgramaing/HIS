@@ -652,6 +652,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
 
+    public DbSet<Accrual> Accruals => Set<Accrual>();
+
+    public DbSet<PrepaidSchedule> PrepaidSchedules => Set<PrepaidSchedule>();
+
+    public DbSet<PrepaidScheduleLine> PrepaidScheduleLines => Set<PrepaidScheduleLine>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

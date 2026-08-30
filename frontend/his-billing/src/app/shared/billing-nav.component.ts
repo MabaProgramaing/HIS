@@ -32,6 +32,8 @@ export class BillingNavComponent {
     { label: 'Sales Teams', icon: 'pi-users', routerLink: '/sales-teams' },
     { label: 'Fixed Assets', icon: 'pi-box', routerLink: '/fixed-assets' },
     { label: 'Budgets', icon: 'pi-wallet', routerLink: '/budgets' },
+    { label: 'Accruals', icon: 'pi-clock', routerLink: '/accruals' },
+    { label: 'Prepaid Schedules', icon: 'pi-calendar', routerLink: '/prepaid-schedules' },
     { label: 'Tax', icon: 'pi-percentage', routerLink: '/tax' },
     { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },

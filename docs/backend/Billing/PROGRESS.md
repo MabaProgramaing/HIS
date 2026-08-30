@@ -51,7 +51,7 @@ Confirmed by direct codebase inventory:
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) and §118-119 Accruals/Prepayments not started |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
@@ -2767,6 +2767,83 @@ shippable version only needs one entry point, not thirty.
 command besides `PostJournalEntryCommand`, and the pre-existing `err?.error?.detail` bug in the other
 18 affected files (flagged separately).
 
+## Vertical slice done end-to-end: Accruals & Prepayments (spec §118-120)
+
+Picked after "Gross Profit by Salesperson" (a repeatedly-flagged Sales follow-up) turned out to be a
+false lead on fresh investigation -- it needs `SalesInvoice` line items *and* Inventory cost
+valuation, neither of which exist anywhere in this codebase, making it more blocked than Tax's own
+standing gap, not less. Accruals/Prepayments (§118-120), Fiscal Periods' own last standing gap, had
+no such hidden prerequisite: the Fiscal Period lifecycle, the JE posting engine, and
+`JournalEntry.CreateReversal` all already exist and are exercised elsewhere in this session.
+
+- **Two distinct real shapes, not one generic "scheduling engine"** -- §118 Accruals (recognize an
+  Expense/Revenue amount before the real invoice arrives) is a single immediate-post event, reversed
+  later; §119 Prepayments (a lump sum distributed across future periods, §120's own "$12,000 / 12
+  Months / $1,000/Month" example) is a parent schedule with N lines, each recognized independently.
+  Built as two separate, small, real pieces rather than one shared abstraction spec §120 could
+  otherwise be read to require -- the same deliberate narrowing this codebase applies whenever a spec
+  section names an "Engine" without actually needing a generic, configurable one.
+- **`Accrual` posts immediately, the same shape `RunDepreciation` already established** -- creating
+  one *is* the posting event (Dr the caller-chosen Expense/Recognition account, Cr the caller-chosen
+  Accrued Liability account for an Expense accrual; the reverse direction for a Revenue accrual), no
+  separate Draft/Submit/Approve step needed since there's no new financial judgment involved beyond
+  the amount itself. Reversing one (once the real invoice arrives) reuses
+  `JournalEntry.CreateReversal` directly -- there is no separate "unwind" shape to invent, since a
+  reversed accrual is just its own posted entry with debit/credit swapped, exactly what that method
+  already builds.
+- **`PrepaidSchedule`/`PrepaidScheduleLine` mirrors `FixedAsset`/`DepreciationEntry`'s own split** --
+  the schedule itself posts nothing at creation (defining the plan isn't a financial event), while
+  `RecognizePrepaidScheduleLineCommand` posts exactly one period's real Journal Entry per call, the
+  same per-period ledger-entry shape `RunDepreciationCommand` already uses for a Fixed Asset.
+  `TotalAmount` is derived by summing the lines rather than stored separately (the same "derive,
+  don't store" precedent `Budget`'s own Quarterly/Annual figures already follow) -- there is no
+  separate total that could ever drift out of sync with what the lines actually add up to.
+- **A schedule is created whole, in one call** -- unlike `Budget`'s own lines (added incrementally,
+  since different departments might contribute budget lines at different times), a prepaid/deferred
+  schedule's entire point is knowing every period's planned amount up front, so
+  `CreatePrepaidScheduleCommand` takes the full line list directly rather than requiring N separate
+  `AddLine` calls.
+- **A real, caught-before-shipping design correction**: initially wrote the exact same explicit
+  `dbContext.<ChildSet>.AddRange(...)` workaround `AddBankStatementLineCommandHandler` and this
+  session's own Budget Control slice both needed for adding a new child to an *already-tracked,
+  pre-existing* parent -- but caught mid-write that it doesn't apply here, since
+  `CreatePrepaidScheduleCommandHandler`'s parent is new too. `AddAsync()` on a brand-new aggregate
+  root correctly cascades `Added` state to its whole graph, lines included, with no separate call
+  needed; the explicit-add workaround is only for the narrower case of a *pre-existing* parent
+  gaining new children after the fact.
+- **Verified for real**: `dotnet build` clean. `dotnet test` clean -- Domain 1065/1065 (17 new:
+  `AccrualTests`, `PrepaidScheduleTests`), Application 1150/1150 (13 new:
+  `AccrualLifecycleTests`/`PrepaidScheduleLifecycleTests`, each walking the real Create -> Reverse /
+  Create -> Recognize lifecycle through the actual handlers and asserting the exact posted debit/
+  credit lines, not just success/failure). Migration `AddAccrualsAndPrepaidSchedules` applied to the
+  live database (three new tables, a pure addition -- no data migration needed).
+  `dotnet ef migrations has-pending-model-changes` clean. Two new permission pairs
+  (`billing:accruals:*`, `billing:prepaid-schedules:*`) added to `IdentitySeeder`'s catalog, confirmed
+  picked up automatically on the next API restart (the seeder is idempotent -- new codes get added
+  and granted to Administrator without needing any manual database work). Live end-to-end against the
+  running API and real accounts already in this session's own database: recorded a real Expense
+  accrual (Dr Travel Expense/Cr Accounts Payable), confirmed the posted Journal Entry's exact lines,
+  reversed it and confirmed both the accrual and its original entry flipped to Reversed with a real
+  swapped-lines reversal entry; created a real two-line Prepaid Expense schedule ($1,000/month across
+  January and February), recognized the January line and confirmed the exact Dr Expense/Cr Prepaid
+  Asset lines, confirmed re-recognizing the same line correctly 409s. `nx run his-billing:build:production`
+  clean, two new lazy chunks. **Verified in a real browser session end to end**: on the Accruals page,
+  filled the real create form (type/amount/date/both account dropdowns/fiscal year -> period cascade)
+  and recorded a real accrual, then reversed it through the UI's own confirm-and-post flow, watching
+  its status flip from Posted to Reversed live; on the Prepaid Schedules page, selected the schedule
+  created via the API, watched its lines render (January already Recognized, February still Pending),
+  clicked Recognize on the February line, and watched it flip to Recognized with the summary table's
+  own "2 / 2" count updating live -- the full workflow for both features confirmed working through the
+  actual UI, not just the API.
+
+**Not** part of this slice: automatic/suggested accrual reversal at period-open (spec doesn't call
+for it, and no scheduled/background-job pattern exists anywhere in this codebase's Billing module to
+build it on), unequal/rounding-aware auto-split of a lump sum across N periods (the command takes
+explicit per-line amounts; the frontend could add an "auto-fill evenly" convenience later without any
+backend change), and §116's broader Period-End Closing Checklist (the procedural workflow spanning
+Bank Rec/AR/AP/Inventory/Tax review this section's own note already flagged as separate from the pure
+GL mechanics built here).
+
 ## Session log
 
 ### 2026-08-25
@@ -4400,3 +4477,38 @@ command besides `PostJournalEntryCommand`, and the pre-existing `err?.error?.det
   blocked, needs a real invoice-line-item model first) or Step 10 (Inventory) once ownership is
   resolved with the team -- every Billing candidate this session's roadmap can currently reach
   without one of those two prerequisites is now built.
+
+### 2026-08-30 (continued)
+- Investigated "Gross Profit by Salesperson" (repeatedly flagged since the Sales Representatives
+  slice) fresh before picking it: confirmed it's a false lead, not a narrow read-only report --
+  `SalesInvoice` still has no line items at all (header-only, a single revenue amount) and `Item` has
+  no cost/valuation field anywhere, so there is no path from "this invoice earned revenue" to "these
+  specific items, costing this much, were sold." Building it for real needs invoice line items *and*
+  Inventory cost valuation, neither of which exist -- strictly more blocked than Tax's own gap, not a
+  narrower variant of it. Picked Accruals/Prepayments (§118-120, Fiscal Periods' own last standing
+  gap) instead, confirmed to have no such hidden prerequisite.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Accruals &
+  Prepayments" above): `Accrual` (posts immediately, the same shape `RunDepreciation` already
+  established, reversed later via `JournalEntry.CreateReversal` directly) and
+  `PrepaidSchedule`/`PrepaidScheduleLine` (created whole with every line up front, each line
+  recognized -- posted -- independently, mirroring `FixedAsset`/`DepreciationEntry`'s own split
+  between "the thing being scheduled" and "one posted period against it").
+- Caught and corrected a design mistake before it shipped, not after: initially wrote the same
+  explicit `dbContext.<ChildSet>.AddRange(...)` workaround this session's Bank Reconciliation and
+  Budget Control slices both needed, then realized it doesn't apply here since
+  `CreatePrepaidScheduleCommandHandler`'s parent is new too -- `AddAsync()` on a brand-new aggregate
+  root already cascades `Added` state to the whole graph correctly, no separate call needed. That
+  workaround is specifically for a *pre-existing* tracked parent gaining new children after the fact.
+- Verified live end-to-end against real accounts already in this session's own database (not
+  manufactured fixtures): a real Expense accrual posted, reversed, and confirmed both the accrual and
+  its original entry flipped to Reversed with a correctly swapped-lines reversal entry; a real
+  two-line Prepaid Expense schedule created and its January line recognized, confirmed the exact
+  posted Dr Expense/Cr Prepaid Asset lines, confirmed re-recognizing the same line correctly 409s.
+  Also verified in a real browser session end to end on both new pages: recorded and reversed an
+  accrual through the Accruals page's own create form and confirm-and-post flow; selected a schedule
+  on the Prepaid Schedules page and recognized its remaining line, watching the recognized-count
+  update live.
+- Full test suite confirmed clean: Domain 1065/1065 (17 new), Application 1150/1150 (13 new).
+- Next: no specific slice chosen yet. Remaining candidates: Tax's line-item-tax prerequisite (still
+  blocked, needs a real invoice-line-item model first) or Step 10 (Inventory) once ownership is
+  resolved with the team -- the same two standing prerequisites as before this slice.
