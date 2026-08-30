@@ -2,13 +2,7 @@ import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -20,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
@@ -54,10 +48,9 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
   selector: 'his-inventory-recall-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -74,22 +67,13 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="recall-list">
-        <header class="recall-list__header">
-          <div>
-            <h1>{{ 'nav.recalls' | translate }}</h1>
-            <p class="recall-list__subtitle">{{ 'recalls.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:recalls:write')) {
-            <p-button [label]="'recalls.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.recalls' | translate"
+      [subtitle]="'recalls.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:recalls:write')) {
+            <p-button
+          actions [label]="'recalls.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card inventory-kpi-card--danger">
@@ -229,7 +213,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </div>
         }
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="creating()"
@@ -239,7 +223,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
         [header]="'recalls.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="recall-list__form">
-          <label class="recall-list__field" for="recall-item">
+          <label class="inventory-field" for="recall-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="recall-item"
@@ -252,7 +236,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </label>
 
-          <label class="recall-list__field" for="recall-source">
+          <label class="inventory-field" for="recall-source">
             {{ 'recalls.source' | translate }}
             <p-select
               inputId="recall-source"
@@ -263,7 +247,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </label>
 
-          <label class="recall-list__field" for="recall-classification">
+          <label class="inventory-field" for="recall-classification">
             {{ 'recalls.classification' | translate }}
             <p-select
               inputId="recall-classification"
@@ -274,17 +258,17 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
           </label>
 
-          <label class="recall-list__field" for="recall-external">
+          <label class="inventory-field" for="recall-external">
             {{ 'recalls.externalReference' | translate }}
             <input id="recall-external" pInputText formControlName="externalReference" />
           </label>
 
-          <label class="recall-list__field" for="recall-reason">
+          <label class="inventory-field" for="recall-reason">
             {{ 'requisitions58.reason' | translate }}
             <input id="recall-reason" pInputText formControlName="reason" />
           </label>
 
-          <label class="recall-list__field" for="recall-notice">
+          <label class="inventory-field" for="recall-notice">
             {{ 'recalls.noticeText' | translate }}
             <textarea id="recall-notice" pTextarea rows="3" formControlName="noticeText"></textarea>
           </label>
@@ -293,7 +277,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             {{ 'recalls.createHint' | translate }}
           </p-message>
 
-          <div class="recall-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -370,8 +354,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
           </div>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './recall-list.page.scss',
 })
 export class RecallListPage {

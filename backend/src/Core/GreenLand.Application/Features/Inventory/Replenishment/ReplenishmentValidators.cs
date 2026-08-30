@@ -78,3 +78,31 @@ public sealed class RefillKanbanBinCommandValidator : AbstractValidator<RefillKa
         RuleFor(x => x.Id).NotEmpty();
     }
 }
+
+public sealed class AcceptReplenishmentSuggestionCommandValidator : AbstractValidator<AcceptReplenishmentSuggestionCommand>
+{
+    public AcceptReplenishmentSuggestionCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.FacilityId).NotEmpty();
+        RuleFor(x => x.OverrideQuantity).GreaterThan(0m).When(x => x.OverrideQuantity.HasValue);
+
+        // Spec §19.3 requires an override to preserve the reason as well as the original number; a
+        // quantity changed without one leaves nobody able to judge whether the planner was right.
+        RuleFor(x => x.OverrideReason)
+            .NotEmpty()
+            .When(x => x.OverrideQuantity.HasValue)
+            .WithMessage("Say why the recommended quantity is being changed.");
+
+        RuleFor(x => x.OverrideReason).MaximumLength(1024);
+    }
+}
+
+public sealed class DismissReplenishmentSuggestionCommandValidator : AbstractValidator<DismissReplenishmentSuggestionCommand>
+{
+    public DismissReplenishmentSuggestionCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(1024);
+    }
+}

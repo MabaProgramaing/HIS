@@ -26,13 +26,6 @@
   }
 }
 
-.goods-receipt-list__toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
 .goods-receipt-list__card {
   @include page.card;
   overflow: hidden;
@@ -51,6 +44,8 @@
   justify-content: center;
 }
 
+// Print styles use fixed colours rather than theme tokens on purpose: paper has no theme,
+// and a token tuned for a screen background is not the right ink on a printed sheet.
 .goods-receipt-list__print-meta {
   display: grid;
   grid-template-columns: auto 1fr;

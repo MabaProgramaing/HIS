@@ -30,10 +30,6 @@
   @include layout.card-header;
 }
 
-.master-data-page__toggle {
-  @include layout.toggle-label;
-}
-
 .master-data-page__card-title {
   @include layout.card-title;
 }
@@ -50,26 +46,9 @@
   @include layout.form-stack;
 }
 
-.master-data-page__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input {
-    width: 100%;
-  }
-}
-
 .master-data-page__required {
   color: var(--gl-color-danger);
-  margin-left: 0.15em;
-}
-
-.master-data-page__form-actions {
-  @include layout.form-actions;
+  margin-inline-start: 0.15em;
 }
 
 .master-data-page__search {

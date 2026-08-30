@@ -202,19 +202,25 @@ export interface StockValuationLine {
   unitCost: number | null;
   estimatedValue: number | null;
   hasKnownCost: boolean;
+  costMethod: CostMethod | null;
 }
+
+/** How a line was valued. Shown per row so the number can explain itself. */
+export type CostMethod = 'WeightedAverage' | 'Fifo' | 'ReceiptCost';
 
 export interface StockValuationSummary {
   totalRows: number;
   rowsWithKnownCost: number;
   rowsWithUnknownCost: number;
   totalEstimatedValue: number;
+  rowsOnWeightedAverage: number;
+  rowsOnLastReceiptPrice: number;
 }
 
 /**
- * IsApproximate is always true and ApproximationNote always populated for this report -- it is not
- * true FIFO/weighted-average costing, only last-known-cost x on-hand-quantity. Surface both
- * prominently in the UI rather than treating them as incidental metadata.
+ * isApproximate is true only while some lines still fall back to the last receipt price, which
+ * happens for stock received before costing existed. Once every line is on the maintained weighted
+ * average the report is exact, and the banner should say so rather than warning out of habit.
  */
 export interface StockValuationReport {
   summary: StockValuationSummary;

@@ -1,4 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.Replenishment;
+using GreenLand.Application.Features.Inventory.SupplierContracts;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -109,6 +111,12 @@ public static class InventorySeeder
         var itemsByCode = await SeedItemsAsync(dbContext, unitsByCode, categoriesByCode, tagsByName, cancellationToken);
 
         await SeedOpeningBalancesAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
+        // Before procurement, so the seeded purchase orders are priced against a live contract and
+        // the price-variance worklist opens with something real on it (spec §27.3, §43).
+        await SeedSupplierItemsAsync(dbContext, itemsByCode, cancellationToken);
+        await SeedSupplierContractsAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
         await SeedProcurementHistoryAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
 
         // The seeders above append ledger rows directly rather than going through the command
@@ -127,6 +135,10 @@ public static class InventorySeeder
         await SeedRecallAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedConsignmentAsync(dbContext, warehousesByCode, cancellationToken);
         await SeedReplenishmentAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
+
+        // After par levels and stock balances exist, so the planner has something to plan against.
+        await SeedReplenishmentSuggestionsAsync(dbContext, cancellationToken);
+        await SeedBlindCountAsync(dbContext, itemsByCode, warehousesByCode, cancellationToken);
         await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedColdChainAsync(dbContext, warehousesByCode, cancellationToken);
@@ -1023,6 +1035,209 @@ public static class InventorySeeder
     /// mirrors CreateGoodsReceiptCommandHandler's sequence: Draft -> Submit -> Approve -> record
     /// receipt per line + post one Receipt ledger transaction per line.
     /// </summary>
+    /// <summary>
+    /// Seeds one active supplier contract (spec §27.2) covering the pharmaceutical supplier's main
+    /// lines, plus a lapsed one so the "expired but still readable" case from §27.3 has an example.
+    ///
+    /// The contract prices ITM-AMOX250 at 0.10 while the seeded purchase order pays 0.11, which is a
+    /// 10% departure -- above tolerance, so a fresh database opens the variance worklist with a real
+    /// flagged line rather than an empty table nobody can evaluate.
+    /// </summary>
+    private static async Task SeedSupplierContractsAsync(
+        ApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Guid> itemsByCode,
+        IReadOnlyDictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.SupplierContracts.AnyAsync(ct))
+            return;
+
+        var supplier = await dbContext.Suppliers.FirstOrDefaultAsync(s => s.Code == "SUP-PHARMA", ct);
+        var gulf = await dbContext.Suppliers.FirstOrDefaultAsync(s => s.Code == "SUP-GULF", ct);
+
+        if (supplier is null || gulf is null)
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var contractStart = today.AddMonths(-6);
+
+        var active = SupplierContract.Create(
+            "SEED-CT-0001", supplier.Id, "JOD", contractStart, today.AddMonths(6),
+            paymentTerms: "Net 60 days from invoice date.",
+            deliveryTerms: "DDP, delivered to the main store loading bay.",
+            notes: "Annual pharmaceutical supply agreement.");
+
+        var contractLines = new List<SupplierContractLine>();
+        var volumeBreaks = new List<SupplierContractVolumeBreak>();
+
+        // Priced under what the seeded PO paid, so the variance is genuine rather than contrived.
+        contractLines.Add(active.AddLine(itemsByCode["ITM-AMOX250"], 0.10m, contractStart, minimumOrderQuantity: 500m));
+
+        // Priced exactly on contract, so the worklist has a comparison and not only exceptions.
+        var paracetamol = active.AddLine(itemsByCode["ITM-PARA500"], 0.04m, contractStart, minimumOrderQuantity: 1000m);
+        contractLines.Add(paracetamol);
+        volumeBreaks.Add(paracetamol.AddVolumeBreak(5000m, 0.035m));
+
+        contractLines.Add(active.AddLine(itemsByCode["ITM-NACL09"], 1.35m, contractStart));
+        active.Activate();
+
+        // An agreement whose window has passed. It stays readable and must never be priced against
+        // (spec §27.3) -- the case worth having on a demo database because it is easy to get wrong.
+        var lapsed = SupplierContract.Create(
+            "SEED-CT-0002", gulf.Id, "JOD", today.AddMonths(-24), today.AddMonths(-6),
+            paymentTerms: "Net 30 days.",
+            facilityWarehouseId: warehousesByCode["MAIN"],
+            notes: "Prior-year consumables agreement; superseded and not renewed.");
+
+        contractLines.Add(lapsed.AddLine(itemsByCode["ITM-GLOVE-M"], 3.90m, today.AddMonths(-24)));
+        lapsed.Activate();
+
+        dbContext.SupplierContracts.Add(active);
+        dbContext.SupplierContracts.Add(lapsed);
+        dbContext.SupplierContractLines.AddRange(contractLines);
+        dbContext.SupplierContractVolumeBreaks.AddRange(volumeBreaks);
+
+        // A supplier under a recorded sanction (spec §26.1), so the standing field is not uniformly
+        // "Approved" on a fresh database.
+        var lab = await dbContext.Suppliers.FirstOrDefaultAsync(s => s.Code == "SUP-LABTEC", ct);
+        lab?.SetStanding(
+            SupplierStanding.Restricted, today.AddMonths(-2),
+            "Two late deliveries in the last quarter; under commercial review.");
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds the supplier-item relationships (spec §26.1, §27.1) with the lead times replenishment
+    /// planning needs. Without these the planner has no lead time for anything, so every suggestion
+    /// would report a null lead time and cover no demand across the delivery window -- which would
+    /// make the feature look broken on a fresh database rather than merely unconfigured.
+    /// </summary>
+    private static async Task SeedSupplierItemsAsync(
+        ApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.SupplierItems.AnyAsync(ct))
+            return;
+
+        // Pharmaceuticals come from further away than consumables, which is the kind of difference a
+        // planner is meant to see reflected in the recommended quantity.
+        (string SupplierCode, string ItemCode, int LeadTimeDays, bool Preferred)[] relationships =
+        [
+            ("SUP-PHARMA", "ITM-PARA500", 21, true),
+            ("SUP-PHARMA", "ITM-AMOX250", 21, true),
+            ("SUP-PHARMA", "ITM-NACL09", 14, true),
+            ("SUP-GULF", "ITM-GLOVE-M", 7, true),
+            ("SUP-GULF", "ITM-GLOVE-L", 7, true),
+            ("SUP-GULF", "ITM-MASK-SURG", 7, true),
+            ("SUP-GULF", "ITM-MASK-N95", 10, true),
+            ("SUP-GULF", "ITM-GAUZE", 5, true),
+            ("SUP-GULF", "ITM-ALCOHOL", 5, true),
+            ("SUP-GULF", "ITM-SYR-5ML", 7, true),
+            ("SUP-LABTEC", "ITM-CBC-REA", 30, true),
+            ("SUP-LABTEC", "ITM-GLUCOSE", 30, true),
+        ];
+
+        var suppliersByCode = await dbContext.Suppliers
+            .ToDictionaryAsync(s => s.Code, s => s.Id, ct);
+
+        foreach (var (supplierCode, itemCode, leadTimeDays, preferred) in relationships)
+        {
+            if (!suppliersByCode.TryGetValue(supplierCode, out var supplierId)
+                || !itemsByCode.TryGetValue(itemCode, out var itemId))
+            {
+                continue;
+            }
+
+            dbContext.SupplierItems.Add(SupplierItem.Create(
+                supplierId, itemId, leadTimeDays: leadTimeDays, isApproved: true, isPreferred: preferred));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Runs the planner once at seed time (spec §19.1), so the suggestions screen opens with real
+    /// recommendations -- each carrying the inputs it was computed from -- rather than an empty
+    /// worklist that says nothing about whether planning works.
+    /// </summary>
+    private static async Task SeedReplenishmentSuggestionsAsync(ApplicationDbContext dbContext, CancellationToken ct)
+    {
+        if (await dbContext.ReplenishmentSuggestions.AnyAsync(ct))
+            return;
+
+        var planned = await ReplenishmentPlanner.PlanAsync(dbContext, null, ct);
+
+        foreach (var p in planned)
+        {
+            dbContext.ReplenishmentSuggestions.Add(ReplenishmentSuggestion.Create(
+                p.ItemId, p.WarehouseId, p.Action, p.SuggestedQuantity, p.QuantityOnHand, p.ReorderPoint,
+                p.ParQuantity, p.SafetyStock, p.AverageDailyConsumption, ReplenishmentPlanner.ConsumptionWindowDays,
+                p.LeadTimeDays, p.OnOrderQuantity, p.ReservedQuantity, p.LeadTimeDemand));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Seeds a blind full-inventory count with a line that was recounted (spec §23.1, §23.2), so the
+    /// counting screens open on the scenario §43 actually asks for: a blind count, a variance, a
+    /// recount, and a decision still to make. A pair of full bins and no variance would demonstrate
+    /// nothing.
+    /// </summary>
+    private static async Task SeedBlindCountAsync(
+        ApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Guid> itemsByCode,
+        IReadOnlyDictionary<string, Guid> warehousesByCode,
+        CancellationToken ct)
+    {
+        if (await dbContext.CycleCounts.AnyAsync(c => c.IsBlind, ct))
+            return;
+
+        if (!warehousesByCode.TryGetValue("MAIN", out var mainWarehouseId))
+            return;
+
+        var count = CycleCount.Create(
+            _ => "SEED-CC-BLIND-01",
+            mainWarehouseId,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            notes: "Quarter-end blind count of the high-value shelf.");
+
+        count.Configure(StockCountType.FullInventoryCount, isBlind: true);
+
+        (string Code, decimal Expected)[] lines =
+        [
+            ("ITM-PARA500", 2400m),
+            ("ITM-AMOX250", 1200m),
+            ("ITM-CBC-REA", 18m),
+        ];
+
+        foreach (var (code, expected) in lines)
+        {
+            if (itemsByCode.TryGetValue(code, out var itemId))
+                count.AddLine(itemId, expected);
+        }
+
+        if (count.Lines.Count == 0)
+            return;
+
+        count.Start(resnapshotExpectedQuantities: false);
+
+        // First line counts short, gets recounted, and the recount confirms the shortfall -- the case
+        // where a variance is real rather than a counting mistake.
+        var short_line = count.Lines.First();
+        count.RecordCount(short_line.Id, 2385m);
+        count.Recount(short_line.Id, 2385m, "Variance of 15 on a controlled item; recounted with a supervisor.");
+
+        // The rest count clean, so the screen shows the contrast.
+        foreach (var line in count.Lines.Skip(1))
+            count.RecordCount(line.Id, line.ExpectedQuantity);
+
+        dbContext.CycleCounts.Add(count);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
     private static readonly (string SupplierCode, string PoNumber, (string ItemCode, decimal Qty, decimal UnitCost)[] Lines)[] PurchaseOrders =
     [
         ("SUP-PHARMA", "SEED-PO-0001",
@@ -1065,6 +1280,10 @@ public static class InventorySeeder
 
         var grNumber = 1;
 
+        // One running cost state per item and warehouse, carried across the whole seeding loop so a
+        // second delivery of the same item blends into the average rather than starting a new one.
+        var costStatesByPair = new Dictionary<(Guid ItemId, Guid WarehouseId), ItemCostState>();
+
         foreach (var (supplierCode, poNumber, lines) in PurchaseOrders)
         {
             if (existingPoNumbers.Contains(poNumber))
@@ -1077,6 +1296,11 @@ public static class InventorySeeder
 
             po.Submit();
             po.Approve();
+
+            // The seeder builds purchase orders directly rather than through the command handler, so
+            // the contract price check has to be run here too -- otherwise the seeded orders would be
+            // the only ones in the system that were never priced against their contract.
+            await ContractPricingService.ApplyAsync(dbContext, po, DateOnly.FromDateTime(DateTime.UtcNow), ct);
 
             dbContext.PurchaseOrders.Add(po);
             // Persist so PurchaseOrderLine.Id values are generated before the goods receipt
@@ -1128,7 +1352,7 @@ public static class InventorySeeder
                         lotNumber: lotNumber, expiryDate: batchExpiry,
                         manufacturingDate: batchExpiry?.AddYears(-2));
 
-                    dbContext.InventoryTransactions.Add(InventoryTransaction.Create(
+                    var receiptTransaction = InventoryTransaction.Create(
                         InventoryTransactionType.Receipt,
                         poLine.ItemId,
                         mainWarehouseId,
@@ -1136,7 +1360,24 @@ public static class InventorySeeder
                         referenceNumber: receipt.Number,
                         lotNumber: lotNumber,
                         expiryDate: batchExpiry,
-                        stockStatus: StockStatus.PendingInspection));
+                        stockStatus: StockStatus.PendingInspection);
+
+                    dbContext.InventoryTransactions.Add(receiptTransaction);
+
+                    // Cost the seeded receipts (spec §25) so the valuation report opens on a real
+                    // weighted average rather than on the last-receipt-price fallback. Items ordered
+                    // across two POs at different prices produce a genuinely blended cost here, which
+                    // is the case worth being able to see on a demo database.
+                    if (poLine.UnitCost is { } seededUnitCost and > 0)
+                    {
+                        var costState = costStatesByPair.TryGetValue((poLine.ItemId, mainWarehouseId), out var existing)
+                            ? existing
+                            : costStatesByPair[(poLine.ItemId, mainWarehouseId)] =
+                                ItemCostState.Create(poLine.ItemId, mainWarehouseId, po.Currency ?? "JOD");
+
+                        costState.ReceiveAt(batch.Quantity, seededUnitCost);
+                        receiptTransaction.ApplyCost(seededUnitCost, CostMethod.ReceiptCost);
+                    }
                 }
             }
 
@@ -1160,6 +1401,10 @@ public static class InventorySeeder
             }
 
             dbContext.GoodsReceipts.Add(receipt);
+
+            foreach (var costState in costStatesByPair.Values.Where(c => dbContext.Entry(c).State == EntityState.Detached))
+                dbContext.ItemCostStates.Add(costState);
+
             await dbContext.SaveChangesAsync(ct);
 
             await SeedQualityOutcomeAsync(dbContext, receipt, mainWarehouseId, suppliersByCode[supplierCode], po.Id, isProblemDelivery, ct);

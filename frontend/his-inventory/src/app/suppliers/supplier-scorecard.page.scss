@@ -18,7 +18,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--gl-space-4);
   flex-wrap: wrap;
 }
 
@@ -59,7 +59,7 @@
 .supplier-scorecard__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .supplier-scorecard__criterion-score {

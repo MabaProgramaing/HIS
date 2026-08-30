@@ -1,0 +1,53 @@
+using GreenLand.Application.Features.Inventory.Expiry;
+using MediatR;
+
+namespace GreenLand.API.Services;
+
+/// <summary>
+/// Sweeps stock lots for approaching and passed expiry dates, emitting the events spec §18.2, §36 and
+/// §42 all ask for.
+///
+/// Expiry was previously only a report somebody had to remember to open, which is the wrong shape for
+/// the problem: stock expires whether or not anyone ran the report that week, and by the time a
+/// review notices, the window in which the goods could still have been used, transferred or returned
+/// has usually closed.
+///
+/// Hourly rather than by the minute. Expiry is measured in days, so the sweep only has to be
+/// reliable enough to catch the day a lot crosses a threshold -- checking more often would cost a
+/// query an hour to learn nothing.
+/// </summary>
+public sealed class StockExpiryHostedService(
+    IServiceScopeFactory scopeFactory,
+    ILogger<StockExpiryHostedService> logger) : BackgroundService
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromHours(1);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (!await timer.WaitForNextTickAsync(stoppingToken))
+                    break;
+
+                using var scope = scopeFactory.CreateScope();
+                var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+                var result = await sender.Send(new SweepStockExpiryCommand(), stoppingToken);
+
+                if (result.IsSuccess && result.Value > 0)
+                    logger.LogInformation("Raised {Count} stock expiry event(s).", result.Value);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Stock expiry sweep failed.");
+            }
+        }
+    }
+}

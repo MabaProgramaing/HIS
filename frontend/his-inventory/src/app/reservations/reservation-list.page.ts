@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -20,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -50,10 +44,9 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
   selector: 'his-inventory-reservation-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -71,22 +64,13 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="reservation-list">
-        <header class="reservation-list__header">
-          <div>
-            <h1>{{ 'nav.reservations' | translate }}</h1>
-            <p class="reservation-list__subtitle">{{ 'reservations.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:reservations:write')) {
-            <p-button [label]="'reservations.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.reservations' | translate"
+      [subtitle]="'reservations.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:reservations:write')) {
+            <p-button
+          actions [label]="'reservations.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <p-tabs value="list">
           <p-tablist>
@@ -239,7 +223,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="creating()"
@@ -249,7 +233,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
         [header]="'reservations.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="reservation-list__form">
-          <label class="reservation-list__field" for="reservation-item">
+          <label class="inventory-field" for="reservation-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="reservation-item"
@@ -262,7 +246,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="reservation-list__field" for="reservation-warehouse">
+          <label class="inventory-field" for="reservation-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="reservation-warehouse"
@@ -273,12 +257,12 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="reservation-list__field" for="reservation-quantity">
+          <label class="inventory-field" for="reservation-quantity">
             {{ 'common.quantity' | translate }}
             <input id="reservation-quantity" pInputText type="number" min="0" formControlName="quantity" />
           </label>
 
-          <label class="reservation-list__field" for="reservation-type">
+          <label class="inventory-field" for="reservation-type">
             {{ 'reservations.type' | translate }}
             <p-select
               inputId="reservation-type"
@@ -289,7 +273,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="reservation-list__field" for="reservation-strength">
+          <label class="inventory-field" for="reservation-strength">
             {{ 'reservations.strength' | translate }}
             <p-select
               inputId="reservation-strength"
@@ -304,17 +288,17 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             {{ 'reservations.strengthHint' | translate }}
           </p-message>
 
-          <label class="reservation-list__field" for="reservation-expiry">
+          <label class="inventory-field" for="reservation-expiry">
             {{ 'reservations.expiresAt' | translate }}
             <p-datepicker inputId="reservation-expiry" formControlName="expiresAt" [showTime]="true" dateFormat="yy-mm-dd" />
           </label>
 
-          <label class="reservation-list__field" for="reservation-notes">
+          <label class="inventory-field" for="reservation-notes">
             {{ 'common.notes' | translate }}
             <input id="reservation-notes" pInputText formControlName="notes" />
           </label>
 
-          <div class="reservation-list__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -346,7 +330,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
               {{ reservation.remainingQuantity | number: '1.0-4' }})
             </p>
 
-            <label class="reservation-list__field" for="issue-quantity">
+            <label class="inventory-field" for="issue-quantity">
               {{ 'common.quantity' | translate }}
               <input
                 id="issue-quantity"
@@ -358,7 +342,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
               />
             </label>
 
-            <div class="reservation-list__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -376,8 +360,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './reservation-list.page.scss',
 })
 export class ReservationListPage {

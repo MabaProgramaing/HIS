@@ -25,6 +25,12 @@ public sealed class InventoryTransactionConfiguration : IEntityTypeConfiguration
             .HasDefaultValue(GreenLand.Domain.Entities.Inventory.StockStatus.Available);
         builder.Property(t => t.ExpiryDate);
 
+        // Nullable by design: rows posted before costing existed, and items never received at a
+        // recorded price, carry no cost. Null means "not known" -- a report must not read it as zero.
+        builder.Property(t => t.UnitCost).HasPrecision(18, 6);
+        builder.Property(t => t.TotalCost).HasPrecision(18, 4);
+        builder.Property(t => t.CostMethod).HasConversion<string>().HasMaxLength(24);
+
         builder.Property(t => t.CreatedAt).IsRequired();
         builder.Property(t => t.RowVersion).IsConcurrencyToken();
 

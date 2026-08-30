@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -19,10 +19,9 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   selector: 'his-inventory-warehouse-transfer-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     InputTextModule,
@@ -31,11 +30,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="warehouse-transfer-form">
         <header class="warehouse-transfer-form__header">
           <p-button
@@ -57,7 +52,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.transferDetailsHint' | translate }}</p>
 
             <div class="warehouse-transfer-form__row">
-              <label class="warehouse-transfer-form__field" for="xfr-form-source">
+              <label class="inventory-field" for="xfr-form-source">
                 {{ 'warehouseTransfers.form.sourceWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-source"
@@ -79,7 +74,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 </p-select>
               </label>
 
-              <label class="warehouse-transfer-form__field" for="xfr-form-destination">
+              <label class="inventory-field" for="xfr-form-destination">
                 {{ 'warehouseTransfers.form.destinationWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-destination"
@@ -101,7 +96,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 </p-select>
               </label>
 
-              <label class="warehouse-transfer-form__field" for="xfr-form-reference">
+              <label class="inventory-field" for="xfr-form-reference">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input
                   id="xfr-form-reference"
@@ -125,7 +120,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             <div formArrayName="lines" class="warehouse-transfer-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="warehouse-transfer-form__line">
-                  <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-item-' + i">
+                  <label class="inventory-field" [attr.for]="'xfr-form-line-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'xfr-form-line-item-' + i"
@@ -144,7 +139,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                     </p-select>
                   </label>
 
-                  <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-qty-' + i">
+                  <label class="inventory-field" [attr.for]="'xfr-form-line-qty-' + i">
                     {{ 'common.quantity' | translate }}
                     <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                   </label>
@@ -175,7 +170,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
           </form>
         </p-card>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './warehouse-transfer-form.page.scss',
 })

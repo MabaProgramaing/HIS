@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LanguageService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -10,7 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item, ItemTag } from './item.models';
 import { ItemService } from './item.service';
 
@@ -18,10 +18,9 @@ import { ItemService } from './item.service';
   selector: 'his-inventory-item-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     InputTextModule,
     IconFieldModule,
@@ -33,21 +32,13 @@ import { ItemService } from './item.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="item-list">
-        <header class="item-list__header">
-          <div>
-            <h1>{{ 'items.list.title' | translate }}</h1>
-            <p class="item-list__subtitle">{{ 'items.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:items:write')) {
-            <p-button icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
+    <his-inventory-page [title]="'items.list.title' | translate"
+      [subtitle]="'items.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:items:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
           }
-        </header>
 
         <div class="item-list__toolbar">
           <p-iconfield class="item-list__search">
@@ -148,7 +139,7 @@ import { ItemService } from './item.service';
             <ng-template #emptymessage>
               <tr>
                 <td colspan="7">
-                  <div class="item-list__empty">
+                  <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">{{ 'items.list.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">{{ 'items.list.emptySubtitle' | translate }}</p>
@@ -170,8 +161,7 @@ import { ItemService } from './item.service';
             />
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './item-list.page.scss',
 })

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PurchaseRequisition, RequisitionDecision } from './requisition.models';
 import { RequisitionService } from './requisition.service';
 
@@ -15,9 +15,8 @@ import { RequisitionService } from './requisition.service';
   selector: 'his-inventory-requisition-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -26,11 +25,7 @@ import { RequisitionService } from './requisition.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       @if (requisition(); as r) {
         <div class="requisition-detail">
           <p-button
@@ -135,8 +130,9 @@ import { RequisitionService } from './requisition.service';
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
+  styleUrl: './requisitions.page.scss',
 })
 export class RequisitionDetailPage {
   private readonly requisitionService = inject(RequisitionService);

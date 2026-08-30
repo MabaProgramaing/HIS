@@ -33,7 +33,7 @@
 
 .disposal-list__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .disposal-list__load-more {
@@ -44,25 +44,7 @@
 .disposal-list__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-}
-
-.disposal-list__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.disposal-list__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.disposal-list__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--gl-space-4);
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

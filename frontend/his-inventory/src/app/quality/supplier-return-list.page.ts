@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -11,7 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { SUPPLIER_RETURN_STATUSES, SupplierReturnStatus, SupplierReturnSummary } from './quality.models';
 import { SupplierReturnService } from './quality.service';
 
@@ -27,9 +27,8 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-return-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -43,18 +42,9 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="supplier-return-list">
-        <header class="supplier-return-list__header">
-          <div>
-            <h1>{{ 'nav.supplierReturns' | translate }}</h1>
-            <p class="supplier-return-list__subtitle">{{ 'quality.supplierReturns.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.supplierReturns' | translate"
+      [subtitle]="'quality.supplierReturns.subtitle' | translate"
+    >
 
         <div class="supplier-return-list__filters">
           <p-iconfield class="supplier-return-list__search">
@@ -129,8 +119,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
             />
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './supplier-return-list.page.scss',
 })

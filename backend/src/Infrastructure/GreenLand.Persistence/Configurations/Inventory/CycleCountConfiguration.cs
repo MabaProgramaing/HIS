@@ -18,6 +18,12 @@ public sealed class CycleCountConfiguration : IEntityTypeConfiguration<CycleCoun
         builder.Property(c => c.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Property(c => c.Notes).HasMaxLength(1000);
 
+        // Spec §23.1/§23.2. Defaults keep every existing count reading exactly as it did: a recurring
+        // cycle count whose expected quantities were always visible.
+        builder.Property(c => c.CountType).HasConversion<string>().HasMaxLength(24)
+            .IsRequired().HasDefaultValue(GreenLand.Domain.Entities.Inventory.StockCountType.CycleCount);
+        builder.Property(c => c.IsBlind).IsRequired().HasDefaultValue(false);
+
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.RowVersion).IsConcurrencyToken();
 

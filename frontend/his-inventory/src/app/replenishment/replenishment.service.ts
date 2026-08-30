@@ -7,6 +7,8 @@ import {
   KanbanBin,
   KanbanBinState,
   ReplenishmentMethod,
+  ReplenishmentSuggestion,
+  ReplenishmentSuggestionStatus,
   StockParLevel,
   UpdateParLevelRequest,
 } from './replenishment.models';
@@ -71,5 +73,50 @@ export class ReplenishmentService {
 
   refillBin(id: string, idempotencyKey: string): Observable<void> {
     return this.apiClient.post<void>(`/inventory/replenishment/kanban-bins/${id}/refill`, {}, idempotencyKey);
+  }
+
+  // ---- Planning suggestions (spec §19) ----------------------------------------------------------
+
+  /** Recomputes the suggestions. Open ones are replaced; actioned ones are decisions and are kept. */
+  generateSuggestions(warehouseId: string | null, idempotencyKey: string): Observable<{ count: number }> {
+    const query = warehouseId ? `?warehouseId=${warehouseId}` : '';
+    return this.apiClient.post<{ count: number }>(
+      `/inventory/replenishment/suggestions/generate${query}`,
+      {},
+      idempotencyKey,
+    );
+  }
+
+  listSuggestions(
+    warehouseId: string | null,
+    status: ReplenishmentSuggestionStatus | null,
+  ): Observable<ReplenishmentSuggestion[]> {
+    return this.apiClient.get<ReplenishmentSuggestion[]>('/inventory/replenishment/suggestions', {
+      warehouseId: warehouseId ?? undefined,
+      status: status ?? undefined,
+    });
+  }
+
+  /** Raises a draft requisition. A suggestion is never itself a purchase commitment (spec §19.3). */
+  acceptSuggestion(
+    id: string,
+    facilityId: string,
+    overrideQuantity: number | null,
+    overrideReason: string | null,
+    idempotencyKey: string,
+  ): Observable<{ requisitionId: string }> {
+    return this.apiClient.post<{ requisitionId: string }>(
+      `/inventory/replenishment/suggestions/${id}/accept`,
+      { facilityId, overrideQuantity, overrideReason },
+      idempotencyKey,
+    );
+  }
+
+  dismissSuggestion(id: string, reason: string, idempotencyKey: string): Observable<void> {
+    return this.apiClient.post<void>(
+      `/inventory/replenishment/suggestions/${id}/dismiss`,
+      { reason },
+      idempotencyKey,
+    );
   }
 }

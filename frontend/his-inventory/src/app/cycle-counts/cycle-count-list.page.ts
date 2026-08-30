@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { CycleCountStatus, CycleCountSummary } from './cycle-count.models';
@@ -36,9 +36,8 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   selector: 'his-inventory-cycle-count-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -52,21 +51,13 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="cycle-count-list">
-        <header class="cycle-count-list__header">
-          <div>
-            <h1>{{ 'nav.cycleCounts' | translate }}</h1>
-            <p class="cycle-count-list__subtitle">{{ 'cycleCounts.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-            <p-button icon="pi pi-plus" [label]="'cycleCounts.list.newButton' | translate" routerLink="/cycle-counts/new" />
+    <his-inventory-page [title]="'nav.cycleCounts' | translate"
+      [subtitle]="'cycleCounts.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'cycleCounts.list.newButton' | translate" routerLink="/cycle-counts/new" />
           }
-        </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card">
@@ -163,8 +154,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             />
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './cycle-count-list.page.scss',
 })

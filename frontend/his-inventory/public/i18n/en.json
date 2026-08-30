@@ -107,7 +107,11 @@
     "unknown": "Unknown",
     "emptyTitle": "No stock on hand",
     "emptySubtitle": "There is currently no stock to valuate for this filter.",
-    "loadError": "Failed to load stock valuation."
+    "loadError": "Failed to load stock valuation.",
+    "weightedAverageValuation": "Weighted-average valuation.",
+    "costBasis": "Cost basis",
+    "basisWeightedAverage": "Weighted average",
+    "basisLastReceipt": "Last receipt price"
   },
   "expiringStock": {
     "title": "Expiring Stock",
@@ -524,7 +528,9 @@
     "barcodes": "Barcodes & Labels",
     "coldChain": "Cold Chain",
     "supplierScorecards": "Supplier Scorecards",
-    "analytics": "Analytics & KPIs"
+    "analytics": "Analytics & KPIs",
+    "supplierContracts": "Supplier contracts",
+    "specReports": "Analysis reports"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -986,7 +992,12 @@
     "processCode": "Process Code",
     "linkedAt": "Linked At",
     "outcomeAt": "Outcome At",
-    "loadError": "Failed to load integration diagnostics."
+    "loadError": "Failed to load integration diagnostics.",
+    "emptyBacklogTitle": "Nothing waiting",
+    "emptyBacklogSubtitle": "Every integration event has been dispatched.",
+    "emptyReferencesTitle": "No external references",
+    "emptyReferencesSubtitle": "References appear once a document has been handed to an external process.",
+    "noFailedSubtitle": "No integration event has failed to dispatch."
   },
   "storageLocationType": {
     "Normal": "Normal",
@@ -1022,7 +1033,9 @@
     "loadError": "Failed to load manufacturers.",
     "deactivatedToast": "Manufacturer deactivated.",
     "activatedToast": "Manufacturer activated.",
-    "statusUpdateError": "Failed to update the manufacturer status."
+    "statusUpdateError": "Failed to update the manufacturer status.",
+    "emptyTitle": "No manufacturers",
+    "emptySubtitle": "Add a manufacturer so lots can record who made the goods."
   },
   "adjustments": {
     "title": "Inventory Adjustments",
@@ -1050,7 +1063,9 @@
     "createdToast": "Adjustment created.",
     "createError": "Failed to create the adjustment.",
     "actionSuccess": "Adjustment updated.",
-    "actionError": "The action could not be completed."
+    "actionError": "The action could not be completed.",
+    "emptyTitle": "No adjustments",
+    "emptySubtitle": "Stock corrections appear here once one has been raised and posted."
   },
   "adjustmentStatus": {
     "Draft": "Draft",
@@ -1116,7 +1131,9 @@
     "removedToast": "Catalog item removed.",
     "saveError": "Could not save the catalog item.",
     "removeConfirmTitle": "Remove catalog item",
-    "removeConfirmMessage": "Remove this item from the supplier catalog?"
+    "removeConfirmMessage": "Remove this item from the supplier catalog?",
+    "emptyTitle": "Nothing in this catalogue",
+    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times."
   },
   "requisitionStatus": {
     "Draft": "Draft",
@@ -1179,7 +1196,9 @@
     "createError": "Could not create the requisition.",
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
-    "loadError": "Could not load requisitions."
+    "loadError": "Could not load requisitions.",
+    "emptyTitle": "No requisitions",
+    "emptySubtitle": "Raise a requisition to request items your department needs."
   },
   "rfqStatus": {
     "Draft": "Draft",
@@ -1249,7 +1268,9 @@
     "createError": "Could not create the RFQ.",
     "actionSuccess": "Done.",
     "actionError": "The action could not be completed.",
-    "loadError": "Could not load RFQs."
+    "loadError": "Could not load RFQs.",
+    "emptyTitle": "No requests for quotation",
+    "emptySubtitle": "Raise an RFQ to invite suppliers to quote for items you need."
   },
   "stockStatus": {
     "Available": "Available",
@@ -2178,7 +2199,31 @@
     },
     "kpiBreached": "Levels breached",
     "kpiEmptyBins": "Bins to refill",
-    "kpiLevels": "Levels configured"
+    "kpiLevels": "Levels configured",
+    "suggestions": "Suggestions",
+    "suggestionsExplainer": "Recommendations computed from stock on hand, average consumption, supplier lead time, quantity already on order and existing reservations. A suggestion is not a purchase commitment: accepting one raises a draft requisition that still goes through approval.",
+    "generate": "Recalculate",
+    "generated": "{{count}} suggestion(s) computed.",
+    "generateError": "The suggestions could not be recalculated.",
+    "onOrder": "On order",
+    "dailyUse": "Daily use",
+    "leadTime": "Lead time",
+    "days": "days",
+    "noLeadTime": "Not recorded",
+    "suggestedQuantity": "Suggested",
+    "overriddenTo": "Overridden to",
+    "dismiss": "Dismiss",
+    "dismissPrompt": "Why is this suggestion not needed?",
+    "dismissed": "Suggestion dismissed.",
+    "dismissError": "The suggestion could not be dismissed.",
+    "noSuggestionsTitle": "Nothing to replenish",
+    "noSuggestionsSubtitle": "No item is at or below its reorder point once stock on order is taken into account.",
+    "suggestionStatus": {
+      "Suggested": "Open",
+      "Accepted": "Accepted",
+      "Overridden": "Overridden",
+      "Dismissed": "Dismissed"
+    }
   },
   "classification": {
     "subtitle": "Two axes: what an item costs to run, and what happens to a patient when it is not there.",
@@ -2390,5 +2435,97 @@
     "unit": {
       "days": "days"
     }
+  },
+  "supplierContracts": {
+    "subtitle": "Negotiated prices with suppliers. Purchase orders are priced against the contract in force, and departures are flagged for review rather than blocked.",
+    "create": "New contract",
+    "created": "Contract created.",
+    "createError": "The contract could not be created.",
+    "loadError": "The contracts could not be loaded.",
+    "activate": "Activate",
+    "activated": "Contract activated.",
+    "activateError": "The contract could not be activated.",
+    "tabContracts": "Contracts",
+    "tabVariances": "Price variances",
+    "number": "Contract number",
+    "currency": "Currency",
+    "currencyHint": "Three-letter ISO code, for example JOD or USD.",
+    "effectiveFrom": "Effective from",
+    "effectiveTo": "Effective to",
+    "effectiveToHint": "Leave empty for an open-ended contract.",
+    "effectivePeriod": "Effective period",
+    "openEnded": "Open-ended",
+    "scope": "Scope",
+    "allFacilities": "All facilities",
+    "allSuppliers": "All suppliers",
+    "allStatuses": "All statuses",
+    "inForceToday": "In force today",
+    "pricedItems": "Priced items",
+    "paymentTerms": "Payment terms",
+    "deliveryTerms": "Delivery terms",
+    "contract": "Contract",
+    "contractPrice": "Contract price",
+    "orderedPrice": "Ordered price",
+    "variance": "Variance",
+    "purchaseOrder": "Purchase order",
+    "minimumOrderQuantity": "Minimum order",
+    "volumeBreaks": "Volume breaks",
+    "superseded": "Superseded",
+    "lapsed": "Lapsed",
+    "lapsedExplainer": "This contract's effective period has passed. It stays on record for the orders raised under it, but it no longer prices anything.",
+    "terminatedExplainer": "This contract was terminated.",
+    "pricingExplainer": "A price change closes the current line and opens a successor rather than overwriting it, so an order raised under an earlier price can still explain itself.",
+    "varianceExplainer": "Purchase order lines priced away from the contract in force by more than 5%. These are flagged for review, not blocked — a buyer may have a legitimate reason to order off-contract.",
+    "emptyTitle": "No contracts",
+    "emptySubtitle": "Record a supplier's negotiated prices so purchase orders can be checked against them.",
+    "noVariancesTitle": "No price variances",
+    "noVariancesSubtitle": "Every purchase order priced under a contract is within tolerance.",
+    "noLinesTitle": "No priced items",
+    "noLinesSubtitle": "Add the items this contract covers before activating it.",
+    "status": {
+      "Draft": "Draft",
+      "Active": "Active",
+      "Terminated": "Terminated"
+    }
+  },
+  "specReports": {
+    "subtitle": "Stock aging, turnover, purchasing and open commitments. Values use the maintained weighted-average cost, and lines with no recorded cost are shown as unknown rather than zero.",
+    "stockAging": "Stock aging",
+    "turnover": "Turnover",
+    "purchaseAnalysis": "Purchase analysis",
+    "openCommitments": "Open commitments",
+    "totalValue": "Total stock value",
+    "valueOverNinety": "Value over 90 days old",
+    "onHand": "On hand",
+    "oldestAge": "Oldest (days)",
+    "value": "Value",
+    "unknownCost": "Cost unknown",
+    "periodStart": "From",
+    "periodEnd": "To",
+    "consumed": "Consumed",
+    "turnoverRatio": "Turnover",
+    "daysOfStock": "Days of stock",
+    "notStocked": "Not stocked",
+    "turnoverExplainer": "Turnover is consumption divided by stock held. A blank ratio means the item was not stocked in the period at all, which is a different finding from a turnover of zero.",
+    "purchaseExplainer": "Lead time here is measured from order to first receipt, not the lead time the supplier record promises.",
+    "orders": "Orders",
+    "orderedQuantity": "Ordered",
+    "receivedQuantity": "Received",
+    "averagePrice": "Average price",
+    "leadTime": "Lead time",
+    "days": "days",
+    "priceVariances": "Price variances",
+    "document": "Document",
+    "remaining": "Remaining",
+    "openOrders": "Open purchase orders",
+    "openRequisitions": "Open requisitions",
+    "remainingValue": "Remaining value",
+    "loadError": "The report could not be loaded.",
+    "emptyTitle": "Nothing to report",
+    "agingEmptySubtitle": "No warehouse is holding stock.",
+    "turnoverEmptySubtitle": "Nothing was stocked or consumed in this period.",
+    "purchaseEmptySubtitle": "No purchase orders were raised in this period.",
+    "noCommitmentsTitle": "Nothing outstanding",
+    "noCommitmentsSubtitle": "Every approved order has been fully received."
   }
 }

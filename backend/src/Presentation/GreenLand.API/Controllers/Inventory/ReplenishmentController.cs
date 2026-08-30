@@ -154,6 +154,72 @@ public sealed class ReplenishmentController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    // ---- Planning suggestions (spec §19) ---------------------------------------------------------
+
+    /// <summary>
+    /// Recomputes the replenishment suggestions (spec §19.1). Open suggestions are replaced; ones a
+    /// planner has already accepted, overridden or dismissed are decisions and are kept.
+    /// </summary>
+    [HttpPost("suggestions/generate")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GenerateSuggestions([FromQuery] Guid? warehouseId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GenerateReplenishmentSuggestionsCommand(warehouseId), cancellationToken);
+        return result.IsSuccess ? Ok(new { count = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Lists suggestions with the inputs each was computed from, so a planner can judge the
+    /// recommendation rather than take it on trust (spec §19.3). Defaults to the open worklist.
+    /// </summary>
+    [HttpGet("suggestions")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListSuggestions(
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] Domain.Entities.Inventory.ReplenishmentSuggestionStatus? status,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListReplenishmentSuggestionsQuery(warehouseId, status), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Takes a suggestion up, optionally at a different quantity with a reason. Raises a draft
+    /// requisition that follows the normal approval route — a suggestion is not itself a purchase
+    /// commitment (spec §19.3), and an override keeps the original recommendation beside it.
+    /// </summary>
+    [HttpPost("suggestions/{id:guid}/accept")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AcceptSuggestion(
+        Guid id, [FromBody] AcceptSuggestionRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new AcceptReplenishmentSuggestionCommand(id, request.FacilityId, request.OverrideQuantity, request.OverrideReason),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(new { requisitionId = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Judges a suggestion unnecessary, with a reason so it is not simply re-read next run.</summary>
+    [HttpPost("suggestions/{id:guid}/dismiss")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> DismissSuggestion(
+        Guid id, [FromBody] DismissSuggestionRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DismissReplenishmentSuggestionCommand(id, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record AcceptSuggestionRequest(Guid FacilityId, decimal? OverrideQuantity, string? OverrideReason);
+
+    public sealed record DismissSuggestionRequest(string Reason);
+
     public sealed record UpdateParLevelRequest(decimal ReorderPoint, decimal ParQuantity, decimal? SafetyStock, string? Notes);
 
     public sealed record ReplenishingRequest(Guid? RequisitionId);

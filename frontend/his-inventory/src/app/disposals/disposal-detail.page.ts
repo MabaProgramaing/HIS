@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { DisposalRequest, DisposalRequestStatus } from './disposal.models';
 import { DisposalService } from './disposal.service';
 
@@ -32,9 +32,8 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
   selector: 'his-inventory-disposal-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -43,11 +42,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="disposal-detail">
         <p-button
           severity="secondary"
@@ -148,7 +143,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
           </div>
         }
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './disposal-detail.page.scss',
 })

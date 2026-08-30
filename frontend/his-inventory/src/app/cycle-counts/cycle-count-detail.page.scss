@@ -72,15 +72,17 @@
 }
 
 .cycle-count-detail__variance--positive {
-  color: var(--gl-color-success, #16a34a);
+  color: var(--gl-color-success);
   font-weight: 600;
 }
 
 .cycle-count-detail__variance--negative {
-  color: var(--gl-color-danger, #dc2626);
+  color: var(--gl-color-danger);
   font-weight: 600;
 }
 
+// Print styles use fixed colours rather than theme tokens on purpose: paper has no theme,
+// and a token tuned for a screen background is not the right ink on a printed sheet.
 .cycle-count-detail__print-meta {
   display: grid;
   grid-template-columns: auto 1fr;

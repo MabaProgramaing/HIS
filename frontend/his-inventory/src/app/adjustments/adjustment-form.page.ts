@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,9 +20,8 @@ import { AdjustmentService } from './adjustment.service';
   selector: 'his-inventory-adjustment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ReactiveFormsModule,
     ButtonModule,
     CardModule,
@@ -31,11 +30,7 @@ import { AdjustmentService } from './adjustment.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="adjustment-form">
         <p-button
           severity="secondary"
@@ -48,7 +43,7 @@ import { AdjustmentService } from './adjustment.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="adjustment-form__form">
-            <label class="adjustment-form__field" for="adj-warehouse">
+            <label class="inventory-field" for="adj-warehouse">
               {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="adj-warehouse"
@@ -59,7 +54,7 @@ import { AdjustmentService } from './adjustment.service';
                 [placeholder]="'common.warehouse' | translate"
               />
             </label>
-            <label class="adjustment-form__field">
+            <label class="inventory-field">
               {{ 'adjustments.noteLabel' | translate }}
               <input pInputText formControlName="note" />
             </label>
@@ -68,7 +63,7 @@ import { AdjustmentService } from './adjustment.service';
             <div formArrayName="lines" class="adjustment-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="adjustment-form__line">
-                  <label class="adjustment-form__field" [attr.for]="'adj-item-' + i">
+                  <label class="inventory-field" [attr.for]="'adj-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'adj-item-' + i"
@@ -81,15 +76,15 @@ import { AdjustmentService } from './adjustment.service';
                       [placeholder]="'items.list.searchPlaceholder' | translate"
                     />
                   </label>
-                  <label class="adjustment-form__field">
+                  <label class="inventory-field">
                     {{ 'adjustments.before' | translate }}
                     <input pInputText type="number" formControlName="beforeQuantity" />
                   </label>
-                  <label class="adjustment-form__field">
+                  <label class="inventory-field">
                     {{ 'adjustments.after' | translate }}
                     <input pInputText type="number" formControlName="afterQuantity" />
                   </label>
-                  <label class="adjustment-form__field" [attr.for]="'adj-reason-' + i">
+                  <label class="inventory-field" [attr.for]="'adj-reason-' + i">
                     {{ 'adjustments.reasonCode' | translate }}
                     <p-select
                       [inputId]="'adj-reason-' + i"
@@ -130,7 +125,7 @@ import { AdjustmentService } from './adjustment.service';
           </form>
         </p-card>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './adjustment-form.page.scss',
 })

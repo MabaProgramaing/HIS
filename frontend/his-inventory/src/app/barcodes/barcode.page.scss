@@ -32,7 +32,7 @@
 
 .barcodes__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .barcodes__load-more {
@@ -43,25 +43,7 @@
 .barcodes__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-}
-
-.barcodes__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.barcodes__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.barcodes__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--gl-space-4);
 }
 
 .barcodes__external {
@@ -73,13 +55,13 @@
 .barcodes__impact {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 
   h3 {
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gl-space-2);
   }
 }
 
@@ -96,24 +78,18 @@
 .barcodes__lines {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .barcodes__line-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   align-items: center;
 
   input {
     max-width: 9rem;
   }
-}
-
-.barcodes__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .barcodes__row--breached td {
@@ -133,7 +109,7 @@
 
 .barcodes__scan-box {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   align-items: center;
 }
 
@@ -150,7 +126,7 @@
 .barcodes__result {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--gl-space-3);
 }
 
 .barcodes__result-card {
@@ -161,7 +137,7 @@
 .barcodes__facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  gap: var(--gl-space-4);
   margin: 0;
 
   dt {
@@ -174,19 +150,19 @@
     font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gl-space-2);
   }
 }
 
 .barcodes__carries {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .barcodes__size {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--gl-space-3);
 
   > * {
     flex: 1;

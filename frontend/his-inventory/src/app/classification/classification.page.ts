@@ -1,12 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -16,7 +11,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import {
   ABC_CLASSES,
   AbcAnalysisResult,
@@ -41,10 +36,9 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
   selector: 'his-inventory-classification-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -59,22 +53,13 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="classification">
-        <header class="classification__header">
-          <div>
-            <h1>{{ 'nav.classification' | translate }}</h1>
-            <p class="classification__subtitle">{{ 'classification.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:classification:run')) {
-            <p-button [label]="'classification.runAnalysis' | translate" (onClick)="openAnalysis()" />
+    <his-inventory-page [title]="'nav.classification' | translate"
+      [subtitle]="'classification.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:classification:run')) {
+            <p-button
+          actions [label]="'classification.runAnalysis' | translate" (onClick)="openAnalysis()" />
           }
-        </header>
 
         @if (lastResult(); as result) {
           <p-message severity="success" [closable]="true">
@@ -231,7 +216,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="analysisOpen()"
@@ -245,27 +230,27 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             {{ 'classification.analysisHint' | translate }}
           </p-message>
 
-          <label class="classification__field" for="abc-from">
+          <label class="inventory-field" for="abc-from">
             {{ 'consignment.effectiveFrom' | translate }}
             <input id="abc-from" pInputText type="date" formControlName="periodStart" />
           </label>
 
-          <label class="classification__field" for="abc-to">
+          <label class="inventory-field" for="abc-to">
             {{ 'consignment.effectiveTo' | translate }}
             <input id="abc-to" pInputText type="date" formControlName="periodEnd" />
           </label>
 
-          <label class="classification__field" for="abc-a">
+          <label class="inventory-field" for="abc-a">
             {{ 'classification.aThreshold' | translate }}
             <input id="abc-a" pInputText type="number" min="1" max="99" formControlName="classAThresholdPercent" />
           </label>
 
-          <label class="classification__field" for="abc-b">
+          <label class="inventory-field" for="abc-b">
             {{ 'classification.bThreshold' | translate }}
             <input id="abc-b" pInputText type="number" min="1" max="99" formControlName="classBThresholdPercent" />
           </label>
 
-          <div class="classification__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -295,7 +280,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             {{ 'classification.vedHint' | translate }}
           </p-message>
 
-          <label class="classification__field" for="ved-class">
+          <label class="inventory-field" for="ved-class">
             {{ 'classification.ved' | translate }}
             <p-select
               inputId="ved-class"
@@ -306,7 +291,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             />
           </label>
 
-          <label class="classification__field" for="ved-rationale">
+          <label class="inventory-field" for="ved-rationale">
             {{ 'classification.rationale' | translate }}
             <input id="ved-rationale" pInputText formControlName="rationale" />
           </label>
@@ -317,7 +302,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             </p>
           }
 
-          <div class="classification__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -329,8 +314,7 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './classification.page.scss',
 })
 export class ClassificationPage {

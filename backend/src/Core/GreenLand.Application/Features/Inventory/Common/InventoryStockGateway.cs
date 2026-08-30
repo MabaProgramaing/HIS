@@ -172,6 +172,7 @@ public sealed class InventoryStockGateway(
 
         dbContext.InventoryTransactions.Add(transaction);
         await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
         transaction.RaiseIssued();
 
         return Result.Success(transaction.Id);
@@ -213,6 +214,7 @@ public sealed class InventoryStockGateway(
 
         dbContext.InventoryTransactions.Add(transaction);
         await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
 
         return Result.Success(transaction.Id);
     }

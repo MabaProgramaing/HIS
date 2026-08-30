@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PurchaseRequisitionStatus, PurchaseRequisitionSummary } from './requisition.models';
 import { RequisitionService } from './requisition.service';
 
@@ -43,9 +43,8 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
   selector: 'his-inventory-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
+    InventoryPageComponent,
     RouterLink,
-    InventoryNavComponent,
     DatePipe,
     DecimalPipe,
     FormsModule,
@@ -57,42 +56,45 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
+    <his-inventory-page
+      [title]="'requisitions.title' | translate"
+      [subtitle]="'requisitions.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:requisitions:write')) {
+        <p-button
+          actions
+          icon="pi pi-plus"
+          [label]="'requisitions.newButton' | translate"
+          routerLink="/requisitions/new"
+        />
+      }
 
-      <div class="requisition-list">
-        <header class="requisition-list__header">
-          <div>
-            <h1>{{ 'requisitions.title' | translate }}</h1>
-            <p class="requisition-list__subtitle">{{ 'requisitions.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:requisitions:write')) {
-            <p-button icon="pi pi-plus" [label]="'requisitions.newButton' | translate" routerLink="/requisitions/new" />
-          }
-        </header>
-
-        <div class="requisition-list__filters">
-          <label class="requisition-list__filter" for="req-status">
-            {{ 'common.status' | translate }}
-            <p-select
-              inputId="req-status"
-              [options]="statusOptions"
-              [ngModel]="statusFilter()"
-              (ngModelChange)="onStatusChange($event)"
-              [placeholder]="'requisitions.allStatuses' | translate"
-            >
-              <ng-template #selectedItem let-v>{{ v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate) }}</ng-template>
-              <ng-template #item let-v>{{ v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate) }}</ng-template>
-            </p-select>
-          </label>
-          <label class="requisition-list__filter" for="req-mine">
-            <p-checkbox inputId="req-mine" [ngModel]="mineOnly()" (ngModelChange)="onMineChange($event)" [binary]="true" />
-            {{ 'requisitions.mineOnly' | translate }}
-          </label>
+      <div class="requisitions__filters">
+        <div class="inventory-field">
+          <label for="req-status">{{ 'common.status' | translate }}</label>
+          <p-select
+            inputId="req-status"
+            [options]="statusOptions"
+            [ngModel]="statusFilter()"
+            (ngModelChange)="onStatusChange($event)"
+            [placeholder]="'requisitions.allStatuses' | translate"
+          >
+            <ng-template #selectedItem let-v>{{
+              v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate)
+            }}</ng-template>
+            <ng-template #item let-v>{{
+              v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate)
+            }}</ng-template>
+          </p-select>
         </div>
 
+        <div class="inventory-checkbox">
+          <p-checkbox inputId="req-mine" [ngModel]="mineOnly()" (ngModelChange)="onMineChange($event)" [binary]="true" />
+          <label for="req-mine">{{ 'requisitions.mineOnly' | translate }}</label>
+        </div>
+      </div>
+
+      <div class="requisitions__card">
         <p-table [value]="requisitions()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
           <ng-template #header>
             <tr>
@@ -100,13 +102,13 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
               <th>{{ 'common.status' | translate }}</th>
               <th>{{ 'requisitions.priority' | translate }}</th>
               <th>{{ 'requisitions.controlled' | translate }}</th>
-              <th>{{ 'requisitions.estimatedTotal' | translate }}</th>
+              <th class="inventory-numeric">{{ 'requisitions.estimatedTotal' | translate }}</th>
               <th>{{ 'common.createdAt' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-r>
-            <tr class="requisition-list__row" (click)="open(r)">
-              <td>{{ r.number }}</td>
+            <tr class="requisitions__row" (click)="open(r)">
+              <td class="requisitions__code">{{ r.number }}</td>
               <td><p-tag [severity]="severity(r.status)" [value]="'requisitionStatus.' + r.status | translate" /></td>
               <td>{{ 'requisitionPriority.' + r.priority | translate }}</td>
               <td>
@@ -114,19 +116,26 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
                   <p-tag severity="warn" [value]="'requisitions.controlled' | translate" />
                 }
               </td>
-              <td>{{ r.estimatedTotal | number: '1.2-2' }}</td>
+              <td class="inventory-numeric">{{ r.estimatedTotal | number: '1.2-2' }}</td>
               <td>{{ r.createdAt | date: 'medium' }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="6">{{ 'common.noResults' | translate }}</td>
+              <td colspan="6">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'requisitions.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">{{ 'requisitions.emptySubtitle' | translate }}</p>
+                </div>
+              </td>
             </tr>
           </ng-template>
         </p-table>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
+  styleUrl: './requisitions.page.scss',
 })
 export class RequisitionListPage {
   private readonly requisitionService = inject(RequisitionService);

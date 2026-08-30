@@ -19,19 +19,19 @@
 .supplier-return-detail__header-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--gl-space-3);
 }
 
 .supplier-return-detail__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .supplier-return-detail__meta {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.5rem 1rem;
+  gap: var(--gl-space-2) 1rem;
   margin: 0;
 
   dt {

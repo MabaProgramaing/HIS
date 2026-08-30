@@ -63,5 +63,45 @@ public static class InventoryEventTypes
     public const string StockOutDetected = "Inventory.Stock.OutDetected.v1";
     public const string CycleCountCompleted = "Inventory.CycleCount.Completed.v1";
 
+    // ---- Expiry (spec §18.2, §36, §42) -----------------------------------------------------------
+
+    /// <summary>
+    /// A lot is approaching its expiry date. Expiry existed only as a report somebody had to
+    /// remember to open; this is what lets it reach a person who has time to act on it.
+    /// </summary>
+    public const string ItemExpiringSoon = "Inventory.Stock.ExpiringSoon.v1";
+
+    /// <summary>A lot has passed its expiry date and must not be issued.</summary>
+    public const string ItemExpired = "Inventory.Stock.Expired.v1";
+
+    // ---- Procurement (spec §36) --------------------------------------------------------------------
+
+    public const string PurchaseRequisitionCreated = "Inventory.PurchaseRequisition.Created.v1";
+    public const string PurchaseRequisitionSubmitted = "Inventory.PurchaseRequisition.Submitted.v1";
+    public const string PurchaseRequisitionApproved = "Inventory.PurchaseRequisition.Approved.v1";
+    public const string PurchaseRequisitionRejected = "Inventory.PurchaseRequisition.Rejected.v1";
+    public const string PurchaseOrderCreated = "Inventory.PurchaseOrder.Created.v1";
+    public const string PurchaseOrderSent = "Inventory.PurchaseOrder.Sent.v1";
+    public const string SupplierConfirmed = "Inventory.PurchaseOrder.SupplierConfirmed.v1";
+
+    /// <summary>A purchase order line priced away from its contract (spec §27.3).</summary>
+    public const string PurchaseOrderPriceVarianceDetected = "Inventory.PurchaseOrder.PriceVarianceDetected.v1";
+
+    public const string SupplierContractActivated = "Inventory.SupplierContract.Activated.v1";
+
+    // ---- Stock control (spec §36) --------------------------------------------------------------------
+
+    public const string StockCountStarted = "Inventory.CycleCount.Started.v1";
+    public const string InventoryVarianceDetected = "Inventory.CycleCount.VarianceDetected.v1";
+    public const string DisposalRequested = "Inventory.Disposal.Requested.v1";
+    public const string RecallCreated = "Inventory.Recall.Created.v1";
+    public const string StockStatusChanged = "Inventory.Stock.StatusChanged.v1";
+
+    /// <summary>A planning signal, explicitly not a purchase commitment (spec §19.3).</summary>
+    public const string ReplenishmentSuggested = "Inventory.Replenishment.Suggested.v1";
+
+    /// <summary>A movement was valued and the running average moved (spec §25, Finance Integration).</summary>
+    public const string InventoryCostPosted = "Inventory.Cost.Posted.v1";
+
     public const int SchemaVersion = 1;
 }

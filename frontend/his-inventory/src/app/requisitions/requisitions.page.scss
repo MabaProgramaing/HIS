@@ -1,0 +1,153 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+// This folder had no stylesheet at all, so its three pages rendered as full-bleed unstyled markup:
+// no card, an unaligned filter row, a detached checkbox label, and a bare "No results found" where
+// the empty state belongs.
+
+.requisitions__filters {
+  @include page.filter-bar;
+}
+
+.requisitions__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.requisitions__code {
+  font-weight: 600;
+}
+
+.requisitions__row {
+  @include layout.clickable-row;
+}
+
+.requisitions__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.requisitions__section {
+  @include page.card;
+  padding: var(--gl-space-5);
+}
+
+.requisitions__hint {
+  @include page.field-hint;
+}
+// This folder shipped without a stylesheet, so every class its templates reference rendered as
+// unstyled markup: no page frame, no card, and form fields stacked with no spacing at all.
+
+.requisition-detail {
+  @include page.shell;
+}
+
+.requisition-detail__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.requisition-detail__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-2xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+}
+
+.requisition-detail__purpose {
+  @include page.page-subtitle;
+}
+
+// Definition list read as a two-column grid, so labels and values line up down the page rather
+// than running together the way an unstyled <dl> does.
+.requisition-detail__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) var(--gl-space-4);
+  margin: 0;
+
+  dt {
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    color: var(--gl-color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.requisition-detail__actions {
+  display: flex;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.requisition-detail__error {
+  color: var(--gl-color-danger);
+}
+
+.requisition-form {
+  @include page.shell;
+}
+
+.requisition-form h1 {
+  margin: 0;
+  font-size: var(--gl-font-size-2xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.requisition-form__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.requisition-form__section-title {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+  margin-top: var(--gl-space-2);
+}
+
+.requisition-form__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// Each line is its own bordered row: without it the line fields run into the ones above and below
+// and there is no way to see where one requested item ends and the next begins.
+.requisition-form__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.requisition-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.requisition-form__warning {
+  margin: 0;
+  color: var(--gl-color-warning);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 400;
+}

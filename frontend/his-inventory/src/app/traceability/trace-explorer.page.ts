@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -10,7 +10,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { TraceChain, TraceNode, TraceNodeKind } from './traceability.models';
 import { TraceabilityService } from './traceability.service';
 
@@ -33,9 +33,8 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
   selector: 'his-inventory-trace-explorer-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     NgTemplateOutlet,
@@ -49,22 +48,13 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="trace-explorer">
-        <header class="trace-explorer__header">
-          <div>
-            <h1>{{ 'nav.traceExplorer' | translate }}</h1>
-            <p class="trace-explorer__subtitle">{{ 'trace.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.traceExplorer' | translate"
+      [subtitle]="'trace.subtitle' | translate"
+    >
 
         <p-card>
           <form [formGroup]="searchForm" (ngSubmit)="search()" class="trace-explorer__search-form">
-            <label class="trace-explorer__field" for="trace-search-by">
+            <label class="inventory-field" for="trace-search-by">
               {{ 'trace.searchBy' | translate }}
               <p-select
                 inputId="trace-search-by"
@@ -128,7 +118,7 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
             <ng-container [ngTemplateOutlet]="timeline" [ngTemplateOutletContext]="{ $implicit: chain.forward }" />
           </p-card>
         }
-      </div>
+      </his-inventory-page>
 
       <ng-template #timeline let-nodes>
         <p-table [value]="nodes" styleClass="inventory-table">
@@ -165,8 +155,7 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
           </ng-template>
         </p-table>
       </ng-template>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './trace-explorer.page.scss',
 })
 export class TraceExplorerPage {

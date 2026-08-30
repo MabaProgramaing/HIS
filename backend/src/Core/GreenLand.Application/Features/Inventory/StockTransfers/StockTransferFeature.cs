@@ -339,6 +339,12 @@ public sealed class DispatchStockTransferCommandHandler(
                 await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
                 await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
             }
+
+            // Dispatch relieves the source at its average and carries that cost into the in-transit
+            // bucket at the destination -- no new purchase cost is created by moving stock (spec §25.2).
+            await InventoryCostProjector.ApplyAsync(dbContext, outLeg, cancellationToken);
+            if (outLeg.UnitCost is { } dispatchedCost)
+                await InventoryCostProjector.AbsorbAsync(dbContext, inTransitLeg, dispatchedCost, "JOD", cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -441,6 +447,9 @@ public sealed class ReceiveStockTransferCommandHandler(
                 await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
                 await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
             }
+
+            // Receiving only moves the quantity from in-transit into available within the same
+            // warehouse. The cost already arrived on dispatch, so re-costing here would double it.
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -526,6 +535,7 @@ public sealed class ResolveTransferDiscrepancyCommandHandler(
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(writeOff, cancellationToken);
             await StockBalanceProjector.ApplyAsync(dbContext, writeOff, cancellationToken);
+            await InventoryCostProjector.ApplyAsync(dbContext, writeOff, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

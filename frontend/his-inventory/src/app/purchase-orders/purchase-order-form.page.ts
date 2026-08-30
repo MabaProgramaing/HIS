@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -10,7 +10,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Supplier } from '../suppliers/supplier.models';
@@ -23,10 +23,9 @@ import { PurchaseOrderService } from './purchase-order.service';
   selector: 'his-inventory-purchase-order-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -36,11 +35,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="purchase-order-form">
         <header class="purchase-order-form__header">
           <p-button
@@ -77,7 +72,7 @@ import { PurchaseOrderService } from './purchase-order.service';
               <p class="purchase-order-form__section-hint">{{ 'purchaseOrders.form.orderDetailsHint' | translate }}</p>
 
               <div class="purchase-order-form__row">
-                <label class="purchase-order-form__field" for="po-form-supplier">
+                <label class="inventory-field" for="po-form-supplier">
                   {{ 'common.supplier' | translate }}
                   <p-select
                     inputId="po-form-supplier"
@@ -95,7 +90,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                   }
                 </label>
 
-                <label class="purchase-order-form__field" for="po-form-warehouse">
+                <label class="inventory-field" for="po-form-warehouse">
                   {{ 'common.warehouse' | translate }}
                   <p-select
                     inputId="po-form-warehouse"
@@ -120,7 +115,7 @@ import { PurchaseOrderService } from './purchase-order.service';
               <div formArrayName="lines" class="purchase-order-form__lines">
                 @for (line of lines.controls; track $index; let i = $index) {
                   <div [formGroupName]="i" class="purchase-order-form__line">
-                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-item-' + i">
+                    <label class="inventory-field" [attr.for]="'po-form-line-item-' + i">
                       {{ 'common.item' | translate }}
                       <p-select
                         [inputId]="'po-form-line-item-' + i"
@@ -142,13 +137,13 @@ import { PurchaseOrderService } from './purchase-order.service';
                       }
                     </label>
 
-                    <label class="purchase-order-form__checkbox" [attr.for]="'po-form-line-cartons-' + i">
+                    <label class="inventory-checkbox" [attr.for]="'po-form-line-cartons-' + i">
                       <p-checkbox [inputId]="'po-form-line-cartons-' + i" formControlName="enterInCartons" [binary]="true" />
                       {{ 'purchaseOrders.form.enterByCarton' | translate }}
                     </label>
 
                     @if (line.value.enterInCartons) {
-                      <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-ctn-' + i">
+                      <label class="inventory-field" [attr.for]="'po-form-line-qty-ctn-' + i">
                         {{ 'purchaseOrders.form.quantityCartons' | translate }}
                         <input
                           [id]="'po-form-line-qty-ctn-' + i"
@@ -164,7 +159,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                         <span class="purchase-order-form__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
                       }
                     } @else {
-                      <label class="purchase-order-form__field" [attr.for]="'po-form-line-qty-' + i">
+                      <label class="inventory-field" [attr.for]="'po-form-line-qty-' + i">
                         {{ 'common.quantity' | translate }}
                         <input [id]="'po-form-line-qty-' + i" pInputText type="number" formControlName="orderedQuantity" />
                         @if (isInvalid(line.get('orderedQuantity'))) {
@@ -173,7 +168,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                       </label>
                     }
 
-                    <label class="purchase-order-form__field" [attr.for]="'po-form-line-bonus-' + i">
+                    <label class="inventory-field" [attr.for]="'po-form-line-bonus-' + i">
                       {{ 'purchaseOrders.form.bonusQuantity' | translate }}
                       <input
                         [id]="'po-form-line-bonus-' + i"
@@ -220,7 +215,7 @@ import { PurchaseOrderService } from './purchase-order.service';
           </p-card>
         }
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './purchase-order-form.page.scss',
 })

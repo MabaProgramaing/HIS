@@ -226,6 +226,15 @@ public sealed class CreateGoodsReceiptCommandHandler(
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
             await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+
+            // A receipt is the one movement where money actually changed hands, so it is the only
+            // place a new purchase cost enters the average (spec §25.2). A line received without a
+            // recorded price leaves the average untouched rather than dragging it toward zero.
+            if (receiptLine.UnitCost is { } unitCost and > 0)
+            {
+                await InventoryCostProjector.ReceiveAsync(
+                    dbContext, transaction, unitCost, purchaseOrder.Currency ?? "JOD", cancellationToken);
+            }
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

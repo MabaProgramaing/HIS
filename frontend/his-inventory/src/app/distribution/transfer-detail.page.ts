@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -18,7 +12,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import {
   StockTransfer,
   StockTransferLine,
@@ -48,10 +42,9 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
   selector: 'his-inventory-transfer-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -66,11 +59,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="transfer-detail">
         @if (loading()) {
           <p>{{ 'common.loading' | translate }}</p>
@@ -229,7 +218,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               }
             </div>
 
-            <div class="transfer-detail__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -261,7 +250,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               {{ line.itemCode }} ({{ 'transfers58.variance' | translate }}: {{ line.varianceQuantity | number: '1.0-4' }})
             </p>
 
-            <label class="transfer-detail__field" for="resolve-resolution">
+            <label class="inventory-field" for="resolve-resolution">
               {{ 'transfers58.resolution' | translate }}
               <p-select
                 inputId="resolve-resolution"
@@ -272,12 +261,12 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               />
             </label>
 
-            <label class="transfer-detail__field" for="resolve-note">
+            <label class="inventory-field" for="resolve-note">
               {{ 'common.notes' | translate }}
               <input id="resolve-note" pInputText formControlName="note" />
             </label>
 
-            <div class="transfer-detail__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -290,7 +279,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './transfer-detail.page.scss',
 })

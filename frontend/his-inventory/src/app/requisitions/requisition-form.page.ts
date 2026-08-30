@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -25,9 +25,8 @@ import { RequisitionService } from './requisition.service';
   selector: 'his-inventory-requisition-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ReactiveFormsModule,
     ButtonModule,
     CardModule,
@@ -36,11 +35,7 @@ import { RequisitionService } from './requisition.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="requisition-form">
         <p-button
           severity="secondary"
@@ -53,7 +48,7 @@ import { RequisitionService } from './requisition.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="requisition-form__form">
-            <label class="requisition-form__field" for="req-warehouse">
+            <label class="inventory-field" for="req-warehouse">
               {{ 'requisitions.departmentWarehouse' | translate }} <span aria-hidden="true">*</span>
               <p-select
                 inputId="req-warehouse"
@@ -68,7 +63,7 @@ import { RequisitionService } from './requisition.service';
               <p class="requisition-form__warning">{{ 'requisitions.noFacilityWarning' | translate }}</p>
             }
 
-            <label class="requisition-form__field" for="req-priority">
+            <label class="inventory-field" for="req-priority">
               {{ 'requisitions.priority' | translate }}
               <p-select inputId="req-priority" formControlName="priority" [options]="priorities">
                 <ng-template #selectedItem let-v>{{ 'requisitionPriority.' + v | translate }}</ng-template>
@@ -76,7 +71,7 @@ import { RequisitionService } from './requisition.service';
               </p-select>
             </label>
 
-            <label class="requisition-form__field">
+            <label class="inventory-field">
               {{ 'requisitions.businessPurpose' | translate }}
               <input pInputText formControlName="businessPurpose" />
             </label>
@@ -85,7 +80,7 @@ import { RequisitionService } from './requisition.service';
             <div formArrayName="lines" class="requisition-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="requisition-form__line">
-                  <label class="requisition-form__field" [attr.for]="'req-item-' + i">
+                  <label class="inventory-field" [attr.for]="'req-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'req-item-' + i"
@@ -98,7 +93,7 @@ import { RequisitionService } from './requisition.service';
                       [placeholder]="'items.list.searchPlaceholder' | translate"
                     />
                   </label>
-                  <label class="requisition-form__field" [attr.for]="'req-uom-' + i">
+                  <label class="inventory-field" [attr.for]="'req-uom-' + i">
                     {{ 'items.form.uomLabel' | translate }}
                     <p-select
                       [inputId]="'req-uom-' + i"
@@ -109,22 +104,22 @@ import { RequisitionService } from './requisition.service';
                       [placeholder]="'items.form.uomLabel' | translate"
                     />
                   </label>
-                  <label class="requisition-form__field">
+                  <label class="inventory-field">
                     {{ 'requisitions.quantity' | translate }}
                     <input pInputText type="number" step="0.0001" formControlName="quantity" />
                   </label>
-                  <label class="requisition-form__field">
+                  <label class="inventory-field">
                     {{ 'requisitions.estimatedUnitCost' | translate }}
                     <input pInputText type="number" step="0.0001" formControlName="estimatedUnitCost" />
                   </label>
-                  <label class="requisition-form__field" [attr.for]="'req-urg-' + i">
+                  <label class="inventory-field" [attr.for]="'req-urg-' + i">
                     {{ 'requisitions.urgency' | translate }}
                     <p-select [inputId]="'req-urg-' + i" formControlName="urgency" [options]="urgencies">
                       <ng-template #selectedItem let-v>{{ 'requisitionUrgency.' + v | translate }}</ng-template>
                       <ng-template #item let-v>{{ 'requisitionUrgency.' + v | translate }}</ng-template>
                     </p-select>
                   </label>
-                  <label class="requisition-form__field">
+                  <label class="inventory-field">
                     {{ 'requisitions.justification' | translate }}
                     <input pInputText formControlName="justification" />
                   </label>
@@ -157,8 +152,9 @@ import { RequisitionService } from './requisition.service';
           </form>
         </p-card>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
+  styleUrl: './requisitions.page.scss',
 })
 export class RequisitionFormPage {
   private readonly requisitionService = inject(RequisitionService);

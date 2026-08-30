@@ -398,6 +398,7 @@ public sealed class CompletePickAndIssueCommandHandler(
             {
                 await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
                 await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+                await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
             }
         }
 
@@ -496,6 +497,7 @@ public sealed class ConfirmRequisitionReceiptCommandHandler(
             {
                 await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
                 await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+                await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
             }
         }
 

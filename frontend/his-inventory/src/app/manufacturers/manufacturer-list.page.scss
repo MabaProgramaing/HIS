@@ -18,29 +18,9 @@
   margin-bottom: var(--gl-space-3);
 }
 
-.manufacturer-list__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  margin-bottom: var(--gl-space-4);
-  font-size: var(--gl-font-size-sm);
-}
-
 .manufacturer-list__form {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-3);
 }
 
-.manufacturer-list__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-}
-
-.manufacturer-list__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--gl-space-2);
-}

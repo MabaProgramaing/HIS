@@ -2,13 +2,7 @@ import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -20,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Supplier } from '../suppliers/supplier.models';
@@ -61,10 +55,9 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
   selector: 'his-inventory-consignment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -81,22 +74,13 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="consignment">
-        <header class="consignment__header">
-          <div>
-            <h1>{{ 'nav.consignment' | translate }}</h1>
-            <p class="consignment__subtitle">{{ 'consignment.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:consignment:write')) {
-            <p-button [label]="'consignment.create' | translate" (onClick)="openCreate()" />
+    <his-inventory-page [title]="'nav.consignment' | translate"
+      [subtitle]="'consignment.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:consignment:write')) {
+            <p-button
+          actions [label]="'consignment.create' | translate" (onClick)="openCreate()" />
           }
-        </header>
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
           <p-tablist>
@@ -330,7 +314,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="creating()"
@@ -340,7 +324,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
         [header]="'consignment.createDialogTitle' | translate"
       >
         <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="consignment__form">
-          <label class="consignment__field" for="csg-supplier">
+          <label class="inventory-field" for="csg-supplier">
             {{ 'common.supplier' | translate }}
             <p-select
               inputId="csg-supplier"
@@ -353,7 +337,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="consignment__field" for="csg-warehouse">
+          <label class="inventory-field" for="csg-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
               inputId="csg-warehouse"
@@ -364,7 +348,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="consignment__field" for="csg-model">
+          <label class="inventory-field" for="csg-model">
             {{ 'consignment.model' | translate }}
             <p-select
               inputId="csg-model"
@@ -375,22 +359,22 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             />
           </label>
 
-          <label class="consignment__field" for="csg-from">
+          <label class="inventory-field" for="csg-from">
             {{ 'consignment.effectiveFrom' | translate }}
             <input id="csg-from" pInputText type="date" formControlName="effectiveFrom" />
           </label>
 
-          <label class="consignment__field" for="csg-to">
+          <label class="inventory-field" for="csg-to">
             {{ 'consignment.effectiveTo' | translate }}
             <input id="csg-to" pInputText type="date" formControlName="effectiveTo" />
           </label>
 
-          <label class="consignment__field" for="csg-settlement">
+          <label class="inventory-field" for="csg-settlement">
             {{ 'consignment.settlementDays' | translate }}
             <input id="csg-settlement" pInputText type="number" min="0" formControlName="settlementDays" />
           </label>
 
-          <label class="consignment__field" for="csg-external">
+          <label class="inventory-field" for="csg-external">
             {{ 'recalls.externalReference' | translate }}
             <input id="csg-external" pInputText formControlName="externalReference" />
           </label>
@@ -399,7 +383,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             {{ 'consignment.createHint' | translate }}
           </p-message>
 
-          <div class="consignment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -426,12 +410,12 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
         [header]="'consignment.invoiceDialogTitle' | translate"
       >
         <form [formGroup]="invoiceForm" (ngSubmit)="submitInvoice()" class="consignment__form">
-          <label class="consignment__field" for="csg-invoice-ref">
+          <label class="inventory-field" for="csg-invoice-ref">
             {{ 'consignment.invoiceReference' | translate }}
             <input id="csg-invoice-ref" pInputText formControlName="supplierInvoiceReference" />
           </label>
 
-          <div class="consignment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -456,12 +440,12 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             {{ 'consignment.disputeHint' | translate }}
           </p-message>
 
-          <label class="consignment__field" for="csg-dispute-reason">
+          <label class="inventory-field" for="csg-dispute-reason">
             {{ 'requisitions58.reason' | translate }}
             <input id="csg-dispute-reason" pInputText formControlName="reason" />
           </label>
 
-          <div class="consignment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -478,8 +462,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './consignment-list.page.scss',
 })
 export class ConsignmentListPage {

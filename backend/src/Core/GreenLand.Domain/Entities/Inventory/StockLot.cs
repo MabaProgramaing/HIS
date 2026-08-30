@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Inventory;
 
 namespace GreenLand.Domain.Entities.Inventory;
 
@@ -104,4 +105,26 @@ public sealed class StockLot : AuditableEntity
     /// Irreversible by design: stock that has been paid for does not become the supplier's again.
     /// </summary>
     public void TakeOwnership() => ConsignmentAgreementId = null;
+
+    /// <summary>
+    /// Flags this lot as approaching expiry (spec §18.2, §36). Raised by the expiry sweep rather than
+    /// stored, because "expiring soon" is a fact about today rather than a property of the lot: the
+    /// same lot is not expiring soon a year earlier.
+    /// </summary>
+    public void RaiseExpiringSoon(int daysRemaining, decimal quantityAtRisk)
+    {
+        if (ExpiryDate is not { } expiry)
+            throw new InvalidOperationException("This lot has no expiry date.");
+
+        AddDomainEvent(new StockExpiringSoonDomainEvent(Id, ItemId, LotNumber, expiry, daysRemaining, quantityAtRisk));
+    }
+
+    /// <summary>Flags this lot as expired (spec §18.2, §36).</summary>
+    public void RaiseExpired(decimal quantityExpired)
+    {
+        if (ExpiryDate is not { } expiry)
+            throw new InvalidOperationException("This lot has no expiry date.");
+
+        AddDomainEvent(new StockExpiredDomainEvent(Id, ItemId, LotNumber, expiry, quantityExpired));
+    }
 }

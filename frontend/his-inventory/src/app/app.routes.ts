@@ -271,9 +271,23 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./classification/classification.page').then((m) => m.ClassificationPage),
       },
       {
+        path: 'supplier-contracts',
+        loadComponent: () =>
+          import('./supplier-contracts/supplier-contract-list.page').then((m) => m.SupplierContractListPage),
+      },
+      {
+        path: 'supplier-contracts/:id',
+        loadComponent: () =>
+          import('./supplier-contracts/supplier-contract-detail.page').then((m) => m.SupplierContractDetailPage),
+      },
+      {
         path: 'supplier-scorecards',
         loadComponent: () =>
           import('./supplier-scorecards/scorecard.page').then((m) => m.ScorecardPage),
+      },
+      {
+        path: 'spec-reports',
+        loadComponent: () => import('./spec-reports/spec-reports.page').then((m) => m.SpecReportsPage),
       },
       {
         path: 'analytics',
