@@ -86,4 +86,7 @@ export interface OpenEncounterBoardItem {
   reason: string;
   facility: string;
   startedAt: string;
+  departmentItemId: string | null;
+  departmentName: string | null;
+  providerId: string | null;
 }

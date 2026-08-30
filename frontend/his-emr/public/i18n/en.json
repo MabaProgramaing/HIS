@@ -1181,7 +1181,9 @@
       "anyVisitType": "Any visit type",
       "seenSince": "Seen since",
       "currentlyAdmitted": "Currently admitted",
-      "clearFilters": "Clear filters"
+      "clearFilters": "Clear filters",
+      "groupByDepartment": "Group by department",
+      "noEncountersInProgress": "No encounters in progress."
     },
     "tab": {
       "accessLog": "Access Log",

@@ -1181,7 +1181,9 @@
       "anyVisitType": "أي نوع زيارة",
       "seenSince": "روجع منذ",
       "currentlyAdmitted": "مُنوَّم حالياً",
-      "clearFilters": "مسح الفلاتر"
+      "clearFilters": "مسح الفلاتر",
+      "groupByDepartment": "تجميع حسب القسم",
+      "noEncountersInProgress": "لا توجد زيارات جارية."
     },
     "tab": {
       "accessLog": "سجل الوصول",

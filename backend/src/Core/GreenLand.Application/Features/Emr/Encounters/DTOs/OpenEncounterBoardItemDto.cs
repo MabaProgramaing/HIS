@@ -9,4 +9,7 @@ public sealed record OpenEncounterBoardItemDto(
     string EncounterType,
     string Reason,
     string Facility,
-    DateTimeOffset StartedAt);
+    DateTimeOffset StartedAt,
+    Guid? DepartmentItemId,
+    string? DepartmentName,
+    Guid? ProviderId);
