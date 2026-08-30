@@ -4,8 +4,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { MessageModule } from 'primeng/message';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { DisposalRequest, DisposalRequestStatus } from './disposal.models';
 import { DisposalService } from './disposal.service';
 
@@ -34,6 +37,9 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    MessageModule,
+    SkeletonModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -43,106 +49,128 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
   ],
   template: `
     <his-inventory-page bare>
-      <div class="disposal-detail">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'disposals.backToList' | translate"
-          routerLink="/disposals"
-        />
+      @if (disposal(); as record) {
+        <his-inventory-detail-page
+          [title]="record.number"
+          backLink="/disposals"
+          [backLabel]="'disposals.backToList' | translate"
+        >
+          <span detail-subtitle>{{ record.itemCode }} &mdash; {{ record.itemName | localizedName: record.itemArabicName }}</span>
 
-        @if (disposal(); as record) {
-          <header class="disposal-detail__header">
-            <div class="disposal-detail__title-row">
-              <h1>{{ record.number }}</h1>
-              <p-tag
-                [severity]="statusSeverity(record.status)"
-                [value]="'disposals.statusValue.' + record.status | translate"
-              />
+          <p-tag
+            detail-status
+            [severity]="statusSeverity(record.status)"
+            [value]="'disposals.statusValue.' + record.status | translate"
+          />
+
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.quantity' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.quantity | number: '1.0-4' }}</span>
             </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.warehouseName | localizedName: record.warehouseArabicName }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'disposals.reason' | translate }}</span>
+              <span class="inventory-facts__value">{{ 'disposals.reasonValue.' + record.reason | translate }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'disposals.method' | translate }}</span>
+              <span class="inventory-facts__value">{{ 'disposals.methodValue.' + record.method | translate }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'disposals.sourceStatus' | translate }}</span>
+              <span class="inventory-facts__value">{{ 'disposals.sourceStatusValue.' + record.sourceStockStatus | translate }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.lotNumber' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.lotNumber ?? '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'disposals.estimatedValue' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ record.estimatedValue !== null ? (record.estimatedValue | number: '1.2-2') : '&mdash;' }}
+              </span>
+            </div>
+          </ng-container>
 
-            <dl class="disposal-detail__meta">
-              <dt>{{ 'common.item' | translate }}</dt>
-              <dd>{{ record.itemCode }} — {{ record.itemName | localizedName: record.itemArabicName }}</dd>
+          <ng-container detail-banners>
+            @if (record.rejectionReason) {
+              <p-message severity="error" [closable]="false">
+                {{ 'disposals.rejectionReason' | translate }}: {{ record.rejectionReason }}
+              </p-message>
+            }
+          </ng-container>
 
-              <dt>{{ 'common.quantity' | translate }}</dt>
-              <dd>{{ record.quantity | number: '1.0-4' }}</dd>
-
-              <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ record.warehouseName | localizedName: record.warehouseArabicName }}</dd>
-
-              <dt>{{ 'disposals.sourceStatus' | translate }}</dt>
-              <dd>{{ 'disposals.sourceStatusValue.' + record.sourceStockStatus | translate }}</dd>
-
-              <dt>{{ 'disposals.reason' | translate }}</dt>
-              <dd>{{ 'disposals.reasonValue.' + record.reason | translate }}</dd>
-
-              <dt>{{ 'disposals.method' | translate }}</dt>
-              <dd>{{ 'disposals.methodValue.' + record.method | translate }}</dd>
-
-              <dt>{{ 'recalls.lotNumber' | translate }}</dt>
-              <dd>{{ record.lotNumber ?? '—' }}</dd>
-
-              <dt>{{ 'disposals.estimatedValue' | translate }}</dt>
-              <dd>{{ record.estimatedValue !== null ? (record.estimatedValue | number: '1.2-2') : '—' }}</dd>
+          <!-- Disposal is the one movement with no reversing entry, so the evidence is the point of
+               the page and stays in full view rather than behind a tab. -->
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">{{ 'disposals.justificationSection' | translate }}</h2>
+            <dl class="inventory-facts inventory-facts--stacked">
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'disposals.justification' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.justification }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'replenishment.notes' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.notes ?? '&mdash;' }}</dd>
+              </div>
             </dl>
-          </header>
+          </section>
 
-          <h2 class="inventory-section-title">{{ 'disposals.justificationSection' | translate }}</h2>
-          <div class="disposal-detail__card">
-            <dl class="disposal-detail__meta">
-              <dt>{{ 'disposals.justification' | translate }}</dt>
-              <dd>{{ record.justification }}</dd>
-
-              <dt>{{ 'replenishment.notes' | translate }}</dt>
-              <dd>{{ record.notes ?? '—' }}</dd>
-
-              @if (record.rejectionReason) {
-                <dt>{{ 'disposals.rejectionReason' | translate }}</dt>
-                <dd>{{ record.rejectionReason }}</dd>
-              }
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">{{ 'disposals.approvalTrail' | translate }}</h2>
+            <dl class="inventory-facts inventory-facts--stacked">
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'disposals.requestedAt' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.requestedAt | date: 'medium' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'disposals.approvedAt' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.approvedAt ? (record.approvedAt | date: 'medium') : '&mdash;' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'disposals.disposedAt' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.disposedAt ? (record.disposedAt | date: 'medium') : '&mdash;' }}</dd>
+              </div>
             </dl>
-          </div>
+            <p class="inventory-section-hint">{{ 'disposals.approvalHint' | translate }}</p>
+          </section>
 
-          <h2 class="inventory-section-title">{{ 'disposals.approvalTrail' | translate }}</h2>
-          <div class="disposal-detail__card">
-            <dl class="disposal-detail__meta">
-              <dt>{{ 'disposals.requestedAt' | translate }}</dt>
-              <dd>{{ record.requestedAt | date: 'medium' }}</dd>
-
-              <dt>{{ 'disposals.approvedAt' | translate }}</dt>
-              <dd>{{ record.approvedAt ? (record.approvedAt | date: 'medium') : '—' }}</dd>
-
-              <dt>{{ 'disposals.disposedAt' | translate }}</dt>
-              <dd>{{ record.disposedAt ? (record.disposedAt | date: 'medium') : '—' }}</dd>
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">{{ 'disposals.destructionEvidence' | translate }}</h2>
+            <dl class="inventory-facts inventory-facts--stacked">
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'disposals.certificateReference' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.destructionCertificateReference ?? '&mdash;' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'disposals.witness' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.witnessedByUserId ?? '&mdash;' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.ledgerEntry' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.postedTransactionId ?? ('disposals.notDestroyedYet' | translate) }}</dd>
+              </div>
             </dl>
-
-            <p class="disposal-detail__hint">{{ 'disposals.approvalHint' | translate }}</p>
-          </div>
-
-          <h2 class="inventory-section-title">{{ 'disposals.destructionEvidence' | translate }}</h2>
-          <div class="disposal-detail__card">
-            <dl class="disposal-detail__meta">
-              <dt>{{ 'disposals.certificateReference' | translate }}</dt>
-              <dd>{{ record.destructionCertificateReference ?? '—' }}</dd>
-
-              <dt>{{ 'disposals.witness' | translate }}</dt>
-              <dd>{{ record.witnessedByUserId ?? '—' }}</dd>
-
-              <dt>{{ 'returns.ledgerEntry' | translate }}</dt>
-              <dd>{{ record.postedTransactionId ?? ('disposals.notDestroyedYet' | translate) }}</dd>
-            </dl>
-
-            <p class="disposal-detail__hint">{{ 'disposals.evidenceHint' | translate }}</p>
-          </div>
-        } @else if (!loading()) {
-          <div class="inventory-empty">
-            <span class="inventory-empty__icon"><i class="pi pi-trash" aria-hidden="true"></i></span>
-            <p class="inventory-empty__title">{{ 'disposals.notFound' | translate }}</p>
-          </div>
-        }
-      </div>
+            <p class="inventory-section-hint">{{ 'disposals.evidenceHint' | translate }}</p>
+          </section>
+        </his-inventory-detail-page>
+      } @else if (loading()) {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="16rem" />
+        </div>
+      } @else {
+        <div class="inventory-empty">
+          <span class="inventory-empty__icon"><i class="pi pi-trash" aria-hidden="true"></i></span>
+          <p class="inventory-empty__title">{{ 'disposals.notFound' | translate }}</p>
+          <a routerLink="/disposals">{{ 'disposals.backToList' | translate }}</a>
+        </div>
+      }
     </his-inventory-page>
   `,
   styleUrl: './disposal-detail.page.scss',

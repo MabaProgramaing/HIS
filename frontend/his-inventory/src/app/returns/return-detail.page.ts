@@ -4,8 +4,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { ReturnDisposition, ReturnTransaction, ReturnTransactionStatus } from './return.models';
 import { ReturnService } from './return.service';
 
@@ -31,6 +33,8 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    SkeletonModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -40,92 +44,106 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
   ],
   template: `
     <his-inventory-page bare>
-      <div class="return-detail">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'returns.backToList' | translate"
-          routerLink="/returns"
-        />
+      @if (returnTransaction(); as record) {
+        <his-inventory-detail-page
+          [title]="record.number"
+          backLink="/returns"
+          [backLabel]="'returns.backToList' | translate"
+        >
+          <span detail-subtitle>{{ record.itemCode }} &mdash; {{ record.itemName | localizedName: record.itemArabicName }}</span>
 
-        @if (returnTransaction(); as record) {
-          <header class="return-detail__header">
-            <div class="return-detail__title-row">
-              <h1>{{ record.number }}</h1>
-              <p-tag
-                [severity]="statusSeverity(record.status)"
-                [value]="'returns.statusValue.' + record.status | translate"
-              />
-              <p-tag
-                [severity]="dispositionSeverity(record.disposition)"
-                [value]="'returns.dispositionValue.' + record.disposition | translate"
-              />
+          <ng-container detail-status>
+            <p-tag [severity]="statusSeverity(record.status)" [value]="'returns.statusValue.' + record.status | translate" />
+            <p-tag
+              [severity]="dispositionSeverity(record.disposition)"
+              [value]="'returns.dispositionValue.' + record.disposition | translate"
+            />
+          </ng-container>
+
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.quantity' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.quantity | number: '1.0-4' }}</span>
             </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.warehouseName | localizedName: record.warehouseArabicName }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'returns.type' | translate }}</span>
+              <span class="inventory-facts__value">{{ 'returns.typeValue.' + record.returnType | translate }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'returns.condition' | translate }}</span>
+              <span class="inventory-facts__value">{{ 'returns.conditionValue.' + record.condition | translate }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.lotNumber' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.lotNumber ?? '&mdash;' }}</span>
+            </div>
+          </ng-container>
 
-            <dl class="return-detail__meta">
-              <dt>{{ 'common.item' | translate }}</dt>
-              <dd>{{ record.itemCode }} — {{ record.itemName | localizedName: record.itemArabicName }}</dd>
-
-              <dt>{{ 'common.quantity' | translate }}</dt>
-              <dd>{{ record.quantity | number: '1.0-4' }}</dd>
-
-              <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ record.warehouseName | localizedName: record.warehouseArabicName }}</dd>
-
-              <dt>{{ 'returns.type' | translate }}</dt>
-              <dd>{{ 'returns.typeValue.' + record.returnType | translate }}</dd>
-
-              <dt>{{ 'returns.condition' | translate }}</dt>
-              <dd>{{ 'returns.conditionValue.' + record.condition | translate }}</dd>
-
-              <dt>{{ 'recalls.lotNumber' | translate }}</dt>
-              <dd>{{ record.lotNumber ?? '—' }}</dd>
+          <!-- No collection to tab, so the two remaining groups stay as sections. They are the
+               reason this page exists -- why the stock was treated the way it was, and the ledger
+               trail an auditor asks for -- so they read better in full than behind a tab. -->
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">{{ 'returns.whyReturned' | translate }}</h2>
+            <dl class="inventory-facts inventory-facts--stacked">
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'requisitions58.reason' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.reason }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.evidence' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.evidenceNote ?? '&mdash;' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.sourceDocument' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.sourceDocumentReference ?? '&mdash;' }}</dd>
+              </div>
             </dl>
-          </header>
+          </section>
 
-          <h2 class="inventory-section-title">{{ 'returns.whyReturned' | translate }}</h2>
-          <div class="return-detail__card">
-            <dl class="return-detail__meta">
-              <dt>{{ 'requisitions58.reason' | translate }}</dt>
-              <dd>{{ record.reason }}</dd>
-
-              <dt>{{ 'returns.evidence' | translate }}</dt>
-              <dd>{{ record.evidenceNote ?? '—' }}</dd>
-
-              <dt>{{ 'returns.sourceDocument' | translate }}</dt>
-              <dd>{{ record.sourceDocumentReference ?? '—' }}</dd>
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">{{ 'returns.auditTrail' | translate }}</h2>
+            <dl class="inventory-facts inventory-facts--stacked">
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.returnedAt' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.returnedAt | date: 'medium' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.postedAt' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.postedAt ? (record.postedAt | date: 'medium') : '&mdash;' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.ledgerEntry' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.postedTransactionId ?? ('returns.notPostedYet' | translate) }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'returns.originalIssue' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.sourceTransactionId ?? '&mdash;' }}</dd>
+              </div>
+              <div class="inventory-facts__item">
+                <dt class="inventory-facts__label">{{ 'warehouseTransfers.detail.created' | translate }}</dt>
+                <dd class="inventory-facts__value">{{ record.createdAt | date: 'medium' }}</dd>
+              </div>
             </dl>
-          </div>
-
-          <h2 class="inventory-section-title">{{ 'returns.auditTrail' | translate }}</h2>
-          <div class="return-detail__card">
-            <dl class="return-detail__meta">
-              <dt>{{ 'returns.returnedAt' | translate }}</dt>
-              <dd>{{ record.returnedAt | date: 'medium' }}</dd>
-
-              <dt>{{ 'returns.postedAt' | translate }}</dt>
-              <dd>{{ record.postedAt ? (record.postedAt | date: 'medium') : '—' }}</dd>
-
-              <dt>{{ 'returns.ledgerEntry' | translate }}</dt>
-              <dd>{{ record.postedTransactionId ?? ('returns.notPostedYet' | translate) }}</dd>
-
-              <dt>{{ 'returns.originalIssue' | translate }}</dt>
-              <dd>{{ record.sourceTransactionId ?? '—' }}</dd>
-
-              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
-              <dd>{{ record.createdAt | date: 'medium' }}</dd>
-            </dl>
-
-            <p class="return-detail__hint">{{ 'returns.ledgerHint' | translate }}</p>
-          </div>
-        } @else if (!loading()) {
-          <div class="inventory-empty">
-            <span class="inventory-empty__icon"><i class="pi pi-undo" aria-hidden="true"></i></span>
-            <p class="inventory-empty__title">{{ 'returns.notFound' | translate }}</p>
-          </div>
-        }
-      </div>
+            <p class="inventory-section-hint">{{ 'returns.ledgerHint' | translate }}</p>
+          </section>
+        </his-inventory-detail-page>
+      } @else if (loading()) {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="16rem" />
+        </div>
+      } @else {
+        <div class="inventory-empty">
+          <span class="inventory-empty__icon"><i class="pi pi-undo" aria-hidden="true"></i></span>
+          <p class="inventory-empty__title">{{ 'returns.notFound' | translate }}</p>
+          <a routerLink="/returns">{{ 'returns.backToList' | translate }}</a>
+        </div>
+      }
     </his-inventory-page>
   `,
   styleUrl: './return-detail.page.scss',

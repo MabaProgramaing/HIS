@@ -277,6 +277,15 @@ gl-app-shell-layout .gl-shell__main {
   }
 }
 
+// A titled block within a page. The gap between a heading and what it heads is deliberately
+// smaller than the gap between one section and the next, so grouping is visible without a border
+// around everything.
+.inventory-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
 // Key facts about a record, run along the top of a detail page.
 .inventory-facts {
   @include inventorypage.fact-strip;
