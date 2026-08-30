@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { PermissionService, ToastService } from '@greenland/his-shared';
+import {PermissionService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,6 +10,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PurchaseRequisitionStatus, PurchaseRequisitionSummary } from './requisition.models';
 import { RequisitionService } from './requisition.service';
@@ -46,6 +47,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
   imports: [
     ClickableRowDirective,
     InventoryPageComponent,
+    InventoryListPageComponent,
     RouterLink,
     DatePipe,
     DecimalPipe,
@@ -71,32 +73,39 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
         />
       }
 
-      <div class="requisitions__filters">
-        <div class="inventory-field">
-          <label for="req-status">{{ 'common.status' | translate }}</label>
-          <p-select
-            inputId="req-status"
-            [options]="statusOptions"
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusChange($event)"
-            [placeholder]="'requisitions.allStatuses' | translate"
-          >
-            <ng-template #selectedItem let-v>{{
-              v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate)
-            }}</ng-template>
-            <ng-template #item let-v>{{
-              v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate)
-            }}</ng-template>
-          </p-select>
-        </div>
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="requisitions().length"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+          <div class="inventory-field">
+            <label for="req-status">{{ 'common.status' | translate }}</label>
+            <p-select
+              inputId="req-status"
+              [options]="statusOptions"
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusChange($event)"
+              [placeholder]="'requisitions.allStatuses' | translate"
+            >
+              <ng-template #selectedItem let-v>{{
+                v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate)
+              }}</ng-template>
+              <ng-template #item let-v>{{
+                v ? ('requisitionStatus.' + v | translate) : ('requisitions.allStatuses' | translate)
+              }}</ng-template>
+            </p-select>
+          </div>
 
-        <div class="inventory-checkbox">
-          <p-checkbox inputId="req-mine" [ngModel]="mineOnly()" (ngModelChange)="onMineChange($event)" [binary]="true" />
-          <label for="req-mine">{{ 'requisitions.mineOnly' | translate }}</label>
-        </div>
-      </div>
+          <div class="inventory-checkbox">
+            <p-checkbox inputId="req-mine" [ngModel]="mineOnly()" (ngModelChange)="onMineChange($event)" [binary]="true" />
+            <label for="req-mine">{{ 'requisitions.mineOnly' | translate }}</label>
+          </div>
+        </ng-container>
 
-      <div class="requisitions__card">
         <p-table [value]="requisitions()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
           <ng-template #header>
             <tr>
@@ -134,7 +143,7 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
             </tr>
           </ng-template>
         </p-table>
-      </div>
+      </his-inventory-list-page>
     </his-inventory-page>
   `,
   styleUrl: './requisitions.page.scss',
@@ -142,7 +151,6 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
 export class RequisitionListPage {
   private readonly requisitionService = inject(RequisitionService);
   private readonly router = inject(Router);
-  private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
@@ -150,6 +158,29 @@ export class RequisitionListPage {
   protected readonly statusFilter = signal<PurchaseRequisitionStatus | null>(null);
   protected readonly mineOnly = signal(false);
   protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly loading = signal(false);
+
+  /**
+   * A load failure belongs in place of the table. As a toast it vanished after a few seconds and
+   * left an empty table behind, which reads exactly like "you have no requisitions".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+    const status = this.statusFilter();
+
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('requisitionStatus.' + status)}`);
+    }
+
+    if (this.mineOnly()) {
+      chips.push(this.translate.instant('requisitions.mineOnly'));
+    }
+
+    return chips;
+  });
 
   constructor() {
     this.load();
@@ -169,14 +200,33 @@ export class RequisitionListPage {
     this.load();
   }
 
+  protected clearFilters(): void {
+    this.statusFilter.set(null);
+    this.mineOnly.set(false);
+    this.load();
+  }
+
+  protected reload(): void {
+    this.load();
+  }
+
   protected open(r: PurchaseRequisitionSummary): void {
     this.router.navigate(['/requisitions', r.id]);
   }
 
   private load(): void {
+    this.loading.set(true);
+    this.loadError.set(null);
+
     this.requisitionService.list(this.statusFilter(), null, this.mineOnly()).subscribe({
-      next: (list) => this.requisitions.set(list),
-      error: () => this.toastService.error(this.translate.instant('requisitions.loadError')),
+      next: (list) => {
+        this.requisitions.set(list);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(this.translate.instant('requisitions.loadError'));
+        this.loading.set(false);
+      },
     });
   }
 }

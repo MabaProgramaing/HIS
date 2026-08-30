@@ -5,15 +5,6 @@
 // no card, an unaligned filter row, a detached checkbox label, and a bare "No results found" where
 // the empty state belongs.
 
-.requisitions__filters {
-  @include page.filter-bar;
-}
-
-.requisitions__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .requisitions__code {
   font-weight: 600;
 }
@@ -28,14 +19,6 @@
   gap: var(--gl-space-4);
 }
 
-.requisitions__section {
-  @include page.card;
-  padding: var(--gl-space-5);
-}
-
-.requisitions__hint {
-  @include page.field-hint;
-}
 // This folder shipped without a stylesheet, so every class its templates reference rendered as
 // unstyled markup: no page frame, no card, and form fields stacked with no spacing at all.
 

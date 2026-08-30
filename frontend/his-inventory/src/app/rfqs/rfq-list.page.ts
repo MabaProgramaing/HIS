@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {PermissionService, ToastService} from '@greenland/his-shared';
+import {PermissionService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { RfqStatus, RfqSummary } from './rfq.models';
 import { RfqService } from './rfq.service';
@@ -31,6 +32,7 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
     ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -47,23 +49,30 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
         <p-button actions icon="pi pi-plus" [label]="'rfqs.newButton' | translate" routerLink="/rfqs/new" />
       }
 
-      <div class="rfqs__filters">
-        <div class="inventory-field">
-          <label for="rfq-status">{{ 'common.status' | translate }}</label>
-          <p-select
-            inputId="rfq-status"
-            [options]="statusOptions"
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusChange($event)"
-            [placeholder]="'rfqs.allStatuses' | translate"
-          >
-            <ng-template #selectedItem let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
-            <ng-template #item let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
-          </p-select>
-        </div>
-      </div>
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="rfqs().length"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+          <div class="inventory-field">
+            <label for="rfq-status">{{ 'common.status' | translate }}</label>
+            <p-select
+              inputId="rfq-status"
+              [options]="statusOptions"
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusChange($event)"
+              [placeholder]="'rfqs.allStatuses' | translate"
+            >
+              <ng-template #selectedItem let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
+              <ng-template #item let-v>{{ v ? ('rfqStatus.' + v | translate) : ('rfqs.allStatuses' | translate) }}</ng-template>
+            </p-select>
+          </div>
+        </ng-container>
 
-      <div class="rfqs__card">
         <p-table [value]="rfqs()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
           <ng-template #header>
             <tr>
@@ -99,7 +108,7 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
             </tr>
           </ng-template>
         </p-table>
-      </div>
+      </his-inventory-list-page>
     </his-inventory-page>
   `,
   styleUrl: './rfqs.page.scss',
@@ -107,13 +116,29 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
 export class RfqListPage {
   private readonly rfqService = inject(RfqService);
   private readonly router = inject(Router);
-  private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly rfqs = signal<RfqSummary[]>([]);
   protected readonly statusFilter = signal<RfqStatus | null>(null);
   protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly loading = signal(false);
+
+  /**
+   * A load failure belongs in place of the table. As a toast it vanished after a few seconds
+   * and left an empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const value = this.statusFilter();
+
+    return value
+      ? [`${this.translate.instant('common.status')}: ${this.translate.instant('rfqStatus.' + value)}`]
+      : [];
+  });
+
 
   constructor() {
     this.load();
@@ -132,10 +157,27 @@ export class RfqListPage {
     this.router.navigate(['/rfqs', r.id]);
   }
 
+  protected clearFilters(): void {
+    this.statusFilter.set(null);
+    this.load();
+  }
+
+  protected reload(): void {
+    this.load();
+  }
+
   private load(): void {
+    this.loading.set(true);
+    this.loadError.set(null);
     this.rfqService.list(this.statusFilter()).subscribe({
-      next: (list) => this.rfqs.set(list),
-      error: () => this.toastService.error(this.translate.instant('rfqs.loadError')),
+      next: (list) => {
+        this.rfqs.set(list);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(this.translate.instant('rfqs.loadError'));
+        this.loading.set(false);
+      },
     });
   }
 }

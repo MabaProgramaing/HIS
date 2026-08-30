@@ -3,15 +3,6 @@
 
 // This folder had no stylesheet at all, so its three pages rendered unstyled.
 
-.rfqs__filters {
-  @include page.filter-bar;
-}
-
-.rfqs__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .rfqs__code {
   font-weight: 600;
 }
@@ -20,20 +11,12 @@
   @include layout.clickable-row;
 }
 
-.rfqs__section {
-  @include page.card;
-  padding: var(--gl-space-5);
-}
-
 .rfqs__form {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
 }
 
-.rfqs__hint {
-  @include page.field-hint;
-}
 // This folder shipped without a stylesheet, so every class its templates reference rendered as
 // unstyled markup: no page frame, no card, and form fields stacked with no spacing at all.
 
