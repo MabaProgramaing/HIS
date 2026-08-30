@@ -116,10 +116,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         </header>
 
         @if (!loading() && !bannerDismissed() && (shortageCount() > 0 || expiringStockCount() > 0)) {
-          <div
-            role="alert"
-            style="display: flex; gap: 0.75rem; padding: 1rem; border-radius: 8px; background: #fef3c7; color: #92400e"
-          >
+          <div role="alert" class="dashboard__alert">
             <i class="pi pi-bell" aria-hidden="true"></i>
             <div style="flex: 1; min-width: 0">
               @if (shortageCount() > 0) {

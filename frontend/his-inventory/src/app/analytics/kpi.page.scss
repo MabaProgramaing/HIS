@@ -93,7 +93,7 @@
 }
 
 .kpis__row--breached td {
-  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+  background: var(--gl-color-danger-bg);
 }
 
 .kpis__none {
@@ -166,12 +166,12 @@
 }
 
 .kpis__row--stagnant td {
-  background: color-mix(in srgb, var(--p-orange-500) 8%, transparent);
+  background: var(--gl-color-warning-bg);
 }
 
 .kpis__stagnant {
   font-weight: 600;
-  color: var(--p-orange-500);
+  color: var(--gl-color-warning-fg);
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

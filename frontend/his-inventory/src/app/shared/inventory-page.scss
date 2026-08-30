@@ -51,7 +51,11 @@
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
-  box-shadow: var(--gl-shadow-sm);
+
+  // --gl-shadow-card exists precisely for this and was never wired up: it is the softer, cooler
+  // pair tuned for white cards on the tinted canvas, where the generic --gl-shadow-sm reads as a
+  // grey smudge. It also has a dark-theme value, which --gl-shadow-sm does not.
+  box-shadow: var(--gl-shadow-card);
 }
 
 @mixin filter-bar {

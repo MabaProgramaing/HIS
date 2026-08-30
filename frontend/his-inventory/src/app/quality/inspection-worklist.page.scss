@@ -32,7 +32,7 @@
   flex-direction: column;
   gap: var(--gl-space-3);
   padding: 0.75rem 0;
-  border-block-start: 1px solid var(--p-content-border-color);
+  border-block-start: 1px solid var(--gl-color-border);
 }
 
 .inspection-worklist__line-header {
@@ -57,7 +57,7 @@
 }
 
 .inspection-worklist__error {
-  color: var(--p-red-500);
+  color: var(--gl-color-danger-fg);
   font-size: 0.8125rem;
 }
 

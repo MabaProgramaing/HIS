@@ -93,7 +93,7 @@
 }
 
 .classification__row--breached td {
-  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+  background: var(--gl-color-danger-bg);
 }
 
 .classification__none {

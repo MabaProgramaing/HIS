@@ -7,6 +7,17 @@ html, body {
   padding: 0;
 }
 
+// The app never set a background, font or colour globally -- each page pulled them in through the
+// shell mixin instead, so anything outside a page wrapper (dialog overlays, the area behind a short
+// page) fell back to the browser's white. --gl-color-canvas is the tint cards are designed to sit
+// on and had no consumer at all until now.
+body {
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  line-height: var(--gl-line-height-base);
+}
+
 // Wide tables scroll inside their own container so the page itself never
 // scrolls horizontally.
 p-table {
@@ -21,6 +32,12 @@ p-table {
 // not silently change the other seven apps that share the shell.
 gl-app-shell-layout .gl-shell__main {
   min-width: 0;
+
+  // The shell paints --gl-color-bg (white) across its whole body, so cards were white-on-white and
+  // their borders were doing all the work. Tinting the content region is what lets the card
+  // elevation above actually read. Scoped to inventory rather than changed in his-shared, so the
+  // other seven apps keep the flat surface they were designed against.
+  background: var(--gl-color-canvas);
 }
 
 // ---- Inventory shared element classes -------------------------------------------------------
@@ -77,18 +94,18 @@ gl-app-shell-layout .gl-shell__main {
   }
 
   &--warning &__icon {
-    background: #fef3c7;
-    color: #b45309;
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
   }
 
   &--success &__icon {
-    background: #def7ec;
-    color: #03543f;
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
   }
 
   &--danger &__icon {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
   }
 }
 
@@ -106,29 +123,30 @@ gl-app-shell-layout .gl-shell__main {
   white-space: nowrap;
 
   &--success {
-    background: #def7ec;
-    color: #03543f;
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
   }
 
+  // Was #92400e here while the KPI card used #b45309 for the same "warning" -- one token now.
   &--warning {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
   }
 
   &--danger {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
   }
 
   &--info {
-    background: #dbeafe;
-    color: #1e40af;
+    background: var(--gl-color-info-bg);
+    color: var(--gl-color-info-fg);
   }
 
   &--neutral {
-    background: var(--gl-color-surface);
-    color: var(--gl-color-text-muted);
-    border: 1px solid var(--gl-color-border);
+    background: var(--gl-color-neutral-bg);
+    color: var(--gl-color-neutral-fg);
+    border: 1px solid var(--gl-color-neutral-border);
   }
 }
 

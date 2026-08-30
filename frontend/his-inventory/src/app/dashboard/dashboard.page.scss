@@ -160,3 +160,15 @@
 .inventory-empty--compact {
   padding: var(--gl-space-6) var(--gl-space-4);
 }
+
+// Was a style="" attribute carrying hardcoded #fef3c7/#92400e, which is why this banner did not
+// follow the theme and had no dark-mode value. It is the warning triad like every other warning.
+.dashboard__alert {
+  display: flex;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+  border: 1px solid var(--gl-color-warning-border);
+}
