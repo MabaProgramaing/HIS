@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .template-form {
@@ -15,13 +16,7 @@
 }
 
 .template-form__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
+  @include layout.card;
 }
 
 .template-form__section-title {

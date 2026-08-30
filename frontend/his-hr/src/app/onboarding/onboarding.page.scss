@@ -20,13 +20,7 @@
 }
 
 .master-data-page__card {
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.card;
 }
 
 .master-data-page__card-header {

@@ -13,14 +13,6 @@ export const appRoutes: Route[] = [
         path: 'organizations',
         loadComponent: () => import('./organizations/organization-list.page').then((m) => m.OrganizationListPage),
       },
-      {
-        path: 'organizations/new',
-        loadComponent: () => import('./organizations/organization-form.page').then((m) => m.OrganizationFormPage),
-      },
-      {
-        path: 'organizations/:id',
-        loadComponent: () => import('./organizations/organization-form.page').then((m) => m.OrganizationFormPage),
-      },
 
       { path: 'facilities', loadComponent: () => import('./facilities/facility-list.page').then((m) => m.FacilityListPage) },
       { path: 'facilities/new', loadComponent: () => import('./facilities/facility-form.page').then((m) => m.FacilityFormPage) },
