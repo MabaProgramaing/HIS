@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
@@ -11,6 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { SortIcon, TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { StockOverviewLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -22,6 +23,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   imports: [
     RouterLink,
     InventoryPageComponent,
+    AdjustStockDrawerComponent,
     FormsModule,
     ButtonModule,
     CheckboxModule,
@@ -106,6 +108,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <th class="inventory-numeric" pSortableColumn="quantityOnHand">
                 {{ 'stockOverview.columnOnHand' | translate }}<p-sort-icon field="quantityOnHand" />
               </th>
+              <th></th>
             </tr>
           </ng-template>
           <ng-template #body let-line>
@@ -114,11 +117,22 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
               <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
               <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
+              <td class="inventory-numeric">
+                <p-button
+                  type="button"
+                  severity="secondary"
+                  [text]="true"
+                  size="small"
+                  icon="pi pi-sliders-h"
+                  [ariaLabel]="('adjustStockDrawer.title' | translate) + ': ' + line.itemName"
+                  (onClick)="openAdjust(line)"
+                />
+              </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="4">
+              <td colspan="5">
                 <div class="inventory-empty">
                   <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
                   <p class="inventory-empty__title">{{ 'stockOverview.emptyTitle' | translate }}</p>
@@ -150,6 +164,13 @@ import { WarehouseService } from '../warehouses/warehouse.service';
         </p-table>
       </div>
     </his-inventory-page>
+
+    <his-inventory-adjust-stock-drawer
+      [(visible)]="adjustDrawerOpen"
+      [item]="adjustTarget()"
+      [warehouses]="adjustWarehouses()"
+      (posted)="onAdjustmentPosted()"
+    />
   `,
   styleUrl: './stock-overview.page.scss',
 })
@@ -181,6 +202,15 @@ export class StockOverviewPage {
     { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
 
+  protected readonly adjustDrawerOpen = signal(false);
+  protected readonly adjustTarget = signal<{ id: string; code: string; name: string } | null>(null);
+
+  /** The warehouse options minus the "all warehouses" entry, which is a filter rather than a target. */
+  protected readonly adjustWarehouses = computed(() =>
+    this.warehouseOptions()
+      .filter((option): option is { label: string; value: string } => option.value !== null),
+  );
+
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -207,6 +237,15 @@ export class StockOverviewPage {
 
   protected onShowZeroChange(showZero: boolean): void {
     this.excludeZeroBalance.set(!showZero);
+    this.load();
+  }
+
+  protected openAdjust(line: StockOverviewLine): void {
+    this.adjustTarget.set({ id: line.itemId, code: line.itemCode, name: line.itemName });
+    this.adjustDrawerOpen.set(true);
+  }
+
+  protected onAdjustmentPosted(): void {
     this.load();
   }
 
