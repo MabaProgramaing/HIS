@@ -72,11 +72,17 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
           envs: POSTGRES_PASSWORD,JWT_SECRET,ADMIN_PASSWORD
-          # Cold-cache rebuilds (builder cache evicted by the 12GB prune on busy days) have hit
-          # the 20m limit and killed otherwise-healthy deploys; 35m gives them room to finish.
-          command_timeout: 35m
+          # The C# compile of the grown Persistence project (huge EF snapshot) swap-thrashes on
+          # this box and alone has taken ~33m; 60m keeps a slow-but-succeeding build alive.
+          command_timeout: 60m
           script: |
             set -e
+            # The box OOM-killed csc (exit 137) once the codebase outgrew its RAM; 4G of swap
+            # turns those kills into slow-but-finishing compiles. Idempotent: skipped when any
+            # swap is already active.
+            if ! swapon --show | grep -q .; then
+              sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+            fi
             cd "${{ env.APP_DIR }}"
             {
               echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
