@@ -5,25 +5,6 @@
   @include page.shell;
 }
 
-.transfer-detail__header {
-  @include page.page-header;
-}
-
-.transfer-detail__subtitle {
-  @include page.page-subtitle;
-}
-
-.transfer-detail__back {
-  font-size: 0.875rem;
-}
-
-.transfer-detail__header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gl-space-2);
-}
-
 .transfer-detail__filters {
   @include page.filter-bar;
 }
@@ -54,27 +35,6 @@
 .transfer-detail__load-more {
   display: flex;
   justify-content: center;
-}
-
-.transfer-detail__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: var(--gl-space-4);
-}
-
-.transfer-detail__meta {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--gl-space-2) 1rem;
-  margin: 0;
-
-  dt {
-    font-weight: 600;
-  }
-
-  dd {
-    margin: 0;
-  }
 }
 
 .transfer-detail__form {

@@ -5,25 +5,6 @@
   @include page.shell;
 }
 
-.procedure-detail__header {
-  @include page.page-header;
-}
-
-.procedure-detail__subtitle {
-  @include page.page-subtitle;
-}
-
-.procedure-detail__back {
-  font-size: 0.875rem;
-}
-
-.procedure-detail__header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gl-space-2);
-}
-
 .procedure-detail__filters {
   @include page.filter-bar;
 }
