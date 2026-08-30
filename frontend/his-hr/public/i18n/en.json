@@ -943,6 +943,7 @@
       "calculate": "Calculate",
       "validate": "Validate",
       "recalculate": "Recalculate",
+      "acknowledgeExceptions": "I acknowledge these exceptions and want to proceed anyway",
       "completeExceptionReview": "Complete Exception Review",
       "submitForApproval": "Submit for Approval",
       "lock": "Lock",
@@ -1130,10 +1131,19 @@
       "generateButton": "Generate",
       "listTitle": "Journal Entries",
       "columnPayrollRun": "Payroll Run",
+      "columnBatchNumber": "Batch Number",
+      "columnStatus": "Status",
       "columnPostedAt": "Posted At",
+      "columnExportedAt": "Exported At",
       "columnTotalDebits": "Total Debits",
       "columnTotalCredits": "Total Credits",
       "empty": "No journal entries yet.",
+      "markExported": "Mark Exported",
+      "checksumLabel": "Checksum:",
+      "statuses": {
+        "draft": "Draft",
+        "exported": "Exported"
+      },
       "linesTitle": "Lines",
       "columnAccount": "Account",
       "columnDebit": "Debit",
@@ -1147,7 +1157,9 @@
       "mappingDeactivated": "Mapping deactivated.",
       "mappingUpdateStatusFailed": "Failed to update mapping status.",
       "journalEntryGenerated": "Journal entry generated.",
-      "journalEntryGenerateFailed": "Failed to generate journal entry."
+      "journalEntryGenerateFailed": "Failed to generate journal entry.",
+      "journalEntryMarkedExported": "Journal entry marked as exported.",
+      "journalEntryMarkExportedFailed": "Failed to mark journal entry as exported."
     }
   },
   "payrollBankPayments": {
@@ -6791,7 +6803,8 @@
     "title": "Attendance",
     "tabs": {
       "records": "Attendance Records",
-      "raw": "Raw Punches"
+      "raw": "Raw Punches",
+      "backlog": "Recalculation Backlog"
     },
     "employee": "Employee",
     "allEmployees": "All employees",
@@ -6828,6 +6841,14 @@
       "columnLocation": "Location",
       "empty": "No raw punches for this range."
     },
+    "backlog": {
+      "title": "Recalculation Backlog",
+      "description": "Punches recorded against a closed attendance period, whose attendance record was never recalculated to reflect them. Raise an attendance adjustment request to correct each date.",
+      "columnDate": "Date",
+      "columnDetectedAt": "Detected At",
+      "createAdjustment": "Create Adjustment Request",
+      "empty": "No recalculation backlog. Every recorded punch is reflected in its attendance record."
+    },
     "punchTypes": {
       "checkIn": "Check In",
       "checkOut": "Check Out",
@@ -6848,6 +6869,7 @@
     "toast": {
       "loadRecordsFailed": "Failed to load attendance records.",
       "loadRawFailed": "Failed to load raw punches.",
+      "loadBacklogFailed": "Failed to load the recalculation backlog.",
       "recalculated": "Attendance recalculated.",
       "recalculateFailed": "Failed to recalculate attendance.",
       "punchRecorded": "Punch recorded.",

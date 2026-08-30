@@ -69,3 +69,10 @@ export interface RawAttendanceTransaction {
   importBatchId: string | null;
   receivedAt: string;
 }
+
+export interface AttendanceRecalculationBacklogItem {
+  employeeId: string;
+  employeeName: string;
+  attendanceDate: string;
+  detectedAt: string;
+}

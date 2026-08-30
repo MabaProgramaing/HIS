@@ -943,6 +943,7 @@
       "calculate": "احتساب",
       "validate": "التحقق",
       "recalculate": "إعادة الاحتساب",
+      "acknowledgeExceptions": "أقر بهذه الاستثناءات وأرغب بالمتابعة رغم ذلك",
       "completeExceptionReview": "إنهاء مراجعة الاستثناءات",
       "submitForApproval": "إرسال للاعتماد",
       "lock": "إغلاق",
@@ -1130,10 +1131,19 @@
       "generateButton": "إنشاء",
       "listTitle": "القيود المحاسبية",
       "columnPayrollRun": "دورة الرواتب",
+      "columnBatchNumber": "رقم الدفعة",
+      "columnStatus": "الحالة",
       "columnPostedAt": "تاريخ الترحيل",
+      "columnExportedAt": "تاريخ التصدير",
       "columnTotalDebits": "إجمالي المدين",
       "columnTotalCredits": "إجمالي الدائن",
       "empty": "لا توجد قيود محاسبية بعد.",
+      "markExported": "تعليم كمُصدَّر",
+      "checksumLabel": "بصمة التحقق:",
+      "statuses": {
+        "draft": "مسودة",
+        "exported": "تم التصدير"
+      },
       "linesTitle": "البنود",
       "columnAccount": "الحساب",
       "columnDebit": "مدين",
@@ -1147,7 +1157,9 @@
       "mappingDeactivated": "تم إلغاء تفعيل الربط.",
       "mappingUpdateStatusFailed": "فشل تحديث حالة الربط.",
       "journalEntryGenerated": "تم إنشاء القيد المحاسبي.",
-      "journalEntryGenerateFailed": "فشل إنشاء القيد المحاسبي."
+      "journalEntryGenerateFailed": "فشل إنشاء القيد المحاسبي.",
+      "journalEntryMarkedExported": "تم تعليم القيد المحاسبي كمُصدَّر.",
+      "journalEntryMarkExportedFailed": "فشل تعليم القيد المحاسبي كمُصدَّر."
     }
   },
   "payrollBankPayments": {
@@ -6791,7 +6803,8 @@
     "title": "الحضور",
     "tabs": {
       "records": "سجلات الحضور",
-      "raw": "الحركات الخام"
+      "raw": "الحركات الخام",
+      "backlog": "تراكم إعادة الاحتساب"
     },
     "employee": "الموظف",
     "allEmployees": "كل الموظفين",
@@ -6828,6 +6841,14 @@
       "columnLocation": "الموقع",
       "empty": "لا توجد حركات خام لهذا النطاق الزمني."
     },
+    "backlog": {
+      "title": "تراكم إعادة الاحتساب",
+      "description": "بصمات تم تسجيلها ضمن فترة حضور مغلقة ولم يُعَد احتساب سجل الحضور المرتبط بها لتعكسها. يجب تقديم طلب تعديل حضور لتصحيح كل تاريخ.",
+      "columnDate": "التاريخ",
+      "columnDetectedAt": "تاريخ الاكتشاف",
+      "createAdjustment": "إنشاء طلب تعديل",
+      "empty": "لا يوجد تراكم لإعادة الاحتساب. جميع البصمات المسجّلة منعكسة في سجلات الحضور."
+    },
     "punchTypes": {
       "checkIn": "حضور",
       "checkOut": "انصراف",
@@ -6848,6 +6869,7 @@
     "toast": {
       "loadRecordsFailed": "فشل تحميل سجلات الحضور.",
       "loadRawFailed": "فشل تحميل الحركات الخام.",
+      "loadBacklogFailed": "فشل تحميل تراكم إعادة الاحتساب.",
       "recalculated": "تم إعادة احتساب الحضور.",
       "recalculateFailed": "فشل إعادة احتساب الحضور.",
       "punchRecorded": "تم تسجيل البصمة.",

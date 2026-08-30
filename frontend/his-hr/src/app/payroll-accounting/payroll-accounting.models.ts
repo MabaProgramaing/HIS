@@ -22,7 +22,11 @@ export interface PayrollJournalEntry {
   id: string;
   payrollRunId: string;
   payrollRunNumber: string;
+  batchNumber: string;
+  checksum: string;
+  status: string;
   postedAt: string;
+  exportedAt: string | null;
   totalDebits: number;
   totalCredits: number;
 }

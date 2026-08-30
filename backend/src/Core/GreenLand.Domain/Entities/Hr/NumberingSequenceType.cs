@@ -4,5 +4,6 @@ public enum NumberingSequenceType
 {
     EmployeeNumber = 0,
     RequisitionNumber = 1,
-    PayrollBatchNumber = 2
+    PayrollBatchNumber = 2,
+    PayrollJournalBatchNumber = 3
 }

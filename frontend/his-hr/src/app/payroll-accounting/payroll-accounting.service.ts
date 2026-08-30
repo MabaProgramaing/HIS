@@ -30,4 +30,8 @@ export class PayrollAccountingService {
   generateJournalEntry(payrollRunId: string): Observable<string> {
     return this.apiClient.post<string>('/hr/payroll-accounting/journal-entries', { payrollRunId }, crypto.randomUUID());
   }
+
+  markJournalEntryExported(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/hr/payroll-accounting/journal-entries/${id}/mark-exported`, {});
+  }
 }

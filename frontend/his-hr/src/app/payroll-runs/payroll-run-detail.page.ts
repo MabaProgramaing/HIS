@@ -54,7 +54,17 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                 <gl-button variant="secondary" [loading]="actionLoading()" (pressed)="calculate()">{{ 'payrollRuns.detail.recalculate' | translate }}</gl-button>
               }
               @if (r.status === 'Validated') {
-                <gl-button [loading]="actionLoading()" (pressed)="completeExceptionReview()">{{ 'payrollRuns.detail.completeExceptionReview' | translate }}</gl-button>
+                @if (r.hasExceptions) {
+                  <label class="master-data-page__toggle">
+                    <input type="checkbox" [(ngModel)]="acknowledgeExceptionsInput" [ngModelOptions]="{ standalone: true }" />
+                    {{ 'payrollRuns.detail.acknowledgeExceptions' | translate }}
+                  </label>
+                }
+                <gl-button
+                  [disabled]="r.hasExceptions && !acknowledgeExceptionsInput"
+                  [loading]="actionLoading()"
+                  (pressed)="completeExceptionReview()"
+                >{{ 'payrollRuns.detail.completeExceptionReview' | translate }}</gl-button>
               }
               @if (r.status === 'ExceptionReview') {
                 <gl-button [loading]="actionLoading()" (pressed)="submitForApproval()">{{ 'payrollRuns.detail.submitForApproval' | translate }}</gl-button>
@@ -217,6 +227,7 @@ export class PayrollRunDetailPage {
   protected cancelReasonInput = '';
   protected reversalRunNumberInput = '';
   protected reverseReasonInput = '';
+  protected acknowledgeExceptionsInput = false;
 
   private runId!: string;
 
@@ -279,6 +290,7 @@ export class PayrollRunDetailPage {
     this.cancelReasonInput = '';
     this.reversalRunNumberInput = '';
     this.reverseReasonInput = '';
+    this.acknowledgeExceptionsInput = false;
     this.runService.getById(this.runId).subscribe((run) => this.run.set(run));
     this.runService.listApprovals(this.runId).subscribe((approvals) => this.approvals.set([...approvals]));
     this.payslipService.list(this.runId, null).subscribe((payslips) => this.payslips.set([...payslips]));
@@ -309,7 +321,10 @@ export class PayrollRunDetailPage {
   }
 
   protected completeExceptionReview(): void {
-    this.runLifecycleAction(this.runService.completeExceptionReview(this.runId), 'payrollRuns.toast.exceptionReviewCompleted');
+    this.runLifecycleAction(
+      this.runService.completeExceptionReview(this.runId, this.acknowledgeExceptionsInput),
+      'payrollRuns.toast.exceptionReviewCompleted',
+    );
   }
 
   protected submitForApproval(): void {

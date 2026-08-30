@@ -644,7 +644,8 @@ public static class IdentitySeeder
     [
         (NumberingSequenceType.EmployeeNumber, "EMP-", 5),
         (NumberingSequenceType.RequisitionNumber, "REQ-", 5),
-        (NumberingSequenceType.PayrollBatchNumber, "BATCH-", 5)
+        (NumberingSequenceType.PayrollBatchNumber, "BATCH-", 5),
+        (NumberingSequenceType.PayrollJournalBatchNumber, "JRNL-", 5)
     ];
 
     /// <summary>

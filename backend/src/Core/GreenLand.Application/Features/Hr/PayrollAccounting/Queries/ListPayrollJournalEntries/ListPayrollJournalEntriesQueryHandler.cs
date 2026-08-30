@@ -19,8 +19,10 @@ public sealed class ListPayrollJournalEntriesQueryHandler(IApplicationDbContext 
         var entries = await (
             from e in query
             join r in dbContext.PayrollRuns.AsNoTracking() on e.PayrollRunId equals r.Id
-            orderby e.PostedAt descending
-            select new { e.Id, e.PayrollRunId, r.PayrollRunNumber, e.PostedAt })
+            // Order by Id (time-ordered GUID v7) not PostedAt -- the SQLite test fixture cannot ORDER BY a
+            // DateTimeOffset column, and Id preserves creation order anyway.
+            orderby e.Id descending
+            select new { e.Id, e.PayrollRunId, r.PayrollRunNumber, e.BatchNumber, e.Checksum, e.Status, e.PostedAt, e.ExportedAt })
             .ToListAsync(cancellationToken);
 
         var result = new List<PayrollJournalEntryDto>();
@@ -33,7 +35,7 @@ public sealed class ListPayrollJournalEntriesQueryHandler(IApplicationDbContext 
                 .ToListAsync(cancellationToken);
 
             result.Add(new PayrollJournalEntryDto(
-                entry.Id, entry.PayrollRunId, entry.PayrollRunNumber, entry.PostedAt,
+                entry.Id, entry.PayrollRunId, entry.PayrollRunNumber, entry.BatchNumber, entry.Checksum, entry.Status.ToString(), entry.PostedAt, entry.ExportedAt,
                 totals.Sum(t => t.DebitAmount), totals.Sum(t => t.CreditAmount)));
         }
 
