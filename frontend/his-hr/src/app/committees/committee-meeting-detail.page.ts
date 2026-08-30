@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, type AppError } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import {
@@ -30,7 +30,9 @@ import { CommitteeService } from './committee.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ meetingStatusLabel(d.meeting.status) }}</strong> &middot;
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(d.meeting.status)">{{ meetingStatusLabel(d.meeting.status) }}</span>
+              &middot;
               {{ 'committees.meetingDetail.attendance' | translate }}:
               <strong>{{ d.meeting.attendeeCount }} {{ 'committees.meetingDetail.of' | translate }} {{ d.meeting.quorumRequired }}</strong>
               {{ 'committees.meetingDetail.required' | translate }} —
@@ -138,7 +140,10 @@ import { CommitteeService } from './committee.service';
                 @for (dec of decisions(); track dec.id) {
                   <div class="privilege-detail__item">
                     <div class="privilege-detail__item-header">
-                      <span><strong>{{ decisionOutcomeLabel(dec.decisionOutcome) }}</strong> — {{ dec.caseReferenceType }} ({{ dec.caseReferenceId }})</span>
+                      <span>
+                        <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(dec.decisionOutcome)">{{ decisionOutcomeLabel(dec.decisionOutcome) }}</span>
+                        — {{ dec.caseReferenceType }} ({{ dec.caseReferenceId }})
+                      </span>
                       <span>{{ dec.decidedAt.substring(0, 10) }}</span>
                     </div>
                     <span>{{ dec.decisionSummary }}</span>
@@ -170,6 +175,7 @@ export class CommitteeMeetingDetailPage {
   protected readonly actionLoading = signal(false);
   protected readonly recordingAttendance = signal(false);
   protected readonly recordingDecision = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected caseReferenceTypeInput = '';
   protected caseReferenceIdInput = '';

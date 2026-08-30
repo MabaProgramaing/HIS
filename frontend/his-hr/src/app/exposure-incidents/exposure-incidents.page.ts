@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -97,7 +97,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
                   <td>{{ i.employeeName }}</td>
                   <td>{{ exposureTypeLabel(i.exposureType) }}</td>
                   <td>{{ i.incidentDateTime }}</td>
-                  <td>{{ statusLabel(i.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(i.status)">{{ statusLabel(i.status) }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -123,6 +123,7 @@ export class ExposureIncidentsPage {
     this.translate.currentLang();
     return EXPOSURE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`exposureIncidents.types.${t.translationKey}`) }));
   });
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly incidents = signal<ExposureIncident[]>([]);

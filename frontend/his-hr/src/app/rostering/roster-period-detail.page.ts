@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -40,7 +40,10 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           <h1>{{ translate.instant('rostering.periodDetail.title', { orgUnit: p.orgUnitName, start: p.periodStart, end: p.periodEnd }) }}</h1>
 
           <div class="contract-form__status-bar">
-            <span>{{ 'common.status' | translate }}: <strong>{{ statusLabel(p.status) }}</strong></span>
+            <span>
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span>
+            </span>
             <div class="contract-form__status-actions">
               @if (p.status === 'Draft') {
                 <gl-button [loading]="actionLoading()" (pressed)="submitForReview()">{{ 'rostering.periodDetail.actions.submitForReview' | translate }}</gl-button>
@@ -222,6 +225,8 @@ export class RosterPeriodDetailPage {
   protected readonly detecting = signal(false);
   protected readonly showResolvedConflicts = signal(false);
   protected readonly reassigningEntryId = signal<string | null>(null);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected newEntryEmployeeIdInput: string | null = null;
   protected newEntryShiftIdInput: string | null = null;

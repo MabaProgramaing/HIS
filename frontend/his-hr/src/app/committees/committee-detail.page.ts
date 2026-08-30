@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, type AppError } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -113,7 +113,7 @@ import { CommitteeService } from './committee.service';
                     @for (m of meetings(); track m.id) {
                       <tr (click)="openMeeting(m)" class="master-data-page__row">
                         <td>{{ m.scheduledAt }}</td>
-                        <td>{{ meetingStatusLabel(m.status) }}</td>
+                        <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(m.status)">{{ meetingStatusLabel(m.status) }}</span></td>
                         <td>
                           {{ m.attendeeCount }} / {{ m.quorumRequired }}
                           @if (m.isQuorumMet) { ({{ 'committees.detail.quorumMet' | translate }}) } @else { ({{ 'committees.detail.quorumNotMet' | translate }}) }
@@ -174,6 +174,7 @@ export class CommitteeDetailPage {
   protected readonly actionLoading = signal(false);
   protected readonly addingMember = signal(false);
   protected readonly schedulingMeeting = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected newMemberEmployeeIdInput: string | null = null;
   protected newMemberRoleInput = 2;

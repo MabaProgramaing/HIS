@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee, EMPLOYMENT_STATUSES } from '../employees/employee.models';
@@ -80,46 +80,6 @@ const TABS: { id: EssTab; translationKey: string; icon: string }[] = [
   { id: 'tickets', translationKey: 'tickets', icon: 'pi-ticket' },
 ];
 
-/** Maps a raw API status/name string onto a semantic badge color. Best-effort keyword lookup --
- * cosmetic only, falls back to neutral grey for anything unrecognized rather than guessing wrong. */
-const BADGE_TONES: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
-  approved: 'success',
-  active: 'success',
-  verified: 'success',
-  completed: 'success',
-  published: 'success',
-  posted: 'success',
-  paid: 'success',
-  filled: 'success',
-  resolved: 'success',
-  closed: 'success',
-  applied: 'success',
-  locked: 'success',
-  pending: 'warning',
-  draft: 'warning',
-  review: 'warning',
-  scheduled: 'warning',
-  pendingapproval: 'warning',
-  pendingverification: 'warning',
-  selfreview: 'warning',
-  expiring: 'warning',
-  missing: 'warning',
-  onhold: 'warning',
-  modified: 'warning',
-  open: 'info',
-  new: 'info',
-  inprogress: 'info',
-  enrolled: 'info',
-  rejected: 'danger',
-  cancelled: 'danger',
-  expired: 'danger',
-  terminated: 'danger',
-  suspended: 'danger',
-  revoked: 'danger',
-  failed: 'danger',
-  noshow: 'danger',
-  reopened: 'danger',
-};
 
 /** Local option lists: `value` in each matches the corresponding GreenLand.Domain.Entities.Hr enum's int exactly
  * (verified against source). `translationKey` reuses the same i18n namespace as the entity's own feature area
@@ -1443,9 +1403,7 @@ export class EssPage {
     this.essService.listMyLeaveBalances(null, null).subscribe((balances) => this.leaveBalances.set([...balances]));
   }
 
-  protected badgeTone(status: string | null | undefined): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
-    return status ? (BADGE_TONES[status.toLowerCase()] ?? 'neutral') : 'neutral';
-  }
+  protected readonly badgeTone = statusBadgeTone;
 
   // ---- Enum/status display lookups: each maps a raw API string onto the same i18n namespace the
   // owning feature's own converted page already uses (see the comments on each imported enum array). ----

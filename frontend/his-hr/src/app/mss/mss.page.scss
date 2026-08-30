@@ -146,38 +146,27 @@
 
 // Status badge -- a small colored pill used across every status column instead of plain text.
 .ess-hero__badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25em 0.75em;
-  border-radius: var(--gl-radius-full);
-  font-size: var(--gl-font-size-xs);
-  font-weight: 700;
-  white-space: nowrap;
+  @include layout.badge;
 }
 
 .ess-hero__badge--success {
-  background: var(--gl-color-success-light);
-  color: var(--gl-color-success);
+  @include layout.badge-tone('success');
 }
 
 .ess-hero__badge--warning {
-  background: var(--gl-color-warning-light);
-  color: var(--gl-color-warning);
+  @include layout.badge-tone('warning');
 }
 
 .ess-hero__badge--danger {
-  background: var(--gl-color-danger-light);
-  color: var(--gl-color-danger);
+  @include layout.badge-tone('danger');
 }
 
 .ess-hero__badge--info {
-  background: var(--gl-color-info-light);
-  color: var(--gl-color-info);
+  @include layout.badge-tone('info');
 }
 
 .ess-hero__badge--neutral {
-  background: var(--gl-color-surface-hover);
-  color: var(--gl-color-text-muted);
+  @include layout.badge-tone('neutral');
 }
 
 // Tab bar -- icon + label pills, replacing the underline tab strip every other master-data page uses.

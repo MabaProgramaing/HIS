@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -29,7 +29,9 @@ const CLOSED_STATUSES = ['Resolved', 'Closed'];
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ statusLabel(t.status) }}</strong> &middot;
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(t.status)">{{ statusLabel(t.status) }}</span>
+              &middot;
               {{ 'hrTickets.detail.dueBy' | translate }} {{ t.dueBy }}
             </span>
             <div class="contract-form__status-actions">
@@ -155,6 +157,7 @@ export class HrTicketDetailPage {
   protected readonly employees = signal<Employee[]>([]);
   protected readonly actionLoading = signal(false);
   protected readonly addingComment = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected assignAgentIdInput: string | null = null;
   protected escalationReasonInput = '';

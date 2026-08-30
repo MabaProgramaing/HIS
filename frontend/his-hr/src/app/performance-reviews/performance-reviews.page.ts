@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -116,7 +116,7 @@ import { PerformanceReviewService } from './performance-reviews.service';
                   <td>{{ reviewTypeLabels()[r.reviewType] || r.reviewType }}</td>
                   <td>{{ r.periodStart }} – {{ r.periodEnd }}</td>
                   <td>{{ r.overallScore ?? '—' }}</td>
-                  <td>{{ reviewStatusLabels()[r.status] || r.status }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ reviewStatusLabels()[r.status] || r.status }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -138,6 +138,7 @@ export class PerformanceReviewsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly reviewTypeOptions = computed(() => {
     this.translate.currentLang();

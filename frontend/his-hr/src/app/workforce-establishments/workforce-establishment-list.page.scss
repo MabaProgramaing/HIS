@@ -93,3 +93,28 @@
   color: var(--gl-color-danger);
   margin-inline-start: 0.15em;
 }
+
+// Colored status pill -- replaces a plain-text status cell.
+.we-list__badge {
+  @include layout.badge;
+}
+
+.we-list__badge--success {
+  @include layout.badge-tone('success');
+}
+
+.we-list__badge--warning {
+  @include layout.badge-tone('warning');
+}
+
+.we-list__badge--danger {
+  @include layout.badge-tone('danger');
+}
+
+.we-list__badge--info {
+  @include layout.badge-tone('info');
+}
+
+.we-list__badge--neutral {
+  @include layout.badge-tone('neutral');
+}

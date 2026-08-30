@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -127,7 +127,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                     <span>{{ typeLabel(r.type) }}: {{ r.requesterEmployeeName }} → {{ r.targetEmployeeName }}</span>
                     <span>{{ r.requesterEntryDate }} ({{ r.requesterShiftName }})</span>
                     <span>{{ r.targetEntryDate ? r.targetEntryDate + ' (' + r.targetShiftName + ')' : '—' }}</span>
-                    <span class="eval-page__status-badge">{{ statusLabel(r.status) }}</span>
+                    <span class="eval-page__status-badge" [class]="'eval-page__status-badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span>
                   </button>
 
                   @if (expandedId() === r.id) {
@@ -179,6 +179,7 @@ export class ShiftMarketplacePage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly types = computed(() => {
     this.translate.currentLang();

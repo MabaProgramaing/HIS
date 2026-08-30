@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -352,7 +352,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                   <ng-template #body let-ec>
                     <tr>
                       <td>{{ ec.competencyName }}</td>
-                      <td>{{ competencyStatusLabel(ec.status) }}</td>
+                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(ec.status)">{{ competencyStatusLabel(ec.status) }}</span></td>
                       <td>{{ ec.achievedLevel ? competencyLevelLabel(ec.achievedLevel) : '—' }}</td>
                       <td>{{ ec.lastAssessedAt ? ec.lastAssessedAt.substring(0, 10) : '—' }}</td>
                       <td>{{ ec.expiryDate ?? '—' }}</td>
@@ -394,6 +394,7 @@ export class CompetenciesPage {
     this.translate.currentLang();
     return COMPETENCY_LEVELS.map((l) => ({ value: l.value, label: this.translate.instant(`competencies.levels.${l.translationKey}`) }));
   });
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<CompetenciesTab>('catalog');
   protected readonly catalog = signal<Competency[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((c) => c.isActive));

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -240,7 +240,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                     <td>{{ deliveryModeLabel(s.deliveryMode) }}</td>
                     <td>{{ s.startDate }} – {{ s.endDate }}</td>
                     <td>{{ s.enrolledCount }}@if (s.capacity) { / {{ s.capacity }} }</td>
-                    <td>{{ sessionStatusLabel(s.status) }}</td>
+                    <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(s.status)">{{ sessionStatusLabel(s.status) }}</span></td>
                     <td class="master-data-page__actions-col">
                       @if (s.status === 'Scheduled') {
                         <gl-button variant="ghost" (pressed)="completeSession(s)">{{ 'training.sessions.completeButton' | translate }}</gl-button>
@@ -289,7 +289,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                   <ng-template #body let-en>
                     <tr>
                       <td>{{ en.employeeNumber }} — {{ en.employeeName }}</td>
-                      <td>{{ enrollmentStatusLabel(en.status) }}</td>
+                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(en.status)">{{ enrollmentStatusLabel(en.status) }}</span></td>
                       <td>{{ en.completionDate ?? '—' }}</td>
                       <td>{{ en.score ?? '—' }}</td>
                       <td class="master-data-page__actions-col">
@@ -403,7 +403,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
                     <td>{{ row.employeeNumber }} — {{ row.employeeName }}</td>
                     <td>
                       @for (c of row.courses; track c.courseId) {
-                        <div>{{ c.courseCode }}: {{ complianceStatusLabel(c.status) }}</div>
+                        <div>{{ c.courseCode }}: <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.status)">{{ complianceStatusLabel(c.status) }}</span></div>
                       }
                     </td>
                   </tr>
@@ -430,6 +430,7 @@ export class TrainingPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly activeTab = signal<TrainingTab>('courses');
   protected readonly categories = computed(() => {

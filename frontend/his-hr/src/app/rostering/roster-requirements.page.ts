@@ -62,6 +62,7 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
             [attr.aria-selected]="activeTab() === 'requirements'"
             (click)="activeTab.set('requirements')"
           >
+            <i class="pi pi-list-check" aria-hidden="true"></i>
             {{ 'rostering.requirements.tabs.requirements' | translate }}
           </button>
           <button
@@ -72,6 +73,7 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
             [attr.aria-selected]="activeTab() === 'policies'"
             (click)="activeTab.set('policies')"
           >
+            <i class="pi pi-book" aria-hidden="true"></i>
             {{ 'rostering.requirements.tabs.policies' | translate }}
           </button>
           <button
@@ -82,6 +84,7 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
             [attr.aria-selected]="activeTab() === 'calendar'"
             (click)="activeTab.set('calendar')"
           >
+            <i class="pi pi-calendar" aria-hidden="true"></i>
             {{ 'rostering.requirements.tabs.calendar' | translate }}
           </button>
         </div>

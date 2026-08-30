@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
@@ -131,7 +131,7 @@ const PAGE_SIZE = 20;
               <td>{{ cred.expiryDate ?? '—' }}</td>
               <td>{{ translate.instant('credentials.list.versionLabel', { version: cred.version }) }}</td>
               <td>
-                <span class="contract-list__status" [attr.data-status]="cred.status">{{ statusLabel(cred.status) }}</span>
+                <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(cred.status)">{{ statusLabel(cred.status) }}</span>
               </td>
             </tr>
           </ng-template>
@@ -158,6 +158,7 @@ export class CredentialListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();

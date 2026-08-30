@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -38,7 +38,7 @@ import { RequisitionService } from './requisition.service';
         @if (isEditMode() && status()) {
           <div class="contract-form__status-bar">
             <span>
-              {{ 'requisitions.form.statusLabel' | translate }} <strong>{{ statusLabel(status()) }}</strong>
+              {{ 'requisitions.form.statusLabel' | translate }} <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(status())">{{ statusLabel(status()) }}</span>
               @if (currentApprovalStage()) {
                 &middot; {{ 'requisitions.form.awaitingLabel' | translate }} {{ approvalStageLabel(currentApprovalStage()) }}
               }
@@ -261,6 +261,8 @@ export class RequisitionFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly requisitionTypeOptions = computed(() => {
     this.translate.currentLang();

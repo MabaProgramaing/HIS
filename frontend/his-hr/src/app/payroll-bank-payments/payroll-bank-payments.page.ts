@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -66,7 +66,7 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
                   <td class="master-data-page__code">{{ b.batchNumber }}</td>
                   <td>{{ b.payrollRunNumber }}</td>
                   <td>{{ b.bankName ?? '—' }}</td>
-                  <td>{{ batchStatusLabels()[b.status] ?? b.status }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(b.status)">{{ batchStatusLabels()[b.status] ?? b.status }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -87,6 +87,7 @@ export class PayrollBankPaymentsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly lockedRuns = signal<PayrollRun[]>([]);
   protected readonly batches = signal<PayrollBankBatch[]>([]);

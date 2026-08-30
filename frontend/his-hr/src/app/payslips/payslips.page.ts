@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -79,7 +79,7 @@ import { PayslipService } from './payslips.service';
                 <td>{{ p.grossEarnings }}</td>
                 <td>{{ p.totalDeductions }}</td>
                 <td>{{ p.netPay }}</td>
-                <td>{{ statusLabels()[p.status] ?? p.status }}</td>
+                <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabels()[p.status] ?? p.status }}</span></td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
@@ -100,6 +100,7 @@ export class PayslipsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly runs = signal<PayrollRun[]>([]);
   protected readonly employees = signal<Employee[]>([]);

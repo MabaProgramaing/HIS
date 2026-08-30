@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -80,7 +80,7 @@ import { CallBackService } from './call-back.service';
                       <span>{{ ev.employeeName }}</span>
                       <span>{{ ev.callTime.substring(0, 16) }}</span>
                       <span>{{ ev.workedHours ?? '—' }}{{ 'callBack.list.hoursSuffix' | translate }}</span>
-                      <span class="eval-page__status-badge">{{ statusLabel(ev.status) }}</span>
+                      <span class="eval-page__status-badge" [class]="'eval-page__status-badge--' + badgeTone(ev.status)">{{ statusLabel(ev.status) }}</span>
                     </button>
 
                     @if (expandedId() === ev.id) {
@@ -147,6 +147,7 @@ export class CallBackPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly events = signal<CallBackEvent[]>([]);

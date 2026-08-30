@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
@@ -34,7 +34,8 @@ import { PrivilegeService } from './privilege.service';
           <div class="contract-form__status-bar">
             <span>
               {{ 'privileges.requestDetail.typeLabel' | translate }} {{ privilegeTypeLabel(req.privilegeType) }} &middot;
-              {{ 'privileges.requestDetail.statusLabel' | translate }} <strong>{{ requestStatusLabel(req.status) }}</strong>
+              {{ 'privileges.requestDetail.statusLabel' | translate }}
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(req.status)">{{ requestStatusLabel(req.status) }}</span>
               @if (req.currentApprovalStage) { &middot; {{ 'privileges.requestDetail.awaitingLabel' | translate }} {{ approvalStageLabel(req.currentApprovalStage) }} }
             </span>
             <div class="contract-form__status-actions">
@@ -83,7 +84,8 @@ import { PrivilegeService } from './privilege.service';
                 @for (a of approvals(); track a.id) {
                   <div class="privilege-detail__item">
                     <span>
-                      <strong>{{ approvalStageLabel(a.stage) }}</strong> — {{ approvalDecisionLabel(a.decision) }}
+                      <strong>{{ approvalStageLabel(a.stage) }}</strong> —
+                      <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.decision)">{{ approvalDecisionLabel(a.decision) }}</span>
                       {{ 'privileges.requestDetail.by' | translate }} {{ a.approverName }} ({{ a.decidedAt.substring(0, 10) }})
                     </span>
                   </div>
@@ -106,7 +108,7 @@ import { PrivilegeService } from './privilege.service';
                           {{ g.clinicalPrivilegeName }} — {{ 'privileges.requestDetail.effectiveFrom' | translate }} {{ g.effectiveFrom }}
                           @if (g.effectiveTo) { {{ 'privileges.requestDetail.effectiveTo' | translate }} {{ g.effectiveTo }} }
                         </span>
-                        <strong>{{ grantStatusLabel(g.status) }}</strong>
+                        <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(g.status)">{{ grantStatusLabel(g.status) }}</span>
                       </div>
                       <div class="privilege-detail__item-actions">
                         @if (g.status === 'Active') {
@@ -143,6 +145,7 @@ export class PrivilegeRequestDetailPage {
   protected readonly myEmployeeId = signal<string | null>(null);
   protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected commentsInput = '';
 

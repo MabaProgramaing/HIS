@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -63,7 +63,7 @@ import { OppeService } from './oppe.service';
                       <span>{{ evaluation.employeeName }}</span>
                       <span>{{ evaluation.periodStart }} – {{ evaluation.periodEnd }}</span>
                       <span>{{ evaluation.overallResult ? oppeResultLabel(evaluation.overallResult) : '—' }}</span>
-                      <span class="eval-page__status-badge">{{ oppeStatusLabel(evaluation.status) }}</span>
+                      <span class="eval-page__status-badge" [class]="'eval-page__status-badge--' + badgeTone(evaluation.status)">{{ oppeStatusLabel(evaluation.status) }}</span>
                     </button>
 
                     @if (expandedId() === evaluation.id) {
@@ -132,6 +132,7 @@ export class OppePage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly results = computed(() => {
     this.translate.currentLang();

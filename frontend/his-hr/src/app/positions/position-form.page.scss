@@ -81,3 +81,28 @@
   padding-top: var(--gl-space-4);
   border-top: 1px solid var(--gl-color-border);
 }
+
+// Colored status pill -- replaces a plain-text status cell.
+.position-form__badge {
+  @include layout.badge;
+}
+
+.position-form__badge--success {
+  @include layout.badge-tone('success');
+}
+
+.position-form__badge--warning {
+  @include layout.badge-tone('warning');
+}
+
+.position-form__badge--danger {
+  @include layout.badge-tone('danger');
+}
+
+.position-form__badge--info {
+  @include layout.badge-tone('info');
+}
+
+.position-form__badge--neutral {
+  @include layout.badge-tone('neutral');
+}

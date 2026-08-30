@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -116,7 +116,7 @@ const PAGE_SIZE = 20;
               <td>{{ position.fte }}</td>
               <td>{{ employmentTypeLabel(position.employmentType) }}</td>
               <td>
-                <span class="position-list__status" [attr.data-status]="position.status">{{ statusLabel(position.status) }}</span>
+                <span class="position-list__badge" [class]="'position-list__badge--' + badgeTone(position.status)">{{ statusLabel(position.status) }}</span>
               </td>
             </tr>
           </ng-template>
@@ -144,6 +144,8 @@ export class PositionListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();

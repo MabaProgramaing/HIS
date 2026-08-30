@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -113,7 +113,7 @@ import { CompensationRequestService } from './compensation-requests.service';
                   <td>{{ r.currentSalary }}</td>
                   <td>{{ r.proposedSalary }}</td>
                   <td>{{ r.effectiveDate }}</td>
-                  <td>{{ statusLabel(r.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -139,6 +139,7 @@ export class CompensationRequestsPage {
     this.translate.currentLang();
     return COMPENSATION_CHANGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`compensationRequests.changeTypes.${t.translationKey}`) }));
   });
+  protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly requests = signal<CompensationChangeRequest[]>([]);

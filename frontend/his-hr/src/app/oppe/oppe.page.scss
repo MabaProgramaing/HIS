@@ -131,4 +131,24 @@
   font-weight: 600;
   background: color-mix(in srgb, var(--gl-color-text-muted) 15%, transparent);
   color: var(--gl-color-text-muted);
+
+  &--success {
+    color: var(--gl-color-success);
+    background: var(--gl-color-success-light);
+  }
+
+  &--warning {
+    color: var(--gl-color-warning);
+    background: var(--gl-color-warning-light);
+  }
+
+  &--danger {
+    color: var(--gl-color-danger);
+    background: var(--gl-color-danger-light);
+  }
+
+  &--info {
+    color: var(--gl-color-info);
+    background: var(--gl-color-info-light);
+  }
 }

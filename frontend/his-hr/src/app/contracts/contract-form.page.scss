@@ -98,3 +98,28 @@
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
 }
+
+// Colored status pill -- replaces a plain-text status cell.
+.contract-form__badge {
+  @include layout.badge;
+}
+
+.contract-form__badge--success {
+  @include layout.badge-tone('success');
+}
+
+.contract-form__badge--warning {
+  @include layout.badge-tone('warning');
+}
+
+.contract-form__badge--danger {
+  @include layout.badge-tone('danger');
+}
+
+.contract-form__badge--info {
+  @include layout.badge-tone('info');
+}
+
+.contract-form__badge--neutral {
+  @include layout.badge-tone('neutral');
+}

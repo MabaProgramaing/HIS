@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -32,7 +32,8 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ statusLabels()[p.status] ?? p.status }}</strong> &middot;
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(p.status)">{{ statusLabels()[p.status] ?? p.status }}</span> &middot;
               {{ 'payslips.detail.netPay' | translate }}: {{ p.netPay }}
             </span>
             <div class="contract-form__status-actions">
@@ -155,6 +156,8 @@ export class PayslipDetailPage {
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly voidLoading = signal(false);
   protected readonly addingLine = signal(false);
+
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusLabels = computed(() => {
     this.translate.currentLang();

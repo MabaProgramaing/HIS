@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -87,39 +87,6 @@ const TAB_ICONS: Record<MssTab, string> = {
   'salary-reviews': 'pi-dollar',
 };
 
-/** Maps a raw API status/name string onto a semantic badge color. Best-effort keyword lookup --
- * cosmetic only, falls back to neutral grey for anything unrecognized rather than guessing wrong. */
-const BADGE_TONES: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
-  approved: 'success',
-  active: 'success',
-  verified: 'success',
-  completed: 'success',
-  published: 'success',
-  posted: 'success',
-  filled: 'success',
-  closed: 'success',
-  pending: 'warning',
-  draft: 'warning',
-  review: 'warning',
-  approval: 'warning',
-  scheduled: 'warning',
-  pendingapproval: 'warning',
-  pendingverification: 'warning',
-  expiring: 'warning',
-  onhold: 'warning',
-  modified: 'warning',
-  onleave: 'warning',
-  open: 'info',
-  new: 'info',
-  inprogress: 'info',
-  rejected: 'danger',
-  cancelled: 'danger',
-  expired: 'danger',
-  terminated: 'danger',
-  suspended: 'danger',
-  revoked: 'danger',
-  missing: 'danger',
-};
 
 const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({ value: index + 1, label }));
 
@@ -843,9 +810,7 @@ export class MssPage {
     this.loadedTabs.add('approvals');
   }
 
-  protected badgeTone(status: string | null | undefined): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
-    return status ? (BADGE_TONES[status.toLowerCase()] ?? 'neutral') : 'neutral';
-  }
+  protected readonly badgeTone = statusBadgeTone;
 
   protected setTab(tab: MssTab): void {
     this.activeTab.set(tab);

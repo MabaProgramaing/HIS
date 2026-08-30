@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -94,7 +94,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
                   <td>{{ p.orgUnitName }}</td>
                   <td>{{ p.periodStart }}</td>
                   <td>{{ p.periodEnd }}</td>
-                  <td>{{ statusLabel(p.status) }}</td>
+                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -116,6 +116,7 @@ export class RosterPeriodsPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly selectedFacilityId = signal<string | null>(null);

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
@@ -27,7 +27,9 @@ import { GoalService } from './goals.service';
 
           <div class="contract-form__status-bar">
             <span>
-              {{ 'common.status' | translate }}: <strong>{{ statusLabel() }}</strong> &middot;
+              {{ 'common.status' | translate }}:
+              <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(g.status)">{{ statusLabel() }}</span>
+              &middot;
               {{ 'goals.detail.progress' | translate }}: <strong>{{ g.progressPercent }}%</strong>
             </span>
             <div class="contract-form__status-actions">
@@ -139,6 +141,7 @@ export class GoalDetailPage {
   protected readonly recordingProgress = signal(false);
   protected readonly savingManagerRating = signal(false);
   protected readonly savingEmployeeRating = signal(false);
+  protected readonly badgeTone = statusBadgeTone;
 
   protected readonly statusLabel = computed(() => {
     this.translate.currentLang();
