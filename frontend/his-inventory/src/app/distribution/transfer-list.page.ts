@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -12,7 +12,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { StockTransferStatus, StockTransferSummary, TRANSFER_STATUSES } from './distribution.models';
 import { StockTransferService } from './distribution.service';
 
@@ -36,9 +36,8 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
   selector: 'his-inventory-transfer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -53,18 +52,9 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="transfer-list">
-        <header class="transfer-list__header">
-          <div>
-            <h1>{{ 'nav.stockTransfers' | translate }}</h1>
-            <p class="transfer-list__subtitle">{{ 'transfers58.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.stockTransfers' | translate"
+      [subtitle]="'transfers58.subtitle' | translate"
+    >
 
         <div class="transfer-list__filters">
           <p-iconfield class="transfer-list__search">
@@ -87,7 +77,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
             [placeholder]="'transfers58.allStatuses' | translate"
           />
 
-          <label class="transfer-list__toggle" for="transfer-discrepancies">
+          <label class="inventory-checkbox" for="transfer-discrepancies">
             <p-checkbox
               inputId="transfer-discrepancies"
               [binary]="true"
@@ -155,8 +145,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
             />
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './transfer-list.page.scss',
 })

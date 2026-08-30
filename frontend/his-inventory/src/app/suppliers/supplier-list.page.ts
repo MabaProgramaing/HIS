@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Supplier } from './supplier.models';
 import { SupplierService } from './supplier.service';
 
@@ -21,11 +21,10 @@ import { SupplierService } from './supplier.service';
   selector: 'his-inventory-supplier-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -39,21 +38,13 @@ import { SupplierService } from './supplier.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="supplier-page">
-        <header class="supplier-page__header">
-          <div>
-            <h1>{{ 'nav.suppliers' | translate }}</h1>
-            <p class="supplier-page__subtitle">{{ 'suppliers.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:suppliers:write')) {
-            <p-button icon="pi pi-plus" [label]="'suppliers.list.newButton' | translate" (onClick)="openNewSupplierDialog()" />
+    <his-inventory-page [title]="'nav.suppliers' | translate"
+      [subtitle]="'suppliers.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:suppliers:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'suppliers.list.newButton' | translate" (onClick)="openNewSupplierDialog()" />
           }
-        </header>
 
         <p-dialog
           [(visible)]="supplierDialogVisible"
@@ -65,29 +56,29 @@ import { SupplierService } from './supplier.service';
           <p class="supplier-page__hint">{{ 'suppliers.list.dialogHint' | translate }}</p>
           <form [formGroup]="form" (ngSubmit)="saveSupplier()" class="supplier-page__form">
             @if (!editingSupplierId()) {
-              <label class="supplier-page__field">
+              <label class="inventory-field">
                 {{ 'common.code' | translate }} <span class="supplier-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
             }
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'common.name' | translate }} <span class="supplier-page__required" aria-hidden="true">*</span>
               <input pInputText formControlName="name" />
             </label>
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'items.form.nameArLabel' | translate }}
               <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="اسم المورد" />
             </label>
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'suppliers.list.contactEmail' | translate }}
               <input pInputText type="email" formControlName="contactEmail" />
             </label>
-            <label class="supplier-page__field">
+            <label class="inventory-field">
               {{ 'suppliers.list.contactPhone' | translate }}
               <input pInputText formControlName="contactPhone" />
             </label>
 
-            <div class="supplier-page__form-actions">
+            <div class="inventory-dialog-actions">
               @if (editingSupplierId()) {
                 <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="supplierDialogVisible.set(false)" />
               }
@@ -105,7 +96,7 @@ import { SupplierService } from './supplier.service';
             <ng-template #header>
               <div class="supplier-page__card-header">
                 <span class="supplier-page__card-title">{{ 'nav.suppliers' | translate }}</span>
-                <label class="supplier-page__toggle" for="supplier-show-inactive">
+                <label class="inventory-checkbox" for="supplier-show-inactive">
                   <p-checkbox
                     inputId="supplier-show-inactive"
                     [ngModel]="showInactive()"
@@ -181,7 +172,7 @@ import { SupplierService } from './supplier.service';
               <ng-template #emptymessage>
                 <tr>
                   <td colspan="6">
-                    <div class="supplier-page__empty">
+                    <div class="inventory-empty">
                       <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
                       <p class="inventory-empty__title">{{ 'suppliers.list.emptyTitle' | translate }}</p>
                       <p class="inventory-empty__subtitle">{{ 'suppliers.list.emptySubtitle' | translate }}</p>
@@ -191,8 +182,7 @@ import { SupplierService } from './supplier.service';
               </ng-template>
             </p-table>
           </p-card>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './supplier-list.page.scss',
 })

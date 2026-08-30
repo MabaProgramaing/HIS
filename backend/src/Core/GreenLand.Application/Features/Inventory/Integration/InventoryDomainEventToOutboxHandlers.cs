@@ -866,3 +866,140 @@ public sealed class ShipmentDelayedToOutboxHandler(
             cancellationToken);
     }
 }
+
+// ---- Costing, contracts, planning and expiry (phases 1-4) ---------------------------------------
+
+public sealed class InventoryCostPostedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<InventoryCostPostedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<InventoryCostPostedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.InventoryCostPosted, "Item", e.ItemId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+                    ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
+                    ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
+                    ["currencyCode"] = e.CurrencyCode,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class SupplierContractActivatedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<SupplierContractActivatedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<SupplierContractActivatedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.SupplierContractActivated, "SupplierContract", e.ContractId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["contractNumber"] = e.ContractNumber,
+                    ["supplierId"] = e.SupplierId.ToString(),
+                    ["effectiveFrom"] = e.EffectiveFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["effectiveTo"] = e.EffectiveTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class PurchaseOrderPriceVarianceToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<PurchaseOrderPriceVarianceDetectedDomainEvent>>
+{
+    public Task Handle(
+        DomainEventNotification<PurchaseOrderPriceVarianceDetectedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(
+                InventoryEventTypes.PurchaseOrderPriceVarianceDetected, "PurchaseOrder", e.PurchaseOrderId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.PurchaseOrderNumber,
+                    ["lineId"] = e.PurchaseOrderLineId.ToString(),
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["supplierId"] = e.SupplierId.ToString(),
+                    ["contractId"] = e.ContractId.ToString(),
+                    ["contractNumber"] = e.ContractNumber,
+                    ["contractPrice"] = e.ContractPrice.ToString(CultureInfo.InvariantCulture),
+                    ["orderedPrice"] = e.OrderedPrice.ToString(CultureInfo.InvariantCulture),
+                    ["variancePercent"] = e.VariancePercent.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class ReplenishmentSuggestedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<ReplenishmentSuggestedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<ReplenishmentSuggestedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ReplenishmentSuggested, "ReplenishmentSuggestion", e.SuggestionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["action"] = e.Action,
+                    ["suggestedQuantity"] = e.SuggestedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class StockExpiringSoonToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockExpiringSoonDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockExpiringSoonDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ItemExpiringSoon, "StockLot", e.StockLotId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["lotNumber"] = e.LotNumber ?? string.Empty,
+                    ["expiryDate"] = e.ExpiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["daysRemaining"] = e.DaysRemaining.ToString(CultureInfo.InvariantCulture),
+                    ["quantityAtRisk"] = e.QuantityAtRisk.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class StockExpiredToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<StockExpiredDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<StockExpiredDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.ItemExpired, "StockLot", e.StockLotId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["itemId"] = e.ItemId.ToString(),
+                    ["lotNumber"] = e.LotNumber ?? string.Empty,
+                    ["expiryDate"] = e.ExpiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["quantityExpired"] = e.QuantityExpired.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}

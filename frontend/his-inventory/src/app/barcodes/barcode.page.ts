@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -20,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
@@ -40,10 +34,9 @@ import { BarcodeService } from './barcode.service';
   selector: 'his-inventory-barcode-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
@@ -60,18 +53,9 @@ import { BarcodeService } from './barcode.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="barcodes">
-        <header class="barcodes__header">
-          <div>
-            <h1>{{ 'nav.barcodes' | translate }}</h1>
-            <p class="barcodes__subtitle">{{ 'barcodes.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.barcodes' | translate"
+      [subtitle]="'barcodes.subtitle' | translate"
+    >
 
         <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
           <p-tablist>
@@ -297,7 +281,7 @@ import { BarcodeService } from './barcode.service';
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="addCodeOpen()"
@@ -307,7 +291,7 @@ import { BarcodeService } from './barcode.service';
         [header]="'barcodes.addCode' | translate"
       >
         <form [formGroup]="codeForm" (ngSubmit)="submitCode()" class="barcodes__form">
-          <label class="barcodes__field" for="bc-item">
+          <label class="inventory-field" for="bc-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="bc-item"
@@ -320,12 +304,12 @@ import { BarcodeService } from './barcode.service';
             />
           </label>
 
-          <label class="barcodes__field" for="bc-code">
+          <label class="inventory-field" for="bc-code">
             {{ 'barcodes.code' | translate }}
             <input id="bc-code" pInputText formControlName="code" />
           </label>
 
-          <label class="barcodes__field" for="bc-type">
+          <label class="inventory-field" for="bc-type">
             {{ 'barcodes.type' | translate }}
             <p-select
               inputId="bc-type"
@@ -336,7 +320,7 @@ import { BarcodeService } from './barcode.service';
             />
           </label>
 
-          <label class="barcodes__field" for="bc-units">
+          <label class="inventory-field" for="bc-units">
             {{ 'barcodes.unitsPerScan' | translate }}
             <input id="bc-units" pInputText type="number" min="0" formControlName="unitsPerScan" />
           </label>
@@ -345,12 +329,12 @@ import { BarcodeService } from './barcode.service';
             {{ 'barcodes.unitsHint' | translate }}
           </p-message>
 
-          <label class="barcodes__checkbox" for="bc-primary">
+          <label class="inventory-checkbox" for="bc-primary">
             <p-checkbox inputId="bc-primary" formControlName="isPrimary" [binary]="true" />
             {{ 'barcodes.isPrimary' | translate }}
           </label>
 
-          <div class="barcodes__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -371,17 +355,17 @@ import { BarcodeService } from './barcode.service';
         [header]="'barcodes.addTemplate' | translate"
       >
         <form [formGroup]="templateForm" (ngSubmit)="submitTemplate()" class="barcodes__form">
-          <label class="barcodes__field" for="lt-code">
+          <label class="inventory-field" for="lt-code">
             {{ 'barcodes.code' | translate }}
             <input id="lt-code" pInputText formControlName="code" />
           </label>
 
-          <label class="barcodes__field" for="lt-name">
+          <label class="inventory-field" for="lt-name">
             {{ 'common.name' | translate }}
             <input id="lt-name" pInputText formControlName="name" />
           </label>
 
-          <label class="barcodes__field" for="lt-purpose">
+          <label class="inventory-field" for="lt-purpose">
             {{ 'barcodes.purpose' | translate }}
             <p-select
               inputId="lt-purpose"
@@ -392,7 +376,7 @@ import { BarcodeService } from './barcode.service';
             />
           </label>
 
-          <label class="barcodes__field" for="lt-symbology">
+          <label class="inventory-field" for="lt-symbology">
             {{ 'barcodes.symbology' | translate }}
             <p-select
               inputId="lt-symbology"
@@ -404,28 +388,28 @@ import { BarcodeService } from './barcode.service';
           </label>
 
           <div class="barcodes__size">
-            <label class="barcodes__field" for="lt-width">
+            <label class="inventory-field" for="lt-width">
               {{ 'barcodes.widthMm' | translate }}
               <input id="lt-width" pInputText type="number" min="1" formControlName="widthMm" />
             </label>
 
-            <label class="barcodes__field" for="lt-height">
+            <label class="inventory-field" for="lt-height">
               {{ 'barcodes.heightMm' | translate }}
               <input id="lt-height" pInputText type="number" min="1" formControlName="heightMm" />
             </label>
           </div>
 
-          <label class="barcodes__checkbox" for="lt-lot">
+          <label class="inventory-checkbox" for="lt-lot">
             <p-checkbox inputId="lt-lot" formControlName="includeLotNumber" [binary]="true" />
             {{ 'barcodes.includeLot' | translate }}
           </label>
 
-          <label class="barcodes__checkbox" for="lt-expiry">
+          <label class="inventory-checkbox" for="lt-expiry">
             <p-checkbox inputId="lt-expiry" formControlName="includeExpiryDate" [binary]="true" />
             {{ 'barcodes.includeExpiry' | translate }}
           </label>
 
-          <label class="barcodes__checkbox" for="lt-quantity">
+          <label class="inventory-checkbox" for="lt-quantity">
             <p-checkbox inputId="lt-quantity" formControlName="includeQuantity" [binary]="true" />
             {{ 'barcodes.includeQuantity' | translate }}
           </label>
@@ -434,7 +418,7 @@ import { BarcodeService } from './barcode.service';
             {{ 'barcodes.gs1Hint' | translate }}
           </p-message>
 
-          <div class="barcodes__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -446,8 +430,7 @@ import { BarcodeService } from './barcode.service';
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './barcode.page.scss',
 })
 export class BarcodePage {

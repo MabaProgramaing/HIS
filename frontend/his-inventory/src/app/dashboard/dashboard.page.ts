@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum } from '@greenland/his-shared';
+import {AuthService, SimpleChartComponent, SimpleChartDatum} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemService } from '../items/item.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { CycleCountService } from '../cycle-counts/cycle-count.service';
@@ -98,13 +98,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, ButtonModule, SimpleChartComponent, TranslatePipe],
+  imports: [RouterLink, InventoryPageComponent, ButtonModule, SimpleChartComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="dashboard">
         <header class="dashboard__header">
           <div>
@@ -299,7 +295,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           }
         </div>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './dashboard.page.scss',
 })

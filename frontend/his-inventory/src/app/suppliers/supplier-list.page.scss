@@ -26,10 +26,6 @@
   @include layout.card-title;
 }
 
-.supplier-page__toggle {
-  @include layout.toggle-label;
-}
-
 .supplier-page__hint {
   margin: 0 0 var(--gl-space-4);
   font-size: var(--gl-font-size-sm);
@@ -40,26 +36,9 @@
   @include layout.form-stack;
 }
 
-.supplier-page__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input {
-    width: 100%;
-  }
-}
-
 .supplier-page__required {
   color: var(--gl-color-danger);
-  margin-left: 0.15em;
-}
-
-.supplier-page__form-actions {
-  @include layout.form-actions;
+  margin-inline-start: 0.15em;
 }
 
 .supplier-page__code {

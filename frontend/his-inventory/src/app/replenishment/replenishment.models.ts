@@ -71,3 +71,41 @@ export interface CreateKanbanBinRequest {
 export const REPLENISHMENT_METHODS: readonly ReplenishmentMethod[] = ['ParLevel', 'TwoBinKanban'];
 
 export const KANBAN_BIN_STATES: readonly KanbanBinState[] = ['InUse', 'Empty', 'Replenishing'];
+
+export type ReplenishmentSuggestionStatus = 'Suggested' | 'Accepted' | 'Overridden' | 'Dismissed';
+
+export type ReplenishmentAction = 'PurchaseRequisition' | 'InternalTransfer';
+
+/**
+ * A recommendation together with the arithmetic behind it. The inputs are not decoration: spec §19.3
+ * requires the recommendation to be transparent enough for a planner to judge, and an override to
+ * preserve the original number and the reason it was changed.
+ */
+export interface ReplenishmentSuggestion {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  itemArabicName: string | null;
+  warehouseId: string;
+  warehouseName: string;
+  warehouseArabicName: string | null;
+  action: ReplenishmentAction;
+  status: ReplenishmentSuggestionStatus;
+  suggestedQuantity: number;
+  overriddenQuantity: number | null;
+  effectiveQuantity: number;
+  overrideReason: string | null;
+  quantityOnHand: number;
+  reorderPoint: number;
+  parQuantity: number;
+  safetyStock: number;
+  averageDailyConsumption: number;
+  consumptionWindowDays: number;
+  leadTimeDays: number | null;
+  onOrderQuantity: number;
+  reservedQuantity: number;
+  leadTimeDemand: number;
+  resultingRequisitionId: string | null;
+  calculatedAt: string;
+}

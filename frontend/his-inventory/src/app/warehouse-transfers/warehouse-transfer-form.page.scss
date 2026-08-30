@@ -42,7 +42,7 @@
 .warehouse-transfer-form__error {
   margin: -0.5rem 0 0;
   font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-danger, #dc2626);
+  color: var(--gl-color-danger);
 }
 
 .warehouse-transfer-form__section-title {
@@ -79,20 +79,6 @@
 
   @media (max-width: 640px) {
     grid-template-columns: 1fr;
-  }
-}
-
-.warehouse-transfer-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input,
-  p-select {
-    width: 100%;
   }
 }
 

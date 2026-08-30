@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LanguageService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { IssueLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Item } from '../items/item.models';
@@ -21,37 +21,26 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   selector: 'his-inventory-issues-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
     DatePipe,
     FormsModule,
     ButtonModule,
     DatePickerModule,
     InputTextModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     SelectModule,
     TableModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="issues-list">
-        <header class="issues-list__header">
-          <div>
-            <h1>{{ 'nav.issues' | translate }}</h1>
-            <p class="issues-list__subtitle">
-              {{ 'issuesList.subtitle' | translate }}
-            </p>
-          </div>
-          @if (permissionService.hasPermission('inventory:ledger:write')) {
-            <p-button icon="pi pi-arrow-up-right" [label]="'issues.form.issueStock' | translate" routerLink="/issues/new" />
+    <his-inventory-page [title]="'nav.issues' | translate"
+      [subtitle]="'issuesList.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:ledger:write')) {
+            <p-button
+          actions icon="pi pi-arrow-up-right" [label]="'issues.form.issueStock' | translate" routerLink="/issues/new" />
           }
-        </header>
 
         <div class="issues-list__filters">
           <label class="issues-list__filter-field" for="issues-from-date">
@@ -147,7 +136,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 <th>{{ 'auditLog.dateAndTime' | translate }}</th>
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="issues-list__qty-col">{{ 'common.quantity' | translate }}</th>
+                <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
                 <th>{{ 'issues.form.department' | translate }}</th>
                 <th>{{ 'issuesList.lotExpiry' | translate }}</th>
                 <th>{{ 'issues.form.reason' | translate }}</th>
@@ -162,7 +151,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   <span class="issues-list__item-name">{{ issue.itemName | localizedName: issue.itemArabicName }}</span>
                 </td>
                 <td>{{ issue.warehouseCode }} — {{ issue.warehouseName | localizedName: issue.warehouseArabicName }}</td>
-                <td class="issues-list__qty-col">{{ issue.quantity }}</td>
+                <td class="inventory-numeric">{{ issue.quantity }}</td>
                 <td>{{ destinationLabel(issue) }}</td>
                 <td>
                   @if (issue.lotNumber || issue.expiryDate) {
@@ -199,8 +188,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             </div>
           }
         </div>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './issues-list.page.scss',
 })

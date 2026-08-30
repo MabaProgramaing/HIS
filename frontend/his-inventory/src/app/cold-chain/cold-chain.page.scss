@@ -32,7 +32,7 @@
 
 .cold-chain__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .cold-chain__load-more {
@@ -43,25 +43,7 @@
 .cold-chain__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-}
-
-.cold-chain__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.cold-chain__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.cold-chain__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--gl-space-4);
 }
 
 .cold-chain__external {
@@ -73,13 +55,13 @@
 .cold-chain__impact {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 
   h3 {
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gl-space-2);
   }
 }
 
@@ -96,24 +78,18 @@
 .cold-chain__lines {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .cold-chain__line-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   align-items: center;
 
   input {
     max-width: 9rem;
   }
-}
-
-.cold-chain__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .cold-chain__row--breached td {
@@ -144,12 +120,6 @@
 .cold-chain__ongoing {
   font-weight: 600;
   color: var(--p-red-500);
-}
-
-.cold-chain__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysis, MonthlyMovement } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 
@@ -19,9 +19,8 @@ const MONTH_LABELS = [
   selector: 'his-inventory-item-movement-analysis-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     FormsModule,
     ButtonModule,
@@ -31,11 +30,7 @@ const MONTH_LABELS = [
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="item-movement-analysis">
         <p-button
           severity="secondary"
@@ -152,17 +147,17 @@ const MONTH_LABELS = [
               <ng-template #header>
                 <tr>
                   <th>{{ 'common.warehouse' | translate }}</th>
-                  <th class="item-movement-analysis__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
-                  <th class="item-movement-analysis__qty-col">{{ 'itemMovementAnalysis.receivedPeriod' | translate }}</th>
-                  <th class="item-movement-analysis__qty-col">{{ 'itemMovementAnalysis.issuedPeriod' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'itemMovementAnalysis.receivedPeriod' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'itemMovementAnalysis.issuedPeriod' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-warehouse>
                 <tr>
                   <td>{{ warehouse.warehouseCode }} — {{ warehouse.warehouseName | localizedName: warehouse.warehouseArabicName }}</td>
-                  <td class="item-movement-analysis__qty-col">{{ warehouse.quantityOnHand }}</td>
-                  <td class="item-movement-analysis__qty-col">{{ warehouse.periodReceived }}</td>
-                  <td class="item-movement-analysis__qty-col">{{ warehouse.periodIssued }}</td>
+                  <td class="inventory-numeric">{{ warehouse.quantityOnHand }}</td>
+                  <td class="inventory-numeric">{{ warehouse.periodReceived }}</td>
+                  <td class="inventory-numeric">{{ warehouse.periodIssued }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
@@ -182,7 +177,7 @@ const MONTH_LABELS = [
           <p class="item-movement-analysis__loading">{{ 'common.loading' | translate }}</p>
         }
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './item-movement-analysis.page.scss',
 })

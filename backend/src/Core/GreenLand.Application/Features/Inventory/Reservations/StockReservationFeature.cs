@@ -221,6 +221,7 @@ internal static class ReservationLedger
         {
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
             await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+            await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
         }
     }
 }
@@ -363,6 +364,7 @@ public sealed class ConvertReservationToIssueCommandHandler(
         unitOfWork.Repository<StockReservation>().Update(reservation);
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(issue, cancellationToken);
         await StockBalanceProjector.ApplyAsync(dbContext, issue, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, issue, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

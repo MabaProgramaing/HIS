@@ -328,6 +328,7 @@ public sealed class RecordDisposalCommandHandler(
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
 
         try
         {

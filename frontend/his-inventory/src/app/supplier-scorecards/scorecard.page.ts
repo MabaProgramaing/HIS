@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { SupplierScorecardReport } from './scorecard.models';
 import { ScorecardService } from './scorecard.service';
 
@@ -26,10 +26,9 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
   selector: 'his-inventory-scorecard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     InputTextModule,
@@ -40,26 +39,17 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="scorecards">
-        <header class="scorecards__header">
-          <div>
-            <h1>{{ 'nav.supplierScorecards' | translate }}</h1>
-            <p class="scorecards__subtitle">{{ 'scorecards.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'nav.supplierScorecards' | translate"
+      [subtitle]="'scorecards.subtitle' | translate"
+    >
 
         <form [formGroup]="filterForm" (ngSubmit)="load()" class="scorecards__filters">
-          <label class="scorecards__field" for="sc-from">
+          <label class="inventory-field" for="sc-from">
             {{ 'consignment.effectiveFrom' | translate }}
             <input id="sc-from" pInputText type="date" formControlName="periodStart" />
           </label>
 
-          <label class="scorecards__field" for="sc-to">
+          <label class="inventory-field" for="sc-to">
             {{ 'consignment.effectiveTo' | translate }}
             <input id="sc-to" pInputText type="date" formControlName="periodEnd" />
           </label>
@@ -158,8 +148,7 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
             </p-table>
           </div>
         }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './scorecard.page.scss',
 })

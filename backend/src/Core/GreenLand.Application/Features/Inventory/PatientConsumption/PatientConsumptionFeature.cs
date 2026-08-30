@@ -119,6 +119,7 @@ internal static class ConsumptionPosting
         await unitOfWork.Repository<PatientConsumptionEntity>().AddAsync(consumption, cancellationToken);
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(issue, cancellationToken);
         await StockBalanceProjector.ApplyAsync(dbContext, issue, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, issue, cancellationToken);
 
         return Result.Success(consumption.Id);
     }
@@ -370,6 +371,7 @@ public sealed class ReversePatientConsumptionCommandHandler(
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(returnLeg, cancellationToken);
             await StockBalanceProjector.ApplyAsync(dbContext, returnLeg, cancellationToken);
+            await InventoryCostProjector.ApplyAsync(dbContext, returnLeg, cancellationToken);
         }
 
         if (!string.IsNullOrWhiteSpace(request.MessageId))

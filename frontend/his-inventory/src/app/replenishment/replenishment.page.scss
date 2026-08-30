@@ -32,7 +32,7 @@
 
 .replenishment__row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gl-space-1);
 }
 
 .replenishment__load-more {
@@ -43,25 +43,7 @@
 .replenishment__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-}
-
-.replenishment__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.replenishment__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.replenishment__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--gl-space-4);
 }
 
 .replenishment__external {
@@ -73,13 +55,13 @@
 .replenishment__impact {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 
   h3 {
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gl-space-2);
   }
 }
 
@@ -96,24 +78,18 @@
 .replenishment__lines {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gl-space-4);
 }
 
 .replenishment__line-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gl-space-2);
   align-items: center;
 
   input {
     max-width: 9rem;
   }
-}
-
-.replenishment__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .replenishment__row--breached td {
@@ -128,4 +104,15 @@
 
 .replenishment__hint {
   @include page.field-hint;
+}
+
+.replenishment__code {
+  display: block;
+  font-weight: 600;
+}
+
+.replenishment__muted {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
 }

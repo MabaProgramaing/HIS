@@ -1,0 +1,64 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.contracts {
+  @include page.shell;
+}
+
+.contracts__header {
+  @include page.page-header;
+}
+
+.contracts__subtitle {
+  @include page.page-subtitle;
+}
+
+.contracts__filters {
+  @include page.filter-bar;
+}
+
+.contracts__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.contracts__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.contracts__hint {
+  @include page.field-hint;
+}
+
+.contracts__code {
+  display: block;
+  font-weight: 600;
+}
+
+.contracts__muted {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+// A variance over contract is a cost problem; one under it usually means the wrong item or unit.
+// Both are worth attention, so both are coloured rather than only the expensive direction.
+.contracts__variance--over {
+  color: var(--gl-color-danger);
+  font-weight: 600;
+}
+
+.contracts__variance--under {
+  color: var(--gl-color-warning);
+  font-weight: 600;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.contracts__row {
+  @include layout.clickable-row;
+}

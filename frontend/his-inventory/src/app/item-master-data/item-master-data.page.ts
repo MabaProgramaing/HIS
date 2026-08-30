@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -13,7 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemCategory, ItemTag, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 
@@ -23,10 +23,9 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
   selector: 'his-inventory-item-master-data-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -40,18 +39,9 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="master-data-page">
-        <header class="master-data-page__header">
-          <div>
-            <h1>{{ 'itemMasterData.title' | translate }}</h1>
-            <p class="master-data-page__subtitle">{{ 'itemMasterData.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'itemMasterData.title' | translate"
+      [subtitle]="'itemMasterData.subtitle' | translate"
+    >
 
         <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
           <p-tablist>
@@ -80,21 +70,21 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 </p>
                 <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
                   @if (!editingCategoryId()) {
-                    <label class="master-data-page__field">
+                    <label class="inventory-field">
                       {{ 'common.code' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                       <input pInputText formControlName="code" [placeholder]="'itemMasterData.categoryCodePlaceholder' | translate" />
                     </label>
                   }
-                  <label class="master-data-page__field">
+                  <label class="inventory-field">
                     {{ 'items.form.nameEnLabel' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="name" [placeholder]="'itemMasterData.categoryNamePlaceholder' | translate" />
                   </label>
-                  <label class="master-data-page__field">
+                  <label class="inventory-field">
                     {{ 'items.form.nameArLabel' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
                   </label>
 
-                  <div class="master-data-page__form-actions">
+                  <div class="inventory-dialog-actions">
                     @if (editingCategoryId()) {
                       <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="categoryDialogVisible.set(false)" />
                     }
@@ -112,7 +102,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 <ng-template #header>
                   <div class="master-data-page__card-header">
                     <span class="master-data-page__card-title">{{ 'itemMasterData.tabCategories' | translate }}</span>
-                    <label class="master-data-page__toggle" for="master-data-show-inactive-categories">
+                    <label class="inventory-checkbox" for="master-data-show-inactive-categories">
                       <p-checkbox
                         inputId="master-data-show-inactive-categories"
                         [ngModel]="showInactiveCategories()"
@@ -203,21 +193,21 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 </p>
                 <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
                   @if (!editingUomId()) {
-                    <label class="master-data-page__field">
+                    <label class="inventory-field">
                       {{ 'common.code' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                       <input pInputText formControlName="code" [placeholder]="'itemMasterData.uomCodePlaceholder' | translate" />
                     </label>
                   }
-                  <label class="master-data-page__field">
+                  <label class="inventory-field">
                     {{ 'items.form.nameEnLabel' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="name" [placeholder]="'itemMasterData.uomNamePlaceholder' | translate" />
                   </label>
-                  <label class="master-data-page__field">
+                  <label class="inventory-field">
                     {{ 'items.form.nameArLabel' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="صندوق" />
                   </label>
 
-                  <div class="master-data-page__form-actions">
+                  <div class="inventory-dialog-actions">
                     @if (editingUomId()) {
                       <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="uomDialogVisible.set(false)" />
                     }
@@ -235,7 +225,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 <ng-template #header>
                   <div class="master-data-page__card-header">
                     <span class="master-data-page__card-title">{{ 'itemMasterData.tabUom' | translate }}</span>
-                    <label class="master-data-page__toggle" for="master-data-show-inactive-uom">
+                    <label class="inventory-checkbox" for="master-data-show-inactive-uom">
                       <p-checkbox
                         inputId="master-data-show-inactive-uom"
                         [ngModel]="showInactiveUom()"
@@ -325,17 +315,17 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                   {{ 'itemMasterData.tagDialogHint' | translate }}
                 </p>
                 <form [formGroup]="tagForm" (ngSubmit)="saveTag()" class="master-data-page__form">
-                  <label class="master-data-page__field">
+                  <label class="inventory-field">
                     {{ 'common.name' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="name" [placeholder]="'itemMasterData.tagNamePlaceholder' | translate" />
                   </label>
 
-                  <label class="master-data-page__field">
+                  <label class="inventory-field">
                     {{ 'common.arabicName' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
                   </label>
 
-                  <div class="master-data-page__form-actions">
+                  <div class="inventory-dialog-actions">
                     @if (editingTagId()) {
                       <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="tagDialogVisible.set(false)" />
                     }
@@ -353,7 +343,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 <ng-template #header>
                   <div class="master-data-page__card-header">
                     <span class="master-data-page__card-title">{{ 'itemMasterData.tabTags' | translate }}</span>
-                    <label class="master-data-page__toggle" for="master-data-show-inactive-tags">
+                    <label class="inventory-checkbox" for="master-data-show-inactive-tags">
                       <p-checkbox
                         inputId="master-data-show-inactive-tags"
                         [ngModel]="showInactiveTags()"
@@ -424,8 +414,7 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './item-master-data.page.scss',
 })

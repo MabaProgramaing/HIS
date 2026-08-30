@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -17,7 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PickLine, PickLineStatus, PickList, PickListSummary } from './distribution.models';
 import { PickingService } from './distribution.service';
 
@@ -34,10 +28,9 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
   selector: 'his-inventory-pick-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -51,11 +44,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="pick-list">
         @if (pickList(); as pickList) {
           <header class="pick-list__header">
@@ -217,7 +206,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
               </p-message>
             }
 
-            <label class="pick-list__field" for="pick-quantity">
+            <label class="inventory-field" for="pick-quantity">
               {{ 'picking.picked' | translate }}
               <input
                 id="pick-quantity"
@@ -229,12 +218,12 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
               />
             </label>
 
-            <label class="pick-list__field" for="pick-lot">
+            <label class="inventory-field" for="pick-lot">
               {{ 'expiringStock.lotNumber' | translate }}
               <input id="pick-lot" pInputText formControlName="pickedLotNumber" />
             </label>
 
-            <label class="pick-list__field" for="pick-override-reason">
+            <label class="inventory-field" for="pick-override-reason">
               {{ 'picking.overrideReason' | translate }}
               <input id="pick-override-reason" pInputText formControlName="overrideReason" />
             </label>
@@ -243,7 +232,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
               {{ 'picking.overrideHint' | translate }}
             </p-message>
 
-            <div class="pick-list__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -273,12 +262,12 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
           <form [formGroup]="unavailableForm" (ngSubmit)="submitUnavailable(line)" class="pick-list__form">
             <p class="pick-list__target">{{ line.itemCode }}</p>
 
-            <label class="pick-list__field" for="unavailable-reason">
+            <label class="inventory-field" for="unavailable-reason">
               {{ 'requisitions58.reason' | translate }}
               <input id="unavailable-reason" pInputText formControlName="reason" />
             </label>
 
-            <div class="pick-list__dialog-actions">
+            <div class="inventory-dialog-actions">
               <p-button
                 type="button"
                 severity="secondary"
@@ -296,7 +285,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
           </form>
         }
       </p-dialog>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './pick-list.page.scss',
 })

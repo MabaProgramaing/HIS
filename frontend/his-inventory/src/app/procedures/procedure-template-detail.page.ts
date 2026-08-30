@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -20,7 +14,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -39,11 +33,10 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
   selector: 'his-inventory-procedure-template-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
@@ -59,11 +52,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="procedure-detail">
         @if (loading()) {
           <p>{{ 'common.loading' | translate }}</p>
@@ -88,7 +77,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
 
           <p-card [header]="'procedures.demandHeader' | translate">
             <div class="procedure-detail__demand-controls">
-              <label class="procedure-detail__field" for="demand-warehouse">
+              <label class="inventory-field" for="demand-warehouse">
                 {{ 'common.warehouse' | translate }}
                 <p-select
                   inputId="demand-warehouse"
@@ -100,7 +89,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
                 />
               </label>
 
-              <label class="procedure-detail__field" for="demand-multiplier">
+              <label class="inventory-field" for="demand-multiplier">
                 {{ 'procedures.caseCount' | translate }}
                 <input
                   id="demand-multiplier"
@@ -288,17 +277,17 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             {{ 'procedures.versionHint' | translate }}
           </p-message>
 
-          <label class="procedure-detail__field" for="version-effective">
+          <label class="inventory-field" for="version-effective">
             {{ 'procedures.effectiveDate' | translate }}
             <p-datepicker inputId="version-effective" formControlName="effectiveDate" dateFormat="yy-mm-dd" />
           </label>
 
-          <label class="procedure-detail__field" for="version-summary">
+          <label class="inventory-field" for="version-summary">
             {{ 'procedures.changeSummary' | translate }}
             <input id="version-summary" pInputText formControlName="changeSummary" />
           </label>
 
-          <div class="procedure-detail__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -319,7 +308,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
         [header]="'procedures.addLineDialogTitle' | translate"
       >
         <form [formGroup]="lineForm" (ngSubmit)="submitLine()" class="procedure-detail__form">
-          <label class="procedure-detail__field" for="line-item">
+          <label class="inventory-field" for="line-item">
             {{ 'common.item' | translate }}
             <p-select
               inputId="line-item"
@@ -332,12 +321,12 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             />
           </label>
 
-          <label class="procedure-detail__field" for="line-quantity">
+          <label class="inventory-field" for="line-quantity">
             {{ 'procedures.standardQuantity' | translate }}
             <input id="line-quantity" pInputText type="number" min="0" formControlName="standardQuantity" />
           </label>
 
-          <label class="procedure-detail__field" for="line-kit">
+          <label class="inventory-field" for="line-kit">
             {{ 'procedures.kit' | translate }}
             <p-select
               inputId="line-kit"
@@ -354,12 +343,12 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             {{ 'procedures.kitHint' | translate }}
           </p-message>
 
-          <label class="procedure-detail__checkbox" for="line-mandatory">
+          <label class="inventory-checkbox" for="line-mandatory">
             <p-checkbox inputId="line-mandatory" formControlName="isMandatory" [binary]="true" />
             {{ 'procedures.mandatory' | translate }}
           </label>
 
-          <label class="procedure-detail__field" for="line-substitute">
+          <label class="inventory-field" for="line-substitute">
             {{ 'procedures.substitutes' | translate }}
             <p-select
               inputId="line-substitute"
@@ -370,7 +359,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             />
           </label>
 
-          <div class="procedure-detail__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -382,7 +371,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './procedure-template-detail.page.scss',
 })

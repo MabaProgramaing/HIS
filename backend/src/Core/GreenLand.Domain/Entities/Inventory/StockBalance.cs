@@ -48,7 +48,35 @@ public sealed class StockBalance : AuditableEntity
         };
     }
 
-    public void Adjust(decimal delta) => QuantityOnHand += delta;
+    /// <summary>
+    /// Applies a signed movement to this bucket, refusing to take it below zero (spec §34: "stock
+    /// cannot go negative").
+    ///
+    /// Twelve handlers check availability before posting, so in practice this never fires -- which is
+    /// exactly why it is worth having. Availability checks live in application code and one new caller
+    /// that forgets one would breach a core invariant silently, leaving a negative balance that every
+    /// downstream report quietly believes. Enforcing it here means the invariant survives callers
+    /// nobody has written yet.
+    /// </summary>
+    public void Adjust(decimal delta)
+    {
+        var result = QuantityOnHand + delta;
 
+        if (result < 0)
+        {
+            throw new InvalidOperationException(
+                $"This movement would take stock to {result}, and stock cannot go negative. "
+                + "Check availability before posting, or post a positive adjustment first if the "
+                + "physical count genuinely differs from the ledger.");
+        }
+
+        QuantityOnHand = result;
+    }
+
+    /// <summary>
+    /// Overwrites the quantity outright. Used only by the ledger rebuild, which recomputes this
+    /// projection from the authoritative transactions -- it is not subject to the movement guard
+    /// above because it is not a movement: it is the ledger's own arithmetic being restated.
+    /// </summary>
     public void SetQuantity(decimal quantity) => QuantityOnHand = quantity;
 }

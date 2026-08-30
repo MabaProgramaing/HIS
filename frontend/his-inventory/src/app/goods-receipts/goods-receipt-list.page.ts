@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -12,7 +12,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 
@@ -38,9 +38,8 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
   selector: 'his-inventory-goods-receipt-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -56,11 +55,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav class="no-print">
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="goods-receipt-list no-print">
         <header class="goods-receipt-list__header">
           <div>
@@ -90,7 +85,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             [placeholder]="'goodsReceipts.list.allStatuses' | translate"
           />
 
-          <label class="goods-receipt-list__toggle" for="grn-open-discrepancies">
+          <label class="inventory-checkbox" for="grn-open-discrepancies">
             <p-checkbox
               inputId="grn-open-discrepancies"
               [binary]="true"
@@ -232,7 +227,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
           </gl-printable-document>
         </div>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './goods-receipt-list.page.scss',
 })

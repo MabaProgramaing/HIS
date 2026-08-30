@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +10,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { StockOverviewLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,9 +20,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   selector: 'his-inventory-stock-overview-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     FormsModule,
     ButtonModule,
     CheckboxModule,
@@ -35,11 +34,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="stock-overview">
         <header class="stock-overview__header">
           <h1>{{ 'stockOverview.title' | translate }}</h1>
@@ -66,7 +61,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             [placeholder]="'stockOverview.allWarehouses' | translate"
           />
 
-          <label class="stock-overview__toggle" for="stock-overview-show-zero">
+          <label class="inventory-checkbox" for="stock-overview-show-zero">
             <p-checkbox
               inputId="stock-overview-show-zero"
               [ngModel]="!excludeZeroBalance()"
@@ -83,7 +78,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <th>{{ 'stockOverview.columnItemCode' | translate }}</th>
               <th>{{ 'stockOverview.columnItemName' | translate }}</th>
               <th>{{ 'common.warehouse' | translate }}</th>
-              <th class="stock-overview__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
+              <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-line>
@@ -91,7 +86,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <td class="stock-overview__code">{{ line.itemCode }}</td>
               <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
               <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-              <td class="stock-overview__qty-col">{{ line.quantityOnHand }}</td>
+              <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
@@ -109,7 +104,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </ng-template>
         </p-table>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './stock-overview.page.scss',
 })

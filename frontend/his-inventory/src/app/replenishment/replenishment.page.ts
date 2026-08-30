@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent,
-  ConfirmDialogService,
-  LocalizedNamePipe,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -18,7 +12,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -29,6 +23,7 @@ import {
   KanbanBinState,
   REPLENISHMENT_METHODS,
   ReplenishmentMethod,
+  ReplenishmentSuggestion,
   StockParLevel,
 } from './replenishment.models';
 import { ReplenishmentService } from './replenishment.service';
@@ -45,10 +40,9 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
   selector: 'his-inventory-replenishment-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -64,22 +58,13 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="replenishment">
-        <header class="replenishment__header">
-          <div>
-            <h1>{{ 'nav.replenishment' | translate }}</h1>
-            <p class="replenishment__subtitle">{{ 'replenishment.subtitle' | translate }}</p>
-          </div>
-
-          @if (permissionService.hasPermission('inventory:parlevels:write')) {
-            <p-button [label]="'replenishment.createParLevel' | translate" (onClick)="openCreatePar()" />
+    <his-inventory-page [title]="'nav.replenishment' | translate"
+      [subtitle]="'replenishment.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:parlevels:write')) {
+            <p-button
+          actions [label]="'replenishment.createParLevel' | translate" (onClick)="openCreatePar()" />
           }
-        </header>
 
         <div class="inventory-kpi-grid">
           <div class="inventory-kpi-card inventory-kpi-card--danger">
@@ -111,6 +96,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           <p-tablist>
             <p-tab value="par-levels">{{ 'replenishment.parLevels' | translate }}</p-tab>
             <p-tab value="kanban">{{ 'replenishment.kanban' | translate }}</p-tab>
+            <p-tab value="suggestions">{{ 'replenishment.suggestions' | translate }}</p-tab>
           </p-tablist>
 
           <p-tabpanels>
@@ -126,7 +112,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                   [placeholder]="'common.warehouse' | translate"
                 />
 
-                <label class="replenishment__checkbox" for="breached-only">
+                <label class="inventory-checkbox" for="breached-only">
                   <p-checkbox
                     inputId="breached-only"
                     [ngModel]="breachedOnly()"
@@ -275,9 +261,100 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                 </p-table>
               </div>
             </p-tabpanel>
+
+            <p-tabpanel value="suggestions">
+              <p-message severity="info" [closable]="false">
+                {{ 'replenishment.suggestionsExplainer' | translate }}
+              </p-message>
+
+              <div class="replenishment__filters">
+                @if (permissionService.hasPermission('inventory:replenishment:plan')) {
+                  <p-button
+                    icon="pi pi-refresh"
+                    [label]="'replenishment.generate' | translate"
+                    [loading]="generating()"
+                    (onClick)="generateSuggestions()"
+                  />
+                }
+              </div>
+
+              <div class="replenishment__card">
+                <p-table
+                  [value]="suggestions()"
+                  [loading]="loadingSuggestions()"
+                  dataKey="id"
+                  styleClass="inventory-table"
+                >
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'common.item' | translate }}</th>
+                      <th>{{ 'common.warehouse' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.onHand' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.reorderPoint' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.onOrder' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.dailyUse' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.leadTime' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'replenishment.suggestedQuantity' | translate }}</th>
+                      <th></th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-row>
+                    <tr>
+                      <td>
+                        <span class="replenishment__code">{{ row.itemCode }}</span>
+                        <span class="replenishment__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
+                      </td>
+                      <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
+                      <td class="inventory-numeric">{{ row.quantityOnHand | number }}</td>
+                      <td class="inventory-numeric">{{ row.reorderPoint | number }}</td>
+                      <td class="inventory-numeric">{{ row.onOrderQuantity | number }}</td>
+                      <td class="inventory-numeric">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
+                      <td class="inventory-numeric">
+                        @if (row.leadTimeDays !== null) {
+                          {{ row.leadTimeDays }} {{ 'replenishment.days' | translate }}
+                        } @else {
+                          <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
+                        }
+                      </td>
+                      <td class="inventory-numeric">
+                        <strong>{{ row.suggestedQuantity | number }}</strong>
+                        @if (row.overriddenQuantity !== null) {
+                          <span class="replenishment__muted">
+                            {{ 'replenishment.overriddenTo' | translate }} {{ row.overriddenQuantity | number }}
+                          </span>
+                        }
+                      </td>
+                      <td>
+                        @if (row.status === 'Suggested' && permissionService.hasPermission('inventory:replenishment:plan')) {
+                          <p-button
+                            size="small"
+                            severity="secondary"
+                            [label]="'replenishment.dismiss' | translate"
+                            (onClick)="dismissSuggestion(row)"
+                          />
+                        } @else {
+                          <p-tag severity="secondary" [value]="'replenishment.suggestionStatus.' + row.status | translate" />
+                        }
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr>
+                      <td colspan="9">
+                        <div class="inventory-empty">
+                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                          <p class="inventory-empty__title">{{ 'replenishment.noSuggestionsTitle' | translate }}</p>
+                          <p class="inventory-empty__subtitle">{{ 'replenishment.noSuggestionsSubtitle' | translate }}</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </div>
+            </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
-      </div>
+      </his-inventory-page>
 
       <p-dialog
         [visible]="parDialogOpen()"
@@ -288,7 +365,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
       >
         <form [formGroup]="parForm" (ngSubmit)="submitPar()" class="replenishment__form">
           @if (!editing()) {
-            <label class="replenishment__field" for="par-item">
+            <label class="inventory-field" for="par-item">
               {{ 'common.item' | translate }}
               <p-select
                 inputId="par-item"
@@ -301,7 +378,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
               />
             </label>
 
-            <label class="replenishment__field" for="par-warehouse">
+            <label class="inventory-field" for="par-warehouse">
               {{ 'common.warehouse' | translate }}
               <p-select
                 inputId="par-warehouse"
@@ -312,7 +389,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
               />
             </label>
 
-            <label class="replenishment__field" for="par-method">
+            <label class="inventory-field" for="par-method">
               {{ 'replenishment.method' | translate }}
               <p-select
                 inputId="par-method"
@@ -324,22 +401,22 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
             </label>
           }
 
-          <label class="replenishment__field" for="par-reorder">
+          <label class="inventory-field" for="par-reorder">
             {{ 'consignment.reorderPoint' | translate }}
             <input id="par-reorder" pInputText type="number" min="0" formControlName="reorderPoint" />
           </label>
 
-          <label class="replenishment__field" for="par-quantity">
+          <label class="inventory-field" for="par-quantity">
             {{ 'replenishment.par' | translate }}
             <input id="par-quantity" pInputText type="number" min="0" formControlName="parQuantity" />
           </label>
 
-          <label class="replenishment__field" for="par-safety">
+          <label class="inventory-field" for="par-safety">
             {{ 'replenishment.safetyStock' | translate }}
             <input id="par-safety" pInputText type="number" min="0" formControlName="safetyStock" />
           </label>
 
-          <label class="replenishment__field" for="par-notes">
+          <label class="inventory-field" for="par-notes">
             {{ 'replenishment.notes' | translate }}
             <input id="par-notes" pInputText formControlName="notes" />
           </label>
@@ -348,7 +425,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
             {{ 'replenishment.parAboveReorderHint' | translate }}
           </p-message>
 
-          <div class="replenishment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -369,12 +446,12 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
         [header]="'replenishment.addBin' | translate"
       >
         <form [formGroup]="binForm" (ngSubmit)="submitBin()" class="replenishment__form">
-          <label class="replenishment__field" for="bin-code">
+          <label class="inventory-field" for="bin-code">
             {{ 'replenishment.binCode' | translate }}
             <input id="bin-code" pInputText formControlName="binCode" />
           </label>
 
-          <label class="replenishment__field" for="bin-quantity">
+          <label class="inventory-field" for="bin-quantity">
             {{ 'replenishment.binQuantity' | translate }}
             <input id="bin-quantity" pInputText type="number" min="0" formControlName="binQuantity" />
           </label>
@@ -383,7 +460,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
             {{ 'replenishment.binCodeHint' | translate }}
           </p-message>
 
-          <div class="replenishment__dialog-actions">
+          <div class="inventory-dialog-actions">
             <p-button
               type="button"
               severity="secondary"
@@ -395,8 +472,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           </div>
         </form>
       </p-dialog>
-    </gl-app-shell-layout>
-  `,
+      `,
   styleUrl: './replenishment.page.scss',
 })
 export class ReplenishmentPage {
@@ -422,6 +498,10 @@ export class ReplenishmentPage {
   protected readonly parDialogOpen = signal(false);
   protected readonly editing = signal<StockParLevel | null>(null);
   protected readonly binFor = signal<StockParLevel | null>(null);
+
+  protected readonly suggestions = signal<ReplenishmentSuggestion[]>([]);
+  protected readonly loadingSuggestions = signal(false);
+  protected readonly generating = signal(false);
 
 
   /** The two numbers somebody has to act on: levels breached, and bins waiting to be refilled. */
@@ -483,6 +563,58 @@ export class ReplenishmentPage {
     if (tab === 'kanban') {
       this.loadBins();
     }
+
+    if (tab === 'suggestions') {
+      this.loadSuggestions();
+    }
+  }
+
+  protected generateSuggestions(): void {
+    this.generating.set(true);
+
+    this.replenishmentService.generateSuggestions(this.warehouseFilter(), crypto.randomUUID()).subscribe({
+      next: (result) => {
+        this.toastService.success(this.translate.instant('replenishment.generated', { count: result.count }));
+        this.generating.set(false);
+        this.loadSuggestions();
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('replenishment.generateError'));
+        this.generating.set(false);
+      },
+    });
+  }
+
+  protected dismissSuggestion(suggestion: ReplenishmentSuggestion): void {
+    // A dismissal has to say why, so the same recommendation is not simply re-read next run.
+    const reason = window.prompt(this.translate.instant('replenishment.dismissPrompt'));
+
+    if (!reason?.trim()) {
+      return;
+    }
+
+    this.replenishmentService.dismissSuggestion(suggestion.id, reason.trim(), crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('replenishment.dismissed'));
+        this.loadSuggestions();
+      },
+      error: () => this.toastService.error(this.translate.instant('replenishment.dismissError')),
+    });
+  }
+
+  private loadSuggestions(): void {
+    this.loadingSuggestions.set(true);
+
+    this.replenishmentService.listSuggestions(this.warehouseFilter(), null).subscribe({
+      next: (suggestions) => {
+        this.suggestions.set(suggestions);
+        this.loadingSuggestions.set(false);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('replenishment.loadError'));
+        this.loadingSuggestions.set(false);
+      },
+    });
   }
 
   protected onWarehouseFilterChange(value: string | null): void {
