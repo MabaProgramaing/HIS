@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { StockTransferStatus, StockTransferSummary, TRANSFER_STATUSES } from './distribution.models';
 import { StockTransferService } from './distribution.service';
 
@@ -36,6 +37,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
   selector: 'his-inventory-transfer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
     DatePipe,
@@ -102,7 +104,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr (click)="open(row)" class="transfer-list__row">
+              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="transfer-list__row">
                 <td>{{ row.number }}</td>
                 <td>{{ row.sourceWarehouseName | localizedName: row.sourceWarehouseArabicName }}</td>
                 <td>{{ row.destinationWarehouseName | localizedName: row.destinationWarehouseArabicName }}</td>

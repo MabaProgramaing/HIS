@@ -1,0 +1,17 @@
+// The body scrolls, the footer does not: a drawer holding a form needs its Save button reachable
+// without scrolling to the bottom of the fields first.
+.inventory-drawer__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.inventory-drawer__footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  padding-block-start: var(--gl-space-4);
+  border-block-start: 1px solid var(--gl-color-border);
+}

@@ -93,7 +93,7 @@
 }
 
 .cold-chain__row--breached td {
-  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+  background: var(--gl-color-danger-bg);
 }
 
 .cold-chain__none {
@@ -108,7 +108,7 @@
 }
 
 .cold-chain__row--alert td {
-  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+  background: var(--gl-color-danger-bg);
 }
 
 .cold-chain__location-name {
@@ -119,7 +119,7 @@
 
 .cold-chain__ongoing {
   font-weight: 600;
-  color: var(--p-red-500);
+  color: var(--gl-color-danger-fg);
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

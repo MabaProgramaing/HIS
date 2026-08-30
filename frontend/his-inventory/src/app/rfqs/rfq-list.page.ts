@@ -9,6 +9,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { RfqStatus, RfqSummary } from './rfq.models';
 import { RfqService } from './rfq.service';
 
@@ -27,6 +28,7 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
   selector: 'his-inventory-rfq-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     DatePipe,
@@ -75,7 +77,7 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
             </tr>
           </ng-template>
           <ng-template #body let-r>
-            <tr class="rfqs__row" (click)="open(r)">
+            <tr class="rfqs__row" (click)="open(r)" hisInventoryClickableRow (rowActivate)="open(r)">
               <td class="rfqs__code">{{ r.number }}</td>
               <td><p-tag [severity]="severity(r.status)" [value]="'rfqStatus.' + r.status | translate" /></td>
               <td>v{{ r.version }}</td>

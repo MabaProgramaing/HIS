@@ -60,6 +60,24 @@
   --gl-font-size-xl: 1.375rem;
   --gl-font-size-2xl: 1.875rem;
 
+  // Callers wrote var(--gl-font-size-md, 1rem) against a token that did not exist -- the inline
+  // fallback hid the hole. They meant body text, so -md is an alias rather than a new size.
+  --gl-font-size-md: var(--gl-font-size-base);
+
+  // Weight, line-height and tracking were hardcoded at every call site (600/700, 1.1/1.4,
+  // -0.01em/0.03em), so "make headings heavier" meant editing dozens of files.
+  --gl-font-weight-normal: 400;
+  --gl-font-weight-medium: 500;
+  --gl-font-weight-semibold: 600;
+  --gl-font-weight-bold: 700;
+
+  --gl-line-height-tight: 1.15;
+  --gl-line-height-snug: 1.35;
+  --gl-line-height-base: 1.5;
+
+  --gl-letter-spacing-tight: -0.01em;
+  --gl-letter-spacing-wide: 0.03em;
+
   --gl-radius-sm: 0.375rem;
   --gl-radius: 0.5rem;
   --gl-radius-lg: 0.875rem;
@@ -82,6 +100,75 @@
   // Tinted canvas behind cards, and a soft primary wash for selected/hover fills.
   --gl-color-canvas: #f4f6fa;
   --gl-color-primary-soft: #f0fbfa;
+
+  // ---- Status triads -------------------------------------------------------------------------
+  //
+  // Each status needs three colours, not one: text on a tinted chip, the tint itself, and a border
+  // for the outlined case. Those were hardcoded hex at every call site, which is how the same
+  // "warning" ended up as #92400e on a badge and #b45309 on a KPI card -- two shades of the same
+  // idea, differing only because they were typed on different days.
+  //
+  // The -fg values are the existing --gl-color-* status colours, so nothing shifts tone here.
+  --gl-color-success-fg: #15803d;
+  --gl-color-success-bg: #def7ec;
+  --gl-color-success-border: #a7e3c4;
+
+  --gl-color-warning-fg: #b45309;
+  --gl-color-warning-bg: #fef3c7;
+  --gl-color-warning-border: #f5d78e;
+
+  --gl-color-danger-fg: #b91c1c;
+  --gl-color-danger-bg: #fee2e2;
+  --gl-color-danger-border: #f5b5b5;
+
+  --gl-color-info-fg: #1e40af;
+  --gl-color-info-bg: #dbeafe;
+  --gl-color-info-border: #b3cdf7;
+
+  --gl-color-neutral-fg: #64748b;
+  --gl-color-neutral-bg: #f8fafc;
+  --gl-color-neutral-border: #e2e8f0;
+
+  // ---- Motion --------------------------------------------------------------------------------
+  //
+  // One duration pair and one easing, so a hover and a drawer feel like the same product. Every
+  // consumer must still respect prefers-reduced-motion -- these are durations, not permission.
+  --gl-duration-fast: 120ms;
+  --gl-duration-base: 200ms;
+  --gl-ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+
+  // ---- Focus ---------------------------------------------------------------------------------
+  //
+  // A single visible focus treatment. The inverse variant is for the dark chrome sidebar, where a
+  // teal ring on near-black fails contrast.
+  --gl-focus-ring-width: 2px;
+  --gl-focus-ring-offset: 2px;
+  --gl-focus-ring-color: #0d9488;
+  --gl-focus-ring-color-inverse: #5eead4;
+
+  // ---- Table density -------------------------------------------------------------------------
+  //
+  // Comfortable by default; [data-density='compact'] on <html> swaps the pair. Two variables rather
+  // than a class per table, because ~91 tables share one .inventory-table rule and a token is the
+  // only way to change all of them without touching 60 files.
+  --gl-table-cell-padding-y: 0.75rem;
+  --gl-table-cell-padding-x: 0.75rem;
+
+  // ---- Layering ------------------------------------------------------------------------------
+  //
+  // Named stops so a sticky table header and a drawer cannot end up fighting over z-index: 1.
+  --gl-z-sticky: 10;
+  --gl-z-drawer: 1000;
+  --gl-z-overlay: 1100;
+  --gl-z-toast: 1200;
+}
+
+// Compact density: same type size, tighter rows. Someone triaging a shortage list wants more rows
+// on screen, not smaller text -- shrinking the font would cost legibility for drug names, which is
+// the opposite of the point.
+[data-density='compact'] {
+  --gl-table-cell-padding-y: 0.375rem;
+  --gl-table-cell-padding-x: 0.625rem;
 }
 
 [data-theme='dark'] {
@@ -95,11 +182,45 @@
   --gl-color-text-muted: #9db3b0;
   --gl-color-text-subtle: #728685;
   --gl-color-primary-lighter: #12302c;
+  --gl-color-primary-soft: #10312e;
+
+  // Status triads invert: the light-theme tints are near-white and would glare. Foregrounds move to
+  // the lighter end of each hue so text still passes contrast against the dark chip.
+  --gl-color-success-fg: #6ee7b7;
+  --gl-color-success-bg: #06301f;
+  --gl-color-success-border: #10603f;
+
+  --gl-color-warning-fg: #fcd34d;
+  --gl-color-warning-bg: #3a2606;
+  --gl-color-warning-border: #78500f;
+
+  --gl-color-danger-fg: #fca5a5;
+  --gl-color-danger-bg: #3f1212;
+  --gl-color-danger-border: #7f2323;
+
+  --gl-color-info-fg: #93c5fd;
+  --gl-color-info-bg: #10254d;
+  --gl-color-info-border: #1e4485;
+
+  // Neutral is the one triad that has to follow the theme rather than a hue: a slate chip on this
+  // green ground reads as a different application.
+  --gl-color-neutral-fg: #9db3b0;
+  --gl-color-neutral-bg: #142725;
+  --gl-color-neutral-border: #234340;
+
+  // Shadows tuned for light backgrounds vanish on dark ones; deepen them so elevation still reads.
+  --gl-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.32);
+  --gl-shadow-card-hover: 0 2px 4px rgb(0 0 0 / 0.46), 0 8px 24px rgb(0 0 0 / 0.4);
 }
 
 // Bilingual-content fields (e.g. an Arabic name input) always render right-to-left for their own
 // text, independent of the overall app direction -- an English-UI user typing an Arabic name
 // still wants that field to display RTL. Replaces the old per-input hardcoded `dir="rtl"` attribute.
+// `right` rather than the logical `end` on purpose, and not an oversight: this rule sets its own
+// `direction: rtl`, so `end` would resolve to right anyway -- identical rendering, but it would
+// silently start following the page direction if that line were ever dropped. The physical value
+// says what is actually meant, which is that this field is right-aligned because its content is
+// Arabic, not because the surrounding UI happens to be.
 .gl-rtl-field {
   direction: rtl;
   text-align: right;

@@ -8,10 +8,6 @@
   @include page.shell;
 }
 
-.stock-overview__header {
-  @include page.page-header;
-}
-
 .stock-overview__filters {
   @include page.filter-bar;
 }
@@ -34,18 +30,27 @@
   overflow: hidden;
 }
 
-.stock-overview__empty {
-  @include layout.empty-state;
+
+// Quiet by design: it should be findable when someone wonders why a sort looks incomplete, without
+// competing with the data for attention.
+.stock-overview__sort-note {
+  margin: 0;
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
 }
 
-.stock-overview__empty-icon {
-  @include layout.empty-state-icon;
+.stock-overview__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
 }
 
-.stock-overview__empty-title {
-  @include layout.empty-state-title;
-}
-
-.stock-overview__empty-subtitle {
-  @include layout.empty-state-subtitle;
+// The count is the answer to "did my filter work", so it carries more weight than the sort note.
+.stock-overview__result-count {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text);
 }

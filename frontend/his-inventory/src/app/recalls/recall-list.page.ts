@@ -15,6 +15,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
@@ -48,6 +49,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
   selector: 'his-inventory-recall-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
@@ -146,7 +148,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr (click)="openDetail(row)" class="recall-list__row">
+              <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="recall-list__row">
                 <td>
                   {{ row.number }}
                   @if (row.externalReference) {

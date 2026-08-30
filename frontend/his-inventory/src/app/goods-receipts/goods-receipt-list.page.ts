@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 
@@ -38,6 +39,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
   selector: 'his-inventory-goods-receipt-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
     DatePipe,
@@ -114,7 +116,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
               </tr>
             </ng-template>
             <ng-template #body let-receipt>
-              <tr (click)="open(receipt)" class="goods-receipt-list__row">
+              <tr (click)="open(receipt)" hisInventoryClickableRow (rowActivate)="open(receipt)" class="goods-receipt-list__row">
                 <td>{{ receipt.number }}</td>
                 <td>{{ receipt.purchaseOrderNumber }}</td>
                 <td>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</td>

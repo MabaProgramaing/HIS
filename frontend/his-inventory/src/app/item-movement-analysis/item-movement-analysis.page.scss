@@ -74,7 +74,7 @@
   flex: 1;
   min-height: 2px;
   border-radius: var(--gl-radius) var(--gl-radius) 0 0;
-  transition: height 0.2s ease;
+  transition: height var(--gl-duration-base) var(--gl-ease-standard);
 
   &--received {
     background: var(--gl-color-success);

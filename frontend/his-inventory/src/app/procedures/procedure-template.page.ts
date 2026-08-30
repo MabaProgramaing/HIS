@@ -14,6 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { ProcedureTemplateSummary } from './procedure.models';
@@ -23,6 +24,7 @@ import { ProcedureTemplateService } from './procedure.service';
   selector: 'his-inventory-procedure-template-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
@@ -83,7 +85,7 @@ import { ProcedureTemplateService } from './procedure.service';
               </tr>
             </ng-template>
             <ng-template #body let-row>
-              <tr (click)="open(row)" class="procedure-template__row">
+              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="procedure-template__row">
                 <td>{{ row.procedureCode }}</td>
                 <td>{{ row.name | localizedName: row.arabicName }}</td>
                 <td>{{ row.departmentWarehouseName || '—' }}</td>

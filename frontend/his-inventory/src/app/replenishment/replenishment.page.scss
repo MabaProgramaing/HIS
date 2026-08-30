@@ -93,7 +93,7 @@
 }
 
 .replenishment__row--breached td {
-  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+  background: var(--gl-color-danger-bg);
 }
 
 // The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without

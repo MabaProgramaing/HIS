@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {AuthService, SimpleChartComponent, SimpleChartDatum} from '@greenland/his-shared';
+import {AuthService, SimpleChartComponent, SimpleChartDatum, SkeletonComponent} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -71,6 +71,22 @@ const QUICK_LINKS: QuickLink[] = [
   { labelKey: 'nav.ledger', descriptionKey: 'dashboard.links.ledgerDescription', icon: 'pi-book', routerLink: '/ledger' },
 ];
 
+/**
+ * Resolves the brand tokens to concrete colours for chart.js. Falls back to the token's own value
+ * if the variable is missing, so a chart never renders colourless.
+ */
+function readChartColors(): { primary: string; success: string; inbound: string; outbound: string } {
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+
+  return {
+    primary: read('--gl-color-primary', '#0f766e'),
+    success: read('--gl-color-success-fg', '#15803d'),
+    inbound: read('--gl-color-info-fg', '#1e40af'),
+    outbound: read('--gl-color-warning-fg', '#b45309'),
+  };
+}
+
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
@@ -98,7 +114,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, InventoryPageComponent, ButtonModule, SimpleChartComponent, TranslatePipe],
+  imports: [RouterLink, InventoryPageComponent, ButtonModule, SimpleChartComponent, SkeletonComponent, TranslatePipe],
   template: `
     <his-inventory-page bare>
       <div class="dashboard">
@@ -116,20 +132,17 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         </header>
 
         @if (!loading() && !bannerDismissed() && (shortageCount() > 0 || expiringStockCount() > 0)) {
-          <div
-            role="alert"
-            style="display: flex; gap: 0.75rem; padding: 1rem; border-radius: 8px; background: #fef3c7; color: #92400e"
-          >
+          <div role="alert" class="dashboard__alert">
             <i class="pi pi-bell" aria-hidden="true"></i>
-            <div style="flex: 1; min-width: 0">
+            <div class="dashboard__alert-body">
               @if (shortageCount() > 0) {
-                <p style="margin: 0">
-                  <a style="color: inherit" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}</a>
+                <p class="dashboard__alert-line">
+                  <a class="dashboard__alert-link" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}</a>
                 </p>
               }
               @if (expiringStockCount() > 0) {
-                <p style="margin: 0">
-                  <a style="color: inherit" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}</a>
+                <p class="dashboard__alert-line">
+                  <a class="dashboard__alert-link" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}</a>
                 </p>
               }
             </div>
@@ -158,32 +171,32 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.activeItems' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : activeItemCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ activeItemCount() }}}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--danger">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.openShortages' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : shortageCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ shortageCount() }}}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--warning">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.pendingCycleCounts' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : pendingCycleCountCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ pendingCycleCountCount() }}}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : posAwaitingApprovalCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ posAwaitingApprovalCount() }}}</span>
           </div>
         </div>
 
-        <div class="dashboard__section-title">{{ 'dashboard.quickActions' | translate }}</div>
+        <h2 class="dashboard__section-title">{{ 'dashboard.quickActions' | translate }}</h2>
 
         <div class="dashboard__actions-grid">
           @for (action of quickActions; track action.routerLink) {
@@ -196,7 +209,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           }
         </div>
 
-        <div class="dashboard__section-title">{{ 'dashboard.analytics' | translate }}</div>
+        <h2 class="dashboard__section-title">{{ 'dashboard.analytics' | translate }}</h2>
 
         <div class="dashboard__charts-grid">
           <div class="dashboard__chart-card">
@@ -209,7 +222,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="topConsumedItemsData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate"
-                  color="#3b82f6"
+                  [color]="chartColors.primary"
                 />
               </div>
             } @else if (!topConsumedItemsLoading()) {
@@ -231,7 +244,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="consumptionTrendData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate"
-                  color="#059669"
+                  [color]="chartColors.success"
                 />
               </div>
             } @else if (!consumptionTrendLoading()) {
@@ -256,7 +269,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                       [data]="stockMovementInboundData()"
                       [label]="'dashboard.charts.inboundQuantity' | translate"
                       [ariaLabel]="'dashboard.charts.inboundAriaLabel' | translate"
-                      color="#0ea5e9"
+                      [color]="chartColors.inbound"
                     />
                   </div>
                 </div>
@@ -268,7 +281,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                       [data]="stockMovementOutboundData()"
                       [label]="'dashboard.charts.outboundQuantity' | translate"
                       [ariaLabel]="'dashboard.charts.outboundAriaLabel' | translate"
-                      color="#f97316"
+                      [color]="chartColors.outbound"
                     />
                   </div>
                 </div>
@@ -283,7 +296,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </div>
 
-        <div class="dashboard__section-title">{{ 'dashboard.reportsAndViews' | translate }}</div>
+        <h2 class="dashboard__section-title">{{ 'dashboard.reportsAndViews' | translate }}</h2>
 
         <div class="dashboard__links-grid">
           @for (link of quickLinks; track link.routerLink) {
@@ -307,6 +320,13 @@ export class DashboardPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly dashboardService = inject(DashboardService);
   private readonly translate = inject(TranslateService);
+
+  /**
+   * Chart.js paints onto a canvas, so it needs resolved colours -- it cannot read a CSS variable.
+   * These are read from the computed styles once rather than hardcoded, so the charts follow the
+   * theme instead of sitting outside it as four unrelated hex values did before.
+   */
+  protected readonly chartColors = readChartColors();
 
   protected readonly quickActions = QUICK_ACTIONS;
   protected readonly quickLinks = QUICK_LINKS;

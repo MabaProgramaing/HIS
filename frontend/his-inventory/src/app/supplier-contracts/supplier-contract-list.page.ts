@@ -15,6 +15,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
 import { PriceVarianceLine, SupplierContract, SupplierContractStatus } from './supplier-contract.models';
@@ -32,6 +33,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-contract-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ClickableRowDirective,
     InventoryPageComponent,
     FormsModule,
     ReactiveFormsModule,
@@ -119,7 +121,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                     </tr>
                   </ng-template>
                   <ng-template #body let-row>
-                    <tr class="contracts__row" (click)="open(row)">
+                    <tr class="contracts__row" (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)">
                       <td>
                         <span class="contracts__code">{{ row.contractNumber }}</span>
                         <span class="contracts__muted">{{ row.currencyCode }}</span>
