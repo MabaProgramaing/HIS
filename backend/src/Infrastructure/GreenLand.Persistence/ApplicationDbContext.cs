@@ -555,6 +555,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
 
+    public DbSet<BankStatementLineMatch> BankStatementLineMatches => Set<BankStatementLineMatch>();
+
     public DbSet<PettyCashFund> PettyCashFunds => Set<PettyCashFund>();
 
     public DbSet<PettyCashTransaction> PettyCashTransactions => Set<PettyCashTransaction>();
@@ -750,6 +752,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
 
+    public DbSet<Accrual> Accruals => Set<Accrual>();
+
+    public DbSet<PrepaidSchedule> PrepaidSchedules => Set<PrepaidSchedule>();
+
+    public DbSet<PrepaidScheduleLine> PrepaidScheduleLines => Set<PrepaidScheduleLine>();
+
     public DbSet<OrderSet> OrderSets => Set<OrderSet>();
 
     public DbSet<OrderSetItem> OrderSetItems => Set<OrderSetItem>();
@@ -855,6 +863,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<MedicationShortage> MedicationShortages => Set<MedicationShortage>();
 
     public DbSet<RecallFollowUp> RecallFollowUps => Set<RecallFollowUp>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

@@ -25,7 +25,7 @@ import { StatementOfChangesInEquityService } from './statement-of-changes-in-equ
         <header class="soe-page__header">
           <div>
             <h1>Statement of Changes in Equity</h1>
-            <p class="soe-page__subtitle">Each Equity account's own activity, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Net Income is shown separately from the Equity accounts themselves -- this system has no period-end closing process yet (spec §116-119) to actually move it there, the same limitation the Balance Sheet carries.</p>
+            <p class="soe-page__subtitle">Each Equity account's own beginning balance (real activity carried forward from every prior fiscal year), its own activity during the selected fiscal year alone, and the two added together (spec §6 Financial Statements). Net Income for the period is shown separately from the Equity accounts themselves until Year-End Closing (spec §117) posts a real Closing Journal Entry moving it into a real Retained Earnings account.</p>
           </div>
         </header>
 

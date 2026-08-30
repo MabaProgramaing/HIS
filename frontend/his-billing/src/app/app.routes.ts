@@ -31,6 +31,8 @@ export const appRoutes: Route[] = [
       { path: 'sales-teams', loadComponent: () => import('./sales-teams/sales-team-list.page').then((m) => m.SalesTeamListPage) },
       { path: 'fixed-assets', loadComponent: () => import('./fixed-assets/fixed-asset-list.page').then((m) => m.FixedAssetListPage) },
       { path: 'budgets', loadComponent: () => import('./budgets/budget-list.page').then((m) => m.BudgetListPage) },
+      { path: 'accruals', loadComponent: () => import('./accruals/accrual-list.page').then((m) => m.AccrualListPage) },
+      { path: 'prepaid-schedules', loadComponent: () => import('./prepaid-schedules/prepaid-schedule-list.page').then((m) => m.PrepaidScheduleListPage) },
       { path: 'tax', loadComponent: () => import('./tax/tax-list.page').then((m) => m.TaxListPage) },
       { path: 'trial-balance', loadComponent: () => import('./reports/trial-balance.page').then((m) => m.TrialBalancePage) },
       { path: 'balance-sheet', loadComponent: () => import('./reports/balance-sheet.page').then((m) => m.BalanceSheetPage) },

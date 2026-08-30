@@ -158,6 +158,41 @@ public class GetTrialBalanceQueryHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_PriorFiscalYearHasActivity_CarriesItForwardAndStaysBalanced()
+    {
+        // A prior fiscal year (2025) with its own posted activity.
+        var fiscalYear2025 = FiscalYear.Create("FY2025", "Fiscal Year 2025", new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
+        var december2025 = FiscalPeriod.Create(fiscalYear2025.Id, "December 2025", new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 31));
+        _fixture.DbContext.FiscalYears.Add(fiscalYear2025);
+        _fixture.DbContext.FiscalPeriods.Add(december2025);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var priorYearEntry = PostEntry(december2025.Id, new DateOnly(2025, 12, 15), 700m);
+        _fixture.DbContext.JournalEntries.Add(priorYearEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // This fiscal year (2026, January): a further 300 of its own activity.
+        var currentYearEntry = PostEntry(_januaryId, new DateOnly(2026, 1, 15), 300m);
+        _fixture.DbContext.JournalEntries.Add(currentYearEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new GetTrialBalanceQuery(_januaryId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        // Cash carries forward from FY2025 even though nothing this fiscal year alone would explain 1000.
+        var cashLine = result.Value.Lines.Single(l => l.AccountId == _cashId);
+        Assert.Equal(1000m, cashLine.TotalDebit);
+
+        // Still balances -- the whole point of a Trial Balance -- across the fiscal-year boundary.
+        Assert.Equal(1000m, result.Value.TotalDebit);
+        Assert.Equal(1000m, result.Value.TotalCredit);
+    }
+
+    [Fact]
     public async Task Handle_NonExistentPeriod_Fails()
     {
         var result = await CreateHandler().Handle(new GetTrialBalanceQuery(Guid.NewGuid()), CancellationToken.None);

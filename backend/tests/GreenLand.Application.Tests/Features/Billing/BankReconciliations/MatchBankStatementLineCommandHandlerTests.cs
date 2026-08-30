@@ -13,6 +13,8 @@ public class MatchBankStatementLineCommandHandlerTests : IDisposable
     private readonly Guid _lineId;
     private readonly Guid _depositTransactionId;
     private readonly Guid _otherBankAccountTransactionId;
+    private readonly Guid _partialDepositAId;
+    private readonly Guid _partialDepositBId;
 
     public MatchBankStatementLineCommandHandlerTests()
     {
@@ -36,13 +38,15 @@ public class MatchBankStatementLineCommandHandlerTests : IDisposable
 
         var deposit = BankTransaction.Create(id => $"BTX-{id:N}", bankAccount.Id, BankTransactionType.Deposit, 500m, new DateOnly(2026, 1, 15), revenue.Id, entry.Id);
         var otherAccountTransaction = BankTransaction.Create(id => $"BTX-{id:N}", otherBankAccount.Id, BankTransactionType.Deposit, 500m, new DateOnly(2026, 1, 15), revenue.Id, entry.Id);
+        var partialDepositA = BankTransaction.Create(id => $"BTX-{id:N}", bankAccount.Id, BankTransactionType.Deposit, 300m, new DateOnly(2026, 1, 15), revenue.Id, entry.Id);
+        var partialDepositB = BankTransaction.Create(id => $"BTX-{id:N}", bankAccount.Id, BankTransactionType.Deposit, 200m, new DateOnly(2026, 1, 15), revenue.Id, entry.Id);
 
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(january);
         _fixture.DbContext.Accounts.AddRange(cash, otherCash, revenue);
         _fixture.DbContext.BankAccounts.AddRange(bankAccount, otherBankAccount);
         _fixture.DbContext.JournalEntries.Add(entry);
-        _fixture.DbContext.BankTransactions.AddRange(deposit, otherAccountTransaction);
+        _fixture.DbContext.BankTransactions.AddRange(deposit, otherAccountTransaction, partialDepositA, partialDepositB);
         _fixture.DbContext.BankReconciliations.Add(reconciliation);
         _fixture.DbContext.SaveChanges();
 
@@ -50,6 +54,8 @@ public class MatchBankStatementLineCommandHandlerTests : IDisposable
         _lineId = line.Id;
         _depositTransactionId = deposit.Id;
         _otherBankAccountTransactionId = otherAccountTransaction.Id;
+        _partialDepositAId = partialDepositA.Id;
+        _partialDepositBId = partialDepositB.Id;
 
         _fixture.DbContext.ChangeTracker.Clear();
     }
@@ -59,19 +65,35 @@ public class MatchBankStatementLineCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_MatchingAmountAndAccount_Succeeds()
     {
-        var command = new MatchBankStatementLineCommand(_reconciliationId, _lineId, _depositTransactionId);
+        var command = new MatchBankStatementLineCommand(_reconciliationId, _lineId, [_depositTransactionId]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var reconciliation = await _fixture.DbContext.BankReconciliations.Include(r => r.StatementLines).FirstAsync(r => r.Id == _reconciliationId);
-        Assert.Equal(_depositTransactionId, reconciliation.StatementLines.Single().MatchedBankTransactionId);
+        var reconciliation = await _fixture.DbContext.BankReconciliations.Include(r => r.StatementLines).ThenInclude(l => l.Matches).FirstAsync(r => r.Id == _reconciliationId);
+        var match = Assert.Single(reconciliation.StatementLines.Single().Matches);
+        Assert.Equal(_depositTransactionId, match.BankTransactionId);
+    }
+
+    [Fact]
+    public async Task Handle_MultipleTransactionsSummingToLineAmount_Succeeds()
+    {
+        var command = new MatchBankStatementLineCommand(_reconciliationId, _lineId, [_partialDepositAId, _partialDepositBId]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var reconciliation = await _fixture.DbContext.BankReconciliations.Include(r => r.StatementLines).ThenInclude(l => l.Matches).FirstAsync(r => r.Id == _reconciliationId);
+        var matches = reconciliation.StatementLines.Single().Matches;
+        Assert.Equal(2, matches.Count);
+        Assert.Contains(matches, m => m.BankTransactionId == _partialDepositAId);
+        Assert.Contains(matches, m => m.BankTransactionId == _partialDepositBId);
     }
 
     [Fact]
     public async Task Handle_TransactionFromDifferentBankAccount_Fails()
     {
-        var command = new MatchBankStatementLineCommand(_reconciliationId, _lineId, _otherBankAccountTransactionId);
+        var command = new MatchBankStatementLineCommand(_reconciliationId, _lineId, [_otherBankAccountTransactionId]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -82,12 +104,12 @@ public class MatchBankStatementLineCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_TransactionAlreadyMatchedToAnotherLine_Fails()
     {
-        await CreateHandler().Handle(new MatchBankStatementLineCommand(_reconciliationId, _lineId, _depositTransactionId), CancellationToken.None);
+        await CreateHandler().Handle(new MatchBankStatementLineCommand(_reconciliationId, _lineId, [_depositTransactionId]), CancellationToken.None);
 
         var addResult = await new AddBankStatementLineCommandHandler(_fixture.DbContext, _fixture.UnitOfWork)
             .Handle(new AddBankStatementLineCommand(_reconciliationId, new DateOnly(2026, 1, 15), null, 500m, null), CancellationToken.None);
 
-        var result = await CreateHandler().Handle(new MatchBankStatementLineCommand(_reconciliationId, addResult.Value, _depositTransactionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(new MatchBankStatementLineCommand(_reconciliationId, addResult.Value, [_depositTransactionId]), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("BankStatementLine.TransactionAlreadyMatched", result.FirstError.Code);
@@ -103,7 +125,7 @@ public class MatchBankStatementLineCommandHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var command = new MatchBankStatementLineCommand(_reconciliationId, mismatchedLine.Id, _depositTransactionId);
+        var command = new MatchBankStatementLineCommand(_reconciliationId, mismatchedLine.Id, [_depositTransactionId]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 

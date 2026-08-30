@@ -26,7 +26,7 @@ import { TrialBalanceService } from './trial-balance.service';
         <header class="tb-page__header">
           <div>
             <h1>Trial Balance</h1>
-            <p class="tb-page__subtitle">Cumulative debit/credit totals per account from the start of the fiscal year through the selected period, for every account with any Posted or Reversed activity (spec §6 Financial Statements). Always balances -- total debits equal total credits, or something upstream is wrong.</p>
+            <p class="tb-page__subtitle">Cumulative debit/credit totals per account since inception through the selected period -- carrying forward across fiscal-year boundaries, for every account with any Posted or Reversed activity (spec §6 Financial Statements). Always balances -- total debits equal total credits, or something upstream is wrong.</p>
           </div>
         </header>
 

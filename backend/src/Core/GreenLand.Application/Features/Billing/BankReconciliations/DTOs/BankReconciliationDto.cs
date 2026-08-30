@@ -1,14 +1,14 @@
 namespace GreenLand.Application.Features.Billing.BankReconciliations.DTOs;
 
+public sealed record MatchedBankTransactionDto(Guid BankTransactionId, string Number, string Type, decimal Amount);
+
 public sealed record BankStatementLineDto(
     Guid Id,
     DateOnly TransactionDate,
     string? Description,
     decimal Amount,
     string? ReferenceNumber,
-    Guid? MatchedBankTransactionId,
-    string? MatchedBankTransactionNumber,
-    string? MatchedBankTransactionType);
+    IReadOnlyList<MatchedBankTransactionDto> Matches);
 
 public sealed record UnmatchedBankTransactionDto(
     Guid Id,

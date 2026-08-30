@@ -16,7 +16,8 @@ namespace GreenLand.API.Controllers.Billing;
 
 /// <summary>
 /// Reconciles a bank account's own transaction history against a real, manually-entered bank
-/// statement (spec §34 Bank Reconciliation). Matching is one-to-one only in this first slice.
+/// statement (spec §34 Bank Reconciliation). A statement line can be matched to one or more
+/// bank transactions whose combined signed amount equals the line's own amount.
 /// </summary>
 [Authorize]
 [ApiController]
@@ -94,11 +95,11 @@ public sealed class BankReconciliationsController(ISender sender) : ControllerBa
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Match(Guid id, Guid lineId, [FromBody] MatchBankStatementLineRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new MatchBankStatementLineCommand(id, lineId, request.BankTransactionId), cancellationToken);
+        var result = await sender.Send(new MatchBankStatementLineCommand(id, lineId, request.BankTransactionIds), cancellationToken);
         return result.ToActionResult(this);
     }
 
-    public sealed record MatchBankStatementLineRequest(Guid BankTransactionId);
+    public sealed record MatchBankStatementLineRequest(IReadOnlyList<Guid> BankTransactionIds);
 
     /// <summary>Undoes a match, leaving both the statement line and the transaction unmatched again.</summary>
     [HttpPost("{id:guid}/statement-lines/{lineId:guid}/unmatch")]

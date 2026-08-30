@@ -558,6 +558,8 @@ public interface IApplicationDbContext
 
     DbSet<BankStatementLine> BankStatementLines { get; }
 
+    DbSet<BankStatementLineMatch> BankStatementLineMatches { get; }
+
     DbSet<PettyCashFund> PettyCashFunds { get; }
 
     DbSet<PettyCashTransaction> PettyCashTransactions { get; }
@@ -749,6 +751,12 @@ public interface IApplicationDbContext
     DbSet<DischargeSummary> DischargeSummaries { get; }
 
     DbSet<TriageAssessment> TriageAssessments { get; }
+
+    DbSet<Accrual> Accruals { get; }
+
+    DbSet<PrepaidSchedule> PrepaidSchedules { get; }
+
+    DbSet<PrepaidScheduleLine> PrepaidScheduleLines { get; }
 
     DbSet<OrderSet> OrderSets { get; }
 
