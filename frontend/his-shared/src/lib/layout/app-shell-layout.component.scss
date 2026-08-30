@@ -54,6 +54,15 @@
   border-inline-end: 1px solid var(--gl-color-border);
   padding: var(--gl-space-4);
   background: var(--gl-color-surface);
+
+  // A long menu scrolls inside itself; it never stretches the page. Sticky keeps it in view
+  // while the main content scrolls.
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  max-height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .gl-shell__main {

@@ -3795,3 +3795,261 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   border-radius: var(--gl-radius);
   background: color-mix(in srgb, var(--gl-color-primary) 12%, transparent);
 }
+
+/* ============================================================================
+   EMR design layer (2026-08-29): the visual pass. Appended last on purpose —
+   it restyles existing blocks by the same class names, so the structural rules
+   above keep working and this layer owns the look. Token-driven throughout.
+   ============================================================================ */
+
+/* ---- Canvas & rhythm ---- */
+
+body {
+  background: var(--gl-color-canvas);
+}
+
+.gl-shell {
+  background: var(--gl-color-canvas);
+}
+
+.gl-shell__main {
+  max-width: 1440px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+/* Brand line across the very top + a touch of depth under the header. */
+.gl-shell__header {
+  position: relative;
+  box-shadow: var(--gl-shadow-card);
+  border-bottom: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--gl-color-primary), #14b8a6 55%, #67e8f9);
+  }
+}
+
+.gl-shell__module {
+  padding: 0.15rem var(--gl-space-3);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary-soft);
+  color: var(--gl-color-primary);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.gl-shell__sidebar {
+  border-inline-end: none;
+  box-shadow: inset -1px 0 0 var(--gl-color-border);
+}
+
+/* ---- Cards: sections, panels ---- */
+
+.gl-section {
+  border: 1px solid color-mix(in srgb, var(--gl-color-border) 70%, transparent);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-card);
+  transition: box-shadow 0.18s ease;
+
+  &:hover {
+    box-shadow: var(--gl-shadow-card-hover);
+  }
+}
+
+.gl-section__header {
+  border-bottom: 1px solid color-mix(in srgb, var(--gl-color-border) 60%, transparent);
+}
+
+.gl-section__heading h2,
+.gl-section__heading h3 {
+  position: relative;
+  padding-inline-start: var(--gl-space-3);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0.18em;
+    bottom: 0.18em;
+    width: 3px;
+    border-radius: var(--gl-radius-full);
+    background: linear-gradient(180deg, var(--gl-color-primary), #2dd4bf);
+  }
+}
+
+.gl-section__count {
+  background: var(--gl-color-primary-soft);
+  color: var(--gl-color-primary);
+  font-weight: 700;
+}
+
+/* ---- Patient banner ---- */
+
+.patient-banner {
+  border: none;
+  border-inline-start: none;
+  border-radius: var(--gl-radius-lg);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--gl-color-primary-soft) 60%, #ffffff) 0%, #ffffff 34%);
+  box-shadow: var(--gl-shadow-card-hover);
+  padding: var(--gl-space-4) var(--gl-space-5);
+}
+
+.patient-banner__name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.patient-banner__mrn,
+.patient-banner__blood {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.8rem;
+  padding: 0.1rem var(--gl-space-2);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-primary) 8%, transparent);
+  color: var(--gl-color-text);
+}
+
+.patient-banner__chip {
+  border-radius: var(--gl-radius);
+  box-shadow: var(--gl-shadow-card);
+  border-color: color-mix(in srgb, var(--gl-color-border) 70%, transparent);
+}
+
+.patient-banner--deceased {
+  background: linear-gradient(135deg, #f1f5f9 0%, #ffffff 40%);
+  filter: grayscale(0.35);
+}
+
+/* The sticky chart chrome floats above content with a soft edge. */
+.patient-chart__sticky {
+  background: var(--gl-color-canvas);
+  box-shadow: 0 10px 12px -12px rgb(15 23 42 / 0.18);
+}
+
+/* ---- Chart navigation ---- */
+
+.chart-nav__group {
+  border-radius: var(--gl-radius) var(--gl-radius) 0 0;
+
+  &:hover {
+    background: color-mix(in srgb, var(--gl-color-primary) 5%, transparent);
+  }
+}
+
+.chart-nav__tab {
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+
+  &:hover {
+    background: var(--gl-color-primary-soft);
+    color: var(--gl-color-primary);
+  }
+}
+
+.chart-nav__tab--active {
+  background: var(--gl-color-primary);
+  border-color: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--gl-color-primary) 35%, transparent);
+
+  &:hover {
+    background: var(--gl-color-primary-hover);
+    color: var(--gl-color-text-on-primary);
+  }
+}
+
+/* ---- Dashboard tiles ---- */
+
+.emr-dashboard__stat {
+  border-radius: var(--gl-radius-lg);
+  border-color: color-mix(in srgb, var(--gl-color-border) 70%, transparent);
+  box-shadow: var(--gl-shadow-card);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-bg);
+    transform: translateY(-2px);
+    box-shadow: var(--gl-shadow-card-hover);
+  }
+}
+
+.emr-dashboard__stat-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(120deg, var(--gl-color-primary), #0d9488);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.emr-dashboard__stat--attention .emr-dashboard__stat-value {
+  background: linear-gradient(120deg, var(--gl-color-danger), #ef4444);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Status chips ---- */
+
+.gl-status {
+  border-radius: var(--gl-radius-full);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ---- Tables ---- */
+
+.p-datatable.gl-dense {
+  .p-datatable-thead > tr > th {
+    background: color-mix(in srgb, var(--gl-color-surface) 70%, #ffffff);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--gl-color-text-muted);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .p-datatable-tbody > tr {
+    transition: background-color 0.1s ease;
+
+    &:hover {
+      background: var(--gl-color-primary-soft);
+    }
+  }
+}
+
+/* ---- Board cards (ward / ED / ICU) share the elevated-card language ---- */
+
+.icu-board__card,
+.ward-board__bed,
+.ed-board__card {
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-card);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--gl-shadow-card-hover);
+  }
+}
+
+/* ---- Details: scrollbars & focus ---- */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--gl-color-text-muted) 35%, transparent) transparent;
+}
+
+:focus-visible {
+  outline-color: var(--gl-color-primary);
+}

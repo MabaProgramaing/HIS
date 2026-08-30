@@ -758,6 +758,24 @@ orders, matched by name, side by side — home-only rows with no recorded decisi
 as exactly the rows reconciliation exists to catch. Built entirely over data the tab already
 loads; each row's Reconcile button prefills the existing decision form.
 
+## Visual design pass + sidebar scroll fix (2026-08-30)
+
+**Sidebar**: a long menu now scrolls inside itself (sticky, `max-height: 100vh`,
+`overflow-y: auto`) instead of stretching the page — fixed in the shared shell, so every module
+benefits.
+
+**EMR design layer**: an appended, token-driven restyle of the existing blocks — tinted app canvas
+behind elevated white cards, a brand gradient line across the header with the module name as a
+pill, section cards with an accent bar before each heading and hover elevation, a patient banner
+with stronger name hierarchy and monospace MRN/blood chips on a soft gradient card, chart tabs as
+solid-primary pills, dashboard stat tiles with gradient numerals and hover lift, dense tables with
+sticky uppercase headers and row hover, board cards sharing the elevated-card language, thin
+scrollbars. New tokens: card shadows, canvas tint, primary-soft wash; Segoe UI Variable preferred
+on Windows 11 clients.
+
+**Bug found by the visual pass**: the patient-search page crashed (NG01352 — `ngModel` inside the
+search `<form>` without `standalone`); fixed with `[ngModelOptions]="{standalone: true}"`.
+
 ## Still open
 
 1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.
