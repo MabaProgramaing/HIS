@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { InventoryNavComponent } from './inventory-nav.component';
 
@@ -26,7 +27,7 @@ import { InventoryNavComponent } from './inventory-nav.component';
 @Component({
   selector: 'his-inventory-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, InventoryNavComponent],
+  imports: [AppShellLayoutComponent, InventoryNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <!-- no-print: the sidebar is navigation, and a printed page has nowhere to navigate to.
@@ -36,7 +37,11 @@ import { InventoryNavComponent } from './inventory-nav.component';
         <his-inventory-nav />
       </div>
 
-      <div class="inventory-page">
+      <!-- Placed inside the shell but before the content: a keyboard user should not have to tab
+           through the whole module nav on every page just to reach what they came for. -->
+      <a class="skip-link" href="#inventory-main">{{ 'common.skipToContent' | translate }}</a>
+
+      <div class="inventory-page" id="inventory-main" tabindex="-1">
         @if (!bare()) {
           <header class="inventory-page__header">
             <div class="inventory-page__heading">

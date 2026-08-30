@@ -36,7 +36,8 @@
     "refresh": "تحديث",
     "notes": "ملاحظات",
     "created": "أُنشئ في",
-    "remove": "حذف"
+    "remove": "حذف",
+    "skipToContent": "تخطَّ إلى المحتوى الرئيسي"
   },
   "cycleCounts": {
     "form": {

@@ -18,6 +18,70 @@ body {
   line-height: var(--gl-line-height-base);
 }
 
+// ---- Focus, motion and assistive text -------------------------------------------------------
+//
+// There was no focus style anywhere in this app. For a pharmacist driving the keyboard -- hands on
+// a scanner, not a mouse -- that means no way to tell where they are, which is a functional
+// blocker rather than a polish item. :focus-visible rather than :focus so a mouse click does not
+// leave a ring behind it.
+:focus-visible {
+  outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  outline-offset: var(--gl-focus-ring-offset);
+  border-radius: var(--gl-radius);
+}
+
+// The chrome sidebar is near-black, where the teal ring fails contrast.
+.gl-shell__sidebar :focus-visible,
+[gl-sidebar-nav] :focus-visible {
+  outline-color: var(--gl-focus-ring-color-inverse);
+}
+
+// Honour the OS setting. The app animates card hovers and will animate drawers; for a user who
+// asked for less motion, "decorative" is not our call to make.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// Visible to screen readers, not to the eye. Needed for the table result counts and sort state
+// added later in this refactor.
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// A keyboard user should not have to tab the whole sidebar to reach the page. Hidden until it
+// takes focus, then it parks itself over the content area.
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--gl-space-4);
+  inset-block-start: -100%;
+  z-index: var(--gl-z-toast);
+  padding: var(--gl-space-2) var(--gl-space-4);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  border-radius: var(--gl-radius);
+  font-weight: var(--gl-font-weight-semibold);
+  text-decoration: none;
+
+  &:focus-visible {
+    inset-block-start: var(--gl-space-4);
+  }
+}
+
 // Wide tables scroll inside their own container so the page itself never
 // scrolls horizontally.
 p-table {
