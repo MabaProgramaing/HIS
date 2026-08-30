@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .master-data-page {
@@ -57,13 +58,7 @@
 }
 
 .master-data-page__card {
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.card;
 }
 
 .master-data-page__card-header {
@@ -165,4 +160,41 @@
 .master-data-page__actions-col {
   text-align: right;
   white-space: nowrap;
+}
+
+.master-data-page__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.master-data-page__tab {
+  appearance: none;
+  background: none;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+  padding: 0.85rem 1.25rem;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--gl-transition-fast),
+    border-color var(--gl-transition-fast);
+
+  &:hover {
+    color: var(--gl-color-text);
+  }
+}
+
+.master-data-page__tab--active {
+  color: var(--gl-color-primary);
+  border-bottom-color: var(--gl-color-primary);
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
 }

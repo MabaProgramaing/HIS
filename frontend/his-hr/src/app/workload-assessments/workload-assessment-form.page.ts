@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -16,7 +17,7 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
 @Component({
   selector: 'his-hr-workload-assessment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,24 +30,30 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
         <form [formGroup]="form" (ngSubmit)="save()" class="we-form__card">
           @if (!isEditMode()) {
             <div class="we-form__row">
-              <label class="we-form__field">
+              <label class="we-form__field" for="wa-facility">
                 {{ 'common.facility' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
-                <select class="we-form__select" formControlName="facilityId">
-                  <option [ngValue]="null">{{ 'workloadAssessments.form.selectFacility' | translate }}</option>
-                  @for (facility of facilities(); track facility.id) {
-                    <option [ngValue]="facility.id">{{ facility.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="wa-facility"
+                  formControlName="facilityId"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'workloadAssessments.form.selectFacility' | translate"
+                  fluid
+                />
               </label>
 
-              <label class="we-form__field">
+              <label class="we-form__field" for="wa-org-unit">
                 {{ 'workloadAssessments.form.orgUnit' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
-                <select class="we-form__select" formControlName="orgUnitId">
-                  <option [ngValue]="null">{{ 'workloadAssessments.form.selectOrgUnit' | translate }}</option>
-                  @for (unit of orgUnits(); track unit.id) {
-                    <option [ngValue]="unit.id">{{ unit.name }}</option>
-                  }
-                </select>
+                <p-select
+                  inputId="wa-org-unit"
+                  formControlName="orgUnitId"
+                  [options]="orgUnits()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'workloadAssessments.form.selectOrgUnit' | translate"
+                  fluid
+                />
               </label>
             </div>
 
@@ -76,7 +83,7 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
       </div>
     </gl-app-shell-layout>
   `,
-  styleUrl: '../workforce-establishments/workforce-establishment-form.page.scss',
+  styleUrl: './workload-assessment-form.page.scss',
 })
 export class WorkloadAssessmentFormPage {
   private readonly assessmentService = inject(WorkloadAssessmentService);

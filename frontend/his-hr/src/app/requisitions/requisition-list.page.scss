@@ -26,6 +26,38 @@
   @include forms.field-label;
 }
 
+.contract-list__select {
+  @include forms.select-control;
+}
+
+.contract-list__table-wrap {
+  overflow-x: auto;
+}
+
+.contract-list__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
 .contract-list__row {
   @include layout.clickable-row;
 }
@@ -54,8 +86,8 @@
 
   &[data-status='PendingApproval'],
   &[data-status='OnHold'] {
-    background: color-mix(in srgb, #f59e0b 15%, transparent);
-    color: #f59e0b;
+    background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+    color: var(--gl-color-warning);
   }
 
   &[data-status='Rejected'],
@@ -65,8 +97,8 @@
   }
 
   &[data-status='Closed'] {
-    background: color-mix(in srgb, #3b82f6 15%, transparent);
-    color: #3b82f6;
+    background: color-mix(in srgb, var(--gl-color-info) 15%, transparent);
+    color: var(--gl-color-info);
   }
 }
 
@@ -81,4 +113,27 @@
 .contract-list__pager-label {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
+}
+
+.contract-list__dialog-form {
+  @include layout.form-stack;
+}
+
+.contract-list__dialog-row {
+  @include layout.form-row;
+}
+
+.contract-list__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
+}
+
+.contract-list__dialog-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border-radius: var(--gl-radius);
 }

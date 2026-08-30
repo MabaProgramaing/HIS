@@ -17,6 +17,38 @@
   @include forms.field-label;
 }
 
+.we-list__select {
+  @include forms.select-control;
+}
+
+.we-list__table-wrap {
+  overflow-x: auto;
+}
+
+.we-list__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
 .we-list__row {
   @include layout.clickable-row;
 }
@@ -37,4 +69,27 @@
 .we-list__pager-label {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
+}
+
+.we-list__dialog-form {
+  @include layout.form-stack;
+}
+
+.we-list__dialog-row {
+  @include layout.form-row;
+}
+
+.we-list__dialog-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border-radius: var(--gl-radius);
+}
+
+.we-list__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
 }

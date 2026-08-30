@@ -16,13 +16,7 @@
 }
 
 .employee-hire__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
+  @include layout.card;
 }
 
 .employee-hire__section-title {
@@ -45,6 +39,10 @@
 
 .employee-hire__field {
   @include forms.field-label;
+}
+
+.employee-hire__select {
+  @include forms.select-control;
 }
 
 .employee-hire__required {

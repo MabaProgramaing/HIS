@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { Router } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-work-authorization-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormDialogComponent, FormsModule, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,7 +26,7 @@ const PAGE_SIZE = 20;
       <div class="contract-list">
         <header class="contract-list__header">
           <h1>{{ 'workAuthorizations.list.title' | translate }}</h1>
-          <gl-button routerLink="/work-authorizations/new">{{ 'workAuthorizations.list.new' | translate }}</gl-button>
+          <gl-button (pressed)="openCreate()">{{ 'workAuthorizations.list.new' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
@@ -121,6 +123,56 @@ const PAGE_SIZE = 20;
           </div>
         }
       </div>
+
+      <gl-form-dialog
+        [visible]="showDialog()"
+        (visibleChange)="showDialog.set($event)"
+        [header]="'workAuthorizations.form.newTitle' | translate"
+        [saving]="saving()"
+        [saveDisabled]="form.invalid"
+        [saveLabel]="'common.save' | translate"
+        [cancelLabel]="'common.cancel' | translate"
+        (save)="save()"
+        (cancel)="showDialog.set(false)"
+      >
+        <form [formGroup]="form" class="contract-list__dialog-form">
+          <div class="contract-list__dialog-row">
+            <label class="contract-list__field" for="wa-dialog-employee">
+              {{ 'workAuthorizations.form.employee' | translate }} <span class="contract-list__required" aria-hidden="true">*</span>
+              <p-select
+                inputId="wa-dialog-employee"
+                formControlName="employeeId"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                [filter]="true"
+                filterBy="fullName,employeeNumber"
+                [placeholder]="'workAuthorizations.form.selectEmployee' | translate"
+                fluid
+              />
+            </label>
+            <label class="contract-list__field" for="wa-dialog-type">
+              {{ 'common.type' | translate }} <span class="contract-list__required" aria-hidden="true">*</span>
+              <p-select inputId="wa-dialog-type" formControlName="authorizationType" [options]="typeOptions()" optionLabel="label" optionValue="value" fluid />
+            </label>
+          </div>
+
+          <div class="contract-list__dialog-row">
+            <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
+            <gl-input [label]="'workAuthorizations.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
+          </div>
+
+          <div class="contract-list__dialog-row">
+            <gl-input [label]="'workAuthorizations.form.sponsorName' | translate" formControlName="sponsorName" />
+            <gl-input [label]="'workAuthorizations.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
+          </div>
+
+          <div class="contract-list__dialog-row">
+            <gl-input [label]="'workAuthorizations.form.expirationDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
+            <gl-input [label]="'workAuthorizations.form.notes' | translate" formControlName="notes" />
+          </div>
+        </form>
+      </gl-form-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: '../requisitions/requisition-list.page.scss',
@@ -130,11 +182,16 @@ export class WorkAuthorizationListPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();
     return WORK_AUTHORIZATION_STATUSES.map((s) => ({ label: this.translate.instant(`workAuthorizations.statuses.${s.translationKey}`), value: s.name }));
+  });
+  protected readonly typeOptions = computed(() => {
+    this.translate.currentLang();
+    return WORK_AUTHORIZATION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`workAuthorizations.types.${t.translationKey}`) }));
   });
   protected readonly workAuthorizations = signal<WorkAuthorization[]>([]);
   protected readonly workAuthorizationRows = computed(() => {
@@ -157,10 +214,26 @@ export class WorkAuthorizationListPage {
   protected readonly selectedEmployeeId = signal<string | null>(null);
   protected readonly selectedEmployeeLabel = signal<string | null>(null);
 
+  protected readonly employees = signal<Employee[]>([]);
+  protected readonly showDialog = signal(false);
+  protected readonly saving = signal(false);
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    employeeId: [null as string | null, Validators.required],
+    authorizationType: [1, Validators.required],
+    documentNumber: ['', Validators.required],
+    issuingAuthority: ['', Validators.required],
+    sponsorName: [null as string | null],
+    issueDate: [null as string | null],
+    expirationDate: [null as string | null],
+    notes: [null as string | null],
+  });
+
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.load();
+    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
 
   protected onEmployeeSearchChange(value: string): void {
@@ -257,6 +330,61 @@ export class WorkAuthorizationListPage {
 
   protected open(wa: WorkAuthorization): void {
     this.router.navigate(['/work-authorizations', wa.id]);
+  }
+
+  protected openCreate(): void {
+    this.form.reset({
+      employeeId: null,
+      authorizationType: 1,
+      documentNumber: '',
+      issuingAuthority: '',
+      sponsorName: null,
+      issueDate: null,
+      expirationDate: null,
+      notes: null,
+    });
+    this.showDialog.set(true);
+  }
+
+  protected save(): void {
+    if (this.form.invalid) {
+      return;
+    }
+
+    const value = this.form.getRawValue();
+
+    if (value.employeeId === null) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    this.workAuthorizationService
+      .create(
+        {
+          employeeId: value.employeeId,
+          authorizationType: value.authorizationType,
+          documentNumber: value.documentNumber,
+          issuingAuthority: value.issuingAuthority,
+          sponsorName: value.sponsorName,
+          issueDate: value.issueDate,
+          expirationDate: value.expirationDate,
+          notes: value.notes,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('workAuthorizations.toast.created'));
+          this.saving.set(false);
+          this.showDialog.set(false);
+          this.load();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('workAuthorizations.toast.saveFailed'));
+          this.saving.set(false);
+        },
+      });
   }
 
   private load(): void {

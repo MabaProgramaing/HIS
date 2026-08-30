@@ -59,6 +59,7 @@ export * from './lib/ui/toast/toast.service';
 export * from './lib/ui/toast/toast-container.component';
 export * from './lib/ui/confirm-dialog/confirm-dialog.service';
 export * from './lib/ui/confirm-dialog/confirm-dialog.component';
+export * from './lib/ui/form-dialog/form-dialog.component';
 export * from './lib/ui/data-table/data-table.component';
 export * from './lib/ui/data-table/data-table.models';
 export * from './lib/ui/logo/logo.component';

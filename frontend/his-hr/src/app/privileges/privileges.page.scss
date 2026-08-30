@@ -26,13 +26,7 @@
 }
 
 .master-data-page__card {
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.card;
 }
 
 .master-data-page__card-header {
@@ -55,8 +49,40 @@
   @include forms.field-label;
 }
 
+.master-data-page__select {
+  @include forms.select-control;
+}
+
 .master-data-page__empty {
   @include layout.empty-note;
+}
+
+.master-data-page__table-wrap {
+  overflow-x: auto;
+}
+
+.master-data-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
 }
 
 .master-data-page__row {
@@ -94,4 +120,41 @@
 
 .master-data-page__toggle {
   @include layout.toggle-label;
+}
+
+.master-data-page__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.master-data-page__tab {
+  appearance: none;
+  background: none;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+  padding: 0.85rem 1.25rem;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--gl-transition-fast),
+    border-color var(--gl-transition-fast);
+
+  &:hover {
+    color: var(--gl-color-text);
+  }
+}
+
+.master-data-page__tab--active {
+  color: var(--gl-color-primary);
+  border-bottom-color: var(--gl-color-primary);
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
 }

@@ -1,0 +1,15 @@
+.gl-form-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  font-family: var(--gl-font-family);
+  padding-top: var(--gl-space-2);
+  min-width: 0;
+}
+
+.gl-form-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+  width: 100%;
+}

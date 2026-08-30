@@ -80,8 +80,8 @@
   }
 
   &[data-status='InProgress'] {
-    background: color-mix(in srgb, #3b82f6 15%, transparent);
-    color: #3b82f6;
+    background: color-mix(in srgb, var(--gl-color-info) 15%, transparent);
+    color: var(--gl-color-info);
   }
 
   &[data-status='Completed'] {
@@ -90,8 +90,8 @@
   }
 
   &[data-status='Skipped'] {
-    background: color-mix(in srgb, #f59e0b 15%, transparent);
-    color: #f59e0b;
+    background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
+    color: var(--gl-color-warning);
   }
 }
 
