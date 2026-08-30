@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,55 +16,55 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, InputNumberModule, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, InputNumberModule, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="assessments-tab">
-      <his-emr-section heading="Clinical assessments" [count]="loading() ? null : assessments().length">
+      <his-emr-section [heading]="'emr.s.clinicalAssessments' | translate" [count]="loading() ? null : assessments().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record assessment' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordAssessment2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="assessments-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <his-emr-clinical-lookup [source]="assessmentTypeSource" label="Assessment Type" [required]="true"
+          <his-emr-clinical-lookup [source]="assessmentTypeSource" [label]="'emr.s.assessmentType' | translate" [required]="true"
             [item]="assessmentTypeItem()" (itemChange)="assessmentTypeItem.set($event)" />
           @if (!assessmentTypeItem()) {
-            <gl-input label="Assessment Type (other — free text)" formControlName="assessmentType" />
+            <gl-input [label]="'emr.s.assessmentTypeOtherFreeText' | translate" formControlName="assessmentType" />
           }
 
           <label class="assessments-tab__field" for="assessments-tab-score">
-            Score
+            {{ 'emr.s.score' | translate }}
             <p-inputnumber inputId="assessments-tab-score" formControlName="score" [minFractionDigits]="0" [maxFractionDigits]="2" />
           </label>
 
-          <gl-input label="Interpretation (e.g. High Risk)" formControlName="interpretation" />
-          <gl-input label="Findings" formControlName="findings" />
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'emr.s.interpretationEGHighRisk' | translate" formControlName="interpretation" />
+          <gl-input [label]="'emr.s.findings' | translate" formControlName="findings" />
+          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Assessment</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordAssessment' | translate }}</gl-button>
         </form>
         }
 
         @if (loading() && assessments().length === 0) {
-          <p class="assessments-tab__meta">Loading assessments…</p>
+          <p class="assessments-tab__meta">{{ 'emr.s.loadingAssessments' | translate }}</p>
         } @else if (assessments().length === 0) {
           <his-emr-empty
-            message="No assessments recorded."
-            hint="Risk scores such as falls, pressure injury and early warning are recorded here."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record assessment' : null"
+            [message]="'emr.s.noAssessmentsRecorded' | translate"
+            [hint]="'emr.s.riskScoresSuchAsFallsPressureInjuryAndEarlyW' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordAssessment2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="assessments()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Date</th>
-                <th>Assessment</th>
-                <th>Score</th>
-                <th>Interpretation</th>
-                <th>Findings</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.assessment' | translate }}</th>
+                <th>{{ 'emr.s.score' | translate }}</th>
+                <th>{{ 'emr.s.interpretation' | translate }}</th>
+                <th>{{ 'emr.s.findings' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-assessment>
@@ -77,7 +78,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older assessments</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderAssessments' | translate }}</gl-button>
           }
         }
       </his-emr-section>

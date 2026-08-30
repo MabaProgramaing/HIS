@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -15,71 +16,71 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-procedures-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="procedures-tab">
-      <his-emr-section heading="Procedures" [count]="loading() ? null : procedures().length">
+      <his-emr-section [heading]="'emr.s.procedures' | translate" [count]="loading() ? null : procedures().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record procedure' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordProcedure2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="procedures-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <his-emr-clinical-lookup [source]="procedureSource" label="Procedure" [required]="true"
+          <his-emr-clinical-lookup [source]="procedureSource" [label]="'emr.s.procedure' | translate" [required]="true"
             [item]="procedureItem()" (itemChange)="procedureItem.set($event)" />
           @if (!procedureItem()) {
-            <gl-input label="Procedure Name (other — not in catalog)" formControlName="procedureName" />
+            <gl-input [label]="'emr.s.procedureNameOtherNotInCatalog' | translate" formControlName="procedureName" />
           }
 
           <label class="procedures-tab__field">
-            Performed At
+            {{ 'emr.s.performedAt' | translate }}
             <input pInputText type="datetime-local" formControlName="performedAt" />
           </label>
 
-          <his-emr-clinical-lookup [source]="diagnosisSource" label="Indication (diagnosis)"
+          <his-emr-clinical-lookup [source]="diagnosisSource" [label]="'emr.s.indicationDiagnosis' | translate"
             [item]="indicationItem()" (itemChange)="indicationItem.set($event)" />
           @if (!indicationItem()) {
-            <gl-input label="Indication (other — free text)" formControlName="indication" />
+            <gl-input [label]="'emr.s.indicationOtherFreeText' | translate" formControlName="indication" />
           }
 
-          <gl-input label="Location" formControlName="location" />
-          <gl-input label="Assistants" formControlName="assistants" />
-          <gl-input label="Findings" formControlName="findings" />
-          <gl-input label="Complications" formControlName="complications" />
+          <gl-input [label]="'emr.s.location' | translate" formControlName="location" />
+          <gl-input [label]="'emr.s.assistants' | translate" formControlName="assistants" />
+          <gl-input [label]="'emr.s.findings' | translate" formControlName="findings" />
+          <gl-input [label]="'emr.s.complications' | translate" formControlName="complications" />
 
           <label class="procedures-tab__field" for="procedures-tab-outcome">
-            Outcome
-            <p-select inputId="procedures-tab-outcome" formControlName="outcome" [options]="outcomeOptions" [showClear]="true" placeholder="Select..." />
+            {{ 'emr.s.outcome' | translate }}
+            <p-select inputId="procedures-tab-outcome" formControlName="outcome" [options]="outcomeOptions" [showClear]="true" [placeholder]="'emr.s.select' | translate" />
           </label>
 
-          <gl-input label="Materials Used" formControlName="materialsUsed" />
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'emr.s.materialsUsed' | translate" formControlName="materialsUsed" />
+          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Procedure</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordProcedure' | translate }}</gl-button>
         </form>
         }
 
         @if (loading()) {
-          <p class="procedures-tab__meta">Loading procedures…</p>
+          <p class="procedures-tab__meta">{{ 'emr.s.loadingProcedures' | translate }}</p>
         } @else if (procedures().length === 0) {
           <his-emr-empty
-            message="No procedures recorded."
+            [message]="'emr.s.noProceduresRecorded' | translate"
             hint="Bedside and diagnostic procedures belong here; operative procedures are documented with their surgery."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record procedure' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordProcedure2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="procedures()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Date</th>
-                <th>Procedure</th>
-                <th>Location</th>
-                <th>Indication</th>
-                <th>Outcome</th>
-                <th>Complications</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.procedure' | translate }}</th>
+                <th>{{ 'emr.s.location' | translate }}</th>
+                <th>{{ 'emr.s.indication' | translate }}</th>
+                <th>{{ 'emr.s.outcome' | translate }}</th>
+                <th>{{ 'emr.s.complications' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-procedure>

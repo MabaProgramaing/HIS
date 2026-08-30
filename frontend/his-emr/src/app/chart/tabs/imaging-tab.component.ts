@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -30,7 +31,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-imaging-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
@@ -46,14 +47,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   template: `
     <div class="imaging-tab">
       @if (awaitingReport().length > 0) {
-        <his-emr-section heading="Performed, awaiting report" [count]="awaitingReport().length">
+        <his-emr-section [heading]="'emr.s.performedAwaitingReport' | translate" [count]="awaitingReport().length">
           <p-table [value]="awaitingReport()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Study</th>
-                <th>Performed</th>
-                <th>Indication</th>
-                <th class="imaging-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.study' | translate }}</th>
+                <th>{{ 'emr.s.performed' | translate }}</th>
+                <th>{{ 'emr.s.indication' | translate }}</th>
+                <th class="imaging-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-study>
@@ -63,7 +64,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ study.indication }}</td>
                 <td class="imaging-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="openReportForm(study)">Record report</gl-button>
+                    <gl-button variant="secondary" (pressed)="openReportForm(study)">{{ 'emr.s.recordReport' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -72,73 +73,73 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
-      <his-emr-section heading="Imaging studies" [count]="loading() ? null : studies().length">
+      <his-emr-section [heading]="'emr.s.imagingStudies' | translate" [count]="loading() ? null : studies().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Order study' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.orderStudy2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
           <form class="imaging-tab__inline-form" [formGroup]="form" (ngSubmit)="order()">
             <label class="imaging-tab__field" for="imaging-tab-modality">
-              Modality
+              {{ 'emr.s.modality' | translate }}
               <p-select inputId="imaging-tab-modality" formControlName="modality" [options]="modalityOptions" />
             </label>
 
             <his-emr-clinical-lookup
               [source]="studySource()"
-              label="Study (catalog)"
+              [label]="'emr.s.studyCatalog' | translate"
               [item]="studyItem()"
               (itemChange)="studyItem.set($event)"
             />
 
-            <gl-input label="Body Part" formControlName="bodyPart" />
+            <gl-input [label]="'emr.s.bodyPart' | translate" formControlName="bodyPart" />
 
             <label class="imaging-tab__field" for="imaging-tab-laterality">
-              Laterality
+              {{ 'emr.s.laterality' | translate }}
               <p-select inputId="imaging-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
             </label>
 
-            <gl-input label="Indication" formControlName="indication" />
+            <gl-input [label]="'emr.s.indication' | translate" formControlName="indication" />
 
             <label class="imaging-tab__field imaging-tab__field--inline" for="imaging-tab-external">
               <p-checkbox inputId="imaging-tab-external" formControlName="isExternal" [binary]="true" />
-              External study (performed at another facility)
+              {{ 'emr.s.externalStudyPerformedAtAnotherFacility' | translate }}
             </label>
 
             @if (form.value.isExternal) {
-              <gl-input label="Source Facility" formControlName="sourceFacility" />
-              <gl-input label="External Image Reference (PACS URL / accession number)" formControlName="externalImageReference" />
-              <gl-input label="DICOM Study Instance UID" formControlName="studyInstanceUid" />
-              <gl-input label="DICOM Series Instance UID" formControlName="seriesInstanceUid" />
-              <gl-input label="DICOM SOP Instance UID" formControlName="sopInstanceUid" />
+              <gl-input [label]="'emr.s.sourceFacility' | translate" formControlName="sourceFacility" />
+              <gl-input [label]="'emr.s.externalImageReferencePacsUrlAccessionNumber' | translate" formControlName="externalImageReference" />
+              <gl-input [label]="'emr.s.dicomStudyInstanceUid' | translate" formControlName="studyInstanceUid" />
+              <gl-input [label]="'emr.s.dicomSeriesInstanceUid' | translate" formControlName="seriesInstanceUid" />
+              <gl-input [label]="'emr.s.dicomSopInstanceUid' | translate" formControlName="sopInstanceUid" />
             }
 
-            <gl-button [loading]="ordering()" [disabled]="form.invalid" (pressed)="order()">Order Study</gl-button>
+            <gl-button [loading]="ordering()" [disabled]="form.invalid" (pressed)="order()">{{ 'emr.s.orderStudy' | translate }}</gl-button>
           </form>
         }
 
         @if (loading() && studies().length === 0) {
-          <p class="imaging-tab__meta">Loading imaging studies…</p>
+          <p class="imaging-tab__meta">{{ 'emr.s.loadingImagingStudies' | translate }}</p>
         } @else if (studies().length === 0) {
           <his-emr-empty
-            message="No imaging studies recorded."
-            [actionLabel]="canWrite() && !formOpen() ? 'Order study' : null"
+            [message]="'emr.s.noImagingStudiesRecorded' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.orderStudy2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="studies()" styleClass="gl-dense" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Study</th>
-                <th>Region</th>
-                <th>Ordered</th>
-                <th>Performed</th>
-                <th>Status</th>
-                <th>Report</th>
-                <th>Source</th>
-                <th class="imaging-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.study' | translate }}</th>
+                <th>{{ 'emr.s.region' | translate }}</th>
+                <th>{{ 'emr.s.ordered' | translate }}</th>
+                <th>{{ 'emr.s.performed' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.report' | translate }}</th>
+                <th>{{ 'emr.s.source' | translate }}</th>
+                <th class="imaging-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-study>
@@ -155,7 +156,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                   @if (study.report) {
                     <his-emr-status-badge value="Final" />
                   } @else {
-                    <span class="imaging-tab__meta">Not reported</span>
+                    <span class="imaging-tab__meta">{{ 'emr.s.notReported' | translate }}</span>
                   }
                 </td>
                 <td>{{ study.isExternal ? study.sourceFacility || 'External' : 'In-house' }}</td>
@@ -163,18 +164,18 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                   @if (canWrite()) {
                     @switch (study.status) {
                       @case ('Ordered') {
-                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'Scheduled')">Schedule</gl-button>
+                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'Scheduled')">{{ 'emr.s.schedule' | translate }}</gl-button>
                       }
                       @case ('Scheduled') {
-                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'InProgress')">Start</gl-button>
+                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'InProgress')">{{ 'emr.s.start' | translate }}</gl-button>
                       }
                       @case ('InProgress') {
-                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'Completed')">Complete</gl-button>
+                        <gl-button variant="secondary" (pressed)="changeStatus(study, 'Completed')">{{ 'emr.s.complete' | translate }}</gl-button>
                       }
                     }
                     @if (study.status !== 'Reported' && study.status !== 'Cancelled') {
-                      <gl-button variant="secondary" (pressed)="openReportForm(study)">Record report</gl-button>
-                      <gl-button variant="danger" (pressed)="changeStatus(study, 'Cancelled')">Cancel</gl-button>
+                      <gl-button variant="secondary" (pressed)="openReportForm(study)">{{ 'emr.s.recordReport' | translate }}</gl-button>
+                      <gl-button variant="danger" (pressed)="changeStatus(study, 'Cancelled')">{{ 'emr.s.cancel' | translate }}</gl-button>
                     }
                   }
                 </td>
@@ -182,7 +183,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older studies</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderStudies' | translate }}</gl-button>
           }
         }
       </his-emr-section>
@@ -196,9 +197,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                   Open in {{ pacs()?.displayName || 'PACS' }}
                 </a>
               }
-              <a class="imaging-tab__image-link" [href]="study.externalImageReference" target="_blank" rel="noopener">View images</a>
+              <a class="imaging-tab__image-link" [href]="study.externalImageReference" target="_blank" rel="noopener">{{ 'emr.s.viewImages' | translate }}</a>
             }
-            <gl-button variant="secondary" (pressed)="selectedStudy.set(null)">Close</gl-button>
+            <gl-button variant="secondary" (pressed)="selectedStudy.set(null)">{{ 'emr.s.close' | translate }}</gl-button>
           </div>
 
           <dl class="imaging-tab__report-meta">
@@ -213,20 +214,20 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           @if (study.report) {
             @if (study.findings) {
-              <h3>Findings</h3>
+              <h3>{{ 'emr.s.findings' | translate }}</h3>
               <p class="imaging-tab__report-text">{{ study.findings }}</p>
             }
             @if (study.impression) {
-              <h3>Impression</h3>
+              <h3>{{ 'emr.s.impression' | translate }}</h3>
               <p class="imaging-tab__report-text">{{ study.impression }}</p>
             }
-            <h3>Report</h3>
+            <h3>{{ 'emr.s.report' | translate }}</h3>
             <p class="imaging-tab__report-text">{{ study.report }}</p>
           } @else {
             <his-emr-empty
-              message="This study has not been reported yet."
-              hint="The images may exist, but no radiologist interpretation is on file."
-              [actionLabel]="canWrite() && study.status !== 'Cancelled' ? 'Record report' : null"
+              [message]="'emr.s.thisStudyHasNotBeenReportedYet' | translate"
+              [hint]="'emr.s.theImagesMayExistButNoRadiologistInterpretat' | translate"
+              [actionLabel]="canWrite() && study.status !== 'Cancelled' ? ('emr.s.recordReport' | translate) : null"
               (action)="openReportForm(study)"
             />
           }
@@ -236,11 +237,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       @if (reportingStudy(); as study) {
         <his-emr-section [heading]="'Record report — ' + study.modality + ' ' + study.bodyPart">
           <form class="imaging-tab__inline-form" [formGroup]="reportForm" (ngSubmit)="submitReport(study.id)">
-            <gl-input label="Findings" formControlName="findings" />
-            <gl-input label="Impression" formControlName="impression" />
-            <gl-input label="Report" formControlName="report" />
-            <gl-button [loading]="reporting()" [disabled]="reportForm.invalid" (pressed)="submitReport(study.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="reportingStudy.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.findings' | translate" formControlName="findings" />
+            <gl-input [label]="'emr.s.impression' | translate" formControlName="impression" />
+            <gl-input [label]="'emr.s.report' | translate" formControlName="report" />
+            <gl-button [loading]="reporting()" [disabled]="reportForm.invalid" (pressed)="submitReport(study.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="reportingStudy.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

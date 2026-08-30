@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -12,42 +13,42 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-pathology-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="pathology-tab">
-      <his-emr-section heading="Pathology reports" [count]="loading() ? null : reports().length">
+      <his-emr-section [heading]="'emr.s.pathologyReports' | translate" [count]="loading() ? null : reports().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record report' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordReport' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="pathology-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <gl-input label="Specimen Description" formControlName="specimenDescription" />
-          <gl-input label="Gross Description" formControlName="grossDescription" />
-          <gl-input label="Microscopic Description" formControlName="microscopicDescription" />
-          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Report</gl-button>
+          <gl-input [label]="'emr.s.specimenDescription' | translate" formControlName="specimenDescription" />
+          <gl-input [label]="'emr.s.grossDescription' | translate" formControlName="grossDescription" />
+          <gl-input [label]="'emr.s.microscopicDescription' | translate" formControlName="microscopicDescription" />
+          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">{{ 'emr.s.recordReport2' | translate }}</gl-button>
         </form>
         }
 
         @if (loading()) {
-          <p class="pathology-tab__meta">Loading pathology reports…</p>
+          <p class="pathology-tab__meta">{{ 'emr.s.loadingPathologyReports' | translate }}</p>
         } @else if (reports().length === 0) {
           <his-emr-empty
-            message="No pathology reports on this chart."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record report' : null"
+            [message]="'emr.s.noPathologyReportsOnThisChart' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordReport' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="reports()" styleClass="gl-dense" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Reported</th>
-                <th>Specimen</th>
-                <th>Diagnosis</th>
-                <th>Status</th>
-                <th class="pathology-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.reported' | translate }}</th>
+                <th>{{ 'emr.s.specimen' | translate }}</th>
+                <th>{{ 'emr.s.diagnosis' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="pathology-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-report>
@@ -57,7 +58,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ report.diagnosis ?? 'Not yet reported' }}</td>
                 <td><his-emr-status-badge [value]="report.status" /></td>
                 <td class="pathology-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="viewReport(report.id)">Open report</gl-button>
+                  <gl-button variant="secondary" (pressed)="viewReport(report.id)">{{ 'emr.s.openReport' | translate }}</gl-button>
                 </td>
               </tr>
             </ng-template>
@@ -67,7 +68,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
       @if (selectedReport(); as report) {
         <his-emr-section [heading]="report.specimenDescription" [subtitle]="report.status">
-          <gl-button section-actions variant="secondary" (pressed)="selectedReport.set(null)">Close</gl-button>
+          <gl-button section-actions variant="secondary" (pressed)="selectedReport.set(null)">{{ 'emr.s.close' | translate }}</gl-button>
 
           @if (report.grossDescription) {
             <p><strong>Gross:</strong> {{ report.grossDescription }}</p>
@@ -83,7 +84,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           }
 
           @if (report.amendments.length > 0) {
-            <h3>Amendments</h3>
+            <h3>{{ 'emr.s.amendments' | translate }}</h3>
             <ul class="pathology-tab__amendments">
               @for (amendment of report.amendments; track amendment.id) {
                 <li>{{ amendment.amendedAt | slice: 0 : 10 }}: {{ amendment.amendedText }} <em>— {{ amendment.reason }}</em></li>
@@ -93,28 +94,28 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           <div class="pathology-tab__actions">
             @if (report.status === 'Preliminary') {
-              <gl-button variant="secondary" (pressed)="openFinalizeForm()">Finalize</gl-button>
+              <gl-button variant="secondary" (pressed)="openFinalizeForm()">{{ 'emr.s.finalize' | translate }}</gl-button>
             }
             @if (report.status === 'Final' || report.status === 'Amended') {
-              <gl-button variant="secondary" (pressed)="openAmendForm()">Amend</gl-button>
+              <gl-button variant="secondary" (pressed)="openAmendForm()">{{ 'emr.s.amend' | translate }}</gl-button>
             }
           </div>
 
           @if (finalizing()) {
             <form class="pathology-tab__inline-form" [formGroup]="finalizeForm" (ngSubmit)="submitFinalize(report.id)">
-              <gl-input label="Diagnosis" formControlName="diagnosis" />
-              <gl-input label="Final Interpretation" formControlName="finalInterpretation" />
-              <gl-button [loading]="transitioning()" [disabled]="finalizeForm.invalid" (pressed)="submitFinalize(report.id)">Submit</gl-button>
-              <gl-button variant="secondary" (pressed)="finalizing.set(false)">Cancel</gl-button>
+              <gl-input [label]="'emr.s.diagnosis' | translate" formControlName="diagnosis" />
+              <gl-input [label]="'emr.s.finalInterpretation' | translate" formControlName="finalInterpretation" />
+              <gl-button [loading]="transitioning()" [disabled]="finalizeForm.invalid" (pressed)="submitFinalize(report.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="finalizing.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (amending()) {
             <form class="pathology-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(report.id)">
-              <gl-input label="Amended Text" formControlName="amendedText" />
-              <gl-input label="Reason" formControlName="reason" />
-              <gl-button [loading]="transitioning()" [disabled]="amendForm.invalid" (pressed)="submitAmend(report.id)">Submit</gl-button>
-              <gl-button variant="secondary" (pressed)="amending.set(false)">Cancel</gl-button>
+              <gl-input [label]="'emr.s.amendedText' | translate" formControlName="amendedText" />
+              <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+              <gl-button [loading]="transitioning()" [disabled]="amendForm.invalid" (pressed)="submitAmend(report.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="amending.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>

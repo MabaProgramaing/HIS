@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -43,7 +44,7 @@ interface PatientMergeRequest {
 @Component({
   selector: 'his-emr-patient-merges-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     AppShellLayoutComponent,
@@ -62,20 +63,18 @@ interface PatientMergeRequest {
 
       <div class="patient-merges">
         <header class="patient-merges__header">
-          <h1>Patient Merges</h1>
+          <h1>{{ 'emr.s.patientMerges' | translate }}</h1>
         </header>
         <p class="patient-merges__hint">
-          Merging makes two charts one: every clinical record moves to the surviving chart and the duplicate is
-          deactivated pointing at it — nothing is deleted. A merge needs a second person's approval and cannot be
-          reviewed by whoever requested it. Requests are raised from the duplicates panel on the patient's record.
+          {{ 'emr.s.mergingMakesTwoChartsOneEveryClinicalRecordM' | translate }}
         </p>
 
-        <his-emr-section heading="Requests" [count]="loading() ? null : items().length">
+        <his-emr-section [heading]="'emr.s.requests' | translate" [count]="loading() ? null : items().length">
           @if (loading()) {
-            <p class="patient-merges__meta">Loading…</p>
+            <p class="patient-merges__meta">{{ 'emr.s.loading' | translate }}</p>
           } @else if (items().length === 0) {
             <his-emr-empty
-              message="No merge requests."
+              [message]="'emr.s.noMergeRequests' | translate"
               hint="Duplicate detection flags likely matches on the patient form; a merge starts there."
             />
           } @else {
@@ -109,19 +108,17 @@ interface PatientMergeRequest {
                     @if (item.status === 'Requested' && canReview()) {
                       @if (deciding() === item.id) {
                         <form [formGroup]="reviewForm" (ngSubmit)="review(item, false)" class="patient-merges__review">
-                          <gl-input label="Notes (required to reject)" formControlName="notes" />
-                          <gl-button [loading]="acting()" (pressed)="review(item, true)">Approve</gl-button>
-                          <gl-button variant="danger" [loading]="acting()" [disabled]="!canReject()" (pressed)="review(item, false)">
-                            Reject
-                          </gl-button>
-                          <gl-button variant="secondary" (pressed)="deciding.set(null)">Cancel</gl-button>
+                          <gl-input [label]="'emr.s.notesRequiredToReject' | translate" formControlName="notes" />
+                          <gl-button [loading]="acting()" (pressed)="review(item, true)">{{ 'emr.s.approve' | translate }}</gl-button>
+                          <gl-button variant="danger" [loading]="acting()" [disabled]="!canReject()" (pressed)="review(item, false)">{{ 'emr.s.reject' | translate }}</gl-button>
+                          <gl-button variant="secondary" (pressed)="deciding.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
                         </form>
                       } @else {
-                        <gl-button variant="secondary" (pressed)="openReview(item)">Review</gl-button>
+                        <gl-button variant="secondary" (pressed)="openReview(item)">{{ 'emr.s.review' | translate }}</gl-button>
                       }
                     }
                     @if (item.status === 'Approved' && canExecute()) {
-                      <gl-button variant="danger" [loading]="acting()" (pressed)="execute(item)">Execute merge</gl-button>
+                      <gl-button variant="danger" [loading]="acting()" (pressed)="execute(item)">{{ 'emr.s.executeMerge' | translate }}</gl-button>
                     }
                   </div>
                 </li>

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -28,7 +29,7 @@ interface PacsConfiguration {
 @Component({
   selector: 'his-emr-pacs-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     CheckboxModule,
     AppShellLayoutComponent,
@@ -45,7 +46,7 @@ interface PacsConfiguration {
 
       <div class="pacs-settings">
         <header class="pacs-settings__header">
-          <h1>PACS Viewer</h1>
+          <h1>{{ 'emr.s.pacsViewer' | translate }}</h1>
         </header>
         <p class="pacs-settings__hint">
           The viewer URL template, with {{ '{' }}reference{{ '}' }} standing for the study's external image
@@ -54,19 +55,19 @@ interface PacsConfiguration {
           enabled here, imaging shows report links only.
         </p>
 
-        <his-emr-section heading="Configuration" [subtitle]="configured() ? null : 'no PACS configured'">
+        <his-emr-section [heading]="'emr.s.configuration' | translate" [subtitle]="configured() ? null : 'no PACS configured'">
           <form [formGroup]="form" (ngSubmit)="save()">
-            <gl-input label="Viewer URL template" formControlName="urlTemplate" />
-            <gl-input label="Display name (e.g. the PACS product name)" formControlName="displayName" />
+            <gl-input [label]="'emr.s.viewerUrlTemplate' | translate" formControlName="urlTemplate" />
+            <gl-input [label]="'emr.s.displayNameEGThePacsProductName' | translate" formControlName="displayName" />
 
             <label class="pacs-settings__field pacs-settings__field--inline" for="pacs-enabled">
               <p-checkbox inputId="pacs-enabled" formControlName="isEnabled" [binary]="true" />
-              Enabled — imaging tabs render the viewer link
+              {{ 'emr.s.enabledImagingTabsRenderTheViewerLink' | translate }}
             </label>
 
             @if (canManage()) {
               <div class="pacs-settings__actions">
-                <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">Save</gl-button>
+                <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'emr.s.save' | translate }}</gl-button>
               </div>
             }
           </form>

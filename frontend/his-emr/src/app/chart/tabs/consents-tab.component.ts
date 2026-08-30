@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -14,61 +15,61 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-consents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consents-tab">
-      <his-emr-section heading="Consents in force" [count]="loading() ? null : activeConsents().length">
+      <his-emr-section [heading]="'emr.s.consentsInForce' | translate" [count]="loading() ? null : activeConsents().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Capture consent' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.captureConsent2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="consents-tab__inline-form" [formGroup]="form" (ngSubmit)="capture()">
-          <his-emr-clinical-lookup [source]="consentTypeSource" label="Consent Type" [required]="true"
+          <his-emr-clinical-lookup [source]="consentTypeSource" [label]="'emr.s.consentType' | translate" [required]="true"
             [item]="consentTypeItem()" (itemChange)="consentTypeItem.set($event)" />
           @if (!consentTypeItem()) {
-            <gl-input label="Consent Type (other — not in catalog)" formControlName="consentTypeName" />
+            <gl-input [label]="'emr.s.consentTypeOtherNotInCatalog' | translate" formControlName="consentTypeName" />
           }
 
           <label class="consents-tab__field" for="consents-tab-given-by">
-            Given By
+            {{ 'emr.s.givenBy2' | translate }}
             <p-select inputId="consents-tab-given-by" formControlName="givenBy" [options]="givenByOptions" />
           </label>
 
           @if (form.value.givenBy === 'Guardian') {
-            <gl-input label="Guardian Name" formControlName="guardianName" />
+            <gl-input [label]="'emr.s.guardianName' | translate" formControlName="guardianName" />
           }
 
-          <gl-input label="Witness Name" formControlName="witnessName" />
-          <gl-input label="Signature Reference" formControlName="signatureReference" />
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'emr.s.witnessName' | translate" formControlName="witnessName" />
+          <gl-input [label]="'emr.s.signatureReference' | translate" formControlName="signatureReference" />
+          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="acting()" [disabled]="!canCapture()" (pressed)="capture()">Capture Consent</gl-button>
+          <gl-button [loading]="acting()" [disabled]="!canCapture()" (pressed)="capture()">{{ 'emr.s.captureConsent' | translate }}</gl-button>
         </form>
         }
 
         @if (loading()) {
-          <p class="consents-tab__meta">Loading consents…</p>
+          <p class="consents-tab__meta">{{ 'emr.s.loadingConsents' | translate }}</p>
         } @else if (activeConsents().length === 0) {
           <his-emr-empty
-            message="No consent is currently in force."
-            hint="Procedures and restricted services need a recorded consent before they go ahead."
-            [actionLabel]="canWrite() && !formOpen() ? 'Capture consent' : null"
+            [message]="'emr.s.noConsentIsCurrentlyInForce' | translate"
+            [hint]="'emr.s.proceduresAndRestrictedServicesNeedARecorded' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.captureConsent2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="activeConsents()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Consent</th>
-                <th>Version</th>
-                <th>Given by</th>
-                <th>Witness</th>
-                <th>Date</th>
-                <th>Status</th>
-                <th class="consents-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.consent' | translate }}</th>
+                <th>{{ 'emr.s.version' | translate }}</th>
+                <th>{{ 'emr.s.givenBy' | translate }}</th>
+                <th>{{ 'emr.s.witness' | translate }}</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="consents-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-consent>
@@ -81,7 +82,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td><his-emr-status-badge [value]="consent.status" /></td>
                 <td class="consents-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="danger" (pressed)="withdraw(consent)">Withdraw</gl-button>
+                    <gl-button variant="danger" (pressed)="withdraw(consent)">{{ 'emr.s.withdraw' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -91,15 +92,15 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (pastConsents().length > 0) {
-        <his-emr-section heading="Withdrawn / expired consents" [count]="pastConsents().length">
+        <his-emr-section [heading]="'emr.s.withdrawnExpiredConsents' | translate" [count]="pastConsents().length">
           <p-table [value]="pastConsents()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Consent</th>
-                <th>Version</th>
-                <th>Given by</th>
-                <th>Date</th>
-                <th>Status</th>
+                <th>{{ 'emr.s.consent' | translate }}</th>
+                <th>{{ 'emr.s.version' | translate }}</th>
+                <th>{{ 'emr.s.givenBy' | translate }}</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-consent>

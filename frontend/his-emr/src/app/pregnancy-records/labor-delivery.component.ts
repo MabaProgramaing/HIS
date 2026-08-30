@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -47,7 +48,7 @@ const HEIGHT = 356;
 @Component({
   selector: 'his-emr-labor-delivery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     DatePipe,
     ReactiveFormsModule,
     SelectModule,
@@ -62,14 +63,14 @@ const HEIGHT = 356;
   ],
   template: `
     @if (active(); as episode) {
-      <his-emr-section heading="Labour in progress" [subtitle]="'started ' + (episode.startedAt | date: 'short')">
+      <his-emr-section [heading]="'emr.s.labourInProgress' | translate" [subtitle]="'started ' + (episode.startedAt | date: 'short')">
         <div section-actions class="labor__head-actions">
           @if (canWrite()) {
             @if (!episode.membranesRupturedAt) {
-              <gl-button variant="secondary" [loading]="acting()" (pressed)="recordRupture(episode)">Membranes ruptured now</gl-button>
+              <gl-button variant="secondary" [loading]="acting()" (pressed)="recordRupture(episode)">{{ 'emr.s.membranesRupturedNow' | translate }}</gl-button>
             }
-            <gl-button variant="secondary" (pressed)="toggle(showCancelForm)">Cancel labour</gl-button>
-            <gl-button (pressed)="toggle(showDeliveryForm)">Record delivery</gl-button>
+            <gl-button variant="secondary" (pressed)="toggle(showCancelForm)">{{ 'emr.s.cancelLabour' | translate }}</gl-button>
+            <gl-button (pressed)="toggle(showDeliveryForm)">{{ 'emr.s.recordDelivery' | translate }}</gl-button>
           }
         </div>
 
@@ -122,133 +123,129 @@ const HEIGHT = 356;
             }
           </svg>
         } @else {
-          <p class="labor__meta">No partograph entries yet — record the first examination below.</p>
+          <p class="labor__meta">{{ 'emr.s.noPartographEntriesYetRecordTheFirstExaminat' | translate }}</p>
         }
 
         @if (canWrite() && showCancelForm()) {
           <form class="labor__form" [formGroup]="cancelForm" (ngSubmit)="cancelLabor(episode)">
-            <gl-input label="Reason (false labour, transfer, ...)" formControlName="reason" />
-            <gl-button variant="danger" [loading]="acting()" [disabled]="cancelForm.invalid" (pressed)="cancelLabor(episode)">
-              Cancel labour
-            </gl-button>
+            <gl-input [label]="'emr.s.reasonFalseLabourTransfer' | translate" formControlName="reason" />
+            <gl-button variant="danger" [loading]="acting()" [disabled]="cancelForm.invalid" (pressed)="cancelLabor(episode)">{{ 'emr.s.cancelLabour' | translate }}</gl-button>
           </form>
         }
 
         @if (canWrite() && showDeliveryForm()) {
           <form class="labor__form labor__form--delivery" [formGroup]="deliveryForm" (ngSubmit)="recordDelivery(episode)">
-            <h3>Delivery</h3>
+            <h3>{{ 'emr.s.delivery' | translate }}</h3>
             <div class="labor__form-grid">
               <label class="labor__field">
                 Delivered at (blank = now)
                 <input pInputText type="datetime-local" formControlName="deliveredAt" />
               </label>
               <label class="labor__field" for="labor-delivery-mode">
-                Mode
+                {{ 'emr.s.mode' | translate }}
                 <p-select inputId="labor-delivery-mode" [options]="deliveryModeOptions" optionLabel="label" optionValue="value" formControlName="mode" />
               </label>
               <label class="labor__field" for="labor-delivery-perineum">
-                Perineum
+                {{ 'emr.s.perineum' | translate }}
                 <p-select inputId="labor-delivery-perineum" [options]="perineumOptions" optionLabel="label" optionValue="value" formControlName="perineum" />
               </label>
               <label class="labor__field" for="labor-delivery-placenta">
-                Placenta complete
+                {{ 'emr.s.placentaComplete' | translate }}
                 <p-select inputId="labor-delivery-placenta" [options]="placentaOptions" optionLabel="label" optionValue="value" formControlName="placenta" />
               </label>
               <label class="labor__field" for="labor-delivery-ebl">
-                Estimated blood loss (mL)
+                {{ 'emr.s.estimatedBloodLossMl' | translate }}
                 <p-inputnumber inputId="labor-delivery-ebl" formControlName="estimatedBloodLossMl" [min]="0" [max]="10000" />
               </label>
             </div>
-            <gl-input label="Notes" formControlName="notes" />
+            <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-            <h3>Newborns</h3>
+            <h3>{{ 'emr.s.newborns' | translate }}</h3>
             @for (group of newbornGroups(); track $index) {
               <div class="labor__newborn-row" [formGroup]="group">
                 <span class="labor__newborn-order">#{{ $index + 1 }}</span>
                 <label class="labor__field" [for]="'labor-newborn-sex-' + $index">
-                  Sex
+                  {{ 'emr.s.sex' | translate }}
                   <p-select [inputId]="'labor-newborn-sex-' + $index" [options]="sexOptions" optionLabel="label" optionValue="value" formControlName="sex" />
                 </label>
                 <label class="labor__field" [for]="'labor-newborn-outcome-' + $index">
-                  Outcome
+                  {{ 'emr.s.outcome' | translate }}
                   <p-select [inputId]="'labor-newborn-outcome-' + $index" [options]="outcomeOptions" optionLabel="label" optionValue="value" formControlName="outcome" />
                 </label>
                 <label class="labor__field" [for]="'labor-newborn-weight-' + $index">
-                  Weight (g)
+                  {{ 'emr.s.weightG' | translate }}
                   <p-inputnumber [inputId]="'labor-newborn-weight-' + $index" formControlName="birthWeightGrams" [min]="100" [max]="9999" />
                 </label>
                 <label class="labor__field" [for]="'labor-newborn-apgar1-' + $index">
-                  Apgar 1'
+                  {{ 'emr.s.apgar1' | translate }}
                   <p-inputnumber [inputId]="'labor-newborn-apgar1-' + $index" formControlName="apgarAt1Minute" [min]="0" [max]="10" />
                 </label>
                 <label class="labor__field" [for]="'labor-newborn-apgar5-' + $index">
-                  Apgar 5'
+                  {{ 'emr.s.apgar5' | translate }}
                   <p-inputnumber [inputId]="'labor-newborn-apgar5-' + $index" formControlName="apgarAt5Minutes" [min]="0" [max]="10" />
                 </label>
                 <label class="labor__field labor__field--inline" [for]="'labor-newborn-resus-' + $index">
                   <p-checkbox [inputId]="'labor-newborn-resus-' + $index" formControlName="resuscitationRequired" [binary]="true" />
-                  Resuscitated
+                  {{ 'emr.s.resuscitated' | translate }}
                 </label>
                 @if (newbornGroups().length > 1) {
-                  <gl-button variant="secondary" (pressed)="removeNewborn($index)">Remove</gl-button>
+                  <gl-button variant="secondary" (pressed)="removeNewborn($index)">{{ 'emr.s.remove' | translate }}</gl-button>
                 }
               </div>
             }
             <div class="labor__form-actions">
-              <gl-button variant="secondary" (pressed)="addNewborn()">Add newborn (twin)</gl-button>
-              <gl-button [loading]="acting()" [disabled]="deliveryForm.invalid" (pressed)="recordDelivery(episode)">
-                Record delivery
-              </gl-button>
+              <gl-button variant="secondary" (pressed)="addNewborn()">{{ 'emr.s.addNewbornTwin' | translate }}</gl-button>
+              <gl-button [loading]="acting()" [disabled]="deliveryForm.invalid" (pressed)="recordDelivery(episode)">{{ 'emr.s.recordDelivery' | translate }}</gl-button>
             </div>
           </form>
         }
 
         @if (canWrite() && !showDeliveryForm()) {
           <form class="labor__form" [formGroup]="obsForm" (ngSubmit)="recordObservation(episode)">
-            <h3>New examination</h3>
+            <h3>{{ 'emr.s.newExamination' | translate }}</h3>
             <div class="labor__form-grid">
               <label class="labor__field">
                 Observed at (blank = now)
                 <input pInputText type="datetime-local" formControlName="observedAt" />
               </label>
               <label class="labor__field" for="labor-obs-dilation">
-                Dilation (cm)
+                {{ 'emr.s.dilationCm' | translate }}
                 <p-inputnumber inputId="labor-obs-dilation" formControlName="cervicalDilationCm" [min]="0" [max]="10" />
               </label>
               <label class="labor__field" for="labor-obs-descent">
-                Descent (fifths)
+                {{ 'emr.s.descentFifths' | translate }}
                 <p-inputnumber inputId="labor-obs-descent" formControlName="descentFifthsPalpable" [min]="0" [max]="5" />
               </label>
               <label class="labor__field" for="labor-obs-fhr">
-                FHR (bpm)
+                {{ 'emr.s.fhrBpm' | translate }}
                 <p-inputnumber inputId="labor-obs-fhr" formControlName="fetalHeartRate" [min]="40" [max]="250" />
               </label>
               <label class="labor__field" for="labor-obs-contractions">
-                Contractions /10 min
+                {{ 'emr.s.contractions10Min' | translate }}
                 <p-inputnumber inputId="labor-obs-contractions" formControlName="contractionsPerTenMinutes" [min]="0" [max]="10" />
               </label>
               <label class="labor__field" for="labor-obs-duration">
-                Duration (s)
+                {{ 'emr.s.durationS' | translate }}
                 <p-inputnumber inputId="labor-obs-duration" formControlName="contractionDurationSeconds" [min]="0" [max]="600" />
               </label>
               <label class="labor__field" for="labor-obs-liquor">
-                Liquor
+                {{ 'emr.s.liquor' | translate }}
                 <p-select inputId="labor-obs-liquor" [options]="liquorOptions" optionLabel="label" optionValue="value" [showClear]="true" formControlName="liquor" />
               </label>
               <label class="labor__field" for="labor-obs-moulding">
-                Moulding (0–3)
+                {{ 'emr.s.moulding03' | translate }}
                 <p-inputnumber inputId="labor-obs-moulding" formControlName="mouldingGrade" [min]="0" [max]="3" />
               </label>
               <label class="labor__field" for="labor-obs-pulse">
-                Maternal pulse
+                {{ 'emr.s.maternalPulse' | translate }}
                 <p-inputnumber inputId="labor-obs-pulse" formControlName="maternalPulse" [min]="20" [max]="250" />
               </label>
               <label class="labor__field" for="labor-obs-sbp">
-                BP systolic
+                {{ 'emr.s.bpSystolic' | translate }}
                 <p-inputnumber inputId="labor-obs-sbp" formControlName="maternalSystolicBp" [min]="40" [max]="300" />
               </label>
               <label class="labor__field" for="labor-obs-dbp">
-                BP diastolic
+                {{ 'emr.s.bpDiastolic' | translate }}
                 <p-inputnumber inputId="labor-obs-dbp" formControlName="maternalDiastolicBp" [min]="20" [max]="200" />
               </label>
               <label class="labor__field" for="labor-obs-temp">
@@ -256,8 +253,8 @@ const HEIGHT = 356;
                 <p-inputnumber inputId="labor-obs-temp" formControlName="maternalTemperatureCelsius" [min]="30" [max]="45" [minFractionDigits]="0" [maxFractionDigits]="1" />
               </label>
             </div>
-            <gl-input label="Notes" formControlName="notes" />
-            <gl-button [loading]="acting()" (pressed)="recordObservation(episode)">Record examination</gl-button>
+            <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
+            <gl-button [loading]="acting()" (pressed)="recordObservation(episode)">{{ 'emr.s.recordExamination' | translate }}</gl-button>
           </form>
         }
 
@@ -265,16 +262,16 @@ const HEIGHT = 356;
           <p-table [value]="reversedObservations()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Time</th>
-                <th>Dilation</th>
-                <th>Descent</th>
-                <th>FHR</th>
-                <th>Contractions</th>
-                <th>Liquor</th>
-                <th>Pulse</th>
-                <th>BP</th>
-                <th>Temp</th>
-                <th>By</th>
+                <th>{{ 'emr.s.time' | translate }}</th>
+                <th>{{ 'emr.s.dilation' | translate }}</th>
+                <th>{{ 'emr.s.descent' | translate }}</th>
+                <th>{{ 'emr.s.fhr' | translate }}</th>
+                <th>{{ 'emr.s.contractions' | translate }}</th>
+                <th>{{ 'emr.s.liquor' | translate }}</th>
+                <th>{{ 'emr.s.pulse' | translate }}</th>
+                <th>{{ 'emr.s.bp' | translate }}</th>
+                <th>{{ 'emr.s.temp' | translate }}</th>
+                <th>{{ 'emr.s.by' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-row>
@@ -297,9 +294,9 @@ const HEIGHT = 356;
     } @else if (activePregnancyId && canWrite()) {
       <his-emr-section heading="Labour &amp; delivery">
         <p class="labor__meta">
-          No labour record for the current pregnancy. Starting one opens the partograph.
+          {{ 'emr.s.noLabourRecordForTheCurrentPregnancyStarting' | translate }}
         </p>
-        <gl-button [loading]="acting()" (pressed)="startLabor()">Start labour</gl-button>
+        <gl-button [loading]="acting()" (pressed)="startLabor()">{{ 'emr.s.startLabour' | translate }}</gl-button>
       </his-emr-section>
     }
 
@@ -329,11 +326,11 @@ const HEIGHT = 356;
             <ng-template #header>
               <tr>
                 <th>#</th>
-                <th>Sex</th>
-                <th>Outcome</th>
-                <th>Weight</th>
-                <th>Apgar 1' / 5' / 10'</th>
-                <th>Resuscitated</th>
+                <th>{{ 'emr.s.sex' | translate }}</th>
+                <th>{{ 'emr.s.outcome' | translate }}</th>
+                <th>{{ 'emr.s.weight' | translate }}</th>
+                <th>{{ 'emr.s.apgar1510' | translate }}</th>
+                <th>{{ 'emr.s.resuscitated' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-newborn>
@@ -343,7 +340,7 @@ const HEIGHT = 356;
                 <td>{{ newborn.outcome }}</td>
                 <td>{{ newborn.birthWeightGrams !== null ? newborn.birthWeightGrams + ' g' : '—' }}</td>
                 <td>{{ newborn.apgarAt1Minute ?? '—' }} / {{ newborn.apgarAt5Minutes ?? '—' }} / {{ newborn.apgarAt10Minutes ?? '—' }}</td>
-                <td>{{ newborn.resuscitationRequired ? 'Yes' : 'No' }}</td>
+                <td>{{ newborn.resuscitationRequired ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
               </tr>
             </ng-template>
           </p-table>

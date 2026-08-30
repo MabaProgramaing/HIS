@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -52,7 +53,7 @@ interface BasketEntry {
 @Component({
   selector: 'his-emr-orders-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -68,33 +69,33 @@ interface BasketEntry {
   ],
   template: `
     <div class="orders-tab">
-      <his-emr-section heading="Active orders" [count]="loading() ? null : activeOrders().length">
+      <his-emr-section [heading]="'emr.s.activeOrders' | translate" [count]="loading() ? null : activeOrders().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Close order entry' : 'New order' }}
+            {{ formOpen() ? ('emr.s.closeOrderEntry' | translate) : ('emr.s.newOrder' | translate) }}
           </gl-button>
         }
 
         @if (loading() && orders().length === 0) {
-          <p class="orders-tab__meta">Loading orders…</p>
+          <p class="orders-tab__meta">{{ 'emr.s.loadingOrders' | translate }}</p>
         } @else if (activeOrders().length === 0) {
           <his-emr-empty
-            message="No orders are currently in flight."
+            [message]="'emr.s.noOrdersAreCurrentlyInFlight' | translate"
             hint="Placed, accepted, scheduled and in-progress orders appear here until they are completed or cancelled."
-            [actionLabel]="canWrite() && !formOpen() ? 'New order' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.newOrder' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="activeOrders()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Order</th>
-                <th>Category</th>
-                <th>Priority</th>
-                <th>Indication</th>
-                <th>Ordered</th>
-                <th>Status</th>
-                <th class="orders-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.order' | translate }}</th>
+                <th>{{ 'emr.s.category' | translate }}</th>
+                <th>{{ 'emr.s.priority' | translate }}</th>
+                <th>{{ 'emr.s.indication' | translate }}</th>
+                <th>{{ 'emr.s.ordered' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="orders-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-order>
@@ -107,8 +108,8 @@ interface BasketEntry {
                 <td><his-emr-status-badge [value]="order.status" /></td>
                 <td class="orders-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="openAdvanceForm(order)">Advance</gl-button>
-                    <gl-button variant="danger" (pressed)="openCancelForm(order)">Cancel</gl-button>
+                    <gl-button variant="secondary" (pressed)="openAdvanceForm(order)">{{ 'emr.s.advance' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openCancelForm(order)">{{ 'emr.s.cancel' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -118,34 +119,34 @@ interface BasketEntry {
       </his-emr-section>
 
       @if (formOpen()) {
-        <his-emr-section heading="Order entry">
+        <his-emr-section [heading]="'emr.s.orderEntry' | translate">
           @if (encounters().length === 0) {
             <p class="orders-tab__gap-notice">
-              An order belongs to an encounter. Open an encounter for this patient before ordering.
+              {{ 'emr.s.anOrderBelongsToAnEncounterOpenAnEncounterFo' | translate }}
             </p>
           } @else {
             <form class="orders-tab__inline-form" [formGroup]="form" (ngSubmit)="addToBasket()">
               <label class="orders-tab__field" for="orders-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="orders-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
               <label class="orders-tab__field" for="orders-tab-type">
-                Order Type
+                {{ 'emr.s.orderType' | translate }}
                 <p-select inputId="orders-tab-type" formControlName="orderType" [options]="orderTypeOptions" />
               </label>
 
               @if (orderableSource(); as source) {
                 <his-emr-clinical-lookup
                   [source]="source"
-                  label="Orderable Item"
+                  [label]="'emr.s.orderableItem' | translate"
                   [required]="true"
                   [item]="orderableItem()"
                   (itemChange)="orderableItem.set($event)"
@@ -153,40 +154,40 @@ interface BasketEntry {
               }
 
               <label class="orders-tab__field" for="orders-tab-priority">
-                Priority
+                {{ 'emr.s.priority' | translate }}
                 <p-select inputId="orders-tab-priority" formControlName="priority" [options]="priorityOptions" />
               </label>
 
-              <gl-input label="Clinical Indication" formControlName="clinicalIndication" />
-              <gl-input label="Instructions" formControlName="instructions" />
+              <gl-input [label]="'emr.s.clinicalIndication' | translate" formControlName="clinicalIndication" />
+              <gl-input [label]="'emr.s.instructions' | translate" formControlName="instructions" />
 
               <div class="orders-tab__form-actions">
-                <gl-button [disabled]="!canAddToBasket()" (pressed)="addToBasket()">Add to basket</gl-button>
+                <gl-button [disabled]="!canAddToBasket()" (pressed)="addToBasket()">{{ 'emr.s.addToBasket' | translate }}</gl-button>
                 @if (orderableItem()) {
-                  <gl-button variant="secondary" (pressed)="saveAsFavourite()">Save as favourite</gl-button>
+                  <gl-button variant="secondary" (pressed)="saveAsFavourite()">{{ 'emr.s.saveAsFavourite' | translate }}</gl-button>
                 }
               </div>
             </form>
           }
         </his-emr-section>
 
-        <his-emr-section heading="Order sets and favourites" [subtitle]="protocolSubtitle()">
+        <his-emr-section [heading]="'emr.s.orderSetsAndFavourites' | translate" [subtitle]="protocolSubtitle()">
           @if (orderSets().length === 0 && favourites().length === 0) {
             <his-emr-empty
-              message="No published order sets, and nothing saved as a favourite."
+              [message]="'emr.s.noPublishedOrderSetsAndNothingSavedAsAFavour' | translate"
               hint="Order sets are published under Order Sets in the module menu; a favourite is saved from the order entry form above."
             />
           }
 
           @if (orderSets().length > 0) {
             <label class="orders-tab__field" for="orders-tab-set">
-              Order set
+              {{ 'emr.s.orderSet' | translate }}
               <p-select
                 inputId="orders-tab-set"
                 [options]="orderSetOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="Select an order set..."
+                [placeholder]="'emr.s.selectAnOrderSet' | translate"
                 [showClear]="true"
                 [ngModel]="selectedSetId()"
                 [ngModelOptions]="{ standalone: true }"
@@ -202,11 +203,11 @@ interface BasketEntry {
             <p-table [value]="set.items" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th class="orders-tab__pick-col">Use</th>
-                  <th>Order</th>
-                  <th>Category</th>
-                  <th>Priority</th>
-                  <th>Instructions</th>
+                  <th class="orders-tab__pick-col">{{ 'emr.s.use' | translate }}</th>
+                  <th>{{ 'emr.s.order' | translate }}</th>
+                  <th>{{ 'emr.s.category' | translate }}</th>
+                  <th>{{ 'emr.s.priority' | translate }}</th>
+                  <th>{{ 'emr.s.instructions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-item>
@@ -238,10 +239,10 @@ interface BasketEntry {
             <p-table [value]="favourites()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Order</th>
-                  <th>Category</th>
-                  <th>Priority</th>
-                  <th class="orders-tab__actions-col">Actions</th>
+                  <th>{{ 'emr.s.order' | translate }}</th>
+                  <th>{{ 'emr.s.category' | translate }}</th>
+                  <th>{{ 'emr.s.priority' | translate }}</th>
+                  <th class="orders-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-favourite>
@@ -250,8 +251,8 @@ interface BasketEntry {
                   <td>{{ favourite.orderType }}</td>
                   <td><his-emr-status-badge [value]="favourite.defaultPriority" kind="severity" /></td>
                   <td class="orders-tab__actions-col">
-                    <gl-button variant="secondary" (pressed)="addFavouriteToBasket(favourite)">Add to basket</gl-button>
-                    <gl-button variant="danger" (pressed)="removeFavourite(favourite)">Remove</gl-button>
+                    <gl-button variant="secondary" (pressed)="addFavouriteToBasket(favourite)">{{ 'emr.s.addToBasket' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="removeFavourite(favourite)">{{ 'emr.s.remove' | translate }}</gl-button>
                   </td>
                 </tr>
               </ng-template>
@@ -261,15 +262,15 @@ interface BasketEntry {
       }
 
       @if (basket().length > 0) {
-        <his-emr-section heading="Order basket" [count]="basket().length" subtitle="Nothing is placed until you submit">
-          <gl-button section-actions variant="secondary" (pressed)="basket.set([])">Clear</gl-button>
+        <his-emr-section [heading]="'emr.s.orderBasket' | translate" [count]="basket().length" [subtitle]="'emr.s.nothingIsPlacedUntilYouSubmit' | translate">
+          <gl-button section-actions variant="secondary" (pressed)="basket.set([])">{{ 'emr.s.clear' | translate }}</gl-button>
           <p-table [value]="basket()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Order</th>
-                <th>Category</th>
-                <th>Priority</th>
-                <th>Indication</th>
+                <th>{{ 'emr.s.order' | translate }}</th>
+                <th>{{ 'emr.s.category' | translate }}</th>
+                <th>{{ 'emr.s.priority' | translate }}</th>
+                <th>{{ 'emr.s.indication' | translate }}</th>
                 <th class="orders-tab__actions-col"></th>
               </tr>
             </ng-template>
@@ -280,7 +281,7 @@ interface BasketEntry {
                 <td><his-emr-status-badge [value]="entry.priority" kind="severity" /></td>
                 <td>{{ entry.clinicalIndication }}</td>
                 <td class="orders-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="removeFromBasket(entry.key)">Remove</gl-button>
+                  <gl-button variant="secondary" (pressed)="removeFromBasket(entry.key)">{{ 'emr.s.remove' | translate }}</gl-button>
                 </td>
               </tr>
             </ng-template>
@@ -293,23 +294,23 @@ interface BasketEntry {
         </his-emr-section>
       }
 
-      <his-emr-section heading="Order history" [count]="historicalOrders().length">
+      <his-emr-section [heading]="'emr.s.orderHistory' | translate" [count]="historicalOrders().length">
         <gl-button section-actions variant="secondary" (pressed)="showHistory.set(!showHistory())">
-          {{ showHistory() ? 'Hide' : 'Show' }}
+          {{ showHistory() ? ('emr.s.hide' | translate) : ('emr.s.show' | translate) }}
         </gl-button>
         @if (showHistory()) {
           @if (historicalOrders().length === 0) {
-            <his-emr-empty message="No completed or cancelled orders." />
+            <his-emr-empty [message]="'emr.s.noCompletedOrCancelledOrders' | translate" />
           } @else {
             <p-table [value]="historicalOrders()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Order</th>
-                  <th>Category</th>
-                  <th>Ordered</th>
-                  <th>Status</th>
-                  <th>Reason</th>
-                  <th class="orders-tab__actions-col">Actions</th>
+                  <th>{{ 'emr.s.order' | translate }}</th>
+                  <th>{{ 'emr.s.category' | translate }}</th>
+                  <th>{{ 'emr.s.ordered' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.reason' | translate }}</th>
+                  <th class="orders-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-order>
@@ -321,14 +322,14 @@ interface BasketEntry {
                   <td>{{ order.cancellationReason || '—' }}</td>
                   <td class="orders-tab__actions-col">
                     @if (canWrite()) {
-                      <gl-button variant="secondary" (pressed)="repeat(order)">Repeat</gl-button>
+                      <gl-button variant="secondary" (pressed)="repeat(order)">{{ 'emr.s.repeat' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
               </ng-template>
             </p-table>
             @if (hasMore()) {
-              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older orders</gl-button>
+              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderOrders' | translate }}</gl-button>
             }
           }
         }
@@ -338,11 +339,11 @@ interface BasketEntry {
         <his-emr-section [heading]="'Advance — ' + (order.orderableName || order.clinicalIndication)">
           <form class="orders-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(order.id)">
             <label class="orders-tab__field" for="orders-tab-target-status">
-              Target Status
+              {{ 'emr.s.targetStatus' | translate }}
               <p-select inputId="orders-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions" />
             </label>
-            <gl-button [loading]="transitioning()" (pressed)="submitAdvance(order.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">Cancel</gl-button>
+            <gl-button [loading]="transitioning()" (pressed)="submitAdvance(order.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -352,18 +353,16 @@ interface BasketEntry {
           <form class="orders-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(order.id)">
             <his-emr-clinical-lookup
               [source]="cancelReasonSource"
-              label="Reason"
+              [label]="'emr.s.reason' | translate"
               [required]="true"
               [item]="cancelReasonItem()"
               (itemChange)="cancelReasonItem.set($event)"
             />
             @if (!cancelReasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
-            <gl-button variant="danger" [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">
-              Cancel order
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="cancellingOrder.set(null)">Keep order</gl-button>
+            <gl-button variant="danger" [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">{{ 'emr.s.cancelOrder' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="cancellingOrder.set(null)">{{ 'emr.s.keepOrder' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

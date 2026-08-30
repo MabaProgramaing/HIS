@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -22,7 +23,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-timeline-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ButtonComponent,
     DatePipe,
     FormsModule,
@@ -33,7 +34,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   ],
   template: `
     <div class="timeline-tab">
-      <his-emr-section heading="Clinical timeline" [count]="loading() && events().length === 0 ? null : events().length">
+      <his-emr-section [heading]="'emr.s.clinicalTimeline' | translate" [count]="loading() && events().length === 0 ? null : events().length">
         <div section-actions class="timeline-tab__filters">
           <p-select
             [ngModel]="category()"
@@ -41,21 +42,21 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             [options]="categoryOptions"
             optionLabel="label"
             optionValue="value"
-            placeholder="All events"
+            [placeholder]="'emr.s.allEvents' | translate"
           />
           <input pInputText type="date" [ngModel]="fromDate()" (ngModelChange)="onFromChange($event)" aria-label="From date" />
           <input pInputText type="date" [ngModel]="toDate()" (ngModelChange)="onToChange($event)" aria-label="To date" />
           @if (category() || fromDate() || toDate()) {
-            <gl-button variant="secondary" (pressed)="clearFilters()">Clear</gl-button>
+            <gl-button variant="secondary" (pressed)="clearFilters()">{{ 'emr.s.clear' | translate }}</gl-button>
           }
         </div>
 
         @if (loading() && events().length === 0) {
-          <p class="timeline-tab__meta">Loading the clinical timeline…</p>
+          <p class="timeline-tab__meta">{{ 'emr.s.loadingTheClinicalTimeline' | translate }}</p>
         } @else if (events().length === 0) {
           <his-emr-empty
             [message]="hasFilters() ? 'No events match these filters.' : 'No clinical history recorded yet.'"
-            hint="The timeline is written automatically as clinical work is recorded."
+            [hint]="'emr.s.theTimelineIsWrittenAutomaticallyAsClinicalW' | translate"
           />
         } @else {
           <ol class="timeline-tab__list">
@@ -87,7 +88,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             }
           </ol>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older events</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderEvents' | translate }}</gl-button>
           }
         }
       </his-emr-section>

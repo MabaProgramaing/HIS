@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -43,7 +44,7 @@ import {
 @Component({
   selector: 'his-emr-surgery-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     SlicePipe,
@@ -62,10 +63,10 @@ import {
   ],
   template: `
     <div class="surgery-tab">
-      <his-emr-section heading="Surgical cases" [count]="loading() ? null : cases().length">
+      <his-emr-section [heading]="'emr.s.surgicalCases' | translate" [count]="loading() ? null : cases().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="bookOpen.set(!bookOpen())">
-            {{ bookOpen() ? 'Cancel' : 'Book case' }}
+            {{ bookOpen() ? ('emr.s.cancel' | translate) : ('emr.s.bookCase' | translate) }}
           </gl-button>
         }
 
@@ -73,46 +74,46 @@ import {
           <form [formGroup]="bookForm" (ngSubmit)="book()">
             <his-emr-clinical-lookup
               [source]="procedureSource"
-              label="Planned procedure"
+              [label]="'emr.s.plannedProcedure' | translate"
               [required]="true"
               [item]="plannedProcedureItem()"
               (itemChange)="plannedProcedureItem.set($event)"
             />
 
             <label class="surgery-tab__field" for="surgery-tab-scheduled">
-              Scheduled for
+              {{ 'emr.s.scheduledFor' | translate }}
               <input id="surgery-tab-scheduled" type="datetime-local" formControlName="scheduledFor" class="surgery-tab__datetime" />
             </label>
 
             <label class="surgery-tab__field" for="surgery-tab-laterality">
-              Laterality
+              {{ 'emr.s.laterality' | translate }}
               <p-select inputId="surgery-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
             </label>
 
             <his-emr-clinical-lookup
               [source]="siteSource"
-              label="Surgical site"
+              [label]="'emr.s.surgicalSite' | translate"
               [item]="siteItem()"
               (itemChange)="siteItem.set($event)"
             />
 
             <his-emr-clinical-lookup
               [source]="diagnosisSource"
-              label="Pre-operative diagnosis"
+              [label]="'emr.s.preOperativeDiagnosis' | translate"
               [item]="preOpDiagnosisItem()"
               (itemChange)="preOpDiagnosisItem.set($event)"
             />
 
             @if (encounters().length > 0) {
               <label class="surgery-tab__field" for="surgery-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="surgery-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="No encounter"
+                  [placeholder]="'emr.s.noEncounter' | translate"
                   [showClear]="true"
                 />
               </label>
@@ -120,40 +121,40 @@ import {
 
             <his-emr-clinical-lookup
               [source]="userSource"
-              label="Primary surgeon"
-              placeholder="Yourself unless someone else is picked…"
+              [label]="'emr.s.primarySurgeon' | translate"
+              [placeholder]="'emr.s.yourselfUnlessSomeoneElseIsPicked' | translate"
               [item]="surgeonItem()"
               (itemChange)="surgeonItem.set($event)"
             />
-            <gl-input label="Assistants" formControlName="assistants" />
-            <gl-input label="Theatre" formControlName="theatreLocation" />
+            <gl-input [label]="'emr.s.assistants' | translate" formControlName="assistants" />
+            <gl-input [label]="'emr.s.theatre' | translate" formControlName="theatreLocation" />
 
             <div class="surgery-tab__form-actions">
-              <gl-button [loading]="acting()" [disabled]="!canBook()" (pressed)="book()">Book case</gl-button>
+              <gl-button [loading]="acting()" [disabled]="!canBook()" (pressed)="book()">{{ 'emr.s.bookCase' | translate }}</gl-button>
             </div>
           </form>
         }
 
         @if (loading()) {
-          <p class="surgery-tab__meta">Loading surgical cases…</p>
+          <p class="surgery-tab__meta">{{ 'emr.s.loadingSurgicalCases' | translate }}</p>
         } @else if (cases().length === 0) {
           <his-emr-empty
-            message="No surgical case on this chart."
-            hint="Booked cases appear on the theatre list once they exist."
-            [actionLabel]="canWrite() && !bookOpen() ? 'Book case' : null"
+            [message]="'emr.s.noSurgicalCaseOnThisChart' | translate"
+            [hint]="'emr.s.bookedCasesAppearOnTheTheatreListOnceTheyExi' | translate"
+            [actionLabel]="canWrite() && !bookOpen() ? ('emr.s.bookCase' | translate) : null"
             (action)="bookOpen.set(true)"
           />
         } @else {
           <p-table [value]="cases()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Scheduled</th>
-                <th>Procedure</th>
-                <th>Site</th>
-                <th>Surgeon</th>
-                <th>Report</th>
-                <th>Status</th>
-                <th class="surgery-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.scheduled' | translate }}</th>
+                <th>{{ 'emr.s.procedure' | translate }}</th>
+                <th>{{ 'emr.s.site' | translate }}</th>
+                <th>{{ 'emr.s.surgeon' | translate }}</th>
+                <th>{{ 'emr.s.report' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="surgery-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-surgeryCase>
@@ -168,9 +169,9 @@ import {
                 <td>{{ surgeryCase.reportSignedAt ? 'Signed' : (surgeryCase.operativeReport ? 'Unsigned' : '—') }}</td>
                 <td><his-emr-status-badge [value]="surgeryCase.status" /></td>
                 <td class="surgery-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="open(surgeryCase)">Open</gl-button>
+                  <gl-button variant="secondary" (pressed)="open(surgeryCase)">{{ 'emr.s.open' | translate }}</gl-button>
                   @if (canWrite() && (surgeryCase.status === 'Booked' || surgeryCase.status === 'InTheatre')) {
-                    <gl-button variant="danger" (pressed)="cancel(surgeryCase)">Cancel</gl-button>
+                    <gl-button variant="danger" (pressed)="cancel(surgeryCase)">{{ 'emr.s.cancel' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -186,38 +187,38 @@ import {
         >
           <div section-actions class="surgery-tab__case-actions">
             <his-emr-status-badge [value]="surgeryCase.status" />
-            <gl-button variant="secondary" (pressed)="selected.set(null)">Close</gl-button>
+            <gl-button variant="secondary" (pressed)="selected.set(null)">{{ 'emr.s.close' | translate }}</gl-button>
           </div>
 
           @if (stage(surgeryCase) === 'pre') {
             <form [formGroup]="preOpForm" (ngSubmit)="savePreOperative(surgeryCase.id)">
               <label class="surgery-tab__field" for="surgery-tab-consent">
-                Consent
+                {{ 'emr.s.consent' | translate }}
                 <p-select
                   inputId="surgery-tab-consent"
                   formControlName="consentId"
                   [options]="consentOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select the recorded consent…"
+                  [placeholder]="'emr.s.selectTheRecordedConsent' | translate"
                   [showClear]="true"
                 />
               </label>
 
               <label class="surgery-tab__field surgery-tab__field--inline" for="surgery-tab-checklist">
                 <p-checkbox inputId="surgery-tab-checklist" formControlName="safetyChecklistCompleted" [binary]="true" />
-                Surgical safety checklist completed
+                {{ 'emr.s.surgicalSafetyChecklistCompleted' | translate }}
               </label>
 
               <his-emr-clinical-lookup
                 [source]="asaSource"
-                label="ASA physical status"
+                [label]="'emr.s.asaPhysicalStatus' | translate"
                 [item]="asaItem()"
                 (itemChange)="asaItem.set($event)"
               />
 
-              <gl-input label="Pre-operative assessment" formControlName="preOperativeAssessment" />
-              <gl-input label="Pre-operative risks" formControlName="preOperativeRisks" />
+              <gl-input [label]="'emr.s.preOperativeAssessment' | translate" formControlName="preOperativeAssessment" />
+              <gl-input [label]="'emr.s.preOperativeRisks' | translate" formControlName="preOperativeRisks" />
 
               @if (!readyToStart()) {
                 <p class="surgery-tab__gap-notice">
@@ -236,16 +237,12 @@ import {
                 }
 
                 <div class="surgery-tab__form-actions">
-                  <gl-button variant="secondary" [loading]="acting()" (pressed)="savePreOperative(surgeryCase.id)">
-                    Save pre-operative record
-                  </gl-button>
+                  <gl-button variant="secondary" [loading]="acting()" (pressed)="savePreOperative(surgeryCase.id)">{{ 'emr.s.savePreOperativeRecord' | translate }}</gl-button>
                   <gl-button
                     [loading]="acting()"
                     [disabled]="!readyToStart() || (!!patientMrn() && !identityVerified())"
                     (pressed)="start(surgeryCase)"
-                  >
-                    Start operation
-                  </gl-button>
+                  >{{ 'emr.s.startOperation' | translate }}</gl-button>
                 </div>
               }
             </form>
@@ -255,27 +252,25 @@ import {
             <form [formGroup]="intraOpForm" (ngSubmit)="saveIntraOperative(surgeryCase.id)">
               <his-emr-clinical-lookup
                 [source]="procedureSource"
-                label="Procedure actually performed"
+                [label]="'emr.s.procedureActuallyPerformed' | translate"
                 [item]="performedProcedureItem()"
                 (itemChange)="performedProcedureItem.set($event)"
               />
 
               <label class="surgery-tab__field surgery-tab__field--wide" for="surgery-tab-findings">
-                Operative findings
+                {{ 'emr.s.operativeFindings' | translate }}
                 <textarea id="surgery-tab-findings" pTextarea formControlName="operativeFindings" rows="4"></textarea>
               </label>
 
-              <gl-input label="Implants used" formControlName="implantsUsed" />
-              <gl-input label="Materials used" formControlName="materialsUsed" />
-              <gl-input label="Estimated blood loss" formControlName="estimatedBloodLoss" />
-              <gl-input label="Intra-operative complications" formControlName="intraOperativeComplications" />
+              <gl-input [label]="'emr.s.implantsUsed' | translate" formControlName="implantsUsed" />
+              <gl-input [label]="'emr.s.materialsUsed2' | translate" formControlName="materialsUsed" />
+              <gl-input [label]="'emr.s.estimatedBloodLoss' | translate" formControlName="estimatedBloodLoss" />
+              <gl-input [label]="'emr.s.intraOperativeComplications' | translate" formControlName="intraOperativeComplications" />
 
               @if (canWrite()) {
                 <div class="surgery-tab__form-actions">
-                  <gl-button variant="secondary" [loading]="acting()" (pressed)="saveIntraOperative(surgeryCase.id)">
-                    Save intra-operative record
-                  </gl-button>
-                  <gl-button [loading]="acting()" (pressed)="moveToRecovery(surgeryCase.id)">Move to recovery</gl-button>
+                  <gl-button variant="secondary" [loading]="acting()" (pressed)="saveIntraOperative(surgeryCase.id)">{{ 'emr.s.saveIntraOperativeRecord' | translate }}</gl-button>
+                  <gl-button [loading]="acting()" (pressed)="moveToRecovery(surgeryCase.id)">{{ 'emr.s.moveToRecovery' | translate }}</gl-button>
                 </div>
               }
             </form>
@@ -285,46 +280,42 @@ import {
             <form [formGroup]="postOpForm" (ngSubmit)="savePostOperative(surgeryCase.id)">
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
-                label="Post-operative diagnosis"
+                [label]="'emr.s.postOperativeDiagnosis' | translate"
                 [item]="postOpDiagnosisItem()"
                 (itemChange)="postOpDiagnosisItem.set($event)"
               />
 
               <label class="surgery-tab__field" for="surgery-tab-outcome">
-                Outcome
+                {{ 'emr.s.outcome' | translate }}
                 <p-select
                   inputId="surgery-tab-outcome"
                   formControlName="outcome"
                   [options]="outcomeOptions"
-                  placeholder="Select outcome…"
+                  [placeholder]="'emr.s.selectOutcome' | translate"
                   [showClear]="true"
                 />
               </label>
 
-              <gl-input label="Recovery notes" formControlName="recoveryNotes" />
-              <gl-input label="Post-operative instructions" formControlName="postOperativeInstructions" />
+              <gl-input [label]="'emr.s.recoveryNotes' | translate" formControlName="recoveryNotes" />
+              <gl-input [label]="'emr.s.postOperativeInstructions' | translate" formControlName="postOperativeInstructions" />
 
               <label class="surgery-tab__field surgery-tab__field--wide" for="surgery-tab-report">
-                Operative report
+                {{ 'emr.s.operativeReport' | translate }}
                 <textarea id="surgery-tab-report" pTextarea formControlName="operativeReport" rows="8"></textarea>
               </label>
 
               @if (canWrite()) {
                 <div class="surgery-tab__form-actions">
-                  <gl-button variant="secondary" [loading]="acting()" (pressed)="savePostOperative(surgeryCase.id)">
-                    Save post-operative record
-                  </gl-button>
+                  <gl-button variant="secondary" [loading]="acting()" (pressed)="savePostOperative(surgeryCase.id)">{{ 'emr.s.savePostOperativeRecord' | translate }}</gl-button>
                   @if (canSign()) {
-                    <gl-button [loading]="acting()" [disabled]="!hasReport()" (pressed)="signReport(surgeryCase)">
-                      Sign operative report
-                    </gl-button>
+                    <gl-button [loading]="acting()" [disabled]="!hasReport()" (pressed)="signReport(surgeryCase)">{{ 'emr.s.signOperativeReport' | translate }}</gl-button>
                   }
                 </div>
               }
 
               @if (!hasReport()) {
                 <p class="surgery-tab__gap-notice">
-                  The case cannot be closed until the operative report is written.
+                  {{ 'emr.s.theCaseCannotBeClosedUntilTheOperativeReport' | translate }}
                 </p>
               }
             </form>

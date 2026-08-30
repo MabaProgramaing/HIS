@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { ModuleNavComponent, ModuleNavItem, PermissionService } from '@greenland/his-shared';
+import { translateLabel } from './i18n.util';
 
 interface EmrNavItem extends ModuleNavItem {
   permission: string;
@@ -22,6 +24,7 @@ interface EmrNavItem extends ModuleNavItem {
 })
 export class EmrNavComponent {
   private readonly permissionService = inject(PermissionService);
+  private readonly translate = inject(TranslateService);
 
   private readonly allItems: EmrNavItem[] = [
     { label: 'Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard', permission: 'emr:dashboard:read', group: 'Overview' },
@@ -78,9 +81,17 @@ export class EmrNavComponent {
     { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/adt-structure', permission: 'emr:adt:manage' },
   ];
 
-  protected readonly items = computed<ModuleNavItem[]>(() =>
-    carryGroupHeadings(this.allItems, (item) => this.permissionService.hasPermission(item.permission)),
-  );
+  protected readonly items = computed<ModuleNavItem[]>(() => {
+    this.translate.currentLang();
+
+    return carryGroupHeadings(this.allItems, (item) => this.permissionService.hasPermission(item.permission)).map(
+      (item) => ({
+        ...item,
+        label: translateLabel(this.translate, 'emr.nav', item.label),
+        group: item.group ? translateLabel(this.translate, 'emr.navGroup', item.group) : item.group,
+      }),
+    );
+  });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -14,7 +15,7 @@ import { EncounterService } from './encounter.service';
 @Component({
   selector: 'his-emr-encounter-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,22 +24,22 @@ import { EncounterService } from './encounter.service';
 
       <div class="encounter-board">
         <header class="encounter-board__header">
-          <h1>Open Encounters</h1>
+          <h1>{{ 'emr.s.openEncounters' | translate }}</h1>
         </header>
 
         <p class="encounter-board__hint">
-          Encounters in progress across all patients, longest-open first. Open a row to work in that patient's chart.
+          {{ 'emr.s.encountersInProgressAcrossAllPatientsLongest' | translate }}
         </p>
 
         <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Patient</th>
-              <th>MRN</th>
-              <th>Type</th>
-              <th>Reason</th>
-              <th>Facility</th>
-              <th>Started At</th>
+              <th>{{ 'emr.s.patient' | translate }}</th>
+              <th>{{ 'emr.s.mrn' | translate }}</th>
+              <th>{{ 'emr.s.type' | translate }}</th>
+              <th>{{ 'emr.s.reason' | translate }}</th>
+              <th>{{ 'emr.s.facility' | translate }}</th>
+              <th>{{ 'emr.s.startedAt' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-item>

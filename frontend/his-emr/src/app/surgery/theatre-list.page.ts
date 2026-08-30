@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -13,10 +14,10 @@ import { TheatreListItem } from './surgery.models';
 @Component({
   selector: 'his-emr-theatre-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WorklistPageComponent],
+  imports: [TranslatePipe, WorklistPageComponent],
   template: `
     <his-emr-worklist
-      heading="Theatre List"
+      [heading]="'emr.s.theatreList' | translate"
       hint="Cases booked, in theatre or in recovery, earliest first. A case cannot be started until both consent and the safety checklist are recorded."
       emptyMessage="No cases are booked."
       emptyHint="Book a case from the patient's chart, under Procedures → Surgery."

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -22,7 +23,7 @@ import { RecordCorrectionRequest, RecordCorrectionService } from './record-corre
 @Component({
   selector: 'his-emr-record-corrections-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     AppShellLayoutComponent,
@@ -40,21 +41,19 @@ import { RecordCorrectionRequest, RecordCorrectionService } from './record-corre
 
       <div class="record-corrections">
         <header class="record-corrections__header">
-          <h1>Record Corrections</h1>
+          <h1>{{ 'emr.s.recordCorrections' | translate }}</h1>
         </header>
         <p class="record-corrections__hint">
-          Requests to correct something already signed into the record, oldest first. Approving one authorises the
-          correction; it does not make it — the change is then made through the record's own amendment route, with this
-          decision as its justification.
+          {{ 'emr.s.requestsToCorrectSomethingAlreadySignedIntoT' | translate }}
         </p>
 
-        <his-emr-section heading="Awaiting a decision" [count]="loading() ? null : items().length">
+        <his-emr-section [heading]="'emr.s.awaitingADecision' | translate" [count]="loading() ? null : items().length">
           @if (loading()) {
-            <p class="record-corrections__meta">Loading requests…</p>
+            <p class="record-corrections__meta">{{ 'emr.s.loadingRequests' | translate }}</p>
           } @else if (items().length === 0) {
             <his-emr-empty
-              message="No correction requests are waiting."
-              hint="A clinician raises one from the Corrections tab on the patient's chart."
+              [message]="'emr.s.noCorrectionRequestsAreWaiting' | translate"
+              [hint]="'emr.s.aClinicianRaisesOneFromTheCorrectionsTabOnTh' | translate"
             />
           } @else {
             <ul class="record-corrections__list">
@@ -83,18 +82,16 @@ import { RecordCorrectionRequest, RecordCorrectionService } from './record-corre
                   @if (canReview()) {
                     @if (deciding() === item.id) {
                       <form class="record-corrections__form" [formGroup]="reviewForm" (ngSubmit)="submit(item, false)">
-                        <gl-input label="Decision notes (required to reject)" formControlName="notes" />
+                        <gl-input [label]="'emr.s.decisionNotesRequiredToReject' | translate" formControlName="notes" />
                         <div class="record-corrections__actions">
-                          <gl-button [loading]="acting()" (pressed)="submit(item, true)">Approve</gl-button>
-                          <gl-button variant="danger" [loading]="acting()" [disabled]="!canReject()" (pressed)="submit(item, false)">
-                            Reject
-                          </gl-button>
-                          <gl-button variant="secondary" (pressed)="deciding.set(null)">Cancel</gl-button>
+                          <gl-button [loading]="acting()" (pressed)="submit(item, true)">{{ 'emr.s.approve' | translate }}</gl-button>
+                          <gl-button variant="danger" [loading]="acting()" [disabled]="!canReject()" (pressed)="submit(item, false)">{{ 'emr.s.reject' | translate }}</gl-button>
+                          <gl-button variant="secondary" (pressed)="deciding.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
                         </div>
                       </form>
                     } @else {
                       <div class="record-corrections__actions">
-                        <gl-button variant="secondary" (pressed)="openDecision(item)">Review</gl-button>
+                        <gl-button variant="secondary" (pressed)="openDecision(item)">{{ 'emr.s.review' | translate }}</gl-button>
                       </div>
                     }
                   }

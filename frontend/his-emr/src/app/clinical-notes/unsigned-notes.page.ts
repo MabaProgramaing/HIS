@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -9,10 +10,10 @@ import { ClinicalNoteService } from './clinical-note.service';
 @Component({
   selector: 'his-emr-unsigned-notes-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WorklistPageComponent],
+  imports: [TranslatePipe, WorklistPageComponent],
   template: `
     <his-emr-worklist
-      heading="Unsigned Notes"
+      [heading]="'emr.s.unsignedNotes' | translate"
       hint="Notes written but not yet signed, oldest first. Opening a row goes to that patient's Clinical Notes tab, where completing and signing happen."
       emptyMessage="Every clinical note is signed."
       [rows]="items()"

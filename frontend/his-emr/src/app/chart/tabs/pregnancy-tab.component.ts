@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -15,63 +16,63 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-pregnancy-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, LaborDeliveryComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, LaborDeliveryComponent],
   template: `
     <div class="pregnancy-tab">
-      <his-emr-section heading="Current pregnancy" [count]="loading() ? null : activeRecords().length">
+      <his-emr-section [heading]="'emr.s.currentPregnancy' | translate" [count]="loading() ? null : activeRecords().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record pregnancy' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordPregnancy2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <div class="pregnancy-tab__form-wrapper">
-        <h2>Record Pregnancy</h2>
+        <h2>{{ 'emr.s.recordPregnancy' | translate }}</h2>
         <form [formGroup]="form" (ngSubmit)="create()">
           <label class="pregnancy-tab__field">
-            Estimated Due Date
+            {{ 'emr.s.estimatedDueDate2' | translate }}
             <input pInputText type="date" formControlName="estimatedDueDate" />
           </label>
 
           <label class="pregnancy-tab__field">
-            Last Menstrual Period
+            {{ 'emr.s.lastMenstrualPeriod' | translate }}
             <input pInputText type="date" formControlName="lastMenstrualPeriodDate" />
           </label>
 
           <label class="pregnancy-tab__field" for="pregnancy-tab-gravidity">
-            Gravidity
+            {{ 'emr.s.gravidity' | translate }}
             <p-inputnumber inputId="pregnancy-tab-gravidity" formControlName="gravidity" [min]="1" />
           </label>
 
           <label class="pregnancy-tab__field" for="pregnancy-tab-parity">
-            Parity
+            {{ 'emr.s.parity' | translate }}
             <p-inputnumber inputId="pregnancy-tab-parity" formControlName="parity" [min]="0" />
           </label>
 
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Record Pregnancy</gl-button>
+          <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'emr.s.recordPregnancy' | translate }}</gl-button>
         </form>
         </div>
         }
 
         @if (loading()) {
-          <p class="pregnancy-tab__meta">Loading pregnancy records…</p>
+          <p class="pregnancy-tab__meta">{{ 'emr.s.loadingPregnancyRecords' | translate }}</p>
         } @else if (activeRecords().length === 0) {
           <his-emr-empty
-            message="No current pregnancy recorded."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record pregnancy' : null"
+            [message]="'emr.s.noCurrentPregnancyRecorded' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordPregnancy2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="activeRecords()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Estimated due date</th>
-                <th>Gravidity / Parity</th>
-                <th>Status</th>
-                <th class="pregnancy-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.estimatedDueDate' | translate }}</th>
+                <th>{{ 'emr.s.gravidityParity' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="pregnancy-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-record>
@@ -81,7 +82,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td><his-emr-status-badge [value]="record.status" /></td>
                 <td class="pregnancy-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="openConcludeForm(record)">Conclude</gl-button>
+                    <gl-button variant="secondary" (pressed)="openConcludeForm(record)">{{ 'emr.s.conclude' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -97,14 +98,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       />
 
       @if (pastRecords().length > 0) {
-        <his-emr-section heading="Obstetric history" [count]="pastRecords().length">
+        <his-emr-section [heading]="'emr.s.obstetricHistory' | translate" [count]="pastRecords().length">
           <p-table [value]="pastRecords()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Estimated due date</th>
-                <th>Gravidity / Parity</th>
-                <th>Status</th>
-                <th>Outcome</th>
+                <th>{{ 'emr.s.estimatedDueDate' | translate }}</th>
+                <th>{{ 'emr.s.gravidityParity' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.outcome' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-record>
@@ -123,21 +124,19 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="'Conclude pregnancy — EDD ' + record.estimatedDueDate">
           <form class="pregnancy-tab__inline-form" [formGroup]="concludeForm" (ngSubmit)="submitConclude(record.id)">
             <label class="pregnancy-tab__field" for="pregnancy-tab-conclude-status">
-              Status
+              {{ 'emr.s.status' | translate }}
               <p-select inputId="pregnancy-tab-conclude-status" formControlName="status" [options]="concludeStatusOptions" />
             </label>
 
             <label class="pregnancy-tab__field">
-              Concluded Date
+              {{ 'emr.s.concludedDate' | translate }}
               <input pInputText type="date" formControlName="concludedDate" />
             </label>
 
-            <gl-input label="Outcome" formControlName="outcome" />
+            <gl-input [label]="'emr.s.outcome' | translate" formControlName="outcome" />
 
-            <gl-button [loading]="concluding()" [disabled]="concludeForm.invalid" (pressed)="submitConclude(record.id)">
-              Submit
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="concludingRecord.set(null)">Cancel</gl-button>
+            <gl-button [loading]="concluding()" [disabled]="concludeForm.invalid" (pressed)="submitConclude(record.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="concludingRecord.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { SkeletonComponent } from '@greenland/his-shared';
@@ -39,14 +40,14 @@ interface VitalReading {
 @Component({
   selector: 'his-emr-overview-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkeletonComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, SkeletonComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="overview-tab">
       @if (context(); as ctx) {
         @if (ctx.activeAllergies.length > 0 || ctx.criticalAlertCount > 0 || ctx.unacknowledgedCriticalResultCount > 0) {
           <div class="overview-tab__safety">
             @if (ctx.activeAllergies.length > 0) {
-              <his-emr-section heading="Allergies" [count]="ctx.activeAllergies.length">
+              <his-emr-section [heading]="'emr.s.allergies' | translate" [count]="ctx.activeAllergies.length">
                 <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('allergies')">
                   View all
                 </button>
@@ -63,7 +64,7 @@ interface VitalReading {
             }
 
             @if (ctx.criticalAlertCount > 0 || ctx.unacknowledgedCriticalResultCount > 0) {
-              <his-emr-section heading="Requires attention">
+              <his-emr-section [heading]="'emr.s.requiresAttention' | translate">
                 <ul class="overview-tab__list">
                   @if (ctx.criticalAlertCount > 0) {
                     <li>
@@ -88,7 +89,7 @@ interface VitalReading {
 
       <div class="overview-tab__grid">
         @if (context()?.currentAdmission; as admission) {
-          <his-emr-section heading="Current admission">
+          <his-emr-section [heading]="'emr.s.currentAdmission' | translate">
             <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('admissions')">
               View all
             </button>
@@ -107,15 +108,15 @@ interface VitalReading {
           </his-emr-section>
         }
 
-        <his-emr-section heading="Active problems" [count]="loadingProblems() ? null : activeProblems().length">
+        <his-emr-section [heading]="'emr.s.activeProblems2' | translate" [count]="loadingProblems() ? null : activeProblems().length">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('problems')">View all</button>
           @if (loadingProblems()) {
             <gl-skeleton />
           } @else if (activeProblems().length === 0) {
             <his-emr-empty
-              message="No active problems recorded."
-              hint="The problem list drives continuity of care — add the patient's ongoing problems."
-              actionLabel="Open problem list"
+              [message]="'emr.s.noActiveProblemsRecorded' | translate"
+              [hint]="'emr.s.theProblemListDrivesContinuityOfCareAddThePa' | translate"
+              [actionLabel]="'emr.s.openProblemList' | translate"
               (action)="openTab.emit('problems')"
             />
           } @else {
@@ -130,14 +131,14 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Active medications" [count]="loadingMedications() ? null : activeMedications().length">
+        <his-emr-section [heading]="'emr.s.activeMedications2' | translate" [count]="loadingMedications() ? null : activeMedications().length">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('medications')">View all</button>
           @if (loadingMedications()) {
             <gl-skeleton />
           } @else if (activeMedications().length === 0) {
             <his-emr-empty
-              message="No active medications."
-              actionLabel="Open medications"
+              [message]="'emr.s.noActiveMedications' | translate"
+              [actionLabel]="'emr.s.openMedications' | translate"
               (action)="openTab.emit('medications')"
             />
           } @else {
@@ -154,14 +155,14 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Latest vital signs" [subtitle]="vitalsRecordedAt()">
+        <his-emr-section [heading]="'emr.s.latestVitalSigns2' | translate" [subtitle]="vitalsRecordedAt()">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('vitals')">Trends</button>
           @if (loadingVitals()) {
             <gl-skeleton />
           } @else if (vitalReadings().length === 0) {
             <his-emr-empty
-              message="No vital signs recorded."
-              actionLabel="Record vital signs"
+              [message]="'emr.s.noVitalSignsRecorded' | translate"
+              [actionLabel]="'emr.s.recordVitalSigns2' | translate"
               (action)="openTab.emit('vitals')"
             />
           } @else {
@@ -176,12 +177,12 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Recent laboratory results">
+        <his-emr-section [heading]="'emr.s.recentLaboratoryResults' | translate">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('labResults')">View all</button>
           @if (loadingLabs()) {
             <gl-skeleton />
           } @else if (recentLabs().length === 0) {
-            <his-emr-empty message="No laboratory results recorded." />
+            <his-emr-empty [message]="'emr.s.noLaboratoryResultsRecorded' | translate" />
           } @else {
             <ul class="overview-tab__list">
               @for (result of recentLabs(); track result.id) {
@@ -209,12 +210,12 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Recent imaging">
+        <his-emr-section [heading]="'emr.s.recentImaging' | translate">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('imaging')">View all</button>
           @if (loadingImaging()) {
             <gl-skeleton />
           } @else if (recentImaging().length === 0) {
-            <his-emr-empty message="No imaging studies recorded." />
+            <his-emr-empty [message]="'emr.s.noImagingStudiesRecorded' | translate" />
           } @else {
             <ul class="overview-tab__list">
               @for (study of recentImaging(); track study.id) {
@@ -228,12 +229,12 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Active orders" [count]="loadingOrders() ? null : activeOrders().length">
+        <his-emr-section [heading]="'emr.s.activeOrders' | translate" [count]="loadingOrders() ? null : activeOrders().length">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('orders')">View all</button>
           @if (loadingOrders()) {
             <gl-skeleton />
           } @else if (activeOrders().length === 0) {
-            <his-emr-empty message="No orders are currently in flight." actionLabel="Place an order" (action)="openTab.emit('orders')" />
+            <his-emr-empty [message]="'emr.s.noOrdersAreCurrentlyInFlight' | translate" [actionLabel]="'emr.s.placeAnOrder' | translate" (action)="openTab.emit('orders')" />
           } @else {
             <ul class="overview-tab__list">
               @for (order of activeOrders(); track order.id) {
@@ -247,12 +248,12 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Recent notes">
+        <his-emr-section [heading]="'emr.s.recentNotes' | translate">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('clinicalNotes')">View all</button>
           @if (loadingNotes()) {
             <gl-skeleton />
           } @else if (recentNotes().length === 0) {
-            <his-emr-empty message="No clinical notes documented." actionLabel="Write a note" (action)="openTab.emit('clinicalNotes')" />
+            <his-emr-empty [message]="'emr.s.noClinicalNotesDocumented' | translate" [actionLabel]="'emr.s.writeANote' | translate" (action)="openTab.emit('clinicalNotes')" />
           } @else {
             <ul class="overview-tab__list">
               @for (note of recentNotes(); track note.id) {
@@ -266,12 +267,12 @@ interface VitalReading {
           }
         </his-emr-section>
 
-        <his-emr-section heading="Upcoming follow-up">
+        <his-emr-section [heading]="'emr.s.upcomingFollowUp' | translate">
           <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('followUps')">View all</button>
           @if (loadingFollowUps()) {
             <gl-skeleton />
           } @else if (upcomingFollowUps().length === 0) {
-            <his-emr-empty message="No follow-up planned." actionLabel="Plan follow-up" (action)="openTab.emit('followUps')" />
+            <his-emr-empty [message]="'emr.s.noFollowUpPlanned' | translate" [actionLabel]="'emr.s.planFollowUp2' | translate" (action)="openTab.emit('followUps')" />
           } @else {
             <ul class="overview-tab__list">
               @for (followUp of upcomingFollowUps(); track followUp.id) {

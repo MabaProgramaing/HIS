@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -19,30 +20,30 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-access-log-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, CheckboxModule, TableModule, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, CheckboxModule, TableModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="access-log-tab">
       <his-emr-section
-        heading="Break-glass and sensitive access"
+        [heading]="'emr.s.breakGlassAndSensitiveAccess' | translate"
         [count]="loading() ? null : sensitiveEntries().length"
         subtitle="access that bypassed or reached beyond ordinary permissions"
       >
         @if (loading()) {
-          <p class="access-log-tab__meta">Loading the access trail…</p>
+          <p class="access-log-tab__meta">{{ 'emr.s.loadingTheAccessTrail' | translate }}</p>
         } @else if (sensitiveEntries().length === 0) {
           <his-emr-empty
-            message="No break-glass or sensitive access recorded."
-            hint="Ordinary chart views are listed below."
+            [message]="'emr.s.noBreakGlassOrSensitiveAccessRecorded' | translate"
+            [hint]="'emr.s.ordinaryChartViewsAreListedBelow' | translate"
           />
         } @else {
           <p-table [value]="sensitiveEntries()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>When</th>
-                <th>Who</th>
-                <th>What</th>
-                <th>Result</th>
-                <th>Reason / detail</th>
+                <th>{{ 'emr.s.when' | translate }}</th>
+                <th>{{ 'emr.s.who' | translate }}</th>
+                <th>{{ 'emr.s.what' | translate }}</th>
+                <th>{{ 'emr.s.result' | translate }}</th>
+                <th>{{ 'emr.s.reasonDetail' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-entry>
@@ -58,7 +59,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         }
       </his-emr-section>
 
-      <his-emr-section heading="Access history" [count]="loading() ? null : filteredEntries().length">
+      <his-emr-section [heading]="'emr.s.accessHistory' | translate" [count]="loading() ? null : filteredEntries().length">
         <label section-actions class="access-log-tab__field access-log-tab__field--inline" for="access-log-failures">
           <p-checkbox
             inputId="access-log-failures"
@@ -67,11 +68,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="failuresOnly.set($event)"
           />
-          Refused attempts only
+          {{ 'emr.s.refusedAttemptsOnly' | translate }}
         </label>
 
         @if (loading()) {
-          <p class="access-log-tab__meta">Loading…</p>
+          <p class="access-log-tab__meta">{{ 'emr.s.loading' | translate }}</p>
         } @else if (filteredEntries().length === 0) {
           <his-emr-empty
             [message]="failuresOnly() ? 'No refused access attempts on this chart.' : 'No recorded access to this chart.'"
@@ -81,11 +82,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <p-table [value]="filteredEntries()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>When</th>
-                <th>Who</th>
-                <th>What</th>
-                <th>Result</th>
-                <th>From</th>
+                <th>{{ 'emr.s.when' | translate }}</th>
+                <th>{{ 'emr.s.who' | translate }}</th>
+                <th>{{ 'emr.s.what' | translate }}</th>
+                <th>{{ 'emr.s.result' | translate }}</th>
+                <th>{{ 'emr.s.from' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-entry>

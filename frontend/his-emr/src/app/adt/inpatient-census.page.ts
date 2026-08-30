@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ import { AdtService } from './adt.service';
 @Component({
   selector: 'his-emr-inpatient-census-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     EmrNavComponent,
     FormsModule,
@@ -42,15 +43,14 @@ import { AdtService } from './adt.service';
 
       <div class="worklist">
         <header class="worklist__header">
-          <h1>Ward Board</h1>
+          <h1>{{ 'emr.s.wardBoard' | translate }}</h1>
         </header>
 
         <p class="worklist__hint">
-          Every currently occupied bed. A row opens that patient's chart. Rows are flagged when the patient has a critical
-          alert or an unacknowledged critical result.
+          {{ 'emr.s.everyCurrentlyOccupiedBedARowOpensThatPatien' | translate }}
         </p>
 
-        <his-emr-section heading="Occupied beds" [count]="loading() ? null : items().length" [flush]="true">
+        <his-emr-section [heading]="'emr.s.occupiedBeds' | translate" [count]="loading() ? null : items().length" [flush]="true">
           <p-select
             section-actions
             [ngModel]="wardFilter()"
@@ -58,11 +58,11 @@ import { AdtService } from './adt.service';
             [options]="wardOptions()"
             optionLabel="label"
             optionValue="value"
-            placeholder="All wards"
+            [placeholder]="'emr.s.allWards' | translate"
           />
 
           @if (loading()) {
-            <p class="worklist__loading">Loading the ward board…</p>
+            <p class="worklist__loading">{{ 'emr.s.loadingTheWardBoard' | translate }}</p>
           } @else if (items().length === 0) {
             <div class="worklist__empty">
               <his-emr-empty
@@ -73,16 +73,16 @@ import { AdtService } from './adt.service';
             <p-table [value]="items()" styleClass="gl-dense" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Bed</th>
-                  <th>Patient</th>
-                  <th>MRN</th>
-                  <th>Age / Sex</th>
-                  <th>Admitting diagnosis</th>
-                  <th>Attending</th>
-                  <th>Admitted</th>
-                  <th>LOS</th>
-                  <th>Expected discharge</th>
-                  <th>Flags</th>
+                  <th>{{ 'emr.s.bed' | translate }}</th>
+                  <th>{{ 'emr.s.patient' | translate }}</th>
+                  <th>{{ 'emr.s.mrn' | translate }}</th>
+                  <th>{{ 'emr.s.ageSex' | translate }}</th>
+                  <th>{{ 'emr.s.admittingDiagnosis' | translate }}</th>
+                  <th>{{ 'emr.s.attending' | translate }}</th>
+                  <th>{{ 'emr.s.admitted' | translate }}</th>
+                  <th>{{ 'emr.s.los' | translate }}</th>
+                  <th>{{ 'emr.s.expectedDischarge' | translate }}</th>
+                  <th>{{ 'emr.s.flags' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-item>

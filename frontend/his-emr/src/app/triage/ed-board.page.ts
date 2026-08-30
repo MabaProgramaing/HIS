@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiClient, ToastService } from '@greenland/his-shared';
@@ -36,10 +37,10 @@ export interface EdBoardItem {
 @Component({
   selector: 'his-emr-ed-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WorklistPageComponent],
+  imports: [TranslatePipe, WorklistPageComponent],
   template: `
     <his-emr-worklist
-      heading="Emergency Department"
+      [heading]="'emr.s.emergencyDepartment' | translate"
       hint="Everyone currently in the department, sickest first then longest waiting. An untriaged patient sits mid-board until they are seen."
       emptyMessage="The department is empty."
       emptyHint="Patients appear here as soon as an emergency encounter is opened, triaged or not."

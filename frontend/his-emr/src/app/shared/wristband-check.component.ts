@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -16,11 +17,11 @@ import { FormsModule } from '@angular/forms';
 @Component({
   selector: 'his-emr-wristband-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [TranslatePipe, FormsModule],
   template: `
     <div class="wristband" [class.wristband--verified]="verified()">
       <label class="wristband__field" [for]="inputId">
-        Scan or type the wristband ID
+        {{ 'emr.s.scanOrTypeTheWristbandId' | translate }}
         <input
           [id]="inputId"
           type="text"

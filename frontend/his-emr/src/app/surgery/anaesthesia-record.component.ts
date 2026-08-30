@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,7 +30,7 @@ import {
 @Component({
   selector: 'his-emr-anaesthesia-record',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     ButtonComponent,
@@ -43,7 +44,7 @@ import {
     EmptyStateComponent,
   ],
   template: `
-    <his-emr-section heading="Anaesthesia" [subtitle]="record() ? null : 'no anaesthetic record for this case'">
+    <his-emr-section [heading]="'emr.s.anaesthesia' | translate" [subtitle]="record() ? null : 'no anaesthetic record for this case'">
       @if (record(); as anaesthesia) {
         <div section-actions class="anaesthesia__actions">
           <his-emr-status-badge [value]="anaesthesia.status" />
@@ -52,12 +53,12 @@ import {
       }
 
       @if (loading()) {
-        <p class="anaesthesia__meta">Loading anaesthetic record…</p>
+        <p class="anaesthesia__meta">{{ 'emr.s.loadingAnaestheticRecord' | translate }}</p>
       } @else if (!record()) {
         <his-emr-empty
-          message="No anaesthetic record has been started."
-          hint="The pre-operative anaesthetic assessment is what makes a case safe to start."
-          [actionLabel]="canWrite() ? 'Start assessment' : null"
+          [message]="'emr.s.noAnaestheticRecordHasBeenStarted' | translate"
+          [hint]="'emr.s.thePreOperativeAnaestheticAssessmentIsWhatMa' | translate"
+          [actionLabel]="canWrite() ? ('emr.s.startAssessment' | translate) : null"
           (action)="assessmentOpen.set(true)"
         />
       }
@@ -65,37 +66,37 @@ import {
       @if (assessmentOpen() || (record() && record()!.status === 'Assessment')) {
         <form [formGroup]="assessmentForm" (ngSubmit)="saveAssessment()">
           <label class="anaesthesia__field" for="anaesthesia-type">
-            Anaesthesia type
+            {{ 'emr.s.anaesthesiaType' | translate }}
             <p-select inputId="anaesthesia-type" formControlName="anaesthesiaType" [options]="anaesthesiaTypeOptions" />
           </label>
 
           <his-emr-clinical-lookup
             [source]="asaSource"
-            label="ASA physical status"
+            [label]="'emr.s.asaPhysicalStatus' | translate"
             [item]="asaItem()"
             (itemChange)="asaItem.set($event)"
           />
 
           <his-emr-clinical-lookup
             [source]="airwaySource"
-            label="Airway assessment"
+            [label]="'emr.s.airwayAssessment' | translate"
             [item]="airwayItem()"
             (itemChange)="airwayItem.set($event)"
           />
 
-          <gl-input label="Fasting status" formControlName="fastingStatus" />
-          <gl-input label="Relevant history" formControlName="relevantHistory" />
-          <gl-input label="Anaesthetic plan" formControlName="anaesthesiaPlan" />
-          <gl-input label="Identified risks" formControlName="identifiedRisks" />
+          <gl-input [label]="'emr.s.fastingStatus' | translate" formControlName="fastingStatus" />
+          <gl-input [label]="'emr.s.relevantHistory' | translate" formControlName="relevantHistory" />
+          <gl-input [label]="'emr.s.anaestheticPlan' | translate" formControlName="anaesthesiaPlan" />
+          <gl-input [label]="'emr.s.identifiedRisks' | translate" formControlName="identifiedRisks" />
 
           <div class="anaesthesia__form-actions">
             <gl-button [loading]="acting()" (pressed)="saveAssessment()">
-              {{ record() ? 'Save assessment' : 'Start assessment' }}
+              {{ record() ? ('emr.s.saveAssessment' | translate) : ('emr.s.startAssessment' | translate) }}
             </gl-button>
             @if (record()) {
-              <gl-button variant="secondary" [loading]="acting()" (pressed)="begin()">Begin anaesthesia</gl-button>
+              <gl-button variant="secondary" [loading]="acting()" (pressed)="begin()">{{ 'emr.s.beginAnaesthesia' | translate }}</gl-button>
             } @else {
-              <gl-button variant="secondary" (pressed)="assessmentOpen.set(false)">Cancel</gl-button>
+              <gl-button variant="secondary" (pressed)="assessmentOpen.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             }
           </div>
         </form>
@@ -118,7 +119,7 @@ import {
           <h4 class="anaesthesia__heading">Intra-operative chart</h4>
 
           @if (anaesthesia.events.length === 0) {
-            <his-emr-empty message="Nothing logged yet." hint="Induction, airway, drugs, fluids and observations are logged as they happen." />
+            <his-emr-empty [message]="'emr.s.nothingLoggedYet' | translate" [hint]="'emr.s.inductionAirwayDrugsFluidsAndObservationsAre' | translate" />
           } @else {
             <ol class="anaesthesia__timeline">
               @for (event of anaesthesia.events; track event.id) {
@@ -142,24 +143,24 @@ import {
           @if (canWrite() && anaesthesia.status === 'InProgress') {
             <form [formGroup]="eventForm" (ngSubmit)="logEvent()">
               <label class="anaesthesia__field" for="anaesthesia-event-type">
-                Event
+                {{ 'emr.s.event' | translate }}
                 <p-select inputId="anaesthesia-event-type" formControlName="eventType" [options]="eventTypeOptions" />
               </label>
 
-              <gl-input label="Description" formControlName="description" />
-              <gl-input label="Dose" formControlName="dose" />
-              <gl-input label="Route" formControlName="route" />
+              <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
+              <gl-input [label]="'emr.s.dose' | translate" formControlName="dose" />
+              <gl-input [label]="'emr.s.route' | translate" formControlName="route" />
 
               <label class="anaesthesia__field" for="anaesthesia-hr">
-                Heart rate
+                {{ 'emr.s.heartRate' | translate }}
                 <p-inputnumber inputId="anaesthesia-hr" formControlName="heartRate" [min]="0" [max]="300" />
               </label>
               <label class="anaesthesia__field" for="anaesthesia-sbp">
-                Systolic BP
+                {{ 'emr.s.systolicBp' | translate }}
                 <p-inputnumber inputId="anaesthesia-sbp" formControlName="systolicBloodPressure" [min]="0" [max]="300" />
               </label>
               <label class="anaesthesia__field" for="anaesthesia-dbp">
-                Diastolic BP
+                {{ 'emr.s.diastolicBp' | translate }}
                 <p-inputnumber inputId="anaesthesia-dbp" formControlName="diastolicBloodPressure" [min]="0" [max]="200" />
               </label>
               <label class="anaesthesia__field" for="anaesthesia-spo2">
@@ -168,26 +169,26 @@ import {
               </label>
 
               <div class="anaesthesia__form-actions">
-                <gl-button [loading]="acting()" [disabled]="eventForm.invalid" (pressed)="logEvent()">Log event</gl-button>
+                <gl-button [loading]="acting()" [disabled]="eventForm.invalid" (pressed)="logEvent()">{{ 'emr.s.logEvent' | translate }}</gl-button>
               </div>
             </form>
 
             <form [formGroup]="completeForm" (ngSubmit)="complete()">
               <h4 class="anaesthesia__heading">Handover to recovery</h4>
               <label class="anaesthesia__field" for="anaesthesia-aldrete">
-                Aldrete score (0–10)
+                {{ 'emr.s.aldreteScore010' | translate }}
                 <p-inputnumber inputId="anaesthesia-aldrete" formControlName="aldreteScore" [min]="0" [max]="10" />
               </label>
               <label class="anaesthesia__field anaesthesia__field--wide" for="anaesthesia-recovery">
-                Recovery notes
+                {{ 'emr.s.recoveryNotes' | translate }}
                 <textarea id="anaesthesia-recovery" pTextarea formControlName="recoveryNotes" rows="3"></textarea>
               </label>
               <label class="anaesthesia__field anaesthesia__field--wide" for="anaesthesia-instructions">
-                Post-anaesthetic instructions
+                {{ 'emr.s.postAnaestheticInstructions' | translate }}
                 <textarea id="anaesthesia-instructions" pTextarea formControlName="postAnaestheticInstructions" rows="3"></textarea>
               </label>
               <div class="anaesthesia__form-actions">
-                <gl-button [loading]="acting()" (pressed)="complete()">Complete anaesthesia</gl-button>
+                <gl-button [loading]="acting()" (pressed)="complete()">{{ 'emr.s.completeAnaesthesia' | translate }}</gl-button>
               </div>
             </form>
           }

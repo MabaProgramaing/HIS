@@ -1,3 +1,5 @@
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { translateLabel } from '../shared/i18n.util';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -71,7 +73,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 @Component({
   selector: 'his-emr-patient-chart-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
     PrintableDocumentComponent,
@@ -148,7 +150,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 </button>
               }
             </div>
-            <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">Print Summary</gl-button>
+            <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">{{ 'emr.s.printSummary' | translate }}</gl-button>
           </nav>
 
           <nav class="chart-nav__tabs" aria-label="Chart sections">
@@ -180,7 +182,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <dd>{{ p.phoneNumber || '—' }}</dd>
               </dl>
 
-              <h2>Allergies</h2>
+              <h2>{{ 'emr.s.allergies' | translate }}</h2>
               @if (summaryAllergies().length === 0) {
                 <p>No known allergies recorded.</p>
               } @else {
@@ -191,7 +193,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 </ul>
               }
 
-              <h2>Active Problems</h2>
+              <h2>{{ 'emr.s.activeProblems' | translate }}</h2>
               @if (summaryProblems().length === 0) {
                 <p>No active problems recorded.</p>
               } @else {
@@ -202,7 +204,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 </ul>
               }
 
-              <h2>Active Medications</h2>
+              <h2>{{ 'emr.s.activeMedications' | translate }}</h2>
               @if (summaryMedications().length === 0) {
                 <p>No active medications.</p>
               } @else {
@@ -213,7 +215,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 </ul>
               }
 
-              <h2>Latest Vital Signs</h2>
+              <h2>{{ 'emr.s.latestVitalSigns' | translate }}</h2>
               @if (summaryVitals(); as vitals) {
                 <ul>
                   @if (vitals.systolicBloodPressure !== null) {
@@ -396,13 +398,20 @@ export class PatientChartPage {
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;
 
+  private readonly translate = inject(TranslateService);
+
   /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
-  protected readonly groups = computed(() =>
-    CHART_GROUPS.map((group) => ({
+  protected readonly groups = computed(() => {
+    this.translate.currentLang();
+
+    return CHART_GROUPS.map((group) => ({
       ...group,
-      tabs: group.tabs.filter((tab) => this.permissionService.hasPermission(tab.permission)),
-    })).filter((group) => group.tabs.length > 0),
-  );
+      label: translateLabel(this.translate, 'emr.tab', group.label),
+      tabs: group.tabs
+        .filter((tab) => this.permissionService.hasPermission(tab.permission))
+        .map((tab) => ({ ...tab, label: translateLabel(this.translate, 'emr.tab', tab.label) })),
+    })).filter((group) => group.tabs.length > 0);
+  });
 
   protected readonly patientLabel = computed(() => {
     const patient = this.patient();

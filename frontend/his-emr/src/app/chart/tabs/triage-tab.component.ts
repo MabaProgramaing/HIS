@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -33,7 +34,7 @@ const ACUITY_LABELS: Record<number, string> = {
 @Component({
   selector: 'his-emr-triage-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
@@ -48,15 +49,15 @@ const ACUITY_LABELS: Record<number, string> = {
   ],
   template: `
     <div class="triage-tab">
-      <his-emr-section heading="Current triage">
+      <his-emr-section [heading]="'emr.s.currentTriage' | translate">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record triage' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordTriage' | translate) }}
           </gl-button>
         }
 
         @if (loading()) {
-          <p class="triage-tab__meta">Loading triage assessments…</p>
+          <p class="triage-tab__meta">{{ 'emr.s.loadingTriageAssessments' | translate }}</p>
         } @else if (latest(); as triage) {
           <div class="triage-tab__current" [class]="'triage-tab__current--acuity-' + triage.acuityLevel">
             <div class="triage-tab__acuity-badge">
@@ -77,9 +78,9 @@ const ACUITY_LABELS: Record<number, string> = {
           </div>
         } @else {
           <his-emr-empty
-            message="This patient has not been triaged."
-            hint="Triage sets the acuity that drives who is seen first."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record triage' : null"
+            [message]="'emr.s.thisPatientHasNotBeenTriaged' | translate"
+            [hint]="'emr.s.triageSetsTheAcuityThatDrivesWhoIsSeenFirst' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordTriage' | translate) : null"
             (action)="formOpen.set(true)"
           />
         }
@@ -87,19 +88,19 @@ const ACUITY_LABELS: Record<number, string> = {
         @if (formOpen()) {
           @if (encounters().length === 0) {
             <p class="triage-tab__gap-notice">
-              Triage is recorded against an encounter. Open an emergency encounter for this patient first.
+              {{ 'emr.s.triageIsRecordedAgainstAnEncounterOpenAnEmer' | translate }}
             </p>
           } @else {
             <form class="triage-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
               <label class="triage-tab__field" for="triage-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="triage-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
@@ -122,55 +123,55 @@ const ACUITY_LABELS: Record<number, string> = {
 
               <his-emr-clinical-lookup
                 [source]="symptomSource"
-                label="Presenting complaint"
+                [label]="'emr.s.presentingComplaint' | translate"
                 [required]="true"
                 [item]="complaintItem()"
                 (itemChange)="complaintItem.set($event)"
               />
               @if (!complaintItem()) {
-                <gl-input label="Presenting complaint (other — free text)" formControlName="presentingComplaint" />
+                <gl-input [label]="'emr.s.presentingComplaintOtherFreeText' | translate" formControlName="presentingComplaint" />
               }
 
               <label class="triage-tab__field" for="triage-tab-pain">
-                Pain score (0–10)
+                {{ 'emr.s.painScore010' | translate }}
                 <p-inputnumber inputId="triage-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="consciousnessSource"
-                label="Consciousness level"
+                [label]="'emr.s.consciousnessLevel' | translate"
                 [item]="consciousnessItem()"
                 (itemChange)="consciousnessItem.set($event)"
               />
 
-              <gl-input label="Immediate risks" formControlName="immediateRisks" />
+              <gl-input [label]="'emr.s.immediateRisks' | translate" formControlName="immediateRisks" />
 
               <label class="triage-tab__field triage-tab__field--inline" for="triage-tab-isolation">
                 <p-checkbox inputId="triage-tab-isolation" formControlName="isolationRequired" [binary]="true" />
-                Isolation required
+                {{ 'emr.s.isolationRequired' | translate }}
               </label>
 
               @if (form.value.isolationRequired) {
-                <gl-input label="Isolation reason" formControlName="isolationReason" />
+                <gl-input [label]="'emr.s.isolationReason' | translate" formControlName="isolationReason" />
               }
 
-              <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record triage</gl-button>
+              <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordTriage' | translate }}</gl-button>
             </form>
           }
         }
       </his-emr-section>
 
       @if (history().length > 0) {
-        <his-emr-section heading="Triage history" [count]="history().length">
+        <his-emr-section [heading]="'emr.s.triageHistory' | translate" [count]="history().length">
           <p-table [value]="history()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Time</th>
-                <th>Acuity</th>
-                <th>Complaint</th>
-                <th>Pain</th>
-                <th>Consciousness</th>
-                <th>Isolation</th>
+                <th>{{ 'emr.s.time' | translate }}</th>
+                <th>{{ 'emr.s.acuity' | translate }}</th>
+                <th>{{ 'emr.s.complaint' | translate }}</th>
+                <th>{{ 'emr.s.pain' | translate }}</th>
+                <th>{{ 'emr.s.consciousness' | translate }}</th>
+                <th>{{ 'emr.s.isolation' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-triage>

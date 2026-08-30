@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -23,7 +24,7 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
@@ -44,16 +45,16 @@ import { PatientService } from './patient.service';
 
       <div class="patient-search">
         <header class="patient-search__header">
-          <h1>Patient search</h1>
+          <h1>{{ 'emr.s.patientSearch' | translate }}</h1>
           @if (canCreatePatient()) {
-            <gl-button routerLink="/patients/new">Register patient</gl-button>
+            <gl-button routerLink="/patients/new">{{ 'emr.s.registerPatient' | translate }}</gl-button>
           }
         </header>
 
         <form class="patient-search__query" (ngSubmit)="searchNow()">
           <gl-input
-            label="Search"
-            placeholder="MRN, national ID, passport, phone, name, or date of birth (YYYY-MM-DD)"
+            [label]="'emr.s.search' | translate"
+            [placeholder]="'emr.s.mrnNationalIdPassportPhoneNameOrDateOfBirthY' | translate"
             [ngModel]="search()"
             [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="onSearchChange($event)"
@@ -67,15 +68,15 @@ import { PatientService } from './patient.service';
           <p class="patient-search__duplicate-warning" role="status">{{ warning }}</p>
         }
 
-        <his-emr-section heading="Results" [count]="loading() ? null : patients().length" [flush]="true">
+        <his-emr-section [heading]="'emr.s.results' | translate" [count]="loading() ? null : patients().length" [flush]="true">
           @if (loading() && patients().length === 0) {
-            <p class="patient-search__loading">Searching…</p>
+            <p class="patient-search__loading">{{ 'emr.s.searching' | translate }}</p>
           } @else if (patients().length === 0) {
             <div class="patient-search__empty">
               <his-emr-empty
                 [message]="search() ? 'No patient matches “' + search() + '”.' : 'Enter a search term to find a patient.'"
-                hint="Search by MRN, national ID, passport number, phone number, name, or date of birth."
-                [actionLabel]="search() && canCreatePatient() ? 'Register a new patient' : null"
+                [hint]="'emr.s.searchByMrnNationalIdPassportNumberPhoneNumb' | translate"
+                [actionLabel]="search() && canCreatePatient() ? ('emr.s.registerANewPatient' | translate) : null"
                 (action)="registerPatient()"
               />
             </div>
@@ -83,15 +84,15 @@ import { PatientService } from './patient.service';
             <p-table [value]="patients()" styleClass="gl-dense" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>MRN</th>
-                  <th>Patient</th>
-                  <th>Age / Sex</th>
-                  <th>Date of birth</th>
-                  <th>Phone</th>
-                  <th>Status</th>
-                  <th>Location</th>
-                  <th>Last encounter</th>
-                  <th class="patient-search__actions-col">Actions</th>
+                  <th>{{ 'emr.s.mrn' | translate }}</th>
+                  <th>{{ 'emr.s.patient' | translate }}</th>
+                  <th>{{ 'emr.s.ageSex' | translate }}</th>
+                  <th>{{ 'emr.s.dateOfBirth2' | translate }}</th>
+                  <th>{{ 'emr.s.phone' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.location' | translate }}</th>
+                  <th>{{ 'emr.s.lastEncounter' | translate }}</th>
+                  <th class="patient-search__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-patient>
@@ -148,12 +149,12 @@ import { PatientService } from './patient.service';
                     }
                   </td>
                   <td class="patient-search__actions-col">
-                    <gl-button variant="secondary" (pressed)="openChart(patient)">Open chart</gl-button>
+                    <gl-button variant="secondary" (pressed)="openChart(patient)">{{ 'emr.s.openChart' | translate }}</gl-button>
                     @if (canWriteEncounters()) {
-                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'encounters')">Encounter</gl-button>
+                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'encounters')">{{ 'emr.s.encounter' | translate }}</gl-button>
                     }
                     @if (canAdmit()) {
-                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'admissions')">Admission</gl-button>
+                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'admissions')">{{ 'emr.s.admission' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
@@ -163,7 +164,7 @@ import { PatientService } from './patient.service';
         </his-emr-section>
 
         @if (hasMore()) {
-          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more results</gl-button>
+          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadMoreResults' | translate }}</gl-button>
         }
       </div>
     </gl-app-shell-layout>

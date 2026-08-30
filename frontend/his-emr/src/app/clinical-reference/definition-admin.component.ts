@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -23,7 +24,7 @@ export interface DefinitionFieldConfig {
 @Component({
   selector: 'his-emr-definition-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ButtonComponent, InputComponent, FormsModule, TableModule, TagModule,
     CheckboxModule, InputNumberModule,
   ],
@@ -44,7 +45,7 @@ export interface DefinitionFieldConfig {
         <div class="definition-admin__form">
           <div class="definition-admin__form-grid">
             @if (!editing()) {
-              <gl-input label="Code" [(ngModel)]="draftCode" />
+              <gl-input [label]="'emr.s.code' | translate" [(ngModel)]="draftCode" />
             }
             @for (field of fields; track field.key) {
               @if (field.type === 'text') {
@@ -74,7 +75,7 @@ export interface DefinitionFieldConfig {
           </div>
           <div class="definition-admin__form-actions">
             <gl-button [loading]="saving()" [disabled]="!isDraftValid()" (click)="save()">
-              {{ editing() ? 'Save changes' : 'Create' }}
+              {{ editing() ? ('emr.s.saveChanges' | translate) : ('emr.s.create' | translate) }}
             </gl-button>
           </div>
         </div>
@@ -83,13 +84,13 @@ export interface DefinitionFieldConfig {
       <p-table [value]="rows()" [loading]="loading()" [rowHover]="true">
         <ng-template #header>
           <tr>
-            <th>Code</th>
-            <th>Name (EN)</th>
-            <th>Name (AR)</th>
+            <th>{{ 'emr.s.code' | translate }}</th>
+            <th>{{ 'emr.s.nameEn' | translate }}</th>
+            <th>{{ 'emr.s.nameAr' | translate }}</th>
             @for (field of tableFields; track field.key) {
               <th>{{ field.label }}</th>
             }
-            <th>Status</th>
+            <th>{{ 'emr.s.status' | translate }}</th>
             <th></th>
           </tr>
         </ng-template>
@@ -106,7 +107,7 @@ export interface DefinitionFieldConfig {
             </td>
             <td class="definition-admin__actions">
               <gl-button variant="ghost" (click)="toggleActive(row); $event.stopPropagation()">
-                {{ row.isActive ? 'Deactivate' : 'Activate' }}
+                {{ row.isActive ? ('emr.s.deactivate' | translate) : ('emr.s.activate' | translate) }}
               </gl-button>
             </td>
           </tr>
@@ -117,7 +118,7 @@ export interface DefinitionFieldConfig {
       </p-table>
 
       <footer class="definition-admin__pager">
-        <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">Previous</gl-button>
+        <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">{{ 'emr.s.previous' | translate }}</gl-button>
         <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
         <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">Next</gl-button>
       </footer>

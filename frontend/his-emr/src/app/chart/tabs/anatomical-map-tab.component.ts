@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -31,23 +32,19 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent],
   template: `
     <div class="anatomical-map-tab">
-      <his-emr-section heading="Body map" class="anatomical-map-tab__map">
+      <his-emr-section [heading]="'emr.s.bodyMap' | translate" class="anatomical-map-tab__map">
         <div class="anatomical-map-tab__view-toggle">
           <gl-button
             [variant]="view() === 'AnteriorBody' ? 'primary' : 'secondary'"
             (pressed)="setView('AnteriorBody')"
-          >
-            Front
-          </gl-button>
+          >{{ 'emr.s.front' | translate }}</gl-button>
           <gl-button
             [variant]="view() === 'PosteriorBody' ? 'primary' : 'secondary'"
             (pressed)="setView('PosteriorBody')"
-          >
-            Back
-          </gl-button>
+          >{{ 'emr.s.back' | translate }}</gl-button>
         </div>
 
         <his-emr-body-map
@@ -59,7 +56,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
         />
 
         <label class="anatomical-map-tab__field" for="anatomical-map-tab-structure-picker">
-          Or search the full structure list
+          {{ 'emr.s.orSearchTheFullStructureList' | translate }}
           <p-select
             inputId="anatomical-map-tab-structure-picker"
             [options]="structureOptions()"
@@ -67,64 +64,62 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             optionValue="value"
             [ngModel]="structurePickerValue()"
             (ngModelChange)="onStructurePicked($event)"
-            placeholder="Select structure..."
+            [placeholder]="'emr.s.selectStructure' | translate"
           />
         </label>
       </his-emr-section>
 
-      <his-emr-section heading="Findings for the selected region" class="anatomical-map-tab__detail">
+      <his-emr-section [heading]="'emr.s.findingsForTheSelectedRegion' | translate" class="anatomical-map-tab__detail">
         @if (selectedStructureId()) {
           <h2>Record Finding — {{ selectedStructureName() }}</h2>
           <form [formGroup]="form" (ngSubmit)="recordFinding()">
             @if (selectedStructureSupportsLaterality()) {
               <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
-                Laterality
+                {{ 'emr.s.laterality' | translate }}
                 <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
               </label>
             }
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-category">
-              Category
+              {{ 'emr.s.category' | translate }}
               <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions" />
             </label>
 
-            <gl-input label="Finding Type" formControlName="findingType" />
-            <gl-input label="Description" formControlName="description" />
+            <gl-input [label]="'emr.s.findingType' | translate" formControlName="findingType" />
+            <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-severity">
-              Severity
+              {{ 'emr.s.severity' | translate }}
               <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions" />
             </label>
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-verification">
-              Verification
+              {{ 'emr.s.verification' | translate }}
               <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
             </label>
 
             <label class="anatomical-map-tab__field">
-              Onset Date
+              {{ 'emr.s.onsetDate' | translate }}
               <input pInputText type="date" formControlName="onsetDate" />
             </label>
 
-            <gl-input label="Clinician Notes" formControlName="clinicianNotes" />
+            <gl-input [label]="'emr.s.clinicianNotes' | translate" formControlName="clinicianNotes" />
 
-            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="recordFinding()">
-              Record Finding
-            </gl-button>
+            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="recordFinding()">{{ 'emr.s.recordFinding' | translate }}</gl-button>
           </form>
         } @else {
-          <p class="anatomical-map-tab__empty">Click a region on the body map, or search the structure list, to record a finding.</p>
+          <p class="anatomical-map-tab__empty">{{ 'emr.s.clickARegionOnTheBodyMapOrSearchTheStructure' | translate }}</p>
         }
 
-        <h2>Findings</h2>
+        <h2>{{ 'emr.s.findings' | translate }}</h2>
         @if (loadingFindings()) {
           <p>Loading...</p>
         } @else if (findings().length === 0) {
-          <p class="anatomical-map-tab__empty">No anatomical findings recorded.</p>
+          <p class="anatomical-map-tab__empty">{{ 'emr.s.noAnatomicalFindingsRecorded' | translate }}</p>
         } @else {
           <p-table [value]="findings()">
             <ng-template #header>
-              <tr><th>Structure</th><th>Side</th><th>Type</th><th>Severity</th><th>Status</th></tr>
+              <tr><th>{{ 'emr.s.structure' | translate }}</th><th>{{ 'emr.s.side' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th></tr>
             </ng-template>
             <ng-template #body let-finding>
               <tr>

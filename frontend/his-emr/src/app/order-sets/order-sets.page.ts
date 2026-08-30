@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -29,7 +30,7 @@ import { OrderSet } from './order-set.models';
 @Component({
   selector: 'his-emr-order-sets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -51,67 +52,66 @@ import { OrderSet } from './order-set.models';
 
       <div class="order-sets">
         <header class="order-sets__header">
-          <h1>Order Sets</h1>
+          <h1>{{ 'emr.s.orderSets2' | translate }}</h1>
         </header>
         <p class="order-sets__hint">
-          A published set cannot be edited — revise it instead, which opens the next version as a draft and leaves the
-          published one exactly as clinicians have been ordering from it.
+          {{ 'emr.s.aPublishedSetCannotBeEditedReviseItInsteadWh' | translate }}
         </p>
 
-        <his-emr-section heading="Order sets" [count]="loading() ? null : sets().length">
+        <his-emr-section [heading]="'emr.s.orderSets' | translate" [count]="loading() ? null : sets().length">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="createOpen.set(!createOpen())">
-              {{ createOpen() ? 'Cancel' : 'New order set' }}
+              {{ createOpen() ? ('emr.s.cancel' | translate) : ('emr.s.newOrderSet' | translate) }}
             </gl-button>
           }
 
           @if (createOpen()) {
             <form [formGroup]="createForm" (ngSubmit)="create()">
-              <gl-input label="Name" formControlName="name" />
-              <gl-input label="Name (Arabic)" formControlName="nameAr" />
+              <gl-input [label]="'emr.s.name' | translate" formControlName="name" />
+              <gl-input [label]="'emr.s.nameArabic' | translate" formControlName="nameAr" />
 
               <his-emr-clinical-lookup
                 [source]="specialtySource"
-                label="Specialty"
+                [label]="'emr.s.specialty' | translate"
                 [item]="specialtyItem()"
                 (itemChange)="specialtyItem.set($event)"
               />
 
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
-                label="Indication (diagnosis)"
+                [label]="'emr.s.indicationDiagnosis' | translate"
                 [item]="indicationItem()"
                 (itemChange)="indicationItem.set($event)"
               />
 
-              <gl-input label="Description" formControlName="description" />
+              <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
 
               <div class="order-sets__form-actions">
-                <gl-button [loading]="acting()" [disabled]="createForm.invalid" (pressed)="create()">Create draft</gl-button>
+                <gl-button [loading]="acting()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'emr.s.createDraft' | translate }}</gl-button>
               </div>
             </form>
           }
 
           @if (loading()) {
-            <p class="order-sets__meta">Loading order sets…</p>
+            <p class="order-sets__meta">{{ 'emr.s.loadingOrderSets' | translate }}</p>
           } @else if (sets().length === 0) {
             <his-emr-empty
-              message="No order sets have been defined."
-              hint="An order set turns a standing protocol into one click at the bedside."
-              [actionLabel]="canManage() && !createOpen() ? 'New order set' : null"
+              [message]="'emr.s.noOrderSetsHaveBeenDefined' | translate"
+              [hint]="'emr.s.anOrderSetTurnsAStandingProtocolIntoOneClick' | translate"
+              [actionLabel]="canManage() && !createOpen() ? ('emr.s.newOrderSet' | translate) : null"
               (action)="createOpen.set(true)"
             />
           } @else {
             <p-table [value]="sets()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Name</th>
-                  <th>Specialty</th>
-                  <th>Indication</th>
-                  <th>Items</th>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th class="order-sets__actions-col">Actions</th>
+                  <th>{{ 'emr.s.name' | translate }}</th>
+                  <th>{{ 'emr.s.specialty' | translate }}</th>
+                  <th>{{ 'emr.s.indication' | translate }}</th>
+                  <th>{{ 'emr.s.items' | translate }}</th>
+                  <th>{{ 'emr.s.version' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th class="order-sets__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-set>
@@ -123,10 +123,10 @@ import { OrderSet } from './order-set.models';
                   <td>v{{ set.version }}</td>
                   <td><his-emr-status-badge [value]="set.status" /></td>
                   <td class="order-sets__actions-col">
-                    <gl-button variant="secondary" (pressed)="open(set)">Open</gl-button>
+                    <gl-button variant="secondary" (pressed)="open(set)">{{ 'emr.s.open' | translate }}</gl-button>
                     @if (canManage() && set.status === 'Published') {
-                      <gl-button variant="secondary" (pressed)="revise(set)">Revise</gl-button>
-                      <gl-button variant="danger" (pressed)="retire(set)">Retire</gl-button>
+                      <gl-button variant="secondary" (pressed)="revise(set)">{{ 'emr.s.revise' | translate }}</gl-button>
+                      <gl-button variant="danger" (pressed)="retire(set)">{{ 'emr.s.retire' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
@@ -140,22 +140,22 @@ import { OrderSet } from './order-set.models';
             <div section-actions class="order-sets__set-actions">
               <his-emr-status-badge [value]="set.status" />
               @if (canManage() && set.status === 'Draft' && set.items.length > 0) {
-                <gl-button [loading]="acting()" (pressed)="publish(set)">Publish</gl-button>
+                <gl-button [loading]="acting()" (pressed)="publish(set)">{{ 'emr.s.publish' | translate }}</gl-button>
               }
-              <gl-button variant="secondary" (pressed)="selected.set(null)">Close</gl-button>
+              <gl-button variant="secondary" (pressed)="selected.set(null)">{{ 'emr.s.close' | translate }}</gl-button>
             </div>
 
             @if (set.items.length === 0) {
-              <his-emr-empty message="This set has no items yet." hint="A set cannot be published while it is empty." />
+              <his-emr-empty [message]="'emr.s.thisSetHasNoItemsYet' | translate" [hint]="'emr.s.aSetCannotBePublishedWhileItIsEmpty' | translate" />
             } @else {
               <p-table [value]="set.items" styleClass="gl-dense">
                 <ng-template #header>
                   <tr>
-                    <th>Order</th>
-                    <th>Category</th>
-                    <th>Priority</th>
-                    <th>Instructions</th>
-                    <th>Pre-selected</th>
+                    <th>{{ 'emr.s.order' | translate }}</th>
+                    <th>{{ 'emr.s.category' | translate }}</th>
+                    <th>{{ 'emr.s.priority' | translate }}</th>
+                    <th>{{ 'emr.s.instructions' | translate }}</th>
+                    <th>{{ 'emr.s.preSelected' | translate }}</th>
                     <th class="order-sets__actions-col"></th>
                   </tr>
                 </ng-template>
@@ -165,10 +165,10 @@ import { OrderSet } from './order-set.models';
                     <td>{{ item.orderType }}</td>
                     <td><his-emr-status-badge [value]="item.defaultPriority" kind="severity" /></td>
                     <td>{{ item.defaultInstructions ?? '—' }}</td>
-                    <td>{{ item.selectedByDefault ? 'Yes' : 'No' }}</td>
+                    <td>{{ item.selectedByDefault ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
                     <td class="order-sets__actions-col">
                       @if (canManage() && set.status === 'Draft') {
-                        <gl-button variant="danger" (pressed)="removeItem(set, item.id)">Remove</gl-button>
+                        <gl-button variant="danger" (pressed)="removeItem(set, item.id)">{{ 'emr.s.remove' | translate }}</gl-button>
                       }
                     </td>
                   </tr>
@@ -179,36 +179,36 @@ import { OrderSet } from './order-set.models';
             @if (canManage() && set.status === 'Draft') {
               <form [formGroup]="itemForm" (ngSubmit)="addItem(set)">
                 <label class="order-sets__field" for="order-sets-type">
-                  Order type
+                  {{ 'emr.s.orderType2' | translate }}
                   <p-select inputId="order-sets-type" formControlName="orderType" [options]="orderTypeOptions" />
                 </label>
 
                 @if (orderableSource(); as source) {
                   <his-emr-clinical-lookup
                     [source]="source"
-                    label="Orderable item"
+                    [label]="'emr.s.orderableItem2' | translate"
                     [required]="true"
                     [item]="orderableItem()"
                     (itemChange)="orderableItem.set($event)"
                   />
                 } @else {
-                  <gl-input label="Order name" formControlName="orderableName" />
+                  <gl-input [label]="'emr.s.orderName' | translate" formControlName="orderableName" />
                 }
 
                 <label class="order-sets__field" for="order-sets-priority">
-                  Priority
+                  {{ 'emr.s.priority' | translate }}
                   <p-select inputId="order-sets-priority" formControlName="defaultPriority" [options]="priorityOptions" />
                 </label>
 
-                <gl-input label="Default instructions" formControlName="defaultInstructions" />
+                <gl-input [label]="'emr.s.defaultInstructions' | translate" formControlName="defaultInstructions" />
 
                 <label class="order-sets__field order-sets__field--inline" for="order-sets-preselected">
                   <p-checkbox inputId="order-sets-preselected" formControlName="selectedByDefault" [binary]="true" />
-                  Pre-selected when the set is used
+                  {{ 'emr.s.preSelectedWhenTheSetIsUsed' | translate }}
                 </label>
 
                 <div class="order-sets__form-actions">
-                  <gl-button [loading]="acting()" [disabled]="!canAddItem()" (pressed)="addItem(set)">Add item</gl-button>
+                  <gl-button [loading]="acting()" [disabled]="!canAddItem()" (pressed)="addItem(set)">{{ 'emr.s.addItem' | translate }}</gl-button>
                 </div>
               </form>
             }

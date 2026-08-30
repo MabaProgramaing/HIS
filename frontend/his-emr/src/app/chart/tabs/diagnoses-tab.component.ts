@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -23,7 +24,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-diagnoses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
@@ -37,76 +38,76 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   ],
   template: `
     <div class="diagnoses-tab">
-      <his-emr-section heading="Active diagnoses" [count]="loading() ? null : activeDiagnoses().length">
+      <his-emr-section [heading]="'emr.s.activeDiagnoses' | translate" [count]="loading() ? null : activeDiagnoses().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Add diagnosis' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.addDiagnosis2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
           @if (encounters().length === 0) {
             <p class="diagnoses-tab__gap-notice">
-              A diagnosis belongs to an encounter. Open an encounter for this patient before recording one.
+              {{ 'emr.s.aDiagnosisBelongsToAnEncounterOpenAnEncounte' | translate }}
             </p>
           } @else {
             <form class="diagnoses-tab__inline-form" [formGroup]="form" (ngSubmit)="addDiagnosis()">
               <label class="diagnoses-tab__field" for="diagnoses-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="diagnoses-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
               <label class="diagnoses-tab__field" for="diagnoses-tab-type">
-                Diagnosis Type
+                {{ 'emr.s.diagnosisType' | translate }}
                 <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
-                label="Diagnosis (ICD)"
+                [label]="'emr.s.diagnosisIcd' | translate"
                 [required]="true"
                 [item]="diagnosisItem()"
                 (itemChange)="diagnosisItem.set($event)"
               />
               @if (!diagnosisItem()) {
-                <gl-input label="Code System (other — e.g. ICD-11)" formControlName="codeSystem" />
-                <gl-input label="Code (other)" formControlName="code" />
-                <gl-input label="Code Display (other)" formControlName="codeDisplay" />
+                <gl-input [label]="'emr.s.codeSystemOtherEGIcd11' | translate" formControlName="codeSystem" />
+                <gl-input [label]="'emr.s.codeOther' | translate" formControlName="code" />
+                <gl-input [label]="'emr.s.codeDisplayOther' | translate" formControlName="codeDisplay" />
               }
-              <gl-input label="Clinical Text" formControlName="clinicalText" />
+              <gl-input [label]="'emr.s.clinicalText' | translate" formControlName="clinicalText" />
 
-              <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addDiagnosis()">Add Diagnosis</gl-button>
+              <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addDiagnosis()">{{ 'emr.s.addDiagnosis' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (loading() && diagnoses().length === 0) {
-          <p class="diagnoses-tab__meta">Loading diagnoses…</p>
+          <p class="diagnoses-tab__meta">{{ 'emr.s.loadingDiagnoses' | translate }}</p>
         } @else if (activeDiagnoses().length === 0) {
           <his-emr-empty
-            message="No active diagnoses recorded."
-            hint="Diagnoses are recorded against the encounter in which they were reached."
-            [actionLabel]="canWrite() && !formOpen() ? 'Add diagnosis' : null"
+            [message]="'emr.s.noActiveDiagnosesRecorded' | translate"
+            [hint]="'emr.s.diagnosesAreRecordedAgainstTheEncounterInWhi' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.addDiagnosis2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="activeDiagnoses()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Code</th>
-                <th>Diagnosis</th>
-                <th>Type</th>
-                <th>Date</th>
-                <th>Encounter</th>
-                <th>Status</th>
-                <th class="diagnoses-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.code' | translate }}</th>
+                <th>{{ 'emr.s.diagnosis' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.encounter' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="diagnoses-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-diagnosis>
@@ -119,8 +120,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td><his-emr-status-badge [value]="diagnosis.status" /></td>
                 <td class="diagnoses-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="updateStatus(diagnosis, 'Resolved')">Resolve</gl-button>
-                    <gl-button variant="secondary" (pressed)="updateStatus(diagnosis, 'RuledOut')">Rule out</gl-button>
+                    <gl-button variant="secondary" (pressed)="updateStatus(diagnosis, 'Resolved')">{{ 'emr.s.resolve' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="updateStatus(diagnosis, 'RuledOut')">{{ 'emr.s.ruleOut' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -130,19 +131,19 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (closedDiagnoses().length > 0) {
-        <his-emr-section heading="Resolved / ruled out" [count]="closedDiagnoses().length">
+        <his-emr-section [heading]="'emr.s.resolvedRuledOut' | translate" [count]="closedDiagnoses().length">
           <gl-button section-actions variant="secondary" (pressed)="showClosed.set(!showClosed())">
-            {{ showClosed() ? 'Hide' : 'Show' }}
+            {{ showClosed() ? ('emr.s.hide' | translate) : ('emr.s.show' | translate) }}
           </gl-button>
           @if (showClosed()) {
             <p-table [value]="closedDiagnoses()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Diagnosis</th>
-                  <th>Type</th>
-                  <th>Date</th>
-                  <th>Status</th>
+                  <th>{{ 'emr.s.code' | translate }}</th>
+                  <th>{{ 'emr.s.diagnosis' | translate }}</th>
+                  <th>{{ 'emr.s.type' | translate }}</th>
+                  <th>{{ 'emr.s.date' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-diagnosis>
@@ -160,7 +161,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (hasMore()) {
-        <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older diagnoses</gl-button>
+        <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderDiagnoses' | translate }}</gl-button>
       }
     </div>
   `,

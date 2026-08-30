@@ -776,6 +776,21 @@ on Windows 11 clients.
 **Bug found by the visual pass**: the patient-search page crashed (NG01352 — `ngModel` inside the
 search `<form>` without `standalone`); fixed with `[ngModelOptions]="{standalone: true}"`.
 
+## Full Arabic/English translation (2026-08-30)
+
+**What changed.** The EMR now switches live between English and Arabic (with RTL) like the other
+modules: `public/i18n/{en,ar}.json` catalogs (1,114 keys each, Arabic fully authored), the shared
+language toggle drives it, and a converter script swept every structured template pattern —
+section headings, page titles, table headers, buttons (including toggle ternaries and
+actionLabels), form labels, placeholders, empty states and hint paragraphs — into ngx-translate
+keys shared by identical text. Labels that live in code (module nav, nav groups, the 46 chart
+tab/group labels, dashboard tiles) translate at render through a deterministic label→key helper
+with an English fallback, so a missing entry can never leak a raw key onto a screen.
+
+**Still English by design/for later**: interpolation-mixed sentences ("Loaded {{n}} rule(s) …"),
+code-side select option arrays, and enum/status data values (status badges show the recorded
+value). These are a follow-up layer, not blockers — the working UI reads Arabic end to end.
+
 ## Still open
 
 1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -32,7 +33,7 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
 @Component({
   selector: 'his-emr-handover-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     DatePipe,
@@ -53,23 +54,22 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
 
       <div class="handover">
         <header class="handover__header">
-          <h1>Shift Handover</h1>
+          <h1>{{ 'emr.s.shiftHandover' | translate }}</h1>
         </header>
         <p class="handover__hint">
-          Every occupied bed on the ward for this shift. A handover counts as given only once the incoming nurse has
-          acknowledged it — until then the bed is outstanding.
+          {{ 'emr.s.everyOccupiedBedOnTheWardForThisShiftAHandov' | translate }}
         </p>
 
-        <his-emr-section heading="Shift" [subtitle]="progressLabel()">
+        <his-emr-section [heading]="'emr.s.shift' | translate" [subtitle]="progressLabel()">
           <div class="handover__filters">
             <label class="handover__field" for="handover-ward">
-              Ward
+              {{ 'emr.s.ward' | translate }}
               <p-select
                 inputId="handover-ward"
                 [options]="wardOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="All wards"
+                [placeholder]="'emr.s.allWards' | translate"
                 [showClear]="true"
                 [ngModel]="wardId()"
                 [ngModelOptions]="{ standalone: true }"
@@ -78,7 +78,7 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
             </label>
 
             <label class="handover__field" for="handover-date">
-              Date
+              {{ 'emr.s.date' | translate }}
               <input
                 id="handover-date"
                 type="date"
@@ -89,7 +89,7 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
             </label>
 
             <label class="handover__field" for="handover-shift">
-              Shift
+              {{ 'emr.s.shift' | translate }}
               <p-select
                 inputId="handover-shift"
                 [options]="shiftOptions"
@@ -101,14 +101,14 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
           </div>
         </his-emr-section>
 
-        <his-emr-section heading="Beds" [count]="loading() ? null : items().length" [flush]="true">
+        <his-emr-section [heading]="'emr.s.beds' | translate" [count]="loading() ? null : items().length" [flush]="true">
           @if (loading()) {
-            <p class="handover__meta">Loading the round…</p>
+            <p class="handover__meta">{{ 'emr.s.loadingTheRound' | translate }}</p>
           } @else if (items().length === 0) {
             <div class="handover__empty">
               <his-emr-empty
-                message="No occupied beds for this ward."
-                hint="Admitted patients appear here as soon as they are allocated a bed."
+                [message]="'emr.s.noOccupiedBedsForThisWard' | translate"
+                [hint]="'emr.s.admittedPatientsAppearHereAsSoonAsTheyAreAll' | translate"
               />
             </div>
           } @else {
@@ -171,39 +171,39 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
 
                     @if (canWrite() && !handover.acknowledgedAt) {
                       <div class="handover__actions">
-                        <gl-button variant="secondary" (pressed)="edit(item)">Revise</gl-button>
-                        <gl-button [loading]="acting()" (pressed)="acknowledge(handover.id)">Acknowledge receipt</gl-button>
+                        <gl-button variant="secondary" (pressed)="edit(item)">{{ 'emr.s.revise' | translate }}</gl-button>
+                        <gl-button [loading]="acting()" (pressed)="acknowledge(handover.id)">{{ 'emr.s.acknowledgeReceipt' | translate }}</gl-button>
                       </div>
                     }
                   } @else if (canWrite()) {
                     <div class="handover__actions">
-                      <gl-button variant="secondary" (pressed)="edit(item)">Give handover</gl-button>
+                      <gl-button variant="secondary" (pressed)="edit(item)">{{ 'emr.s.giveHandover' | translate }}</gl-button>
                     </div>
                   }
 
                   @if (editing() === item.patientId) {
                     <form class="handover__form" [formGroup]="form" (ngSubmit)="save(item)">
                       <label class="handover__field handover__field--wide" for="handover-situation">
-                        Situation — why they are here and what is happening now
+                        {{ 'emr.s.situationWhyTheyAreHereAndWhatIsHappeningNow' | translate }}
                         <textarea id="handover-situation" pTextarea formControlName="situation" rows="2"></textarea>
                       </label>
                       <label class="handover__field handover__field--wide" for="handover-background">
-                        Background
+                        {{ 'emr.s.background' | translate }}
                         <textarea id="handover-background" pTextarea formControlName="background" rows="2"></textarea>
                       </label>
                       <label class="handover__field handover__field--wide" for="handover-assessment">
-                        Assessment
+                        {{ 'emr.s.assessment' | translate }}
                         <textarea id="handover-assessment" pTextarea formControlName="assessment" rows="2"></textarea>
                       </label>
                       <label class="handover__field handover__field--wide" for="handover-recommendation">
-                        Recommendation — what the next shift is being asked to do
+                        {{ 'emr.s.recommendationWhatTheNextShiftIsBeingAskedTo' | translate }}
                         <textarea id="handover-recommendation" pTextarea formControlName="recommendation" rows="2"></textarea>
                       </label>
-                      <gl-input label="Watch this shift" formControlName="watchItems" />
+                      <gl-input [label]="'emr.s.watchThisShift' | translate" formControlName="watchItems" />
 
                       <div class="handover__actions">
-                        <gl-button [loading]="acting()" [disabled]="form.invalid" (pressed)="save(item)">Save handover</gl-button>
-                        <gl-button variant="secondary" (pressed)="editing.set(null)">Cancel</gl-button>
+                        <gl-button [loading]="acting()" [disabled]="form.invalid" (pressed)="save(item)">{{ 'emr.s.saveHandover' | translate }}</gl-button>
+                        <gl-button variant="secondary" (pressed)="editing.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
                       </div>
                     </form>
                   }

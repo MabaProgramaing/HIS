@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -50,7 +51,7 @@ function localTime(value: string): string {
 @Component({
   selector: 'his-emr-mar-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
@@ -66,9 +67,9 @@ function localTime(value: string): string {
   ],
   template: `
     <div class="mar-tab">
-      <his-emr-section heading="Medication administration record" [subtitle]="selectedDateLabel()">
+      <his-emr-section [heading]="'emr.s.medicationAdministrationRecord' | translate" [subtitle]="selectedDateLabel()">
         <div section-actions class="mar-tab__day-controls">
-          <gl-button variant="secondary" (pressed)="shiftDay(-1)">Previous day</gl-button>
+          <gl-button variant="secondary" (pressed)="shiftDay(-1)">{{ 'emr.s.previousDay' | translate }}</gl-button>
           <input
             class="mar-tab__date-input"
             pInputText
@@ -76,52 +77,52 @@ function localTime(value: string): string {
             [ngModel]="selectedDate()"
             (ngModelChange)="selectedDate.set($event)"
           />
-          <gl-button variant="secondary" (pressed)="shiftDay(1)">Next day</gl-button>
+          <gl-button variant="secondary" (pressed)="shiftDay(1)">{{ 'emr.s.nextDay' | translate }}</gl-button>
           @if (canWrite()) {
             <gl-button variant="secondary" (pressed)="scheduleOpen.set(!scheduleOpen())">
-              {{ scheduleOpen() ? 'Cancel' : 'Schedule dose' }}
+              {{ scheduleOpen() ? ('emr.s.cancel' | translate) : ('emr.s.scheduleDose' | translate) }}
             </gl-button>
           }
         </div>
 
         @if (scheduleOpen()) {
           @if (activeOrders().length === 0) {
-            <p class="mar-tab__gap-notice">There are no active medication orders to schedule a dose against.</p>
+            <p class="mar-tab__gap-notice">{{ 'emr.s.thereAreNoActiveMedicationOrdersToScheduleAD' | translate }}</p>
           } @else {
             <form class="mar-tab__inline-form" [formGroup]="scheduleForm" (ngSubmit)="schedule()">
               <label class="mar-tab__field" for="mar-tab-order">
-                Medication Order
+                {{ 'emr.s.medicationOrder' | translate }}
                 <p-select
                   inputId="mar-tab-order"
                   formControlName="medicationOrderId"
                   [options]="orderOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select order..."
+                  [placeholder]="'emr.s.selectOrder' | translate"
                 />
               </label>
               <label class="mar-tab__field">
-                Scheduled Time
+                {{ 'emr.s.scheduledTime' | translate }}
                 <input pInputText type="datetime-local" formControlName="scheduledAt" />
               </label>
-              <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="schedule()">Schedule</gl-button>
+              <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="schedule()">{{ 'emr.s.schedule' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (loading()) {
-          <p class="mar-tab__meta">Loading the medication record…</p>
+          <p class="mar-tab__meta">{{ 'emr.s.loadingTheMedicationRecord' | translate }}</p>
         } @else if (rows().length === 0) {
           <his-emr-empty
-            message="No doses scheduled for this day."
-            hint="Use the day controls to look at another date, or schedule a dose against an active order."
+            [message]="'emr.s.noDosesScheduledForThisDay' | translate"
+            [hint]="'emr.s.useTheDayControlsToLookAtAnotherDateOrSchedu' | translate"
           />
         } @else {
           <div class="mar-tab__grid-scroll">
             <table class="mar-tab__grid">
               <thead>
                 <tr>
-                  <th class="mar-tab__grid-medication">Medication</th>
+                  <th class="mar-tab__grid-medication">{{ 'emr.s.medication' | translate }}</th>
                   @for (slot of timeSlots(); track slot) {
                     <th class="mar-tab__grid-time">{{ slot }}</th>
                   }
@@ -165,8 +166,8 @@ function localTime(value: string): string {
       </his-emr-section>
 
       @if (selected(); as administration) {
-        <his-emr-section heading="Dose detail">
-          <gl-button section-actions variant="secondary" (pressed)="select(null)">Close</gl-button>
+        <his-emr-section [heading]="'emr.s.doseDetail' | translate">
+          <gl-button section-actions variant="secondary" (pressed)="select(null)">{{ 'emr.s.close' | translate }}</gl-button>
 
           <dl class="mar-tab__detail">
             <div><dt>Medication</dt><dd>{{ administration.medicationName }}</dd></div>
@@ -208,39 +209,35 @@ function localTime(value: string): string {
                 [loading]="acting()"
                 [disabled]="!!patientMrn() && !identityVerified()"
                 (pressed)="confirmGiven(administration)"
-              >
-                Record as given
-              </gl-button>
-              <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">Not given</gl-button>
+              >{{ 'emr.s.recordAsGiven' | translate }}</gl-button>
+              <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">{{ 'emr.s.notGiven' | translate }}</gl-button>
             </div>
           }
 
           @if (notGivenTarget()?.id === administration.id) {
             <form class="mar-tab__inline-form" [formGroup]="notGivenForm" (ngSubmit)="submitNotGiven(administration.id)">
               <label class="mar-tab__field" for="mar-tab-not-given-status">
-                Outcome
+                {{ 'emr.s.outcome' | translate }}
                 <p-select inputId="mar-tab-not-given-status" formControlName="status" [options]="notGivenStatusOptions" />
               </label>
               <his-emr-clinical-lookup
                 [source]="reasonSource"
-                label="Reason"
+                [label]="'emr.s.reason' | translate"
                 [required]="true"
                 [item]="reasonItem()"
                 (itemChange)="reasonItem.set($event)"
               />
               @if (!reasonItem()) {
-                <gl-input label="Reason (other — free text)" formControlName="reason" />
+                <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
               }
-              <gl-input label="Notes" formControlName="notes" />
+              <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
               <gl-button
                 variant="danger"
                 [loading]="acting()"
                 [disabled]="!canSubmitNotGiven()"
                 (pressed)="submitNotGiven(administration.id)"
-              >
-                Record outcome
-              </gl-button>
-              <gl-button variant="secondary" (pressed)="notGivenTarget.set(null)">Cancel</gl-button>
+              >{{ 'emr.s.recordOutcome' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="notGivenTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>

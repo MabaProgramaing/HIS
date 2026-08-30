@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -16,41 +17,39 @@ import {
 @Component({
   selector: 'his-emr-catalog-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, InputComponent, FormsModule, TableModule, TagModule, SelectModule],
+  imports: [TranslatePipe, ButtonComponent, InputComponent, FormsModule, TableModule, TagModule, SelectModule],
   template: `
     <div class="catalog-admin">
       <div class="catalog-admin__toolbar">
         <label class="catalog-admin__field" for="catalogPicker">
-          <span class="catalog-admin__field-label">Catalog</span>
+          <span class="catalog-admin__field-label">{{ 'emr.s.catalog' | translate }}</span>
           <p-select
             inputId="catalogPicker"
             [options]="catalogs()"
             optionLabel="nameEn"
             [filter]="true"
-            placeholder="Choose a catalog"
+            [placeholder]="'emr.s.chooseACatalog' | translate"
             [ngModel]="selectedCatalog()"
             (ngModelChange)="selectCatalog($event)"
             fluid
           />
         </label>
-        <gl-input label="Search items" [ngModel]="search()" (ngModelChange)="search.set($event); reloadItems(1)" />
+        <gl-input [label]="'emr.s.searchItems' | translate" [ngModel]="search()" (ngModelChange)="search.set($event); reloadItems(1)" />
         <gl-button variant="secondary" [disabled]="!selectedCatalog()" (click)="startAdd()">
-          {{ formOpen() && !editing() ? 'Close' : 'Add item' }}
+          {{ formOpen() && !editing() ? ('emr.s.close' | translate) : ('emr.s.addItem' | translate) }}
         </gl-button>
-        <gl-button variant="ghost" (click)="newCatalogOpen.set(!newCatalogOpen())">New catalog</gl-button>
+        <gl-button variant="ghost" (click)="newCatalogOpen.set(!newCatalogOpen())">{{ 'emr.s.newCatalog' | translate }}</gl-button>
       </div>
 
       @if (newCatalogOpen()) {
         <div class="catalog-admin__form">
           <div class="catalog-admin__form-grid">
-            <gl-input label="Catalog code (e.g. dressing-type)" [(ngModel)]="newCatalogCode" />
-            <gl-input label="Name (English)" [(ngModel)]="newCatalogNameEn" />
-            <gl-input label="Name (Arabic)" [(ngModel)]="newCatalogNameAr" />
+            <gl-input [label]="'emr.s.catalogCodeEGDressingType' | translate" [(ngModel)]="newCatalogCode" />
+            <gl-input [label]="'emr.s.nameEnglish' | translate" [(ngModel)]="newCatalogNameEn" />
+            <gl-input [label]="'emr.s.nameArabic' | translate" [(ngModel)]="newCatalogNameAr" />
           </div>
           <div class="catalog-admin__form-actions">
-            <gl-button [disabled]="!newCatalogCode.trim() || !newCatalogNameEn.trim()" (click)="createCatalog()">
-              Create catalog
-            </gl-button>
+            <gl-button [disabled]="!newCatalogCode.trim() || !newCatalogNameEn.trim()" (click)="createCatalog()">{{ 'emr.s.createCatalog' | translate }}</gl-button>
           </div>
         </div>
       }
@@ -59,17 +58,17 @@ import {
         <div class="catalog-admin__form">
           <div class="catalog-admin__form-grid">
             @if (!editing()) {
-              <gl-input label="Code" [(ngModel)]="draftCode" />
+              <gl-input [label]="'emr.s.code' | translate" [(ngModel)]="draftCode" />
             }
-            <gl-input label="Name (English)" [(ngModel)]="draftNameEn" />
-            <gl-input label="Name (Arabic)" [(ngModel)]="draftNameAr" />
-            <gl-input label="Synonyms (comma-separated)" [(ngModel)]="draftSynonyms" />
-            <gl-input label="Standard code (optional)" [(ngModel)]="draftStandardCode" />
-            <gl-input label="Coding system (optional)" [(ngModel)]="draftCodingSystem" />
+            <gl-input [label]="'emr.s.nameEnglish' | translate" [(ngModel)]="draftNameEn" />
+            <gl-input [label]="'emr.s.nameArabic' | translate" [(ngModel)]="draftNameAr" />
+            <gl-input [label]="'emr.s.synonymsCommaSeparated' | translate" [(ngModel)]="draftSynonyms" />
+            <gl-input [label]="'emr.s.standardCodeOptional' | translate" [(ngModel)]="draftStandardCode" />
+            <gl-input [label]="'emr.s.codingSystemOptional' | translate" [(ngModel)]="draftCodingSystem" />
           </div>
           <div class="catalog-admin__form-actions">
             <gl-button [loading]="saving()" [disabled]="(!editing() && !draftCode.trim()) || !draftNameEn.trim()" (click)="save()">
-              {{ editing() ? 'Save changes' : 'Create item' }}
+              {{ editing() ? ('emr.s.saveChanges' | translate) : ('emr.s.createItem' | translate) }}
             </gl-button>
           </div>
         </div>
@@ -78,12 +77,12 @@ import {
       <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
         <ng-template #header>
           <tr>
-            <th>Code</th>
-            <th>Name (EN)</th>
-            <th>Name (AR)</th>
-            <th>Synonyms</th>
-            <th>Standard code</th>
-            <th>Status</th>
+            <th>{{ 'emr.s.code' | translate }}</th>
+            <th>{{ 'emr.s.nameEn' | translate }}</th>
+            <th>{{ 'emr.s.nameAr' | translate }}</th>
+            <th>{{ 'emr.s.synonyms' | translate }}</th>
+            <th>{{ 'emr.s.standardCode' | translate }}</th>
+            <th>{{ 'emr.s.status' | translate }}</th>
             <th></th>
           </tr>
         </ng-template>
@@ -99,20 +98,20 @@ import {
             </td>
             <td class="catalog-admin__actions">
               <gl-button variant="ghost" (click)="toggleActive(item); $event.stopPropagation()">
-                {{ item.isActive ? 'Deactivate' : 'Activate' }}
+                {{ item.isActive ? ('emr.s.deactivate' | translate) : ('emr.s.activate' | translate) }}
               </gl-button>
             </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
           <tr><td colspan="7" class="catalog-admin__empty">
-            {{ selectedCatalog() ? 'No items in this catalog.' : 'Choose a catalog to manage its items.' }}
+            {{ selectedCatalog() ? ('emr.s.noItemsInThisCatalog' | translate) : ('emr.s.chooseACatalogToManageItsItems' | translate) }}
           </td></tr>
         </ng-template>
       </p-table>
 
       <footer class="catalog-admin__pager">
-        <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reloadItems(pageNumber() - 1)">Previous</gl-button>
+        <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reloadItems(pageNumber() - 1)">{{ 'emr.s.previous' | translate }}</gl-button>
         <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
         <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reloadItems(pageNumber() + 1)">Next</gl-button>
       </footer>

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -28,7 +29,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-problems-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -42,10 +43,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   ],
   template: `
     <div class="problems-tab">
-      <his-emr-section heading="Active problems" [count]="loading() ? null : activeProblems().length">
+      <his-emr-section [heading]="'emr.s.activeProblems2' | translate" [count]="loading() ? null : activeProblems().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Add problem' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.addProblem2' | translate) }}
           </gl-button>
         }
 
@@ -53,55 +54,55 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="problems-tab__inline-form" [formGroup]="form" (ngSubmit)="addProblem()">
             <his-emr-clinical-lookup
               [source]="diagnosisSource"
-              label="Problem (ICD diagnosis)"
+              [label]="'emr.s.problemIcdDiagnosis' | translate"
               [required]="true"
               [item]="diagnosisItem()"
               (itemChange)="diagnosisItem.set($event)"
             />
             @if (!diagnosisItem()) {
-              <gl-input label="Description (other — not in catalog)" formControlName="description" />
+              <gl-input [label]="'emr.s.descriptionOtherNotInCatalog' | translate" formControlName="description" />
             }
 
             <label class="problems-tab__field" for="problems-tab-chronicity">
-              Chronicity
+              {{ 'emr.s.chronicity' | translate }}
               <p-select inputId="problems-tab-chronicity" formControlName="chronicity" [options]="chronicityOptions" />
             </label>
 
             <label class="problems-tab__field" for="problems-tab-certainty">
-              Certainty
+              {{ 'emr.s.certainty' | translate }}
               <p-select inputId="problems-tab-certainty" formControlName="certainty" [options]="certaintyOptions" />
             </label>
 
             <label class="problems-tab__field">
-              Onset Date
+              {{ 'emr.s.onsetDate' | translate }}
               <input pInputText type="date" formControlName="onsetDate" />
             </label>
 
-            <gl-input label="Notes" formControlName="notes" />
-            <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addProblem()">Add Problem</gl-button>
+            <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
+            <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addProblem()">{{ 'emr.s.addProblem' | translate }}</gl-button>
           </form>
         }
 
         @if (loading()) {
-          <p class="problems-tab__meta">Loading problem list…</p>
+          <p class="problems-tab__meta">{{ 'emr.s.loadingProblemList' | translate }}</p>
         } @else if (activeProblems().length === 0) {
           <his-emr-empty
-            message="No active problems recorded."
-            hint="The problem list is what carries a patient's ongoing conditions between encounters."
-            [actionLabel]="canWrite() && !formOpen() ? 'Add problem' : null"
+            [message]="'emr.s.noActiveProblemsRecorded' | translate"
+            [hint]="'emr.s.theProblemListIsWhatCarriesAPatientSOngoingC' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.addProblem2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="activeProblems()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Problem</th>
-                <th>Code</th>
-                <th>Chronicity</th>
-                <th>Certainty</th>
-                <th>Status</th>
-                <th>Onset</th>
-                <th class="problems-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.problem' | translate }}</th>
+                <th>{{ 'emr.s.code' | translate }}</th>
+                <th>{{ 'emr.s.chronicity' | translate }}</th>
+                <th>{{ 'emr.s.certainty' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.onset' | translate }}</th>
+                <th class="problems-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-problem>
@@ -114,9 +115,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ problem.onsetDate || '—' }}</td>
                 <td class="problems-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Resolved')">Resolve</gl-button>
-                    <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Remission')">Remission</gl-button>
-                    <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Inactive')">Inactivate</gl-button>
+                    <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Resolved')">{{ 'emr.s.resolve' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Remission')">{{ 'emr.s.remission' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Inactive')">{{ 'emr.s.inactivate' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -126,20 +127,20 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (closedProblems().length > 0) {
-        <his-emr-section heading="Resolved / inactive problems" [count]="closedProblems().length">
+        <his-emr-section [heading]="'emr.s.resolvedInactiveProblems' | translate" [count]="closedProblems().length">
           <gl-button section-actions variant="secondary" (pressed)="showClosed.set(!showClosed())">
-            {{ showClosed() ? 'Hide' : 'Show' }}
+            {{ showClosed() ? ('emr.s.hide' | translate) : ('emr.s.show' | translate) }}
           </gl-button>
           @if (showClosed()) {
             <p-table [value]="closedProblems()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Problem</th>
-                  <th>Code</th>
-                  <th>Status</th>
-                  <th>Onset</th>
-                  <th>Resolved</th>
-                  <th class="problems-tab__actions-col">Actions</th>
+                  <th>{{ 'emr.s.problem' | translate }}</th>
+                  <th>{{ 'emr.s.code' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.onset' | translate }}</th>
+                  <th>{{ 'emr.s.resolved' | translate }}</th>
+                  <th class="problems-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-problem>
@@ -151,8 +152,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                   <td>{{ problem.resolvedDate || '—' }}</td>
                   <td class="problems-tab__actions-col">
                     @if (canWrite()) {
-                      <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Recurrence')">Recurrence</gl-button>
-                      <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Active')">Reactivate</gl-button>
+                      <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Recurrence')">{{ 'emr.s.recurrence' | translate }}</gl-button>
+                      <gl-button variant="secondary" (pressed)="changeStatus(problem, 'Active')">{{ 'emr.s.reactivate' | translate }}</gl-button>
                     }
                   </td>
                 </tr>

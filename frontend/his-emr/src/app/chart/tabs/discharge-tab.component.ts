@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,56 +17,56 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-discharge-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="discharge-tab">
-      <his-emr-section heading="Discharge summaries" [count]="loading() ? null : summaries().length">
+      <his-emr-section [heading]="'emr.s.dischargeSummaries' | translate" [count]="loading() ? null : summaries().length">
         @if (canWrite() && !editing()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Start summary' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.startSummary' | translate) }}
           </gl-button>
         }
 
         @if (formOpen() && !editing()) {
           @if (encounters().length === 0) {
             <p class="discharge-tab__gap-notice">
-              A discharge summary belongs to an encounter. Open the admission encounter first.
+              {{ 'emr.s.aDischargeSummaryBelongsToAnEncounterOpenThe' | translate }}
             </p>
           } @else {
             <form class="discharge-tab__inline-form" [formGroup]="createForm" (ngSubmit)="create()">
               <label class="discharge-tab__field" for="discharge-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="discharge-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
-              <gl-button [loading]="acting()" [disabled]="createForm.invalid" (pressed)="create()">Start summary</gl-button>
+              <gl-button [loading]="acting()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'emr.s.startSummary' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (loading()) {
-          <p class="discharge-tab__meta">Loading discharge summaries…</p>
+          <p class="discharge-tab__meta">{{ 'emr.s.loadingDischargeSummaries' | translate }}</p>
         } @else if (summaries().length === 0) {
           <his-emr-empty
-            message="No discharge summary on this chart."
+            [message]="'emr.s.noDischargeSummaryOnThisChart' | translate"
             hint="A patient going home without a finalised summary leaves their next clinician nothing to read."
-            [actionLabel]="canWrite() && !formOpen() ? 'Start summary' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.startSummary' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="summaries()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Prepared</th>
-                <th>Final diagnosis</th>
-                <th>Status</th>
-                <th class="discharge-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.prepared' | translate }}</th>
+                <th>{{ 'emr.s.finalDiagnosis' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="discharge-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-summary>
@@ -75,17 +76,17 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td><his-emr-status-badge [value]="summary.status" /></td>
                 <td class="discharge-tab__actions-col">
                   @if (summary.status === 'Draft' && canWrite()) {
-                    <gl-button variant="secondary" (pressed)="openEditor(summary)">Edit</gl-button>
-                    <gl-button variant="secondary" (pressed)="submitForReview(summary)">Send for review</gl-button>
-                    <gl-button (pressed)="finalize(summary)">Finalize</gl-button>
+                    <gl-button variant="secondary" (pressed)="openEditor(summary)">{{ 'emr.s.edit' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="submitForReview(summary)">{{ 'emr.s.sendForReview' | translate }}</gl-button>
+                    <gl-button (pressed)="finalize(summary)">{{ 'emr.s.finalize' | translate }}</gl-button>
                   } @else if (summary.status === 'InReview' && canWrite()) {
-                    <gl-button variant="secondary" (pressed)="openEditor(summary)">Review</gl-button>
-                    <gl-button variant="danger" (pressed)="openReturnForm(summary)">Return</gl-button>
-                    <gl-button (pressed)="finalize(summary)">Approve and finalize</gl-button>
+                    <gl-button variant="secondary" (pressed)="openEditor(summary)">{{ 'emr.s.review' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openReturnForm(summary)">{{ 'emr.s.return' | translate }}</gl-button>
+                    <gl-button (pressed)="finalize(summary)">{{ 'emr.s.approveAndFinalize' | translate }}</gl-button>
                   } @else {
-                    <gl-button variant="secondary" (pressed)="openEditor(summary)">View</gl-button>
+                    <gl-button variant="secondary" (pressed)="openEditor(summary)">{{ 'emr.s.view' | translate }}</gl-button>
                     @if (canWrite()) {
-                      <gl-button variant="secondary" (pressed)="openAmendForm(summary)">Amend</gl-button>
+                      <gl-button variant="secondary" (pressed)="openAmendForm(summary)">{{ 'emr.s.amend' | translate }}</gl-button>
                     }
                   }
                 </td>
@@ -102,7 +103,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         >
           <div section-actions class="discharge-tab__editor-actions">
             <his-emr-status-badge [value]="summary.status" />
-            <gl-button variant="secondary" (pressed)="closeEditor()">Close</gl-button>
+            <gl-button variant="secondary" (pressed)="closeEditor()">{{ 'emr.s.close' | translate }}</gl-button>
           </div>
 
           @if (summary.status === 'Draft' && missingSections().length > 0) {
@@ -119,75 +120,71 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           @if (summary.status === 'InReview') {
             <p class="discharge-tab__gap-notice">
-              Under review — the text is frozen while a second clinician reads it.
+              {{ 'emr.s.underReviewTheTextIsFrozenWhileASecondClinic' | translate }}
             </p>
           }
 
           <form class="discharge-tab__editor-form" [formGroup]="editForm" (ngSubmit)="save(summary.id)">
             <fieldset class="discharge-tab__fieldset">
               <legend>Admission</legend>
-              <gl-input label="Reason for admission" formControlName="admissionReason" />
-              <gl-input label="Admission diagnosis" formControlName="admissionDiagnosisText" />
-              <gl-input label="Relevant history" formControlName="relevantHistory" />
+              <gl-input [label]="'emr.s.reasonForAdmission' | translate" formControlName="admissionReason" />
+              <gl-input [label]="'emr.s.admissionDiagnosis' | translate" formControlName="admissionDiagnosisText" />
+              <gl-input [label]="'emr.s.relevantHistory' | translate" formControlName="relevantHistory" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
               <legend>Diagnoses</legend>
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
-                label="Final diagnosis (ICD)"
+                [label]="'emr.s.finalDiagnosisIcd' | translate"
                 [item]="finalDiagnosisItem()"
                 (itemChange)="finalDiagnosisItem.set($event)"
               />
               @if (!finalDiagnosisItem()) {
-                <gl-input label="Final diagnosis (other — free text)" formControlName="finalDiagnosisText" />
+                <gl-input [label]="'emr.s.finalDiagnosisOtherFreeText' | translate" formControlName="finalDiagnosisText" />
               }
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
               <legend>Hospital course</legend>
-              <gl-input label="Hospital course" formControlName="hospitalCourse" />
-              <gl-input label="Procedures" formControlName="proceduresSummary" />
-              <gl-input label="Surgery" formControlName="surgerySummary" />
+              <gl-input [label]="'emr.s.hospitalCourse' | translate" formControlName="hospitalCourse" />
+              <gl-input [label]="'emr.s.procedures' | translate" formControlName="proceduresSummary" />
+              <gl-input [label]="'emr.s.surgery' | translate" formControlName="surgerySummary" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
               <legend>Significant findings</legend>
-              <gl-input label="Key findings" formControlName="keyFindings" />
-              <gl-input label="Laboratory summary" formControlName="laboratorySummary" />
-              <gl-input label="Radiology summary" formControlName="radiologySummary" />
+              <gl-input [label]="'emr.s.keyFindings' | translate" formControlName="keyFindings" />
+              <gl-input [label]="'emr.s.laboratorySummary' | translate" formControlName="laboratorySummary" />
+              <gl-input [label]="'emr.s.radiologySummary' | translate" formControlName="radiologySummary" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
               <legend>Condition and medication at discharge</legend>
-              <gl-input label="Condition at discharge" formControlName="conditionAtDischarge" />
-              <gl-input label="Discharge medications" formControlName="dischargeMedications" />
+              <gl-input [label]="'emr.s.conditionAtDischarge' | translate" formControlName="conditionAtDischarge" />
+              <gl-input [label]="'emr.s.dischargeMedications' | translate" formControlName="dischargeMedications" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
               <legend>Instructions to the patient</legend>
-              <gl-input label="Follow-up instructions" formControlName="followUpInstructions" />
-              <gl-input label="Diet" formControlName="diet" />
-              <gl-input label="Activity" formControlName="activity" />
-              <gl-input label="Warning signs" formControlName="warningSigns" />
+              <gl-input [label]="'emr.s.followUpInstructions2' | translate" formControlName="followUpInstructions" />
+              <gl-input [label]="'emr.s.diet' | translate" formControlName="diet" />
+              <gl-input [label]="'emr.s.activity' | translate" formControlName="activity" />
+              <gl-input [label]="'emr.s.warningSigns' | translate" formControlName="warningSigns" />
             </fieldset>
 
             @if (summary.status === 'Draft') {
               <div class="discharge-tab__actions">
-                <gl-button variant="secondary" [loading]="acting()" (pressed)="save(summary.id)">Save draft</gl-button>
-                <gl-button variant="secondary" [loading]="acting()" (pressed)="submitForReview(summary)">
-                  Send for review
-                </gl-button>
-                <gl-button [loading]="acting()" (pressed)="finalize(summary)">Finalize</gl-button>
+                <gl-button variant="secondary" [loading]="acting()" (pressed)="save(summary.id)">{{ 'emr.s.saveDraft' | translate }}</gl-button>
+                <gl-button variant="secondary" [loading]="acting()" (pressed)="submitForReview(summary)">{{ 'emr.s.sendForReview' | translate }}</gl-button>
+                <gl-button [loading]="acting()" (pressed)="finalize(summary)">{{ 'emr.s.finalize' | translate }}</gl-button>
               </div>
             }
 
             @if (summary.status === 'InReview' && canWrite()) {
               <div class="discharge-tab__actions">
-                <gl-button variant="danger" [loading]="acting()" (pressed)="openReturnForm(summary)">
-                  Return for changes
-                </gl-button>
-                <gl-button [loading]="acting()" (pressed)="finalize(summary)">Approve and finalize</gl-button>
+                <gl-button variant="danger" [loading]="acting()" (pressed)="openReturnForm(summary)">{{ 'emr.s.returnForChanges' | translate }}</gl-button>
+                <gl-button [loading]="acting()" (pressed)="finalize(summary)">{{ 'emr.s.approveAndFinalize' | translate }}</gl-button>
               </div>
             }
           </form>
@@ -200,34 +197,30 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (returning(); as summary) {
-        <his-emr-section heading="Return for changes">
+        <his-emr-section [heading]="'emr.s.returnForChanges' | translate">
           <form class="discharge-tab__inline-form" [formGroup]="returnForm" (ngSubmit)="submitReturn(summary.id)">
-            <gl-input label="What needs changing" formControlName="reason" />
-            <gl-button variant="danger" [loading]="acting()" [disabled]="returnForm.invalid" (pressed)="submitReturn(summary.id)">
-              Return to the author
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="returning.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.whatNeedsChanging' | translate" formControlName="reason" />
+            <gl-button variant="danger" [loading]="acting()" [disabled]="returnForm.invalid" (pressed)="submitReturn(summary.id)">{{ 'emr.s.returnToTheAuthor' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="returning.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
 
       @if (amending(); as summary) {
-        <his-emr-section heading="Amend the discharge summary" subtitle="the signed text stays exactly as it is">
+        <his-emr-section [heading]="'emr.s.amendTheDischargeSummary' | translate" subtitle="the signed text stays exactly as it is">
           <form class="discharge-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmendment(summary.id)">
-            <gl-input label="Amendment" formControlName="amendment" />
+            <gl-input [label]="'emr.s.amendment' | translate" formControlName="amendment" />
             <his-emr-clinical-lookup
               [source]="amendmentReasonSource"
-              label="Reason"
+              [label]="'emr.s.reason' | translate"
               [item]="amendmentReasonItem()"
               (itemChange)="amendmentReasonItem.set($event)"
             />
             @if (!amendmentReasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
-            <gl-button [loading]="acting()" [disabled]="!canAmend()" (pressed)="submitAmendment(summary.id)">
-              Add amendment
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="amending.set(null)">Cancel</gl-button>
+            <gl-button [loading]="acting()" [disabled]="!canAmend()" (pressed)="submitAmendment(summary.id)">{{ 'emr.s.addAmendment' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="amending.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

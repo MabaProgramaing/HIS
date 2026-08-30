@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,100 +19,100 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-wound-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="wound-assessments-tab">
-      <his-emr-section heading="Wound assessments" [count]="loading() ? null : assessments().length">
+      <his-emr-section [heading]="'emr.s.woundAssessments' | translate" [count]="loading() ? null : assessments().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record assessment' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordAssessment2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <div class="wound-assessments-tab__form-wrapper">
-        <h2>Record Wound Assessment</h2>
+        <h2>{{ 'emr.s.recordWoundAssessment' | translate }}</h2>
         <form [formGroup]="form" (ngSubmit)="record()">
-          <gl-input label="Location" formControlName="location" />
+          <gl-input [label]="'emr.s.location' | translate" formControlName="location" />
 
           <label class="wound-assessments-tab__field" for="wound-tab-laterality">
-            Laterality
+            {{ 'emr.s.laterality' | translate }}
             <p-select inputId="wound-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
           </label>
 
-          <his-emr-clinical-lookup [source]="woundTypeSource" label="Wound Type" [required]="true"
+          <his-emr-clinical-lookup [source]="woundTypeSource" [label]="'emr.s.woundType' | translate" [required]="true"
             [item]="woundTypeItem()" (itemChange)="woundTypeItem.set($event)" />
           @if (!woundTypeItem()) {
-            <gl-input label="Wound Type (other — free text)" formControlName="woundType" />
+            <gl-input [label]="'emr.s.woundTypeOtherFreeText' | translate" formControlName="woundType" />
           }
-          <his-emr-clinical-lookup [source]="stageSource" label="Stage"
+          <his-emr-clinical-lookup [source]="stageSource" [label]="'emr.s.stage' | translate"
             [item]="stageItem()" (itemChange)="stageItem.set($event)" />
           @if (!stageItem()) {
-            <gl-input label="Stage (other — free text)" formControlName="stage" />
+            <gl-input [label]="'emr.s.stageOtherFreeText' | translate" formControlName="stage" />
           }
 
           <label class="wound-assessments-tab__field" for="wound-tab-length">
-            Length (cm)
+            {{ 'emr.s.lengthCm' | translate }}
             <p-inputnumber inputId="wound-tab-length" formControlName="lengthCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
           </label>
 
           <label class="wound-assessments-tab__field" for="wound-tab-width">
-            Width (cm)
+            {{ 'emr.s.widthCm' | translate }}
             <p-inputnumber inputId="wound-tab-width" formControlName="widthCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
           </label>
 
           <label class="wound-assessments-tab__field" for="wound-tab-depth">
-            Depth (cm)
+            {{ 'emr.s.depthCm' | translate }}
             <p-inputnumber inputId="wound-tab-depth" formControlName="depthCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
           </label>
 
-          <gl-input label="Appearance" formControlName="appearance" />
-          <gl-input label="Exudate" formControlName="exudate" />
-          <gl-input label="Odor" formControlName="odor" />
-          <gl-input label="Surrounding Skin" formControlName="surroundingSkin" />
+          <gl-input [label]="'emr.s.appearance' | translate" formControlName="appearance" />
+          <gl-input [label]="'emr.s.exudate' | translate" formControlName="exudate" />
+          <gl-input [label]="'emr.s.odor' | translate" formControlName="odor" />
+          <gl-input [label]="'emr.s.surroundingSkin' | translate" formControlName="surroundingSkin" />
 
           <label class="wound-assessments-tab__field" for="wound-tab-pain">
-            Pain (0-10)
+            {{ 'emr.s.pain010' | translate }}
             <p-inputnumber inputId="wound-tab-pain" formControlName="pain" [min]="0" [max]="10" />
           </label>
 
-          <gl-input label="Treatment" formControlName="treatment" />
-          <gl-input label="Dressing" formControlName="dressing" />
+          <gl-input [label]="'emr.s.treatment' | translate" formControlName="treatment" />
+          <gl-input [label]="'emr.s.dressing' | translate" formControlName="dressing" />
 
           <label class="wound-assessments-tab__field">
-            Follow-Up Date
+            {{ 'emr.s.followUpDate' | translate }}
             <input pInputText type="date" formControlName="followUpDate" />
           </label>
 
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Assessment</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordAssessment' | translate }}</gl-button>
         </form>
         </div>
         }
 
         @if (loading() && assessments().length === 0) {
-          <p class="wound-assessments-tab__meta">Loading wound assessments…</p>
+          <p class="wound-assessments-tab__meta">{{ 'emr.s.loadingWoundAssessments' | translate }}</p>
         } @else if (assessments().length === 0) {
           <his-emr-empty
-            message="No wound assessments recorded."
+            [message]="'emr.s.noWoundAssessmentsRecorded' | translate"
             hint="Serial measurements are what show whether a wound is healing — record site, type, stage and size each time."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record assessment' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordAssessment2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="assessments()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Date</th>
-                <th>Site</th>
-                <th>Type</th>
-                <th>Stage</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.site' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.stage' | translate }}</th>
                 <th>Size L×W×D (cm)</th>
-                <th>Appearance</th>
-                <th>Exudate</th>
-                <th>Surrounding skin</th>
-                <th>Treatment</th>
-                <th>Dressing</th>
-                <th>Pain</th>
+                <th>{{ 'emr.s.appearance' | translate }}</th>
+                <th>{{ 'emr.s.exudate' | translate }}</th>
+                <th>{{ 'emr.s.surroundingSkin2' | translate }}</th>
+                <th>{{ 'emr.s.treatment' | translate }}</th>
+                <th>{{ 'emr.s.dressing' | translate }}</th>
+                <th>{{ 'emr.s.pain' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-assessment>
@@ -133,7 +134,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older assessments</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderAssessments' | translate }}</gl-button>
           }
         }
       </his-emr-section>

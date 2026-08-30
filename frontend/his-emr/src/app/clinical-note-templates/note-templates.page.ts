@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -33,7 +34,7 @@ interface DesignerField {
 @Component({
   selector: 'his-emr-note-templates-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
@@ -54,46 +55,46 @@ interface DesignerField {
 
       <div class="note-templates">
         <header class="note-templates__header">
-          <h1>Note Templates</h1>
+          <h1>{{ 'emr.s.noteTemplates' | translate }}</h1>
         </header>
 
         <div class="note-templates__grid">
           <section class="note-templates__card">
-            <h2 class="note-templates__card-title">New Template</h2>
+            <h2 class="note-templates__card-title">{{ 'emr.s.newTemplate' | translate }}</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="create()" class="note-templates__form">
-              <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. ED Triage SOAP" />
+              <gl-input [label]="'emr.s.name' | translate" formControlName="name" [required]="true" placeholder="e.g. ED Triage SOAP" />
 
               <label class="note-templates__field" for="note-template-type">
-                Note Type
+                {{ 'emr.s.noteType' | translate }}
                 <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid />
               </label>
 
-              <gl-input label="Specialty" formControlName="specialty" placeholder="optional" />
-              <gl-input label="Department" formControlName="department" placeholder="optional" />
+              <gl-input [label]="'emr.s.specialty' | translate" formControlName="specialty" placeholder="optional" />
+              <gl-input [label]="'emr.s.department' | translate" formControlName="department" placeholder="optional" />
 
               <label class="note-templates__field note-templates__field--inline" for="note-template-cosign">
                 <p-checkbox inputId="note-template-cosign" [binary]="true" formControlName="requiresCosignature" />
-                Requires co-signature
+                {{ 'emr.s.requiresCoSignature' | translate }}
               </label>
 
               <div class="note-templates__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">Create Template</gl-button>
+                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'emr.s.createTemplate' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="note-templates__card">
-            <h2 class="note-templates__card-title">Templates</h2>
+            <h2 class="note-templates__card-title">{{ 'emr.s.templates' | translate }}</h2>
 
             <p-table [value]="templates()" [loading]="loading()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Specialty</th>
-                  <th>Cosign</th>
-                  <th>Status</th>
+                  <th>{{ 'emr.s.name' | translate }}</th>
+                  <th>{{ 'emr.s.type' | translate }}</th>
+                  <th>{{ 'emr.s.specialty' | translate }}</th>
+                  <th>{{ 'emr.s.cosign' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-template>
@@ -101,7 +102,7 @@ interface DesignerField {
                   <td>{{ template.name }}</td>
                   <td>{{ template.noteType }}</td>
                   <td>{{ template.specialty ?? '—' }}</td>
-                  <td>{{ template.requiresCosignature ? 'Yes' : 'No' }}</td>
+                  <td>{{ template.requiresCosignature ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
                   <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
                 </tr>
               </ng-template>
@@ -117,28 +118,28 @@ interface DesignerField {
             <h2 class="note-templates__card-title">{{ template.name }} — Versions</h2>
 
             @if (loadingVersion()) {
-              <p class="note-templates__empty">Loading active version...</p>
+              <p class="note-templates__empty">{{ 'emr.s.loadingActiveVersion' | translate }}</p>
             } @else if (activeVersion(); as version) {
               <p class="note-templates__hint">
                 Active version {{ version.versionNumber }}, published {{ version.publishedAt.substring(0, 10) }}.
               </p>
               <pre class="note-templates__json">{{ formatJson(version.fieldDefinitionsJson) }}</pre>
             } @else {
-              <p class="note-templates__empty">No published version yet — the template is unusable until one is published.</p>
+              <p class="note-templates__empty">{{ 'emr.s.noPublishedVersionYetTheTemplateIsUnusableUn' | translate }}</p>
             }
 
             <div class="note-templates__designer">
               <div class="note-templates__designer-head">
-                <h3>Design the next version</h3>
+                <h3>{{ 'emr.s.designTheNextVersion' | translate }}</h3>
                 @if (activeVersion()) {
-                  <gl-button variant="secondary" (pressed)="loadFromActive()">Start from the active version</gl-button>
+                  <gl-button variant="secondary" (pressed)="loadFromActive()">{{ 'emr.s.startFromTheActiveVersion' | translate }}</gl-button>
                 }
-                <gl-button variant="secondary" (pressed)="addField()">Add field</gl-button>
+                <gl-button variant="secondary" (pressed)="addField()">{{ 'emr.s.addField' | translate }}</gl-button>
               </div>
 
               @if (designerFields().length === 0) {
                 <p class="note-templates__empty">
-                  No fields yet — add fields, or start from the active version and adjust it.
+                  {{ 'emr.s.noFieldsYetAddFieldsOrStartFromTheActiveVers' | translate }}
                 </p>
               }
 
@@ -147,7 +148,7 @@ interface DesignerField {
                   <span class="note-templates__designer-order">{{ index + 1 }}</span>
 
                   <label class="note-templates__field">
-                    Label
+                    {{ 'emr.s.label' | translate }}
                     <input
                       pInputText
                       [value]="field.label"
@@ -157,7 +158,7 @@ interface DesignerField {
                   </label>
 
                   <label class="note-templates__field" [for]="'designer-type-' + index">
-                    Type
+                    {{ 'emr.s.type' | translate }}
                     <p-select
                       [inputId]="'designer-type-' + index"
                       [options]="fieldTypes"
@@ -169,7 +170,7 @@ interface DesignerField {
 
                   @if (needsOptions(field.type)) {
                     <label class="note-templates__field note-templates__field--options">
-                      Choices (comma-separated)
+                      {{ 'emr.s.choicesCommaSeparated' | translate }}
                       <input
                         pInputText
                         [value]="field.optionsText"
@@ -187,13 +188,13 @@ interface DesignerField {
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="patchField(index, { required: $event })"
                     />
-                    Required
+                    {{ 'emr.s.required' | translate }}
                   </label>
 
                   <div class="note-templates__designer-actions">
                     <gl-button variant="secondary" [disabled]="index === 0" (pressed)="moveField(index, -1)">↑</gl-button>
                     <gl-button variant="secondary" [disabled]="index === designerFields().length - 1" (pressed)="moveField(index, 1)">↓</gl-button>
-                    <gl-button variant="secondary" (pressed)="removeField(index)">Remove</gl-button>
+                    <gl-button variant="secondary" (pressed)="removeField(index)">{{ 'emr.s.remove' | translate }}</gl-button>
                   </div>
                 </div>
               }

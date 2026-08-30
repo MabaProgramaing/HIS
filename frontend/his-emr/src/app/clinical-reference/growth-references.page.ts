@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
@@ -38,7 +39,7 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
 @Component({
   selector: 'his-emr-growth-references-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -56,7 +57,7 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
 
       <div class="growth-refs">
         <header class="growth-refs__header">
-          <h1>Growth References</h1>
+          <h1>{{ 'emr.s.growthReferences' | translate }}</h1>
         </header>
         <p class="growth-refs__hint">
           The percentile curves behind the paediatric growth chart. Load your adopted standard as CSV with columns:
@@ -64,20 +65,20 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
           HeadCircumferenceForAge or BmiForAge. Nothing is built in; an unloaded series shows no curves.
         </p>
 
-        <his-emr-section heading="Loaded series" [count]="status().length">
+        <his-emr-section [heading]="'emr.s.loadedSeries' | translate" [count]="status().length">
           @if (status().length === 0) {
             <his-emr-empty
-              message="No growth reference is loaded."
-              hint="The growth chart plots the child's own measurements only until a standard is loaded here."
+              [message]="'emr.s.noGrowthReferenceIsLoaded' | translate"
+              [hint]="'emr.s.theGrowthChartPlotsTheChildSOwnMeasurementsO' | translate"
             />
           } @else {
             <p-table [value]="status()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Measure</th>
-                  <th>Sex</th>
-                  <th>Age points</th>
-                  <th>Source</th>
+                  <th>{{ 'emr.s.measure' | translate }}</th>
+                  <th>{{ 'emr.s.sex' | translate }}</th>
+                  <th>{{ 'emr.s.agePoints' | translate }}</th>
+                  <th>{{ 'emr.s.source' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-row>
@@ -93,14 +94,14 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
         </his-emr-section>
 
         @if (canManage()) {
-          <his-emr-section heading="Import a standard">
+          <his-emr-section [heading]="'emr.s.importAStandard' | translate">
             <form [formGroup]="form" (ngSubmit)="runImport()">
               <label class="growth-refs__field" for="growth-import-file">
-                CSV file
+                {{ 'emr.s.csvFile' | translate }}
                 <input id="growth-import-file" type="file" accept=".csv" (change)="onFile($event)" />
               </label>
 
-              <gl-input label="Standard (e.g. WHO Child Growth Standards 2006)" formControlName="source" />
+              <gl-input [label]="'emr.s.standardEGWhoChildGrowthStandards2006' | translate" formControlName="source" />
 
               <div class="growth-refs__actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">

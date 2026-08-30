@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -48,7 +49,7 @@ function localDate(value: string): string {
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
@@ -64,14 +65,14 @@ function localDate(value: string): string {
   ],
   template: `
     <div class="intake-output-tab">
-      <his-emr-section heading="Fluid balance" [subtitle]="selectedDateLabel()">
+      <his-emr-section [heading]="'emr.s.fluidBalance' | translate" [subtitle]="selectedDateLabel()">
         <div section-actions class="intake-output-tab__day-controls">
-          <gl-button variant="secondary" (pressed)="shiftDay(-1)">Previous day</gl-button>
+          <gl-button variant="secondary" (pressed)="shiftDay(-1)">{{ 'emr.s.previousDay' | translate }}</gl-button>
           <input pInputText type="date" [ngModel]="selectedDate()" (ngModelChange)="onDateChange($event)" />
-          <gl-button variant="secondary" (pressed)="shiftDay(1)">Next day</gl-button>
+          <gl-button variant="secondary" (pressed)="shiftDay(1)">{{ 'emr.s.nextDay' | translate }}</gl-button>
           @if (canWrite()) {
             <gl-button variant="secondary" (pressed)="formOpen.set(!formOpen())">
-              {{ formOpen() ? 'Cancel' : 'Record' }}
+              {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.record' | translate) }}
             </gl-button>
           }
         </div>
@@ -79,59 +80,59 @@ function localDate(value: string): string {
         @if (formOpen()) {
           @if (encounters().length === 0) {
             <p class="intake-output-tab__gap-notice">
-              Fluid balance is recorded against an encounter. Open an encounter for this patient first.
+              {{ 'emr.s.fluidBalanceIsRecordedAgainstAnEncounterOpen' | translate }}
             </p>
           } @else {
             <form class="intake-output-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
               <label class="intake-output-tab__field" for="io-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="io-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
               <label class="intake-output-tab__field" for="io-tab-type">
-                Type
+                {{ 'emr.s.type' | translate }}
                 <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="categorySource"
-                label="Category (catalog)"
+                [label]="'emr.s.categoryCatalog' | translate"
                 [item]="categoryItem()"
                 (itemChange)="categoryItem.set($event)"
               />
               @if (!categoryItem()) {
                 <label class="intake-output-tab__field" for="io-tab-category">
-                  Category (other)
+                  {{ 'emr.s.categoryOther' | translate }}
                   <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()" />
                 </label>
               }
 
               <label class="intake-output-tab__field" for="io-tab-amount">
-                Amount (mL)
+                {{ 'emr.s.amountMl' | translate }}
                 <p-inputnumber inputId="io-tab-amount" formControlName="amountMl" [min]="0" />
               </label>
 
-              <gl-input label="Notes" formControlName="notes" />
+              <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record</gl-button>
+              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">{{ 'emr.s.record' | translate }}</gl-button>
             </form>
           }
         }
 
         <div class="intake-output-tab__balance">
           <div class="intake-output-tab__balance-metric">
-            <span class="intake-output-tab__balance-label">Intake</span>
+            <span class="intake-output-tab__balance-label">{{ 'emr.s.intake' | translate }}</span>
             <span class="intake-output-tab__balance-value">{{ dayTotals().intakeMl }} mL</span>
           </div>
           <div class="intake-output-tab__balance-metric">
-            <span class="intake-output-tab__balance-label">Output</span>
+            <span class="intake-output-tab__balance-label">{{ 'emr.s.output' | translate }}</span>
             <span class="intake-output-tab__balance-value">{{ dayTotals().outputMl }} mL</span>
           </div>
           <div
@@ -139,7 +140,7 @@ function localDate(value: string): string {
             [class.intake-output-tab__balance-metric--positive]="dayTotals().netMl > 0"
             [class.intake-output-tab__balance-metric--negative]="dayTotals().netMl < 0"
           >
-            <span class="intake-output-tab__balance-label">Net balance</span>
+            <span class="intake-output-tab__balance-label">{{ 'emr.s.netBalance' | translate }}</span>
             <span class="intake-output-tab__balance-value">
               {{ dayTotals().netMl > 0 ? '+' : '' }}{{ dayTotals().netMl }} mL
             </span>
@@ -149,10 +150,10 @@ function localDate(value: string): string {
         <p-table [value]="shiftTotals()" styleClass="gl-dense">
           <ng-template #header>
             <tr>
-              <th>Shift</th>
-              <th>Intake (mL)</th>
-              <th>Output (mL)</th>
-              <th>Net (mL)</th>
+              <th>{{ 'emr.s.shift' | translate }}</th>
+              <th>{{ 'emr.s.intakeMl' | translate }}</th>
+              <th>{{ 'emr.s.outputMl' | translate }}</th>
+              <th>{{ 'emr.s.netMl' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-shift>
@@ -166,24 +167,24 @@ function localDate(value: string): string {
         </p-table>
       </his-emr-section>
 
-      <his-emr-section heading="Records for this day" [count]="dayRecords().length">
+      <his-emr-section [heading]="'emr.s.recordsForThisDay' | translate" [count]="dayRecords().length">
         @if (loading() && records().length === 0) {
-          <p class="intake-output-tab__meta">Loading fluid balance records…</p>
+          <p class="intake-output-tab__meta">{{ 'emr.s.loadingFluidBalanceRecords' | translate }}</p>
         } @else if (dayRecords().length === 0) {
           <his-emr-empty
-            message="No intake or output recorded for this day."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record' : null"
+            [message]="'emr.s.noIntakeOrOutputRecordedForThisDay' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.record' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="dayRecords()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Time</th>
-                <th>Type</th>
-                <th>Category</th>
-                <th>Amount (mL)</th>
-                <th>Notes</th>
+                <th>{{ 'emr.s.time' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.category' | translate }}</th>
+                <th>{{ 'emr.s.amountMl' | translate }}</th>
+                <th>{{ 'emr.s.notes' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-record>
@@ -198,7 +199,7 @@ function localDate(value: string): string {
           </p-table>
         }
         @if (hasMore()) {
-          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older records</gl-button>
+          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderRecords' | translate }}</gl-button>
         }
       </his-emr-section>
     </div>

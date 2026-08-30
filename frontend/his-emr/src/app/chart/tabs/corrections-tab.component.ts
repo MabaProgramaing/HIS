@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -35,7 +36,7 @@ const TARGET_TYPES = [
 @Component({
   selector: 'his-emr-corrections-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     ButtonComponent,
@@ -49,56 +50,56 @@ const TARGET_TYPES = [
   ],
   template: `
     <div class="corrections-tab">
-      <his-emr-section heading="Correction requests" [count]="loading() ? null : requests().length">
+      <his-emr-section [heading]="'emr.s.correctionRequests' | translate" [count]="loading() ? null : requests().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Request a correction' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.requestACorrection' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
           <form class="corrections-tab__inline-form" [formGroup]="form" (ngSubmit)="submit()">
             <label class="corrections-tab__field" for="corrections-tab-type">
-              Kind of record
+              {{ 'emr.s.kindOfRecord' | translate }}
               <p-select inputId="corrections-tab-type" formControlName="targetEntityType" [options]="targetTypes" />
             </label>
 
-            <gl-input label="Which record (id)" formControlName="targetEntityId" />
-            <gl-input label="How it reads today" formControlName="targetDescription" />
-            <gl-input label="What is wrong" formControlName="whatIsWrong" />
-            <gl-input label="What it should say" formControlName="proposedCorrection" />
+            <gl-input [label]="'emr.s.whichRecordId' | translate" formControlName="targetEntityId" />
+            <gl-input [label]="'emr.s.howItReadsToday' | translate" formControlName="targetDescription" />
+            <gl-input [label]="'emr.s.whatIsWrong' | translate" formControlName="whatIsWrong" />
+            <gl-input [label]="'emr.s.whatItShouldSay' | translate" formControlName="proposedCorrection" />
 
             <his-emr-clinical-lookup
               [source]="reasonSource"
-              label="Reason"
+              [label]="'emr.s.reason' | translate"
               [item]="reasonItem()"
               (itemChange)="reasonItem.set($event)"
             />
 
-            <gl-button [loading]="acting()" [disabled]="form.invalid" (pressed)="submit()">Raise request</gl-button>
+            <gl-button [loading]="acting()" [disabled]="form.invalid" (pressed)="submit()">{{ 'emr.s.raiseRequest' | translate }}</gl-button>
           </form>
         }
 
         @if (loading()) {
-          <p class="corrections-tab__meta">Loading correction requests…</p>
+          <p class="corrections-tab__meta">{{ 'emr.s.loadingCorrectionRequests' | translate }}</p>
         } @else if (requests().length === 0) {
           <his-emr-empty
-            message="No correction has been requested on this chart."
+            [message]="'emr.s.noCorrectionHasBeenRequestedOnThisChart' | translate"
             hint="Signed records are never edited in place; a correction is requested, reviewed, and then made as an amendment."
-            [actionLabel]="canWrite() && !formOpen() ? 'Request a correction' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.requestACorrection' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="requests()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Record</th>
-                <th>What is wrong</th>
-                <th>Proposed</th>
-                <th>Raised</th>
-                <th>Status</th>
-                <th>Decision</th>
-                <th class="corrections-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.record' | translate }}</th>
+                <th>{{ 'emr.s.whatIsWrong' | translate }}</th>
+                <th>{{ 'emr.s.proposed' | translate }}</th>
+                <th>{{ 'emr.s.raised' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.decision' | translate }}</th>
+                <th class="corrections-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-request>
@@ -117,7 +118,7 @@ const TARGET_TYPES = [
                 </td>
                 <td class="corrections-tab__actions-col">
                   @if (request.status === 'Requested' && canWrite()) {
-                    <gl-button variant="secondary" (pressed)="withdraw(request)">Withdraw</gl-button>
+                    <gl-button variant="secondary" (pressed)="withdraw(request)">{{ 'emr.s.withdraw' | translate }}</gl-button>
                   }
                 </td>
               </tr>

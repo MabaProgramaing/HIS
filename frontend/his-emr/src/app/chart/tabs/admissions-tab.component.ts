@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -45,7 +46,7 @@ interface ReadinessItem {
 @Component({
   selector: 'his-emr-admissions-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -62,15 +63,15 @@ interface ReadinessItem {
     <div class="admissions-tab">
       @if (activeAdmission(); as admission) {
         <his-emr-section
-          heading="Current admission"
+          [heading]="'emr.s.currentAdmission' | translate"
           [subtitle]="'day ' + (lengthOfStayDays(admission.admittedAt) + 1) + ' of stay'"
         >
           @if (canWrite()) {
             <div section-actions class="admissions-tab__actions">
-              <gl-button variant="secondary" (pressed)="toggleTransferForm()">Transfer</gl-button>
-              <gl-button variant="secondary" (pressed)="togglePlanForm()">Plan discharge</gl-button>
-              <gl-button variant="secondary" (pressed)="toggleDischargeForm()">Discharge</gl-button>
-              <gl-button variant="danger" (pressed)="toggleCancelForm()">Cancel admission</gl-button>
+              <gl-button variant="secondary" (pressed)="toggleTransferForm()">{{ 'emr.s.transfer' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="togglePlanForm()">{{ 'emr.s.planDischarge' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="toggleDischargeForm()">{{ 'emr.s.discharge' | translate }}</gl-button>
+              <gl-button variant="danger" (pressed)="toggleCancelForm()">{{ 'emr.s.cancelAdmission' | translate }}</gl-button>
             </div>
           }
 
@@ -95,52 +96,48 @@ interface ReadinessItem {
                 From <strong>{{ admission.wardNameEn }} · {{ admission.roomCode }} · {{ admission.bedCode }}</strong> to:
               </p>
               <label class="admissions-tab__field" for="admissions-tab-to-bed">
-                Destination bed
+                {{ 'emr.s.destinationBed' | translate }}
                 <p-select
                   inputId="admissions-tab-to-bed"
                   formControlName="toBedId"
                   [options]="bedOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select an available bed..."
+                  [placeholder]="'emr.s.selectAnAvailableBed' | translate"
                 />
               </label>
               <his-emr-clinical-lookup
                 [source]="transferReasonSource"
-                label="Transfer reason"
+                [label]="'emr.s.transferReason' | translate"
                 [item]="transferReasonItem()"
                 (itemChange)="transferReasonItem.set($event)"
               />
               @if (!transferReasonItem()) {
-                <gl-input label="Reason (other — free text)" formControlName="reason" />
+                <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
               }
               @if (outstandingSummary(); as summary) {
                 <p class="admissions-tab__gap-notice">Outstanding during transfer: {{ summary }}</p>
               }
-              <gl-button [loading]="acting()" [disabled]="!transferForm.value.toBedId" (pressed)="submitTransfer(admission.id)">
-                Transfer patient
-              </gl-button>
-              <gl-button variant="secondary" (pressed)="showTransferForm.set(false)">Cancel</gl-button>
+              <gl-button [loading]="acting()" [disabled]="!transferForm.value.toBedId" (pressed)="submitTransfer(admission.id)">{{ 'emr.s.transferPatient' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="showTransferForm.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (showPlanForm()) {
             <form class="admissions-tab__inline-form" [formGroup]="planForm" (ngSubmit)="submitPlan(admission.id)">
               <label class="admissions-tab__field">
-                Expected discharge date
+                {{ 'emr.s.expectedDischargeDate' | translate }}
                 <input pInputText type="date" formControlName="plannedDischargeAt" />
               </label>
-              <gl-button [loading]="acting()" [disabled]="planForm.invalid" (pressed)="submitPlan(admission.id)">
-                Save expected date
-              </gl-button>
-              <gl-button variant="secondary" (pressed)="showPlanForm.set(false)">Cancel</gl-button>
+              <gl-button [loading]="acting()" [disabled]="planForm.invalid" (pressed)="submitPlan(admission.id)">{{ 'emr.s.saveExpectedDate' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="showPlanForm.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (showDischargeForm()) {
             <form class="admissions-tab__inline-form" [formGroup]="dischargeForm" (ngSubmit)="submitDischarge(admission.id)">
               <label class="admissions-tab__field" for="admissions-tab-disposition">
-                Disposition
+                {{ 'emr.s.disposition' | translate }}
                 <p-select inputId="admissions-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
               </label>
               @if (blockingItems().length > 0) {
@@ -148,30 +145,28 @@ interface ReadinessItem {
                   Not ready: {{ outstandingSummary() }}. Discharging now leaves these outstanding.
                 </p>
               }
-              <gl-button [loading]="acting()" (pressed)="submitDischarge(admission.id)">Discharge patient</gl-button>
-              <gl-button variant="secondary" (pressed)="showDischargeForm.set(false)">Cancel</gl-button>
+              <gl-button [loading]="acting()" (pressed)="submitDischarge(admission.id)">{{ 'emr.s.dischargePatient' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="showDischargeForm.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (showCancelForm()) {
             <form class="admissions-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(admission.id)">
-              <gl-input label="Reason" formControlName="reason" />
+              <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
               <gl-button
                 variant="danger"
                 [loading]="acting()"
                 [disabled]="cancelForm.invalid"
                 (pressed)="submitCancel(admission.id)"
-              >
-                Cancel admission
-              </gl-button>
-              <gl-button variant="secondary" (pressed)="showCancelForm.set(false)">Keep admission</gl-button>
+              >{{ 'emr.s.cancelAdmission' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="showCancelForm.set(false)">{{ 'emr.s.keepAdmission' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>
 
-        <his-emr-section heading="Discharge readiness" [subtitle]="readinessSubtitle()">
+        <his-emr-section [heading]="'emr.s.dischargeReadiness' | translate" [subtitle]="readinessSubtitle()">
           @if (loadingReadiness()) {
-            <p class="admissions-tab__meta">Checking what is outstanding…</p>
+            <p class="admissions-tab__meta">{{ 'emr.s.checkingWhatIsOutstanding' | translate }}</p>
           } @else {
             <ul class="admissions-tab__readiness">
               @for (item of readiness(); track item.label) {
@@ -186,13 +181,13 @@ interface ReadinessItem {
         </his-emr-section>
 
         @if (transfers().length > 0) {
-          <his-emr-section heading="Movement history" [count]="transfers().length">
+          <his-emr-section [heading]="'emr.s.movementHistory' | translate" [count]="transfers().length">
             <p-table [value]="transfers()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>When</th>
-                  <th>Type</th>
-                  <th>Reason</th>
+                  <th>{{ 'emr.s.when' | translate }}</th>
+                  <th>{{ 'emr.s.type' | translate }}</th>
+                  <th>{{ 'emr.s.reason' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-transfer>
@@ -206,64 +201,64 @@ interface ReadinessItem {
           </his-emr-section>
         }
       } @else {
-        <his-emr-section heading="Admit patient">
+        <his-emr-section [heading]="'emr.s.admitPatient' | translate">
           @if (!canWrite()) {
-            <his-emr-empty message="This patient is not currently admitted." />
+            <his-emr-empty [message]="'emr.s.thisPatientIsNotCurrentlyAdmitted' | translate" />
           } @else {
             <form class="admissions-tab__inline-form" [formGroup]="admitForm" (ngSubmit)="admit()">
               <label class="admissions-tab__field" for="admissions-tab-type">
-                Admission type
+                {{ 'emr.s.admissionType' | translate }}
                 <p-select inputId="admissions-tab-type" formControlName="admissionType" [options]="typeOptions" />
               </label>
 
               <label class="admissions-tab__field" for="admissions-tab-source">
-                Source
+                {{ 'emr.s.source' | translate }}
                 <p-select inputId="admissions-tab-source" formControlName="source" [options]="sourceOptions" />
               </label>
 
               <label class="admissions-tab__field" for="admissions-tab-bed">
-                Bed
+                {{ 'emr.s.bed' | translate }}
                 <p-select
                   inputId="admissions-tab-bed"
                   formControlName="bedId"
                   [options]="bedOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select an available bed..."
+                  [placeholder]="'emr.s.selectAnAvailableBed' | translate"
                 />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
-                label="Admitting diagnosis"
+                [label]="'emr.s.admittingDiagnosis' | translate"
                 [item]="diagnosisItem()"
                 (itemChange)="diagnosisItem.set($event)"
               />
               @if (!diagnosisItem()) {
-                <gl-input label="Admitting diagnosis (other — free text)" formControlName="admittingDiagnosisText" />
+                <gl-input [label]="'emr.s.admittingDiagnosisOtherFreeText' | translate" formControlName="admittingDiagnosisText" />
               }
 
-              <gl-button [loading]="acting()" [disabled]="admitForm.invalid" (pressed)="admit()">Admit</gl-button>
+              <gl-button [loading]="acting()" [disabled]="admitForm.invalid" (pressed)="admit()">{{ 'emr.s.admit' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>
       }
 
-      <his-emr-section heading="Admission history" [count]="pastAdmissions().length">
+      <his-emr-section [heading]="'emr.s.admissionHistory' | translate" [count]="pastAdmissions().length">
         @if (loading()) {
-          <p class="admissions-tab__meta">Loading admissions…</p>
+          <p class="admissions-tab__meta">{{ 'emr.s.loadingAdmissions' | translate }}</p>
         } @else if (pastAdmissions().length === 0) {
-          <his-emr-empty message="No previous admissions recorded." />
+          <his-emr-empty [message]="'emr.s.noPreviousAdmissionsRecorded' | translate" />
         } @else {
           <p-table [value]="pastAdmissions()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Admitted</th>
-                <th>Type</th>
-                <th>Location</th>
-                <th>Discharged</th>
-                <th>Disposition</th>
-                <th>Status</th>
+                <th>{{ 'emr.s.admitted' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.location' | translate }}</th>
+                <th>{{ 'emr.s.discharged' | translate }}</th>
+                <th>{{ 'emr.s.disposition' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-admission>

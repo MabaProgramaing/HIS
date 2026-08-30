@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -64,7 +65,7 @@ interface IcuBoardItem {
 @Component({
   selector: 'his-emr-icu-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     DatePipe,
     DecimalPipe,
     FormsModule,
@@ -82,21 +83,20 @@ interface IcuBoardItem {
 
       <div class="icu-board">
         <header class="icu-board__header">
-          <h1>Critical Care</h1>
+          <h1>{{ 'emr.s.criticalCare' | translate }}</h1>
         </header>
         <p class="icu-board__hint">
-          Every occupied ICU and HDU bed, stalest observations first — that is who the round goes to see.
-          Wards appear here once their care level is set under Wards &amp; Beds.
+          {{ 'emr.s.everyOccupiedIcuAndHduBedStalestObservations' | translate }}
         </p>
 
-        <his-emr-section heading="Beds" [count]="loading() ? null : items().length" [flush]="true">
+        <his-emr-section [heading]="'emr.s.beds' | translate" [count]="loading() ? null : items().length" [flush]="true">
           <label section-actions class="icu-board__filter" for="icu-ward">
             <p-select
               inputId="icu-ward"
               [options]="wardOptions()"
               optionLabel="label"
               optionValue="value"
-              placeholder="All critical-care wards"
+              [placeholder]="'emr.s.allCriticalCareWards' | translate"
               [showClear]="true"
               [ngModel]="wardId()"
               [ngModelOptions]="{ standalone: true }"
@@ -105,12 +105,12 @@ interface IcuBoardItem {
           </label>
 
           @if (loading()) {
-            <p class="icu-board__meta">Loading the board…</p>
+            <p class="icu-board__meta">{{ 'emr.s.loadingTheBoard' | translate }}</p>
           } @else if (items().length === 0) {
             <div class="icu-board__empty">
               <his-emr-empty
-                message="No occupied critical-care beds."
-                hint="A ward joins this board when its care level is Intensive Care or High Dependency."
+                [message]="'emr.s.noOccupiedCriticalCareBeds' | translate"
+                [hint]="'emr.s.aWardJoinsThisBoardWhenItsCareLevelIsIntensi' | translate"
               />
             </div>
           } @else {
@@ -152,7 +152,7 @@ interface IcuBoardItem {
                       }
                     </div>
                   } @else {
-                    <p class="icu-board__stale">No observations recorded.</p>
+                    <p class="icu-board__stale">{{ 'emr.s.noObservationsRecorded' | translate }}</p>
                   }
 
                   <p class="icu-board__line">

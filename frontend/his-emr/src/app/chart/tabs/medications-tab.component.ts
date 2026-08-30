@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -37,7 +38,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-medications-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -53,46 +54,46 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   template: `
     <div class="medications-tab">
       <his-emr-section
-        heading="Active medications"
+        [heading]="'emr.s.activeMedications2' | translate"
         [count]="activeMedications().length"
-        subtitle="Check this list before prescribing"
+        [subtitle]="'emr.s.checkThisListBeforePrescribing' | translate"
       >
         @if (canPrescribeMedication()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Prescribe' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.prescribe' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
           @if (encounters().length === 0) {
             <p class="medications-tab__gap-notice">
-              A prescription belongs to an encounter. Open an encounter for this patient before prescribing.
+              {{ 'emr.s.aPrescriptionBelongsToAnEncounterOpenAnEncou' | translate }}
             </p>
           } @else {
             <form class="medications-tab__inline-form" [formGroup]="form" (ngSubmit)="prescribe()">
               <label class="medications-tab__field" for="medications-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="medications-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="medicationSource"
-                label="Medication"
+                [label]="'emr.s.medication' | translate"
                 [required]="true"
                 [item]="medicationItem()"
                 (itemChange)="onMedicationPicked($event)"
               />
               @if (!medicationItem()) {
-                <gl-input label="Medication Name (other — not in formulary)" formControlName="medicationName" />
-                <gl-input label="Generic Name" formControlName="genericName" />
-                <gl-input label="Strength" formControlName="strength" />
+                <gl-input [label]="'emr.s.medicationNameOtherNotInFormulary' | translate" formControlName="medicationName" />
+                <gl-input [label]="'emr.s.genericName' | translate" formControlName="genericName" />
+                <gl-input [label]="'emr.s.strength' | translate" formControlName="strength" />
               }
 
               @if (duplicateWarning(); as warning) {
@@ -127,7 +128,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                       }
                     }
                   } @else if (check.resolvesToPharmacyConcept) {
-                    <p class="medications-tab__preflight-detail">No formulary decision is recorded for this medication.</p>
+                    <p class="medications-tab__preflight-detail">{{ 'emr.s.noFormularyDecisionIsRecordedForThisMedicati' | translate }}</p>
                   }
 
                   @if (!check.resolvesToPharmacyConcept && medicationItem()) {
@@ -159,87 +160,87 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               }
 
               <label class="medications-tab__field">
-                Dose Value
+                {{ 'emr.s.doseValue' | translate }}
                 <input pInputText type="number" min="0" step="any" formControlName="doseValue" />
               </label>
               <his-emr-clinical-lookup
                 [source]="doseUnitSource"
-                label="Dose Unit"
+                [label]="'emr.s.doseUnit' | translate"
                 [item]="doseUnitItem()"
                 (itemChange)="onDoseUnitPicked($event)"
               />
               @if (!doseUnitItem()) {
-                <gl-input label="Dose (other — free text)" formControlName="dose" />
+                <gl-input [label]="'emr.s.doseOtherFreeText' | translate" formControlName="dose" />
               }
 
               <label class="medications-tab__field" for="medications-tab-route">
-                Route
+                {{ 'emr.s.route' | translate }}
                 <p-select inputId="medications-tab-route" formControlName="route" [options]="routeOptions" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="frequencySource"
-                label="Frequency"
+                [label]="'emr.s.frequency' | translate"
                 [required]="true"
                 [item]="frequencyItem()"
                 (itemChange)="frequencyItem.set($event)"
               />
               @if (!frequencyItem()) {
-                <gl-input label="Frequency (other — free text)" formControlName="frequency" />
+                <gl-input [label]="'emr.s.frequencyOtherFreeText' | translate" formControlName="frequency" />
               }
 
               <label class="medications-tab__field">
-                Duration (days)
+                {{ 'emr.s.durationDays' | translate }}
                 <input pInputText type="number" min="1" step="1" formControlName="durationDays" />
               </label>
 
               <label class="medications-tab__field">
-                Start Date
+                {{ 'emr.s.startDate' | translate }}
                 <input pInputText type="date" formControlName="startDate" />
               </label>
 
               <label class="medications-tab__field" for="medications-tab-source">
-                Setting
+                {{ 'emr.s.setting' | translate }}
                 <p-select inputId="medications-tab-source" formControlName="source" [options]="sourceOptions" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
-                label="Indication (diagnosis)"
+                [label]="'emr.s.indicationDiagnosis' | translate"
                 [item]="indicationItem()"
                 (itemChange)="indicationItem.set($event)"
               />
               @if (!indicationItem()) {
-                <gl-input label="Indication (other — free text)" formControlName="indication" />
+                <gl-input [label]="'emr.s.indicationOtherFreeText' | translate" formControlName="indication" />
               }
-              <gl-input label="Instructions" formControlName="instructions" />
+              <gl-input [label]="'emr.s.instructions' | translate" formControlName="instructions" />
 
-              <gl-button [loading]="prescribing()" [disabled]="!canPrescribe()" (pressed)="prescribe()">Prescribe</gl-button>
+              <gl-button [loading]="prescribing()" [disabled]="!canPrescribe()" (pressed)="prescribe()">{{ 'emr.s.prescribe' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (activeMedications().length === 0) {
           <his-emr-empty
-            message="No active medications."
+            [message]="'emr.s.noActiveMedications' | translate"
             hint="An empty list means nothing is prescribed here — it does not confirm the patient takes nothing at home."
-            [actionLabel]="canPrescribeMedication() && !formOpen() ? 'Prescribe' : null"
+            [actionLabel]="canPrescribeMedication() && !formOpen() ? ('emr.s.prescribe' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="activeMedications()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Medication</th>
-                <th>Strength</th>
-                <th>Dose</th>
-                <th>Route</th>
-                <th>Frequency</th>
-                <th>Setting</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Prescriber</th>
-                <th class="medications-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.medication' | translate }}</th>
+                <th>{{ 'emr.s.strength' | translate }}</th>
+                <th>{{ 'emr.s.dose' | translate }}</th>
+                <th>{{ 'emr.s.route' | translate }}</th>
+                <th>{{ 'emr.s.frequency' | translate }}</th>
+                <th>{{ 'emr.s.setting' | translate }}</th>
+                <th>{{ 'emr.s.start' | translate }}</th>
+                <th>{{ 'emr.s.end' | translate }}</th>
+                <th>{{ 'emr.s.prescriber' | translate }}</th>
+                <th class="medications-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-medication>
@@ -255,9 +256,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ medication.prescriberName || '—' }}</td>
                 <td class="medications-tab__actions-col">
                   @if (canPrescribeMedication()) {
-                    <gl-button variant="secondary" (pressed)="hold(medication)">Hold</gl-button>
-                    <gl-button variant="secondary" (pressed)="openAdvanceForm(medication)">Change status</gl-button>
-                    <gl-button variant="danger" (pressed)="openDiscontinueForm(medication)">Discontinue</gl-button>
+                    <gl-button variant="secondary" (pressed)="hold(medication)">{{ 'emr.s.hold' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="openAdvanceForm(medication)">{{ 'emr.s.changeStatus' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openDiscontinueForm(medication)">{{ 'emr.s.discontinue' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -267,16 +268,16 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (heldMedications().length > 0) {
-        <his-emr-section heading="On hold" [count]="heldMedications().length">
+        <his-emr-section [heading]="'emr.s.onHold' | translate" [count]="heldMedications().length">
           <p-table [value]="heldMedications()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Medication</th>
-                <th>Dose</th>
-                <th>Route</th>
-                <th>Frequency</th>
-                <th>Status</th>
-                <th class="medications-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.medication' | translate }}</th>
+                <th>{{ 'emr.s.dose' | translate }}</th>
+                <th>{{ 'emr.s.route' | translate }}</th>
+                <th>{{ 'emr.s.frequency' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="medications-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-medication>
@@ -288,8 +289,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td><his-emr-status-badge [value]="medication.status" /></td>
                 <td class="medications-tab__actions-col">
                   @if (canPrescribeMedication()) {
-                    <gl-button variant="secondary" (pressed)="resume(medication)">Resume</gl-button>
-                    <gl-button variant="danger" (pressed)="openDiscontinueForm(medication)">Discontinue</gl-button>
+                    <gl-button variant="secondary" (pressed)="resume(medication)">{{ 'emr.s.resume' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openDiscontinueForm(medication)">{{ 'emr.s.discontinue' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -298,27 +299,27 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
-      <his-emr-section heading="Medication history" [count]="historicalMedications().length">
+      <his-emr-section [heading]="'emr.s.medicationHistory' | translate" [count]="historicalMedications().length">
         <gl-button section-actions variant="secondary" (pressed)="showHistory.set(!showHistory())">
-          {{ showHistory() ? 'Hide' : 'Show' }}
+          {{ showHistory() ? ('emr.s.hide' | translate) : ('emr.s.show' | translate) }}
         </gl-button>
         @if (showHistory()) {
           @if (loading() && medications().length === 0) {
-            <p class="medications-tab__meta">Loading medication history…</p>
+            <p class="medications-tab__meta">{{ 'emr.s.loadingMedicationHistory' | translate }}</p>
           } @else if (historicalMedications().length === 0) {
-            <his-emr-empty message="No completed, cancelled or discontinued medications." />
+            <his-emr-empty [message]="'emr.s.noCompletedCancelledOrDiscontinuedMedication' | translate" />
           } @else {
             <p-table [value]="historicalMedications()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Medication</th>
-                  <th>Dose</th>
-                  <th>Route</th>
-                  <th>Frequency</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Status</th>
-                  <th>Reason</th>
+                  <th>{{ 'emr.s.medication' | translate }}</th>
+                  <th>{{ 'emr.s.dose' | translate }}</th>
+                  <th>{{ 'emr.s.route' | translate }}</th>
+                  <th>{{ 'emr.s.frequency' | translate }}</th>
+                  <th>{{ 'emr.s.start' | translate }}</th>
+                  <th>{{ 'emr.s.end' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.reason' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-medication>
@@ -335,7 +336,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               </ng-template>
             </p-table>
             @if (hasMore()) {
-              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older medications</gl-button>
+              <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderMedications' | translate }}</gl-button>
             }
           }
         }
@@ -345,11 +346,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="'Change status — ' + medication.medicationName">
           <form class="medications-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(medication.id)">
             <label class="medications-tab__field" for="medications-tab-target-status">
-              Target Status
+              {{ 'emr.s.targetStatus' | translate }}
               <p-select inputId="medications-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions" />
             </label>
-            <gl-button [loading]="transitioning()" (pressed)="submitAdvance(medication.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">Cancel</gl-button>
+            <gl-button [loading]="transitioning()" (pressed)="submitAdvance(medication.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -359,23 +360,21 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="medications-tab__inline-form" [formGroup]="discontinueForm" (ngSubmit)="submitDiscontinue(medication.id)">
             <his-emr-clinical-lookup
               [source]="discontinueReasonSource"
-              label="Reason"
+              [label]="'emr.s.reason' | translate"
               [required]="true"
               [item]="discontinueReasonItem()"
               (itemChange)="discontinueReasonItem.set($event)"
             />
             @if (!discontinueReasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
             <gl-button
               variant="danger"
               [loading]="transitioning()"
               [disabled]="!canDiscontinue()"
               (pressed)="submitDiscontinue(medication.id)"
-            >
-              Discontinue
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="discontinuingOrder.set(null)">Cancel</gl-button>
+            >{{ 'emr.s.discontinue' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="discontinuingOrder.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -33,7 +34,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-lab-results-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -52,15 +53,15 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   template: `
     <div class="lab-results-tab">
       @if (unacknowledgedCritical().length > 0) {
-        <his-emr-section heading="Critical results awaiting acknowledgement" [count]="unacknowledgedCritical().length">
+        <his-emr-section [heading]="'emr.s.criticalResultsAwaitingAcknowledgement' | translate" [count]="unacknowledgedCritical().length">
           <p-table [value]="unacknowledgedCritical()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Test</th>
-                <th>Result</th>
-                <th>Reference range</th>
-                <th>Resulted</th>
-                <th class="lab-results-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.test' | translate }}</th>
+                <th>{{ 'emr.s.result' | translate }}</th>
+                <th>{{ 'emr.s.referenceRange2' | translate }}</th>
+                <th>{{ 'emr.s.resulted' | translate }}</th>
+                <th class="lab-results-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-result>
@@ -71,7 +72,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 16) : '—' }}</td>
                 <td class="lab-results-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">Acknowledge</gl-button>
+                    <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -80,7 +81,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
-      <his-emr-section heading="Results" [count]="loading() ? null : filteredResults().length">
+      <his-emr-section [heading]="'emr.s.results' | translate" [count]="loading() ? null : filteredResults().length">
         <div section-actions class="lab-results-tab__filters">
           <p-select
             [ngModel]="testFilter()"
@@ -88,11 +89,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             [options]="testFilterOptions()"
             optionLabel="label"
             optionValue="value"
-            placeholder="All tests"
+            [placeholder]="'emr.s.allTests' | translate"
           />
           @if (canWrite()) {
             <gl-button variant="secondary" (pressed)="formOpen.set(!formOpen())">
-              {{ formOpen() ? 'Cancel' : 'Record result' }}
+              {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordResult2' | translate) }}
             </gl-button>
           }
         </div>
@@ -100,41 +101,41 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         @if (formOpen()) {
           @if (laboratoryOrders().length === 0) {
             <p class="lab-results-tab__gap-notice">
-              A result belongs to a laboratory order. Place the order on the Orders tab first.
+              {{ 'emr.s.aResultBelongsToALaboratoryOrderPlaceTheOrde' | translate }}
             </p>
           } @else {
             <form class="lab-results-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
               <label class="lab-results-tab__field" for="lab-results-tab-order">
-                Order
+                {{ 'emr.s.order' | translate }}
                 <p-select
                   inputId="lab-results-tab-order"
                   formControlName="clinicalOrderId"
                   [options]="orderOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select order..."
+                  [placeholder]="'emr.s.selectOrder' | translate"
                 />
               </label>
 
               <label class="lab-results-tab__field" for="lab-results-tab-domain">
-                Domain
+                {{ 'emr.s.domain' | translate }}
                 <p-select inputId="lab-results-tab-domain" formControlName="domain" [options]="domainOptions" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="labTestSource"
-                label="Test"
+                [label]="'emr.s.test' | translate"
                 [required]="true"
                 [item]="labTestItem()"
                 (itemChange)="labTestItem.set($event)"
               />
               @if (!labTestItem()) {
-                <gl-input label="Test Name (other — not in catalog)" formControlName="testName" />
+                <gl-input [label]="'emr.s.testNameOtherNotInCatalog' | translate" formControlName="testName" />
               }
-              <gl-input label="Panel" formControlName="panel" />
+              <gl-input [label]="'emr.s.panel' | translate" formControlName="panel" />
 
               <label class="lab-results-tab__field" for="lab-results-tab-numeric">
-                Numeric Result
+                {{ 'emr.s.numericResult' | translate }}
                 <p-inputnumber
                   inputId="lab-results-tab-numeric"
                   formControlName="numericResult"
@@ -143,47 +144,47 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 />
               </label>
 
-              <gl-input label="Text Result (if not numeric)" formControlName="textResult" />
-              <gl-input label="Unit" formControlName="unit" />
-              <gl-input label="Reference Range" formControlName="referenceRange" />
+              <gl-input [label]="'emr.s.textResultIfNotNumeric' | translate" formControlName="textResult" />
+              <gl-input [label]="'emr.s.unit' | translate" formControlName="unit" />
+              <gl-input [label]="'emr.s.referenceRange' | translate" formControlName="referenceRange" />
 
               <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-abnormal">
                 <p-checkbox inputId="lab-results-tab-abnormal" formControlName="abnormalFlag" [binary]="true" />
-                Abnormal
+                {{ 'emr.s.abnormal' | translate }}
               </label>
 
               <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-critical">
                 <p-checkbox inputId="lab-results-tab-critical" formControlName="criticalFlag" [binary]="true" />
-                Critical
+                {{ 'emr.s.critical' | translate }}
               </label>
 
-              <gl-input label="Interpretation" formControlName="interpretation" />
-              <gl-input label="Performing Laboratory" formControlName="performingLaboratory" />
+              <gl-input [label]="'emr.s.interpretation' | translate" formControlName="interpretation" />
+              <gl-input [label]="'emr.s.performingLaboratory' | translate" formControlName="performingLaboratory" />
 
-              <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Result</gl-button>
+              <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordResult' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (loading() && results().length === 0) {
-          <p class="lab-results-tab__meta">Loading results…</p>
+          <p class="lab-results-tab__meta">{{ 'emr.s.loadingResults' | translate }}</p>
         } @else if (filteredResults().length === 0) {
           <his-emr-empty
             [message]="testFilter() ? 'No results for the selected test.' : 'No laboratory results recorded.'"
-            hint="Results appear here once the laboratory reports against an order."
+            [hint]="'emr.s.resultsAppearHereOnceTheLaboratoryReportsAga' | translate"
           />
         } @else {
           <p-table [value]="filteredResults()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Test</th>
-                <th>Result</th>
-                <th>Unit</th>
-                <th>Reference range</th>
-                <th>Flag</th>
-                <th>Resulted</th>
-                <th>Status</th>
-                <th class="lab-results-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.test' | translate }}</th>
+                <th>{{ 'emr.s.result' | translate }}</th>
+                <th>{{ 'emr.s.unit' | translate }}</th>
+                <th>{{ 'emr.s.referenceRange2' | translate }}</th>
+                <th>{{ 'emr.s.flag' | translate }}</th>
+                <th>{{ 'emr.s.resulted' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="lab-results-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-result>
@@ -204,16 +205,16 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 16) : '—' }}</td>
                 <td><his-emr-status-badge [value]="result.status" /></td>
                 <td class="lab-results-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="trendTest.set(result.testName)">Trend</gl-button>
+                  <gl-button variant="secondary" (pressed)="trendTest.set(result.testName)">{{ 'emr.s.trend' | translate }}</gl-button>
                   @if (canWrite()) {
                     @if (result.status === 'Preliminary') {
-                      <gl-button variant="secondary" (pressed)="verify(result)">Verify</gl-button>
+                      <gl-button variant="secondary" (pressed)="verify(result)">{{ 'emr.s.verify' | translate }}</gl-button>
                     }
                     @if (result.status === 'Final') {
-                      <gl-button variant="secondary" (pressed)="openCorrectForm(result)">Correct</gl-button>
+                      <gl-button variant="secondary" (pressed)="openCorrectForm(result)">{{ 'emr.s.correct' | translate }}</gl-button>
                     }
                     @if (result.criticalFlag && !result.criticalAcknowledgedAt) {
-                      <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">Acknowledge</gl-button>
+                      <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
                     }
                   }
                 </td>
@@ -221,12 +222,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older results</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderResults' | translate }}</gl-button>
           }
         }
       </his-emr-section>
 
-      <his-emr-section heading="Trend" [subtitle]="trendSubtitle()">
+      <his-emr-section [heading]="'emr.s.trend' | translate" [subtitle]="trendSubtitle()">
         <p-select
           section-actions
           [ngModel]="trendTest()"
@@ -234,12 +235,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           [options]="trendTestOptions()"
           optionLabel="label"
           optionValue="value"
-          placeholder="Select a test"
+          [placeholder]="'emr.s.selectATest' | translate"
         />
         @if (trendData().length < 2) {
           <his-emr-empty
-            message="Select a test with at least two numeric results to plot its trend."
-            hint="Creatinine, haemoglobin, glucose and potassium are the usual ones to follow."
+            [message]="'emr.s.selectATestWithAtLeastTwoNumericResultsToPlo' | translate"
+            [hint]="'emr.s.creatinineHaemoglobinGlucoseAndPotassiumAreT' | translate"
           />
         } @else {
           <div class="lab-results-tab__chart">
@@ -252,7 +253,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="'Correct result — ' + result.testName">
           <form class="lab-results-tab__inline-form" [formGroup]="correctForm" (ngSubmit)="submitCorrect(result.id)">
             <label class="lab-results-tab__field" for="lab-results-tab-correct-numeric">
-              Numeric Result
+              {{ 'emr.s.numericResult' | translate }}
               <p-inputnumber
                 inputId="lab-results-tab-correct-numeric"
                 formControlName="numericResult"
@@ -261,25 +262,23 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               />
             </label>
 
-            <gl-input label="Text Result (if not numeric)" formControlName="textResult" />
+            <gl-input [label]="'emr.s.textResultIfNotNumeric' | translate" formControlName="textResult" />
 
             <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-correct-abnormal">
               <p-checkbox inputId="lab-results-tab-correct-abnormal" formControlName="abnormalFlag" [binary]="true" />
-              Abnormal
+              {{ 'emr.s.abnormal' | translate }}
             </label>
 
             <label class="lab-results-tab__field lab-results-tab__field--inline" for="lab-results-tab-correct-critical">
               <p-checkbox inputId="lab-results-tab-correct-critical" formControlName="criticalFlag" [binary]="true" />
-              Critical
+              {{ 'emr.s.critical' | translate }}
             </label>
 
-            <gl-input label="Interpretation" formControlName="interpretation" />
-            <gl-input label="Comments" formControlName="comments" />
+            <gl-input [label]="'emr.s.interpretation' | translate" formControlName="interpretation" />
+            <gl-input [label]="'emr.s.comments' | translate" formControlName="comments" />
 
-            <gl-button [loading]="correcting()" [disabled]="correctForm.invalid" (pressed)="submitCorrect(result.id)">
-              Submit Correction
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="correctingResult.set(null)">Cancel</gl-button>
+            <gl-button [loading]="correcting()" [disabled]="correctForm.invalid" (pressed)="submitCorrect(result.id)">{{ 'emr.s.submitCorrection' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="correctingResult.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

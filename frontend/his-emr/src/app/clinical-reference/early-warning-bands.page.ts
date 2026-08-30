@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
@@ -35,7 +36,7 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
 @Component({
   selector: 'his-emr-early-warning-bands-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -53,7 +54,7 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
 
       <div class="growth-refs">
         <header class="growth-refs__header">
-          <h1>Early Warning Bands</h1>
+          <h1>{{ 'emr.s.earlyWarningBands' | translate }}</h1>
         </header>
         <p class="growth-refs__hint">
           The scoring bands behind the early-warning score on the vitals tab and the critical-care board. Load your
@@ -62,19 +63,19 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
           recorded level text instead of min/max). Nothing is built in; with no bands loaded no score is shown.
         </p>
 
-        <his-emr-section heading="Active standard" [count]="bands().length" [subtitle]="bands()[0]?.source ?? null">
+        <his-emr-section [heading]="'emr.s.activeStandard' | translate" [count]="bands().length" [subtitle]="bands()[0]?.source ?? null">
           @if (bands().length === 0) {
             <his-emr-empty
-              message="No early-warning standard is loaded."
-              hint="Vitals and the ICU board show no score until the adopted standard is loaded here."
+              [message]="'emr.s.noEarlyWarningStandardIsLoaded' | translate"
+              [hint]="'emr.s.vitalsAndTheIcuBoardShowNoScoreUntilTheAdopt' | translate"
             />
           } @else {
             <p-table [value]="bands()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Parameter</th>
-                  <th>Band</th>
-                  <th>Points</th>
+                  <th>{{ 'emr.s.parameter' | translate }}</th>
+                  <th>{{ 'emr.s.band' | translate }}</th>
+                  <th>{{ 'emr.s.points' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-band>
@@ -95,14 +96,14 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
         </his-emr-section>
 
         @if (canManage()) {
-          <his-emr-section heading="Import a standard">
+          <his-emr-section [heading]="'emr.s.importAStandard' | translate">
             <form [formGroup]="form" (ngSubmit)="runImport()">
               <label class="growth-refs__field" for="ews-import-file">
-                CSV file
+                {{ 'emr.s.csvFile' | translate }}
                 <input id="ews-import-file" type="file" accept=".csv" (change)="onFile($event)" />
               </label>
 
-              <gl-input label="Standard (e.g. NEWS2, RCP 2017)" formControlName="source" />
+              <gl-input [label]="'emr.s.standardEGNews2Rcp2017' | translate" formControlName="source" />
 
               <div class="growth-refs__actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">

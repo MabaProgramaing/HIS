@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -50,10 +51,10 @@ const PAD = 44;
 @Component({
   selector: 'his-emr-growth-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, SelectModule, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, SelectModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="growth-tab">
-      <his-emr-section heading="Growth chart" [subtitle]="chart()?.referenceSource ?? 'no reference standard loaded'">
+      <his-emr-section [heading]="'emr.s.growthChart' | translate" [subtitle]="chart()?.referenceSource ?? 'no reference standard loaded'">
         <label section-actions class="growth-tab__measure" for="growth-measure">
           <p-select
             inputId="growth-measure"
@@ -67,16 +68,16 @@ const PAD = 44;
         </label>
 
         @if (loading()) {
-          <p class="growth-tab__meta">Loading the chart…</p>
+          <p class="growth-tab__meta">{{ 'emr.s.loadingTheChart' | translate }}</p>
         } @else if (tooOld()) {
           <his-emr-empty
-            message="Growth charts apply to patients under 19."
-            hint="This patient's recorded date of birth puts them outside the paediatric range."
+            [message]="'emr.s.growthChartsApplyToPatientsUnder19' | translate"
+            [hint]="'emr.s.thisPatientSRecordedDateOfBirthPutsThemOutsi' | translate"
           />
         } @else if (chart(); as data) {
           @if (data.measurements.length === 0) {
             <his-emr-empty
-              message="No measurements to plot."
+              [message]="'emr.s.noMeasurementsToPlot' | translate"
               hint="Weight and height recorded with vital signs appear here against the loaded percentile curves."
             />
           } @else {

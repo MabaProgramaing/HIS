@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -41,7 +42,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 @Component({
   selector: 'his-emr-decision-support-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -63,13 +64,11 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 
       <div class="decision-support">
         <header class="decision-support__header">
-          <h1>Decision Support Rules</h1>
+          <h1>{{ 'emr.s.decisionSupportRules' | translate }}</h1>
         </header>
 
         <p class="decision-support__warning">
-          The prescribing checks evaluate only the rules below. Nothing is built in. An empty rule base produces no
-          alerts, and the absence of an alert is never clearance — every rule must come from your own formulary,
-          monographs or pharmacy committee, and it records that source.
+          {{ 'emr.s.thePrescribingChecksEvaluateOnlyTheRulesBelo' | translate }}
         </p>
 
         @if (rules(); as loaded) {
@@ -82,41 +81,40 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
           </p>
         }
 
-        <his-emr-section heading="Knowledge base files" subtitle="licensed content in, provenance out">
+        <his-emr-section [heading]="'emr.s.knowledgeBaseFiles' | translate" subtitle="licensed content in, provenance out">
           <div class="decision-support__files">
-            <gl-button variant="secondary" (pressed)="exportJson()">Export JSON</gl-button>
-            <gl-button variant="secondary" (pressed)="exportCsv('interactions')">Interactions CSV</gl-button>
-            <gl-button variant="secondary" (pressed)="exportCsv('crossReactivity')">Cross-reactivity CSV</gl-button>
-            <gl-button variant="secondary" (pressed)="exportCsv('doseRules')">Dose rules CSV</gl-button>
+            <gl-button variant="secondary" (pressed)="exportJson()">{{ 'emr.s.exportJson' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="exportCsv('interactions')">{{ 'emr.s.interactionsCsv' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="exportCsv('crossReactivity')">{{ 'emr.s.crossReactivityCsv' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="exportCsv('doseRules')">{{ 'emr.s.doseRulesCsv' | translate }}</gl-button>
             @if (canManage()) {
-              <gl-button (pressed)="importOpen.set(!importOpen())">{{ importOpen() ? 'Cancel import' : 'Import…' }}</gl-button>
+              <gl-button (pressed)="importOpen.set(!importOpen())">{{ importOpen() ? ('emr.s.cancelImport' | translate) : ('emr.s.import' | translate) }}</gl-button>
             }
           </div>
 
           @if (importOpen()) {
             <form [formGroup]="importForm" (ngSubmit)="runImport()">
               <label class="decision-support__field decision-support__field--wide" for="ds-import-file">
-                File — the exported JSON, or one section's CSV
+                {{ 'emr.s.fileTheExportedJsonOrOneSectionSCsv' | translate }}
                 <input id="ds-import-file" type="file" accept=".json,.csv" (change)="onImportFile($event)" />
               </label>
 
               @if (pendingCsv()) {
                 <label class="decision-support__field" for="ds-import-section">
-                  Which rules does this CSV carry?
+                  {{ 'emr.s.whichRulesDoesThisCsvCarry' | translate }}
                   <p-select inputId="ds-import-section" formControlName="csvSection" [options]="csvSections" />
                 </label>
               }
 
               <label class="decision-support__field" for="ds-import-mode">
-                Mode
+                {{ 'emr.s.mode' | translate }}
                 <p-select inputId="ds-import-mode" formControlName="mode" [options]="importModes" />
               </label>
               <p class="decision-support__meta">
-                Merge adds alongside the active rules. Replace retires every active rule first — how last
-                year's content is switched off when the new load arrives.
+                {{ 'emr.s.mergeAddsAlongsideTheActiveRulesReplaceRetir' | translate }}
               </p>
 
-              <gl-input label="Content source (publisher, formulary year, committee)" formControlName="source" />
+              <gl-input [label]="'emr.s.contentSourcePublisherFormularyYearCommittee' | translate" formControlName="source" />
 
               <div class="decision-support__form-actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
@@ -146,20 +144,20 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
           }
         </his-emr-section>
 
-        <his-emr-section heading="Import history" [count]="batches().length">
+        <his-emr-section [heading]="'emr.s.importHistory' | translate" [count]="batches().length">
           @if (batches().length === 0) {
-            <his-emr-empty message="Nothing has been imported." hint="Hand-entered rules carry no batch; loaded content appears here with its provenance." />
+            <his-emr-empty [message]="'emr.s.nothingHasBeenImported' | translate" hint="Hand-entered rules carry no batch; loaded content appears here with its provenance." />
           } @else {
             <p-table [value]="batches()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>File</th>
-                  <th>Source</th>
-                  <th>Mode</th>
-                  <th>Loaded</th>
-                  <th>Rules</th>
-                  <th>Status</th>
-                  <th class="decision-support__actions-col">Actions</th>
+                  <th>{{ 'emr.s.file' | translate }}</th>
+                  <th>{{ 'emr.s.source' | translate }}</th>
+                  <th>{{ 'emr.s.mode' | translate }}</th>
+                  <th>{{ 'emr.s.loaded' | translate }}</th>
+                  <th>{{ 'emr.s.rules' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th class="decision-support__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-batch>
@@ -172,7 +170,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   <td><his-emr-status-badge [value]="batch.isRetired ? 'Retired' : 'Active'" /></td>
                   <td class="decision-support__actions-col">
                     @if (canManage() && !batch.isRetired) {
-                      <gl-button variant="danger" (pressed)="retireBatch(batch)">Retire batch</gl-button>
+                      <gl-button variant="danger" (pressed)="retireBatch(batch)">{{ 'emr.s.retireBatch' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
@@ -181,7 +179,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
           }
         </his-emr-section>
 
-        <his-emr-section heading="Drug interactions" [count]="rules()?.interactions?.length ?? null">
+        <his-emr-section [heading]="'emr.s.drugInteractions' | translate" [count]="rules()?.interactions?.length ?? null">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="toggleForm('interaction')">
               {{ openForm() === 'interaction' ? 'Cancel' : 'Add rule' }}
@@ -192,7 +190,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
             <form [formGroup]="interactionForm" (ngSubmit)="createInteraction()">
               <his-emr-clinical-lookup
                 [source]="classSource"
-                label="First side — therapeutic class"
+                [label]="'emr.s.firstSideTherapeuticClass' | translate"
                 [item]="leftClass()"
                 (itemChange)="leftClass.set($event)"
               />
@@ -204,7 +202,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
               <his-emr-clinical-lookup
                 [source]="classSource"
-                label="Second side — therapeutic class"
+                [label]="'emr.s.secondSideTherapeuticClass' | translate"
                 [item]="rightClass()"
                 (itemChange)="rightClass.set($event)"
               />
@@ -216,39 +214,37 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
 
               <label class="decision-support__field" for="ds-interaction-severity">
-                Severity
+                {{ 'emr.s.severity' | translate }}
                 <p-select inputId="ds-interaction-severity" formControlName="severity" [options]="severities" />
               </label>
 
-              <gl-input label="Clinical effect" formControlName="effect" />
-              <gl-input label="Management" formControlName="management" />
-              <gl-input label="Source (formulary, monograph, committee)" formControlName="source" />
+              <gl-input [label]="'emr.s.clinicalEffect' | translate" formControlName="effect" />
+              <gl-input [label]="'emr.s.management' | translate" formControlName="management" />
+              <gl-input [label]="'emr.s.sourceFormularyMonographCommittee' | translate" formControlName="source" />
 
               <div class="decision-support__form-actions">
-                <gl-button [loading]="acting()" [disabled]="!canSaveInteraction()" (pressed)="createInteraction()">
-                  Add rule
-                </gl-button>
+                <gl-button [loading]="acting()" [disabled]="!canSaveInteraction()" (pressed)="createInteraction()">{{ 'emr.s.addRule' | translate }}</gl-button>
               </div>
             </form>
           }
 
           @if (loading()) {
-            <p class="decision-support__meta">Loading rules…</p>
+            <p class="decision-support__meta">{{ 'emr.s.loadingRules' | translate }}</p>
           } @else if ((rules()?.interactions?.length ?? 0) === 0) {
             <his-emr-empty
-              message="No interaction rules are loaded."
-              hint="Until at least one is entered, no interaction can be detected at prescribing."
+              [message]="'emr.s.noInteractionRulesAreLoaded' | translate"
+              [hint]="'emr.s.untilAtLeastOneIsEnteredNoInteractionCanBeDe' | translate"
             />
           } @else if (rules(); as loaded) {
             <p-table [value]="loaded.interactions" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Interaction</th>
-                  <th>Severity</th>
-                  <th>Effect</th>
-                  <th>Management</th>
-                  <th>Source</th>
-                  <th class="decision-support__actions-col">Actions</th>
+                  <th>{{ 'emr.s.interaction' | translate }}</th>
+                  <th>{{ 'emr.s.severity' | translate }}</th>
+                  <th>{{ 'emr.s.effect' | translate }}</th>
+                  <th>{{ 'emr.s.management' | translate }}</th>
+                  <th>{{ 'emr.s.source' | translate }}</th>
+                  <th class="decision-support__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-rule>
@@ -261,7 +257,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   <td class="decision-support__actions-col">
                     @if (canManage()) {
                       <gl-button variant="secondary" (pressed)="setActive('interaction', rule.id, !rule.isActive)">
-                        {{ rule.isActive ? 'Retire' : 'Reinstate' }}
+                        {{ rule.isActive ? ('emr.s.retire' | translate) : ('emr.s.reinstate' | translate) }}
                       </gl-button>
                     }
                   </td>
@@ -271,7 +267,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
           }
         </his-emr-section>
 
-        <his-emr-section heading="Allergy cross-reactivity" [count]="rules()?.crossReactivity?.length ?? null">
+        <his-emr-section [heading]="'emr.s.allergyCrossReactivity' | translate" [count]="rules()?.crossReactivity?.length ?? null">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="toggleForm('cross-reactivity')">
               {{ openForm() === 'cross-reactivity' ? 'Cancel' : 'Add rule' }}
@@ -282,14 +278,14 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
             <form [formGroup]="crossReactivityForm" (ngSubmit)="createCrossReactivity()">
               <his-emr-clinical-lookup
                 [source]="allergenSource"
-                label="Recorded allergen"
+                [label]="'emr.s.recordedAllergen' | translate"
                 [required]="true"
                 [item]="allergen()"
                 (itemChange)="allergen.set($event)"
               />
               <his-emr-clinical-lookup
                 [source]="classSource"
-                label="Cross-reacts with therapeutic class"
+                [label]="'emr.s.crossReactsWithTherapeuticClass' | translate"
                 [item]="crossClass()"
                 (itemChange)="crossClass.set($event)"
               />
@@ -301,36 +297,34 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
 
               <label class="decision-support__field" for="ds-cross-severity">
-                Severity
+                {{ 'emr.s.severity' | translate }}
                 <p-select inputId="ds-cross-severity" formControlName="severity" [options]="severities" />
               </label>
 
-              <gl-input label="Note for the prescriber" formControlName="note" />
-              <gl-input label="Source" formControlName="source" />
+              <gl-input [label]="'emr.s.noteForThePrescriber' | translate" formControlName="note" />
+              <gl-input [label]="'emr.s.source' | translate" formControlName="source" />
 
               <div class="decision-support__form-actions">
-                <gl-button [loading]="acting()" [disabled]="!canSaveCrossReactivity()" (pressed)="createCrossReactivity()">
-                  Add rule
-                </gl-button>
+                <gl-button [loading]="acting()" [disabled]="!canSaveCrossReactivity()" (pressed)="createCrossReactivity()">{{ 'emr.s.addRule' | translate }}</gl-button>
               </div>
             </form>
           }
 
           @if ((rules()?.crossReactivity?.length ?? 0) === 0 && !loading()) {
             <his-emr-empty
-              message="No cross-reactivity rules are loaded."
-              hint="Without these, a recorded allergy only matches drugs whose name contains the allergen."
+              [message]="'emr.s.noCrossReactivityRulesAreLoaded' | translate"
+              [hint]="'emr.s.withoutTheseARecordedAllergyOnlyMatchesDrugs' | translate"
             />
           } @else if (rules(); as loaded) {
             <p-table [value]="loaded.crossReactivity" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Allergen</th>
-                  <th>Cross-reacts with</th>
-                  <th>Severity</th>
-                  <th>Note</th>
-                  <th>Source</th>
-                  <th class="decision-support__actions-col">Actions</th>
+                  <th>{{ 'emr.s.allergen' | translate }}</th>
+                  <th>{{ 'emr.s.crossReactsWith' | translate }}</th>
+                  <th>{{ 'emr.s.severity' | translate }}</th>
+                  <th>{{ 'emr.s.note' | translate }}</th>
+                  <th>{{ 'emr.s.source' | translate }}</th>
+                  <th class="decision-support__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-rule>
@@ -343,7 +337,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   <td class="decision-support__actions-col">
                     @if (canManage()) {
                       <gl-button variant="secondary" (pressed)="setActive('cross-reactivity', rule.id, !rule.isActive)">
-                        {{ rule.isActive ? 'Retire' : 'Reinstate' }}
+                        {{ rule.isActive ? ('emr.s.retire' | translate) : ('emr.s.reinstate' | translate) }}
                       </gl-button>
                     }
                   </td>
@@ -353,7 +347,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
           }
         </his-emr-section>
 
-        <his-emr-section heading="Dose limits" [count]="rules()?.doseRules?.length ?? null">
+        <his-emr-section [heading]="'emr.s.doseLimits' | translate" [count]="rules()?.doseRules?.length ?? null">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="toggleForm('dose')">
               {{ openForm() === 'dose' ? 'Cancel' : 'Add rule' }}
@@ -364,14 +358,14 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
             <form [formGroup]="doseForm" (ngSubmit)="createDoseRule()">
               <his-emr-clinical-lookup
                 [source]="medicationSource"
-                label="Medication"
+                [label]="'emr.s.medication' | translate"
                 [required]="true"
                 [item]="doseMedication()"
                 (itemChange)="doseMedication.set($event)"
               />
               <his-emr-clinical-lookup
                 [source]="doseUnitSource"
-                label="Dose unit"
+                [label]="'emr.s.doseUnit2' | translate"
                 [item]="doseUnit()"
                 (itemChange)="doseUnit.set($event)"
               />
@@ -382,56 +376,56 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   inputId="ds-dose-route"
                   formControlName="route"
                   [options]="routes"
-                  placeholder="All routes"
+                  [placeholder]="'emr.s.allRoutes' | translate"
                   [showClear]="true"
                 />
               </label>
 
               <label class="decision-support__field" for="ds-dose-min-age">
-                Minimum age (years)
+                {{ 'emr.s.minimumAgeYears' | translate }}
                 <p-inputnumber inputId="ds-dose-min-age" formControlName="minAgeYears" [min]="0" [max]="130" />
               </label>
               <label class="decision-support__field" for="ds-dose-max-age">
-                Maximum age (years)
+                {{ 'emr.s.maximumAgeYears' | translate }}
                 <p-inputnumber inputId="ds-dose-max-age" formControlName="maxAgeYears" [min]="0" [max]="130" />
               </label>
               <label class="decision-support__field" for="ds-dose-min">
-                Minimum single dose
+                {{ 'emr.s.minimumSingleDose' | translate }}
                 <p-inputnumber inputId="ds-dose-min" formControlName="minSingleDose" [min]="0" [maxFractionDigits]="4" />
               </label>
               <label class="decision-support__field" for="ds-dose-max">
-                Maximum single dose
+                {{ 'emr.s.maximumSingleDose' | translate }}
                 <p-inputnumber inputId="ds-dose-max" formControlName="maxSingleDose" [min]="0" [maxFractionDigits]="4" />
               </label>
               <label class="decision-support__field" for="ds-dose-per-kg">
-                Maximum per kg (weight-based)
+                {{ 'emr.s.maximumPerKgWeightBased' | translate }}
                 <p-inputnumber inputId="ds-dose-per-kg" formControlName="maxSingleDosePerKg" [min]="0" [maxFractionDigits]="4" />
               </label>
 
-              <gl-input label="Source" formControlName="source" />
+              <gl-input [label]="'emr.s.source' | translate" formControlName="source" />
 
               <div class="decision-support__form-actions">
-                <gl-button [loading]="acting()" [disabled]="!canSaveDoseRule()" (pressed)="createDoseRule()">Add rule</gl-button>
+                <gl-button [loading]="acting()" [disabled]="!canSaveDoseRule()" (pressed)="createDoseRule()">{{ 'emr.s.addRule' | translate }}</gl-button>
               </div>
             </form>
           }
 
           @if ((rules()?.doseRules?.length ?? 0) === 0 && !loading()) {
             <his-emr-empty
-              message="No dose limits are loaded."
-              hint="Weight-based limits are what make dose checking useful on a children's ward."
+              [message]="'emr.s.noDoseLimitsAreLoaded' | translate"
+              [hint]="'emr.s.weightBasedLimitsAreWhatMakeDoseCheckingUsef' | translate"
             />
           } @else if (rules(); as loaded) {
             <p-table [value]="loaded.doseRules" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Medication</th>
-                  <th>Route</th>
-                  <th>Age band</th>
-                  <th>Single dose</th>
-                  <th>Per kg</th>
-                  <th>Source</th>
-                  <th class="decision-support__actions-col">Actions</th>
+                  <th>{{ 'emr.s.medication' | translate }}</th>
+                  <th>{{ 'emr.s.route' | translate }}</th>
+                  <th>{{ 'emr.s.ageBand' | translate }}</th>
+                  <th>{{ 'emr.s.singleDose' | translate }}</th>
+                  <th>{{ 'emr.s.perKg' | translate }}</th>
+                  <th>{{ 'emr.s.source' | translate }}</th>
+                  <th class="decision-support__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-rule>
@@ -445,7 +439,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   <td class="decision-support__actions-col">
                     @if (canManage()) {
                       <gl-button variant="secondary" (pressed)="setActive('dose', rule.id, !rule.isActive)">
-                        {{ rule.isActive ? 'Retire' : 'Reinstate' }}
+                        {{ rule.isActive ? ('emr.s.retire' | translate) : ('emr.s.reinstate' | translate) }}
                       </gl-button>
                     }
                   </td>
