@@ -221,18 +221,30 @@ gl-app-shell-layout .gl-shell__main {
   th {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: var(--gl-z-sticky);
     background: var(--gl-color-surface);
     color: var(--gl-color-text-muted);
     font-size: var(--gl-font-size-sm);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    font-weight: var(--gl-font-weight-semibold);
+
+    // Deliberately not uppercase. Headers here label drug names and item codes, and forcing caps
+    // removes the word shapes people scan by -- "Amoxicillin 500mg" is found faster than
+    // "AMOXICILLIN 500MG". Weight and colour carry the hierarchy instead.
+    letter-spacing: normal;
     border-bottom: 1px solid var(--gl-color-border);
   }
 
+  // Density is a token pair so one rule covers every table in the module. The selector is written
+  // through PrimeNG's own tbody/thead wrappers rather than as a bare `td`: PrimeNG styles cells as
+  // `.p-datatable-tbody > tr > td`, which outranks a plain `.inventory-table td`, so the shorter
+  // rule would compile fine and silently lose.
+  .p-datatable-thead > tr > th,
+  .p-datatable-tbody > tr > td {
+    padding: var(--gl-table-cell-padding-y) var(--gl-table-cell-padding-x);
+  }
+
   tbody tr {
-    transition: background-color 0.12s ease;
+    transition: background-color var(--gl-duration-fast) var(--gl-ease-standard);
   }
 
   tbody tr:hover {
