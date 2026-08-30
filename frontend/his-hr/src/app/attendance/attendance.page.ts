@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,10 +10,17 @@ import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
-import { ATTENDANCE_SOURCES, AttendanceRecord, MANUAL_ATTENDANCE_SOURCES, PUNCH_TYPES, RawAttendanceTransaction } from './attendance.models';
+import {
+  ATTENDANCE_SOURCES,
+  AttendanceRecalculationBacklogItem,
+  AttendanceRecord,
+  MANUAL_ATTENDANCE_SOURCES,
+  PUNCH_TYPES,
+  RawAttendanceTransaction,
+} from './attendance.models';
 import { AttendanceService } from './attendance.service';
 
-type AttendanceTab = 'records' | 'raw';
+type AttendanceTab = 'records' | 'raw' | 'backlog';
 
 @Component({
   selector: 'his-hr-attendance-page',
@@ -42,28 +50,31 @@ type AttendanceTab = 'records' | 'raw';
           <p-tablist>
             <p-tab value="records">{{ 'attendance.tabs.records' | translate }}</p-tab>
             <p-tab value="raw">{{ 'attendance.tabs.raw' | translate }}</p-tab>
+            <p-tab value="backlog">{{ 'attendance.tabs.backlog' | translate }}</p-tab>
           </p-tablist>
         </p-tabs>
 
-        <div class="eval-page__row">
-          <label class="master-data-page__field" for="attendance-employee-filter">
-            {{ 'attendance.employee' | translate }}
-            <p-select
-              inputId="attendance-employee-filter"
-              [(ngModel)]="employeeIdFilter"
-              [ngModelOptions]="{ standalone: true }"
-              [options]="employees()"
-              optionLabel="fullName"
-              optionValue="id"
-              [placeholder]="'attendance.allEmployees' | translate"
-              [showClear]="true"
-              [filter]="true"
-              fluid
-            />
-          </label>
-          <gl-input [label]="'attendance.from' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
-          <gl-input [label]="'attendance.to' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
-        </div>
+        @if (activeTab() !== 'backlog') {
+          <div class="eval-page__row">
+            <label class="master-data-page__field" for="attendance-employee-filter">
+              {{ 'attendance.employee' | translate }}
+              <p-select
+                inputId="attendance-employee-filter"
+                [(ngModel)]="employeeIdFilter"
+                [ngModelOptions]="{ standalone: true }"
+                [options]="employees()"
+                optionLabel="fullName"
+                optionValue="id"
+                [placeholder]="'attendance.allEmployees' | translate"
+                [showClear]="true"
+                [filter]="true"
+                fluid
+              />
+            </label>
+            <gl-input [label]="'attendance.from' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateFromFilter" [ngModelOptions]="{ standalone: true }" />
+            <gl-input [label]="'attendance.to' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="dateToFilter" [ngModelOptions]="{ standalone: true }" />
+          </div>
+        }
 
         @if (activeTab() === 'records') {
           <div class="eval-page__actions">
@@ -207,6 +218,39 @@ type AttendanceTab = 'records' | 'raw';
             </p-table>
           </section>
         }
+
+        @if (activeTab() === 'backlog') {
+          <section class="master-data-page__card">
+            <div class="master-data-page__card-header">
+              <h2 class="master-data-page__card-title">{{ 'attendance.backlog.title' | translate }}</h2>
+              <gl-button variant="secondary" (pressed)="loadBacklog()">{{ 'attendance.applyFilter' | translate }}</gl-button>
+            </div>
+            <p>{{ 'attendance.backlog.description' | translate }}</p>
+            <p-table [value]="backlog()" [rowHover]="true">
+              <ng-template #header>
+                <tr>
+                  <th>{{ 'attendance.employee' | translate }}</th>
+                  <th>{{ 'attendance.backlog.columnDate' | translate }}</th>
+                  <th>{{ 'attendance.backlog.columnDetectedAt' | translate }}</th>
+                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-b>
+                <tr>
+                  <td>{{ b.employeeName }}</td>
+                  <td>{{ b.attendanceDate }}</td>
+                  <td>{{ b.detectedAt.substring(0, 16) }}</td>
+                  <td class="master-data-page__actions-col">
+                    <gl-button variant="ghost" (pressed)="createAdjustmentFor(b)">{{ 'attendance.backlog.createAdjustment' | translate }}</gl-button>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="master-data-page__empty">{{ 'attendance.backlog.empty' | translate }}</td></tr>
+              </ng-template>
+            </p-table>
+          </section>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -217,6 +261,7 @@ export class AttendancePage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   protected readonly punchTypes = computed(() => {
     this.translate.currentLang();
@@ -230,6 +275,7 @@ export class AttendancePage {
   protected readonly employees = signal<Employee[]>([]);
   protected readonly records = signal<AttendanceRecord[]>([]);
   protected readonly rawTransactions = signal<RawAttendanceTransaction[]>([]);
+  protected readonly backlog = signal<AttendanceRecalculationBacklogItem[]>([]);
   protected readonly recalculating = signal(false);
   protected readonly recordingPunch = signal(false);
 
@@ -256,8 +302,14 @@ export class AttendancePage {
   }
 
   protected onTabChange(value: string | number | undefined): void {
-    if (value !== undefined) {
-      this.activeTab.set(value as AttendanceTab);
+    if (value === undefined) {
+      return;
+    }
+
+    this.activeTab.set(value as AttendanceTab);
+
+    if (value === 'backlog' && this.backlog().length === 0) {
+      this.loadBacklog();
     }
   }
 
@@ -283,6 +335,17 @@ export class AttendancePage {
       next: (transactions) => this.rawTransactions.set([...transactions]),
       error: () => this.toastService.error(this.translate.instant('attendance.toast.loadRawFailed')),
     });
+  }
+
+  protected loadBacklog(): void {
+    this.attendanceService.getRecalculationBacklog().subscribe({
+      next: (items) => this.backlog.set([...items]),
+      error: () => this.toastService.error(this.translate.instant('attendance.toast.loadBacklogFailed')),
+    });
+  }
+
+  protected createAdjustmentFor(item: AttendanceRecalculationBacklogItem): void {
+    this.router.navigate(['/attendance-adjustments'], { queryParams: { employeeId: item.employeeId, attendanceDate: item.attendanceDate } });
   }
 
   protected recalculate(): void {

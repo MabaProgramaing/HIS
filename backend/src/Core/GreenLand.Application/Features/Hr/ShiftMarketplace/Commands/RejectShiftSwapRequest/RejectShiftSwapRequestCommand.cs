@@ -3,7 +3,10 @@ using GreenLand.Application.Common.Models;
 
 namespace GreenLand.Application.Features.Hr.ShiftMarketplace.Commands.RejectShiftSwapRequest;
 
-public sealed record RejectShiftSwapRequestCommand(Guid Id, Guid DecidedByEmployeeId, string? Comments) : ICommand<Result>, IRequirePermission
+public sealed record RejectShiftSwapRequestCommand(Guid Id, Guid DecidedByEmployeeId, string? Comments)
+    : ICommand<Result>, IRequirePermission, IRequireCallerAsApprover
 {
     public string PermissionCode => "hr:shift-marketplace:write";
+
+    Guid IRequireCallerAsApprover.ApproverId => DecidedByEmployeeId;
 }

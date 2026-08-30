@@ -948,6 +948,7 @@
       "calculate": "احتساب",
       "validate": "التحقق",
       "recalculate": "إعادة الاحتساب",
+      "acknowledgeExceptions": "أقر بهذه الاستثناءات وأرغب بالمتابعة رغم ذلك",
       "completeExceptionReview": "إنهاء مراجعة الاستثناءات",
       "submitForApproval": "إرسال للاعتماد",
       "lock": "إغلاق",
@@ -955,8 +956,8 @@
       "cancelRun": "إلغاء الدورة",
       "reverse": "عكس الدورة",
       "decisionTitle": "القرار ({{stage}})",
-      "approvingAs": "الموافقة كـ",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "commentsLabel": "الملاحظات / سبب الرفض",
       "approve": "اعتماد",
       "reject": "رفض",
@@ -1071,7 +1072,7 @@
       "percentageOfBasicSalary": "نسبة من الراتب الأساسي",
       "percentageOfGrossEarnings": "نسبة من إجمالي الاستحقاقات",
       "overtimeHoursRate": "سعر ساعات العمل الإضافي",
-      "lateMinutesRate": "سعر دقائق التأخير",
+      "lateMinutesRate": "سعر دقائق التأخير (غير فعّال -- التأخير صار يُخصم من رصيد الإجازة بدلاً منه)",
       "unpaidLeaveDaysRate": "سعر أيام الإجازة بدون راتب",
       "nightMinutesRate": "سعر دقائق العمل الليلي",
       "weekendMinutesRate": "سعر دقائق عطلة نهاية الأسبوع",
@@ -1135,10 +1136,19 @@
       "generateButton": "إنشاء",
       "listTitle": "القيود المحاسبية",
       "columnPayrollRun": "دورة الرواتب",
+      "columnBatchNumber": "رقم الدفعة",
+      "columnStatus": "الحالة",
       "columnPostedAt": "تاريخ الترحيل",
+      "columnExportedAt": "تاريخ التصدير",
       "columnTotalDebits": "إجمالي المدين",
       "columnTotalCredits": "إجمالي الدائن",
       "empty": "لا توجد قيود محاسبية بعد.",
+      "markExported": "تعليم كمُصدَّر",
+      "checksumLabel": "بصمة التحقق:",
+      "statuses": {
+        "draft": "مسودة",
+        "exported": "تم التصدير"
+      },
       "linesTitle": "البنود",
       "columnAccount": "الحساب",
       "columnDebit": "مدين",
@@ -1152,7 +1162,9 @@
       "mappingDeactivated": "تم إلغاء تفعيل الربط.",
       "mappingUpdateStatusFailed": "فشل تحديث حالة الربط.",
       "journalEntryGenerated": "تم إنشاء القيد المحاسبي.",
-      "journalEntryGenerateFailed": "فشل إنشاء القيد المحاسبي."
+      "journalEntryGenerateFailed": "فشل إنشاء القيد المحاسبي.",
+      "journalEntryMarkedExported": "تم تعليم القيد المحاسبي كمُصدَّر.",
+      "journalEntryMarkExportedFailed": "فشل تعليم القيد المحاسبي كمُصدَّر."
     }
   },
   "payrollBankPayments": {
@@ -1332,8 +1344,8 @@
     "detail": {
       "disburse": "صرف القرض",
       "decisionTitle": "القرار",
-      "approvingAs": "الموافقة بصفة",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "rejectionReason": "سبب الرفض",
       "rejectionReasonPlaceholder": "مطلوب فقط في حال الرفض",
       "approve": "موافقة",
@@ -1400,8 +1412,8 @@
       "markReimbursed": "تحديد كمسدَّد",
       "cancelClaim": "إلغاء الطلب",
       "decisionTitle": "القرار",
-      "approvingAs": "الموافقة بصفة",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "commentsLabel": "ملاحظات / سبب الرفض",
       "approve": "موافقة",
       "reject": "رفض",
@@ -1487,8 +1499,8 @@
       "submit": "إرسال",
       "cancelRequest": "إلغاء الطلب",
       "decision": "القرار",
-      "approvingAs": "الموافقة بصفة",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "commentsOrRejectionReason": "ملاحظات / سبب الرفض",
       "approve": "موافقة",
       "reject": "رفض",
@@ -1936,7 +1948,13 @@
       "saveScores": "حفظ الدرجات",
       "sectionAcknowledge": "الإقرار",
       "acknowledge": "إقرار",
-      "sectionDetails": "التفاصيل"
+      "sectionDetails": "التفاصيل",
+      "skipSelfAssessment": "تخطي التقييم الذاتي",
+      "completeCalibration": "إنهاء المعايرة",
+      "awaitingSelfAssessment": "بانتظار التقييم الذاتي من الموظف، أو يمكن تخطيه للانتقال مباشرة إلى تقييم المدير.",
+      "awaitingCalibration": "بانتظار المعايرة. سجّل تعديل الدرجة من صفحة جلسات المعايرة، أو أنهِ المعايرة إذا لم يكن هناك تعديل مطلوب.",
+      "sectionSelfAssessment": "التقييم الذاتي",
+      "selfAssessmentSkipped": "تم تخطي التقييم الذاتي لهذا التقييم."
     },
     "ratings": {
       "goalsScoreLabel": "درجة الأهداف",
@@ -1962,7 +1980,9 @@
     },
     "statuses": {
       "draft": "مسودة",
+      "selfReview": "تقييم ذاتي",
       "inProgress": "قيد التنفيذ",
+      "calibration": "معايرة",
       "submitted": "مُرسل",
       "acknowledged": "تم الإقرار"
     },
@@ -1974,7 +1994,9 @@
       "recordScoresFailed": "فشل تسجيل الدرجات.",
       "submitted": "تم إرسال التقييم.",
       "acknowledged": "تم الإقرار بالتقييم.",
-      "actionInvalid": "هذا الإجراء غير متاح حاليًا."
+      "actionInvalid": "هذا الإجراء غير متاح حاليًا.",
+      "selfAssessmentSkipped": "تم تخطي التقييم الذاتي.",
+      "calibrationCompleted": "تم إنهاء المعايرة."
     }
   },
   "performanceReviewCycles": {
@@ -2900,8 +2922,8 @@
     "detail": {
       "awaiting": "بانتظار",
       "decisionTitle": "القرار ({{stage}})",
-      "approver": "المعتمِد",
-      "selectApprover": "اختر المعتمِد...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approve": "اعتماد",
       "reject": "رفض",
@@ -3195,8 +3217,8 @@
       "attachmentPlaceholder": "اختياري، من مستندات الموظف",
       "selectEmployee": "اختر الموظف...",
       "selectLeaveType": "اختر نوع الإجازة...",
-      "approver": "المعتمِد",
-      "selectApprover": "اختر المعتمِد...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "الملاحظات / سبب الرفض"
     },
     "list": {
@@ -3207,6 +3229,7 @@
       "columnDates": "التواريخ",
       "columnDays": "الأيام",
       "columnStage": "المرحلة",
+      "routedThroughWorkflowPlatform": "عبر منصة سير العمل",
       "noResults": "لا توجد طلبات إجازة بعد.",
       "paid": "مدفوعة",
       "unpaid": "غير مدفوعة"
@@ -3217,6 +3240,7 @@
       "awaiting": "بانتظار",
       "by": "من قبل",
       "decisionSection": "القرار ({{stage}})",
+      "routedThroughWorkflowPlatform": "هذا الطلب مُوجَّه حالياً عبر منصة سير عمل الموافقات. اتخذ القرار من مهام سير العمل الخاصة بك بدلاً من هنا.",
       "cancelRequest": "إلغاء الطلب",
       "approve": "موافقة",
       "reject": "رفض",
@@ -3983,8 +4007,8 @@
       "submitForApproval": "إرسال للموافقة",
       "withdraw": "سحب",
       "governanceDecision": "قرار الحوكمة",
-      "approver": "المعتمِد",
-      "selectApprover": "اختر المعتمِد...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approveStage": "اعتماد المرحلة",
       "reject": "رفض",
@@ -5135,7 +5159,8 @@
       "title": "الاعتمادات",
       "new": "+ اعتماد جديد",
       "allStatuses": "كل الحالات",
-      "showExpiring": "عرض المنتهية قريبًا (90 يومًا)",
+      "expiringWithinDays": "تنتهي خلال (يوم)",
+      "showExpiring": "عرض المنتهية قريبًا",
       "clear": "مسح",
       "complianceTitle": "فحص الامتثال للاعتمادات",
       "complianceDescription": "يقارن هذا الفحص بين متطلبات وظيفة الموظف (محرك قواعد العمل، الفئة \"Credentialing.RequiredForJob\") والاعتمادات المسجلة له حاليًا.",
@@ -5783,7 +5808,14 @@
       "empty": "لا توجد تقييمات أداء.",
       "cycle": "دورة التقييم",
       "reviewer": "المقيّم",
-      "overallScore": "الدرجة الإجمالية"
+      "overallScore": "الدرجة الإجمالية",
+      "selfAssessmentTitle": "التقييم الذاتي — {{cycle}}",
+      "selfAssessmentComments": "ملاحظات",
+      "submitSelfAssessment": "إرسال التقييم الذاتي",
+      "toast": {
+        "selfAssessmentSubmitted": "تم إرسال التقييم الذاتي.",
+        "selfAssessmentFailed": "فشل إرسال التقييم الذاتي."
+      }
     },
     "letters": {
       "title": "خطاباتي",
@@ -5896,7 +5928,8 @@
       "reject": "رفض",
       "terminate": "إنهاء",
       "approveTitle": "الموافقة على {{plan}}",
-      "approvingAs": "الموافقة باسم",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "cardNumber": "رقم البطاقة",
       "confirmApproval": "تأكيد الموافقة",
       "rejectTitle": "رفض {{plan}}",
@@ -6004,9 +6037,13 @@
     "types": {
       "newTitle": "نوع إجازة جديد",
       "paidLeave": "إجازة مدفوعة الأجر",
+      "lateArrivalDeduction": "اخصم من رصيد نوع الإجازة هذا عند التأخير (بدل خصم الراتب)",
       "addButton": "إضافة نوع إجازة",
       "listTitle": "أنواع الإجازات",
       "columnPaid": "مدفوعة الأجر",
+      "columnLateArrivalDeduction": "خصم التأخير",
+      "setLateArrivalDeduction": "استخدام لخصم التأخير",
+      "unsetLateArrivalDeduction": "إيقاف الاستخدام لخصم التأخير",
       "paid": "مدفوعة الأجر",
       "unpaid": "غير مدفوعة الأجر",
       "empty": "لا توجد أنواع إجازات بعد.",
@@ -6015,7 +6052,9 @@
         "createFailed": "فشل إنشاء نوع الإجازة.",
         "activated": "تم تفعيل نوع الإجازة.",
         "deactivated": "تم إلغاء تفعيل نوع الإجازة.",
-        "updateStatusFailed": "فشل تحديث حالة نوع الإجازة."
+        "updateStatusFailed": "فشل تحديث حالة نوع الإجازة.",
+        "updated": "تم تحديث نوع الإجازة.",
+        "updateFailed": "فشل تحديث نوع الإجازة."
       }
     },
     "policies": {
@@ -6620,8 +6659,8 @@
       "resume": "استئناف",
       "compareCandidates": "مقارنة المرشحين",
       "approvalDecisionTitle": "قرار الموافقة (مرحلة {{stage}})",
-      "approver": "الموافق",
-      "selectApprover": "اختر الموافق...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approveStage": "اعتماد المرحلة",
       "reject": "رفض",
@@ -6769,7 +6808,8 @@
     "title": "الحضور",
     "tabs": {
       "records": "سجلات الحضور",
-      "raw": "الحركات الخام"
+      "raw": "الحركات الخام",
+      "backlog": "تراكم إعادة الاحتساب"
     },
     "employee": "الموظف",
     "allEmployees": "كل الموظفين",
@@ -6806,6 +6846,14 @@
       "columnLocation": "الموقع",
       "empty": "لا توجد حركات خام لهذا النطاق الزمني."
     },
+    "backlog": {
+      "title": "تراكم إعادة الاحتساب",
+      "description": "بصمات تم تسجيلها ضمن فترة حضور مغلقة ولم يُعَد احتساب سجل الحضور المرتبط بها لتعكسها. يجب تقديم طلب تعديل حضور لتصحيح كل تاريخ.",
+      "columnDate": "التاريخ",
+      "columnDetectedAt": "تاريخ الاكتشاف",
+      "createAdjustment": "إنشاء طلب تعديل",
+      "empty": "لا يوجد تراكم لإعادة الاحتساب. جميع البصمات المسجّلة منعكسة في سجلات الحضور."
+    },
     "punchTypes": {
       "checkIn": "حضور",
       "checkOut": "انصراف",
@@ -6826,6 +6874,7 @@
     "toast": {
       "loadRecordsFailed": "فشل تحميل سجلات الحضور.",
       "loadRawFailed": "فشل تحميل الحركات الخام.",
+      "loadBacklogFailed": "فشل تحميل تراكم إعادة الاحتساب.",
       "recalculated": "تم إعادة احتساب الحضور.",
       "recalculateFailed": "فشل إعادة احتساب الحضور.",
       "punchRecorded": "تم تسجيل البصمة.",
@@ -6850,7 +6899,8 @@
       "reason": "السبب: {{reason}}",
       "decidedBy": "تم البت من قبل {{approverName}}",
       "validatedActual": "المدة الفعلية الموثّقة: {{minutes}} دقيقة",
-      "approver": "المعتمِد",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approveButton": "موافقة",
       "rejectButton": "رفض",

@@ -1,4 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Hr.LeaveBalances;
+using GreenLand.Application.Features.Hr.LeavePolicies;
 using GreenLand.Application.Features.Hr.LoansAndAdvances;
 using GreenLand.Application.Features.Hr.Payslips.Specifications;
 using GreenLand.Domain.Entities.Hr;
@@ -20,7 +22,16 @@ namespace GreenLand.Application.Features.Hr.PayrollRuns;
 ///
 /// Only pays <see cref="OvertimeRequest"/> rows already <see cref="OvertimeStatus.Validated"/> -- an
 /// unvalidated overtime request is a payroll *exception*, not silently-paid overtime, since Phase 6 built
-/// the Validate step specifically so payroll would have an authorized number. <see cref="PayrollSourceEventType.LeaveEncashment"/>
+/// the Validate step specifically so payroll would have an authorized number.
+///
+/// Spec §18.2 premium mutual exclusion, extended to Overtime: a weekend/holiday day's Weekend/Holiday
+/// minutes cover every minute actually worked that day (<c>AttendanceCalculator</c> derives them from the
+/// same raw workingMinutes overtime is measured against), so paying full overtime AND the full weekend/
+/// holiday premium for the same overlapping minutes would double-pay them. Each <see cref="OvertimeRequest.OvertimeDate"/>'s
+/// validated minutes are subtracted from that specific day's Weekend/Holiday minutes before the period
+/// total feeds <c>WeekendMinutesRate</c>/<c>HolidayMinutesRate</c> -- overtime itself is still paid in full
+/// via <c>OvertimeHoursRate</c>, so no minute goes unpaid, it just isn't paid under two premiums at once.
+/// <see cref="PayrollSourceEventType.LeaveEncashment"/>
 /// is deliberately never auto-computed here (see <c>AddManualPayslipLineCommand</c>) -- unlike a call-back or
 /// on-call event, "how many days to encash this run" has no natural period-based trigger; it is always a
 /// discrete, HR-specified amount.
@@ -38,10 +49,25 @@ namespace GreenLand.Application.Features.Hr.PayrollRuns;
 /// Reversing a run does not credit a loan's balance back (<c>ReversePayrollRunCommandHandler</c> generically
 /// negates every existing line's amount without re-deriving domain-specific side effects); an honest scoping
 /// gap, not a fabricated integration, documented here rather than silently left ambiguous.
+///
+/// Late-arrival minutes (spec §18) no longer dock pay via <see cref="PayrollCalculationMethod.LateMinutesRate"/>
+/// (a deliberate, permanent no-op now) -- per an explicit user policy decision, they instead draw down the
+/// balance of whichever active <see cref="LeaveType"/> an admin has flagged
+/// (<see cref="LeaveType.IsUsedForLateArrivalDeduction"/>), converting minutes to a day-fraction against each
+/// day's own <see cref="AttendanceRecord.RequiredMinutes"/> (8 hours late on an 8-hour day is a full day, 5
+/// hours late is 5/8). Posted as a <see cref="LeaveLedgerEntryType.Adjustment"/> (the only entry type that
+/// moves <see cref="LeaveBalance.RemainingBalance"/> directly without a prior <see cref="LeaveLedgerEntryType.Reservation"/>,
+/// matching how an HR correction already works) via <see cref="LeaveLedgerPoster"/>, capped by the matched
+/// <see cref="LeavePolicy"/>'s own negative-balance rule (never rejected outright -- a system-computed
+/// deduction capping itself and flagging the shortfall as a payroll exception is safer than either failing
+/// the whole run or silently going more negative than policy allows). No leave type configured, no governing
+/// policy, or a negative-balance cap are all reported as a payroll exception (the same soft-exception
+/// treatment already given to unvalidated overtime), never a hard failure.
 /// </summary>
 public static class PayrollCalculationRunner
 {
     private const string LoanRepaymentCode = "LOAN";
+    private const string LateArrivalReferenceType = "PayrollRun-LateArrival";
 
     public sealed record EmployeeCalculationResult(bool Success, string? ExceptionMessage);
 
@@ -92,9 +118,13 @@ public static class PayrollCalculationRunner
         var periodStart = run.PayPeriodStart;
         var periodEnd = run.PayPeriodEnd;
 
-        var validatedOvertimeMinutes = await dbContext.OvertimeRequests.AsNoTracking()
+        var validatedOvertimeByDate = await dbContext.OvertimeRequests.AsNoTracking()
             .Where(o => o.EmployeeId == employeeId && o.Status == OvertimeStatus.Validated && o.OvertimeDate >= periodStart && o.OvertimeDate <= periodEnd)
-            .SumAsync(o => (int?)o.ValidatedActualMinutes, cancellationToken) ?? 0;
+            .GroupBy(o => o.OvertimeDate)
+            .Select(g => new { Date = g.Key, Minutes = g.Sum(o => o.ValidatedActualMinutes ?? 0) })
+            .ToDictionaryAsync(x => x.Date, x => x.Minutes, cancellationToken);
+
+        var validatedOvertimeMinutes = validatedOvertimeByDate.Values.Sum();
 
         var unvalidatedOvertimeCount = await dbContext.OvertimeRequests.AsNoTracking()
             .CountAsync(o => o.EmployeeId == employeeId && o.Status == OvertimeStatus.Approved && o.OvertimeDate >= periodStart && o.OvertimeDate <= periodEnd, cancellationToken);
@@ -103,10 +133,19 @@ public static class PayrollCalculationRunner
             .Where(a => a.EmployeeId == employeeId && a.AttendanceDate >= periodStart && a.AttendanceDate <= periodEnd)
             .ToListAsync(cancellationToken);
 
-        var lateMinutes = attendanceRecords.Sum(a => a.LateMinutes);
         var nightMinutes = attendanceRecords.Sum(a => a.NightMinutes);
-        var weekendMinutes = attendanceRecords.Sum(a => a.WeekendMinutes);
-        var holidayMinutes = attendanceRecords.Sum(a => a.HolidayMinutes);
+
+        // Spec §18.2 premium mutual exclusion, extended: a day's Weekend/Holiday minutes already count every
+        // minute actually worked that day, overtime included (AttendanceCalculator.Calculate derives both from
+        // the same raw workingMinutes) -- so validated overtime paid for a weekend/holiday day would otherwise
+        // ALSO draw the weekend/holiday premium for the exact same minutes. Each day's own validated overtime
+        // (matched by OvertimeRequest.OvertimeDate, the real per-day linkage that already exists) is subtracted
+        // from that day's Weekend/Holiday minutes before the period total is paid; overtime itself is still paid
+        // in full via OvertimeHoursRate below, so no minute goes unpaid, it just isn't paid twice.
+        var weekendMinutes = attendanceRecords.Sum(a =>
+            Math.Max(0, a.WeekendMinutes - validatedOvertimeByDate.GetValueOrDefault(a.AttendanceDate)));
+        var holidayMinutes = attendanceRecords.Sum(a =>
+            Math.Max(0, a.HolidayMinutes - validatedOvertimeByDate.GetValueOrDefault(a.AttendanceDate)));
 
         var unpaidLeaveRequests = await (
             from l in dbContext.LeaveRequests.AsNoTracking()
@@ -161,6 +200,7 @@ public static class PayrollCalculationRunner
             .Sum(a => a.Allowance ?? 0m);
 
         var lines = new List<(PayrollComponent? Component, string CodeSnapshot, string NameSnapshot, PayrollComponentType Type, decimal Amount)>();
+        var exceptionParts = new List<string>();
 
         // The synthetic "Basic Salary" line every payslip gets -- sourced from the contract, not the
         // catalog, so there is no PayrollComponent row to reference. Counted first so a
@@ -194,7 +234,12 @@ public static class PayrollCalculationRunner
                     break;
 
                 case PayrollCalculationMethod.LateMinutesRate:
-                    amount = (component.RateValue ?? 0) * lateMinutes;
+                    // Deliberately always zero: late-arrival minutes no longer dock pay -- they draw down
+                    // the admin-designated leave type's balance instead (see the automatic deduction block
+                    // below), per an explicit user policy decision. This enum member is kept (never removed,
+                    // per this build's append-only-enum convention) so an already-configured PayrollComponent
+                    // row referencing it fails softly (zero amount, no line) rather than erroring.
+                    amount = 0;
                     break;
 
                 case PayrollCalculationMethod.UnpaidLeaveDaysRate:
@@ -361,6 +406,90 @@ public static class PayrollCalculationRunner
             }
         }
 
+        // Late-arrival minutes draw down the admin-designated leave type's balance instead of docking pay
+        // (see the LateMinutesRate no-op above). A day's own RequiredMinutes -- already computed by the
+        // Attendance Engine, and the same denominator OvertimeMinutes is measured against -- is the natural
+        // "how many minutes make a full day" conversion factor: 8 hours late on an 8-hour required day is a
+        // full day, 5 hours late is 5/8 of a day. Skipped for a retroactive/back-pay/adjustment run for the
+        // same reason loan installments are: a correction to a past period's rates must never re-trigger a
+        // fresh leave deduction for attendance the original run already processed. Idempotent per run via
+        // the posted LeaveLedgerEntry's own ReferenceType/ReferenceId (mirroring the loan ledger's own
+        // dedup), since a recalculation of the same still-open run must not double-deduct.
+        if (run.AdjustsPayrollRunId is null)
+        {
+            var lateArrivalAlreadyPosted = await dbContext.LeaveLedgerEntries.AsNoTracking()
+                .AnyAsync(e => e.EmployeeId == employeeId && e.ReferenceType == LateArrivalReferenceType && e.ReferenceId == run.Id, cancellationToken);
+
+            if (!lateArrivalAlreadyPosted)
+            {
+                var lateArrivalDayFraction = Math.Round(
+                    attendanceRecords
+                        .Where(a => a.LateMinutes > 0 && a.RequiredMinutes > 0)
+                        .Sum(a => Math.Min(1m, (decimal)a.LateMinutes / a.RequiredMinutes)),
+                    2, MidpointRounding.AwayFromZero);
+
+                if (lateArrivalDayFraction > 0)
+                {
+                    var deductionLeaveType = await dbContext.LeaveTypes.AsNoTracking()
+                        .Where(lt => lt.IsActive && lt.IsUsedForLateArrivalDeduction)
+                        .OrderBy(lt => lt.Id)
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (deductionLeaveType is null)
+                    {
+                        exceptionParts.Add(
+                            $"{employee.Name.FirstName} {employee.Name.LastName} has {lateArrivalDayFraction} day(s) of late-arrival minutes this period, " +
+                            "but no leave type is configured to draw them down.");
+                    }
+                    else
+                    {
+                        var leavePolicy = await LeavePolicyMatcher.MatchAsync(
+                            dbContext, deductionLeaveType.Id, facilityId, employee.EmployeeType, employee.Gender, jobGradeLevel, periodEnd, cancellationToken);
+
+                        if (leavePolicy is null)
+                        {
+                            exceptionParts.Add(
+                                $"{employee.Name.FirstName} {employee.Name.LastName} has {lateArrivalDayFraction} day(s) of late-arrival minutes this period, " +
+                                $"but no active leave policy governs {deductionLeaveType.Name} to apply the deduction.");
+                        }
+                        else
+                        {
+                            var (leaveBalance, leaveBalanceIsNew) = await LeaveLedgerPoster.GetOrCreateBalanceAsync(
+                                unitOfWork, employeeId, deductionLeaveType.Id, periodEnd.Year, cancellationToken);
+
+                            var appliedDeduction = lateArrivalDayFraction;
+                            var projectedRemaining = leaveBalance.RemainingBalance - appliedDeduction;
+
+                            if (projectedRemaining < 0)
+                            {
+                                appliedDeduction = !leavePolicy.AllowNegativeBalance
+                                    ? Math.Max(0, leaveBalance.RemainingBalance)
+                                    : leavePolicy.MaxNegativeBalanceDays is not null
+                                        ? Math.Max(0, leaveBalance.RemainingBalance + leavePolicy.MaxNegativeBalanceDays.Value)
+                                        : appliedDeduction;
+                            }
+
+                            if (appliedDeduction < lateArrivalDayFraction)
+                            {
+                                exceptionParts.Add(
+                                    $"{employee.Name.FirstName} {employee.Name.LastName}'s late-arrival deduction was capped at {appliedDeduction} of " +
+                                    $"{lateArrivalDayFraction} day(s) by the {deductionLeaveType.Name} leave policy's negative-balance limit.");
+                            }
+
+                            if (appliedDeduction > 0)
+                            {
+                                await LeaveLedgerPoster.PostAsync(
+                                    unitOfWork, leaveBalance, leaveBalanceIsNew, LeaveLedgerEntryType.Adjustment, -appliedDeduction, periodEnd,
+                                    LateArrivalReferenceType, run.Id,
+                                    $"Automatic {deductionLeaveType.Name} deduction for late-arrival minutes during {periodStart:yyyy-MM-dd} to {periodEnd:yyyy-MM-dd}.",
+                                    cancellationToken);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         var lineRepository = unitOfWork.Repository<PayslipLine>();
         decimal gross = 0;
         decimal deductions = 0;
@@ -389,8 +518,6 @@ public static class PayrollCalculationRunner
 
         if (!isNewPayslip)
             payslipRepository.Update(payslip);
-
-        var exceptionParts = new List<string>();
 
         if (unvalidatedOvertimeCount > 0)
             exceptionParts.Add($"{employee.Name.FirstName} {employee.Name.LastName} has {unvalidatedOvertimeCount} unvalidated overtime request(s) this period.");

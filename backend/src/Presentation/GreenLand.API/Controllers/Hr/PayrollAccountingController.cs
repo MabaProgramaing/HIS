@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.PayrollAccounting.Commands.CreatePayrollAccountMapping;
 using GreenLand.Application.Features.Hr.PayrollAccounting.Commands.GeneratePayrollJournalEntry;
+using GreenLand.Application.Features.Hr.PayrollAccounting.Commands.MarkPayrollJournalEntryExported;
 using GreenLand.Application.Features.Hr.PayrollAccounting.Commands.SetPayrollAccountMappingActive;
 using GreenLand.Application.Features.Hr.PayrollAccounting.Queries.ListPayrollAccountMappings;
 using GreenLand.Application.Features.Hr.PayrollAccounting.Queries.ListPayrollJournalEntries;
@@ -63,6 +64,13 @@ public sealed class PayrollAccountingController(ISender sender) : ControllerBase
     public async Task<IActionResult> GenerateJournalEntry(GenerateJournalEntryRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GeneratePayrollJournalEntryCommand(request.PayrollRunId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("journal-entries/{id:guid}/mark-exported")]
+    public async Task<IActionResult> MarkJournalEntryExported(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new MarkPayrollJournalEntryExportedCommand(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }

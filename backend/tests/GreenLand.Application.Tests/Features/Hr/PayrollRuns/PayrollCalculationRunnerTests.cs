@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Hr.LeaveBalances;
 using GreenLand.Application.Features.Hr.PayrollRuns;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Hr;
@@ -87,6 +88,42 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
         _fixture.DbContext.PayrollComponents.Add(component);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private void CreateAttendanceRecordWithLateMinutes(Guid employeeId, DateOnly date, int lateMinutes, int requiredMinutes)
+    {
+        var attendanceRecord = AttendanceRecord.Create(
+            employeeId, date,
+            new AttendanceCalculationResult(
+                null, null, null, WorkingMinutes: requiredMinutes - lateMinutes, RequiredMinutes: requiredMinutes, LateMinutes: lateMinutes,
+                EarlyLeaveMinutes: 0, OvertimeMinutes: 0, NightMinutes: 0, WeekendMinutes: 0, HolidayMinutes: 0, BreakMinutes: 0,
+                HasMissingPunch: false, IsAbsent: false, IsHoliday: false, IsWeekend: false),
+            DateTimeOffset.UtcNow);
+        _fixture.DbContext.AttendanceRecords.Add(attendanceRecord);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>A policy with every scope field null (applies to everyone) and the given negative-balance
+    /// rule -- the minimum shape <c>LeavePolicyMatcher</c> needs to govern the late-arrival deduction.</summary>
+    private Guid CreateLateArrivalDeductionLeaveTypeWithPolicy(bool allowNegativeBalance = true, decimal? maxNegativeBalanceDays = null)
+    {
+        var leaveType = LeaveType.Create("ANNUAL", "Annual Leave", isPaid: true, isUsedForLateArrivalDeduction: true);
+        _fixture.DbContext.LeaveTypes.Add(leaveType);
+
+        var policy = LeavePolicy.Create(
+            leaveType.Id, new DateOnly(2020, 1, 1), null, null, null, null,
+            annualEntitlementDays: 21m, AccrualFrequency.Annual, accrualAmountPerPeriod: 0m,
+            requiresProbationComplete: false, minServiceMonths: null, minRequestDays: null, maxRequestDays: null,
+            carryForwardAllowed: false, carryForwardMaxDays: null, expiryMonthsAfterYearEnd: null, requiresAttachmentAboveDays: null,
+            requiresHrApproval: false, allowEncashment: false, maxEncashmentDaysPerYear: null,
+            allowNegativeBalance: allowNegativeBalance, maxNegativeBalanceDays: maxNegativeBalanceDays);
+        _fixture.DbContext.LeavePolicies.Add(policy);
+
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return leaveType.Id;
     }
 
     /// <summary>Runs the calculation and, matching real production usage in
@@ -236,6 +273,155 @@ public sealed class PayrollCalculationRunnerTests : IDisposable
 
         var overtimeLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "OT");
         Assert.Equal(50.00m, overtimeLine.Amount);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_ValidatedOvertimeOnAWeekendDay_DoesNotAlsoPayWeekendPremiumForTheSameMinutes()
+    {
+        // Spec §18.2 extended: AttendanceCalculator.Calculate derives WeekendMinutes from the same raw
+        // workingMinutes overtime is measured against, so a weekend day's overtime would otherwise draw both
+        // OvertimeHoursRate and WeekendMinutesRate for the exact same minutes. Employee worked 480 weekend
+        // minutes total that day; 120 of them were validated as overtime -- only the remaining 360 should
+        // still be paid at the weekend rate, while overtime is paid in full regardless.
+        var employeeId = CreateEmployeeWithActiveContract("WKOT", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("OT", PayrollComponentType.Earning, PayrollCalculationMethod.OvertimeHoursRate, rateValue: 25m);
+        CreatePayrollComponent("WKND", PayrollComponentType.Earning, PayrollCalculationMethod.WeekendMinutesRate, rateValue: 1m, order: 20);
+
+        var weekendDate = new DateOnly(2026, 3, 14); // a Saturday in this period, unrelated to the calendar's own weekend definition -- the record's own WeekendMinutes is asserted directly here, not derived
+        var attendanceRecord = AttendanceRecord.Create(
+            employeeId, weekendDate,
+            new AttendanceCalculationResult(
+                null, null, null, WorkingMinutes: 480, RequiredMinutes: 480, LateMinutes: 0, EarlyLeaveMinutes: 0,
+                OvertimeMinutes: 0, NightMinutes: 0, WeekendMinutes: 480, HolidayMinutes: 0, BreakMinutes: 0,
+                HasMissingPunch: false, IsAbsent: false, IsHoliday: false, IsWeekend: true),
+            DateTimeOffset.UtcNow);
+        _fixture.DbContext.AttendanceRecords.Add(attendanceRecord);
+
+        var overtimeRequest = OvertimeRequest.Create(employeeId, employeeId, OvertimeType.Planned, weekendDate, 2m, null);
+        overtimeRequest.Approve(employeeId, null, DateTimeOffset.UtcNow);
+        overtimeRequest.ValidateAgainstAttendance(120, DateTimeOffset.UtcNow); // 2 hours, on the same weekend day
+        _fixture.DbContext.OvertimeRequests.Add(overtimeRequest);
+
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        // 3000 base + 25/hr * 2h (OT, paid in full) + 1/min * (480 - 120) weekend minutes (OT-overlapping minutes excluded)
+        Assert.Equal(3410m, payslip.GrossEarnings);
+
+        var overtimeLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "OT");
+        Assert.Equal(50.00m, overtimeLine.Amount);
+        var weekendLine = GetLines(payslip.Id).Single(l => l.ComponentCodeSnapshot == "WKND");
+        Assert.Equal(360.00m, weekendLine.Amount);
+    }
+
+    // Late-arrival minutes now draw down leave balance instead of docking pay (an explicit user policy
+    // decision, layered onto spec §18) -- see PayrollCalculationRunner's own doc comment. LateMinutesRate
+    // itself is now a permanent no-op; these tests prove that both halves of the "instead of" actually hold.
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_LateArrivalWithSufficientLeaveBalance_DeductsProportionalDayFromLeaveNotPay()
+    {
+        // 240 minutes late on an 8-hour (480-minute) required day is exactly half a day.
+        var employeeId = CreateEmployeeWithActiveContract("LATE1", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("LATE", PayrollComponentType.Deduction, PayrollCalculationMethod.LateMinutesRate, rateValue: 1m);
+        CreateAttendanceRecordWithLateMinutes(employeeId, new DateOnly(2026, 3, 10), lateMinutes: 240, requiredMinutes: 480);
+        var leaveTypeId = CreateLateArrivalDeductionLeaveTypeWithPolicy();
+
+        await LeaveLedgerPoster.PostOpeningBalanceAsync(
+            _fixture.UnitOfWork, employeeId, leaveTypeId, 2026, openingBalance: 10m, new DateOnly(2026, 1, 1), null, CancellationToken.None);
+        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success, result.ExceptionMessage);
+        Assert.Null(result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(3000m, payslip.GrossEarnings);
+        Assert.Equal(0m, payslip.TotalDeductions); // no LATE line despite the configured component
+        Assert.DoesNotContain(GetLines(payslip.Id), l => l.ComponentCodeSnapshot == "LATE");
+
+        var balance = _fixture.DbContext.LeaveBalances.AsNoTracking().Single(b => b.EmployeeId == employeeId && b.LeaveTypeId == leaveTypeId);
+        Assert.Equal(9.5m, balance.RemainingBalance);
+        Assert.Equal(-0.5m, balance.AdjustedToDate);
+
+        var ledgerEntry = Assert.Single(
+            _fixture.DbContext.LeaveLedgerEntries.AsNoTracking().Where(e => e.EmployeeId == employeeId && e.EntryType == LeaveLedgerEntryType.Adjustment));
+        Assert.Equal(-0.5m, ledgerEntry.Amount);
+        Assert.Equal(run.PayPeriodEnd, ledgerEntry.EffectiveDate);
+        Assert.Equal(run.Id, ledgerEntry.ReferenceId);
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_LateArrivalWithNoLeaveTypeConfigured_NoDeductionEitherWayButFlagsException()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("LATE2", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreatePayrollComponent("LATE", PayrollComponentType.Deduction, PayrollCalculationMethod.LateMinutesRate, rateValue: 1m);
+        CreateAttendanceRecordWithLateMinutes(employeeId, new DateOnly(2026, 3, 10), lateMinutes: 240, requiredMinutes: 480);
+        // Deliberately no leave type flagged IsUsedForLateArrivalDeduction.
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.ExceptionMessage);
+        Assert.Contains("no leave type is configured", result.ExceptionMessage);
+        var payslip = GetPayslip(run.Id, employeeId);
+        Assert.Equal(0m, payslip.TotalDeductions);
+        Assert.Empty(_fixture.DbContext.LeaveLedgerEntries.AsNoTracking().Where(e => e.EmployeeId == employeeId));
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_LateArrivalExceedsBalanceAndPolicyDisallowsNegative_CapsDeductionAndFlagsException()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("LATE3", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreateAttendanceRecordWithLateMinutes(employeeId, new DateOnly(2026, 3, 10), lateMinutes: 240, requiredMinutes: 480); // 0.5 day
+        var leaveTypeId = CreateLateArrivalDeductionLeaveTypeWithPolicy(allowNegativeBalance: false);
+
+        await LeaveLedgerPoster.PostOpeningBalanceAsync(
+            _fixture.UnitOfWork, employeeId, leaveTypeId, 2026, openingBalance: 0.2m, new DateOnly(2026, 1, 1), null, CancellationToken.None);
+        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CalculateAndSaveAsync(run, employeeId);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.ExceptionMessage);
+        Assert.Contains("capped", result.ExceptionMessage);
+
+        var balance = _fixture.DbContext.LeaveBalances.AsNoTracking().Single(b => b.EmployeeId == employeeId && b.LeaveTypeId == leaveTypeId);
+        Assert.Equal(0m, balance.RemainingBalance); // capped down to exactly zero, never negative
+    }
+
+    [Fact]
+    public async Task CalculateForEmployeeAsync_RecalculatingTheSameOpenRun_DoesNotPostASecondLateArrivalLedgerEntry()
+    {
+        var employeeId = CreateEmployeeWithActiveContract("LATE4", baseSalary: 3000m, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 1));
+        var run = CreatePayrollRun(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31));
+        CreateAttendanceRecordWithLateMinutes(employeeId, new DateOnly(2026, 3, 10), lateMinutes: 240, requiredMinutes: 480);
+        var leaveTypeId = CreateLateArrivalDeductionLeaveTypeWithPolicy();
+
+        await LeaveLedgerPoster.PostOpeningBalanceAsync(
+            _fixture.UnitOfWork, employeeId, leaveTypeId, 2026, openingBalance: 10m, new DateOnly(2026, 1, 1), null, CancellationToken.None);
+        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await CalculateAndSaveAsync(run, employeeId);
+        await CalculateAndSaveAsync(run, employeeId); // recalculation of the same still-open run
+
+        var balance = _fixture.DbContext.LeaveBalances.AsNoTracking().Single(b => b.EmployeeId == employeeId && b.LeaveTypeId == leaveTypeId);
+        Assert.Equal(9.5m, balance.RemainingBalance); // still exactly one deduction, not two
+
+        var adjustmentEntries = _fixture.DbContext.LeaveLedgerEntries.AsNoTracking()
+            .Where(e => e.EmployeeId == employeeId && e.EntryType == LeaveLedgerEntryType.Adjustment).ToList();
+        Assert.Single(adjustmentEntries);
     }
 
     [Fact]

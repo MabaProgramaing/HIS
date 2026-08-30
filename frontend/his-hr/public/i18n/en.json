@@ -948,6 +948,7 @@
       "calculate": "Calculate",
       "validate": "Validate",
       "recalculate": "Recalculate",
+      "acknowledgeExceptions": "I acknowledge these exceptions and want to proceed anyway",
       "completeExceptionReview": "Complete Exception Review",
       "submitForApproval": "Submit for Approval",
       "lock": "Lock",
@@ -955,8 +956,8 @@
       "cancelRun": "Cancel Run",
       "reverse": "Reverse",
       "decisionTitle": "Decision ({{stage}})",
-      "approvingAs": "Approving As",
-      "selectEmployeePlaceholder": "Select employee...",
+      "approvingAs": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "commentsLabel": "Comments / Rejection Reason",
       "approve": "Approve",
       "reject": "Reject",
@@ -1071,7 +1072,7 @@
       "percentageOfBasicSalary": "Percentage of Basic Salary",
       "percentageOfGrossEarnings": "Percentage of Gross Earnings",
       "overtimeHoursRate": "Overtime Hours Rate",
-      "lateMinutesRate": "Late Minutes Rate",
+      "lateMinutesRate": "Late Minutes Rate (inactive -- late arrivals now draw down leave balance instead)",
       "unpaidLeaveDaysRate": "Unpaid Leave Days Rate",
       "nightMinutesRate": "Night Minutes Rate",
       "weekendMinutesRate": "Weekend Minutes Rate",
@@ -1135,10 +1136,19 @@
       "generateButton": "Generate",
       "listTitle": "Journal Entries",
       "columnPayrollRun": "Payroll Run",
+      "columnBatchNumber": "Batch Number",
+      "columnStatus": "Status",
       "columnPostedAt": "Posted At",
+      "columnExportedAt": "Exported At",
       "columnTotalDebits": "Total Debits",
       "columnTotalCredits": "Total Credits",
       "empty": "No journal entries yet.",
+      "markExported": "Mark Exported",
+      "checksumLabel": "Checksum:",
+      "statuses": {
+        "draft": "Draft",
+        "exported": "Exported"
+      },
       "linesTitle": "Lines",
       "columnAccount": "Account",
       "columnDebit": "Debit",
@@ -1152,7 +1162,9 @@
       "mappingDeactivated": "Mapping deactivated.",
       "mappingUpdateStatusFailed": "Failed to update mapping status.",
       "journalEntryGenerated": "Journal entry generated.",
-      "journalEntryGenerateFailed": "Failed to generate journal entry."
+      "journalEntryGenerateFailed": "Failed to generate journal entry.",
+      "journalEntryMarkedExported": "Journal entry marked as exported.",
+      "journalEntryMarkExportedFailed": "Failed to mark journal entry as exported."
     }
   },
   "payrollBankPayments": {
@@ -1332,8 +1344,8 @@
     "detail": {
       "disburse": "Disburse",
       "decisionTitle": "Decision",
-      "approvingAs": "Approving As",
-      "selectEmployeePlaceholder": "Select employee...",
+      "approvingAs": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "rejectionReason": "Rejection Reason",
       "rejectionReasonPlaceholder": "only needed to reject",
       "approve": "Approve",
@@ -1400,8 +1412,8 @@
       "markReimbursed": "Mark Reimbursed",
       "cancelClaim": "Cancel Claim",
       "decisionTitle": "Decision",
-      "approvingAs": "Approving As",
-      "selectEmployeePlaceholder": "Select employee...",
+      "approvingAs": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "commentsLabel": "Comments / Rejection Reason",
       "approve": "Approve",
       "reject": "Reject",
@@ -1487,8 +1499,8 @@
       "submit": "Submit",
       "cancelRequest": "Cancel Request",
       "decision": "Decision",
-      "approvingAs": "Approving As",
-      "selectEmployeePlaceholder": "Select employee...",
+      "approvingAs": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "commentsOrRejectionReason": "Comments / Rejection Reason",
       "approve": "Approve",
       "reject": "Reject",
@@ -1936,7 +1948,13 @@
       "saveScores": "Save Scores",
       "sectionAcknowledge": "Acknowledge",
       "acknowledge": "Acknowledge",
-      "sectionDetails": "Details"
+      "sectionDetails": "Details",
+      "skipSelfAssessment": "Skip Self-Assessment",
+      "completeCalibration": "Complete Calibration",
+      "awaitingSelfAssessment": "Waiting on the employee's self-assessment, or skip it to move straight to manager scoring.",
+      "awaitingCalibration": "Waiting on calibration. Record a score adjustment from the Calibration Sessions page, or complete calibration if no adjustment is needed.",
+      "sectionSelfAssessment": "Self-Assessment",
+      "selfAssessmentSkipped": "Self-assessment was skipped for this review."
     },
     "ratings": {
       "goalsScoreLabel": "Goals Score",
@@ -1962,7 +1980,9 @@
     },
     "statuses": {
       "draft": "Draft",
+      "selfReview": "Self-Review",
       "inProgress": "In Progress",
+      "calibration": "Calibration",
       "submitted": "Submitted",
       "acknowledged": "Acknowledged"
     },
@@ -1974,7 +1994,9 @@
       "recordScoresFailed": "Failed to record scores.",
       "submitted": "Review submitted.",
       "acknowledged": "Review acknowledged.",
-      "actionInvalid": "That action is not valid right now."
+      "actionInvalid": "That action is not valid right now.",
+      "selfAssessmentSkipped": "Self-assessment skipped.",
+      "calibrationCompleted": "Calibration completed."
     }
   },
   "performanceReviewCycles": {
@@ -2900,8 +2922,8 @@
     "detail": {
       "awaiting": "Awaiting",
       "decisionTitle": "Decision ({{stage}})",
-      "approver": "Approver",
-      "selectApprover": "Select approver...",
+      "approver": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "comments": "Comments",
       "approve": "Approve",
       "reject": "Reject",
@@ -3195,8 +3217,8 @@
       "attachmentPlaceholder": "optional, from Employee Documents",
       "selectEmployee": "Select employee...",
       "selectLeaveType": "Select leave type...",
-      "approver": "Approver",
-      "selectApprover": "Select approver...",
+      "approver": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "comments": "Comments / Rejection Reason"
     },
     "list": {
@@ -3207,6 +3229,7 @@
       "columnDates": "Dates",
       "columnDays": "Days",
       "columnStage": "Stage",
+      "routedThroughWorkflowPlatform": "Via workflow platform",
       "noResults": "No leave requests yet.",
       "paid": "Paid",
       "unpaid": "Unpaid"
@@ -3217,6 +3240,7 @@
       "awaiting": "Awaiting",
       "by": "by",
       "decisionSection": "Decision ({{stage}})",
+      "routedThroughWorkflowPlatform": "This request is being routed through the approval workflow platform. Decide it from your workflow tasks instead.",
       "cancelRequest": "Cancel Request",
       "approve": "Approve",
       "reject": "Reject",
@@ -3983,8 +4007,8 @@
       "submitForApproval": "Submit for Approval",
       "withdraw": "Withdraw",
       "governanceDecision": "Governance Decision",
-      "approver": "Approver",
-      "selectApprover": "Select approver...",
+      "approver": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "comments": "Comments",
       "approveStage": "Approve Stage",
       "reject": "Reject",
@@ -5135,7 +5159,8 @@
       "title": "Credentials",
       "new": "+ New Credential",
       "allStatuses": "All statuses",
-      "showExpiring": "Show expiring (90 days)",
+      "expiringWithinDays": "Expiring within (days)",
+      "showExpiring": "Show expiring",
       "clear": "Clear",
       "complianceTitle": "Credential Compliance Check",
       "complianceDescription": "Cross-references an employee's job requirements (Business Rule Engine, category \"Credentialing.RequiredForJob\") against the credentials currently on file for them.",
@@ -5783,7 +5808,14 @@
       "empty": "No performance reviews.",
       "cycle": "Cycle",
       "reviewer": "Reviewer",
-      "overallScore": "Overall Score"
+      "overallScore": "Overall Score",
+      "selfAssessmentTitle": "Self-Assessment — {{cycle}}",
+      "selfAssessmentComments": "Comments",
+      "submitSelfAssessment": "Submit Self-Assessment",
+      "toast": {
+        "selfAssessmentSubmitted": "Self-assessment submitted.",
+        "selfAssessmentFailed": "Failed to submit self-assessment."
+      }
     },
     "letters": {
       "title": "My Letters",
@@ -5896,7 +5928,8 @@
       "reject": "Reject",
       "terminate": "Terminate",
       "approveTitle": "Approve {{plan}}",
-      "approvingAs": "Approving As",
+      "approvingAs": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "cardNumber": "Card Number",
       "confirmApproval": "Confirm Approval",
       "rejectTitle": "Reject {{plan}}",
@@ -6004,9 +6037,13 @@
     "types": {
       "newTitle": "New Leave Type",
       "paidLeave": "Paid leave",
+      "lateArrivalDeduction": "Draw down this leave type for late-arrival minutes (instead of docking pay)",
       "addButton": "Add Leave Type",
       "listTitle": "Leave Types",
       "columnPaid": "Paid",
+      "columnLateArrivalDeduction": "Late-Arrival Deduction",
+      "setLateArrivalDeduction": "Use for Late Arrival",
+      "unsetLateArrivalDeduction": "Stop Using for Late Arrival",
       "paid": "Paid",
       "unpaid": "Unpaid",
       "empty": "No leave types yet.",
@@ -6015,7 +6052,9 @@
         "createFailed": "Failed to create leave type.",
         "activated": "Leave type activated.",
         "deactivated": "Leave type deactivated.",
-        "updateStatusFailed": "Failed to update leave type status."
+        "updateStatusFailed": "Failed to update leave type status.",
+        "updated": "Leave type updated.",
+        "updateFailed": "Failed to update leave type."
       }
     },
     "policies": {
@@ -6620,8 +6659,8 @@
       "resume": "Resume",
       "compareCandidates": "Compare Candidates",
       "approvalDecisionTitle": "Approval Decision ({{stage}} stage)",
-      "approver": "Approver",
-      "selectApprover": "Select approver...",
+      "approver": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "comments": "Comments",
       "approveStage": "Approve Stage",
       "reject": "Reject",
@@ -6769,7 +6808,8 @@
     "title": "Attendance",
     "tabs": {
       "records": "Attendance Records",
-      "raw": "Raw Punches"
+      "raw": "Raw Punches",
+      "backlog": "Recalculation Backlog"
     },
     "employee": "Employee",
     "allEmployees": "All employees",
@@ -6806,6 +6846,14 @@
       "columnLocation": "Location",
       "empty": "No raw punches for this range."
     },
+    "backlog": {
+      "title": "Recalculation Backlog",
+      "description": "Punches recorded against a closed attendance period, whose attendance record was never recalculated to reflect them. Raise an attendance adjustment request to correct each date.",
+      "columnDate": "Date",
+      "columnDetectedAt": "Detected At",
+      "createAdjustment": "Create Adjustment Request",
+      "empty": "No recalculation backlog. Every recorded punch is reflected in its attendance record."
+    },
     "punchTypes": {
       "checkIn": "Check In",
       "checkOut": "Check Out",
@@ -6826,6 +6874,7 @@
     "toast": {
       "loadRecordsFailed": "Failed to load attendance records.",
       "loadRawFailed": "Failed to load raw punches.",
+      "loadBacklogFailed": "Failed to load the recalculation backlog.",
       "recalculated": "Attendance recalculated.",
       "recalculateFailed": "Failed to recalculate attendance.",
       "punchRecorded": "Punch recorded.",
@@ -6850,7 +6899,8 @@
       "reason": "Reason: {{reason}}",
       "decidedBy": "Decided by {{approverName}}",
       "validatedActual": "Validated actual: {{minutes}} minutes",
-      "approver": "Approver",
+      "approver": "Approving as:",
+      "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
       "comments": "Comments",
       "approveButton": "Approve",
       "rejectButton": "Reject",

@@ -36,7 +36,7 @@ public sealed class GetPayrollReportCurrencyTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService());
+        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeCurrentUserFacilityScopeResolver());
         var result = await handler.Handle(new GetPayrollReportQuery(PayrollReportType.PayrollRegister, run.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -65,7 +65,7 @@ public sealed class GetPayrollReportCurrencyTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService());
+        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeCurrentUserFacilityScopeResolver());
         var result = await handler.Handle(new GetPayrollReportQuery(PayrollReportType.PayrollSummary, run.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);

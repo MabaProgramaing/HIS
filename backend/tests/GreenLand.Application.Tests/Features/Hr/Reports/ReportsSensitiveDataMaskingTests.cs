@@ -49,7 +49,7 @@ public sealed class ReportsSensitiveDataMaskingTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var masked = await new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService { GrantedPermissions = [] })
+        var masked = await new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService { GrantedPermissions = [] }, new FakeCurrentUserFacilityScopeResolver())
             .Handle(new GetPayrollReportQuery(PayrollReportType.PayrollRegister, run.Id), CancellationToken.None);
 
         Assert.True(masked.IsSuccess);
@@ -58,7 +58,8 @@ public sealed class ReportsSensitiveDataMaskingTests : IDisposable
         Assert.Equal(ReportResultDto.RedactedPlaceholder, maskedRow["netPay"]);
 
         var unmasked = await new GetPayrollReportQueryHandler(
-                _fixture.DbContext, new FakeCurrentUserService { GrantedPermissions = [ReportResultDto.SensitiveDataPermissionCode] })
+                _fixture.DbContext, new FakeCurrentUserService { GrantedPermissions = [ReportResultDto.SensitiveDataPermissionCode] },
+                new FakeCurrentUserFacilityScopeResolver())
             .Handle(new GetPayrollReportQuery(PayrollReportType.PayrollRegister, run.Id), CancellationToken.None);
 
         var unmaskedRow = Assert.Single(unmasked.Value.Rows);
@@ -78,7 +79,7 @@ public sealed class ReportsSensitiveDataMaskingTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var masked = await new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService { GrantedPermissions = [] })
+        var masked = await new GetPayrollReportQueryHandler(_fixture.DbContext, new FakeCurrentUserService { GrantedPermissions = [] }, new FakeCurrentUserFacilityScopeResolver())
             .Handle(new GetPayrollReportQuery(PayrollReportType.Allowances, run.Id), CancellationToken.None);
 
         var maskedRow = Assert.Single(masked.Value.Rows);

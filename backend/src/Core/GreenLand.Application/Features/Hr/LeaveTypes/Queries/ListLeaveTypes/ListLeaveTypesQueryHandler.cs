@@ -18,7 +18,7 @@ public sealed class ListLeaveTypesQueryHandler(IApplicationDbContext dbContext)
 
         var leaveTypes = await query
             .OrderBy(t => t.Name)
-            .Select(t => new LeaveTypeDto(t.Id, t.Code, t.Name, t.ArabicName, t.IsPaid, t.IsActive))
+            .Select(t => new LeaveTypeDto(t.Id, t.Code, t.Name, t.ArabicName, t.IsPaid, t.IsActive, t.IsUsedForLateArrivalDeduction))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<LeaveTypeDto>>(leaveTypes);

@@ -1,4 +1,6 @@
+using GreenLand.Application.Features.Hr.Attendance;
 using GreenLand.Application.Features.Hr.Attendance.Commands.RecalculateAttendance;
+using GreenLand.Application.Features.Hr.AttendanceAdjustments.Commands.ApproveAttendanceAdjustment;
 using GreenLand.Application.Features.Hr.RawAttendance.Commands.IngestDevicePunches;
 using GreenLand.Application.Features.Hr.RawAttendance.Commands.RecordManualPunch;
 using GreenLand.Application.Tests.TestDoubles;
@@ -62,6 +64,10 @@ public sealed class AttendancePeriodGateEnforcementTests : IDisposable
 
         Assert.True(_fixture.DbContext.RawAttendanceTransactions.Any(t => t.Id == result.Value));
         Assert.False(_fixture.DbContext.AttendanceRecords.Any(r => r.EmployeeId == _employeeId && r.AttendanceDate == ClosedDate));
+
+        // Spec §54 gap-analysis finding: the skip must leave a real trace to build a backlog check against.
+        Assert.True(_fixture.DbContext.SkippedAttendanceRecalculations.Any(
+            s => s.EmployeeId == _employeeId && s.AttendanceDate == ClosedDate && s.RawAttendanceTransactionId == result.Value));
     }
 
     [Fact]
@@ -94,6 +100,9 @@ public sealed class AttendancePeriodGateEnforcementTests : IDisposable
         Assert.True(result.IsSuccess, result.IsFailure ? $"{result.FirstError.Code}: {result.FirstError.Message}" : null);
         Assert.True(_fixture.DbContext.RawAttendanceTransactions.Any(t => t.EmployeeId == _employeeId && t.PunchTimestamp == punchTimestamp));
         Assert.False(_fixture.DbContext.AttendanceRecords.Any(r => r.EmployeeId == _employeeId && r.AttendanceDate == ClosedDate));
+
+        // Spec §54 gap-analysis finding: the skip must leave a real trace to build a backlog check against.
+        Assert.True(_fixture.DbContext.SkippedAttendanceRecalculations.Any(s => s.EmployeeId == _employeeId && s.AttendanceDate == ClosedDate));
     }
 
     [Fact]
@@ -115,6 +124,64 @@ public sealed class AttendancePeriodGateEnforcementTests : IDisposable
         var result = await handler.Handle(new RecalculateAttendanceCommand(_employeeId, OpenDate, OpenDate), CancellationToken.None);
 
         Assert.True(result.IsSuccess, result.IsFailure ? $"{result.FirstError.Code}: {result.FirstError.Message}" : null);
+    }
+
+    [Fact]
+    public async Task Backlog_PunchSkippedAndPeriodStillClosed_ReportsAsCurrentBacklog()
+    {
+        var handler = new RecordManualPunchCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        var punchTimestamp = ClosedDate.ToDateTime(new TimeOnly(8, 0)).ToUniversalTime();
+        await handler.Handle(new RecordManualPunchCommand(_employeeId, punchTimestamp, PunchType.CheckIn, AttendanceSource.Manual, null), CancellationToken.None);
+
+        var backlog = await AttendanceRecalculationBacklogCalculator.GetCurrentBacklogAsync(_fixture.DbContext, CancellationToken.None);
+
+        Assert.Contains(backlog, b => b.EmployeeId == _employeeId && b.AttendanceDate == ClosedDate);
+    }
+
+    [Fact]
+    public async Task Backlog_DateLaterRecalculatedByAnApprovedAttendanceAdjustment_NoLongerReportsAsBacklog()
+    {
+        var handler = new RecordManualPunchCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        var punchTimestamp = ClosedDate.ToDateTime(new TimeOnly(8, 0)).ToUniversalTime();
+        await handler.Handle(new RecordManualPunchCommand(_employeeId, punchTimestamp, PunchType.CheckIn, AttendanceSource.Manual, null), CancellationToken.None);
+
+        // The period stays closed forever (there is no "reopen" concept) -- the spec's own sanctioned
+        // correction path for a closed date is a real AttendanceAdjustmentRequest instead, which
+        // ApproveAttendanceAdjustmentCommandHandler recalculates unconditionally (see its own doc comment:
+        // deliberately exempt from AttendancePeriodGate). Directly driving the entity's own state machine
+        // here (matching this codebase's established "no need to redrive through every prior handler just to
+        // set up a later test" convention) rather than re-deriving the full 2-stage workflow-routing path.
+        var approverPosition = Position.Create("POS-APPROVER", _fixture.DbContext.Jobs.Single().Id, _facilityId, _fixture.DbContext.OrgUnits.Single().Id, PositionEmploymentType.FullTime);
+        approverPosition.MarkFilled();
+        var approver = Employee.Create(
+            "GATE-APPROVER", PersonName.Create("Test", "Approver"), Gender.Female, new DateOnly(1985, 1, 1),
+            new DateOnly(2018, 1, 1), EmployeeType.FullTime, approverPosition.Id, 1.0m);
+        _fixture.DbContext.AddRange(approverPosition, approver);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var adjustment = AttendanceAdjustmentRequest.Create(
+            _employeeId, ClosedDate, AttendanceAdjustmentType.MissingPunchCorrection, punchTimestamp, null, "Missed punch on a since-closed period");
+        _fixture.DbContext.AttendanceAdjustmentRequests.Add(adjustment);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var approveHandler = new ApproveAttendanceAdjustmentCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+
+        // Stage 1 (Manager Review) -> Stage 2 (HR Review, which Applies and recalculates).
+        for (var i = 0; i < 2; i++)
+        {
+            var approveResult = await approveHandler.Handle(
+                new ApproveAttendanceAdjustmentCommand(adjustment.Id, approver.Id, null), CancellationToken.None);
+            Assert.True(approveResult.IsSuccess, approveResult.IsFailure ? $"{approveResult.FirstError.Code}: {approveResult.FirstError.Message}" : null);
+            _fixture.DbContext.ChangeTracker.Clear();
+        }
+
+        Assert.True(_fixture.DbContext.AttendanceRecords.Any(r => r.EmployeeId == _employeeId && r.AttendanceDate == ClosedDate));
+
+        var backlog = await AttendanceRecalculationBacklogCalculator.GetCurrentBacklogAsync(_fixture.DbContext, CancellationToken.None);
+
+        Assert.DoesNotContain(backlog, b => b.EmployeeId == _employeeId && b.AttendanceDate == ClosedDate);
     }
 
     public void Dispose() => _fixture.Dispose();

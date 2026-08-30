@@ -23,7 +23,15 @@ public sealed record PerformanceReviewDto(
     string? EmployeeComments,
     DateTimeOffset? SubmittedAt,
     DateTimeOffset? AcknowledgedAt,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    decimal? SelfGoalsScore,
+    decimal? SelfCompetenciesScore,
+    decimal? SelfBehaviorScore,
+    decimal? SelfAttendanceScore,
+    string? SelfAssessmentComments,
+    bool SelfAssessmentSkipped,
+    DateTimeOffset? SelfAssessmentSubmittedAt,
+    DateTimeOffset? CalibrationCompletedAt)
 {
     /// <summary>P1 gap-analysis finding: manager comments/scores had no role/stage-based visibility
     /// restriction -- an employee viewing their own review via ESS (<c>EssListMyPerformanceReviewsQueryHandler</c>)

@@ -4,10 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import {
   CANCELLABLE_COMPENSATION_REQUEST_STATUSES,
   COMPENSATION_APPROVAL_DECISIONS,
@@ -21,7 +19,7 @@ import { CompensationRequestService } from './compensation-requests.service';
 @Component({
   selector: 'his-hr-compensation-request-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -52,21 +50,11 @@ import { CompensationRequestService } from './compensation-requests.service';
           @if (r.status === 'Pending') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'compensationRequests.detail.decision' | translate }} ({{ r.currentStage }})</div>
+              <p>{{ 'compensationRequests.detail.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'compensationRequests.detail.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="compensation-approver">
-                  {{ 'compensationRequests.detail.approvingAs' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="compensation-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'compensationRequests.detail.selectEmployeePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input
                   [label]="'compensationRequests.detail.commentsOrRejectionReason' | translate"
                   [(ngModel)]="commentsInput"
@@ -74,10 +62,10 @@ import { CompensationRequestService } from './compensation-requests.service';
                 />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">
                   {{ 'compensationRequests.detail.approve' | translate }}
                 </gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
+                <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
                   {{ 'compensationRequests.detail.reject' | translate }}
                 </gl-button>
               </div>
@@ -135,25 +123,34 @@ import { CompensationRequestService } from './compensation-requests.service';
 })
 export class CompensationRequestDetailPage {
   private readonly requestService = inject(CompensationRequestService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
 
   protected readonly request = signal<CompensationChangeRequest | null>(null);
   protected readonly approvals = signal<CompensationChangeRequestApproval[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
   protected readonly cancelLoading = signal(false);
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
   protected cancelReasonInput = '';
 
   private requestId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -185,7 +182,6 @@ export class CompensationRequestDetailPage {
   }
 
   private load(): void {
-    this.approverIdInput = null;
     this.commentsInput = '';
     this.cancelReasonInput = '';
     this.requestService.getById(this.requestId).subscribe((request) => this.request.set(request));
@@ -213,13 +209,15 @@ export class CompensationRequestDetailPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.requestService.approve(this.requestId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.requestService.approve(this.requestId, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('compensationRequests.toast.approved'));
         this.load();
@@ -232,13 +230,15 @@ export class CompensationRequestDetailPage {
   }
 
   protected reject(): void {
-    if (!this.approverIdInput || !this.commentsInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId || !this.commentsInput) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.requestService.reject(this.requestId, this.approverIdInput, this.commentsInput).subscribe({
+    this.requestService.reject(this.requestId, approverId, this.commentsInput).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('compensationRequests.toast.rejected'));
         this.load();

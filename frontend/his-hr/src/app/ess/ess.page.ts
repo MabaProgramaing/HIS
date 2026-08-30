@@ -884,6 +884,53 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Performance Reviews -->
         @if (activeTab() === 'performance') {
           <div class="master-data-page__grid">
+            @if (pendingSelfAssessmentReview(); as pending) {
+              <section class="master-data-page__card" style="grid-column: 1 / -1;">
+                <h2 class="master-data-page__card-title">{{ 'ess.performance.selfAssessmentTitle' | translate: { cycle: pending.cycleName } }}</h2>
+                <form (ngSubmit)="submitSelfAssessment(pending.id)" class="master-data-page__form">
+                  <div class="contract-form__row">
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.goalsScoreLabel' | translate"
+                      [(ngModel)]="selfGoalsScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.competenciesScoreLabel' | translate"
+                      [(ngModel)]="selfCompetenciesScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </div>
+                  <div class="contract-form__row">
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.behaviorScoreLabel' | translate"
+                      [(ngModel)]="selfBehaviorScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.attendanceScoreLabel' | translate"
+                      [(ngModel)]="selfAttendanceScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </div>
+                  <gl-input
+                    [label]="'ess.performance.selfAssessmentComments' | translate"
+                    [(ngModel)]="selfAssessmentComments"
+                    [ngModelOptions]="{ standalone: true }"
+                    [placeholder]="'ess.common.optional' | translate"
+                  />
+                  <div class="master-data-page__form-actions">
+                    <gl-button [loading]="submittingSelfAssessment()" (pressed)="submitSelfAssessment(pending.id)">
+                      {{ 'ess.performance.submitSelfAssessment' | translate }}
+                    </gl-button>
+                  </div>
+                </form>
+              </section>
+            }
+
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
               <h2 class="master-data-page__card-title">{{ 'ess.performance.title' | translate }}</h2>
               @if (performanceReviews().length === 0) {
@@ -1274,6 +1321,13 @@ export class EssPage {
   protected readonly credentials = signal<Credential[]>([]);
   protected readonly goals = signal<PerformanceGoal[]>([]);
   protected readonly performanceReviews = signal<PerformanceReview[]>([]);
+  protected readonly pendingSelfAssessmentReview = computed(() => this.performanceReviews().find((r) => r.status === 'SelfReview') ?? null);
+  protected readonly submittingSelfAssessment = signal(false);
+  protected selfGoalsScore = 3;
+  protected selfCompetenciesScore = 3;
+  protected selfBehaviorScore = 3;
+  protected selfAttendanceScore = 3;
+  protected selfAssessmentComments = '';
   protected readonly letters = signal<GeneratedLetter[]>([]);
 
   // My Surveys
@@ -1433,6 +1487,31 @@ export class EssPage {
   protected performanceReviewStatusLabel(name: string): string {
     const match = PERFORMANCE_REVIEW_STATUSES.find((s) => s.name === name);
     return match ? this.translate.instant(`performanceReviews.statuses.${match.translationKey}`) : name;
+  }
+
+  protected submitSelfAssessment(reviewId: string): void {
+    this.submittingSelfAssessment.set(true);
+
+    this.essService
+      .submitMyPerformanceReviewSelfAssessment(reviewId, {
+        selfGoalsScore: this.selfGoalsScore,
+        selfCompetenciesScore: this.selfCompetenciesScore,
+        selfBehaviorScore: this.selfBehaviorScore,
+        selfAttendanceScore: this.selfAttendanceScore,
+        selfComments: this.selfAssessmentComments || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('ess.performance.toast.selfAssessmentSubmitted'));
+          this.selfAssessmentComments = '';
+          this.submittingSelfAssessment.set(false);
+          this.essService.listMyPerformanceReviews(null, null, 1, 50).subscribe((page) => this.performanceReviews.set([...page.items]));
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('ess.performance.toast.selfAssessmentFailed'));
+          this.submittingSelfAssessment.set(false);
+        },
+      });
   }
 
   protected letterTypeLabel(name: string): string {

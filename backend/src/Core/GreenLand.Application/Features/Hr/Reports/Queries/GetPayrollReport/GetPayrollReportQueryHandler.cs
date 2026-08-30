@@ -27,7 +27,8 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetPayrollReport;
 /// Variance/SalaryComponents/CostCenterPayroll are left unmasked since they're aggregated across many
 /// employees, not individually identifying.
 /// </summary>
-public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
+public sealed class GetPayrollReportQueryHandler(
+    IApplicationDbContext dbContext, ICurrentUserService currentUser, ICurrentUserFacilityScopeResolver facilityScopeResolver)
     : IRequestHandler<GetPayrollReportQuery, Result<ReportResultDto>>
 {
     private const string BasicComponentCode = "BASIC";
@@ -38,6 +39,19 @@ public sealed class GetPayrollReportQueryHandler(IApplicationDbContext dbContext
 
         if (run is null)
             return Result.Failure<ReportResultDto>(Error.NotFound("PayrollRun.NotFound", $"Payroll run '{request.PayrollRunId}' was not found."));
+
+        // Spec §31 row-level scoping: this report is scoped to one PayrollRun rather than a filterable
+        // FacilityId, so the restriction is a direct check against the run's own facility instead of the
+        // generic FacilityScopeBehavior every other report query opts into via IFacilityScopedReportQuery.
+        // A run with no FacilityId (company-wide) is out of scope for a facility-restricted caller too --
+        // it can span facilities beyond the one they're allowed to see.
+        var restrictedFacilityId = await facilityScopeResolver.ResolveRestrictedFacilityIdAsync(cancellationToken);
+
+        if (restrictedFacilityId is not null && run.FacilityId != restrictedFacilityId)
+        {
+            return Result.Failure<ReportResultDto>(Error.Forbidden(
+                "Reports.FacilityRestricted", "You do not have access to reports for this payroll run's facility."));
+        }
 
         return request.ReportType switch
         {

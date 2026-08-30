@@ -19,7 +19,7 @@ import { ExpenseClaim } from '../expense-claims/expense-claims.models';
 import { TrainingEnrollment } from '../training/training.models';
 import { Credential } from '../credentials/credential.models';
 import { PerformanceGoal } from '../goals/goals.models';
-import { PerformanceReview } from '../performance-reviews/performance-reviews.models';
+import { PerformanceReview, SelfAssessmentRequest } from '../performance-reviews/performance-reviews.models';
 import { GeneratedLetter } from '../letters/letter.models';
 import { HrTicket } from '../hr-tickets/hr-tickets.models';
 import { LeaveType } from '../leave-config/leave-config.models';
@@ -251,6 +251,10 @@ export class EssService {
       pageNumber,
       pageSize,
     });
+  }
+
+  submitMyPerformanceReviewSelfAssessment(reviewId: string, request: SelfAssessmentRequest): Observable<void> {
+    return this.apiClient.put<void>(`/hr/ess/performance-reviews/${reviewId}/self-assessment`, request);
   }
 
   listMyLetters(pageNumber = 1, pageSize = 20): Observable<OffsetPagedResponse<GeneratedLetter>> {

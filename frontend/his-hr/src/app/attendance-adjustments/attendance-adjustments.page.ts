@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -111,6 +111,7 @@ export class AttendanceAdjustmentsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
@@ -137,6 +138,14 @@ export class AttendanceAdjustmentsPage {
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRequests();
+
+    const params = this.route.snapshot.queryParamMap;
+    const employeeId = params.get('employeeId');
+    const attendanceDate = params.get('attendanceDate');
+
+    if (employeeId && attendanceDate) {
+      this.form.patchValue({ employeeId, attendanceDate });
+    }
   }
 
   protected statusLabel(status: string): string {

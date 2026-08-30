@@ -365,6 +365,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AttendancePeriod> AttendancePeriods => Set<AttendancePeriod>();
 
+    public DbSet<SkippedAttendanceRecalculation> SkippedAttendanceRecalculations => Set<SkippedAttendanceRecalculation>();
+
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
     public DbSet<BiometricDevice> BiometricDevices => Set<BiometricDevice>();

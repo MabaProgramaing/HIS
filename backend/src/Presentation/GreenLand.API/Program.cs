@@ -103,7 +103,8 @@ try
         .AddRedis(redisConnectionString, name: "redis", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.OutboxHealthCheck>("outbox", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowEmailHeartbeatHealthCheck>("workflow-email", tags: ["ready"])
-        .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowTimerHeartbeatHealthCheck>("workflow-timer", tags: ["ready"]);
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowTimerHeartbeatHealthCheck>("workflow-timer", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.AttendanceRecalculationBacklogHealthCheck>("attendance-recalculation-backlog", tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {

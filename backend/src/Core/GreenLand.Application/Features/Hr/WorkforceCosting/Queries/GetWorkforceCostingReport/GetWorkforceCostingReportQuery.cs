@@ -9,7 +9,9 @@ public sealed record GetWorkforceCostingReportQuery(
     DateOnly PeriodEnd,
     Guid? FacilityId = null,
     Guid? OrgUnitId = null,
-    Guid? CostCenterId = null) : IQuery<Result<WorkforceCostingReportDto>>, IRequirePermission
+    Guid? CostCenterId = null) : IQuery<Result<WorkforceCostingReportDto>>, IRequirePermission, IFacilityScopedReportQuery
 {
     public string PermissionCode => "hr:workforce-costing:read";
+
+    public Guid? FacilityId { get; set; } = FacilityId;
 }

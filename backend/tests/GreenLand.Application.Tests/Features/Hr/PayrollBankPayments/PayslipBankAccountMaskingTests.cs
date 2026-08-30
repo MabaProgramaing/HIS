@@ -76,7 +76,7 @@ public sealed class PayslipBankAccountMaskingTests : IDisposable
     {
         var runId = _fixture.DbContext.PayrollRuns.Single().Id;
         var currentUser = new FakeCurrentUserService { GrantedPermissions = ["hr:reports:read"] };
-        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, currentUser);
+        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, currentUser, new FakeCurrentUserFacilityScopeResolver());
 
         var result = await handler.Handle(new GetPayrollReportQuery(PayrollReportType.BankPayment, runId), CancellationToken.None);
 
@@ -90,7 +90,7 @@ public sealed class PayslipBankAccountMaskingTests : IDisposable
     {
         var runId = _fixture.DbContext.PayrollRuns.Single().Id;
         var currentUser = new FakeCurrentUserService { GrantedPermissions = ["hr:reports:read", "hr:employees:pii:read"] };
-        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, currentUser);
+        var handler = new GetPayrollReportQueryHandler(_fixture.DbContext, currentUser, new FakeCurrentUserFacilityScopeResolver());
 
         var result = await handler.Handle(new GetPayrollReportQuery(PayrollReportType.BankPayment, runId), CancellationToken.None);
 

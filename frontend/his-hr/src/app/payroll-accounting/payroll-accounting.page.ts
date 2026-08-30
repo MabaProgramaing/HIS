@@ -181,25 +181,42 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
                 <ng-template #header>
                   <tr>
                     <th>{{ 'payrollAccounting.journalEntries.columnPayrollRun' | translate }}</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnBatchNumber' | translate }}</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnStatus' | translate }}</th>
                     <th>{{ 'payrollAccounting.journalEntries.columnPostedAt' | translate }}</th>
+                    <th>{{ 'payrollAccounting.journalEntries.columnExportedAt' | translate }}</th>
                     <th>{{ 'payrollAccounting.journalEntries.columnTotalDebits' | translate }}</th>
                     <th>{{ 'payrollAccounting.journalEntries.columnTotalCredits' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-e>
                   <tr (click)="selectEntry(e)" class="master-data-page__row">
                     <td>{{ e.payrollRunNumber }}</td>
+                    <td>{{ e.batchNumber }}</td>
+                    <td><p-tag [severity]="e.status === 'Exported' ? 'success' : 'secondary'" [value]="entryStatusLabel(e.status)" /></td>
                     <td>{{ e.postedAt.substring(0, 16) }}</td>
+                    <td>{{ e.exportedAt ? e.exportedAt.substring(0, 16) : '—' }}</td>
                     <td>{{ e.totalDebits }}</td>
                     <td>{{ e.totalCredits }}</td>
+                    <td class="master-data-page__actions-col">
+                      @if (e.status !== 'Exported') {
+                        <gl-button variant="ghost" [loading]="markingExportedId() === e.id" (click)="$event.stopPropagation()" (pressed)="markExported(e)">
+                          {{ 'payrollAccounting.journalEntries.markExported' | translate }}
+                        </gl-button>
+                      }
+                    </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">{{ 'payrollAccounting.journalEntries.empty' | translate }}</td></tr>
+                  <tr><td colspan="8" class="master-data-page__empty">{{ 'payrollAccounting.journalEntries.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
               @if (selectedEntryId()) {
+                @if (selectedEntryChecksum(); as checksum) {
+                  <p>{{ 'payrollAccounting.journalEntries.checksumLabel' | translate }} <code>{{ checksum }}</code></p>
+                }
                 <h3 class="master-data-page__card-title">{{ 'payrollAccounting.journalEntries.linesTitle' | translate }}</h3>
                 <p-table [value]="journalLines()" [rowHover]="true">
                   <ng-template #header>
@@ -255,7 +272,9 @@ export class PayrollAccountingPage {
   protected readonly journalEntries = signal<PayrollJournalEntry[]>([]);
   protected readonly journalLines = signal<PayrollJournalLine[]>([]);
   protected readonly selectedEntryId = signal<string | null>(null);
+  protected readonly selectedEntryChecksum = computed(() => this.journalEntries().find((e) => e.id === this.selectedEntryId())?.checksum ?? null);
   protected readonly generatingEntry = signal(false);
+  protected readonly markingExportedId = signal<string | null>(null);
 
   protected generateRunIdInput: string | null = null;
 
@@ -361,6 +380,26 @@ export class PayrollAccountingPage {
   protected selectEntry(entry: PayrollJournalEntry): void {
     this.selectedEntryId.set(entry.id);
     this.accountingService.listJournalLines(entry.id).subscribe((lines) => this.journalLines.set([...lines]));
+  }
+
+  protected entryStatusLabel(status: string): string {
+    return this.translate.instant(`payrollAccounting.journalEntries.statuses.${status.toLowerCase()}`);
+  }
+
+  protected markExported(entry: PayrollJournalEntry): void {
+    this.markingExportedId.set(entry.id);
+
+    this.accountingService.markJournalEntryExported(entry.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('payrollAccounting.toast.journalEntryMarkedExported'));
+        this.markingExportedId.set(null);
+        this.loadJournalEntries();
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('payrollAccounting.toast.journalEntryMarkExportedFailed'));
+        this.markingExportedId.set(null);
+      },
+    });
   }
 
   private loadJournalEntries(): void {

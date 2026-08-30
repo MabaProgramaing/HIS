@@ -22,7 +22,9 @@ public sealed class GetReviewByIdQueryHandler(IApplicationDbContext dbContext)
                 r.ReviewerId, rv.Name.FirstName + " " + rv.Name.LastName, r.ReviewType.ToString(),
                 r.PeriodStart, r.PeriodEnd, r.Status.ToString(), r.GoalsScore, r.CompetenciesScore,
                 r.BehaviorScore, r.AttendanceScore, r.OverallScore, r.ManagerComments, r.EmployeeComments,
-                r.SubmittedAt, r.AcknowledgedAt, r.CreatedAt))
+                r.SubmittedAt, r.AcknowledgedAt, r.CreatedAt,
+                r.SelfGoalsScore, r.SelfCompetenciesScore, r.SelfBehaviorScore, r.SelfAttendanceScore,
+                r.SelfAssessmentComments, r.SelfAssessmentSkipped, r.SelfAssessmentSubmittedAt, r.CalibrationCompletedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

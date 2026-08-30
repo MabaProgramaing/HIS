@@ -3,17 +3,15 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { ADJUSTMENT_TYPES, AttendanceAdjustmentApproval, AttendanceAdjustmentRequest } from './attendance-adjustment.models';
 import { AttendanceAdjustmentService } from './attendance-adjustment.service';
 
 @Component({
   selector: 'his-hr-attendance-adjustment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -35,26 +33,16 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
           @if (req.status === 'Pending') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ translate.instant('attendanceAdjustments.detail.decisionTitle', { stage: stageLabel(req.currentStage) }) }}</div>
+              <p>{{ 'attendanceAdjustments.detail.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+              @if (!myEmployeeId()) {
+                <p>{{ 'attendanceAdjustments.detail.approverNotLinked' | translate }}</p>
+              }
               <div class="contract-form__row">
-                <label class="contract-form__field" for="adjustment-approver">
-                  {{ 'attendanceAdjustments.detail.approver' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="adjustment-approver"
-                    [(ngModel)]="approverIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'attendanceAdjustments.detail.selectApprover' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
                 <gl-input [label]="'attendanceAdjustments.detail.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
-                <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">{{ 'attendanceAdjustments.detail.approve' | translate }}</gl-button>
-                <gl-button variant="danger" [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="reject()">{{ 'attendanceAdjustments.detail.reject' | translate }}</gl-button>
+                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'attendanceAdjustments.detail.approve' | translate }}</gl-button>
+                <gl-button variant="danger" [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="reject()">{{ 'attendanceAdjustments.detail.reject' | translate }}</gl-button>
               </div>
             </section>
           }
@@ -91,7 +79,7 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
 })
 export class AttendanceAdjustmentDetailPage {
   private readonly adjustmentService = inject(AttendanceAdjustmentService);
-  private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   protected readonly translate = inject(TranslateService);
@@ -102,16 +90,25 @@ export class AttendanceAdjustmentDetailPage {
 
   protected readonly request = signal<AttendanceAdjustmentRequest | null>(null);
   protected readonly approvals = signal<AttendanceAdjustmentApproval[]>([]);
-  protected readonly employees = signal<Employee[]>([]);
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected readonly actionLoading = signal(false);
 
-  protected approverIdInput: string | null = null;
   protected commentsInput = '';
 
   private requestId!: string;
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -153,17 +150,18 @@ export class AttendanceAdjustmentDetailPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.adjustmentService.approve(this.requestId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.adjustmentService.approve(this.requestId, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('attendanceAdjustments.toast.approvalRecorded'));
         this.actionLoading.set(false);
-        this.approverIdInput = null;
         this.commentsInput = '';
         this.load();
       },
@@ -175,17 +173,18 @@ export class AttendanceAdjustmentDetailPage {
   }
 
   protected reject(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.adjustmentService.reject(this.requestId, this.approverIdInput, this.commentsInput || null).subscribe({
+    this.adjustmentService.reject(this.requestId, approverId, this.commentsInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('attendanceAdjustments.toast.requestRejected'));
         this.actionLoading.set(false);
-        this.approverIdInput = null;
         this.commentsInput = '';
         this.load();
       },

@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.RawAttendance.Commands.IngestDevicePunches;
 using GreenLand.Application.Features.Hr.RawAttendance.Commands.RecordManualPunch;
+using GreenLand.Application.Features.Hr.RawAttendance.Queries.GetAttendanceRecalculationBacklog;
 using GreenLand.Application.Features.Hr.RawAttendance.Queries.ListRawAttendanceTransactions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -24,6 +25,13 @@ public sealed class RawAttendanceController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ListRawAttendanceTransactionsQuery(employeeId, deviceId, dateFrom, dateTo), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("recalculation-backlog")]
+    public async Task<IActionResult> GetRecalculationBacklog(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetAttendanceRecalculationBacklogQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 

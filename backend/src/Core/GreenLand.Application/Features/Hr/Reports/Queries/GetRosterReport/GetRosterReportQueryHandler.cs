@@ -26,51 +26,76 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetRosterReport;
 /// proxy; <see cref="RosterConflictType.ExcessiveOvertime"/> itself is declared but never populated by the
 /// detector, so it is not queried here.
 /// </summary>
-public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext, ICurrentUserFacilityScopeResolver facilityScopeResolver)
     : IRequestHandler<GetRosterReportQuery, Result<ReportResultDto>>
 {
     private sealed record CoverageRow(Guid OrgUnitId, string OrgUnitName, string ShiftName, string JobName, int RequiredTotal, int AssignedTotal);
 
     public async Task<Result<ReportResultDto>> Handle(GetRosterReportQuery request, CancellationToken cancellationToken)
     {
+        // Spec §31 row-level scoping: this report is scoped by OrgUnitId, not FacilityId directly, so the
+        // generic FacilityScopeBehavior (which only knows how to override a FacilityId property) can't apply
+        // here -- resolved once, up front, as the set of org units the caller may see, then threaded through
+        // every sub-report below (null means unrestricted).
+        var restrictedFacilityId = await facilityScopeResolver.ResolveRestrictedFacilityIdAsync(cancellationToken);
+        HashSet<Guid>? allowedOrgUnitIds = null;
+
+        if (restrictedFacilityId is not null)
+        {
+            allowedOrgUnitIds = (await dbContext.OrgUnits.AsNoTracking()
+                    .Where(o => o.FacilityId == restrictedFacilityId)
+                    .Select(o => o.Id)
+                    .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+            if (request.OrgUnitId is not null && !allowedOrgUnitIds.Contains(request.OrgUnitId.Value))
+            {
+                return Result.Failure<ReportResultDto>(Error.Forbidden(
+                    "Reports.FacilityRestricted", "You do not have access to reports for this org unit's facility."));
+            }
+        }
+
         switch (request.ReportType)
         {
             case RosterReportType.StaffCoverage:
             {
-                var rows = await ComputeCoverageAsync(request, cancellationToken);
+                var rows = await ComputeCoverageAsync(request, allowedOrgUnitIds, cancellationToken);
                 return Result.Success(BuildStaffCoverage(rows, request));
             }
             case RosterReportType.Understaffing:
             {
-                var rows = await ComputeCoverageAsync(request, cancellationToken);
+                var rows = await ComputeCoverageAsync(request, allowedOrgUnitIds, cancellationToken);
                 return Result.Success(BuildUnderOrOverstaffing(rows.Where(r => r.AssignedTotal < r.RequiredTotal).ToList(), request, isUnderstaffing: true));
             }
             case RosterReportType.Overstaffing:
             {
-                var rows = await ComputeCoverageAsync(request, cancellationToken);
+                var rows = await ComputeCoverageAsync(request, allowedOrgUnitIds, cancellationToken);
                 return Result.Success(BuildUnderOrOverstaffing(rows.Where(r => r.AssignedTotal > r.RequiredTotal).ToList(), request, isUnderstaffing: false));
             }
             case RosterReportType.SkillMix:
-                return Result.Success(await BuildSkillMixAsync(request, cancellationToken));
+                return Result.Success(await BuildSkillMixAsync(request, allowedOrgUnitIds, cancellationToken));
             case RosterReportType.OpenShifts:
-                return Result.Success(await BuildOpenShiftsAsync(request, cancellationToken));
+                return Result.Success(await BuildOpenShiftsAsync(request, allowedOrgUnitIds, cancellationToken));
             case RosterReportType.ShiftSwaps:
-                return Result.Success(await BuildShiftSwapsAsync(request, cancellationToken));
+                return Result.Success(await BuildShiftSwapsAsync(request, allowedOrgUnitIds, cancellationToken));
             case RosterReportType.RestRuleViolations:
-                return Result.Success(await BuildConflictReportAsync(request, cancellationToken, RosterConflictType.RestViolation));
+                return Result.Success(await BuildConflictReportAsync(request, allowedOrgUnitIds, cancellationToken, RosterConflictType.RestViolation));
             case RosterReportType.OvertimeRisk:
-                return Result.Success(await BuildConflictReportAsync(request, cancellationToken, RosterConflictType.MaxConsecutiveShiftViolation));
+                return Result.Success(await BuildConflictReportAsync(request, allowedOrgUnitIds, cancellationToken, RosterConflictType.MaxConsecutiveShiftViolation));
             default:
                 return Result.Failure<ReportResultDto>(Error.Validation("Report.InvalidType", "Unsupported roster report type."));
         }
     }
 
-    private async Task<List<CoverageRow>> ComputeCoverageAsync(GetRosterReportQuery request, CancellationToken cancellationToken)
+    private async Task<List<CoverageRow>> ComputeCoverageAsync(GetRosterReportQuery request, HashSet<Guid>? allowedOrgUnitIds, CancellationToken cancellationToken)
     {
         var requirementsQuery = dbContext.RosterRequirements.AsNoTracking().Where(r => r.IsActive);
 
         if (request.OrgUnitId is not null)
             requirementsQuery = requirementsQuery.Where(r => r.OrgUnitId == request.OrgUnitId);
+
+        if (allowedOrgUnitIds is not null)
+            requirementsQuery = requirementsQuery.Where(r => allowedOrgUnitIds.Contains(r.OrgUnitId));
 
         var requirements = await requirementsQuery.ToListAsync(cancellationToken);
 
@@ -182,13 +207,16 @@ public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext)
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
 
-    private async Task<ReportResultDto> BuildSkillMixAsync(GetRosterReportQuery request, CancellationToken cancellationToken)
+    private async Task<ReportResultDto> BuildSkillMixAsync(GetRosterReportQuery request, HashSet<Guid>? allowedOrgUnitIds, CancellationToken cancellationToken)
     {
         var periodsQuery = dbContext.RosterPeriods.AsNoTracking()
             .Where(p => p.PeriodStart <= request.PeriodEnd && p.PeriodEnd >= request.PeriodStart);
 
         if (request.OrgUnitId is not null)
             periodsQuery = periodsQuery.Where(p => p.OrgUnitId == request.OrgUnitId);
+
+        if (allowedOrgUnitIds is not null)
+            periodsQuery = periodsQuery.Where(p => allowedOrgUnitIds.Contains(p.OrgUnitId));
 
         var periods = await periodsQuery.ToListAsync(cancellationToken);
         var periodIds = periods.Select(p => p.Id).ToList();
@@ -231,13 +259,16 @@ public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext)
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
 
-    private async Task<ReportResultDto> BuildOpenShiftsAsync(GetRosterReportQuery request, CancellationToken cancellationToken)
+    private async Task<ReportResultDto> BuildOpenShiftsAsync(GetRosterReportQuery request, HashSet<Guid>? allowedOrgUnitIds, CancellationToken cancellationToken)
     {
         var periodsQuery = dbContext.RosterPeriods.AsNoTracking()
             .Where(p => p.PeriodStart <= request.PeriodEnd && p.PeriodEnd >= request.PeriodStart);
 
         if (request.OrgUnitId is not null)
             periodsQuery = periodsQuery.Where(p => p.OrgUnitId == request.OrgUnitId);
+
+        if (allowedOrgUnitIds is not null)
+            periodsQuery = periodsQuery.Where(p => allowedOrgUnitIds.Contains(p.OrgUnitId));
 
         var periods = await periodsQuery.ToListAsync(cancellationToken);
         var periodIds = periods.Select(p => p.Id).ToList();
@@ -268,7 +299,7 @@ public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext)
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
 
-    private async Task<ReportResultDto> BuildShiftSwapsAsync(GetRosterReportQuery request, CancellationToken cancellationToken)
+    private async Task<ReportResultDto> BuildShiftSwapsAsync(GetRosterReportQuery request, HashSet<Guid>? allowedOrgUnitIds, CancellationToken cancellationToken)
     {
         var swaps = await (
             from s in dbContext.ShiftSwapRequests.AsNoTracking()
@@ -280,6 +311,9 @@ public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext)
 
         if (request.OrgUnitId is not null)
             swaps = swaps.Where(x => x.OrgUnitId == request.OrgUnitId).ToList();
+
+        if (allowedOrgUnitIds is not null)
+            swaps = swaps.Where(x => allowedOrgUnitIds.Contains(x.OrgUnitId)).ToList();
 
         var employeeIds = swaps.Select(x => x.RequesterEmployeeId)
             .Concat(swaps.Where(x => x.TargetEmployeeId != null).Select(x => x.TargetEmployeeId!.Value))
@@ -307,13 +341,17 @@ public sealed class GetRosterReportQueryHandler(IApplicationDbContext dbContext)
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
 
-    private async Task<ReportResultDto> BuildConflictReportAsync(GetRosterReportQuery request, CancellationToken cancellationToken, RosterConflictType conflictType)
+    private async Task<ReportResultDto> BuildConflictReportAsync(
+        GetRosterReportQuery request, HashSet<Guid>? allowedOrgUnitIds, CancellationToken cancellationToken, RosterConflictType conflictType)
     {
         var periodsQuery = dbContext.RosterPeriods.AsNoTracking()
             .Where(p => p.PeriodStart <= request.PeriodEnd && p.PeriodEnd >= request.PeriodStart);
 
         if (request.OrgUnitId is not null)
             periodsQuery = periodsQuery.Where(p => p.OrgUnitId == request.OrgUnitId);
+
+        if (allowedOrgUnitIds is not null)
+            periodsQuery = periodsQuery.Where(p => allowedOrgUnitIds.Contains(p.OrgUnitId));
 
         var periods = await periodsQuery.ToListAsync(cancellationToken);
         var periodIds = periods.Select(p => p.Id).ToList();

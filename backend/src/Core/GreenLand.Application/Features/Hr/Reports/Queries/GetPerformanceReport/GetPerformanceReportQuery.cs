@@ -20,7 +20,9 @@ public sealed record GetPerformanceReportQuery(
     decimal LowPerformerThreshold = 2.5m,
     bool OpenPipsOnly = false,
     int PageNumber = 1,
-    int PageSize = 50) : IQuery<Result<ReportResultDto>>, IRequirePermission
+    int PageSize = 50) : IQuery<Result<ReportResultDto>>, IRequirePermission, IFacilityScopedReportQuery
 {
     public string PermissionCode => "hr:reports:read";
+
+    public Guid? FacilityId { get; set; } = FacilityId;
 }

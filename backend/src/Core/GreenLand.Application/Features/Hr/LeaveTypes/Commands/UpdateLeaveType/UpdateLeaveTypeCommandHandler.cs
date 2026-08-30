@@ -16,7 +16,7 @@ public sealed class UpdateLeaveTypeCommandHandler(IUnitOfWork unitOfWork)
         if (leaveType is null)
             return Result.Failure(Error.NotFound("LeaveType.NotFound", $"Leave type '{request.Id}' was not found."));
 
-        leaveType.Update(request.Name, request.IsPaid, request.ArabicName);
+        leaveType.Update(request.Name, request.IsPaid, request.ArabicName, request.IsUsedForLateArrivalDeduction);
 
         repository.Update(leaveType);
         await unitOfWork.SaveChangesAsync(cancellationToken);

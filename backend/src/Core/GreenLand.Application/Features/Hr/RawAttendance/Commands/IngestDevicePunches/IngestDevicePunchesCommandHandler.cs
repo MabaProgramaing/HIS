@@ -36,12 +36,22 @@ public sealed class IngestDevicePunchesCommandHandler(IUnitOfWork unitOfWork, IA
         var now = dateTimeProvider.UtcNow;
         var transactionRepository = unitOfWork.Repository<RawAttendanceTransaction>();
 
+        // A representative transaction id per affected (employee, attendance date) pair -- resolved here
+        // (a pure read against employee/shift data, safe before the transactions themselves are saved) so
+        // the recalculation loop below can name which punch triggered a skip, if one occurs.
+        var representativeTransactionByPair = new Dictionary<(Guid EmployeeId, DateOnly Date), Guid>();
+
         foreach (var punch in request.Punches)
         {
             var transaction = RawAttendanceTransaction.Create(
                 device.Id, punch.EmployeeId, punch.PunchTimestamp.ToUniversalTime(), punch.PunchType, source, punch.Location, punch.RawData, request.ImportBatchId, now);
 
             await transactionRepository.AddAsync(transaction, cancellationToken);
+
+            var attendanceDate = await AttendanceRecalculationRunner.ResolveAttendanceDateAsync(
+                unitOfWork, punch.EmployeeId, punch.PunchTimestamp.ToUniversalTime(), cancellationToken);
+
+            representativeTransactionByPair[(punch.EmployeeId, attendanceDate)] = transaction.Id;
         }
 
         device.RecordSync(now);
@@ -52,23 +62,20 @@ public sealed class IngestDevicePunchesCommandHandler(IUnitOfWork unitOfWork, IA
         // must be persisted before recalculation runs, or it would never see the punches it was just given.
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var affectedPairs = new HashSet<(Guid EmployeeId, DateOnly Date)>();
+        var skippedRepository = unitOfWork.Repository<SkippedAttendanceRecalculation>();
 
-        foreach (var punch in request.Punches)
-        {
-            var attendanceDate = await AttendanceRecalculationRunner.ResolveAttendanceDateAsync(
-                unitOfWork, punch.EmployeeId, punch.PunchTimestamp.ToUniversalTime(), cancellationToken);
-
-            affectedPairs.Add((punch.EmployeeId, attendanceDate));
-        }
-
-        foreach (var (employeeId, date) in affectedPairs)
+        foreach (var ((employeeId, date), transactionId) in representativeTransactionByPair)
         {
             // The raw punches are always recorded above (immutable historical facts) -- but a closed
             // attendance period's calculated record must not silently change underneath it. See
-            // AttendancePeriodGate's own doc comment.
+            // AttendancePeriodGate's own doc comment. Spec §54 gap-analysis finding: this skip previously
+            // left no trace anywhere -- SkippedAttendanceRecalculation is that trace now.
             if (await AttendancePeriodGate.IsClosedAsync(unitOfWork, dbContext, employeeId, date, cancellationToken))
+            {
+                await skippedRepository.AddAsync(
+                    SkippedAttendanceRecalculation.Create(transactionId, employeeId, date, now), cancellationToken);
                 continue;
+            }
 
             var recalcResult = await AttendanceRecalculationRunner.RecalculateAsync(unitOfWork, dbContext, employeeId, date, now, cancellationToken);
 

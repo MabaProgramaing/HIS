@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { AttendanceRecord, RawAttendanceTransaction } from './attendance.models';
+import { AttendanceRecalculationBacklogItem, AttendanceRecord, RawAttendanceTransaction } from './attendance.models';
 
 export interface RecordManualPunchRequest {
   employeeId: string;
@@ -39,5 +39,9 @@ export class AttendanceService {
 
   recordManualPunch(request: RecordManualPunchRequest, idempotencyKey: string): Observable<string> {
     return this.apiClient.post<string>('/hr/raw-attendance/manual', request, idempotencyKey);
+  }
+
+  getRecalculationBacklog(): Observable<AttendanceRecalculationBacklogItem[]> {
+    return this.apiClient.get<AttendanceRecalculationBacklogItem[]>('/hr/raw-attendance/recalculation-backlog');
   }
 }

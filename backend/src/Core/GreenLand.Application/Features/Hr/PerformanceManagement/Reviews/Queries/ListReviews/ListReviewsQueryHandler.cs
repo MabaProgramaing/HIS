@@ -42,7 +42,9 @@ public sealed class ListReviewsQueryHandler(IApplicationDbContext dbContext)
                 x.r.ReviewerId, x.rv.Name.FirstName + " " + x.rv.Name.LastName, x.r.ReviewType.ToString(),
                 x.r.PeriodStart, x.r.PeriodEnd, x.r.Status.ToString(), x.r.GoalsScore, x.r.CompetenciesScore,
                 x.r.BehaviorScore, x.r.AttendanceScore, x.r.OverallScore, x.r.ManagerComments, x.r.EmployeeComments,
-                x.r.SubmittedAt, x.r.AcknowledgedAt, x.r.CreatedAt))
+                x.r.SubmittedAt, x.r.AcknowledgedAt, x.r.CreatedAt,
+                x.r.SelfGoalsScore, x.r.SelfCompetenciesScore, x.r.SelfBehaviorScore, x.r.SelfAttendanceScore,
+                x.r.SelfAssessmentComments, x.r.SelfAssessmentSkipped, x.r.SelfAssessmentSubmittedAt, x.r.CalibrationCompletedAt))
             .ToListAsync(cancellationToken);
 
         return Result.Success(new PagedResult<PerformanceReviewDto>(items, totalCount, request.PageNumber, request.PageSize));
