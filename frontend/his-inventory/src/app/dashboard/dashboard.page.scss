@@ -39,10 +39,12 @@
   gap: var(--gl-space-2);
   padding: var(--gl-space-5);
   text-decoration: none;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform var(--gl-duration-fast) var(--gl-ease-standard), box-shadow var(--gl-duration-fast) var(--gl-ease-standard);
 
+  // --gl-shadow-card-hover is the rest/hover pair's other half and had no consumer until now; the
+  // inline fallback here also disagreed with the token it was falling back to.
   &:hover {
-    box-shadow: var(--gl-shadow-md, 0 4px 12px rgb(0 0 0 / 0.08));
+    box-shadow: var(--gl-shadow-card-hover);
     transform: translateY(-1px);
   }
 }
