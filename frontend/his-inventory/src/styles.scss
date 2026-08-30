@@ -266,6 +266,17 @@ gl-app-shell-layout .gl-shell__main {
   align-items: end;
 }
 
+// Destructive entries in an overflow menu. They sit last in the list, and this is the one place a
+// menu earns colour: cancelling an order or voiding a receipt is not undoable, and it should not
+// look identical to Print sitting two rows above it.
+.inventory-menu-item--danger .p-menu-item-link {
+  color: var(--gl-color-danger);
+
+  .p-menu-item-icon {
+    color: inherit;
+  }
+}
+
 // Key facts about a record, run along the top of a detail page.
 .inventory-facts {
   @include inventorypage.fact-strip;
