@@ -1,0 +1,88 @@
+@use './inventory-page' as page;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-8);
+}
+
+.inventory-detail__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// A quiet, small back link above the title rather than a button beside it. It is a way out, not an
+// action on the record, and pages were spelling it two different ways -- a text button on some, a
+// bare anchor on others.
+.inventory-detail__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  align-self: flex-start;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
+.inventory-detail__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+}
+
+.inventory-detail__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inventory-detail__title {
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
+  font-weight: var(--gl-font-weight-bold);
+  line-height: var(--gl-line-height-tight);
+  letter-spacing: var(--gl-letter-spacing-tight);
+}
+
+// Spaced with a top margin rather than the parent's gap: the subtitle slot is always rendered so
+// that projected content (a receipt's link back to its order) can reach it, and a gap would leave a
+// visible hole on the pages that pass no subtitle at all. An empty paragraph with no margin and no
+// content collapses; a gap would not.
+.inventory-detail__subtitle {
+  @include page.page-subtitle;
+  margin: 0;
+
+  &:not(:empty) {
+    margin-block-start: var(--gl-space-1);
+  }
+}
+
+.inventory-detail__status {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+// Pushed to the trailing edge so the primary action lands where the eye finishes rather than where
+// it starts, and stays in the same place on every record screen.
+.inventory-detail__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+}
+
+.inventory-detail__facts {
+  @include page.fact-strip;
+
+  &:empty {
+    display: none;
+  }
+}

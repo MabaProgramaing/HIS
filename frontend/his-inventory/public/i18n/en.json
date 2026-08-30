@@ -52,7 +52,10 @@
     "moreFilters": "More filters",
     "loadMore": "Load more",
     "loadFailedTitle": "Could not load this list",
-    "loadFailedHint": "The server did not respond. Your filters are unchanged."
+    "loadFailedHint": "The server did not respond. Your filters are unchanged.",
+    "moreActions": "More actions",
+    "notFoundTitle": "Record not found",
+    "notFoundHint": "It may have been deleted, or the link may be wrong."
   },
   "cycleCounts": {
     "form": {

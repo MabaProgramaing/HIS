@@ -278,6 +278,42 @@ gl-app-shell-layout .gl-shell__main {
   font-weight: var(--gl-font-weight-semibold);
 }
 
+// The same fact pairs stacked into a column instead of run along a strip. Detail pages push their
+// secondary facts -- the ones nobody checks unless something looks wrong -- into a tab, where a
+// vertical list reads better than a strip that would wrap to three rows.
+.inventory-facts--stacked {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gl-space-4) var(--gl-space-8);
+  padding-block: 0;
+  border-block: 0;
+}
+
+// A count on a tab label. Discrepancies, receipts and history tabs are frequently empty, and a
+// number on the tab means nobody has to open one to find that out.
+.inventory-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding-inline: var(--gl-space-1);
+  margin-inline-start: var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: 1.25rem;
+}
+
+// Loading placeholders shaped like the content that replaces them. Detail pages previously rendered
+// a bare one-line "Loading..." that the arriving record then shoved off the screen.
+.inventory-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
 // A two-line cell: the canonical identifier above, the human label beneath. One of these replaces
 // the two or three columns most lists spend on code / name / arabic-name, which is how a table gets
 // back under the six columns a person can actually scan.
