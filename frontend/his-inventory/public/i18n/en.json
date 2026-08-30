@@ -199,7 +199,11 @@
       "statusSent": "Sent",
       "statusSupplierConfirmed": "Supplier confirmed",
       "statusFullyReceived": "Fully received",
-      "statusClosed": "Closed"
+      "statusClosed": "Closed",
+      "loadedDrafts": "Drafts loaded",
+      "loadedPendingApproval": "Awaiting approval (loaded)",
+      "loadedApproved": "Approved (loaded)",
+      "loadedReceived": "Received (loaded)"
     },
     "form": {
       "backToOrder": "Back to Purchase Order",

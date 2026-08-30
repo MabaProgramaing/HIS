@@ -420,7 +420,14 @@ gl-app-shell-layout .gl-shell__main {
 
 // A KPI that is a way in rather than a fact to admire. Every count on the dashboard links to the
 // list filtered to exactly that number -- a KPI you cannot act on is decoration.
+// A KPI that is also a way into the rows it counts -- either a link or, where the tile toggles a
+// filter on the list beneath it, a button. Reset the button chrome so both spell the same thing.
 .inventory-kpi-card--link {
+  appearance: none;
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   text-decoration: none;
   color: inherit;
   transition: border-color var(--gl-duration-fast) var(--gl-ease-standard);
@@ -428,4 +435,11 @@ gl-app-shell-layout .gl-shell__main {
   &:hover {
     border-color: var(--gl-color-primary);
   }
+}
+
+// The tile whose filter is currently applied. It is the only state on the page that says which
+// slice of the list you are looking at, so it carries a real border rather than a tint.
+.inventory-kpi-card--active {
+  border-color: var(--gl-color-primary);
+  box-shadow: inset 0 0 0 1px var(--gl-color-primary);
 }

@@ -199,7 +199,11 @@
       "statusSent": "مُرسَل",
       "statusSupplierConfirmed": "مؤكَّد من المورّد",
       "statusFullyReceived": "مستلم بالكامل",
-      "statusClosed": "مغلق"
+      "statusClosed": "مغلق",
+      "loadedDrafts": "المسودات المحمّلة",
+      "loadedPendingApproval": "بانتظار الموافقة (المحمّلة)",
+      "loadedApproved": "المعتمدة (المحمّلة)",
+      "loadedReceived": "المستلمة (المحمّلة)"
     },
     "form": {
       "backToOrder": "العودة إلى أمر الشراء",
