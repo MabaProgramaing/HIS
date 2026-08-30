@@ -1,32 +1,44 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { AnatomicalAnnotation } from '../../anatomical-annotations/anatomical-annotation.models';
-import { ANTERIOR_REGIONS, BODY_MAP_VIEWBOX, BodyRegion, POSTERIOR_REGIONS } from './body-map.models';
+import {
+  ANTERIOR_DETAIL_PATHS,
+  ANTERIOR_REGIONS,
+  BODY_MAP_VIEWBOX,
+  BodyRegion,
+  POSTERIOR_BACK_SILHOUETTE,
+  POSTERIOR_DETAIL_PATHS,
+  POSTERIOR_REGIONS,
+} from './body-map.models';
 
 /**
- * v1 simplified interactive body map (Master EMR Spec §12-16, blueprint §6): schematic rounded
- * regions over a basic silhouette layout, not anatomically precise illustration. Clicking a
- * region emits the matching AnatomicalStructure code + laterality so the host can open a
- * pre-scoped finding form -- this component never writes clinical data itself.
+ * Interactive body map (Master EMR Spec §12-16): a realistic human silhouette split into
+ * clickable anatomical regions. Clicking a region emits the matching AnatomicalStructure code +
+ * laterality so the host can open a pre-scoped finding form -- this component never writes
+ * clinical data itself.
  */
 @Component({
   selector: 'his-emr-body-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <svg [attr.viewBox]="viewBox" class="body-map" role="img" aria-label="Interactive body map">
+      @if (view === 'PosteriorBody') {
+        <path [attr.d]="backSilhouette" class="body-map__silhouette" />
+      }
+
       @for (region of regions; track region.code + region.laterality) {
-        <rect
-          [attr.x]="region.x"
-          [attr.y]="region.y"
-          [attr.width]="region.width"
-          [attr.height]="region.height"
-          [attr.rx]="region.rx"
+        <path
+          [attr.d]="region.path"
           class="body-map__region"
           [class.body-map__region--has-findings]="hasFindings(region)"
           [class.body-map__region--selected]="isSelected(region)"
           (click)="select(region)"
         >
           <title>{{ region.label }}</title>
-        </rect>
+        </path>
+      }
+
+      @for (detail of details; track detail) {
+        <path [attr.d]="detail" class="body-map__detail" />
       }
 
       @for (annotation of annotations; track annotation.id) {
@@ -51,9 +63,14 @@ export class BodyMapComponent {
   protected readonly viewBox = BODY_MAP_VIEWBOX;
   protected readonly viewBoxWidth = 240;
   protected readonly viewBoxHeight = 520;
+  protected readonly backSilhouette = POSTERIOR_BACK_SILHOUETTE;
 
   protected get regions(): BodyRegion[] {
     return this.view === 'AnteriorBody' ? ANTERIOR_REGIONS : POSTERIOR_REGIONS;
+  }
+
+  protected get details(): string[] {
+    return this.view === 'AnteriorBody' ? ANTERIOR_DETAIL_PATHS : POSTERIOR_DETAIL_PATHS;
   }
 
   protected select(region: BodyRegion): void {

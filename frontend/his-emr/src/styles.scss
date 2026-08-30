@@ -608,6 +608,7 @@ form[class*='-tab__inline-form'],
   fill: var(--gl-color-surface);
   stroke: var(--gl-color-border);
   stroke-width: 1;
+  stroke-linejoin: round;
   cursor: pointer;
   transition: fill 0.1s ease;
 
@@ -623,6 +624,22 @@ form[class*='-tab__inline-form'],
     stroke: var(--gl-color-primary);
     stroke-width: 2;
   }
+}
+
+.body-map__silhouette {
+  fill: var(--gl-color-surface);
+  stroke: var(--gl-color-border);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.body-map__detail {
+  fill: none;
+  stroke: var(--gl-color-border);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .body-map__marker {
