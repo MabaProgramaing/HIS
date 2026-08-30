@@ -58,6 +58,9 @@
   color: var(--gl-color-text-muted);
 }
 
+// Deliberately a fixed two-column grid rather than the shared control-grid: this is a dialog form
+// whose fields pair up by meaning, and one of them spans both columns. An auto-fit track list would
+// vary the column count and break that pairing.
 .warehouse-page__grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

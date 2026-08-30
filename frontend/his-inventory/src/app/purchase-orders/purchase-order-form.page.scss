@@ -30,13 +30,7 @@
 }
 
 .purchase-order-form__row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(14rem, 20rem));
-  gap: var(--gl-space-4);
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+  @include page.control-grid(14rem, 20rem);
 }
 
 .purchase-order-form__section-title {

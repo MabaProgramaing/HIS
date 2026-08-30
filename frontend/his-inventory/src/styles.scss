@@ -7,6 +7,22 @@ html, body {
   padding: 0;
 }
 
+// Wide tables scroll inside their own container so the page itself never
+// scrolls horizontally.
+p-table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+// The app shell's main column is a flex item, so it defaults to min-width:auto and a wide table's
+// intrinsic width drags the whole page sideways instead of scrolling inside the table. The sibling
+// shell-sidebar-layout has always set this; scoped here rather than in his-shared so the fix does
+// not silently change the other seven apps that share the shell.
+gl-app-shell-layout .gl-shell__main {
+  min-width: 0;
+}
+
 // ---- Inventory shared element classes -------------------------------------------------------
 //
 // Applied directly in templates rather than through a mixin, so they belong in the global

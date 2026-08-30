@@ -30,13 +30,7 @@
 }
 
 .cycle-count-form__row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(12rem, 18rem));
-  gap: var(--gl-space-4);
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+  @include page.control-grid(12rem, 18rem);
 }
 
 .cycle-count-form__section-title {

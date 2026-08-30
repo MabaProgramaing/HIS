@@ -4,10 +4,10 @@
   @include page.shell;
 }
 
+// The empty state centres its own contents and caps its subtitle, so the extra 96rem cap here only
+// pinned this one page to the old container width once the shell mixin widened.
 .inventory-empty {
   @include page.empty-state;
-  max-width: 96rem;
-  margin: 0 auto;
 }
 
 .supplier-scorecard__loading {
