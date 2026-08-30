@@ -83,7 +83,13 @@ jobs:
               echo "JWT_SECRET=$JWT_SECRET"
               echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
             } > .env
-            docker compose up -d --build
+            # Build the images ONE AT A TIME before starting the stack: the API's C# compile and
+            # the frontends' Angular builds together exceed the server's RAM, and the OOM killer
+            # takes csc down with exit 137 (seen 2026-08-30, twice). Sequential builds halve the
+            # peak; up -d then only swaps containers to the already-built images.
+            docker compose build api
+            docker compose build frontend
+            docker compose up -d
             # Reclaim only dangling leftovers of previous --build runs. Keeping tagged/base
             # images plus a generous BuildKit cache is what makes redeploys incremental — the
             # old `image prune -af` + 2GB cap wiped the SDK/node/restore layers and forced a
