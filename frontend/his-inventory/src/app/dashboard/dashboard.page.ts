@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {AuthService, SimpleChartComponent, SimpleChartDatum} from '@greenland/his-shared';
+import {AuthService, SimpleChartComponent, SimpleChartDatum, SkeletonComponent} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -98,7 +98,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, InventoryPageComponent, ButtonModule, SimpleChartComponent, TranslatePipe],
+  imports: [RouterLink, InventoryPageComponent, ButtonModule, SimpleChartComponent, SkeletonComponent, TranslatePipe],
   template: `
     <his-inventory-page bare>
       <div class="dashboard">
@@ -155,28 +155,28 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.activeItems' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : activeItemCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ activeItemCount() }}}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--danger">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.openShortages' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : shortageCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ shortageCount() }}}</span>
           </div>
           <div class="inventory-kpi-card inventory-kpi-card--warning">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.pendingCycleCounts' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : pendingCycleCountCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ pendingCycleCountCount() }}}</span>
           </div>
           <div class="inventory-kpi-card">
             <span class="inventory-kpi-card__label">
               <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
               {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : posAwaitingApprovalCount() }}</span>
+            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ posAwaitingApprovalCount() }}}</span>
           </div>
         </div>
 
