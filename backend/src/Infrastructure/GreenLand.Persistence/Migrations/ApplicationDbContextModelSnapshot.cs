@@ -6038,6 +6038,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("DepartmentItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Disposition")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
@@ -6102,6 +6105,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("ProviderId");
+
+                    b.HasIndex("DepartmentItemId", "StartedAt");
 
                     b.HasIndex("PatientId", "StartedAt");
 
@@ -35547,6 +35552,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.Encounter", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
                         .WithMany()
                         .HasForeignKey("PatientId")

@@ -43,6 +43,12 @@ public sealed class EncounterConfiguration : IEntityTypeConfiguration<Encounter>
         // the database enforcing a relationship nobody asked for. See migration DropEncounterProviderAppUserFk.
         builder.HasIndex(e => e.ProviderId);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(e => e.DepartmentItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // A department board reads by department and time, so the two travel together.
+        builder.HasIndex(e => new { e.DepartmentItemId, e.StartedAt });
+
         builder.HasIndex(e => new { e.PatientId, e.StartedAt });
         builder.HasIndex(e => e.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

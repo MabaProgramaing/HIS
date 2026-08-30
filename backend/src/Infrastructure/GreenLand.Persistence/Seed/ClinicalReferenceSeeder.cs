@@ -53,6 +53,24 @@ public static class ClinicalReferenceSeeder
                 ("RHINITIS", "Rhinitis", "التهاب الأنف"), ("CONJUNCTIVITIS", "Conjunctivitis", "التهاب الملتحمة"),
                 ("DIZZINESS", "Dizziness", "دوخة"),
             }),
+            // Where a visit is seen, as opposed to what the clinician is trained in. They line up most
+            // of the time, which is why the codes match the specialty ones -- but a department is a
+            // place with a board and a duty roster, and "show me today's orthopaedics visits" is a
+            // question about the place.
+            ("department", "Clinical Departments", "الأقسام الطبية", new (string, string, string?)[]
+            {
+                ("ORTHO", "Orthopedics", "العظام"), ("INT-MED", "Internal Medicine", "الباطنية"),
+                ("CARDIO", "Cardiology", "القلبية"), ("PEDS", "Pediatrics", "الأطفال"),
+                ("OBGYN", "Obstetrics & Gynecology", "النسائية والتوليد"), ("EM", "Emergency", "الطوارئ"),
+                ("ICU", "Intensive Care", "العناية الحثيثة"), ("GEN-SURG", "General Surgery", "الجراحة العامة"),
+                ("NEURO", "Neurology", "الأعصاب"), ("DERMA", "Dermatology", "الجلدية"),
+                ("PSYCH", "Psychiatry", "النفسية"), ("OPHTHA", "Ophthalmology", "العيون"),
+                ("ENT", "Otolaryngology (ENT)", "الأنف والأذن والحنجرة"), ("URO", "Urology", "المسالك البولية"),
+                ("NEPHRO", "Nephrology", "الكلى"), ("ONCO", "Oncology", "الأورام"),
+                ("RADIO", "Radiology", "الأشعة"), ("PHYSIO", "Physiotherapy", "العلاج الطبيعي"),
+                ("ENDO", "Endocrinology", "الغدد الصم والسكري"), ("DENTAL", "Dental", "الأسنان"),
+                ("OUTPATIENT", "Outpatient Clinics", "العيادات الخارجية"),
+            }),
             ("specialty", "Clinical Specialties", "التخصصات الطبية", new (string, string, string?)[]
             {
                 ("INT-MED", "Internal Medicine", "باطنية"), ("CARDIO", "Cardiology", "قلبية"),

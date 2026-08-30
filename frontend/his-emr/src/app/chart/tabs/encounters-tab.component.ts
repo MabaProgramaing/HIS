@@ -270,6 +270,7 @@ export class EncountersTabComponent implements OnInit {
         facility: value.facility,
         chiefComplaint: value.chiefComplaint || null,
         department: value.department || null,
+        departmentItemId: null,
         providerId: null,
         location: null,
       })

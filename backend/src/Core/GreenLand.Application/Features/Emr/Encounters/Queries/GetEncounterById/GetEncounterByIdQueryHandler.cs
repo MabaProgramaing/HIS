@@ -25,6 +25,8 @@ public sealed class GetEncounterByIdQueryHandler(IApplicationDbContext dbContext
                 e.EndedAt,
                 e.Facility,
                 e.Department,
+                e.DepartmentItemId,
+                dbContext.ClinicalCatalogItems.Where(i => i.Id == e.DepartmentItemId).Select(i => i.NameEn).FirstOrDefault(),
                 e.ProviderId,
                 null,
                 e.Location,
