@@ -12,7 +12,7 @@ namespace GreenLand.Application.Features.Hr.Privileges.Commands.ApprovePrivilege
 /// as before -- deployments not yet using real committee tracking keep working unchanged.
 /// </summary>
 public sealed record ApprovePrivilegeRequestStageCommand(Guid PrivilegeRequestId, Guid ApproverId, string? Comments, Guid? CommitteeDecisionId = null)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IRequireCallerAsApprover
 {
     public string PermissionCode => "hr:privileges:write";
 }

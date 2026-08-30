@@ -26,6 +26,8 @@ export interface OrgUnit {
   costCenterName: string | null;
   isActive: boolean;
   createdAt: string;
+  headEmployeeId: string | null;
+  headEmployeeName: string | null;
 }
 
 export interface CreateOrgUnitRequest {
@@ -44,4 +46,11 @@ export interface UpdateOrgUnitRequest {
   type: number;
   costCenterId: string | null;
   arabicName: string | null;
+}
+
+export interface OrgUnitParentHistoryEntry {
+  id: string;
+  parentId: string | null;
+  parentName: string | null;
+  effectiveFrom: string;
 }

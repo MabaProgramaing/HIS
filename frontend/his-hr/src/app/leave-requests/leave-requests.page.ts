@@ -96,7 +96,12 @@ import { LeaveRequestService } from './leave-requests.service';
                   <td>{{ r.startDate }} – {{ r.endDate }}</td>
                   <td>{{ r.totalDays }}</td>
                   <td>{{ r.statusLabel }}</td>
-                  <td>{{ r.stageLabel ?? '—' }}</td>
+                  <td>
+                    {{ r.stageLabel ?? '—' }}
+                    @if (r.isRoutedThroughWorkflowPlatform) {
+                      <br /><small>{{ 'leaveRequests.list.routedThroughWorkflowPlatform' | translate }}</small>
+                    }
+                  </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>

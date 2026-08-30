@@ -5,5 +5,6 @@ public sealed record EndOfServicePolicyDto(
     Guid? FacilityId,
     string? FacilityName,
     decimal DaysPerYear,
+    DateOnly EffectiveFrom,
     bool IsActive,
     DateTimeOffset CreatedAt);

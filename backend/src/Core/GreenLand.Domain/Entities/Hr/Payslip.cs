@@ -21,6 +21,13 @@ public sealed class Payslip : AuditableEntity
 
     public decimal BaseSalarySnapshot { get; private set; }
 
+    /// <summary>The 3-letter ISO 4217 currency every amount on this payslip is denominated in (spec §17/§48.1) --
+    /// snapshotted at calculation time from the employee's <see cref="EmploymentContract.Currency"/> (falling back
+    /// to the <see cref="Facility"/>'s default) exactly like <see cref="BaseSalarySnapshot"/>, so a later change to
+    /// either source never retroactively relabels an already-calculated payslip. Nullable when neither source had
+    /// one set.</summary>
+    public string? Currency { get; private set; }
+
     public decimal GrossEarnings { get; private set; }
 
     public decimal TotalDeductions { get; private set; }
@@ -45,7 +52,7 @@ public sealed class Payslip : AuditableEntity
     {
     }
 
-    public static Payslip Create(Guid payrollRunId, Guid employeeId, Guid positionId, decimal baseSalarySnapshot)
+    public static Payslip Create(Guid payrollRunId, Guid employeeId, Guid positionId, decimal baseSalarySnapshot, string? currency = null)
     {
         if (payrollRunId == Guid.Empty)
             throw new ArgumentException("Payroll run is required.", nameof(payrollRunId));
@@ -62,6 +69,7 @@ public sealed class Payslip : AuditableEntity
             EmployeeId = employeeId,
             PositionId = positionId,
             BaseSalarySnapshot = baseSalarySnapshot,
+            Currency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant(),
             Status = PayslipStatus.Calculated
         };
     }

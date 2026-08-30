@@ -12,5 +12,6 @@ public sealed record FacilityDto(
     string? City,
     string? Address,
     string? TimeZone,
+    string? Currency,
     bool IsActive,
     DateTimeOffset CreatedAt);

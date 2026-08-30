@@ -18,6 +18,9 @@ namespace GreenLand.Application.Features.Hr.LeaveBalances.Commands.RunLeaveAccru
 /// <see cref="LeavePolicy.AccrualAmountPerPeriod"/> once per elapsed calendar month since the later of
 /// (policy year start, the employee's hire date); Annual/Upfront accrues the whole
 /// <see cref="LeavePolicy.AnnualEntitlementDays"/> once, the first time this runs for that policy year.
+/// Matches the policy version in effect on <see cref="RunLeaveAccrualCommand.AsOfDate"/> itself (P1
+/// gap-analysis finding), not whichever version is active when this command happens to run -- a late or
+/// backfilled run for a past date is never affected by a policy revision made since then.
 /// </summary>
 public sealed class RunLeaveAccrualCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<RunLeaveAccrualCommand, Result<int>>
@@ -47,7 +50,7 @@ public sealed class RunLeaveAccrualCommandHandler(IUnitOfWork unitOfWork, IAppli
         foreach (var leaveType in leaveTypes)
         {
             var policy = await LeavePolicyMatcher.MatchAsync(
-                dbContext, leaveType.Id, facilityId, employee.EmployeeType, employee.Gender, jobGradeLevel, cancellationToken);
+                dbContext, leaveType.Id, facilityId, employee.EmployeeType, employee.Gender, jobGradeLevel, request.AsOfDate, cancellationToken);
 
             if (policy is null || !leaveType.IsPaid)
                 continue;

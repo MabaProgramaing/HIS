@@ -13,7 +13,7 @@ import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
 import { AccessManagementService } from '../access-management/access-management.service';
 import { EmployeeAccessStatus } from '../access-management/access-management.models';
-import { EMPLOYMENT_STATUSES, Employee, GENDERS, TRANSFER_CHANGE_TYPES } from './employee.models';
+import { EMPLOYMENT_STATUSES, Employee, DuplicateEmployee, GENDERS, TRANSFER_CHANGE_TYPES } from './employee.models';
 import { EmployeeService } from './employee.service';
 
 @Component({
@@ -55,6 +55,22 @@ import { EmployeeService } from './employee.service';
               </gl-button>
             </div>
           </header>
+
+          <section class="employee-detail__card">
+            <h2 class="employee-detail__card-title">{{ 'employees.detail.duplicates.title' | translate }}</h2>
+            @if (duplicates().length === 0) {
+              <p class="employee-detail__subtitle">{{ 'employees.detail.duplicates.empty' | translate }}</p>
+            } @else {
+              <ul>
+                @for (candidate of duplicates(); track candidate.employeeId) {
+                  <li>
+                    {{ candidate.fullName }} ({{ candidate.employeeNumber }}) — {{ candidate.dateOfBirth }} ·
+                    {{ 'employees.detail.duplicates.matchedOn' | translate }}: {{ candidate.matchedOn.join(', ') }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
 
           <section class="employee-detail__card">
             <h2 class="employee-detail__card-title">{{ 'employees.detail.personal.title' | translate }}</h2>
@@ -371,6 +387,7 @@ export class EmployeeDetailPage {
     }));
   });
   protected readonly employee = signal<Employee | null>(null);
+  protected readonly duplicates = signal<DuplicateEmployee[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly vacantPositions = signal<Position[]>([]);
@@ -447,6 +464,7 @@ export class EmployeeDetailPage {
 
     this.loadEmployee();
     this.loadAccessStatus();
+    this.employeeService.findDuplicates(this.employeeId).subscribe((duplicates) => this.duplicates.set(duplicates));
   }
 
   /** Maps a raw `EmploymentStatus` enum name (e.g. "OnLeave") from the API to its i18n key. */

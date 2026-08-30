@@ -6,7 +6,9 @@ namespace GreenLand.Application.Features.Hr.PayrollRuns.Commands.CreatePayrollRu
 
 public sealed record CreatePayrollRunCommand(
     string PayrollRunNumber, Guid? FacilityId, PayrollRunType RunType, DateOnly PayPeriodStart, DateOnly PayPeriodEnd, Guid? AdjustsPayrollRunId)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:payroll-runs:write";
+
+    public string EntityName => "PayrollRun";
 }

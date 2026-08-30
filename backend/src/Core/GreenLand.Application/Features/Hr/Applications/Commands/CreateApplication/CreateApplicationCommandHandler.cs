@@ -36,7 +36,9 @@ public sealed class CreateApplicationCommandHandler(IUnitOfWork unitOfWork, IApp
 
         var repository = unitOfWork.Repository<JobApplication>();
 
-        var applicationNumber = $"APP-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[..8]}".ToUpperInvariant();
+        // Last 8 chars, not first -- a version-7 GUID's leading chars are a millisecond timestamp that stays
+        // identical for ~65 seconds, which would collide for two applications created moments apart.
+        var applicationNumber = $"APP-{dateTimeProvider.UtcNow:yyyyMMdd}-{Guid.CreateVersion7().ToString()[^8..]}".ToUpperInvariant();
 
         var existing = await repository.FirstOrDefaultAsync(new ApplicationByNumberSpec(applicationNumber), cancellationToken);
 

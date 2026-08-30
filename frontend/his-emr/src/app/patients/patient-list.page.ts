@@ -55,6 +55,7 @@ import { PatientService } from './patient.service';
             label="Search"
             placeholder="MRN, national ID, passport, phone, name, or date of birth (YYYY-MM-DD)"
             [ngModel]="search()"
+            [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="onSearchChange($event)"
           />
           <p class="patient-search__hint">

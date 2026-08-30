@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient, OffsetPagedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  DuplicateEmployee,
   Employee,
   EmployeeCredentialCompliance,
   HireEmployeeRequest,
@@ -67,6 +68,10 @@ export class EmployeeService {
 
   getCredentialCompliance(id: string): Observable<EmployeeCredentialCompliance> {
     return this.apiClient.get<EmployeeCredentialCompliance>(`/hr/employees/${id}/credential-compliance`);
+  }
+
+  findDuplicates(id: string): Observable<DuplicateEmployee[]> {
+    return this.apiClient.get<DuplicateEmployee[]>(`/hr/employees/${id}/duplicate-candidates`);
   }
 
   linkAppUser(id: string, appUserId: string | null): Observable<void> {

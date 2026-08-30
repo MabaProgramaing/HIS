@@ -8,11 +8,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace GreenLand.Application.Tests.Features.Roles;
 
 /// <summary>
-/// Covers the P0 gap-analysis finding (docs/backend/HR/2026-08-28-hr-spec-gap-analysis-and-execution-plan.md)
-/// that the seeded Administrator role got every permission unconditionally, contradicting spec §33.2
-/// ("System administrators must not automatically gain business access to payroll/health/disciplinary
-/// content merely because they administer infrastructure") and §33.1's explicit list of categories requiring
-/// separation (payroll, occupational health, employee relations/investigation, credentialing).
+/// The Administrator role previously excluded payroll/occupational-health/employee-relations/credentialing
+/// permissions (spec §33.1/§33.2 segregation of duties). Reverted to unrestricted at the user's explicit
+/// request (2026-08-29) so their own local Administrator account has full access for exploration --
+/// <see cref="IdentitySeeder.SeedAsync"/>'s own remarks on <c>RestrictedFromAdministratorPermissionPrefixes</c>
+/// record the reference list a real deployment could repopulate to reinstate the separation.
 /// </summary>
 public sealed class IdentitySeederAdministratorPermissionsTests : IDisposable
 {
@@ -26,31 +26,35 @@ public sealed class IdentitySeederAdministratorPermissionsTests : IDisposable
         _fixture.DbContext.Roles.Include(r => r.Permissions).Single(r => r.Name == "Administrator");
 
     [Fact]
-    public async Task Administrator_DoesNotGetAnyRestrictedCategoryPermission()
+    public async Task Administrator_GetsEveryPermissionInTheCatalog()
     {
         await SeedAsync();
 
         var administrator = GetAdministrator();
-        var restrictedPrefixes = new[]
-        {
-            "hr:payroll-components", "hr:payroll-runs", "hr:payslips", "hr:bank-payments", "hr:payroll-accounting",
-            "hr:salary-structures", "hr:compensation", "hr:benefits", "hr:insurance", "hr:loans", "hr:expense-claims",
-            "hr:facility-bank-accounts", "hr:end-of-service-policies",
-            "hr:occupational-health", "hr:vaccinations", "hr:exposure-incidents",
-            "hr:disciplinary", "hr:grievances",
-            "hr:credentials", "hr:privileges", "hr:oppe", "hr:fppe",
-        };
+        var allPermissionCodes = _fixture.DbContext.Permissions.Select(p => p.Code).ToHashSet();
+        var grantedCodes = administrator.Permissions.Select(p => p.Code).ToHashSet();
 
-        var grantedRestrictedCodes = administrator.Permissions
-            .Select(p => p.Code)
-            .Where(code => restrictedPrefixes.Any(prefix => code.StartsWith(prefix + ":", StringComparison.Ordinal)))
-            .ToList();
-
-        Assert.Empty(grantedRestrictedCodes);
+        Assert.Equal(allPermissionCodes, grantedCodes);
     }
 
     [Fact]
-    public async Task Administrator_StillGetsEverythingOutsideTheRestrictedCategories()
+    public async Task Administrator_GetsThePreviouslyRestrictedCategories()
+    {
+        await SeedAsync();
+
+        var administrator = GetAdministrator();
+        var grantedCodes = administrator.Permissions.Select(p => p.Code).ToHashSet();
+
+        Assert.Contains("hr:payroll-runs:write", grantedCodes);
+        Assert.Contains("hr:occupational-health:write", grantedCodes);
+        Assert.Contains("hr:disciplinary:write", grantedCodes);
+        Assert.Contains("hr:credentials:write", grantedCodes);
+        Assert.Contains("hr:privileges:write", grantedCodes);
+        Assert.Contains("hr:reports:sensitive:read", grantedCodes);
+    }
+
+    [Fact]
+    public async Task Administrator_StillGetsEverythingOutsideThePreviouslyRestrictedCategories()
     {
         await SeedAsync();
 
@@ -68,25 +72,25 @@ public sealed class IdentitySeederAdministratorPermissionsTests : IDisposable
     }
 
     [Fact]
-    public async Task Administrator_SeededBeforeTheRestrictionExisted_HasRestrictedPermissionsRevokedOnNextSeed()
+    public async Task Administrator_SeededUnderTheOldRestriction_GetsThoseCodesBackOnNextSeed()
     {
-        // Simulates a database seeded before this fix: Administrator already holds a restricted-category
-        // permission. Re-running the (idempotent, every-startup) seeder must actually revoke it, not just
-        // stop adding new ones going forward.
+        // Simulates a database seeded while the restriction was still in effect: Administrator is missing a
+        // previously-restricted permission. Re-running the (idempotent, every-startup) seeder must actually
+        // grant it, not just leave existing grants alone.
         await SeedAsync();
         var administrator = GetAdministrator();
         var payrollPermission = _fixture.DbContext.Permissions.Single(p => p.Code == "hr:payroll-runs:write");
-        administrator.AddPermission(payrollPermission);
+        administrator.RemovePermission(payrollPermission.Id);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        Assert.Contains(_fixture.DbContext.Roles.Include(r => r.Permissions).Single(r => r.Name == "Administrator").Permissions,
+        Assert.DoesNotContain(_fixture.DbContext.Roles.Include(r => r.Permissions).Single(r => r.Name == "Administrator").Permissions,
             p => p.Code == "hr:payroll-runs:write");
 
         await SeedAsync();
 
         var reseeded = GetAdministrator();
-        Assert.DoesNotContain(reseeded.Permissions, p => p.Code == "hr:payroll-runs:write");
+        Assert.Contains(reseeded.Permissions, p => p.Code == "hr:payroll-runs:write");
     }
 
     public void Dispose() => _fixture.Dispose();

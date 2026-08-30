@@ -53,6 +53,9 @@ public sealed class UpdatePositionCommandHandler(IUnitOfWork unitOfWork, IApplic
 
             if (!reportingPositionExists)
                 return Result.Failure(Error.Validation("Position.InvalidReportingPosition", "The specified reporting position does not exist."));
+
+            if (await PositionHierarchyGuard.WouldCreateCycleAsync(dbContext, position.Id, request.ReportingPositionId.Value, p => p.ReportingPositionId, cancellationToken))
+                return Result.Failure(Error.Validation("Position.CyclicReportingChain", "This change would make the position report to itself, directly or indirectly."));
         }
 
         if (request.FunctionalManagerPositionId is not null)
@@ -62,6 +65,9 @@ public sealed class UpdatePositionCommandHandler(IUnitOfWork unitOfWork, IApplic
 
             if (!functionalManagerExists)
                 return Result.Failure(Error.Validation("Position.InvalidFunctionalManagerPosition", "The specified functional manager position does not exist."));
+
+            if (await PositionHierarchyGuard.WouldCreateCycleAsync(dbContext, position.Id, request.FunctionalManagerPositionId.Value, p => p.FunctionalManagerPositionId, cancellationToken))
+                return Result.Failure(Error.Validation("Position.CyclicFunctionalManagerChain", "This change would make the position functionally report to itself, directly or indirectly."));
         }
 
         position.Update(

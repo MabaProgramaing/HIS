@@ -23,7 +23,7 @@ public sealed class ListCompetencyAssessmentsQueryHandler(IApplicationDbContext 
             orderby a.AssessmentDate descending
             select new CompetencyAssessmentDto(
                 a.Id, a.EmployeeId, a.CompetencyId, c.Name, a.AssessorId, s.Name.FirstName + " " + s.Name.LastName,
-                a.AssessmentDate, a.AssessmentMethod, a.Score, a.Result.ToString(), a.Evidence, a.ExpiryDate, a.ReassessmentDate))
+                a.AssessmentDate, a.AssessmentMethod, a.Score, a.Result.ToString(), a.Level.ToString(), a.Evidence, a.ExpiryDate, a.ReassessmentDate))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

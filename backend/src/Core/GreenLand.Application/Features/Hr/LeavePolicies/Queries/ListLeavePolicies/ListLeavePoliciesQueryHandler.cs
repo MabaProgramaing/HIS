@@ -24,9 +24,9 @@ public sealed class ListLeavePoliciesQueryHandler(IApplicationDbContext dbContex
             join lt in dbContext.LeaveTypes.AsNoTracking() on p.LeaveTypeId equals lt.Id
             join f in dbContext.Facilities.AsNoTracking() on p.FacilityId equals f.Id into facilities
             from f in facilities.DefaultIfEmpty()
-            orderby lt.Name
+            orderby lt.Name, p.FacilityId, p.EffectiveFrom descending
             select new LeavePolicyDto(
-                p.Id, p.LeaveTypeId, lt.Name, p.FacilityId, f == null ? null : f.Name,
+                p.Id, p.LeaveTypeId, lt.Name, p.EffectiveFrom, p.FacilityId, f == null ? null : f.Name,
                 p.EmployeeType == null ? null : p.EmployeeType.ToString(), p.Gender == null ? null : p.Gender.ToString(),
                 p.MinJobGradeLevel, p.AnnualEntitlementDays, p.AccrualFrequency.ToString(), p.AccrualAmountPerPeriod,
                 p.RequiresProbationComplete, p.MinServiceMonths, p.MinRequestDays, p.MaxRequestDays,

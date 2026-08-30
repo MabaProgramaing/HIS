@@ -14,6 +14,7 @@ import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
 import {
   COMPETENCY_ASSESSMENT_RESULTS,
+  COMPETENCY_LEVELS,
   COMPETENCY_TYPES,
   Competency,
   CompetencyAssessment,
@@ -169,6 +170,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     <th>{{ 'competencies.fields.competency' | translate }}</th>
                     <th>{{ 'common.type' | translate }}</th>
                     <th>{{ 'competencies.positions.mandatory' | translate }}</th>
+                    <th>{{ 'competencies.fields.requiredLevel' | translate }}</th>
                     <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
@@ -177,13 +179,14 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     <td>{{ pc.competencyName }}</td>
                     <td>{{ competencyTypeLabel(pc.competencyType) }}</td>
                     <td>{{ (pc.isMandatory ? 'competencies.common.yes' : 'competencies.common.no') | translate }}</td>
+                    <td>{{ competencyLevelLabel(pc.requiredLevel) }}</td>
                     <td class="master-data-page__actions-col">
                       <gl-button variant="ghost" (pressed)="unlink(pc)">{{ 'competencies.positions.remove' | translate }}</gl-button>
                     </td>
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">{{ 'competencies.positions.empty' | translate }}</td></tr>
+                  <tr><td colspan="5" class="master-data-page__empty">{{ 'competencies.positions.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
 
@@ -199,6 +202,18 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     optionValue="id"
                     [placeholder]="'competencies.fields.selectCompetencyPlaceholder' | translate"
                     [filter]="true"
+                    fluid
+                  />
+                </label>
+                <label class="master-data-page__field" for="competency-link-level">
+                  {{ 'competencies.fields.requiredLevel' | translate }}
+                  <p-select
+                    inputId="competency-link-level"
+                    [(ngModel)]="linkRequiredLevelInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    [options]="levels()"
+                    optionLabel="label"
+                    optionValue="value"
                     fluid
                   />
                 </label>
@@ -289,6 +304,17 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                       fluid
                     />
                   </label>
+                  <label class="master-data-page__field" for="assessment-level">
+                    {{ 'competencies.fields.level' | translate }} <span aria-hidden="true">*</span>
+                    <p-select
+                      inputId="assessment-level"
+                      formControlName="level"
+                      [options]="levels()"
+                      optionLabel="label"
+                      optionValue="value"
+                      fluid
+                    />
+                  </label>
                   <gl-input [label]="'competencies.assessments.evidence' | translate" formControlName="evidence" />
                   <gl-input
                     [label]="'competencies.assessments.expiryDate' | translate"
@@ -318,6 +344,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     <tr>
                       <th>{{ 'competencies.fields.competency' | translate }}</th>
                       <th>{{ 'common.status' | translate }}</th>
+                      <th>{{ 'competencies.fields.achievedLevel' | translate }}</th>
                       <th>{{ 'competencies.assessments.lastAssessed' | translate }}</th>
                       <th>{{ 'competencies.assessments.expiry' | translate }}</th>
                     </tr>
@@ -326,12 +353,13 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
                     <tr>
                       <td>{{ ec.competencyName }}</td>
                       <td>{{ competencyStatusLabel(ec.status) }}</td>
+                      <td>{{ ec.achievedLevel ? competencyLevelLabel(ec.achievedLevel) : '—' }}</td>
                       <td>{{ ec.lastAssessedAt ? ec.lastAssessedAt.substring(0, 10) : '—' }}</td>
                       <td>{{ ec.expiryDate ?? '—' }}</td>
                     </tr>
                   </ng-template>
                   <ng-template #emptymessage>
-                    <tr><td colspan="4" class="master-data-page__empty">{{ 'competencies.assessments.empty' | translate }}</td></tr>
+                    <tr><td colspan="5" class="master-data-page__empty">{{ 'competencies.assessments.empty' | translate }}</td></tr>
                   </ng-template>
                 </p-table>
               </section>
@@ -362,6 +390,10 @@ export class CompetenciesPage {
       label: this.translate.instant(`careerDevelopment.competencyStatuses.${r.translationKey}`),
     }));
   });
+  protected readonly levels = computed(() => {
+    this.translate.currentLang();
+    return COMPETENCY_LEVELS.map((l) => ({ value: l.value, label: this.translate.instant(`competencies.levels.${l.translationKey}`) }));
+  });
   protected readonly activeTab = signal<CompetenciesTab>('catalog');
   protected readonly catalog = signal<Competency[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((c) => c.isActive));
@@ -379,6 +411,7 @@ export class CompetenciesPage {
 
   protected linkCompetencyIdInput: string | null = null;
   protected linkIsMandatoryInput = true;
+  protected linkRequiredLevelInput = 1;
 
   protected readonly catalogForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -394,6 +427,7 @@ export class CompetenciesPage {
     assessmentMethod: [null as string | null],
     score: [null as number | null],
     result: [3, Validators.required],
+    level: [1, Validators.required],
     evidence: [null as string | null],
     expiryDate: [null as string | null],
     reassessmentDate: [null as string | null],
@@ -419,6 +453,11 @@ export class CompetenciesPage {
   protected competencyStatusLabel(statusName: string): string {
     const status = COMPETENCY_ASSESSMENT_RESULTS.find((r) => r.name === statusName);
     return status ? this.translate.instant(`careerDevelopment.competencyStatuses.${status.translationKey}`) : statusName;
+  }
+
+  protected competencyLevelLabel(levelName: string): string {
+    const level = COMPETENCY_LEVELS.find((l) => l.name === levelName);
+    return level ? this.translate.instant(`competencies.levels.${level.translationKey}`) : levelName;
   }
 
   protected toggleShowInactiveCatalog(): void {
@@ -479,14 +518,16 @@ export class CompetenciesPage {
       return;
     }
 
-    this.competencyService.linkToPosition(positionId, this.linkCompetencyIdInput, this.linkIsMandatoryInput, crypto.randomUUID()).subscribe({
-      next: () => {
-        this.toastService.success(this.translate.instant('competencies.toast.linked'));
-        this.linkCompetencyIdInput = null;
-        this.loadPositionCompetencies(positionId);
-      },
-      error: () => this.toastService.error(this.translate.instant('competencies.toast.linkFailed')),
-    });
+    this.competencyService
+      .linkToPosition(positionId, this.linkCompetencyIdInput, this.linkIsMandatoryInput, this.linkRequiredLevelInput, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('competencies.toast.linked'));
+          this.linkCompetencyIdInput = null;
+          this.loadPositionCompetencies(positionId);
+        },
+        error: () => this.toastService.error(this.translate.instant('competencies.toast.linkFailed')),
+      });
   }
 
   protected unlink(link: PositionCompetency): void {
@@ -534,6 +575,7 @@ export class CompetenciesPage {
           assessmentMethod: value.assessmentMethod,
           score: value.score,
           result: value.result,
+          level: value.level,
           evidence: value.evidence,
           expiryDate: value.expiryDate,
           reassessmentDate: value.reassessmentDate,
@@ -544,7 +586,7 @@ export class CompetenciesPage {
         next: () => {
           this.toastService.success(this.translate.instant('competencies.toast.assessmentRecorded'));
           this.recordingAssessment.set(false);
-          this.assessmentForm.reset({ result: 3 });
+          this.assessmentForm.reset({ result: 3, level: 1 });
           this.loadEmployeeCompetencies(employeeId);
         },
         error: () => {

@@ -9,6 +9,8 @@ export interface CreateOnCallAssignmentRequest {
   type: number;
   scheduledStart: string;
   scheduledEnd: string;
+  priority: number;
+  backupEmployeeId: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

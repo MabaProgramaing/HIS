@@ -99,6 +99,47 @@ public class EmployeeLoanTests
     }
 
     [Fact]
+    public void ReverseInstallment_OnActiveLoan_CreditsBalanceBack()
+    {
+        var loan = ActivateLoan(1200m, null, 12);
+        loan.ApplyInstallment(loan.MonthlyInstallment);
+
+        loan.ReverseInstallment(100m);
+
+        Assert.Equal(1200m, loan.Balance);
+        Assert.Equal(LoanStatus.Active, loan.Status);
+    }
+
+    [Fact]
+    public void ReverseInstallment_OnCompletedLoan_CreditsBalanceBackAndReopensIt()
+    {
+        var loan = ActivateLoan(100m, null, 1);
+        loan.ApplyInstallment(loan.MonthlyInstallment);
+        Assert.Equal(LoanStatus.Completed, loan.Status);
+
+        loan.ReverseInstallment(100m);
+
+        Assert.Equal(100m, loan.Balance);
+        Assert.Equal(LoanStatus.Active, loan.Status);
+    }
+
+    [Fact]
+    public void ReverseInstallment_BeforeActive_Throws()
+    {
+        var loan = EmployeeLoan.Create(Guid.NewGuid(), LoanType.EmployeeLoan, 1200m, null, 12, DateOnly.FromDateTime(DateTime.UtcNow), null);
+
+        Assert.Throws<InvalidOperationException>(() => loan.ReverseInstallment(100m));
+    }
+
+    [Fact]
+    public void ReverseInstallment_WithZeroAmount_Throws()
+    {
+        var loan = ActivateLoan(1200m, null, 12);
+
+        Assert.Throws<ArgumentException>(() => loan.ReverseInstallment(0m));
+    }
+
+    [Fact]
     public void Approve_ThenDisburse_MovesToActive()
     {
         var loan = EmployeeLoan.Create(Guid.NewGuid(), LoanType.EmployeeLoan, 1000m, null, 10, DateOnly.FromDateTime(DateTime.UtcNow), null);

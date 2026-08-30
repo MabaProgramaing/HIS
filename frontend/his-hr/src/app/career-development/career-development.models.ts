@@ -54,6 +54,8 @@ export interface CompetencyGap {
   competencyName: string;
   isMandatory: boolean;
   employeeStatus: string;
+  requiredLevel: string;
+  achievedLevel: string | null;
   isGap: boolean;
 }
 

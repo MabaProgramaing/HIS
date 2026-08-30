@@ -130,6 +130,24 @@ public sealed class EmployeeLoan : AuditableEntity
         return actualAmount;
     }
 
+    /// <summary>Credits a previously-applied installment back onto the balance -- the counterpart
+    /// <see cref="ApplyInstallment"/> never needed until a payroll run carrying that installment gets
+    /// reversed (spec §48 financial-controls gap-analysis finding: reversal previously only negated payslip
+    /// lines, silently leaving the loan's real balance short-repaid). Re-opens a loan that
+    /// <see cref="ApplyInstallment"/> had just completed -- the reversed installment is exactly what
+    /// finished it, so undoing it must undo the completion too.</summary>
+    public void ReverseInstallment(decimal amount)
+    {
+        if (Status is not (LoanStatus.Active or LoanStatus.Completed))
+            throw new InvalidOperationException("Only an active or completed loan can have an installment reversed.");
+
+        if (amount <= 0)
+            throw new ArgumentException("Reversed amount must be greater than zero.", nameof(amount));
+
+        Balance += amount;
+        Status = LoanStatus.Active;
+    }
+
     public void Reject(string reason)
     {
         if (Status != LoanStatus.PendingApproval)

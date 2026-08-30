@@ -1,12 +1,14 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Hr.BusinessRules;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.ShiftMarketplace.Commands.CreateShiftSwapRequest;
 
-public sealed class CreateShiftSwapRequestCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class CreateShiftSwapRequestCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IBusinessRuleEvaluationService businessRuleEvaluationService, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<CreateShiftSwapRequestCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateShiftSwapRequestCommand request, CancellationToken cancellationToken)
@@ -54,6 +56,26 @@ public sealed class CreateShiftSwapRequestCommandHandler(IUnitOfWork unitOfWork,
 
             if (requesterAlreadyBooked)
                 return Result.Failure<Guid>(Error.Conflict("ShiftSwapRequest.RequesterDoubleBooked", "The requester already has a shift scheduled on the target's date."));
+        }
+
+        // Qualification/rest validation (spec §42) the entity's own class doc comment promises happens here
+        // -- the target must actually be eligible to take over the requester's shift; for a Swap, the
+        // requester must equally be eligible to take over the target's shift, since both sides change hands.
+        var targetEligibility = await ShiftSwapEligibilityChecker.CheckAsync(
+            dbContext, businessRuleEvaluationService, dateTimeProvider,
+            request.RequesterEmployeeId, request.TargetEmployeeId, requesterEntry.ShiftId, requesterEntry.EntryDate, cancellationToken);
+
+        if (targetEligibility.IsFailure)
+            return Result.Failure<Guid>(targetEligibility.FirstError);
+
+        if (targetEntry is not null)
+        {
+            var requesterEligibility = await ShiftSwapEligibilityChecker.CheckAsync(
+                dbContext, businessRuleEvaluationService, dateTimeProvider,
+                request.TargetEmployeeId, request.RequesterEmployeeId, targetEntry.ShiftId, targetEntry.EntryDate, cancellationToken);
+
+            if (requesterEligibility.IsFailure)
+                return Result.Failure<Guid>(requesterEligibility.FirstError);
         }
 
         var swapRequest = ShiftSwapRequest.Create(

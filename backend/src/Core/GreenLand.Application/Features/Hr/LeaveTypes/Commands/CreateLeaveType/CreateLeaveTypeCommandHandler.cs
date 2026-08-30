@@ -19,7 +19,7 @@ public sealed class CreateLeaveTypeCommandHandler(IUnitOfWork unitOfWork)
         if (existing is not null)
             return Result.Failure<Guid>(Error.Conflict("LeaveType.CodeTaken", $"Leave type code '{code}' is already in use."));
 
-        var leaveType = LeaveType.Create(request.Code, request.Name, request.IsPaid, request.ArabicName);
+        var leaveType = LeaveType.Create(request.Code, request.Name, request.IsPaid, request.ArabicName, request.IsUsedForLateArrivalDeduction);
 
         await repository.AddAsync(leaveType, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

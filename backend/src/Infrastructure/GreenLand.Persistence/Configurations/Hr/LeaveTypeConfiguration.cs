@@ -17,6 +17,7 @@ public sealed class LeaveTypeConfiguration : IEntityTypeConfiguration<LeaveType>
         builder.Property(t => t.ArabicName).HasMaxLength(200);
         builder.Property(t => t.IsPaid).IsRequired();
         builder.Property(t => t.IsActive).IsRequired();
+        builder.Property(t => t.IsUsedForLateArrivalDeduction).IsRequired();
 
         builder.Property(t => t.CreatedAt).IsRequired();
         builder.Property(t => t.RowVersion).IsConcurrencyToken();

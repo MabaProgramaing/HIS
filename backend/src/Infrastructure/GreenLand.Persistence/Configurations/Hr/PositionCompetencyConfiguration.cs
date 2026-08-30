@@ -12,6 +12,8 @@ public sealed class PositionCompetencyConfiguration : IEntityTypeConfiguration<P
 
         builder.HasKey(p => p.Id);
 
+        builder.Property(p => p.RequiredLevel).HasConversion<string>().HasMaxLength(20).IsRequired();
+
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.RowVersion).IsConcurrencyToken();
 

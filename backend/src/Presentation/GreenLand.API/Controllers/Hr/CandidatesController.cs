@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Hr.Candidates.Commands.SetCandidateBlacklis
 using GreenLand.Application.Features.Hr.Candidates.Commands.UpdateCandidate;
 using GreenLand.Application.Features.Hr.Candidates.Commands.UploadCandidateDocument;
 using GreenLand.Application.Features.Hr.Candidates.Queries.DownloadCandidateDocument;
+using GreenLand.Application.Features.Hr.Candidates.Queries.FindDuplicateCandidates;
 using GreenLand.Application.Features.Hr.Candidates.Queries.GenerateCvExtraction;
 using GreenLand.Application.Features.Hr.Candidates.Queries.GetCandidateById;
 using GreenLand.Application.Features.Hr.Candidates.Queries.ListCandidates;
@@ -54,6 +55,25 @@ public sealed class CandidatesController(ISender sender) : ControllerBase
     public async Task<IActionResult> GenerateCvExtraction(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GenerateCvExtractionQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/duplicate-candidates")]
+    public async Task<IActionResult> FindDuplicateCandidates(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new FindDuplicateCandidatesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("duplicate-candidates")]
+    public async Task<IActionResult> ProbeDuplicateCandidates(
+        [FromQuery] string? nationalId, [FromQuery] string? passportNumber, [FromQuery] string? firstName,
+        [FromQuery] string? lastName, [FromQuery] DateOnly? dateOfBirth, [FromQuery] string? phone, [FromQuery] string? email,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new FindDuplicateCandidatesQuery(null, nationalId, passportNumber, firstName, lastName, dateOfBirth, phone, email),
+            cancellationToken);
         return result.ToActionResult(this);
     }
 

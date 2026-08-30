@@ -48,11 +48,21 @@ public sealed class CloseOffboardingCaseCommandHandler(IUnitOfWork unitOfWork, I
         offboardingCase.Close(request.RehireEligible, request.RehireNotes, request.ClosureNotes, hasOpenClearances, closedAt);
         caseRepository.Update(offboardingCase);
 
-        var wasTerminated = employee.EmploymentStatus == EmploymentStatus.Terminated;
+        var wasTerminated = employee.EmploymentStatus is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased;
 
         if (!wasTerminated)
         {
-            employee.ChangeStatus(EmploymentStatus.Terminated);
+            // A retirement or death gets its own precise status (P1 gap-analysis finding) instead of
+            // being collapsed into the generic Terminated -- the case's own TerminationReason already
+            // captures exactly this and was previously discarded once EmploymentStatus was set.
+            var finalStatus = offboardingCase.TerminationReason switch
+            {
+                TerminationReason.Retirement => EmploymentStatus.Retired,
+                TerminationReason.Death => EmploymentStatus.Deceased,
+                _ => EmploymentStatus.Terminated
+            };
+
+            employee.ChangeStatus(finalStatus);
             employeeRepository.Update(employee);
 
             var positionRepository = unitOfWork.Repository<Position>();

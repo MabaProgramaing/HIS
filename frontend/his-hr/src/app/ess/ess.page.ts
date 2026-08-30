@@ -15,6 +15,7 @@ import { LeaveBalance } from '../leave-balances/leave-balances.models';
 import { LeaveRequest } from '../leave-requests/leave-requests.models';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { OvertimeRequest, OVERTIME_TYPES, OVERTIME_STATUSES } from '../overtime/overtime.models';
+import { ResignationRequest, RESIGNATION_REQUEST_STATUSES } from '../resignation-requests/resignation-requests.models';
 import { Payslip, PAYSLIP_STATUSES } from '../payslips/payslips.models';
 import { BenefitEnrollment, BENEFIT_ENROLLMENT_STATUSES } from '../benefits/benefits.models';
 import { EmployeeDependent, DEPENDENT_RELATIONSHIPS } from '../employee-dependents/employee-dependents.models';
@@ -45,6 +46,7 @@ type EssTab =
   | 'roster'
   | 'leave'
   | 'overtime'
+  | 'resignation'
   | 'payslips'
   | 'benefits'
   | 'loans'
@@ -64,6 +66,7 @@ const TABS: { id: EssTab; translationKey: string }[] = [
   { id: 'roster', translationKey: 'roster' },
   { id: 'leave', translationKey: 'leave' },
   { id: 'overtime', translationKey: 'overtime' },
+  { id: 'resignation', translationKey: 'resignation' },
   { id: 'payslips', translationKey: 'payslips' },
   { id: 'benefits', translationKey: 'benefits' },
   { id: 'loans', translationKey: 'loans' },
@@ -561,6 +564,65 @@ const TRAINING_ENROLLMENT_STATUSES = [
           </div>
         }
 
+        <!-- Resignation -->
+        @if (activeTab() === 'resignation') {
+          <div class="master-data-page__grid">
+            <section class="master-data-page__card">
+              <h2 class="master-data-page__card-title">{{ 'ess.resignation.requestTitle' | translate }}</h2>
+              <form (ngSubmit)="createResignation()" class="master-data-page__form">
+                <gl-input
+                  type="date"
+                  [label]="'ess.resignation.lastWorkingDate' | translate"
+                  [(ngModel)]="resignationLastWorkingDate"
+                  [ngModelOptions]="{ standalone: true }"
+                  placeholder="YYYY-MM-DD"
+                />
+                <gl-input
+                  [label]="'ess.common.reason' | translate"
+                  [(ngModel)]="resignationReason"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'ess.common.optional' | translate"
+                />
+                <div class="master-data-page__form-actions">
+                  <gl-button [loading]="submittingResignation()" [disabled]="!resignationLastWorkingDate" (pressed)="createResignation()">
+                    {{ 'ess.resignation.submitRequest' | translate }}
+                  </gl-button>
+                </div>
+              </form>
+            </section>
+
+            <section class="master-data-page__card">
+              <h2 class="master-data-page__card-title">{{ 'ess.resignation.myRequestsTitle' | translate }}</h2>
+              @if (resignationRequests().length === 0) {
+                <p class="master-data-page__empty">{{ 'ess.resignation.empty' | translate }}</p>
+              } @else {
+                <div class="master-data-page__table-wrap">
+                  <table class="master-data-page__table">
+                    <thead>
+                      <tr>
+                        <th>{{ 'ess.resignation.lastWorkingDate' | translate }}</th>
+                        <th>{{ 'ess.common.reason' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th>{{ 'ess.resignation.decisionComments' | translate }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of resignationRequests(); track r.id) {
+                        <tr>
+                          <td>{{ r.requestedLastWorkingDate }}</td>
+                          <td>{{ r.reason ?? '—' }}</td>
+                          <td>{{ resignationStatusLabel(r.status) }}</td>
+                          <td>{{ r.decisionComments ?? '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          </div>
+        }
+
         <!-- Payslips -->
         @if (activeTab() === 'payslips') {
           <div class="master-data-page__grid">
@@ -822,6 +884,53 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Performance Reviews -->
         @if (activeTab() === 'performance') {
           <div class="master-data-page__grid">
+            @if (pendingSelfAssessmentReview(); as pending) {
+              <section class="master-data-page__card" style="grid-column: 1 / -1;">
+                <h2 class="master-data-page__card-title">{{ 'ess.performance.selfAssessmentTitle' | translate: { cycle: pending.cycleName } }}</h2>
+                <form (ngSubmit)="submitSelfAssessment(pending.id)" class="master-data-page__form">
+                  <div class="contract-form__row">
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.goalsScoreLabel' | translate"
+                      [(ngModel)]="selfGoalsScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.competenciesScoreLabel' | translate"
+                      [(ngModel)]="selfCompetenciesScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </div>
+                  <div class="contract-form__row">
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.behaviorScoreLabel' | translate"
+                      [(ngModel)]="selfBehaviorScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <gl-input
+                      type="number"
+                      [label]="'performanceReviews.ratings.attendanceScoreLabel' | translate"
+                      [(ngModel)]="selfAttendanceScore"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </div>
+                  <gl-input
+                    [label]="'ess.performance.selfAssessmentComments' | translate"
+                    [(ngModel)]="selfAssessmentComments"
+                    [ngModelOptions]="{ standalone: true }"
+                    [placeholder]="'ess.common.optional' | translate"
+                  />
+                  <div class="master-data-page__form-actions">
+                    <gl-button [loading]="submittingSelfAssessment()" (pressed)="submitSelfAssessment(pending.id)">
+                      {{ 'ess.performance.submitSelfAssessment' | translate }}
+                    </gl-button>
+                  </div>
+                </form>
+              </section>
+            }
+
             <section class="master-data-page__card" style="grid-column: 1 / -1;">
               <h2 class="master-data-page__card-title">{{ 'ess.performance.title' | translate }}</h2>
               @if (performanceReviews().length === 0) {
@@ -1171,6 +1280,12 @@ export class EssPage {
   protected overtimeHours = 0;
   protected overtimeReason = '';
 
+  // Resignation
+  protected readonly resignationRequests = signal<ResignationRequest[]>([]);
+  protected readonly submittingResignation = signal(false);
+  protected resignationLastWorkingDate = '';
+  protected resignationReason = '';
+
   // Payslips
   protected readonly payslips = signal<Payslip[]>([]);
 
@@ -1206,6 +1321,13 @@ export class EssPage {
   protected readonly credentials = signal<Credential[]>([]);
   protected readonly goals = signal<PerformanceGoal[]>([]);
   protected readonly performanceReviews = signal<PerformanceReview[]>([]);
+  protected readonly pendingSelfAssessmentReview = computed(() => this.performanceReviews().find((r) => r.status === 'SelfReview') ?? null);
+  protected readonly submittingSelfAssessment = signal(false);
+  protected selfGoalsScore = 3;
+  protected selfCompetenciesScore = 3;
+  protected selfBehaviorScore = 3;
+  protected selfAttendanceScore = 3;
+  protected selfAssessmentComments = '';
   protected readonly letters = signal<GeneratedLetter[]>([]);
 
   // My Surveys
@@ -1302,6 +1424,11 @@ export class EssPage {
     return match ? this.translate.instant(`overtime.statuses.${match.translationKey}`) : name;
   }
 
+  protected resignationStatusLabel(name: string): string {
+    const match = RESIGNATION_REQUEST_STATUSES.find((s) => s.name === name);
+    return match ? this.translate.instant(`resignationRequests.statuses.${match.translationKey}`) : name;
+  }
+
   protected payslipStatusLabel(name: string): string {
     const match = PAYSLIP_STATUSES.find((s) => s.name === name);
     return match ? this.translate.instant(`payslips.statuses.${match.translationKey}`) : name;
@@ -1360,6 +1487,31 @@ export class EssPage {
   protected performanceReviewStatusLabel(name: string): string {
     const match = PERFORMANCE_REVIEW_STATUSES.find((s) => s.name === name);
     return match ? this.translate.instant(`performanceReviews.statuses.${match.translationKey}`) : name;
+  }
+
+  protected submitSelfAssessment(reviewId: string): void {
+    this.submittingSelfAssessment.set(true);
+
+    this.essService
+      .submitMyPerformanceReviewSelfAssessment(reviewId, {
+        selfGoalsScore: this.selfGoalsScore,
+        selfCompetenciesScore: this.selfCompetenciesScore,
+        selfBehaviorScore: this.selfBehaviorScore,
+        selfAttendanceScore: this.selfAttendanceScore,
+        selfComments: this.selfAssessmentComments || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('ess.performance.toast.selfAssessmentSubmitted'));
+          this.selfAssessmentComments = '';
+          this.submittingSelfAssessment.set(false);
+          this.essService.listMyPerformanceReviews(null, null, 1, 50).subscribe((page) => this.performanceReviews.set([...page.items]));
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('ess.performance.toast.selfAssessmentFailed'));
+          this.submittingSelfAssessment.set(false);
+        },
+      });
   }
 
   protected letterTypeLabel(name: string): string {
@@ -1429,6 +1581,9 @@ export class EssPage {
         break;
       case 'overtime':
         this.essService.listMyOvertimeRequests(null).subscribe((requests) => this.overtimeRequests.set([...requests]));
+        break;
+      case 'resignation':
+        this.essService.listMyResignationRequests().subscribe((requests) => this.resignationRequests.set([...requests]));
         break;
       case 'payslips':
         this.essService.listMyPayslips(null).subscribe((payslips) => this.payslips.set([...payslips]));
@@ -1763,6 +1918,35 @@ export class EssPage {
         error: () => {
           this.toastService.error(this.translate.instant('ess.overtime.toast.submitFailed'));
           this.submittingOvertime.set(false);
+        },
+      });
+  }
+
+  // ---- Resignation ----
+
+  protected createResignation(): void {
+    if (!this.resignationLastWorkingDate) {
+      return;
+    }
+
+    this.submittingResignation.set(true);
+
+    this.essService
+      .submitResignationRequest({
+        requestedLastWorkingDate: this.resignationLastWorkingDate,
+        reason: this.resignationReason || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('ess.resignation.toast.submitted'));
+          this.resignationLastWorkingDate = '';
+          this.resignationReason = '';
+          this.submittingResignation.set(false);
+          this.essService.listMyResignationRequests().subscribe((requests) => this.resignationRequests.set([...requests]));
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('ess.resignation.toast.submitFailed'));
+          this.submittingResignation.set(false);
         },
       });
   }

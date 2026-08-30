@@ -48,6 +48,7 @@ public sealed class ListFacilitiesQueryHandler(IApplicationDbContext dbContext)
                 x.Facility.City,
                 x.Facility.Address,
                 x.Facility.TimeZone,
+                x.Facility.Currency,
                 x.Facility.IsActive,
                 x.Facility.CreatedAt))
             .ToListAsync(cancellationToken);

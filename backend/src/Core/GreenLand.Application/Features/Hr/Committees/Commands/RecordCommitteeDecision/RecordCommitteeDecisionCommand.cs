@@ -10,7 +10,9 @@ public sealed record RecordCommitteeDecisionCommand(
     Guid CaseReferenceId,
     string DecisionSummary,
     CommitteeDecisionOutcome DecisionOutcome,
-    Guid RecordedByEmployeeId) : ICommand<Result<Guid>>, IRequirePermission
+    Guid RecordedByEmployeeId) : ICommand<Result<Guid>>, IRequirePermission, IRequireCallerAsApprover
 {
     public string PermissionCode => "hr:committees:write";
+
+    Guid IRequireCallerAsApprover.ApproverId => RecordedByEmployeeId;
 }

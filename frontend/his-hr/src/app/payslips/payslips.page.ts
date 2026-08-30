@@ -65,6 +65,7 @@ import { PayslipService } from './payslips.service';
             <ng-template #header>
               <tr>
                 <th>{{ 'payslips.list.employee' | translate }}</th>
+                <th>{{ 'common.currency' | translate }}</th>
                 <th>{{ 'payslips.list.grossEarnings' | translate }}</th>
                 <th>{{ 'payslips.list.deductions' | translate }}</th>
                 <th>{{ 'payslips.list.netPay' | translate }}</th>
@@ -74,6 +75,7 @@ import { PayslipService } from './payslips.service';
             <ng-template #body let-p>
               <tr (click)="open(p)" class="master-data-page__row">
                 <td>{{ p.employeeName }}</td>
+                <td>{{ p.currency ?? '—' }}</td>
                 <td>{{ p.grossEarnings }}</td>
                 <td>{{ p.totalDeductions }}</td>
                 <td>{{ p.netPay }}</td>
@@ -81,7 +83,7 @@ import { PayslipService } from './payslips.service';
               </tr>
             </ng-template>
             <ng-template #emptymessage>
-              <tr><td colspan="5" class="master-data-page__empty">{{ 'payslips.list.noResults' | translate }}</td></tr>
+              <tr><td colspan="6" class="master-data-page__empty">{{ 'payslips.list.noResults' | translate }}</td></tr>
             </ng-template>
           </p-table>
         </section>

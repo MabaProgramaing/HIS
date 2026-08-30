@@ -261,6 +261,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
+    public DbSet<OrgUnitParentHistory> OrgUnitParentHistories => Set<OrgUnitParentHistory>();
+
     public DbSet<GreenLand.Domain.Entities.Hr.CostCenter> CostCenters => Set<GreenLand.Domain.Entities.Hr.CostCenter>();
 
     public DbSet<JobFamily> JobFamilies => Set<JobFamily>();
@@ -361,6 +363,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
 
+    public DbSet<AttendancePeriod> AttendancePeriods => Set<AttendancePeriod>();
+
+    public DbSet<SkippedAttendanceRecalculation> SkippedAttendanceRecalculations => Set<SkippedAttendanceRecalculation>();
+
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
     public DbSet<BiometricDevice> BiometricDevices => Set<BiometricDevice>();
@@ -390,6 +396,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
 
     public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+
+    public DbSet<HrRequestType> HrRequestTypes => Set<HrRequestType>();
 
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
 
@@ -444,6 +452,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<InsuranceEnrollmentDependent> InsuranceEnrollmentDependents => Set<InsuranceEnrollmentDependent>();
 
     public DbSet<EmployeeLoan> EmployeeLoans => Set<EmployeeLoan>();
+
+    public DbSet<LoanLedgerEntry> LoanLedgerEntries => Set<LoanLedgerEntry>();
 
     public DbSet<ExpenseClaim> ExpenseClaims => Set<ExpenseClaim>();
 
@@ -585,6 +595,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OffboardingCase> OffboardingCases => Set<OffboardingCase>();
 
+    public DbSet<ResignationRequest> ResignationRequests => Set<ResignationRequest>();
+
     public DbSet<OffboardingClearance> OffboardingClearances => Set<OffboardingClearance>();
 
     public DbSet<KnowledgeTransferTask> KnowledgeTransferTasks => Set<KnowledgeTransferTask>();
@@ -597,13 +609,21 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
-    public DbSet<IntegrationMessageLog> IntegrationMessageLogs => Set<IntegrationMessageLog>();
-
     public DbSet<FacilityBankAccount> FacilityBankAccounts => Set<FacilityBankAccount>();
 
     public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
 
     public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
+
+    public DbSet<SchedulingPolicy> SchedulingPolicies => Set<SchedulingPolicy>();
+
+    public DbSet<WorkCalendar> WorkCalendars => Set<WorkCalendar>();
+
+    public DbSet<WorkforcePlanningScenario> WorkforcePlanningScenarios => Set<WorkforcePlanningScenario>();
+
+    public DbSet<RecordRetentionPolicy> RecordRetentionPolicies => Set<RecordRetentionPolicy>();
+
+    public DbSet<LegalHold> LegalHolds => Set<LegalHold>();
 
     public DbSet<WorkAuthorization> WorkAuthorizations => Set<WorkAuthorization>();
 

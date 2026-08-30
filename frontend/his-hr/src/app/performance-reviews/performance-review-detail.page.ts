@@ -31,11 +31,29 @@ import { PerformanceReviewService } from './performance-reviews.service';
               @if (r.status === 'Draft') {
                 <gl-button [loading]="actionLoading()" (pressed)="start()">{{ 'performanceReviews.detail.start' | translate }}</gl-button>
               }
+              @if (r.status === 'SelfReview') {
+                <gl-button [loading]="actionLoading()" (pressed)="skipSelfAssessment()">{{ 'performanceReviews.detail.skipSelfAssessment' | translate }}</gl-button>
+              }
               @if (r.status === 'InProgress' && hasAllScores(r)) {
                 <gl-button [loading]="actionLoading()" (pressed)="submit()">{{ 'performanceReviews.detail.submit' | translate }}</gl-button>
               }
+              @if (r.status === 'Calibration') {
+                <gl-button [loading]="actionLoading()" (pressed)="completeCalibration()">{{ 'performanceReviews.detail.completeCalibration' | translate }}</gl-button>
+              }
             </div>
           </div>
+
+          @if (r.status === 'SelfReview') {
+            <section class="contract-form__card">
+              <p>{{ 'performanceReviews.detail.awaitingSelfAssessment' | translate }}</p>
+            </section>
+          }
+
+          @if (r.status === 'Calibration') {
+            <section class="contract-form__card">
+              <p>{{ 'performanceReviews.detail.awaitingCalibration' | translate }}</p>
+            </section>
+          }
 
           @if (r.status === 'InProgress') {
             <section class="contract-form__card">
@@ -86,6 +104,23 @@ import { PerformanceReviewService } from './performance-reviews.service';
             @if (r.managerComments) { <p>{{ 'performanceReviews.ratings.managerComments' | translate }}: {{ r.managerComments }}</p> }
             @if (r.employeeComments) { <p>{{ 'performanceReviews.ratings.employeeComments' | translate }}: {{ r.employeeComments }}</p> }
           </section>
+
+          @if (r.selfAssessmentSubmittedAt || r.selfAssessmentSkipped) {
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'performanceReviews.detail.sectionSelfAssessment' | translate }}</div>
+              @if (r.selfAssessmentSkipped) {
+                <p>{{ 'performanceReviews.detail.selfAssessmentSkipped' | translate }}</p>
+              } @else {
+                <p>
+                  {{ 'performanceReviews.ratings.goals' | translate }}: {{ r.selfGoalsScore ?? '—' }} &middot;
+                  {{ 'performanceReviews.ratings.competencies' | translate }}: {{ r.selfCompetenciesScore ?? '—' }} &middot;
+                  {{ 'performanceReviews.ratings.behavior' | translate }}: {{ r.selfBehaviorScore ?? '—' }} &middot;
+                  {{ 'performanceReviews.ratings.attendance' | translate }}: {{ r.selfAttendanceScore ?? '—' }}
+                </p>
+                @if (r.selfAssessmentComments) { <p>{{ r.selfAssessmentComments }}</p> }
+              }
+            </section>
+          }
         </div>
       }
     </gl-app-shell-layout>
@@ -111,7 +146,9 @@ export class PerformanceReviewDetailPage {
     this.translate.currentLang();
     return {
       Draft: this.translate.instant('performanceReviews.statuses.draft'),
+      SelfReview: this.translate.instant('performanceReviews.statuses.selfReview'),
       InProgress: this.translate.instant('performanceReviews.statuses.inProgress'),
+      Calibration: this.translate.instant('performanceReviews.statuses.calibration'),
       Submitted: this.translate.instant('performanceReviews.statuses.submitted'),
       Acknowledged: this.translate.instant('performanceReviews.statuses.acknowledged'),
     };
@@ -151,6 +188,14 @@ export class PerformanceReviewDetailPage {
 
   protected start(): void {
     this.runLifecycleAction(this.reviewService.start(this.reviewId), this.translate.instant('performanceReviews.toast.started'));
+  }
+
+  protected skipSelfAssessment(): void {
+    this.runLifecycleAction(this.reviewService.skipSelfAssessment(this.reviewId), this.translate.instant('performanceReviews.toast.selfAssessmentSkipped'));
+  }
+
+  protected completeCalibration(): void {
+    this.runLifecycleAction(this.reviewService.completeCalibration(this.reviewId), this.translate.instant('performanceReviews.toast.calibrationCompleted'));
   }
 
   protected saveScores(review: PerformanceReview): void {

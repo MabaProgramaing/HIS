@@ -25,9 +25,10 @@ export interface CreatePublicHolidayRequest {
   type: number;
 }
 
+/** holidayDate is immutable once created (spec §46.1) -- only name/type can be corrected here. A wrong
+ * date must be deactivated and recreated instead. */
 export interface UpdatePublicHolidayRequest {
   id: string;
-  holidayDate: string;
   name: string;
   type: number;
 }

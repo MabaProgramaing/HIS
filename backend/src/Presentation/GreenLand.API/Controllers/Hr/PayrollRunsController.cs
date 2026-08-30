@@ -90,10 +90,12 @@ public sealed class PayrollRunsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    public sealed record CompleteExceptionReviewRequest(bool AcknowledgeExceptions = false);
+
     [HttpPut("{id:guid}/complete-exception-review")]
-    public async Task<IActionResult> CompleteExceptionReview(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> CompleteExceptionReview(Guid id, [FromBody] CompleteExceptionReviewRequest? request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CompletePayrollExceptionReviewCommand(id), cancellationToken);
+        var result = await sender.Send(new CompletePayrollExceptionReviewCommand(id, request?.AcknowledgeExceptions ?? false), cancellationToken);
         return result.ToActionResult(this);
     }
 

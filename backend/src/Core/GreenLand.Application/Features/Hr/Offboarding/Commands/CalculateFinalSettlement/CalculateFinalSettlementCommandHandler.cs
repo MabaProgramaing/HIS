@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.LeaveBalances;
+using GreenLand.Application.Features.Hr.LoansAndAdvances;
 using GreenLand.Application.Features.Hr.Offboarding.DTOs;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
@@ -44,6 +45,18 @@ public sealed class CalculateFinalSettlementCommandHandler(IUnitOfWork unitOfWor
         var position = await unitOfWork.Repository<Position>().GetByIdAsync(employee.CurrentPositionId, cancellationToken);
         var facilityId = position?.FacilityId;
 
+        // Spec §17/§48.1 "Currency and pay frequency": same resolution PayrollCalculationRunner uses for an
+        // ordinary payslip -- the active contract's own override wins, falling back to the facility default.
+        var activeContractCurrency = await dbContext.EmploymentContracts.AsNoTracking()
+            .Where(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active)
+            .OrderByDescending(c => c.StartDate)
+            .Select(c => c.Currency)
+            .FirstOrDefaultAsync(cancellationToken);
+        var facilityCurrency = facilityId is null
+            ? null
+            : await dbContext.Facilities.AsNoTracking().Where(f => f.Id == facilityId).Select(f => f.Currency).FirstOrDefaultAsync(cancellationToken);
+        var currency = activeContractCurrency ?? facilityCurrency;
+
         var periodStart = result.PaidThroughDate.AddDays(1);
 
         if (periodStart > offboardingCase.LastWorkingDate)
@@ -62,7 +75,7 @@ public sealed class CalculateFinalSettlementCommandHandler(IUnitOfWork unitOfWor
         // that does not enforce this constraint the same way).
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var payslip = Payslip.Create(run.Id, employee.Id, employee.CurrentPositionId, result.BaseSalary);
+        var payslip = Payslip.Create(run.Id, employee.Id, employee.CurrentPositionId, result.BaseSalary, currency);
         await unitOfWork.Repository<Payslip>().AddAsync(payslip, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -116,6 +129,10 @@ public sealed class CalculateFinalSettlementCommandHandler(IUnitOfWork unitOfWor
 
             var appliedAmount = loan.ApplyInstallment(loan.Balance);
             loanRepository.Update(loan);
+
+            await LoanLedgerPoster.PostAsync(
+                unitOfWork, loan, LoanLedgerEntryType.Repayment, appliedAmount, offboardingCase.LastWorkingDate,
+                "OffboardingCase", offboardingCase.Id, "Final settlement payoff.", cancellationToken);
 
             await lineRepository.AddAsync(
                 PayslipLine.Create(payslip.Id, null, "LOAN", $"Loan Payoff ({loanSummary.LoanType}) - {loanSummary.Id:N}", PayrollComponentType.Deduction, appliedAmount),

@@ -19,17 +19,23 @@
     "city": "المدينة",
     "address": "العنوان",
     "timeZone": "المنطقة الزمنية",
+    "currency": "العملة",
     "nameEnglish": "الاسم (إنجليزي)",
     "nameArabic": "الاسم (عربي)",
     "showInactive": "إظهار غير النشط",
     "update": "تحديث",
     "create": "إنشاء",
+    "edit": "تعديل",
+    "notes": "ملاحظات",
     "actions": "إجراءات",
     "logOut": "تسجيل الخروج",
     "switchLanguage": "تبديل اللغة",
     "switchToEnglish": "التبديل إلى الإنجليزية (LTR)",
     "switchToArabic": "التبديل إلى العربية (RTL)",
-    "noRecordsFound": "لا توجد سجلات."
+    "noRecordsFound": "لا توجد سجلات.",
+    "description": "الوصف",
+    "yes": "نعم",
+    "no": "لا"
   },
   "navGroup": {
     "selfService": "الخدمة الذاتية",
@@ -57,8 +63,12 @@
     "organizations": "المؤسسات",
     "facilities": "المرافق",
     "orgUnits": "الوحدات التنظيمية",
+    "staffDirectory": "دليل الموظفين",
+    "hrRequestTypes": "أنواع الطلبات",
     "costCenters": "مراكز التكلفة",
     "multiHospitalSettings": "إعدادات تعدد المستشفيات",
+    "bulkImport": "استيراد جماعي",
+    "recordRetention": "الاحتفاظ بالسجلات والتجميد القانوني",
     "jobMasterData": "بيانات الوظائف الأساسية",
     "jobs": "الوظائف",
     "workforcePlan": "خطة القوى العاملة",
@@ -72,6 +82,7 @@
     "policyDocuments": "وثائق السياسات",
     "letters": "الخطابات",
     "offboarding": "إنهاء الخدمة",
+    "resignationRequests": "طلبات الاستقالة",
     "requisitions": "طلبات التوظيف",
     "candidates": "المرشحون",
     "pipeline": "مسار التوظيف",
@@ -87,6 +98,7 @@
     "biometricDevices": "أجهزة البصمة",
     "attendance": "الحضور",
     "attendanceAdjustments": "تعديلات الحضور",
+    "attendancePeriods": "فترات الحضور",
     "rosterRequirements": "متطلبات الجدولة",
     "rosterPeriods": "فترات الجدولة",
     "shiftMarketplace": "سوق تبادل المناوبات",
@@ -129,6 +141,7 @@
     "staffingStandards": "معايير التوظيف",
     "workloadAssessments": "تقييمات عبء العمل",
     "workforcePlanning": "تخطيط القوى العاملة",
+    "workforceOperations": "عمليات القوى العاملة",
     "workforceCosting": "تكلفة القوى العاملة",
     "employeeReports": "تقارير الموظفين",
     "workforceReports": "تقارير القوى العاملة",
@@ -146,6 +159,7 @@
     "complianceExceptions": "استثناءات الامتثال",
     "hrCalendar": "تقويم الموارد البشرية",
     "predictiveAnalytics": "التحليلات التنبؤية",
+    "kpiDictionary": "قاموس المؤشرات",
     "integrationHub": "مركز التكامل",
     "tickets": "التذاكر",
     "employeeAssets": "عهدة الموظف",
@@ -241,7 +255,12 @@
       "parent": "الوحدة الأم",
       "noParent": "— (جذر، بدون وحدة أم)",
       "costCenter": "مركز التكلفة",
-      "noCostCenter": "— (بدون)"
+      "noCostCenter": "— (بدون)",
+      "head": "رئيس الوحدة",
+      "noHead": "— (بدون)",
+      "saveHead": "حفظ رئيس الوحدة",
+      "parentEffectiveDate": "تاريخ السريان (فارغ = فوراً)",
+      "parentHistoryTitle": "سجل الوحدة الأم"
     },
     "toast": {
       "facilityRequired": "يجب اختيار مرفق قبل إنشاء وحدة تنظيمية.",
@@ -251,7 +270,9 @@
       "updated": "تم تحديث الوحدة التنظيمية.",
       "created": "تم إنشاء الوحدة التنظيمية.",
       "saveFailed": "فشل حفظ الوحدة التنظيمية.",
-      "loadFailed": "فشل تحميل الوحدات التنظيمية."
+      "loadFailed": "فشل تحميل الوحدات التنظيمية.",
+      "headUpdated": "تم تحديث رئيس الوحدة التنظيمية.",
+      "headUpdateFailed": "فشل تحديث رئيس الوحدة التنظيمية."
     },
     "types": {
       "campus": "حرم",
@@ -263,6 +284,147 @@
       "unit": "وحدة",
       "ward": "جناح",
       "team": "فريق"
+    }
+  },
+  "staffDirectory": {
+    "title": "دليل الموظفين",
+    "searchPlaceholder": "ابحث بالاسم أو رقم الموظف أو المسمى الوظيفي...",
+    "allFacilities": "كل المرافق",
+    "allDepartments": "كل الأقسام",
+    "noResults": "لا يوجد موظفون.",
+    "directReportsTitle": "المرؤوسون المباشرون",
+    "noDirectReports": "لا يوجد مرؤوسون مباشرون.",
+    "actingOrTemporary": "بالوكالة/مؤقت",
+    "present": "حتى الآن",
+    "columns": {
+      "employeeNumber": "رقم الموظف",
+      "name": "الاسم",
+      "jobTitle": "المسمى الوظيفي",
+      "department": "القسم",
+      "workEmail": "البريد الإلكتروني"
+    },
+    "toast": {
+      "loadFailed": "فشل تحميل دليل الموظفين."
+    }
+  },
+  "hrRequestTypes": {
+    "title": "أنواع الطلبات",
+    "newTitle": "نوع طلب جديد",
+    "listTitle": "أنواع الطلبات",
+    "allowedInitiator": "المُخوَّل بالتقديم",
+    "requiresAttachment": "يتطلب مرفق",
+    "createButton": "إنشاء",
+    "empty": "لا توجد أنواع طلبات بعد.",
+    "initiators": {
+      "employee": "الموظف",
+      "manager": "المدير",
+      "hrOnly": "الموارد البشرية فقط"
+    },
+    "toast": {
+      "created": "تم إنشاء نوع الطلب.",
+      "createFailed": "فشل إنشاء نوع الطلب.",
+      "activated": "تم تفعيل نوع الطلب.",
+      "deactivated": "تم إلغاء تفعيل نوع الطلب.",
+      "updateStatusFailed": "فشل تحديث حالة نوع الطلب."
+    }
+  },
+  "bulkImport": {
+    "title": "استيراد جماعي",
+    "intro": "ارفع ملف CSV لإنشاء عدة سجلات دفعة وحدة. كل صف يخضع لنفس التحقق يلي بيخضعله السجل الفردي — الصف يلي بيفشل بينسجل بالنتائج، وباقي الصفوف بتنعمل عادي.",
+    "tabs": {
+      "employees": "الموظفون",
+      "leaveBalances": "أرصدة الإجازات الافتتاحية",
+      "contracts": "العقود"
+    },
+    "employees": {
+      "title": "استيراد الموظفين",
+      "columns": "الأعمدة المطلوبة: FirstName، LastName، Gender (Male/Female)، DateOfBirth (YYYY-MM-DD)، HireDate (YYYY-MM-DD)، EmployeeType، PositionCode، Fte. اختياري: EmployeeNumber، ManagerEmployeeNumber، ArabicFullName، PreferredName، Nationality، NationalId، PassportNumber، MaritalStatus، PhoneNumber، MobileNumber، PersonalEmail، WorkEmail، AddressLine، City، Country."
+    },
+    "leaveBalances": {
+      "title": "استيراد أرصدة الإجازات الافتتاحية",
+      "columns": "الأعمدة المطلوبة: EmployeeNumber، LeaveTypeCode، PolicyYear، OpeningBalance، EffectiveDate (YYYY-MM-DD). اختياري: Notes. بيفشل إذا كان في رصيد موجود أصلاً لنفس الموظف/نوع الإجازة/السنة."
+    },
+    "contracts": {
+      "title": "استيراد العقود",
+      "columns": "الأعمدة المطلوبة: ContractNumber، EmployeeNumber، PositionCode، ContractType، StartDate (YYYY-MM-DD). اختياري: EndDate، ProbationMonths، NoticePeriodDays، BaseSalary، AllowancesTotal، WorkHoursPerWeek، Clauses، Currency."
+    },
+    "uploadButton": "رفع واستيراد",
+    "resultsTitle": "النتائج",
+    "resultsSummary": "{{total}} صف — {{success}} نجح، {{failed}} فشل.",
+    "success": "نجاح",
+    "failed": "فشل",
+    "columns": {
+      "row": "الصف",
+      "detail": "التفاصيل"
+    },
+    "toast": {
+      "allSucceeded": "تم استيراد كل الصفوف بنجاح.",
+      "someFailed": "فشل {{count}} صف — راجع جدول النتائج تحت.",
+      "uploadFailed": "فشل رفع الملف."
+    }
+  },
+  "recordRetention": {
+    "title": "الاحتفاظ بالسجلات والتجميد القانوني",
+    "tabs": {
+      "policies": "سياسات الاحتفاظ",
+      "legalHolds": "التجميد القانوني",
+      "complianceReview": "مراجعة الامتثال"
+    },
+    "categories": {
+      "EmployeeFile": "ملف الموظف",
+      "PayrollRecords": "سجلات الرواتب",
+      "DisciplinaryRecords": "السجلات التأديبية",
+      "CredentialingRecords": "سجلات الامتيازات والشهادات",
+      "AttendanceRecords": "سجلات الحضور",
+      "RecruitmentRecords": "سجلات التوظيف"
+    },
+    "policies": {
+      "newTitle": "سياسة احتفاظ جديدة",
+      "editTitle": "تعديل سياسة الاحتفاظ",
+      "listTitle": "سياسات الاحتفاظ",
+      "empty": "ما في سياسات احتفاظ معرَّفة لسا.",
+      "category": "نوع السجل",
+      "retentionYears": "مدة الاحتفاظ (بالسنوات)",
+      "effectiveFrom": "ساري من",
+      "allFacilities": "كل المنشآت",
+      "allFacilitiesGlobal": "كل المنشآت (على مستوى الشركة)",
+      "reviseButton": "حفظ كنسخة جديدة",
+      "toast": {
+        "created": "تم إنشاء سياسة الاحتفاظ.",
+        "revised": "تم تعديل سياسة الاحتفاظ.",
+        "activated": "تم تفعيل سياسة الاحتفاظ.",
+        "deactivated": "تم إلغاء تفعيل سياسة الاحتفاظ.",
+        "saveFailed": "فشل حفظ سياسة الاحتفاظ.",
+        "updateStatusFailed": "فشل تحديث حالة سياسة الاحتفاظ."
+      }
+    },
+    "legalHolds": {
+      "newTitle": "تجميد قانوني جديد",
+      "listTitle": "حالات التجميد القانوني",
+      "empty": "ما في حالات تجميد قانوني مسجّلة لسا.",
+      "employee": "الموظف",
+      "selectEmployee": "اختر موظف...",
+      "reason": "السبب",
+      "caseReference": "رقم القضية",
+      "placedAt": "تاريخ التجميد",
+      "active": "فعّال",
+      "lifted": "مرفوع",
+      "showLifted": "أظهر المرفوعة",
+      "placeButton": "تجميد",
+      "liftButton": "رفع التجميد",
+      "toast": {
+        "placed": "تم وضع التجميد القانوني.",
+        "placeFailed": "فشل وضع التجميد القانوني.",
+        "lifted": "تم رفع التجميد القانوني.",
+        "liftFailed": "فشل رفع التجميد القانوني."
+      }
+    },
+    "complianceReview": {
+      "title": "ملفات الموظفين المتجاوزة لمدة الاحتفاظ",
+      "intro": "الموظفون المنتهية خدمتهم يلي تجاوز ملفهم مدة الاحتفاظ المعرَّفة وما عليهم أي تجميد قانوني فعّال. هاي قائمة مراجعة بس — ما في أي حذف تلقائي.",
+      "empty": "ما في ملفات موظفين تجاوزت مدة الاحتفاظ حالياً.",
+      "lastWorkingDate": "آخر يوم عمل",
+      "retentionExpiresOn": "تنتهي مدة الاحتفاظ بتاريخ"
     }
   },
   "costCenters": {
@@ -341,11 +503,13 @@
     },
     "eosPolicies": {
       "newTitle": "سياسة نهاية خدمة جديدة",
-      "editTitle": "تعديل سياسة نهاية الخدمة",
+      "editTitle": "تعديل سياسة نهاية الخدمة (نسخة جديدة)",
       "facility": "المرفق",
       "allFacilitiesGlobal": "— كل المرافق (عام) —",
       "allFacilities": "كل المرافق",
       "daysPerYear": "عدد الأيام لكل سنة",
+      "effectiveFrom": "سارية اعتباراً من",
+      "reviseButton": "حفظ كنسخة جديدة",
       "listTitle": "سياسات نهاية الخدمة",
       "empty": "لا توجد سياسات نهاية خدمة بعد.",
       "columnDaysPerYear": "الأيام / السنة",
@@ -353,7 +517,7 @@
         "activated": "تم تفعيل السياسة.",
         "deactivated": "تم إلغاء تفعيل السياسة.",
         "updateStatusFailed": "فشل تحديث حالة السياسة.",
-        "updated": "تم تحديث السياسة.",
+        "revised": "تم إنشاء نسخة جديدة من السياسة.",
         "created": "تم إنشاء السياسة.",
         "saveFailed": "فشل حفظ السياسة."
       }
@@ -784,6 +948,7 @@
       "calculate": "احتساب",
       "validate": "التحقق",
       "recalculate": "إعادة الاحتساب",
+      "acknowledgeExceptions": "أقر بهذه الاستثناءات وأرغب بالمتابعة رغم ذلك",
       "completeExceptionReview": "إنهاء مراجعة الاستثناءات",
       "submitForApproval": "إرسال للاعتماد",
       "lock": "إغلاق",
@@ -791,8 +956,8 @@
       "cancelRun": "إلغاء الدورة",
       "reverse": "عكس الدورة",
       "decisionTitle": "القرار ({{stage}})",
-      "approvingAs": "الموافقة كـ",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "commentsLabel": "الملاحظات / سبب الرفض",
       "approve": "اعتماد",
       "reject": "رفض",
@@ -907,7 +1072,7 @@
       "percentageOfBasicSalary": "نسبة من الراتب الأساسي",
       "percentageOfGrossEarnings": "نسبة من إجمالي الاستحقاقات",
       "overtimeHoursRate": "سعر ساعات العمل الإضافي",
-      "lateMinutesRate": "سعر دقائق التأخير",
+      "lateMinutesRate": "سعر دقائق التأخير (غير فعّال -- التأخير صار يُخصم من رصيد الإجازة بدلاً منه)",
       "unpaidLeaveDaysRate": "سعر أيام الإجازة بدون راتب",
       "nightMinutesRate": "سعر دقائق العمل الليلي",
       "weekendMinutesRate": "سعر دقائق عطلة نهاية الأسبوع",
@@ -971,10 +1136,19 @@
       "generateButton": "إنشاء",
       "listTitle": "القيود المحاسبية",
       "columnPayrollRun": "دورة الرواتب",
+      "columnBatchNumber": "رقم الدفعة",
+      "columnStatus": "الحالة",
       "columnPostedAt": "تاريخ الترحيل",
+      "columnExportedAt": "تاريخ التصدير",
       "columnTotalDebits": "إجمالي المدين",
       "columnTotalCredits": "إجمالي الدائن",
       "empty": "لا توجد قيود محاسبية بعد.",
+      "markExported": "تعليم كمُصدَّر",
+      "checksumLabel": "بصمة التحقق:",
+      "statuses": {
+        "draft": "مسودة",
+        "exported": "تم التصدير"
+      },
       "linesTitle": "البنود",
       "columnAccount": "الحساب",
       "columnDebit": "مدين",
@@ -988,7 +1162,9 @@
       "mappingDeactivated": "تم إلغاء تفعيل الربط.",
       "mappingUpdateStatusFailed": "فشل تحديث حالة الربط.",
       "journalEntryGenerated": "تم إنشاء القيد المحاسبي.",
-      "journalEntryGenerateFailed": "فشل إنشاء القيد المحاسبي."
+      "journalEntryGenerateFailed": "فشل إنشاء القيد المحاسبي.",
+      "journalEntryMarkedExported": "تم تعليم القيد المحاسبي كمُصدَّر.",
+      "journalEntryMarkExportedFailed": "فشل تعليم القيد المحاسبي كمُصدَّر."
     }
   },
   "payrollBankPayments": {
@@ -1168,8 +1344,8 @@
     "detail": {
       "disburse": "صرف القرض",
       "decisionTitle": "القرار",
-      "approvingAs": "الموافقة بصفة",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "rejectionReason": "سبب الرفض",
       "rejectionReasonPlaceholder": "مطلوب فقط في حال الرفض",
       "approve": "موافقة",
@@ -1236,8 +1412,8 @@
       "markReimbursed": "تحديد كمسدَّد",
       "cancelClaim": "إلغاء الطلب",
       "decisionTitle": "القرار",
-      "approvingAs": "الموافقة بصفة",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "commentsLabel": "ملاحظات / سبب الرفض",
       "approve": "موافقة",
       "reject": "رفض",
@@ -1323,8 +1499,8 @@
       "submit": "إرسال",
       "cancelRequest": "إلغاء الطلب",
       "decision": "القرار",
-      "approvingAs": "الموافقة بصفة",
-      "selectEmployeePlaceholder": "اختر الموظف...",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "commentsOrRejectionReason": "ملاحظات / سبب الرفض",
       "approve": "موافقة",
       "reject": "رفض",
@@ -1772,7 +1948,13 @@
       "saveScores": "حفظ الدرجات",
       "sectionAcknowledge": "الإقرار",
       "acknowledge": "إقرار",
-      "sectionDetails": "التفاصيل"
+      "sectionDetails": "التفاصيل",
+      "skipSelfAssessment": "تخطي التقييم الذاتي",
+      "completeCalibration": "إنهاء المعايرة",
+      "awaitingSelfAssessment": "بانتظار التقييم الذاتي من الموظف، أو يمكن تخطيه للانتقال مباشرة إلى تقييم المدير.",
+      "awaitingCalibration": "بانتظار المعايرة. سجّل تعديل الدرجة من صفحة جلسات المعايرة، أو أنهِ المعايرة إذا لم يكن هناك تعديل مطلوب.",
+      "sectionSelfAssessment": "التقييم الذاتي",
+      "selfAssessmentSkipped": "تم تخطي التقييم الذاتي لهذا التقييم."
     },
     "ratings": {
       "goalsScoreLabel": "درجة الأهداف",
@@ -1798,7 +1980,9 @@
     },
     "statuses": {
       "draft": "مسودة",
+      "selfReview": "تقييم ذاتي",
       "inProgress": "قيد التنفيذ",
+      "calibration": "معايرة",
       "submitted": "مُرسل",
       "acknowledged": "تم الإقرار"
     },
@@ -1810,7 +1994,9 @@
       "recordScoresFailed": "فشل تسجيل الدرجات.",
       "submitted": "تم إرسال التقييم.",
       "acknowledged": "تم الإقرار بالتقييم.",
-      "actionInvalid": "هذا الإجراء غير متاح حاليًا."
+      "actionInvalid": "هذا الإجراء غير متاح حاليًا.",
+      "selfAssessmentSkipped": "تم تخطي التقييم الذاتي.",
+      "calibrationCompleted": "تم إنهاء المعايرة."
     }
   },
   "performanceReviewCycles": {
@@ -2594,6 +2780,11 @@
     },
     "requirements": {
       "title": "متطلبات الجدولة",
+      "tabs": {
+        "requirements": "المتطلبات",
+        "policies": "سياسات الجدولة",
+        "calendar": "التقويم"
+      },
       "newTitle": "متطلب جديد",
       "selectFacilityPlaceholder": "اختر المرفق...",
       "orgUnit": "الوحدة التنظيمية",
@@ -2621,6 +2812,47 @@
         "activated": "تم تفعيل المتطلب.",
         "deactivated": "تم إلغاء تفعيل المتطلب.",
         "updateStatusFailed": "تعذّر تحديث حالة المتطلب."
+      }
+    },
+    "policies": {
+      "newTitle": "سياسة جدولة جديدة",
+      "editTitle": "إصدار نسخة جديدة من سياسة الجدولة",
+      "allFacilitiesGlobal": "كل المنشآت (على مستوى الشركة)",
+      "allFacilities": "كل المنشآت",
+      "minimumRestHours": "الحد الأدنى لساعات الراحة",
+      "maxConsecutiveDays": "الحد الأقصى للأيام المتتالية",
+      "effectiveFrom": "ساري اعتباراً من",
+      "reviseButton": "حفظ النسخة الجديدة",
+      "listTitle": "سياسات الجدولة",
+      "columnMinimumRestHours": "الحد الأدنى لساعات الراحة",
+      "columnMaxConsecutiveDays": "الحد الأقصى للأيام المتتالية",
+      "empty": "لا توجد سياسات جدولة معرّفة بعد — القيم الافتراضية المضمّنة (11 ساعة راحة، 6 أيام متتالية) مطبّقة بكل مكان.",
+      "toast": {
+        "created": "تم إنشاء سياسة الجدولة.",
+        "revised": "تم إنشاء نسخة جديدة من سياسة الجدولة.",
+        "saveFailed": "فشل حفظ سياسة الجدولة.",
+        "activated": "تم تفعيل سياسة الجدولة.",
+        "deactivated": "تم إلغاء تفعيل سياسة الجدولة.",
+        "updateStatusFailed": "فشل تحديث حالة سياسة الجدولة."
+      }
+    },
+    "workCalendar": {
+      "newTitle": "تقويم عمل جديد",
+      "editTitle": "إصدار نسخة جديدة من تقويم العمل",
+      "allFacilitiesGlobal": "كل المنشآت (على مستوى الشركة)",
+      "allFacilities": "كل المنشآت",
+      "weekendDay1": "يوم الإجازة الأسبوعية 1",
+      "weekendDay2": "يوم الإجازة الأسبوعية 2",
+      "noSecondDay": "بلا",
+      "listTitle": "تقاويم العمل",
+      "empty": "لا توجد تقاويم عمل معرّفة بعد — القيمة الافتراضية المضمّنة (الجمعة/السبت) مطبّقة بكل مكان.",
+      "toast": {
+        "created": "تم إنشاء تقويم العمل.",
+        "revised": "تم إنشاء نسخة جديدة من تقويم العمل.",
+        "saveFailed": "فشل حفظ تقويم العمل.",
+        "activated": "تم تفعيل تقويم العمل.",
+        "deactivated": "تم إلغاء تفعيل تقويم العمل.",
+        "updateStatusFailed": "فشل تحديث حالة تقويم العمل."
       }
     }
   },
@@ -2690,8 +2922,8 @@
     "detail": {
       "awaiting": "بانتظار",
       "decisionTitle": "القرار ({{stage}})",
-      "approver": "المعتمِد",
-      "selectApprover": "اختر المعتمِد...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approve": "اعتماد",
       "reject": "رفض",
@@ -2728,6 +2960,55 @@
       "missingPunchCorrection": "تصحيح بصمة مفقودة",
       "timeCorrection": "تصحيح الوقت",
       "manualAddition": "إضافة يدوية"
+    }
+  },
+  "attendancePeriods": {
+    "title": "فترات الحضور",
+    "newTitle": "فترة حضور جديدة",
+    "listTitle": "الفترات",
+    "selectFacilityPlaceholder": "اختر المنشأة...",
+    "periodStart": "بداية الفترة",
+    "periodEnd": "نهاية الفترة",
+    "createButton": "إنشاء فترة",
+    "empty": "لا توجد فترات حضور بعد.",
+    "columns": {
+      "start": "البداية",
+      "end": "النهاية"
+    },
+    "statuses": {
+      "open": "مفتوحة",
+      "review": "قيد المراجعة",
+      "closed": "مغلقة",
+      "exported": "مُصدَّرة"
+    },
+    "toast": {
+      "created": "تم إنشاء فترة الحضور.",
+      "createFailed": "فشل إنشاء فترة الحضور."
+    },
+    "detail": {
+      "title": "{{facility}}: {{start}} – {{end}}",
+      "exceptionsSectionTitle": "الاستثناءات غير المحلولة",
+      "noExceptions": "لا توجد استثناءات غير محلولة لهذه الفترة.",
+      "missingPunch": "بصمة مفقودة",
+      "absent": "غياب",
+      "columns": {
+        "employeeNumber": "رقم الموظف",
+        "employeeName": "الموظف",
+        "date": "التاريخ",
+        "reason": "السبب"
+      },
+      "actions": {
+        "submitForReview": "إرسال للمراجعة",
+        "close": "إغلاق الفترة",
+        "markExported": "تمييز كمُصدَّرة"
+      },
+      "toast": {
+        "submittedForReview": "تم إرسال الفترة للمراجعة.",
+        "closed": "تم إغلاق الفترة.",
+        "closedWithExceptions": "تم إغلاق الفترة مع {{count}} استثناء غير محلول.",
+        "exported": "تم تمييز الفترة كمُصدَّرة.",
+        "actionInvalid": "هذا الإجراء غير صالح لهذه الفترة الآن."
+      }
     }
   },
   "biometricDevices": {
@@ -2789,6 +3070,9 @@
       "selectOrgUnit": "اختر الوحدة التنظيمية...",
       "scheduledStart": "بداية المناوبة المجدولة (UTC)",
       "scheduledEnd": "نهاية المناوبة المجدولة (UTC)",
+      "priority": "الأولوية",
+      "backupEmployee": "الموظف الاحتياطي",
+      "selectBackupEmployee": "اختر الموظف الاحتياطي...",
       "submit": "جدولة الطوارئ"
     },
     "list": {
@@ -2796,6 +3080,7 @@
       "from": "من",
       "to": "إلى",
       "applyFilter": "تطبيق التصفية",
+      "backup": "احتياطي",
       "noResults": "لا توجد تكليفات طوارئ لهذا النطاق.",
       "noActivations": "لا توجد مكالمات مسجلة بعد.",
       "call": "المكالمة",
@@ -2932,8 +3217,8 @@
       "attachmentPlaceholder": "اختياري، من مستندات الموظف",
       "selectEmployee": "اختر الموظف...",
       "selectLeaveType": "اختر نوع الإجازة...",
-      "approver": "المعتمِد",
-      "selectApprover": "اختر المعتمِد...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "الملاحظات / سبب الرفض"
     },
     "list": {
@@ -2944,6 +3229,7 @@
       "columnDates": "التواريخ",
       "columnDays": "الأيام",
       "columnStage": "المرحلة",
+      "routedThroughWorkflowPlatform": "عبر منصة سير العمل",
       "noResults": "لا توجد طلبات إجازة بعد.",
       "paid": "مدفوعة",
       "unpaid": "غير مدفوعة"
@@ -2954,6 +3240,7 @@
       "awaiting": "بانتظار",
       "by": "من قبل",
       "decisionSection": "القرار ({{stage}})",
+      "routedThroughWorkflowPlatform": "هذا الطلب مُوجَّه حالياً عبر منصة سير عمل الموافقات. اتخذ القرار من مهام سير العمل الخاصة بك بدلاً من هنا.",
       "cancelRequest": "إلغاء الطلب",
       "approve": "موافقة",
       "reject": "رفض",
@@ -3049,6 +3336,10 @@
   },
   "workforcePlanning": {
     "title": "تخطيط القوى العاملة",
+    "tabs": {
+      "summary": "الملخص",
+      "scenarios": "السيناريوهات"
+    },
     "filters": {
       "allFacilities": "كل المرافق",
       "orgUnit": "الوحدة التنظيمية",
@@ -3090,6 +3381,62 @@
     },
     "toast": {
       "loadFailed": "فشل تحميل ملخص تخطيط القوى العاملة."
+    },
+    "scenarios": {
+      "newTitle": "سيناريو جديد",
+      "editTitle": "تعديل السيناريو",
+      "periodStart": "بداية الأفق الزمني",
+      "periodEnd": "نهاية الأفق الزمني",
+      "assumedAttritionRate": "معدل التناقص السنوي المفترض (%)",
+      "plannedNetHeadcountChange": "صافي التغيير المخطط بعدد الموظفين",
+      "assumedAverageSalary": "متوسط الراتب السنوي المفترض",
+      "assumedAverageSalaryPlaceholder": "اتركه فارغاً لاستخدام المتوسط الحالي",
+      "listTitle": "السيناريوهات",
+      "empty": "لا توجد سيناريوهات معرّفة بعد.",
+      "compareButton": "قارن المحدد",
+      "comparisonTitle": "المقارنة",
+      "currentHeadcount": "العدد الحالي للموظفين",
+      "projectedHeadcount": "العدد المتوقّع للموظفين",
+      "currentLaborCost": "تكلفة العمالة السنوية الحالية",
+      "projectedLaborCost": "تكلفة العمالة السنوية المتوقّعة",
+      "toast": {
+        "created": "تم إنشاء السيناريو.",
+        "updated": "تم تحديث السيناريو.",
+        "saveFailed": "فشل حفظ السيناريو.",
+        "activated": "تم تفعيل السيناريو.",
+        "deactivated": "تم إلغاء تفعيل السيناريو.",
+        "updateStatusFailed": "فشل تحديث حالة السيناريو.",
+        "compareFailed": "فشلت مقارنة السيناريوهات."
+      }
+    }
+  },
+  "workforceOperations": {
+    "title": "عمليات القوى العاملة",
+    "loading": "جارٍ التحميل...",
+    "asOfDate": "اعتباراً من",
+    "sections": {
+      "coverage": "تغطية التوظيف",
+      "activeOnCall": "المناوبون حالياً",
+      "unresolvedPunches": "بصمات غير محلولة اليوم"
+    },
+    "coverage": {
+      "job": "الوظيفة",
+      "metricType": "المؤشر",
+      "empty": "لا توجد بيانات تغطية توظيف لهذا النطاق."
+    },
+    "onCall": {
+      "priority": "الأولوية",
+      "backup": "البديل",
+      "until": "حتى",
+      "empty": "لا يوجد أحد مناوب حالياً لهذا النطاق."
+    },
+    "punches": {
+      "missingPunch": "بصمة ناقصة",
+      "absent": "غياب",
+      "empty": "لا توجد استثناءات حضور غير محلولة اليوم."
+    },
+    "toast": {
+      "loadFailed": "فشل تحميل لوحة عمليات القوى العاملة."
     }
   },
   "jobMasterData": {
@@ -3660,8 +4007,8 @@
       "submitForApproval": "إرسال للموافقة",
       "withdraw": "سحب",
       "governanceDecision": "قرار الحوكمة",
-      "approver": "المعتمِد",
-      "selectApprover": "اختر المعتمِد...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approveStage": "اعتماد المرحلة",
       "reject": "رفض",
@@ -3678,6 +4025,7 @@
       "reinstate": "إعادة تفعيل"
     },
     "toast": {
+      "loadFailed": "فشل تحميل بيانات الامتيازات. من المحتمل ما عندكش صلاحية لعرض هاي البيانات.",
       "privilegeAdded": "تمت إضافة الامتياز.",
       "addPrivilegeFailed": "فشلت إضافة الامتياز.",
       "activated": "تم تفعيل الامتياز.",
@@ -3971,9 +4319,9 @@
       "payrollFinalized": "اعتماد الرواتب"
     },
     "statuses": {
-      "delivered": "تم التسليم",
-      "failed": "فشل",
-      "deadLettered": "غير قابل للتسليم"
+      "pending": "قيد الانتظار",
+      "published": "تم النشر",
+      "failed": "فشل"
     },
     "toast": {
       "loadFailed": "فشل تحميل رسائل مركز التكامل."
@@ -4382,6 +4730,11 @@
       "photo": "صورة شخصية",
       "other": "أخرى"
     },
+    "duplicates": {
+      "title": "احتمال وجود تكرار",
+      "empty": "لا يوجد مرشحون مكررون محتملون.",
+      "matchedOn": "تطابق في"
+    },
     "toast": {
       "updated": "تم تحديث بيانات المرشح.",
       "created": "تم إنشاء المرشح.",
@@ -4444,7 +4797,10 @@
     },
     "fields": {
       "competency": "الكفاءة",
-      "selectCompetencyPlaceholder": "اختر كفاءة..."
+      "selectCompetencyPlaceholder": "اختر كفاءة...",
+      "requiredLevel": "المستوى المطلوب",
+      "achievedLevel": "المستوى المُحرَز",
+      "level": "المستوى"
     },
     "common": {
       "yes": "نعم",
@@ -4458,6 +4814,11 @@
       "administrative": "إدارية",
       "safety": "سلامة",
       "regulatory": "تنظيمية"
+    },
+    "levels": {
+      "novice": "مبتدئ",
+      "intermediate": "متوسط",
+      "expert": "خبير"
     },
     "toast": {
       "added": "تمت إضافة الكفاءة.",
@@ -4798,7 +5159,8 @@
       "title": "الاعتمادات",
       "new": "+ اعتماد جديد",
       "allStatuses": "كل الحالات",
-      "showExpiring": "عرض المنتهية قريبًا (90 يومًا)",
+      "expiringWithinDays": "تنتهي خلال (يوم)",
+      "showExpiring": "عرض المنتهية قريبًا",
       "clear": "مسح",
       "complianceTitle": "فحص الامتثال للاعتمادات",
       "complianceDescription": "يقارن هذا الفحص بين متطلبات وظيفة الموظف (محرك قواعد العمل، الفئة \"Credentialing.RequiredForJob\") والاعتمادات المسجلة له حاليًا.",
@@ -5041,6 +5403,11 @@
       "rehire": "إعادة توظيف",
       "deactivateRecord": "إلغاء تفعيل السجل",
       "activateRecord": "تفعيل السجل",
+      "duplicates": {
+        "title": "احتمال وجود تكرار",
+        "empty": "لا يوجد موظفون مكررون محتملون.",
+        "matchedOn": "تطابق في"
+      },
       "personal": {
         "title": "المعلومات الشخصية",
         "submit": "حفظ المعلومات الشخصية"
@@ -5203,6 +5570,7 @@
       "roster": "الجدولة والمناوبات",
       "leave": "الإجازات",
       "overtime": "العمل الإضافي",
+      "resignation": "الاستقالة",
       "payslips": "قسائم الراتب",
       "benefits": "المزايا والمعالون",
       "loans": "القروض",
@@ -5358,6 +5726,18 @@
         "submitFailed": "فشل تقديم طلب العمل الإضافي."
       }
     },
+    "resignation": {
+      "requestTitle": "تقديم استقالة",
+      "lastWorkingDate": "تاريخ آخر يوم عمل المطلوب",
+      "submitRequest": "تقديم الطلب",
+      "myRequestsTitle": "طلبات استقالتي",
+      "empty": "لا توجد طلبات استقالة.",
+      "decisionComments": "ملاحظات القرار",
+      "toast": {
+        "submitted": "تم تقديم طلب الاستقالة.",
+        "submitFailed": "فشل تقديم طلب الاستقالة."
+      }
+    },
     "payslips": {
       "title": "قسائم راتبي",
       "empty": "لا توجد قسائم رواتب.",
@@ -5428,7 +5808,14 @@
       "empty": "لا توجد تقييمات أداء.",
       "cycle": "دورة التقييم",
       "reviewer": "المقيّم",
-      "overallScore": "الدرجة الإجمالية"
+      "overallScore": "الدرجة الإجمالية",
+      "selfAssessmentTitle": "التقييم الذاتي — {{cycle}}",
+      "selfAssessmentComments": "ملاحظات",
+      "submitSelfAssessment": "إرسال التقييم الذاتي",
+      "toast": {
+        "selfAssessmentSubmitted": "تم إرسال التقييم الذاتي.",
+        "selfAssessmentFailed": "فشل إرسال التقييم الذاتي."
+      }
     },
     "letters": {
       "title": "خطاباتي",
@@ -5541,7 +5928,8 @@
       "reject": "رفض",
       "terminate": "إنهاء",
       "approveTitle": "الموافقة على {{plan}}",
-      "approvingAs": "الموافقة باسم",
+      "approvingAs": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "cardNumber": "رقم البطاقة",
       "confirmApproval": "تأكيد الموافقة",
       "rejectTitle": "رفض {{plan}}",
@@ -5649,9 +6037,13 @@
     "types": {
       "newTitle": "نوع إجازة جديد",
       "paidLeave": "إجازة مدفوعة الأجر",
+      "lateArrivalDeduction": "اخصم من رصيد نوع الإجازة هذا عند التأخير (بدل خصم الراتب)",
       "addButton": "إضافة نوع إجازة",
       "listTitle": "أنواع الإجازات",
       "columnPaid": "مدفوعة الأجر",
+      "columnLateArrivalDeduction": "خصم التأخير",
+      "setLateArrivalDeduction": "استخدام لخصم التأخير",
+      "unsetLateArrivalDeduction": "إيقاف الاستخدام لخصم التأخير",
       "paid": "مدفوعة الأجر",
       "unpaid": "غير مدفوعة الأجر",
       "empty": "لا توجد أنواع إجازات بعد.",
@@ -5660,13 +6052,16 @@
         "createFailed": "فشل إنشاء نوع الإجازة.",
         "activated": "تم تفعيل نوع الإجازة.",
         "deactivated": "تم إلغاء تفعيل نوع الإجازة.",
-        "updateStatusFailed": "فشل تحديث حالة نوع الإجازة."
+        "updateStatusFailed": "فشل تحديث حالة نوع الإجازة.",
+        "updated": "تم تحديث نوع الإجازة.",
+        "updateFailed": "فشل تحديث نوع الإجازة."
       }
     },
     "policies": {
       "newTitle": "سياسة إجازة جديدة",
       "leaveTypeLabel": "نوع الإجازة",
       "selectLeaveType": "اختر نوع الإجازة...",
+      "effectiveFrom": "سارية اعتباراً من",
       "facilityLabel": "المرفق (اتركه فارغًا لكل المرافق)",
       "allFacilities": "كل المرافق",
       "employeeTypeLabel": "نوع الموظف (اتركه فارغًا للكل)",
@@ -6142,6 +6537,39 @@
       "libraryClearance": "براءة ذمة المكتبة"
     }
   },
+  "resignationRequests": {
+    "list": {
+      "title": "طلبات الاستقالة",
+      "sectionTitle": "الطلبات",
+      "empty": "لا توجد طلبات استقالة."
+    },
+    "fields": {
+      "employee": "الموظف",
+      "lastWorkingDate": "تاريخ آخر يوم عمل المطلوب",
+      "reason": "السبب",
+      "decisionComments": "ملاحظات القرار"
+    },
+    "detail": {
+      "comments": "ملاحظات",
+      "confirm": "تأكيد",
+      "acknowledge": "إقرار",
+      "reject": "رفض",
+      "process": "معالجة",
+      "viewOffboardingCase": "عرض حالة إنهاء الخدمة"
+    },
+    "toast": {
+      "acknowledged": "تم إقرار طلب الاستقالة.",
+      "rejected": "تم رفض طلب الاستقالة.",
+      "processed": "تمت معالجة طلب الاستقالة. تم إنشاء حالة إنهاء خدمة.",
+      "actionFailed": "هذا الإجراء غير صالح في الوقت الحالي."
+    },
+    "statuses": {
+      "submitted": "مُقدَّم",
+      "acknowledged": "مُقَرّ",
+      "rejected": "مرفوض",
+      "processed": "تمت المعالجة"
+    }
+  },
   "positions": {
     "list": {
       "title": "المناصب",
@@ -6231,8 +6659,8 @@
       "resume": "استئناف",
       "compareCandidates": "مقارنة المرشحين",
       "approvalDecisionTitle": "قرار الموافقة (مرحلة {{stage}})",
-      "approver": "الموافق",
-      "selectApprover": "اختر الموافق...",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approveStage": "اعتماد المرحلة",
       "reject": "رفض",
@@ -6335,9 +6763,6 @@
       "maximumHours": "الحد الأقصى للساعات",
       "nightWindowStart": "بداية الفترة الليلية",
       "nightWindowEnd": "نهاية الفترة الليلية",
-      "weekendDay1": "يوم الإجازة الأسبوعية 1",
-      "weekendDay2": "يوم الإجازة الأسبوعية 2",
-      "noneOption": "— (بدون)",
       "addButton": "إضافة مناوبة"
     },
     "list": {
@@ -6356,15 +6781,6 @@
       "flexible": "مرنة",
       "split": "مقسّمة",
       "custom": "مخصصة"
-    },
-    "days": {
-      "sunday": "الأحد",
-      "monday": "الاثنين",
-      "tuesday": "الثلاثاء",
-      "wednesday": "الأربعاء",
-      "thursday": "الخميس",
-      "friday": "الجمعة",
-      "saturday": "السبت"
     },
     "assignments": {
       "employee": "الموظف",
@@ -6392,7 +6808,8 @@
     "title": "الحضور",
     "tabs": {
       "records": "سجلات الحضور",
-      "raw": "الحركات الخام"
+      "raw": "الحركات الخام",
+      "backlog": "تراكم إعادة الاحتساب"
     },
     "employee": "الموظف",
     "allEmployees": "كل الموظفين",
@@ -6429,6 +6846,14 @@
       "columnLocation": "الموقع",
       "empty": "لا توجد حركات خام لهذا النطاق الزمني."
     },
+    "backlog": {
+      "title": "تراكم إعادة الاحتساب",
+      "description": "بصمات تم تسجيلها ضمن فترة حضور مغلقة ولم يُعَد احتساب سجل الحضور المرتبط بها لتعكسها. يجب تقديم طلب تعديل حضور لتصحيح كل تاريخ.",
+      "columnDate": "التاريخ",
+      "columnDetectedAt": "تاريخ الاكتشاف",
+      "createAdjustment": "إنشاء طلب تعديل",
+      "empty": "لا يوجد تراكم لإعادة الاحتساب. جميع البصمات المسجّلة منعكسة في سجلات الحضور."
+    },
     "punchTypes": {
       "checkIn": "حضور",
       "checkOut": "انصراف",
@@ -6449,6 +6874,7 @@
     "toast": {
       "loadRecordsFailed": "فشل تحميل سجلات الحضور.",
       "loadRawFailed": "فشل تحميل الحركات الخام.",
+      "loadBacklogFailed": "فشل تحميل تراكم إعادة الاحتساب.",
       "recalculated": "تم إعادة احتساب الحضور.",
       "recalculateFailed": "فشل إعادة احتساب الحضور.",
       "punchRecorded": "تم تسجيل البصمة.",
@@ -6473,7 +6899,8 @@
       "reason": "السبب: {{reason}}",
       "decidedBy": "تم البت من قبل {{approverName}}",
       "validatedActual": "المدة الفعلية الموثّقة: {{minutes}} دقيقة",
-      "approver": "المعتمِد",
+      "approver": "الموافقة كـ:",
+      "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
       "comments": "ملاحظات",
       "approveButton": "موافقة",
       "rejectButton": "رفض",
@@ -6784,6 +7211,87 @@
         "missing": "غير مكتملة",
         "scheduled": "مجدولة"
       }
+    }
+  },
+  "kpiDictionary": {
+    "title": "قاموس المؤشرات",
+    "intro": "كل مؤشر (KPI) بيحسبه النظام، مجموع حسب اللوحة أو التقرير يلي بيظهر فيه، مع المعادلة الحقيقية وراه — ماخوذة مباشرة من كود الحساب الفعلي، مش من الذاكرة. في مؤشرات كتير بتنحسب مرة وحدة وتنستخدم بأكتر من لوحة — بهاي الحالة، نفس التعريف بيظهر تحت كل لوحة.",
+    "columns": { "kpi": "المؤشر", "formula": "المعادلة / التعريف" },
+    "sections": {
+      "executiveHr": "لوحة الموارد البشرية التنفيذية",
+      "clinicalWorkforce": "لوحة القوى العاملة الإكلينيكية",
+      "payroll": "لوحة الرواتب",
+      "compliance": "لوحة الامتثال",
+      "dataQuality": "لوحة جودة البيانات",
+      "turnoverAnalytics": "تحليلات دوران الموظفين",
+      "workforcePlanning": "تخطيط القوى العاملة",
+      "workforceCosting": "تكلفة القوى العاملة",
+      "staffingCoverage": "تغطية التوظيف",
+      "predictiveAnalytics": "التحليلات التنبؤية"
+    },
+    "kpis": {
+      "headcount": { "name": "عدد الموظفين الحالي", "formula": "عدد الوظائف المشغولة حالياً (Filled)، مجموعة عبر الوحدات التنظيمية ضمن النطاق." },
+      "fte": { "name": "معادل الدوام الكامل الحالي (FTE)", "formula": "مجموع قيمة FTE لكل وظيفة مشغولة ضمن الوحدات التنظيمية بالنطاق." },
+      "vacancyRate": { "name": "نسبة الشواغر %", "formula": "(العدد المطلوب − العدد الحالي) × 100 ÷ العدد المطلوب. فاضية لو العدد المطلوب صفر." },
+      "turnoverRate": { "name": "نسبة الدوران %", "formula": "عدد المغادرين بالفترة ÷ عدد الموظفين الحالي (مش معدل حقيقي بين بداية ونهاية الفترة، لأنه ما في لقطة تاريخية لعدد الموظفين نقارن معها). بلوحات متعددة الوحدات، هاي متوسط مرجّح بعدد الموظفين لكل وحدة." },
+      "retentionRate": { "name": "نسبة الاستبقاء %", "formula": "100 − نسبة الدوران % (مكمّل بسيط، مش محسوب لحاله)." },
+      "absenteeismRate": { "name": "نسبة الغياب %", "formula": "أيام الغياب غير المبرر ÷ (عدد الموظفين الحالي × أيام الفترة التقويمية). الإجازة المعتمدة مستثناة — هاي غياب مصرّح فيه مش تغيّب." },
+      "overtimeHours": { "name": "ساعات العمل الإضافي", "formula": "مجموع ساعات طلبات العمل الإضافي المعتمدة/المدقَّقة بالفترة (الدقائق الفعلية المدقَّقة إذا موجودة، وإلا الساعات المطلوبة)." },
+      "overtimeCost": { "name": "تكلفة العمل الإضافي", "formula": "مجموع مبالغ بنود قسيمة الراتب الناتجة عن بند راتب مُعرَّف بطريقة حساب 'سعر ساعة العمل الإضافي'." },
+      "laborCost": { "name": "تكلفة العمالة", "formula": "الدخل الإجمالي + مساهمات صاحب العمل عبر القسائم ضمن النطاق (باستثناء الملغاة/المعكوسة) — التكلفة الحقيقية الأشمل على المنشأة، مش صافي الراتب بس." },
+      "payrollCost": { "name": "تكلفة الراتب", "formula": "الدخل الإجمالي فقط، مجموع عبر القسائم غير الملغاة/المعكوسة يلي دورة راتبها تتقاطع مع الفترة — مختلفة عمداً عن تكلفة العمالة." },
+      "openRequisitions": { "name": "عدد طلبات التوظيف المفتوحة", "formula": "عدد طلبات التوظيف الحالية بحالة بانتظار الموافقة، معتمدة، منشورة، أو معلّقة." },
+      "avgPerformanceRating": { "name": "متوسط تقييم الأداء", "formula": "متوسط الدرجة الإجمالية لكل تقييم (أو آخر درجة معايَرة لو موجودة) عبر التقييمات المُعتمدة/المُقدَّمة يلي فترتها تتقاطع مع النطاق المطلوب." },
+      "staffByFacility": { "name": "الموظفون حسب المنشأة", "formula": "عدد الموظفين ومجموع FTE للوظائف المشغولة، مجموعة حسب المنشأة." },
+      "staffByOrgUnit": { "name": "الموظفون حسب القسم", "formula": "عدد الموظفين ومجموع FTE للوظائف المشغولة، مجموعة حسب القسم (الوحدة التنظيمية)." },
+      "skillMix": { "name": "مزيج المهارات", "formula": "عدد الموظفين ونسبتهم من الإجمالي حسب الوظيفة (Job) بين الوظائف المشغولة — الوظيفة هي أقرب مؤشر مهارة متتبَّع بهاد النظام، ما في حقل مهارة منفصل." },
+      "currentCoverage": { "name": "التغطية الحالية", "formula": "العدد المطلوب = تقريب لأعلى(آخر مقياس عبء عمل ÷ وحدات عبء العمل لكل موظف)؛ الفجوة = المطلوب − العدد الحالي المشغول. بيقرأ دايماً آخر تقييم عبء عمل مسجّل لكل وحدة، مش فترة تاريخية." },
+      "nursePhysicianCoverage": { "name": "تغطية التمريض / الأطباء", "formula": "نفس مؤشر التغطية الحالية، مفلتر على صفوف التغطية يلي اسم وظيفتها يحتوي 'Nurse' / 'Physician' (مطابقة نصية غير حساسة لحالة الأحرف، لأنه ما في حقل هيكلي للدور الإكلينيكي)." },
+      "privilegeCompliance": { "name": "نسبة امتثال الامتيازات %", "formula": "طلبات الامتياز الإكلينيكي المعتمدة ÷ كل الطلبات غير المسودة. نسبة إنجاز لطابور حوكمة الامتيازات، مش مؤشر 'كل امتياز مطلوب مُنح' لكل موظف — ما في ربط بين الامتياز والوظيفة يسمح بحساب هيك رقم بأمانة." },
+      "onCallCount": { "name": "عدد تكليفات الطوارئ", "formula": "عدد تكليفات الطوارئ (On-Call) يلي تتقاطع مع الفترة المطلوبة." },
+      "overtimeRiskFindings": { "name": "عدد نتائج مخاطر العمل الإضافي", "formula": "عدد تعارضات الجدولة المسجّلة من نوع 'تجاوز أقصى أيام متتالية' بفترات الجدولة يلي تتقاطع مع النافذة المطلوبة." },
+      "grossPayroll": { "name": "إجمالي الرواتب", "formula": "مجموع الدخل الإجمالي عبر قسائم الدورة غير الملغاة/المعكوسة." },
+      "netPayroll": { "name": "صافي الرواتب", "formula": "مجموع صافي الراتب عبر قسائم الدورة غير الملغاة/المعكوسة." },
+      "allowances": { "name": "البدلات", "formula": "كل بند دخل بقسيمة الراتب عدا الراتب الأساسي وبنود العمل الإضافي — هاد النظام ما عنده نوع بند 'بدل' مخصص، فهاد هو الباقي الصادق من الدخل الإجمالي." },
+      "employerContributions": { "name": "مساهمات صاحب العمل", "formula": "مجموع بنود قسيمة الراتب من نوع 'مساهمة صاحب العمل' (الاستقطاعات النظامية/مساهمات صاحب العمل بالراتب)." },
+      "departmentCost": { "name": "تكلفة القسم", "formula": "صفوف تكلفة القوى العاملة (بالأسفل) مجموعة حسب القسم (الوحدة التنظيمية)." },
+      "costCenterCost": { "name": "تكلفة مركز التكلفة", "formula": "صفوف تكلفة القوى العاملة (بالأسفل) مجموعة حسب مركز التكلفة." },
+      "grossVariance": { "name": "نسبة انحراف الإجمالي %", "formula": "(إجمالي رواتب الدورة الحالية − السابقة) × 100 ÷ السابقة. فاضية لو ما في دورة سابقة لنفس المنشأة، أو كانت قيمة الأساس صفر." },
+      "netVariance": { "name": "نسبة انحراف الصافي %", "formula": "نفس معادلة نسبة انحراف الإجمالي، مطبّقة على صافي الرواتب بدل الإجمالي." },
+      "payrollTrend": { "name": "اتجاه الرواتب", "formula": "إجمالي/صافي الرواتب لآخر عدة دورات بنفس المنشأة، من الأقدم للأحدث." },
+      "credentialCompliance": { "name": "نسبة امتثال الاعتمادات %", "formula": "نسبة اعتمادات الموظف النشط (النسخة الحالية) يلي حالتها 'موثّقة' (Verified)." },
+      "trainingCompliance": { "name": "نسبة امتثال التدريب %", "formula": "نسبة كل تكليف (موظف، دورة إلزامية) منطبق يلي حالته 'مكتمل'." },
+      "trainingGap": { "name": "نسبة فجوة التدريب %", "formula": "نسبة كل تكليف (موظف، دورة إلزامية) منطبق يلي حالته 'غير مكتمل' — مكمّل نسبة امتثال التدريب." },
+      "licenseExpirations": { "name": "التراخيص المنتهية قريباً", "formula": "عدد اعتمادات الترخيص المهني (النسخة الحالية، بحالة موثّقة أو قاربت على الانتهاء) يلي تاريخ انتهائها يقع خلال عدد الأيام المحدد." },
+      "vaccinationCompliance": { "name": "نسبة امتثال التطعيمات %", "formula": "نسبة جرعات التطعيم المفحوصة بفحص الأجسام المضادة (Titer) يلي أكدت المناعة. الجرعات بدون نتيجة فحص مستثناة من المقام — أغلب الجرعات (متل لقاح الإنفلونزا السنوي) ما بتاخذ فحص أجسام مضادة أصلاً." },
+      "contractExpirations": { "name": "العقود المنتهية قريباً", "formula": "عدد العقود النشطة يلي تاريخ انتهائها يقع خلال الـ90 يوم القادمة — نفس النافذة يلي تستخدمها مهمة إشعار انتهاء العقد أصلاً." },
+      "dqMissingNationalId": { "name": "رقم هوية وطنية مفقود", "formula": "الموظفون النشطون بدون رقم هوية وطنية مسجّل." },
+      "dqMissingBankAccount": { "name": "رقم حساب بنكي مفقود", "formula": "الموظفون النشطون بدون رقم حساب بنكي مسجّل." },
+      "dqMissingPersonalEmail": { "name": "بريد شخصي مفقود", "formula": "الموظفون النشطون بدون بريد إلكتروني شخصي مسجّل." },
+      "dqForeignNationalityMissingWorkAuth": { "name": "جنسية أجنبية بدون تصريح عمل", "formula": "الموظفون النشطون يلي جنسيتهم مختلفة عن بلد منشأتهم وما عندهم تصريح عمل نشط مسجّل. مؤشر تقريبي — يتخطّى الفحص بصمت لو أي من المعطيتين غير مسجّلة." },
+      "dqPositionFilledNoEmployee": { "name": "وظيفة مشغولة بدون موظف نشط", "formula": "الوظائف المصنّفة 'مشغولة' بدون سجل موظف نشط مطابق." },
+      "dqContractPastEndDate": { "name": "عقد تجاوز تاريخ انتهائه ولسا نشط", "formula": "عقود عمل تجاوزت تاريخ انتهائها ولسا مصنّفة نشطة — إشارة خلل ببيانات مختلفة عن إشعار الانتهاء، يلي بس بينذر قبل التاريخ." },
+      "totalTerminations": { "name": "إجمالي حالات المغادرة", "formula": "عدد الموظفين يلي غادروا بالفترة (منتهية خدمتهم، متقاعدين، أو متوفّين)." },
+      "terminationsByReason": { "name": "المغادرات حسب فئة السبب", "formula": "السبب الحقيقي لكل مغادرة (من حالة إنهاء الخدمة المغلقة الخاصة فيها) مصنّف ضمن 4 فئات صادقة — طوعي (استقالة)، غير طوعي (إنهاء من صاحب العمل)، تقاعد، أو انتهاء عقد (شامل انتهاء التدريب/الإعارة) — بالإضافة لفئة 'أخرى' (وفاة) و'غير معروف' (ما في حالة إنهاء خدمة مغلقة مطابقة)." },
+      "turnoverByDimension": { "name": "الدوران حسب المنشأة / القسم / الوظيفة / المدير / نوع التوظيف / مدة الخدمة", "formula": "لكل قيمة بالبعد: عدد المغادرين بالفترة ÷ عدد الموظفين الحالي لتلك القيمة. القيمة ممكن تظهر بنسبة فاضية لو انفرغت بالكامل (صفر موظفين حالياً نقسم عليه)." },
+      "tenureBucket": { "name": "فئة مدة الخدمة", "formula": "سنوات الخدمة (من تاريخ التعيين لتاريخ المرجع) مصنّفة إلى: أقل من سنة، 1-3، 3-5، 5-10، وأكتر من 10 سنوات." },
+      "requiredHeadcountPlanning": { "name": "العدد المطلوب", "formula": "مجموع صفوف الهيكل التنظيمي المعتمد النشطة والسارية بالفترة. FTE المطلوب متروك فاضي عمداً — صفوف الهيكل التنظيمي بتتبّع العدد المعتمد وإجمالي راتب مرصود بس، مش رقم FTE." },
+      "retirementRiskHeadcount": { "name": "عدد المعرّضين لخطر التقاعد", "formula": "عدد الموظفين النشطين يلي عمرهم يقع ضمن عدد السنوات المحدد من سن التقاعد المحدد، شامل الحدين." },
+      "salaryCost": { "name": "تكلفة الراتب الأساسي", "formula": "بند 'BASIC' الاصطناعي يلي كل قسيمة راتب بتاخده (الراتب الأساسي بالمواصفة)، للقسائم يلي دورة راتبها تتقاطع مع الفترة المطلوبة." },
+      "workforceCostingOvertimeCost": { "name": "تكلفة العمل الإضافي", "formula": "مبالغ بنود قسيمة الراتب الناتجة عن بند راتب بمعدل عمل إضافي — نفس تعريف تكلفة العمل الإضافي بلوحة الرواتب." },
+      "allowanceCost": { "name": "تكلفة البدلات", "formula": "كل بند دخل تاني (مش الراتب الأساسي، ومش العمل الإضافي) — الباقي الصادق من الدخل الإجمالي، لأنه ما في نوع بند 'بدل' مخصص بهاد النظام." },
+      "insuranceCost": { "name": "تكلفة التأمين", "formula": "مبلغ مساهمة صاحب العمل للتسجيلات التأمينية المعتمدة والنشطة بالفترة." },
+      "benefitCost": { "name": "تكلفة الميزة", "formula": "قيمة مساهمة صاحب العمل الخاصة بالتسجيل لو محددة، وإلا التكلفة القياسية لخطة الميزة، للتسجيلات النشطة بالفترة." },
+      "trainingCost": { "name": "تكلفة التدريب", "formula": "تكلفة كل جلسة تدريب تتقاطع مع الفترة، مقسّمة بالتساوي على تسجيلاتها الفعلية ومنسوبة لقسم كل موظف مسجَّل حالياً. الجلسة بدون تكلفة أو بدون تسجيلات ما بتساهم بشي." },
+      "recruitmentCost": { "name": "تكلفة التوظيف", "formula": "دايماً فاضية. ما في تتبّع لتكلفة التوظيف (رسوم وكالات، إعلانات، تكلفة تقييم) على أي كيان بهاد النظام، فهاي فجوة موضّحة صراحة 'غير متتبَّعة' بدل رقم مُختلَق." },
+      "totalCost": { "name": "التكلفة الإجمالية", "formula": "مجموع كل أعمدة التكلفة أعلاه عدا تكلفة التوظيف (يلي أصلاً غير متتبَّعة، فما بتنجمع)." },
+      "requiredHeadcountCoverage": { "name": "العدد المطلوب (التغطية)", "formula": "تقريب لأعلى(آخر مقياس عبء عمل مسجّل ÷ وحدات عبء العمل لكل موظف بمعيار التوظيف) لكل وحدة/وظيفة." },
+      "coverageGap": { "name": "فجوة التغطية", "formula": "العدد المطلوب − العدد الحالي المشغول لتلك الوحدة/الوظيفة. القيمة الموجبة تعني نقص توظيف." },
+      "turnoverRiskScore": { "name": "درجة مخاطر الدوران (0-100)", "formula": "مكوّن مدة الخدمة (50 لأقل من 12 شهر خدمة، 25 لـ12-36 شهر، صفر بعدها) + مكوّن الغياب (أصغر قيمة بين 50 و(أيام الغياب غير المبرر بآخر 90 يوم × 5)). إشارة فرز استرشادية بس، مش تنبؤ بسلوك أي شخص، وما بتُستخدم أبداً لاتخاذ إجراء آلي." },
+      "credentialRenewalRisk": { "name": "عدد مخاطر تجديد الاعتمادات", "formula": "عدد الاعتمادات يلي بتنتهي خلال عدد الأيام المحدد — نفس رقم 'التراخيص المنتهية قريباً' معاد استخدامه مباشرة." },
+      "understaffingRisk": { "name": "مخاطر نقص التوظيف", "formula": "صفوف تغطية التوظيف (بالأعلى) يلي فيها فجوة موجبة، مرتبة تنازلياً حسب حجم الفجوة." },
+      "payrollAnomalies": { "name": "كشف شذوذ الرواتب", "formula": "لكل مركز تكلفة: (إجمالي آخر دورة راتب − متوسط الدورات السابقة) × 100 ÷ المتوسط. يُعلَّم لو تجاوز الانحراف الحد المحدد. مركز التكلفة بأقل من دورتين تاريخيتين يُتخطّى — ما في شي نقارن معه." },
+      "deferredCapabilitiesNote": { "name": "شو ما بتحسبه التحليلات التنبؤية عمداً", "formula": "التنبؤ بالغياب، توقّع العمل الإضافي، توقّع الطلب على القوى العاملة، وتوقّع طلب التوظيف — كلهم متروكين عمداً، لأنو كل واحد فيهم رح يحتاج سلسلة بيانات تاريخية هاد النظام ما بيسجّلها (بس أرقام لحظية متتبَّعة)، فأي توقّع هون كان رح يكون مُختلَق مش حقيقي." }
     }
   }
 }

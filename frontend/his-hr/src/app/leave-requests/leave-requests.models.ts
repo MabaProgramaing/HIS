@@ -40,6 +40,7 @@ export interface LeaveRequest {
   cancelledAt: string | null;
   cancelledReason: string | null;
   createdAt: string;
+  isRoutedThroughWorkflowPlatform: boolean;
 }
 
 export interface LeaveRequestApproval {

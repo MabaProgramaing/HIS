@@ -36,8 +36,8 @@ export class LeavePolicyService {
     return this.apiClient.post<string>('/hr/leave-policies', request, idempotencyKey);
   }
 
-  update(id: string, request: LeavePolicyFormValue): Observable<void> {
-    return this.apiClient.put<void>(`/hr/leave-policies/${id}`, { id, ...request });
+  revise(previousPolicyId: string, request: LeavePolicyFormValue, idempotencyKey: string): Observable<string> {
+    return this.apiClient.post<string>(`/hr/leave-policies/${previousPolicyId}/revise`, { previousPolicyId, ...request }, idempotencyKey);
   }
 
   setActive(id: string, isActive: boolean): Observable<void> {

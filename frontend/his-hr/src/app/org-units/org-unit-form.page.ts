@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -8,13 +8,15 @@ import { forkJoin, of, switchMap } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
-import { ORG_UNIT_TYPES, OrgUnit } from './org-unit.models';
+import { Employee } from '../employees/employee.models';
+import { EmployeeService } from '../employees/employee.service';
+import { ORG_UNIT_TYPES, OrgUnit, OrgUnitParentHistoryEntry } from './org-unit.models';
 import { OrgUnitService } from './org-unit.service';
 
 @Component({
   selector: 'his-hr-org-unit-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -65,6 +67,17 @@ import { OrgUnitService } from './org-unit.service';
               />
             </label>
 
+            @if (isEditMode() && parentChangedFromOriginal()) {
+              <gl-input
+                [label]="'orgUnits.form.parentEffectiveDate' | translate"
+                type="date"
+                placeholder="YYYY-MM-DD"
+                [ngModel]="parentEffectiveDate()"
+                (ngModelChange)="parentEffectiveDate.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            }
+
             <label class="org-unit-form__field" for="org-unit-cost-center">
               {{ 'orgUnits.form.costCenter' | translate }}
 
@@ -80,6 +93,44 @@ import { OrgUnitService } from './org-unit.service';
               />
             </label>
           </div>
+
+          @if (isEditMode() && parentHistory().length > 0) {
+            <div class="org-unit-form__row">
+              <div class="org-unit-form__field">
+                <span>{{ 'orgUnits.form.parentHistoryTitle' | translate }}</span>
+                <ul>
+                  @for (entry of parentHistory(); track entry.id) {
+                    <li>{{ entry.effectiveFrom }}: {{ entry.parentName ?? ('orgUnits.form.noParent' | translate) }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+          }
+
+          @if (isEditMode()) {
+            <div class="org-unit-form__row">
+              <label class="org-unit-form__field" for="org-unit-head">
+                {{ 'orgUnits.form.head' | translate }}
+
+                <p-select
+                  inputId="org-unit-head"
+                  [options]="employees()"
+                  optionLabel="fullName"
+                  optionValue="id"
+                  [ngModel]="headEmployeeId()"
+                  (ngModelChange)="headEmployeeId.set($event)"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'orgUnits.form.noHead' | translate"
+                  [showClear]="true"
+                  [filter]="true"
+                  fluid
+                />
+              </label>
+              <div class="org-unit-form__field">
+                <gl-button variant="secondary" [loading]="savingHead()" (pressed)="saveHead()">{{ 'orgUnits.form.saveHead' | translate }}</gl-button>
+              </div>
+            </div>
+          }
 
           <div class="org-unit-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
@@ -99,6 +150,7 @@ import { OrgUnitService } from './org-unit.service';
 export class OrgUnitFormPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly costCenterService = inject(CostCenterService);
+  private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -111,10 +163,15 @@ export class OrgUnitFormPage {
   });
   protected readonly parentOptions = signal<OrgUnit[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly employees = signal<Employee[]>([]);
+  protected readonly headEmployeeId = signal<string | null>(null);
+  protected readonly parentHistory = signal<OrgUnitParentHistoryEntry[]>([]);
+  protected readonly parentEffectiveDate = signal('');
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);
   protected readonly togglingActive = signal(false);
+  protected readonly savingHead = signal(false);
 
   private orgUnitId: string | null = null;
   private facilityId: string | null = null;
@@ -151,8 +208,11 @@ export class OrgUnitFormPage {
           costCenterId: unit.costCenterId,
         });
         this.isActive.set(unit.isActive);
+        this.headEmployeeId.set(unit.headEmployeeId);
 
         this.loadFacilityScopedOptions(unit.facilityId, unit.id);
+        this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+        this.orgUnitService.listParentHistory(unit.id).subscribe((history) => this.parentHistory.set([...history]));
       });
     } else if (facilityIdParam) {
       this.facilityId = facilityIdParam;
@@ -161,6 +221,10 @@ export class OrgUnitFormPage {
       this.toastService.error(this.translate.instant('orgUnits.toast.facilityRequired'));
       this.router.navigate(['/org-units']);
     }
+  }
+
+  protected parentChangedFromOriginal(): boolean {
+    return this.form.controls.parentId.value !== this.originalParentId;
   }
 
   protected cancel(): void {
@@ -188,6 +252,25 @@ export class OrgUnitFormPage {
     });
   }
 
+  protected saveHead(): void {
+    if (!this.orgUnitId) {
+      return;
+    }
+
+    this.savingHead.set(true);
+
+    this.orgUnitService.setHead(this.orgUnitId, this.headEmployeeId()).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('orgUnits.toast.headUpdated'));
+        this.savingHead.set(false);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('orgUnits.toast.headUpdateFailed'));
+        this.savingHead.set(false);
+      },
+    });
+  }
+
   protected save(): void {
     if (this.form.invalid || !this.facilityId) {
       return;
@@ -207,7 +290,13 @@ export class OrgUnitFormPage {
           costCenterId: value.costCenterId,
           arabicName: value.arabicName || null,
         })
-        .pipe(switchMap(() => (parentChanged ? this.orgUnitService.move(this.orgUnitId as string, value.parentId) : of(undefined))))
+        .pipe(
+          switchMap(() =>
+            parentChanged
+              ? this.orgUnitService.move(this.orgUnitId as string, value.parentId, this.parentEffectiveDate() || null)
+              : of(undefined),
+          ),
+        )
         .subscribe({
           next: () => {
             this.toastService.success(this.translate.instant('orgUnits.toast.updated'));

@@ -216,6 +216,10 @@ import { ContractService } from './contract.service';
               <gl-input [label]="'contracts.form.allowancesTotal' | translate" type="number" formControlName="allowancesTotal" />
             </div>
 
+            <div class="contract-form__row">
+              <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
+            </div>
+
             <div class="contract-form__section-title">{{ 'contracts.form.sectionClauses' | translate }}</div>
             <textarea
               pTextarea
@@ -306,6 +310,7 @@ export class ContractFormPage {
     baseSalary: [null as number | null],
     allowancesTotal: [null as number | null],
     workHoursPerWeek: [null as number | null],
+    currency: [null as string | null],
     clauses: [null as string | null],
   });
 
@@ -361,6 +366,7 @@ export class ContractFormPage {
       baseSalary: contract.baseSalary,
       allowancesTotal: contract.allowancesTotal,
       workHoursPerWeek: contract.workHoursPerWeek,
+      currency: contract.currency,
       clauses: contract.clauses,
     });
 
@@ -406,6 +412,7 @@ export class ContractFormPage {
           baseSalary: value.baseSalary,
           allowancesTotal: value.allowancesTotal,
           workHoursPerWeek: value.workHoursPerWeek,
+          currency: value.currency,
           clauses: value.clauses,
         })
         .subscribe({
@@ -436,6 +443,7 @@ export class ContractFormPage {
           baseSalary: value.baseSalary,
           allowancesTotal: value.allowancesTotal,
           workHoursPerWeek: value.workHoursPerWeek,
+          currency: value.currency,
           clauses: value.clauses,
         },
         crypto.randomUUID(),

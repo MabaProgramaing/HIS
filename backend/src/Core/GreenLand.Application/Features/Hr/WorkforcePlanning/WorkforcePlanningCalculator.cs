@@ -98,21 +98,27 @@ public static class WorkforcePlanningCalculator
             .Select(g => new { OrgUnitId = g.Key, RequiredHeadcount = g.Sum(e => e.ApprovedHeadcount) })
             .ToDictionaryAsync(x => x.OrgUnitId, x => x.RequiredHeadcount, cancellationToken);
 
-        // Terminations in period, attributed to the org unit of the employee's last known position.
+        // Terminations in period, attributed to the org unit of the employee's last known position. The
+        // date-range half of this filter runs client-side -- same reason as AttendanceRecalculationRunner's
+        // own window filter: SQLite (this codebase's in-memory test fixture) cannot translate a
+        // DateTimeOffset </> comparison server-side and refuses to run one rather than risk a silently wrong
+        // answer, so the enum-status half stays server-side and the date range is applied after fetching.
         var periodStartInstant = new DateTimeOffset(periodStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var periodEndInstant = new DateTimeOffset(periodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
-        var terminations = await (
+        var separatedEmployees = await (
             from e in dbContext.Employees.AsNoTracking()
-            where e.EmploymentStatus == EmploymentStatus.Terminated
-                && e.UpdatedAt != null && e.UpdatedAt >= periodStartInstant
-                && e.UpdatedAt <= periodEndInstant
+            where e.EmploymentStatus == EmploymentStatus.Terminated || e.EmploymentStatus == EmploymentStatus.Retired
+                || e.EmploymentStatus == EmploymentStatus.Deceased
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
             where orgUnitIds.Contains(p.OrgUnitId)
-            select new { p.OrgUnitId, e.Id })
+            select new { p.OrgUnitId, e.UpdatedAt })
             .ToListAsync(cancellationToken);
 
-        var terminationsByOrgUnit = terminations.GroupBy(t => t.OrgUnitId).ToDictionary(g => g.Key, g => g.Count());
+        var terminationsByOrgUnit = separatedEmployees
+            .Where(e => e.UpdatedAt is not null && e.UpdatedAt >= periodStartInstant && e.UpdatedAt <= periodEndInstant)
+            .GroupBy(e => e.OrgUnitId)
+            .ToDictionary(g => g.Key, g => g.Count());
 
         var absences = await (
             from a in dbContext.AbsenceRecords.AsNoTracking()

@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Hr.LoansAndAdvances.Commands.DisburseEmploy
 using GreenLand.Application.Features.Hr.LoansAndAdvances.Commands.RejectEmployeeLoan;
 using GreenLand.Application.Features.Hr.LoansAndAdvances.Queries.GetEmployeeLoanById;
 using GreenLand.Application.Features.Hr.LoansAndAdvances.Queries.ListEmployeeLoans;
+using GreenLand.Application.Features.Hr.LoansAndAdvances.Queries.ListLoanLedgerEntries;
 using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -36,6 +37,13 @@ public sealed class EmployeeLoansController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetEmployeeLoanByIdQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("{id:guid}/ledger")]
+    public async Task<IActionResult> ListLedger(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListLoanLedgerEntriesQuery(id), cancellationToken);
         return result.ToActionResult(this);
     }
 

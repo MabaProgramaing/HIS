@@ -2,10 +2,24 @@ namespace GreenLand.Domain.Entities.Hr;
 
 /// <summary>The Attendance Engine (spec §34) -- a pure, stateless calculation with no repository/I-O
 /// access of its own, so the caller is always responsible for fetching the shift, the raw punches already
-/// scoped to the right window, and whether the date is a holiday. Documented v1 simplifications: break
+/// scoped to the right window, whether the date is a holiday, and which days count as the weekend (spec
+/// §46.1: a real per-facility calendar via <c>WorkCalendarResolver</c>, not a per-shift field -- the
+/// <c>weekendDay1</c>/<c>weekendDay2</c> defaults here only cover callers, such as domain tests, that
+/// never resolve a calendar at all). Documented v1 simplifications: break
 /// duration always uses the shift's configured <see cref="Shift.BreakMinutes"/> rather than measured
 /// Break-Start/Break-End punch pairs, and a day that is a weekend or holiday counts its entire worked
-/// duration toward that bucket rather than splitting minutes at the boundary.</summary>
+/// duration toward that bucket rather than splitting minutes at the boundary.
+///
+/// Premium-pay mutual exclusion (spec §18.2: "prevent double counting the same time as multiple
+/// incompatible premiums unless explicitly allowed"): <see cref="AttendanceCalculationResult.HolidayMinutes"/>
+/// takes precedence over <see cref="AttendanceCalculationResult.WeekendMinutes"/> -- a day that is both a
+/// public holiday and the employee's weekend pays holiday premium only, since a holiday is a stronger
+/// classification of the same underlying "non-working day" concept, not a genuinely separate burden.
+/// <see cref="AttendanceCalculationResult.NightMinutes"/> stays orthogonal and can stack with either, since
+/// working unsociable hours is a real, separate burden from working a non-working day -- the spec's own
+/// "unless explicitly allowed" carve-out. A fully policy-configurable premium-compatibility matrix (so a
+/// deployment could choose different rules) is a real but separate, larger feature than this hardcoded
+/// default; not attempted here.</summary>
 public static class AttendanceCalculator
 {
     public static AttendanceCalculationResult Calculate(
@@ -16,7 +30,9 @@ public static class AttendanceCalculator
         TimeZoneInfo timeZone,
         DateTimeOffset? adjustedCheckInAt,
         DateTimeOffset? adjustedCheckOutAt,
-        bool isOnApprovedLeave = false)
+        bool isOnApprovedLeave = false,
+        DayOfWeek weekendDay1 = DayOfWeek.Friday,
+        DayOfWeek? weekendDay2 = DayOfWeek.Saturday)
     {
         var rawCheckIn = punchesInWindow
             .Where(p => p.PunchType == PunchType.CheckIn)
@@ -36,7 +52,7 @@ public static class AttendanceCalculator
         DateTime? checkInLocal = effectiveCheckInAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckInAt.Value, timeZone).DateTime;
         DateTime? checkOutLocal = effectiveCheckOutAt is null ? null : TimeZoneInfo.ConvertTime(effectiveCheckOutAt.Value, timeZone).DateTime;
 
-        var isWeekend = shift is not null && (attendanceDate.DayOfWeek == shift.WeekendDay1 || attendanceDate.DayOfWeek == shift.WeekendDay2);
+        var isWeekend = shift is not null && (attendanceDate.DayOfWeek == weekendDay1 || attendanceDate.DayOfWeek == weekendDay2);
         var hasMissingPunch = shift is not null && checkInLocal.HasValue != checkOutLocal.HasValue && !isOnApprovedLeave;
         var isAbsent = shift is not null && checkInLocal is null && checkOutLocal is null && !isOnApprovedLeave;
 
@@ -93,7 +109,8 @@ public static class AttendanceCalculator
             }
         }
 
-        var weekendMinutes = isWeekend ? workingMinutes : 0;
+        // Holiday takes precedence over Weekend for pay purposes -- see the class doc comment.
+        var weekendMinutes = isWeekend && !isHoliday ? workingMinutes : 0;
         var holidayMinutes = isHoliday ? workingMinutes : 0;
 
         return new AttendanceCalculationResult(

@@ -6,7 +6,10 @@ using GreenLand.API.Middleware;
 using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
+using GreenLand.Application.Features.Hr.Employees.Jobs;
 using GreenLand.Application.Features.Hr.Notifications.Jobs;
+using GreenLand.Application.Features.Hr.OrgUnits.Jobs;
+using GreenLand.Application.Features.Hr.Positions.Jobs;
 using GreenLand.Identity;
 using GreenLand.Infrastructure;
 using GreenLand.Infrastructure.Services;
@@ -93,9 +96,15 @@ try
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+    builder.Services.AddSingleton<GreenLand.Application.Common.HealthChecks.IWorkflowHeartbeat, GreenLand.Application.Common.HealthChecks.WorkflowHeartbeat>();
+
     builder.Services.AddHealthChecks()
         .AddNpgSql(connectionString, name: "postgresql", tags: ["ready"])
-        .AddRedis(redisConnectionString, name: "redis", tags: ["ready"]);
+        .AddRedis(redisConnectionString, name: "redis", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.OutboxHealthCheck>("outbox", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowEmailHeartbeatHealthCheck>("workflow-email", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowTimerHeartbeatHealthCheck>("workflow-timer", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.AttendanceRecalculationBacklogHealthCheck>("attendance-recalculation-backlog", tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {
@@ -199,6 +208,8 @@ try
 
         await PharmacyReferenceSeeder.SeedAsync(dbContext);
 
+        await HrRequestTypeSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())
@@ -224,6 +235,22 @@ try
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // P1 gap-analysis finding: a future-dated hire now starts PreHire (see HireEmployeeCommandHandler)
+        // -- this is what actually brings them onto Active once the hire date arrives, gated by the same
+        // mandatory-onboarding check every other activation goes through.
+        recurringJobManager.AddOrUpdate<ActivatePreHireEmployeesJob>(
+            "hr-activate-pre-hire-employees", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // P1 gap-analysis finding: opens PositionStatus.Future positions once their effective date arrives
+        // (see Position.ScheduleForFuture / CreatePositionCommandHandler).
+        recurringJobManager.AddOrUpdate<OpenFuturePositionsJob>(
+            "hr-open-future-positions", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // P1 gap-analysis finding: applies an OrgUnit move scheduled via MoveOrgUnitCommand's EffectiveDate
+        // once that date arrives (see OrgUnitParentHistory / MoveOrgUnitCommandHandler).
+        recurringJobManager.AddOrUpdate<ApplyScheduledOrgUnitMovesJob>(
+            "hr-apply-scheduled-org-unit-moves", job => job.RunAsync(CancellationToken.None), Cron.Daily());
     }
 
     app.UseSerilogRequestLogging();

@@ -5,4 +5,6 @@ public sealed record CompetencyGapDto(
     string CompetencyName,
     bool IsMandatory,
     string EmployeeStatus,
+    string RequiredLevel,
+    string? AchievedLevel,
     bool IsGap);

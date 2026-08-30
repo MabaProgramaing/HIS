@@ -18,7 +18,9 @@ public sealed record RecordProbationReviewCommand(
     int? Rating,
     string? Notes,
     ProbationOutcome? Outcome,
-    DateOnly? NewEndDate) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly? NewEndDate) : ICommand<Result<Guid>>, IRequirePermission, IRequireCallerAsApprover
 {
     public string PermissionCode => "hr:probation:write";
+
+    Guid IRequireCallerAsApprover.ApproverId => ReviewerId;
 }

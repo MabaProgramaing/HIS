@@ -10,6 +10,7 @@ import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { EmployeeDependent } from '../employee-dependents/employee-dependents.models';
 import { EmployeeDependentService } from '../employee-dependents/employee-dependents.service';
 import { INSURANCE_COVERAGE_TYPES, INSURANCE_ENROLLMENT_STATUSES, InsuranceEnrollment, InsurancePlan, InsuranceProvider } from './insurance.models';
@@ -283,21 +284,11 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                   <div class="master-data-page__form">
                     @if (actingType() === 'approve') {
                       <div class="master-data-page__card-title">{{ 'insurance.enrollments.approveTitle' | translate: { plan: e.planName } }}</div>
+                      <p>{{ 'insurance.enrollments.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+                      @if (!myEmployeeId()) {
+                        <p>{{ 'insurance.enrollments.approverNotLinked' | translate }}</p>
+                      }
                       <div class="eval-page__row">
-                        <label class="master-data-page__field" for="insurance-approver">
-                          {{ 'insurance.enrollments.approvingAs' | translate }} <span aria-hidden="true">*</span>
-                          <p-select
-                            inputId="insurance-approver"
-                            [(ngModel)]="approverIdInput"
-                            [ngModelOptions]="{ standalone: true }"
-                            [options]="employees()"
-                            optionLabel="fullName"
-                            optionValue="id"
-                            [placeholder]="'insurance.enrollments.selectEmployee' | translate"
-                            [filter]="true"
-                            fluid
-                          />
-                        </label>
                         <gl-input
                           [label]="'insurance.enrollments.cardNumber' | translate"
                           [(ngModel)]="cardNumberInput"
@@ -307,7 +298,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                       </div>
                       <div class="master-data-page__form-actions">
                         <gl-button variant="secondary" (pressed)="cancelAction()">{{ 'common.cancel' | translate }}</gl-button>
-                        <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="confirmApprove()">
+                        <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="confirmApprove()">
                           {{ 'insurance.enrollments.confirmApproval' | translate }}
                         </gl-button>
                       </div>
@@ -360,6 +351,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
 export class InsurancePage {
   private readonly insuranceService = inject(InsuranceService);
   private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly dependentService = inject(EmployeeDependentService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
@@ -390,7 +382,8 @@ export class InsurancePage {
   protected readonly actingEnrollment = signal<InsuranceEnrollment | null>(null);
   protected readonly actingType = signal<EnrollmentActionType | null>(null);
   protected readonly actionLoading = signal(false);
-  protected approverIdInput: string | null = null;
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected cardNumberInput = '';
   protected rejectReasonInput = '';
   protected terminateEndDateInput = '';
@@ -421,6 +414,16 @@ export class InsurancePage {
 
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
     this.loadProviders();
     this.loadPlans();
   }
@@ -595,7 +598,6 @@ export class InsurancePage {
   protected startAction(enrollment: InsuranceEnrollment, type: EnrollmentActionType): void {
     this.actingEnrollment.set(enrollment);
     this.actingType.set(type);
-    this.approverIdInput = null;
     this.cardNumberInput = '';
     this.rejectReasonInput = '';
     this.terminateEndDateInput = '';
@@ -609,14 +611,15 @@ export class InsurancePage {
 
   protected confirmApprove(): void {
     const enrollment = this.actingEnrollment();
+    const approverId = this.myEmployeeId();
 
-    if (!enrollment || !this.approverIdInput) {
+    if (!enrollment || !approverId) {
       return;
     }
 
     this.actionLoading.set(true);
 
-    this.insuranceService.approveEnrollment(enrollment.id, this.approverIdInput, this.cardNumberInput || null).subscribe({
+    this.insuranceService.approveEnrollment(enrollment.id, approverId, this.cardNumberInput || null).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('insurance.enrollments.toast.approved'));
         this.actionLoading.set(false);

@@ -1,12 +1,20 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.GrievanceManagement.DTOs;
+using GreenLand.Domain.Entities.Hr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.GrievanceManagement.Queries.GetGrievanceById;
 
-public sealed class GetGrievanceByIdQueryHandler(IApplicationDbContext dbContext)
+/// <summary>Masks every free-text narrative field (spec §81) when the grievance is classified
+/// <see cref="ConfidentialityLevel.Restricted"/> and the caller doesn't hold
+/// <see cref="GrievanceDto.RestrictedPermissionCode"/> -- a separate tier from the blanket
+/// <c>hr:grievances:read</c> this query is otherwise gated on. Records
+/// <see cref="AuditEventTypes.HrGrievanceRestrictedContentViewed"/> whenever a caller who holds that
+/// permission actually reads a Restricted grievance's real content.</summary>
+public sealed class GetGrievanceByIdQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser, IAuditService auditService)
     : IRequestHandler<GetGrievanceByIdQuery, Result<GrievanceDto>>
 {
     public async Task<Result<GrievanceDto>> Handle(GetGrievanceByIdQuery request, CancellationToken cancellationToken)
@@ -63,6 +71,18 @@ public sealed class GetGrievanceByIdQueryHandler(IApplicationDbContext dbContext
             grievance.ResolvedAt, grievance.DismissalReason, grievance.DismissedAt, grievance.IsAppealed,
             grievance.AppealReason, grievance.AppealFiledAt, grievance.AppealOutcome, grievance.AppealResolvedAt,
             grievance.CreatedAt);
+
+        if (dto.ConfidentialityLevel != nameof(ConfidentialityLevel.Restricted))
+            return Result.Success(dto);
+
+        if (!currentUser.HasPermission(GrievanceDto.RestrictedPermissionCode))
+            return Result.Success(dto.WithSensitiveFieldsMasked());
+
+        await auditService.RecordAsync(
+            AuditEventTypes.HrGrievanceRestrictedContentViewed, AuditResults.Success,
+            actorUserId: currentUser.UserId, actorUsername: currentUser.Username,
+            metadata: $"{{\"grievanceId\":\"{dto.Id}\"}}",
+            cancellationToken: cancellationToken);
 
         return Result.Success(dto);
     }

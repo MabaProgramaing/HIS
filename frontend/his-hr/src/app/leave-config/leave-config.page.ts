@@ -62,6 +62,10 @@ type LeaveConfigTab = 'types' | 'policies';
                   <p-checkbox inputId="leave-is-paid" [binary]="true" formControlName="isPaid" />
                   {{ 'leaveConfig.types.paidLeave' | translate }}
                 </label>
+                <label class="master-data-page__toggle" for="leave-is-late-arrival-deduction">
+                  <p-checkbox inputId="leave-is-late-arrival-deduction" [binary]="true" formControlName="isUsedForLateArrivalDeduction" />
+                  {{ 'leaveConfig.types.lateArrivalDeduction' | translate }}
+                </label>
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="creatingType()" [disabled]="typeForm.invalid" (pressed)="createType()">
                     {{ 'leaveConfig.types.addButton' | translate }}
@@ -90,6 +94,7 @@ type LeaveConfigTab = 'types' | 'policies';
                     <th>{{ 'common.code' | translate }}</th>
                     <th>{{ 'common.name' | translate }}</th>
                     <th>{{ 'leaveConfig.types.columnPaid' | translate }}</th>
+                    <th>{{ 'leaveConfig.types.columnLateArrivalDeduction' | translate }}</th>
                     <th>{{ 'common.status' | translate }}</th>
                     <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
@@ -99,8 +104,18 @@ type LeaveConfigTab = 'types' | 'policies';
                     <td class="master-data-page__code">{{ t.code }}</td>
                     <td>{{ t.name }}</td>
                     <td>{{ (t.isPaid ? 'leaveConfig.types.paid' : 'leaveConfig.types.unpaid') | translate }}</td>
+                    <td>
+                      @if (t.isUsedForLateArrivalDeduction) {
+                        <p-tag severity="info" [value]="'common.yes' | translate" />
+                      } @else {
+                        {{ 'common.no' | translate }}
+                      }
+                    </td>
                     <td><p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="(t.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="toggleTypeLateArrivalDeduction(t)">
+                        {{ (t.isUsedForLateArrivalDeduction ? 'leaveConfig.types.unsetLateArrivalDeduction' : 'leaveConfig.types.setLateArrivalDeduction') | translate }}
+                      </gl-button>
                       <gl-button variant="ghost" (pressed)="toggleTypeActive(t)">
                         {{ (t.isActive ? 'common.deactivate' : 'common.activate') | translate }}
                       </gl-button>
@@ -108,7 +123,7 @@ type LeaveConfigTab = 'types' | 'policies';
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'leaveConfig.types.empty' | translate }}</td></tr>
+                  <tr><td colspan="6" class="master-data-page__empty">{{ 'leaveConfig.types.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -133,6 +148,13 @@ type LeaveConfigTab = 'types' | 'policies';
                     fluid
                   />
                 </label>
+                <gl-input
+                  [label]="'leaveConfig.policies.effectiveFrom' | translate"
+                  type="date"
+                  placeholder="YYYY-MM-DD"
+                  formControlName="effectiveFrom"
+                  [required]="true"
+                />
                 <label class="master-data-page__field" for="policy-facility">
                   {{ 'leaveConfig.policies.facilityLabel' | translate }}
                   <p-select
@@ -301,6 +323,7 @@ type LeaveConfigTab = 'types' | 'policies';
                 <ng-template #header>
                   <tr>
                     <th>{{ 'leaveConfig.policies.leaveTypeLabel' | translate }}</th>
+                    <th>{{ 'leaveConfig.policies.effectiveFrom' | translate }}</th>
                     <th>{{ 'leaveConfig.policies.columnScope' | translate }}</th>
                     <th>{{ 'leaveConfig.policies.columnEntitlement' | translate }}</th>
                     <th>{{ 'leaveConfig.policies.columnAccrual' | translate }}</th>
@@ -312,6 +335,7 @@ type LeaveConfigTab = 'types' | 'policies';
                 <ng-template #body let-p>
                   <tr>
                     <td>{{ p.leaveTypeName }}</td>
+                    <td>{{ p.effectiveFrom }}</td>
                     <td>
                       {{ p.facilityName ?? ('leaveConfig.policies.allFacilities' | translate) }}
                       @if (p.employeeType) { / {{ employeeTypeLabel(p.employeeType) }} }
@@ -332,7 +356,7 @@ type LeaveConfigTab = 'types' | 'policies';
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="7" class="master-data-page__empty">{{ 'leaveConfig.policies.empty' | translate }}</td></tr>
+                  <tr><td colspan="8" class="master-data-page__empty">{{ 'leaveConfig.policies.empty' | translate }}</td></tr>
                 </ng-template>
               </p-table>
             </section>
@@ -381,10 +405,12 @@ export class LeaveConfigPage {
     name: ['', Validators.required],
     arabicName: [''],
     isPaid: [true],
+    isUsedForLateArrivalDeduction: [false],
   });
 
   protected readonly policyForm = this.formBuilder.nonNullable.group({
     leaveTypeId: [null as string | null, Validators.required],
+    effectiveFrom: ['', Validators.required],
     facilityId: [null as string | null],
     employeeType: [null as number | null],
     gender: [null as number | null],
@@ -446,18 +472,43 @@ export class LeaveConfigPage {
     const value = this.typeForm.getRawValue();
     this.creatingType.set(true);
 
-    this.leaveTypeService.create({ code: value.code, name: value.name, isPaid: value.isPaid, arabicName: value.arabicName || null }, crypto.randomUUID()).subscribe({
-      next: () => {
-        this.toastService.success(this.translate.instant('leaveConfig.types.toast.created'));
-        this.typeForm.reset({ isPaid: true });
-        this.creatingType.set(false);
-        this.loadTypes();
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('leaveConfig.types.toast.createFailed'));
-        this.creatingType.set(false);
-      },
-    });
+    this.leaveTypeService
+      .create(
+        {
+          code: value.code,
+          name: value.name,
+          isPaid: value.isPaid,
+          arabicName: value.arabicName || null,
+          isUsedForLateArrivalDeduction: value.isUsedForLateArrivalDeduction,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('leaveConfig.types.toast.created'));
+          this.typeForm.reset({ isPaid: true, isUsedForLateArrivalDeduction: false });
+          this.creatingType.set(false);
+          this.loadTypes();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('leaveConfig.types.toast.createFailed'));
+          this.creatingType.set(false);
+        },
+      });
+  }
+
+  protected toggleTypeLateArrivalDeduction(type: LeaveType): void {
+    this.leaveTypeService
+      .update({ id: type.id, name: type.name, isPaid: type.isPaid, arabicName: type.arabicName, isUsedForLateArrivalDeduction: !type.isUsedForLateArrivalDeduction })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('leaveConfig.types.toast.updated'));
+          this.loadTypes();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('leaveConfig.types.toast.updateFailed'));
+        },
+      });
   }
 
   protected toggleTypeActive(type: LeaveType): void {
@@ -493,7 +544,7 @@ export class LeaveConfigPage {
     this.leavePolicyService.create({ ...value, leaveTypeId: value.leaveTypeId } as never, crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('leaveConfig.policies.toast.created'));
-        this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: 1, accrualAmountPerPeriod: 0 });
+        this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: 1, accrualAmountPerPeriod: 0, effectiveFrom: '' });
         this.creatingPolicy.set(false);
         this.loadPolicies();
       },

@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.OccupationalHealth.DTOs;
@@ -6,7 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Hr.OccupationalHealth.Queries.GetOccupationalHealthAssessmentById;
 
-public sealed class GetOccupationalHealthAssessmentByIdQueryHandler(IApplicationDbContext dbContext)
+/// <summary>Masks Notes/RestrictionDetails/CancellationReason (spec §82) unless the caller holds
+/// <c>hr:occupational-health:details:read</c> -- a separate tier from the blanket
+/// <c>hr:occupational-health:read</c> this query is gated on. Records
+/// <see cref="AuditEventTypes.HrOccupationalHealthDetailsViewed"/> whenever a caller who holds that
+/// permission actually reads the details.</summary>
+public sealed class GetOccupationalHealthAssessmentByIdQueryHandler(
+    IApplicationDbContext dbContext, ICurrentUserService currentUser, IAuditService auditService)
     : IRequestHandler<GetOccupationalHealthAssessmentByIdQuery, Result<OccupationalHealthAssessmentDto>>
 {
     public async Task<Result<OccupationalHealthAssessmentDto>> Handle(GetOccupationalHealthAssessmentByIdQuery request, CancellationToken cancellationToken)
@@ -24,6 +31,15 @@ public sealed class GetOccupationalHealthAssessmentByIdQueryHandler(IApplication
 
         if (dto is null)
             return Result.Failure<OccupationalHealthAssessmentDto>(Error.NotFound("OccupationalHealthAssessment.NotFound", $"Assessment '{request.Id}' was not found."));
+
+        if (!currentUser.HasPermission(OccupationalHealthAssessmentDto.DetailsPermissionCode))
+            return Result.Success(dto.WithDetailsMasked());
+
+        await auditService.RecordAsync(
+            AuditEventTypes.HrOccupationalHealthDetailsViewed, AuditResults.Success,
+            actorUserId: currentUser.UserId, actorUsername: currentUser.Username,
+            metadata: $"{{\"assessmentId\":\"{dto.Id}\",\"employeeId\":\"{dto.EmployeeId}\"}}",
+            cancellationToken: cancellationToken);
 
         return Result.Success(dto);
     }

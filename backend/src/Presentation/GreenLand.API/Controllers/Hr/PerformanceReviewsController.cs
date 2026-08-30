@@ -1,7 +1,9 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.AcknowledgeReview;
+using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.CompleteReviewCalibration;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.CreateReview;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.RecordReviewScores;
+using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.SkipSelfAssessment;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.StartReview;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.SubmitReview;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Queries.GetReviewById;
@@ -50,6 +52,20 @@ public sealed class PerformanceReviewsController(ISender sender) : ControllerBas
     public async Task<IActionResult> Start(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new StartReviewCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/self-assessment/skip")]
+    public async Task<IActionResult> SkipSelfAssessment(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SkipSelfAssessmentCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("{id:guid}/calibration/complete")]
+    public async Task<IActionResult> CompleteCalibration(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CompleteReviewCalibrationCommand(id), cancellationToken);
         return result.ToActionResult(this);
     }
 

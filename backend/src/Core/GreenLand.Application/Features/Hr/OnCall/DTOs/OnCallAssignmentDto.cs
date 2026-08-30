@@ -7,5 +7,8 @@ public sealed record OnCallAssignmentDto(
     Guid OrgUnitId,
     string OrgUnitName,
     string Type,
+    int Priority,
+    Guid? BackupEmployeeId,
+    string? BackupEmployeeName,
     DateTimeOffset ScheduledStart,
     DateTimeOffset ScheduledEnd);

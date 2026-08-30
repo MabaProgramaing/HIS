@@ -7,6 +7,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
+import { EssService } from '../ess/ess.service';
 import { Position } from '../positions/position.models';
 import { PositionService } from '../positions/position.service';
 import {
@@ -70,28 +71,18 @@ import { RequisitionService } from './requisition.service';
             <div class="contract-form__section-title">
               {{ translate.instant('requisitions.form.approvalDecisionTitle', { stage: approvalStageLabel(currentApprovalStage()) }) }}
             </div>
+            <p>{{ 'requisitions.form.approver' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+            @if (!myEmployeeId()) {
+              <p>{{ 'requisitions.form.approverNotLinked' | translate }}</p>
+            }
             <div class="contract-form__row">
-              <label class="contract-form__field" for="requisition-approver">
-                {{ 'requisitions.form.approver' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="requisition-approver"
-                  [(ngModel)]="approverIdInput"
-                  [ngModelOptions]="{ standalone: true }"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'requisitions.form.selectApprover' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
               <gl-input [label]="'requisitions.form.comments' | translate" [(ngModel)]="approvalCommentsInput" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="contract-form__status-actions">
-              <gl-button [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="approve()">
+              <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">
                 {{ 'requisitions.form.approveStage' | translate }}
               </gl-button>
-              <gl-button variant="danger" [disabled]="!approverIdInput" [loading]="actionLoading()" (pressed)="reject()">
+              <gl-button variant="danger" [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="reject()">
                 {{ 'requisitions.form.reject' | translate }}
               </gl-button>
             </div>
@@ -263,6 +254,7 @@ import { RequisitionService } from './requisition.service';
 export class RequisitionFormPage {
   private readonly requisitionService = inject(RequisitionService);
   private readonly employeeService = inject(EmployeeService);
+  private readonly essService = inject(EssService);
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
@@ -293,7 +285,8 @@ export class RequisitionFormPage {
   protected readonly currentApprovalStage = signal<string | null>(null);
   protected readonly requisitionNumber = signal('');
 
-  protected approverIdInput: string | null = null;
+  protected readonly myEmployeeId = signal<string | null>(null);
+  protected readonly myEmployeeName = signal<string | null>(null);
   protected approvalCommentsInput = '';
 
   private requisitionId: string | null = null;
@@ -317,6 +310,17 @@ export class RequisitionFormPage {
 
   constructor() {
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+
+    this.essService.getProfile().subscribe({
+      next: (me) => {
+        this.myEmployeeId.set(me.id);
+        this.myEmployeeName.set(me.fullName);
+      },
+      error: () => {
+        this.myEmployeeId.set(null);
+        this.myEmployeeName.set(null);
+      },
+    });
 
     const id = this.route.snapshot.paramMap.get('id');
 
@@ -479,23 +483,27 @@ export class RequisitionFormPage {
   }
 
   protected approve(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.runAction(
-      this.requisitionService.approve(this.requisitionId as string, this.approverIdInput, this.approvalCommentsInput || null),
+      this.requisitionService.approve(this.requisitionId as string, approverId, this.approvalCommentsInput || null),
       this.translate.instant('requisitions.toast.approvalRecorded'),
     );
   }
 
   protected reject(): void {
-    if (!this.approverIdInput) {
+    const approverId = this.myEmployeeId();
+
+    if (!approverId) {
       return;
     }
 
     this.runAction(
-      this.requisitionService.reject(this.requisitionId as string, this.approverIdInput, this.approvalCommentsInput || null),
+      this.requisitionService.reject(this.requisitionId as string, approverId, this.approvalCommentsInput || null),
       this.translate.instant('requisitions.toast.rejected'),
     );
   }
@@ -527,7 +535,6 @@ export class RequisitionFormPage {
       next: () => {
         this.toastService.success(successMessage);
         this.actionLoading.set(false);
-        this.approverIdInput = null;
         this.approvalCommentsInput = '';
         this.load();
       },

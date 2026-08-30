@@ -290,7 +290,10 @@ export class PrivilegesPage {
   }
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.employeeService.list(null, null, null, false, 1, 200).subscribe({
+      next: (page) => this.employees.set([...page.items]),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
+    });
     this.loadCatalog();
     this.loadRequests();
   }
@@ -395,10 +398,16 @@ export class PrivilegesPage {
   }
 
   private loadCatalog(): void {
-    this.privilegeService.listCatalog(this.showInactiveCatalog()).subscribe((catalog) => this.catalog.set([...catalog]));
+    this.privilegeService.listCatalog(this.showInactiveCatalog()).subscribe({
+      next: (catalog) => this.catalog.set([...catalog]),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
+    });
   }
 
   private loadRequests(): void {
-    this.privilegeService.listRequests(null, null, 1, 50).subscribe((page) => this.requests.set([...page.items]));
+    this.privilegeService.listRequests(null, null, 1, 50).subscribe({
+      next: (page) => this.requests.set([...page.items]),
+      error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
+    });
   }
 }

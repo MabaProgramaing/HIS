@@ -11,7 +11,9 @@ public sealed record PayrollAccountMappingDto(
     string AccountName,
     bool IsActive);
 
-public sealed record PayrollJournalEntryDto(Guid Id, Guid PayrollRunId, string PayrollRunNumber, DateTimeOffset PostedAt, decimal TotalDebits, decimal TotalCredits);
+public sealed record PayrollJournalEntryDto(
+    Guid Id, Guid PayrollRunId, string PayrollRunNumber, string BatchNumber, string Checksum, string Status,
+    DateTimeOffset PostedAt, DateTimeOffset? ExportedAt, decimal TotalDebits, decimal TotalCredits);
 
 public sealed record PayrollJournalLineDto(
     Guid Id,

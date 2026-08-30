@@ -95,7 +95,8 @@ public sealed class ApproveCompensationChangeRequestCommandHandler(
             activeContract.Version + 1,
             activeContract.Id,
             ContractRevisionType.Amendment,
-            salaryStepId: null);
+            salaryStepId: null,
+            currency: activeContract.Currency);
 
         newContract.Activate();
 

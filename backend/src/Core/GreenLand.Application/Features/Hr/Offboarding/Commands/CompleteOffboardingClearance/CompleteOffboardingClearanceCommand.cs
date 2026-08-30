@@ -9,7 +9,11 @@ namespace GreenLand.Application.Features.Hr.Offboarding.Commands.CompleteOffboar
 /// instead be deducted from the Final Settlement, rather than requiring the balance to already be zero.
 /// </summary>
 public sealed record CompleteOffboardingClearanceCommand(Guid ClearanceId, string CompletedBy, string? Notes, bool AcknowledgeOutstandingBalance)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "hr:offboarding:write";
+
+    public string EntityName => "OffboardingClearance";
+
+    public string? EntityId => ClearanceId.ToString();
 }

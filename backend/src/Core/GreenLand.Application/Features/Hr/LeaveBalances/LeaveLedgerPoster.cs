@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Hr.LeaveBalances.Specifications;
 using GreenLand.Domain.Entities.Hr;
 
@@ -35,6 +36,37 @@ public static class LeaveLedgerPoster
         balance = LeaveBalance.Create(employeeId, leaveTypeId, policyYear, openingBalance: 0m);
 
         return (balance, true);
+    }
+
+    /// <summary>The one path that ever creates a <see cref="LeaveLedgerEntryType.OpeningBalance"/> row --
+    /// <see cref="LeaveBalance.Apply"/> structurally refuses that type ("Opening balance is only ever set
+    /// once, via Create"), so this cannot reuse <see cref="PostAsync"/>. Fails if a balance already exists
+    /// for this employee/leave-type/year -- an opening balance is a one-time starting point (typically set
+    /// once, when migrating an employee's history into this system), never a repeatable movement.</summary>
+    public static async Task<Result<LeaveBalance>> PostOpeningBalanceAsync(
+        IUnitOfWork unitOfWork, Guid employeeId, Guid leaveTypeId, int policyYear, decimal openingBalance,
+        DateOnly effectiveDate, string? notes, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<LeaveBalance>();
+        var existing = await repository.FirstOrDefaultAsync(
+            new LeaveBalanceByEmployeeTypeYearSpec(employeeId, leaveTypeId, policyYear), cancellationToken);
+
+        if (existing is not null)
+        {
+            return Result.Failure<LeaveBalance>(Error.Conflict(
+                "LeaveBalance.OpeningBalanceAlreadySet",
+                $"A leave balance already exists for this employee/leave type/policy year {policyYear} -- an opening balance can only be set once."));
+        }
+
+        var balance = LeaveBalance.Create(employeeId, leaveTypeId, policyYear, openingBalance);
+        await repository.AddAsync(balance, cancellationToken);
+
+        var entry = LeaveLedgerEntry.Create(
+            employeeId, leaveTypeId, policyYear, LeaveLedgerEntryType.OpeningBalance, openingBalance, effectiveDate,
+            referenceType: null, referenceId: null, notes);
+        await unitOfWork.Repository<LeaveLedgerEntry>().AddAsync(entry, cancellationToken);
+
+        return Result.Success(balance);
     }
 
     public static async Task PostAsync(
