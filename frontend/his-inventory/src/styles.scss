@@ -82,6 +82,16 @@ body {
   }
 }
 
+// PrimeNG's card is used on 21 pages beside our own .inventory-kpi-card and the `card` mixin, and
+// was carrying stock Aura elevation while ours moved to --gl-shadow-card on the tinted canvas --
+// so two things that read as "a card" did not match. Aligned here rather than per page.
+p-card .p-card {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-card);
+}
+
 // Wide tables scroll inside their own container so the page itself never
 // scrolls horizontally.
 p-table {
