@@ -40,7 +40,11 @@
     "skipToContent": "Skip to main content",
     "density": "Row density",
     "densityComfortable": "Comfortable",
-    "densityCompact": "Compact"
+    "densityCompact": "Compact",
+    "sortedBy": "Sorted by",
+    "sortAscending": "ascending",
+    "sortDescending": "descending",
+    "sortWithinLoaded": "Sorting applies to the rows loaded so far."
   },
   "cycleCounts": {
     "form": {

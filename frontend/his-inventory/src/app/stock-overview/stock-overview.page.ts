@@ -9,7 +9,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
+import { SortIcon, TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { StockOverviewLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
@@ -30,6 +30,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     InputTextModule,
     SelectModule,
     TableModule,
+    SortIcon,
     TranslatePipe,
     LocalizedNamePipe,
   ],
@@ -76,13 +77,25 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </label>
         </div>
 
+        <!-- Sorting reorders the rows this query returned, not the whole catalogue -- the filters
+             above are what narrow the result set. Said out loud in the caption below rather than
+             left implicit, because someone who sorts and does not see a drug must not conclude the
+             hospital has none of it. -->
         <p-table [value]="lines()" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>{{ 'stockOverview.columnItemCode' | translate }}</th>
-              <th>{{ 'stockOverview.columnItemName' | translate }}</th>
-              <th>{{ 'common.warehouse' | translate }}</th>
-              <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
+              <th pSortableColumn="itemCode">
+                {{ 'stockOverview.columnItemCode' | translate }}<p-sort-icon field="itemCode" />
+              </th>
+              <th pSortableColumn="itemName">
+                {{ 'stockOverview.columnItemName' | translate }}<p-sort-icon field="itemName" />
+              </th>
+              <th pSortableColumn="warehouseCode">
+                {{ 'common.warehouse' | translate }}<p-sort-icon field="warehouseCode" />
+              </th>
+              <th class="inventory-numeric" pSortableColumn="quantityOnHand">
+                {{ 'stockOverview.columnOnHand' | translate }}<p-sort-icon field="quantityOnHand" />
+              </th>
             </tr>
           </ng-template>
           <ng-template #body let-line>
@@ -105,6 +118,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                 </div>
               </td>
             </tr>
+          </ng-template>
+          <ng-template #caption>
+            <p class="stock-overview__sort-note">{{ 'common.sortWithinLoaded' | translate }}</p>
           </ng-template>
         </p-table>
       </div>

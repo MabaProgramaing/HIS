@@ -30,3 +30,11 @@
   overflow: hidden;
 }
 
+
+// Quiet by design: it should be findable when someone wonders why a sort looks incomplete, without
+// competing with the data for attention.
+.stock-overview__sort-note {
+  margin: 0;
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
