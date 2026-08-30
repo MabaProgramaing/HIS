@@ -36,6 +36,7 @@ export class PharmacyNavComponent {
   private readonly staticItems: PharmacyNavEntry[] = [
     { key: 'nav.dashboard', icon: 'pi-home', routerLink: '/dashboard', groupKey: 'navGroup.overview' },
     { key: 'nav.queue', icon: 'pi-list-check', routerLink: '/queue' },
+    { key: 'nav.patientMedications', icon: 'pi-user', routerLink: '/patient-medications' },
     { key: 'nav.interventions', icon: 'pi-comments', routerLink: '/interventions' },
     { key: 'nav.controlled', icon: 'pi-lock', routerLink: '/controlled' },
     { key: 'nav.compounding', icon: 'pi-percentage', routerLink: '/compounding' },

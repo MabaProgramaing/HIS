@@ -1,3 +1,4 @@
+import { MedicationAlternativeType } from '../formulary/formulary.models';
 import { FormularyStatus } from '../medications/medication.models';
 
 export type OrderPriority = 'Routine' | 'Urgent' | 'Stat';
@@ -234,6 +235,11 @@ export interface DispenseLine {
   expiryDate: string | null;
   inventoryTransactionId: string | null;
   isLotOverride: boolean;
+  /** The medication that was ordered, when this line dispensed a governed alternative instead. */
+  substitutedForMedicationConceptId: string | null;
+  substitutionType: MedicationAlternativeType | null;
+  substitutionReasonItemId: string | null;
+  isSubstitution: boolean;
 }
 
 export interface Dispense {
