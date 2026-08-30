@@ -46,6 +46,7 @@ export interface OpenEncounterRequest {
   reason: string;
   facility: string;
   chiefComplaint: string | null;
+  facilityItemId: string | null;
   /** Legacy free-text department; new callers send departmentItemId instead. */
   department: string | null;
   departmentItemId: string | null;

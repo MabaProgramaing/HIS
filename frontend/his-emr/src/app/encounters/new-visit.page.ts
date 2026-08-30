@@ -191,7 +191,13 @@ interface PatientOption extends PatientSearchResult {
               (itemChange)="provider.set($event)"
             />
 
-            <gl-input [label]="'emr.s.facility' | translate" formControlName="facility" [required]="true" />
+            <his-emr-clinical-lookup
+              [source]="facilitySource"
+              [label]="'emr.s.facility' | translate"
+              [required]="true"
+              [item]="facility()"
+              (itemChange)="facility.set($event)"
+            />
             <gl-input [label]="'emr.s.reasonForVisit' | translate" formControlName="reason" [required]="true" />
             <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
             <gl-input [label]="'emr.s.location' | translate" formControlName="location" />
@@ -223,11 +229,13 @@ export class NewVisitPage {
   protected readonly patientSuggestions = signal<PatientOption[]>([]);
   protected readonly chosenPatient = signal<PatientOption | null>(null);
   protected readonly department = signal<ClinicalLookupItem | null>(null);
+  protected readonly facility = signal<ClinicalLookupItem | null>(null);
   protected readonly provider = signal<ClinicalLookupItem | null>(null);
 
   protected readonly sexOptions = BIOLOGICAL_SEX_OPTIONS;
   protected readonly encounterTypes = ENCOUNTER_TYPE_OPTIONS;
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
+  protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
   protected readonly providerSource: ClinicalLookupSource = { kind: 'users' };
 
   protected readonly patientForm = this.formBuilder.nonNullable.group({
@@ -241,7 +249,6 @@ export class NewVisitPage {
 
   protected readonly visitForm = this.formBuilder.nonNullable.group({
     encounterType: ['Outpatient' as EncounterType, Validators.required],
-    facility: ['', Validators.required],
     reason: ['', Validators.required],
     chiefComplaint: [''],
     location: [''],
@@ -258,7 +265,7 @@ export class NewVisitPage {
   });
 
   protected canStart(): boolean {
-    if (this.visitForm.invalid) {
+    if (this.visitForm.invalid || this.facility() === null) {
       return false;
     }
 
@@ -344,7 +351,8 @@ export class NewVisitPage {
         patientId,
         encounterType: value.encounterType,
         reason: value.reason.trim(),
-        facility: value.facility.trim(),
+        facility: this.facility()?.nameEn ?? '',
+        facilityItemId: this.facility()?.id ?? null,
         chiefComplaint: value.chiefComplaint.trim() || null,
         department: null,
         departmentItemId: this.department()?.id ?? null,

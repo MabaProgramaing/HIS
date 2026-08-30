@@ -24,7 +24,20 @@ public sealed class Encounter : AuditableEntity
 
     public DateTimeOffset? EndedAt { get; private set; }
 
+    /// <summary>
+    /// The facility name as recorded. Still required and still stored, because every existing
+    /// encounter has one and reports read it -- but new visits derive it from the catalog entry
+    /// rather than from typing.
+    /// </summary>
     public string Facility { get; private set; } = null!;
+
+    /// <summary>
+    /// The facility as a catalog entry ("facility"). A hospital has a fixed, short list of sites and
+    /// they were being retyped on every single visit -- which is both the slowest part of opening a
+    /// visit and the reason the same site appears under four spellings in any report that groups by
+    /// it (structured-data policy; spec §7).
+    /// </summary>
+    public Guid? FacilityItemId { get; private set; }
 
     /// <summary>
     /// The department as free text. Kept for the encounters recorded before departments became
@@ -63,7 +76,8 @@ public sealed class Encounter : AuditableEntity
         string? department = null,
         Guid? providerId = null,
         string? location = null,
-        Guid? departmentItemId = null)
+        Guid? departmentItemId = null,
+        Guid? facilityItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -85,6 +99,7 @@ public sealed class Encounter : AuditableEntity
             Facility = facility.Trim(),
             Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(),
             DepartmentItemId = departmentItemId,
+            FacilityItemId = facilityItemId,
             ProviderId = providerId,
             Location = string.IsNullOrWhiteSpace(location) ? null : location.Trim(),
         };
