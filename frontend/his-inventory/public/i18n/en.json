@@ -29,7 +29,7 @@
     "no": "No",
     "item": "Item",
     "quantity": "Quantity",
-    "retry": "Retry",
+    "retry": "Try again",
     "warehouse": "Warehouse",
     "items": "Items",
     "supplier": "Supplier",
@@ -47,7 +47,12 @@
     "sortWithinLoaded": "Sorting applies to the rows loaded so far.",
     "resultCount": "{{count}} results",
     "resultCountOne": "1 result",
-    "resultCountNone": "No results"
+    "resultCountNone": "No results",
+    "resultsFiltered": "{{count}} results",
+    "moreFilters": "More filters",
+    "loadMore": "Load more",
+    "loadFailedTitle": "Could not load this list",
+    "loadFailedHint": "The server did not respond. Your filters are unchanged."
   },
   "cycleCounts": {
     "form": {

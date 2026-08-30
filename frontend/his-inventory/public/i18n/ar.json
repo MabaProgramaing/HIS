@@ -47,7 +47,12 @@
     "sortWithinLoaded": "يُطبَّق الترتيب على الصفوف المحمَّلة حتى الآن.",
     "resultCount": "{{count}} نتيجة",
     "resultCountOne": "نتيجة واحدة",
-    "resultCountNone": "لا توجد نتائج"
+    "resultCountNone": "لا توجد نتائج",
+    "resultsFiltered": "{{count}} نتيجة",
+    "moreFilters": "عوامل تصفية إضافية",
+    "loadMore": "تحميل المزيد",
+    "loadFailedTitle": "تعذّر تحميل القائمة",
+    "loadFailedHint": "لم يستجب الخادم. عوامل التصفية كما هي."
   },
   "cycleCounts": {
     "form": {
