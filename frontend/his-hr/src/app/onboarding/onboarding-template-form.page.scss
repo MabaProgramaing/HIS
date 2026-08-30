@@ -48,6 +48,10 @@
   @include forms.field-label;
 }
 
+.template-form__select {
+  @include forms.select-control;
+}
+
 .template-form__checkbox {
   @include forms.checkbox-label;
 }

@@ -37,3 +37,26 @@
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
 }
+
+.cost-center-list__dialog-form {
+  @include layout.form-stack;
+}
+
+.cost-center-list__dialog-row {
+  @include layout.form-row;
+}
+
+.cost-center-list__dialog-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border-radius: var(--gl-radius);
+}
+
+.cost-center-list__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
+}

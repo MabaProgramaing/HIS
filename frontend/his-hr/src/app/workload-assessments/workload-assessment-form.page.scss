@@ -1,0 +1,34 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
+.we-form {
+  @include layout.page;
+  max-width: 52rem;
+}
+
+.we-form__card {
+  @include layout.card;
+}
+
+.we-form__row {
+  @include layout.form-row;
+}
+
+.we-form__field {
+  @include forms.field-label;
+}
+
+.we-form__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
+}
+
+.we-form__hint {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  margin: 0;
+}
+
+.we-form__actions {
+  @include layout.form-actions;
+}

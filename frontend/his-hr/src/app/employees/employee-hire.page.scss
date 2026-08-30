@@ -41,6 +41,10 @@
   @include forms.field-label;
 }
 
+.employee-hire__select {
+  @include forms.select-control;
+}
+
 .employee-hire__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;

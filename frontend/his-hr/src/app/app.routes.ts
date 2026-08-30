@@ -32,14 +32,6 @@ export const appRoutes: Route[] = [
         path: 'cost-centers',
         loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage),
       },
-      {
-        path: 'cost-centers/new',
-        loadComponent: () => import('./cost-centers/cost-center-form.page').then((m) => m.CostCenterFormPage),
-      },
-      {
-        path: 'cost-centers/:id',
-        loadComponent: () => import('./cost-centers/cost-center-form.page').then((m) => m.CostCenterFormPage),
-      },
 
       {
         path: 'job-master-data',
@@ -61,16 +53,6 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./workforce-establishments/workforce-establishment-list.page').then((m) => m.WorkforceEstablishmentListPage),
       },
-      {
-        path: 'workforce-establishments/new',
-        loadComponent: () =>
-          import('./workforce-establishments/workforce-establishment-form.page').then((m) => m.WorkforceEstablishmentFormPage),
-      },
-      {
-        path: 'workforce-establishments/:id',
-        loadComponent: () =>
-          import('./workforce-establishments/workforce-establishment-form.page').then((m) => m.WorkforceEstablishmentFormPage),
-      },
 
       { path: 'positions', loadComponent: () => import('./positions/position-list.page').then((m) => m.PositionListPage) },
       { path: 'positions/new', loadComponent: () => import('./positions/position-form.page').then((m) => m.PositionFormPage) },
@@ -87,10 +69,6 @@ export const appRoutes: Route[] = [
       {
         path: 'work-authorizations',
         loadComponent: () => import('./work-authorizations/work-authorization-list.page').then((m) => m.WorkAuthorizationListPage),
-      },
-      {
-        path: 'work-authorizations/new',
-        loadComponent: () => import('./work-authorizations/work-authorization-form.page').then((m) => m.WorkAuthorizationFormPage),
       },
       {
         path: 'work-authorizations/:id',
@@ -200,14 +178,6 @@ export const appRoutes: Route[] = [
       {
         path: 'biometric-devices',
         loadComponent: () => import('./biometric-devices/biometric-device-list.page').then((m) => m.BiometricDeviceListPage),
-      },
-      {
-        path: 'biometric-devices/new',
-        loadComponent: () => import('./biometric-devices/biometric-device-form.page').then((m) => m.BiometricDeviceFormPage),
-      },
-      {
-        path: 'biometric-devices/:id',
-        loadComponent: () => import('./biometric-devices/biometric-device-form.page').then((m) => m.BiometricDeviceFormPage),
       },
 
       { path: 'attendance', loadComponent: () => import('./attendance/attendance.page').then((m) => m.AttendancePage) },
@@ -409,14 +379,6 @@ export const appRoutes: Route[] = [
       {
         path: 'staffing-standards',
         loadComponent: () => import('./staffing-standards/staffing-standard-list.page').then((m) => m.StaffingStandardListPage),
-      },
-      {
-        path: 'staffing-standards/new',
-        loadComponent: () => import('./staffing-standards/staffing-standard-form.page').then((m) => m.StaffingStandardFormPage),
-      },
-      {
-        path: 'staffing-standards/:id',
-        loadComponent: () => import('./staffing-standards/staffing-standard-form.page').then((m) => m.StaffingStandardFormPage),
       },
 
       {

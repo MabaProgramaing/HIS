@@ -49,8 +49,40 @@
   @include forms.field-label;
 }
 
+.master-data-page__select {
+  @include forms.select-control;
+}
+
 .master-data-page__empty {
   @include layout.empty-note;
+}
+
+.master-data-page__table-wrap {
+  overflow-x: auto;
+}
+
+.master-data-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-space-3);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
 }
 
 .master-data-page__row {

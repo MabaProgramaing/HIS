@@ -1,18 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
-import { Employee } from '../employees/employee.models';
-import { EmployeeService } from '../employees/employee.service';
 import { WORK_AUTHORIZATION_STATUSES, WORK_AUTHORIZATION_TYPES, WorkAuthorization } from './work-authorization.models';
 import { WorkAuthorizationService } from './work-authorization.service';
 
 @Component({
   selector: 'his-hr-work-authorization-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -20,15 +19,9 @@ import { WorkAuthorizationService } from './work-authorization.service';
       </div>
 
       <div class="contract-form">
-        <h1>
-          {{
-            translate.instant(isEditMode() ? 'workAuthorizations.form.editTitle' : 'workAuthorizations.form.newTitle', {
-              number: current()?.documentNumber ?? ''
-            })
-          }}
-        </h1>
+        <h1>{{ translate.instant('workAuthorizations.form.editTitle', { number: current()?.documentNumber ?? '' }) }}</h1>
 
-        @if (isEditMode() && current(); as wa) {
+        @if (current(); as wa) {
           <div class="contract-form__status-bar">
             <span>
               {{ 'common.status' | translate }}: <strong>{{ lookupLabel(WORK_AUTHORIZATION_STATUSES, wa.status, 'workAuthorizations.statuses') }}</strong>
@@ -67,7 +60,7 @@ import { WorkAuthorizationService } from './work-authorization.service';
           </section>
         }
 
-        @if (isEditMode() && versionHistory().length > 0) {
+        @if (versionHistory().length > 0) {
           <section class="contract-form__card">
             <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionVersionHistory' | translate }}</div>
             <div class="credential-form__history">
@@ -88,17 +81,13 @@ import { WorkAuthorizationService } from './work-authorization.service';
           </section>
         }
 
-        @if (isEditMode() && renewing()) {
+        @if (renewing()) {
           <form [formGroup]="renewForm" (ngSubmit)="submitRenewal()" class="contract-form__card">
             <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionRenew' | translate }}</div>
             <div class="contract-form__row">
-              <label class="contract-form__field">
+              <label class="contract-form__field" for="wa-renew-type">
                 {{ 'common.type' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="authorizationType">
-                  @for (t of typeOptions(); track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
+                <p-select inputId="wa-renew-type" formControlName="authorizationType" [options]="typeOptions()" optionLabel="label" optionValue="value" fluid />
               </label>
               <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
             </div>
@@ -116,50 +105,6 @@ import { WorkAuthorizationService } from './work-authorization.service';
             </div>
           </form>
         }
-
-        @if (!isEditMode()) {
-          <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionWorkAuthorization' | translate }}</div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field">
-                {{ 'workAuthorizations.form.employee' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="employeeId">
-                  <option [ngValue]="null">{{ 'workAuthorizations.form.selectEmployee' | translate }}</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                  }
-                </select>
-              </label>
-              <label class="contract-form__field">
-                {{ 'common.type' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <select class="contract-form__select" formControlName="authorizationType">
-                  @for (t of typeOptions(); track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
-              </label>
-            </div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
-              <gl-input [label]="'workAuthorizations.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
-            </div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'workAuthorizations.form.sponsorName' | translate" formControlName="sponsorName" />
-              <gl-input [label]="'workAuthorizations.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-            </div>
-
-            <gl-input [label]="'workAuthorizations.form.expirationDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
-            <gl-input [label]="'workAuthorizations.form.notes' | translate" formControlName="notes" />
-
-            <div class="contract-form__actions">
-              <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
-              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
-            </div>
-          </form>
-        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -167,9 +112,6 @@ import { WorkAuthorizationService } from './work-authorization.service';
 })
 export class WorkAuthorizationFormPage {
   private readonly workAuthorizationService = inject(WorkAuthorizationService);
-  private readonly employeeService = inject(EmployeeService);
-  private readonly toastService = inject(ToastService);
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
@@ -181,26 +123,12 @@ export class WorkAuthorizationFormPage {
     this.translate.currentLang();
     return WORK_AUTHORIZATION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`workAuthorizations.types.${t.translationKey}`) }));
   });
-  protected readonly employees = signal<Employee[]>([]);
-  protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
-  protected readonly isEditMode = signal(false);
   protected readonly current = signal<WorkAuthorization | null>(null);
   protected readonly renewing = signal(false);
   protected readonly versionHistory = signal<WorkAuthorization[]>([]);
 
   private workAuthorizationId: string | null = null;
-
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    authorizationType: [1, Validators.required],
-    documentNumber: ['', Validators.required],
-    issuingAuthority: ['', Validators.required],
-    sponsorName: [null as string | null],
-    issueDate: [null as string | null],
-    expirationDate: [null as string | null],
-    notes: [null as string | null],
-  });
 
   protected readonly renewForm = this.formBuilder.nonNullable.group({
     authorizationType: [1, Validators.required],
@@ -213,65 +141,19 @@ export class WorkAuthorizationFormPage {
   });
 
   constructor() {
-    this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
-
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
 
       if (id) {
         this.workAuthorizationId = id;
-        this.isEditMode.set(true);
         this.load();
       }
     });
   }
 
-  protected cancel(): void {
-    this.router.navigate(['/work-authorizations']);
-  }
-
   protected lookupLabel(entries: ReadonlyArray<{ name: string; translationKey: string }>, name: string, namespace: string): string {
     const match = entries.find((e) => e.name === name);
     return match ? this.translate.instant(`${namespace}.${match.translationKey}`) : name;
-  }
-
-  protected save(): void {
-    if (this.form.invalid) {
-      return;
-    }
-
-    const value = this.form.getRawValue();
-
-    if (value.employeeId === null) {
-      return;
-    }
-
-    this.saving.set(true);
-
-    this.workAuthorizationService
-      .create(
-        {
-          employeeId: value.employeeId,
-          authorizationType: value.authorizationType,
-          documentNumber: value.documentNumber,
-          issuingAuthority: value.issuingAuthority,
-          sponsorName: value.sponsorName,
-          issueDate: value.issueDate,
-          expirationDate: value.expirationDate,
-          notes: value.notes,
-        },
-        crypto.randomUUID(),
-      )
-      .subscribe({
-        next: (result) => {
-          this.toastService.success(this.translate.instant('workAuthorizations.toast.created'));
-          this.router.navigate(['/work-authorizations', result.id]);
-        },
-        error: () => {
-          this.toastService.error(this.translate.instant('workAuthorizations.toast.saveFailed'));
-          this.saving.set(false);
-        },
-      });
   }
 
   protected submitRenewal(): void {
@@ -298,12 +180,13 @@ export class WorkAuthorizationFormPage {
       )
       .subscribe({
         next: (result) => {
-          this.toastService.success(this.translate.instant('workAuthorizations.toast.renewalCreated'));
+          this.toastServiceSuccess('workAuthorizations.toast.renewalCreated');
           this.actionLoading.set(false);
-          this.router.navigate(['/work-authorizations', result.id]);
+          this.workAuthorizationId = result.id;
+          this.load();
         },
         error: () => {
-          this.toastService.error(this.translate.instant('workAuthorizations.toast.renewFailed'));
+          this.toastServiceError('workAuthorizations.toast.renewFailed');
           this.actionLoading.set(false);
         },
       });
@@ -318,12 +201,12 @@ export class WorkAuthorizationFormPage {
 
     this.workAuthorizationService.revoke(this.workAuthorizationId).subscribe({
       next: () => {
-        this.toastService.success(this.translate.instant('workAuthorizations.toast.revoked'));
+        this.toastServiceSuccess('workAuthorizations.toast.revoked');
         this.actionLoading.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error(this.translate.instant('workAuthorizations.toast.actionInvalid'));
+        this.toastServiceError('workAuthorizations.toast.actionInvalid');
         this.actionLoading.set(false);
       },
     });
@@ -388,4 +271,14 @@ export class WorkAuthorizationFormPage {
       this.versionHistory.set([...chain.values()].sort((a, b) => a.version - b.version));
     });
   }
+
+  private toastServiceSuccess(key: string): void {
+    this.toastService.success(this.translate.instant(key));
+  }
+
+  private toastServiceError(key: string): void {
+    this.toastService.error(this.translate.instant(key));
+  }
+
+  private readonly toastService = inject(ToastService);
 }
