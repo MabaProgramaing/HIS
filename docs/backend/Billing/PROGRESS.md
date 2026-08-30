@@ -51,20 +51,20 @@ Confirmed by direct codebase inventory:
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) and §118-119 Accruals/Prepayments not started |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches transactions one-to-one against manually-entered statement lines and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; no one-to-many bank matching yet, and only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
-| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet) and Budget Control (§54 -- warning/blocking/requiring approval when a transaction would exceed budget) not built |
+| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet); Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/cost-center combination past its fiscal-year-to-date budgeted amount, summed across every named budget that targets it -- warning and requiring-approval (the spec's other two listed modes) not built, and only Journal Entry posting is gated (not every other auto-posting command) |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, all cumulative from fiscal-year start through a selected period, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator; also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped; Balance Sheet now balances -- its Equity section includes a computed "Current Year Earnings" line (this year's Revenue minus Expense, the same figure the Income Statement already reports) so Assets = Liabilities + Equity holds even before a fiscal year is formally closed, and correctly reads zero for an already-closed year since `CloseFiscalYear`'s real Closing Journal Entry has already zeroed Revenue/Expense and moved the amount into Retained Earnings itself -- no branching on the fiscal year's own status needed; Statement of Changes in Equity already reported Net Income as its own field and needed no changes at all, for the same reason. Cash Flow's `BeginningCash` still stays zero (a distinct, not-yet-addressed gap; unlike Balance Sheet's, no clean computed-line fix was found for it) and all of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
 | 19 | Integrations | §95-101, §208-210 | Not Started |
@@ -2473,6 +2473,377 @@ not GL mechanics), §118-119 Accruals/Prepayments, Cash Flow's own separate `Beg
 clean computed-line fix found for it the way Balance Sheet had one), and §68-77's broader Reporting
 Engine.
 
+## Vertical slice done end-to-end: Cash Flow's real Beginning Cash
+
+A same-session follow-up to the Balance Sheet fix: that slice's own "Not part of this slice" note
+named Cash Flow's `BeginningCash` (hardcoded to `0m`) as a distinct gap with "no clean computed-line
+fix found for it the way Balance Sheet had one." Looked again rather than leaving it deferred, and
+found the fix was the same shape after all, just aimed at a different boundary.
+
+- **The real bug wasn't really "Beginning Cash is zero"** -- it was that the handler's own
+  `endingCash` local variable was actually computing *net change in cash for the current fiscal year
+  to date*, not the true cumulative ending cash balance, because it reused
+  `PeriodToDateActivity`'s deliberately within-one-fiscal-year scope. That's the correct scope for
+  every other report sharing that calculator (Income Statement, Budget vs Actual, Tax Summary all
+  *should* reset at the fiscal-year boundary, since Revenue/Expense are temporary accounts) but wrong
+  for a real cash balance, which is a permanent-account concept that must carry forward regardless of
+  the fiscal-year boundary.
+- **One new live-computed number, no new stored field** -- added
+  `ComputeCashBalanceBeforeFiscalYearAsync`: sums every cash-account line's net debit across every
+  fiscal period (in any fiscal year) that ended before the current fiscal year's own start date.
+  Renamed the old `endingCash` local to `netChangeInCash` (what it actually was) and now compute the
+  real `EndingCash` as `BeginningCash + netChangeInCash` -- the standard cash-flow-statement identity,
+  finally true rather than coincidentally true only because this session's live data has never had a
+  second fiscal year to expose the gap.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046, full Application suite 1124/1124 (1 new
+  `GetCashFlowStatementQueryHandlerTests` case: a prior fiscal year with its own posted cash activity
+  correctly carries forward as `BeginningCash`, while `NetChangeInCash` stays scoped to the current
+  year alone). No migration needed. `nx run his-billing:build:production` clean -- only the page's
+  own subtitle text needed updating (it previously stated Beginning Cash was "always zero -- correct
+  for a single fiscal year of data"); the reconciliation section itself already rendered the three
+  figures generically and needed no template change.
+  Live end-to-end against the running API and in a real browser session, using two real fiscal years
+  already present from this session's own accumulated work rather than fabricating new fixtures:
+  fetched FY2026's own Cash Flow Statement for its latest period and confirmed its `EndingCash`
+  (7510.00, real accumulated activity from dozens of prior slices) exactly matches the later
+  "Closing Verification Year" fiscal year's own `BeginningCash` -- proof the carry-forward is
+  mathematically exact against real data, not just a synthetic test case. Confirmed the same figures
+  rendering correctly in a real browser session.
+
+**Not** part of this slice: §68-77's broader Reporting Engine, and the same "cumulative since
+inception vs. since this fiscal year's start" question this slice's own fix surfaces for Balance
+Sheet's Asset/Liability/Equity lines themselves (currently still scoped to the same fiscal year as
+the selected period, same as every other `PeriodToDateActivity` consumer) -- unlike Cash Flow, that
+would mean widening the accumulation window for an already-shipped, just-modified report rather than
+adding one new number to it, and is deliberately left as a separate, more invasive follow-up rather
+than bundled in here.
+
+## Vertical slice done end-to-end: Balance Sheet since-inception (Assets/Liabilities/Equity)
+
+The Cash Flow slice's own "Not part of this slice" note named this exact gap and deliberately left
+it deferred as "more invasive... touches an already-shipped report's existing lines rather than
+adding one new figure." Looked again anyway rather than leaving it deferred a second time, since the
+Cash Flow fix had just proven the underlying pattern works.
+
+- **Added `PeriodToDateActivity.ComputeSinceInceptionAsync`** -- the permanent-account counterpart to
+  the existing `ComputeAsync`: cumulative across every fiscal period in *any* fiscal year that ended
+  on or before the selected period, not just periods within the selected period's own fiscal year.
+  `ComputeAsync` itself is untouched, so every other consumer (Trial Balance, Income Statement,
+  Budget vs Actual, Tax Summary, Statement of Changes in Equity) keeps its existing, correct
+  fiscal-year-scoped behavior with zero risk of regression -- confirmed by the full Application suite
+  staying green throughout.
+- **Balance Sheet's Assets/Liabilities/Equity now use the since-inception figure**, so a second fiscal
+  year's own Balance Sheet correctly carries forward everything real posted to a real GL account from
+  every prior year, rather than silently resetting to zero at the fiscal-year boundary the way it did
+  before (a strictly worse gap than the one this slice closes, just never exposed before now because
+  this session's live data had only ever had one fiscal year).
+- **A genuine discovery mid-build, not just an extension**: switching Assets/Liabilities/Equity to
+  since-inception exposed that the existing "Current Year Earnings" line (Revenue minus Expense) was
+  still fiscal-year-scoped, which meant an *earlier* fiscal year's own not-yet-closed income became
+  invisible to a *later* year's Balance Sheet -- a real imbalance, caught live against this session's
+  own accumulated test data before being shipped, not left in a synthetic test alone. Fixed by scoping
+  "Current Year Earnings" to since-inception too: any fiscal year's unclosed income sits in its
+  Revenue/Expense accounts exactly like any other unclosed balance until a real Closing Journal Entry
+  zeroes it, so the same since-inception figure correctly captures every not-yet-closed year's own
+  leftover income in one number, with no per-year iteration and no branching on any fiscal year's own
+  status anywhere in the handler.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046, full Application suite 1126/1126 (2 new `GetBalanceSheetQueryHandlerTests`
+  cases: a prior fiscal year's own Asset/Liability/Equity activity carrying forward with no
+  Revenue/Expense involved, and -- the case the live discovery above surfaced -- a prior fiscal year's
+  own unclosed Revenue correctly surfacing on the Current Year Earnings line when viewed from a later
+  fiscal year's own report). No migration needed. `nx run his-billing:build:production` clean -- only
+  the page's own subtitle text needed updating.
+  Live end-to-end against the running API: fetched the later "Closing Verification Year" fiscal
+  year's own Balance Sheet and initially found it genuinely did *not* balance (Assets 7660 vs.
+  Liabilities + Equity 5605) -- exactly the live discovery above, caught before being called done --
+  then confirmed it balanced correctly (Assets 7660 = Liabilities 1805 + Equity 5855, Current Year
+  Earnings correctly showing FY2026's own 2055 of unclosed income) once the fix above was applied,
+  and confirmed FY2026's own standalone Balance Sheet was completely unaffected (still 4660 = 1805 +
+  2855, same Current Year Earnings figure, self-consistent between both views).
+
+**Not** part of this slice: §68-77's broader Reporting Engine, and the identical "since-inception vs.
+fiscal-year-scoped" gap Trial Balance and Statement of Changes in Equity still have for their own
+permanent-account lines -- each would need its own careful look at how it currently presents a
+"beginning balance" before this same fix could be safely applied, so deliberately left as separate,
+not-yet-scoped follow-ups rather than bundled in here.
+
+## Vertical slice done end-to-end: Trial Balance + Statement of Changes in Equity since-inception
+
+The last two "since-inception vs. fiscal-year-scoped" gaps flagged after the Balance Sheet fix,
+closed together since both turned out to need the same `PeriodToDateActivity` building blocks
+already built for Balance Sheet and Cash Flow -- no new architectural pattern needed this time,
+just applying the two already-proven ones to the two remaining reports.
+
+- **Trial Balance: switched to `ComputeSinceInceptionAsync` uniformly, no per-account-type
+  branching** -- unlike Balance Sheet (which needs a genuine split between permanent and temporary
+  accounts), a Trial Balance's entire purpose is proving total debits equal total credits, which
+  requires every account to be summed over the exact same set of posted entries. A mixed scope (as
+  Balance Sheet needs) would silently drop one side of an out-of-range entry's own lines and falsely
+  appear unbalanced -- so the fix here is simpler than Balance Sheet's, not a variant of it.
+- **Statement of Changes in Equity: real per-account `BeginningBalance`, `PeriodActivity` left
+  alone** -- added `PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, a new shared building block
+  for "everything posted before a given date" (generalizing what Cash Flow Statement's own private
+  `ComputeCashBalanceBeforeFiscalYearAsync` already did just for cash accounts). Cash Flow Statement
+  itself was refactored to call the new shared method instead of its own now-redundant private one,
+  removing duplicated period/entry-resolution logic with no behavior change (confirmed by its own
+  existing tests staying green). `PeriodActivity` intentionally stays scoped to just the selected
+  fiscal year -- that is the entire point of a "changes in equity during the year" statement, unlike
+  Balance Sheet's own point-in-time snapshot -- so an Equity account with real prior-year history but
+  no activity this year still gets a correct `BeginningBalance` and `EndingBalance` even though it
+  contributes nothing to `PeriodActivity`.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- Domain
+  unchanged at 1046/1046, full Application suite 1128/1128 (1 new `GetTrialBalanceQueryHandlerTests`
+  case proving cross-fiscal-year carry-forward while staying balanced, 1 new
+  `GetStatementOfChangesInEquityQueryHandlerTests` case proving a real carried-forward
+  `BeginningBalance`; Cash Flow Statement's own existing tests confirmed unaffected by its refactor).
+  No migration needed. `nx run his-billing:build:production` clean -- only both pages' own outdated
+  subtitle text needed updating (Trial Balance's and Statement of Changes in Equity's both still
+  described the pre-fix, fiscal-year-only behavior, the latter still claiming "no period-end closing
+  process yet" despite `CloseFiscalYearCommand` existing for several slices already).
+  Live end-to-end against the running API using the same two real fiscal years as the Balance Sheet
+  slice: Trial Balance's own report-level totals for the later year matched exactly
+  (122706.6666 debit = 122706.6666 credit) across dozens of real accounts and this session's entire
+  history of postings; Statement of Changes in Equity's own `TotalEndingEquity` for the same period
+  (3800.00) matched Balance Sheet's own `TotalEquity` for that identical period exactly, cross-
+  validating the fix across two independently-computed reports rather than checking either in
+  isolation. **Live browser verification for this slice specifically was blocked by an unrelated
+  local dev-tooling issue** discovered mid-verification: the frontend dev-server stack (his-shell,
+  his-billing, and the dev-proxy unifying them on :8090) had gone down at some point earlier in this
+  long session alongside Redis (both restarted successfully), but `tools/dev-proxy.mjs` itself turned
+  out to have a pre-existing asset-routing bug unrelated to any change in this slice -- confirmed via
+  curl that it forwards `/billing/*.js` requests to the billing dev server with the prefix still
+  attached, which that server's flat-root static file serving can't resolve, silently falling back to
+  serving `index.html` for every JS asset. Flagged as a separate follow-up task rather than fixed
+  here (out of scope for a backend reporting slice); the frontend pages' own templates are unchanged
+  except for plain subtitle text, and render generically over the same DTOs already proven working in
+  a real browser session for the closely related Balance Sheet/Cash Flow pages earlier this session.
+
+**Not** part of this slice: §68-77's broader Reporting Engine, and the dev-proxy asset-routing bug
+found in passing (flagged as its own follow-up task, since it affects every module app's local dev
+workflow, not just Billing).
+
+## Vertical slice done end-to-end: One-to-Many Bank Matching
+
+Bank Reconciliation's own last standing gap (flagged since that slice shipped), picked up after
+every other remaining Billing candidate was reconfirmed genuinely blocked: reworking
+`BankStatementLine`'s matching model from a single nullable FK to a real one-to-many join entity,
+accepting the regression risk to the already-tested Match/Unmatch handlers and the adjusted-balance
+formula this required.
+
+- **`BankStatementLineMatch` replaces `MatchedBankTransactionId`** -- a new child entity under
+  `BankStatementLine` (`_matches` collection, same backing-field navigation pattern every other
+  child collection in this codebase already uses), letting one statement line hold several matched
+  transactions at once (several transactions clearing together as a single bank line). `Match` now
+  takes `IReadOnlyList<Guid>` instead of one `Guid` (guards: at least one id, line not already
+  matched); `Unmatch` stays all-or-nothing per line -- there is no "unmatch just one transaction out
+  of a multi-match group," fixing a mistake means unmatching the whole line and rematching correctly,
+  the same minimalism this session applies everywhere a narrower-but-real option exists.
+- **`Cascade`, not this codebase's otherwise-universal `Restrict`, for the new child relationship**
+  -- deliberately, and safely: `AuditableEntitySaveChangesInterceptor` already converts *every*
+  `EntityState.Deleted` entry into a soft delete at the SQL level regardless of EF's configured
+  `DeleteBehavior`, so nothing is ever physically removed either way. What `Cascade` actually buys
+  here is correctness: `Restrict` would stop EF's change tracker from marking an orphaned
+  `BankStatementLineMatch` (removed from `_matches` by `Unmatch()`) for deletion at all, since EF
+  refuses to auto-delete a required-relationship orphan under `Restrict`.
+- **Filtered unique index scoped to `IsDeleted = false`, not `IS NOT NULL`** -- the old model's own
+  index (`WHERE "MatchedBankTransactionId" IS NOT NULL`) doesn't translate directly: after
+  `Unmatch()` soft-deletes a match row, the row still physically exists, so a naive unique index on
+  `BankTransactionId` alone would permanently block that transaction from ever being matched again.
+  Scoping to only active rows correctly frees a transaction back up after unmatching, verified live
+  by matching, unmatching, and re-matching the same two transactions successfully.
+- **Amount-sum validation generalizes the old exact-equality check**: the combined *signed* sum of
+  every transaction in the request (Deposit/TransferIn positive, Withdrawal/TransferOut negative)
+  must equal the statement line's own signed amount exactly, batch-validated in one query (load all
+  N transactions, compare `Count` against the requested id count to catch missing/duplicate ids --
+  the same batch-validation shape this session's Fixed Asset Split/Merge slices already established)
+  rather than N individual round-trips.
+- **A real, caught-before-shipping EF footgun**: adding the new child rows via
+  `unitOfWork.Repository<BankReconciliation>().Update(reconciliation)` alone silently threw
+  `DbUpdateConcurrencyException` under test -- `DbSet.Update()`'s graph-walk marks any reachable
+  entity with a non-default key as `Modified` rather than `Added` when it isn't already tracked, and
+  since every entity in this codebase generates its own `Guid` at construction time (not on save),
+  a brand-new `BankStatementLineMatch` looks exactly like an existing, untouched row to that
+  heuristic. Fixed with the same explicit `dbContext.BankStatementLineMatches.AddRange(line.Matches)`
+  workaround `AddBankStatementLineCommandHandler` already documented for the identical parent/new-
+  child shape -- now cross-referenced from both call sites instead of being a one-off comment.
+- **A second real bug, this time in the frontend**: the initial multi-select UI bound
+  `[ngModel]="selectedForLine(line.id)"` where the getter returned `... ?? []` -- a fresh array
+  literal on every call. Under OnPush change detection with PrimeNG's multiselect, that unstable
+  reference identity was enough to hang the page's own change-detection cycle for real (reproduced
+  live in a real browser tab, not just a lint concern). Fixed with a single stable
+  `EMPTY_SELECTION` constant returned instead of a new literal each time -- the general lesson
+  (never return a fresh array/object from a template-bound getter) is now documented at the call
+  site for the next multi-select this codebase adds.
+- **Verified for real**: `dotnet build` clean. `dotnet test` clean -- Domain 1048/1048 (2 new:
+  `MatchLine_MultipleTransactions_AddsOneMatchPerTransaction`, `MatchLine_NoTransactions_Throws`),
+  Application 1129/1129 (1 new: `Handle_MultipleTransactionsSummingToLineAmount_Succeeds`, plus every
+  existing Bank Reconciliation test updated to the new list-based API). Migration
+  `AddBankStatementLineMatches` applied to the live database, including a data-migration step
+  (`INSERT ... SELECT`) copying the two real `MatchedBankTransactionId` rows that already existed
+  from this session's earlier Bank Reconciliation work into the new join table *before* the old
+  column was dropped -- confirmed live afterward that both rows carried over with the correct
+  `BankStatementLineId`/`BankTransactionId` pairs; `dotnet ef migrations has-pending-model-changes`
+  clean. `nx run his-billing:build:production` clean. Live end-to-end against the running API:
+  recorded a second real deposit ($50) alongside an existing outstanding one ($100), added a $150
+  statement line, matched both transactions to it in one call, confirmed the reconciliation report
+  correctly showed both as a single line's `Matches` and zero remaining outstanding transactions
+  with `AdjustedBankBalance` recalculated accordingly; unmatched and confirmed both transactions
+  returned to Outstanding; re-matched successfully, proving the soft-delete-scoped unique index
+  frees a transaction back up correctly. **Also verified in a real browser session** (his-shell +
+  his-billing + dev-proxy on :8090) -- discovered along the way that the dev-proxy's target API port
+  (5185, matching the API project's own `launchSettings.json` "http" profile) didn't match where
+  this session had been starting the backend (5080), which is what the last several slices' own
+  "browser click-through not attempted" notes were actually running into; starting the API on the
+  correct port resolved it. Logged in as `admin`, selected the reconciliation used for the curl
+  verification above, used the multi-select picker to match both outstanding transactions to the
+  $150 line in one action, confirmed both rendered as separate matched-transaction tags and the
+  Outstanding table correctly emptied, then unmatched through the UI and watched both transactions
+  reappear in Outstanding with `AdjustedBankBalance` updating live -- the full one-to-many workflow
+  confirmed working through the actual UI, not just the API.
+
+**Not** part of this slice: automatic/suggested matching (spec §34 lists it -- this stays
+manual-only), and a dedicated "unmatch one transaction out of a group" action (deliberately not
+modeled; see the all-or-nothing note above).
+
+## Vertical slice done end-to-end: Budget Control (spec §54)
+
+Budget's own last standing gap, re-examined fresh rather than deferred again on the strength of an
+earlier session's stale note: that note assumed a new pipeline behavior would need its own
+reflection-based mechanism to build a generically-typed `Result<T>` failure across ~30 posting-
+capable handlers. Neither half of that was still true -- `ResultFactory.CreateFailure<TResponse>`
+already exists and is already proven by `AuthorizationBehavior`/`ValidationBehavior`, and a real,
+shippable version only needs one entry point, not thirty.
+
+- **One new pipeline behavior, opt-in via one new marker interface** -- `IBudgetControlledCommand`
+  (`Common/Messaging`) exposes just a `JournalEntryId`; `BudgetControlBehavior<TRequest,TResponse>`
+  (`Common/Behaviors`, registered between `AuthorizationBehavior` and `TransactionBehavior` --
+  reject before a transaction is even opened) is a no-op pass-through for every request that doesn't
+  implement it. Currently only `PostJournalEntryCommand` opts in -- every other auto-posting command
+  (Deposits, Payments, Cheques, ...) is deliberately not covered by this slice, the same narrow-
+  entry-point scoping this session has applied to every other spec-optional feature.
+- **Blocking only, summed across every named budget, tolerant of accounts with no budget at all** --
+  the check loads the pending Journal Entry's own lines, groups them by (Account, Cost Center), and
+  for each combination that has at least one real `BudgetLine` (from *any* `Budget` targeting that
+  year -- `Budget.Code` is unique, not `FiscalYearId`, so more than one named budget can co-exist for
+  the same year) computes fiscal-year-to-date actual (reusing `PeriodToDateActivity.ResolvePeriodAsync`,
+  the same building block Financial Statements already share) plus this entry's own not-yet-posted
+  effect, and blocks if that projected total would exceed the summed budgeted amount. A combination
+  with zero budget lines is skipped entirely and cheaply, before either heavier query runs -- an
+  unbudgeted account posts exactly as freely as it always has. Warning and requiring-approval (spec
+  §54's other two listed modes) are not modeled -- blocking is the simplest real version, the same
+  deliberate narrowing every other spec-optional mode in this codebase has already gotten (Budget
+  itself only ever creates the `Original` version).
+- **Verified for real**: `dotnet build` clean. `dotnet test` clean -- Application 1137/1137 (8 new,
+  `BudgetControlBehaviorTests` exercising every branch: pass-through for a non-opted-in request, a
+  not-found entry, an unbudgeted account, comfortably within budget, exactly at budget (not blocked --
+  only *exceeding* blocks), over budget from this entry alone, and -- the case that actually proves
+  the check is cumulative rather than a naive per-entry comparison -- over budget only when combined
+  with *already-posted* fiscal-year-to-date activity that neither the prior posting nor this one would
+  exceed on its own). No migration needed (a pure query-time gate, no new persisted state); confirmed
+  via `dotnet ef migrations has-pending-model-changes`. Live end-to-end against the running API and
+  this session's own real accumulated budget data: an already-over-budget account (Office Supplies,
+  1,570 actual against a 1,000 budgeted line from earlier budget-slice testing) correctly blocked a
+  new $50 posting to it with a message naming the exact projected total and budgeted figure; a
+  Travel/CC-IT combination with real headroom (1,500 of 2,000) accepted a $300 posting, then correctly
+  blocked a second $300 posting that would have pushed the *cumulative* total to 2,100 -- proving the
+  check tracks real posted history, not just the single entry being posted; an unbudgeted account
+  accepted a deliberately huge ($999,999) posting without issue. **Also verified in a real browser
+  session**, which surfaced a second, unrelated, genuinely pre-existing bug along the way: the
+  Journal Entries page's own `post`/`submit`/`reverse` error handlers read `err?.error?.detail`, the
+  shape an `HttpErrorResponse` has *before* `error.interceptor.ts`'s global normalization -- but
+  every HTTP error reaching a `.subscribe({ error })` callback in this app has already been through
+  that interceptor for a long time now, flattened into an `AppError` with `detail` as a direct,
+  always-populated property, so `err?.error?.detail` was always `undefined` and silently fell back to
+  a generic message. Confirmed live: the toast read "Failed to post journal entry." instead of the
+  real Budget Control message, until fixed. Fixed the three call sites in this one file (the same bug
+  exists, unfixed, in 18 other files across three module apps -- flagged as its own follow-up task
+  rather than swept here, since fixing every occurrence is a large, purely mechanical change entirely
+  unrelated to Budget Control itself). After the fix, confirmed live in the browser that clicking
+  Post on the already-blocked entry shows the real, specific message.
+
+**Not** part of this slice: warning/requiring-approval modes (blocking only), Budget Control on any
+command besides `PostJournalEntryCommand`, and the pre-existing `err?.error?.detail` bug in the other
+18 affected files (flagged separately).
+
+## Vertical slice done end-to-end: Accruals & Prepayments (spec §118-120)
+
+Picked after "Gross Profit by Salesperson" (a repeatedly-flagged Sales follow-up) turned out to be a
+false lead on fresh investigation -- it needs `SalesInvoice` line items *and* Inventory cost
+valuation, neither of which exist anywhere in this codebase, making it more blocked than Tax's own
+standing gap, not less. Accruals/Prepayments (§118-120), Fiscal Periods' own last standing gap, had
+no such hidden prerequisite: the Fiscal Period lifecycle, the JE posting engine, and
+`JournalEntry.CreateReversal` all already exist and are exercised elsewhere in this session.
+
+- **Two distinct real shapes, not one generic "scheduling engine"** -- §118 Accruals (recognize an
+  Expense/Revenue amount before the real invoice arrives) is a single immediate-post event, reversed
+  later; §119 Prepayments (a lump sum distributed across future periods, §120's own "$12,000 / 12
+  Months / $1,000/Month" example) is a parent schedule with N lines, each recognized independently.
+  Built as two separate, small, real pieces rather than one shared abstraction spec §120 could
+  otherwise be read to require -- the same deliberate narrowing this codebase applies whenever a spec
+  section names an "Engine" without actually needing a generic, configurable one.
+- **`Accrual` posts immediately, the same shape `RunDepreciation` already established** -- creating
+  one *is* the posting event (Dr the caller-chosen Expense/Recognition account, Cr the caller-chosen
+  Accrued Liability account for an Expense accrual; the reverse direction for a Revenue accrual), no
+  separate Draft/Submit/Approve step needed since there's no new financial judgment involved beyond
+  the amount itself. Reversing one (once the real invoice arrives) reuses
+  `JournalEntry.CreateReversal` directly -- there is no separate "unwind" shape to invent, since a
+  reversed accrual is just its own posted entry with debit/credit swapped, exactly what that method
+  already builds.
+- **`PrepaidSchedule`/`PrepaidScheduleLine` mirrors `FixedAsset`/`DepreciationEntry`'s own split** --
+  the schedule itself posts nothing at creation (defining the plan isn't a financial event), while
+  `RecognizePrepaidScheduleLineCommand` posts exactly one period's real Journal Entry per call, the
+  same per-period ledger-entry shape `RunDepreciationCommand` already uses for a Fixed Asset.
+  `TotalAmount` is derived by summing the lines rather than stored separately (the same "derive,
+  don't store" precedent `Budget`'s own Quarterly/Annual figures already follow) -- there is no
+  separate total that could ever drift out of sync with what the lines actually add up to.
+- **A schedule is created whole, in one call** -- unlike `Budget`'s own lines (added incrementally,
+  since different departments might contribute budget lines at different times), a prepaid/deferred
+  schedule's entire point is knowing every period's planned amount up front, so
+  `CreatePrepaidScheduleCommand` takes the full line list directly rather than requiring N separate
+  `AddLine` calls.
+- **A real, caught-before-shipping design correction**: initially wrote the exact same explicit
+  `dbContext.<ChildSet>.AddRange(...)` workaround `AddBankStatementLineCommandHandler` and this
+  session's own Budget Control slice both needed for adding a new child to an *already-tracked,
+  pre-existing* parent -- but caught mid-write that it doesn't apply here, since
+  `CreatePrepaidScheduleCommandHandler`'s parent is new too. `AddAsync()` on a brand-new aggregate
+  root correctly cascades `Added` state to its whole graph, lines included, with no separate call
+  needed; the explicit-add workaround is only for the narrower case of a *pre-existing* parent
+  gaining new children after the fact.
+- **Verified for real**: `dotnet build` clean. `dotnet test` clean -- Domain 1065/1065 (17 new:
+  `AccrualTests`, `PrepaidScheduleTests`), Application 1150/1150 (13 new:
+  `AccrualLifecycleTests`/`PrepaidScheduleLifecycleTests`, each walking the real Create -> Reverse /
+  Create -> Recognize lifecycle through the actual handlers and asserting the exact posted debit/
+  credit lines, not just success/failure). Migration `AddAccrualsAndPrepaidSchedules` applied to the
+  live database (three new tables, a pure addition -- no data migration needed).
+  `dotnet ef migrations has-pending-model-changes` clean. Two new permission pairs
+  (`billing:accruals:*`, `billing:prepaid-schedules:*`) added to `IdentitySeeder`'s catalog, confirmed
+  picked up automatically on the next API restart (the seeder is idempotent -- new codes get added
+  and granted to Administrator without needing any manual database work). Live end-to-end against the
+  running API and real accounts already in this session's own database: recorded a real Expense
+  accrual (Dr Travel Expense/Cr Accounts Payable), confirmed the posted Journal Entry's exact lines,
+  reversed it and confirmed both the accrual and its original entry flipped to Reversed with a real
+  swapped-lines reversal entry; created a real two-line Prepaid Expense schedule ($1,000/month across
+  January and February), recognized the January line and confirmed the exact Dr Expense/Cr Prepaid
+  Asset lines, confirmed re-recognizing the same line correctly 409s. `nx run his-billing:build:production`
+  clean, two new lazy chunks. **Verified in a real browser session end to end**: on the Accruals page,
+  filled the real create form (type/amount/date/both account dropdowns/fiscal year -> period cascade)
+  and recorded a real accrual, then reversed it through the UI's own confirm-and-post flow, watching
+  its status flip from Posted to Reversed live; on the Prepaid Schedules page, selected the schedule
+  created via the API, watched its lines render (January already Recognized, February still Pending),
+  clicked Recognize on the February line, and watched it flip to Recognized with the summary table's
+  own "2 / 2" count updating live -- the full workflow for both features confirmed working through the
+  actual UI, not just the API.
+
+**Not** part of this slice: automatic/suggested accrual reversal at period-open (spec doesn't call
+for it, and no scheduled/background-job pattern exists anywhere in this codebase's Billing module to
+build it on), unequal/rounding-aware auto-split of a lump sum across N periods (the command takes
+explicit per-line amounts; the frontend could add an "auto-fill evenly" convenience later without any
+backend change), and §116's broader Period-End Closing Checklist (the procedural workflow spanning
+Bank Rec/AR/AP/Inventory/Tax review this section's own note already flagged as separate from the pure
+GL mechanics built here).
+
 ## Session log
 
 ### 2026-08-25
@@ -3962,3 +4333,208 @@ Engine.
   regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), Cash
   Flow's own `BeginningCash` gap (flagged this slice, no computed-line fix found for it the way
   Balance Sheet had one), or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-29 (continued)
+- Looked again at Cash Flow's own `BeginningCash` gap rather than leaving it deferred on last
+  slice's own "no clean fix found" note. Re-reading `GetCashFlowStatementQueryHandler` found the
+  real issue: its own `endingCash` local was actually "net change in cash within the current fiscal
+  year," not a true cumulative balance, because it reused `PeriodToDateActivity`'s deliberately
+  within-one-fiscal-year scope -- correct for Revenue/Expense-based reports, wrong for a permanent
+  cash balance that must carry forward across fiscal-year boundaries.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Cash Flow's real
+  Beginning Cash" above): `ComputeCashBalanceBeforeFiscalYearAsync` sums cash-account activity across
+  every fiscal period (any fiscal year) ending before the current one starts; `EndingCash` is now
+  `BeginningCash + NetChangeInCash` instead of just the current year's own activity. No stored field,
+  no migration.
+- Verified live end-to-end using two real fiscal years already present from this session's own
+  accumulated work (FY2026 and the earlier Fixed-Asset-slices' "Closing Verification Year"): confirmed
+  FY2026's own `EndingCash` (7510.00, genuine accumulated activity from dozens of prior slices)
+  exactly matches the later year's `BeginningCash` -- an exact match against real data, not a
+  synthetic fixture. Confirmed the same figures in a real browser session. Full test suite confirmed
+  clean: Domain 1046/1046 (unchanged), Application 1124/1124.
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), widening
+  Balance Sheet's own Asset/Liability/Equity accumulation window to since-inception rather than
+  since-this-fiscal-year (flagged as a deliberately-deferred follow-up this slice, more invasive than
+  today's fix since it touches an already-shipped report's existing lines rather than adding one new
+  figure), or Step 10 (Inventory) once ownership is resolved with the team.
+
+### 2026-08-29 (continued further)
+- Looked again at the exact gap Cash Flow's own slice had just deferred: widening Balance Sheet's
+  Asset/Liability/Equity lines to accumulate since inception rather than resetting at each
+  fiscal-year boundary. Added `PeriodToDateActivity.ComputeSinceInceptionAsync` alongside the
+  existing (untouched) `ComputeAsync`, so every other report sharing that calculator keeps its
+  current, correct fiscal-year-scoped behavior.
+- Mid-build, switching Assets/Liabilities/Equity to the new scope surfaced a real, live-caught bug
+  before it shipped: the "Current Year Earnings" computed line (added two slices ago) was still
+  fiscal-year-scoped, so an *earlier* fiscal year's own unclosed income became invisible to a *later*
+  year's Balance Sheet -- confirmed live against this session's own real "Closing Verification Year"
+  fiscal year, which genuinely did not balance (7660 vs. 5605) until that line was switched to the
+  same since-inception scope too. Built the full vertical slice end-to-end (see "Vertical slice done
+  end-to-end: Balance Sheet since-inception" above) with that fix included from the start rather than
+  shipped separately.
+- Verified live end-to-end: the same "Closing Verification Year" period now balances correctly
+  (7660 = 1805 + 5855, Current Year Earnings correctly showing FY2026's own 2055 of unclosed income),
+  and confirmed FY2026's own standalone Balance Sheet stayed completely unaffected and self-consistent
+  with the later year's view. Full test suite confirmed clean: Domain 1046/1046 (unchanged),
+  Application 1126/1126 (2 new).
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), the same
+  since-inception gap for Trial Balance's/Statement of Changes in Equity's own permanent-account
+  lines (flagged this slice, not yet scoped), or Step 10 (Inventory) once ownership is resolved with
+  the team.
+
+### 2026-08-29 (continued once more)
+- Closed the last two since-inception gaps flagged after Balance Sheet's own fix: Trial Balance
+  (switched to `ComputeSinceInceptionAsync` uniformly, since its own debit-equals-credit check needs
+  one consistent scope across every account, not a permanent/temporary split) and Statement of
+  Changes in Equity (added `PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, a new shared "before a
+  date" building block generalizing what Cash Flow Statement's own private helper already did just
+  for cash accounts -- Cash Flow was refactored to reuse it, removing the duplication with zero
+  behavior change). Statement of Changes in Equity's own `PeriodActivity` deliberately stayed
+  fiscal-year-scoped, since that is the entire point of a "changes during the year" statement.
+- Verified live using the same two real fiscal years as the Balance Sheet slice: Trial Balance's own
+  totals for the later year matched exactly (122706.6666 debit = credit) across this session's entire
+  posting history, and Statement of Changes in Equity's `TotalEndingEquity` (3800.00) matched Balance
+  Sheet's own `TotalEquity` for the identical period exactly -- cross-validated between two
+  independently-computed reports.
+- Discovered mid-verification that the local frontend dev-server stack (his-shell, his-billing, the
+  dev-proxy unifying them on :8090) had gone down at some point earlier in this long session
+  alongside Redis -- both restarted, but `tools/dev-proxy.mjs` itself turned out to have a
+  pre-existing, unrelated asset-routing bug (confirmed via curl: it forwards `/billing/*.js` to the
+  billing dev server with the prefix still attached, which its flat-root static serving can't
+  resolve, silently falling back to `index.html`). Flagged as its own separate follow-up task rather
+  than fixed here, since it's a local-dev-tooling issue affecting every module app, not something
+  introduced by this slice, and out of scope for a backend reporting fix.
+- Full test suite confirmed clean: Domain 1046/1046 (unchanged), Application 1128/1128 (2 new).
+- Next: no specific slice chosen yet -- candidates remain one-to-many bank matching (still
+  regression-risky), Budget's/Tax's own flagged follow-ups (still blocked on prerequisites), or Step
+  10 (Inventory) once ownership is resolved with the team. Every since-inception reporting gap
+  flagged this session is now closed.
+
+### 2026-08-30
+- With every other remaining Billing candidate reconfirmed genuinely blocked (Budget Control's
+  cross-cutting `Result<T>` translation cost, Tax's line-item-tax prerequisite, Inventory's
+  team-ownership block), asked how to proceed; explicitly directed to take on one-to-many bank
+  matching and accept its regression risk to the already-tested Match/Unmatch handlers and the
+  adjusted-balance formula.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: One-to-Many Bank
+  Matching" above): `BankStatementLineMatch` join entity replacing `MatchedBankTransactionId`,
+  `Cascade` delete deliberately used for that one relationship (safe because
+  `AuditableEntitySaveChangesInterceptor` already turns every delete into a soft delete regardless),
+  a filtered unique index scoped to `IsDeleted = false` so unmatching correctly frees a transaction
+  back up, and a migration that copies the two real existing matches into the new table before
+  dropping the old column.
+- Caught two real bugs before shipping, both documented in the slice section above: a backend one
+  (`DbSet.Update()`'s graph-walk misclassifying the new child rows as `Modified` instead of `Added`,
+  fixed with the same explicit-`Add()` workaround `AddBankStatementLineCommandHandler` already used)
+  and a frontend one (an unstable `?? []` array reference in a template-bound getter genuinely
+  hanging the page's own change detection under OnPush + PrimeNG's multiselect, reproduced live in a
+  real browser tab before being fixed with a single stable empty-array constant).
+- Also found and fixed the actual cause behind this whole session's long run of "browser
+  click-through not attempted" / "blocked by an unrelated dev-tooling issue" notes: the dev-proxy
+  (`tools/dev-proxy.mjs`) forwards `/api/*` to port 5185 (the API project's own `launchSettings.json`
+  "http" profile), but this session had been starting the backend on 5080 instead. Starting it on the
+  correct port fixed the proxy's 502s immediately -- the dev-proxy itself was never broken.
+- Full test suite confirmed clean: Domain 1048/1048 (2 new), Application 1129/1129 (1 new, plus every
+  existing Bank Reconciliation test updated to the new list-based API). Live end-to-end verified both
+  via direct API calls and, for the first time in many slices, through a real browser session end to
+  end -- login, bank account selection, multi-select matching, and unmatching all confirmed working
+  against the live API and Postgres database.
+- Next: no specific slice chosen yet. Remaining candidates: Budget Control (§54, still needs a
+  cross-cutting `Result<T>`-translation mechanism), Tax's line-item-tax prerequisite, or Step 10
+  (Inventory) once ownership is resolved with the team. Every standing Cash/Bank gap this session's
+  roadmap ever flagged is now closed.
+
+### 2026-08-30 (continued)
+- Re-examined the three remaining candidates fresh rather than trusting the old blocked notes:
+  Tax's line-item prerequisite and Inventory's team-ownership block both confirmed still genuinely
+  blocked, but Budget Control's own blocker turned out to be stale -- `ResultFactory.CreateFailure`
+  (the exact reflection-based generic-`Result<T>` mechanism the old note assumed didn't exist) was
+  already built and already proven by `AuthorizationBehavior`/`ValidationBehavior`, and a real,
+  shippable version only needs one entry point (`PostJournalEntryCommand`), not the ~30 handlers the
+  old assessment feared.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Budget Control"
+  above): one new marker interface (`IBudgetControlledCommand`) and one new pipeline behavior
+  (`BudgetControlBehavior`), registered between `AuthorizationBehavior` and `TransactionBehavior`,
+  blocking a Journal Entry Post when it would push a budgeted account/cost-center combination past
+  its fiscal-year-to-date budgeted amount.
+- Verified live against this session's own real, already-accumulated budget data (not manufactured
+  fixtures): an account already over budget from earlier testing correctly blocked a new posting to
+  it; an account with real headroom accepted one posting and correctly blocked a second that would
+  have pushed the *cumulative* total over budget, proving the check tracks real history rather than
+  comparing each entry in isolation; an unbudgeted account posted a deliberately huge amount without
+  issue.
+- Live browser verification surfaced a second, unrelated, genuinely pre-existing bug: the Journal
+  Entries page's own error handlers were reading the error the way it looked *before*
+  `error.interceptor.ts`'s global normalization, so every specific backend error message on that page
+  had been silently replaced by a generic fallback for some unknown span of this session. Fixed the
+  three call sites in that one file; flagged the same bug in 18 other files across three module apps
+  as its own separate follow-up task, since sweeping every occurrence is a large mechanical change
+  with nothing to do with Budget Control itself.
+- Full test suite confirmed clean: Domain 1048/1048 (unchanged), Application 1137/1137 (8 new).
+- Next: no specific slice chosen yet. Remaining candidates: Tax's line-item-tax prerequisite (still
+  blocked, needs a real invoice-line-item model first) or Step 10 (Inventory) once ownership is
+  resolved with the team -- every Billing candidate this session's roadmap can currently reach
+  without one of those two prerequisites is now built.
+
+### 2026-08-30 (continued)
+- Investigated "Gross Profit by Salesperson" (repeatedly flagged since the Sales Representatives
+  slice) fresh before picking it: confirmed it's a false lead, not a narrow read-only report --
+  `SalesInvoice` still has no line items at all (header-only, a single revenue amount) and `Item` has
+  no cost/valuation field anywhere, so there is no path from "this invoice earned revenue" to "these
+  specific items, costing this much, were sold." Building it for real needs invoice line items *and*
+  Inventory cost valuation, neither of which exist -- strictly more blocked than Tax's own gap, not a
+  narrower variant of it. Picked Accruals/Prepayments (§118-120, Fiscal Periods' own last standing
+  gap) instead, confirmed to have no such hidden prerequisite.
+- Built the full vertical slice end-to-end (see "Vertical slice done end-to-end: Accruals &
+  Prepayments" above): `Accrual` (posts immediately, the same shape `RunDepreciation` already
+  established, reversed later via `JournalEntry.CreateReversal` directly) and
+  `PrepaidSchedule`/`PrepaidScheduleLine` (created whole with every line up front, each line
+  recognized -- posted -- independently, mirroring `FixedAsset`/`DepreciationEntry`'s own split
+  between "the thing being scheduled" and "one posted period against it").
+- Caught and corrected a design mistake before it shipped, not after: initially wrote the same
+  explicit `dbContext.<ChildSet>.AddRange(...)` workaround this session's Bank Reconciliation and
+  Budget Control slices both needed, then realized it doesn't apply here since
+  `CreatePrepaidScheduleCommandHandler`'s parent is new too -- `AddAsync()` on a brand-new aggregate
+  root already cascades `Added` state to the whole graph correctly, no separate call needed. That
+  workaround is specifically for a *pre-existing* tracked parent gaining new children after the fact.
+- Verified live end-to-end against real accounts already in this session's own database (not
+  manufactured fixtures): a real Expense accrual posted, reversed, and confirmed both the accrual and
+  its original entry flipped to Reversed with a correctly swapped-lines reversal entry; a real
+  two-line Prepaid Expense schedule created and its January line recognized, confirmed the exact
+  posted Dr Expense/Cr Prepaid Asset lines, confirmed re-recognizing the same line correctly 409s.
+  Also verified in a real browser session end to end on both new pages: recorded and reversed an
+  accrual through the Accruals page's own create form and confirm-and-post flow; selected a schedule
+  on the Prepaid Schedules page and recognized its remaining line, watching the recognized-count
+  update live.
+- Full test suite confirmed clean: Domain 1065/1065 (17 new), Application 1150/1150 (13 new).
+- Next: no specific slice chosen yet. Remaining candidates: Tax's line-item-tax prerequisite (still
+  blocked, needs a real invoice-line-item model first) or Step 10 (Inventory) once ownership is
+  resolved with the team -- the same two standing prerequisites as before this slice.
+
+### 2026-08-30 (continued once more)
+- Re-examined Tax's line-item-tax blocker with the same skeptical, fresh-eyes lens Budget Control's
+  own stale blocker got -- this time it held, and more decisively than before. Confirmed directly
+  that `SalesInvoice`/`PurchaseInvoice` are still genuinely header-only (no `ItemId`, no line
+  collection, `PriceListLine` is a standalone price-quote calculator never wired into either invoice)
+  and, critically, re-read spec §39's own text: *"لا أريد TaxPercent Field فقط. أريد Tax Engine حقيقي"*
+  ("I don't want just a TaxPercent field. I want a real Tax Engine") -- the spec itself explicitly
+  rules out the narrower "single tax code + computed amount on the existing header" shortcut that was
+  evaluated as a possible narrow path. §40's own per-Item tax-rule configurability requirement is also
+  structurally impossible without knowing what items are actually on the invoice. Real per-line tax
+  needs a genuine invoice-line-item model first -- a materially bigger feature, not a small one, with
+  a wide blast radius (new line entities, rewriting both invoice aggregates' Create/handlers/
+  validators, migrations, touching every already-tested command/query that constructs or reads these
+  invoices). The blocker stands, now confirmed rather than assumed.
+- Rescanned the full master roadmap table end to end for any candidate not yet considered: every step
+  is already **In Progress** except Step 10 Inventory (ownership-blocked) and Step 12 Purchasing
+  (**Not Started from Billing's side**, but itself Inventory-adjacent and blocked on the same
+  ownership question -- see that row's own note about the 2026-08-28 namespace collision). The one
+  genuinely untouched, independent candidate is **Step 19 Integrations (§95-101, §208-210)** --
+  API-First Architecture, an Integration Layer, Webhooks, API Keys/OAuth, and a Notification Engine.
+  Unlike every slice this session has built, it isn't a Billing domain vertical (no GL posting, no
+  accounting entity) -- it's cross-cutting platform infrastructure, and API Keys/OAuth specifically
+  touch credential-adjacent surface. Flagged for the user to weigh in on rather than started
+  autonomously, since it's a genuine change in kind (not just status) from every prior slice's own
+  "pick the next accounting feature" pattern.

@@ -143,6 +143,45 @@ public class GetCashFlowStatementQueryHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_PriorFiscalYearHasCashActivity_CarriesItForwardAsBeginningCash()
+    {
+        // A prior fiscal year (2025) with its own posted cash activity -- 800 in cash by the time it ends.
+        var fiscalYear2025 = FiscalYear.Create("FY2025", "Fiscal Year 2025", new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
+        var december2025 = FiscalPeriod.Create(fiscalYear2025.Id, "December 2025", new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 31));
+        _fixture.DbContext.FiscalYears.Add(fiscalYear2025);
+        _fixture.DbContext.FiscalPeriods.Add(december2025);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var priorYearEntry = JournalEntry.Create(id => $"JE-{id:N}", december2025.Id, new DateOnly(2025, 12, 15));
+        priorYearEntry.AddLine(JournalEntryLine.Create(_cashId, 800m, 0m, "USD", 1m, 800m, 0m));
+        priorYearEntry.AddLine(JournalEntryLine.Create(_revenueId, 0m, 800m, "USD", 1m, 0m, 800m));
+        priorYearEntry.SubmitForApproval();
+        priorYearEntry.Approve();
+        priorYearEntry.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(priorYearEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // This fiscal year (2026, January): a further 500 cash sale.
+        var currentYearEntry = PostEntry(e =>
+        {
+            e.AddLine(JournalEntryLine.Create(_cashId, 500m, 0m, "USD", 1m, 500m, 0m));
+            e.AddLine(JournalEntryLine.Create(_revenueId, 0m, 500m, "USD", 1m, 0m, 500m));
+        });
+        _fixture.DbContext.JournalEntries.Add(currentYearEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new GetCashFlowStatementQuery(_januaryId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(800m, result.Value.BeginningCash);
+        Assert.Equal(500m, result.Value.NetChangeInCash); // only this fiscal year's own activity
+        Assert.Equal(1300m, result.Value.EndingCash); // 800 carried forward + 500 this year
+    }
+
+    [Fact]
     public async Task Handle_NonExistentPeriod_Fails()
     {
         var result = await CreateHandler().Handle(new GetCashFlowStatementQuery(Guid.NewGuid()), CancellationToken.None);

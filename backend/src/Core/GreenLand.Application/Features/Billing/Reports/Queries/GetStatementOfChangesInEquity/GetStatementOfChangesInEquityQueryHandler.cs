@@ -18,22 +18,30 @@ public sealed class GetStatementOfChangesInEquityQueryHandler(IApplicationDbCont
             return Result.Failure<StatementOfChangesInEquityDto>(
                 Error.NotFound("StatementOfChangesInEquity.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));
 
-        var accountIds = activity.Totals.Select(t => t.AccountId).ToList();
+        // Real per-Equity-account beginning balances: everything posted in any fiscal period that
+        // ended before this fiscal year started (spec §5 Opening Balances needs no separate stored
+        // mechanism since this is derived live, the same reasoning behind Cash Flow Statement's own
+        // BeginningCash fix). PeriodActivity itself stays scoped to just the selected fiscal year --
+        // that is the entire point of a "changes in equity for the year" statement -- so an account
+        // untouched this year but with real prior-year history still gets its correct BeginningBalance
+        // (and EndingBalance) even though it contributes no PeriodActivity row-level activity here.
+        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, activity.FiscalYear.StartDate, cancellationToken);
+        var priorTotalsByAccount = priorTotals.ToDictionary(t => t.AccountId);
+
+        var accountIds = activity.Totals.Select(t => t.AccountId).Union(priorTotals.Select(t => t.AccountId)).Distinct().ToList();
         var accountsById = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))
             .ToDictionaryAsync(a => a.Id, cancellationToken);
 
-        // No Opening Balances (spec §5) or period-end closing (§116-119) exist yet, so every
-        // Equity account's beginning balance is always zero -- the same documented limitation as
-        // the Balance Sheet's own Equity section.
-        const decimal beginningBalance = 0m;
-
-        var equityAccounts = activity.Totals
-            .Where(t => accountsById[t.AccountId].Type == AccountType.Equity)
-            .Select(t =>
+        var equityAccounts = accountIds
+            .Where(id => accountsById[id].Type == AccountType.Equity)
+            .Select(id =>
             {
-                var account = accountsById[t.AccountId];
-                var periodActivity = t.TotalCredit - t.TotalDebit; // Equity is credit-normal
+                var account = accountsById[id];
+                var priorTotal = priorTotalsByAccount.GetValueOrDefault(id);
+                var beginningBalance = (priorTotal?.TotalCredit ?? 0m) - (priorTotal?.TotalDebit ?? 0m); // Equity is credit-normal
+                var currentTotal = activity.Totals.FirstOrDefault(t => t.AccountId == id);
+                var periodActivity = (currentTotal?.TotalCredit ?? 0m) - (currentTotal?.TotalDebit ?? 0m);
                 return new EquityAccountChangeDto(account.Id, account.Code, account.Name, beginningBalance, periodActivity, beginningBalance + periodActivity);
             })
             .OrderBy(a => a.AccountCode)

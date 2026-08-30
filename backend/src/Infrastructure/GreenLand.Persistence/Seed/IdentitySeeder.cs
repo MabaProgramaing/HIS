@@ -537,7 +537,11 @@ public static class IdentitySeeder
         ("billing:sales-territories:read", "View sales territories and their rolled-up revenue performance."),
         ("billing:sales-territories:write", "Create sales territories and activate/deactivate them."),
         ("billing:sales-teams:read", "View sales teams and their rolled-up revenue performance."),
-        ("billing:sales-teams:write", "Create sales teams and activate/deactivate them.")
+        ("billing:sales-teams:write", "Create sales teams and activate/deactivate them."),
+        ("billing:accruals:read", "View recorded accruals."),
+        ("billing:accruals:write", "Record an Expense or Revenue accrual -- posts its own journal entry immediately -- and reverse it once the real invoice arrives."),
+        ("billing:prepaid-schedules:read", "View prepaid expense/deferred revenue schedules and their recognition lines."),
+        ("billing:prepaid-schedules:write", "Create a prepaid expense/deferred revenue schedule and recognize its schedule lines -- each recognition posts its own journal entry.")
     ];
 
     /// <summary>

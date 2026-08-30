@@ -162,6 +162,98 @@ public class GetBalanceSheetQueryHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_PriorFiscalYearHasActivity_CarriesAssetLiabilityEquityBalancesForward()
+    {
+        // A prior fiscal year (2025) with its own posted activity: Dr Cash 1000 / Cr Equity 1000.
+        var fiscalYear2025 = FiscalYear.Create("FY2025", "Fiscal Year 2025", new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
+        var december2025 = FiscalPeriod.Create(fiscalYear2025.Id, "December 2025", new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 31));
+        _fixture.DbContext.FiscalYears.Add(fiscalYear2025);
+        _fixture.DbContext.FiscalPeriods.Add(december2025);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var priorYearEntry = JournalEntry.Create(id => $"JE-{id:N}", december2025.Id, new DateOnly(2025, 12, 15));
+        priorYearEntry.AddLine(JournalEntryLine.Create(_cashId, 1000m, 0m, "USD", 1m, 1000m, 0m));
+        priorYearEntry.AddLine(JournalEntryLine.Create(_equityId, 0m, 1000m, "USD", 1m, 0m, 1000m));
+        priorYearEntry.SubmitForApproval();
+        priorYearEntry.Approve();
+        priorYearEntry.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(priorYearEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // This fiscal year (2026, January): a further 300 purchase on credit -- no Revenue/Expense at all.
+        var payableEntry = JournalEntry.Create(id => $"JE-{id:N}", _januaryId, new DateOnly(2026, 1, 10));
+        payableEntry.AddLine(JournalEntryLine.Create(_inventoryId, 300m, 0m, "USD", 1m, 300m, 0m));
+        payableEntry.AddLine(JournalEntryLine.Create(_payableId, 0m, 300m, "USD", 1m, 0m, 300m));
+        payableEntry.SubmitForApproval();
+        payableEntry.Approve();
+        payableEntry.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(payableEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new GetBalanceSheetQuery(_januaryId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        // Cash carries forward from FY2025 even though nothing touched it in FY2026's own January period.
+        var cashLine = Assert.Single(result.Value.Assets, l => l.AccountId == _cashId);
+        Assert.Equal(1000m, cashLine.Balance);
+        var equityLine = Assert.Single(result.Value.Equity, l => l.AccountId == _equityId);
+        Assert.Equal(1000m, equityLine.Balance);
+
+        Assert.Equal(1300m, result.Value.TotalAssets); // 1000 carried-forward cash + 300 this year's inventory
+        Assert.Equal(300m, result.Value.TotalLiabilities);
+        Assert.Equal(1000m, result.Value.TotalEquity); // no Revenue/Expense this year, so no Current Year Earnings line
+        Assert.Equal(result.Value.TotalAssets, result.Value.TotalLiabilities + result.Value.TotalEquity);
+    }
+
+    [Fact]
+    public async Task Handle_PriorFiscalYearHasUnclosedIncome_SurfacesItOnCurrentYearEarningsLine()
+    {
+        // A prior fiscal year (2025) with its own posted Revenue -- and never closed.
+        var fiscalYear2025 = FiscalYear.Create("FY2025", "Fiscal Year 2025", new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
+        var december2025 = FiscalPeriod.Create(fiscalYear2025.Id, "December 2025", new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 31));
+        _fixture.DbContext.FiscalYears.Add(fiscalYear2025);
+        _fixture.DbContext.FiscalPeriods.Add(december2025);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var priorYearSale = JournalEntry.Create(id => $"JE-{id:N}", december2025.Id, new DateOnly(2025, 12, 15));
+        priorYearSale.AddLine(JournalEntryLine.Create(_cashId, 500m, 0m, "USD", 1m, 500m, 0m));
+        priorYearSale.AddLine(JournalEntryLine.Create(_revenueId, 0m, 500m, "USD", 1m, 0m, 500m));
+        priorYearSale.SubmitForApproval();
+        priorYearSale.Approve();
+        priorYearSale.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(priorYearSale);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // This fiscal year (2026, January): unrelated activity, no Revenue/Expense of its own.
+        var payableEntry = JournalEntry.Create(id => $"JE-{id:N}", _januaryId, new DateOnly(2026, 1, 10));
+        payableEntry.AddLine(JournalEntryLine.Create(_inventoryId, 300m, 0m, "USD", 1m, 300m, 0m));
+        payableEntry.AddLine(JournalEntryLine.Create(_payableId, 0m, 300m, "USD", 1m, 0m, 300m));
+        payableEntry.SubmitForApproval();
+        payableEntry.Approve();
+        payableEntry.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(payableEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(new GetBalanceSheetQuery(_januaryId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        // FY2025's own 500 of Revenue was never closed into Retained Earnings -- it must still
+        // surface as unclosed income even when viewed from FY2026's own report, or the balance sheet
+        // would be short by exactly that amount.
+        var earningsLine = Assert.Single(result.Value.Equity, l => l.AccountName == "Current Year Earnings");
+        Assert.Equal(500m, earningsLine.Balance);
+        Assert.Equal(result.Value.TotalAssets, result.Value.TotalLiabilities + result.Value.TotalEquity);
+    }
+
+    [Fact]
     public async Task Handle_NonExistentPeriod_Fails()
     {
         var result = await CreateHandler().Handle(new GetBalanceSheetQuery(Guid.NewGuid()), CancellationToken.None);

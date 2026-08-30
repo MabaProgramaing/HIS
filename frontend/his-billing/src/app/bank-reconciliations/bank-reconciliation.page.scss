@@ -106,3 +106,15 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.brec-page__matches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.brec-page__match-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
