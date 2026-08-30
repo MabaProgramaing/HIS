@@ -4196,9 +4196,6 @@ body {
 }
 
 .patient-search__filter-field {
-/* ---- Structured phone input ---- */
-
-.phone-input {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-1);
@@ -4279,6 +4276,17 @@ body {
 .medications-tab__pharmacy-note {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-xs);
+}
+
+/* ---- Structured phone input ---- */
+
+.phone-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
 .phone-input__label {
   font-weight: 600;
 }
