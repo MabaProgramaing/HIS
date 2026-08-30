@@ -61,16 +61,6 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
           actions icon="pi pi-plus" [label]="'cycleCounts.list.newButton' | translate" routerLink="/cycle-counts/new" />
           }
 
-        <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              {{ 'cycleCounts.list.totalCycleCounts' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
-          </div>
-        </div>
-
         <div class="cycle-count-list__filters">
           <p-iconfield class="cycle-count-list__search">
             <p-inputicon styleClass="pi pi-search" />
@@ -182,8 +172,6 @@ export class CycleCountListPage {
   protected readonly status = signal<CycleCountStatus | null>(null);
 
   protected readonly warehouseOptions = computed(() => this.warehouses());
-
-  protected readonly kpis = computed(() => ({ total: this.cycleCounts().length }));
 
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;
