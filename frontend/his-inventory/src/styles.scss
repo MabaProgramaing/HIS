@@ -256,6 +256,16 @@ gl-app-shell-layout .gl-shell__main {
   color: var(--gl-color-text-muted);
 }
 
+// Form fields laid out on a responsive grid instead of a single stacked column. A two-field group
+// reads as a row on a desktop and stacks on a narrow window without either case needing its own
+// media query in a page stylesheet.
+.inventory-control-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
 // Key facts about a record, run along the top of a detail page.
 .inventory-facts {
   @include inventorypage.fact-strip;

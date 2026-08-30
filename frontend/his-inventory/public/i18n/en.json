@@ -1090,7 +1090,8 @@
     "actionSuccess": "Adjustment updated.",
     "actionError": "The action could not be completed.",
     "emptyTitle": "No adjustments",
-    "emptySubtitle": "Stock corrections appear here once one has been raised and posted."
+    "emptySubtitle": "Stock corrections appear here once one has been raised and posted.",
+    "removeLine": "Remove line"
   },
   "adjustmentStatus": {
     "Draft": "Draft",

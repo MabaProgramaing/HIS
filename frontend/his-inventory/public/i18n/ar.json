@@ -1090,7 +1090,8 @@
     "actionSuccess": "تم تحديث التسوية.",
     "actionError": "تعذّر إتمام الإجراء.",
     "emptyTitle": "لا توجد تسويات",
-    "emptySubtitle": "تظهر تصحيحات المخزون هنا بعد إنشائها وترحيلها."
+    "emptySubtitle": "تظهر تصحيحات المخزون هنا بعد إنشائها وترحيلها.",
+    "removeLine": "حذف السطر"
   },
   "adjustmentStatus": {
     "Draft": "مسودة",

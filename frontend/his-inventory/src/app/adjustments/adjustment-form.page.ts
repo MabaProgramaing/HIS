@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,46 +20,54 @@ import { AdjustmentService } from './adjustment.service';
   selector: 'his-inventory-adjustment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ReactiveFormsModule,
     ButtonModule,
-    CardModule,
     InputTextModule,
     SelectModule,
     TranslatePipe,
   ],
   template: `
     <his-inventory-page bare>
-      <div class="adjustment-form">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'adjustments.backToList' | translate"
-          routerLink="/adjustments"
-        />
-        <h1>{{ 'adjustments.newButton' | translate }}</h1>
+      <his-inventory-form-page
+        [title]="'adjustments.newButton' | translate"
+        backLink="/adjustments"
+        [backLabel]="'adjustments.backToList' | translate"
+        [submitLabel]="'adjustments.createDraft' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="adjustment-form__form">
+          <section class="adjustment-form__section">
+            <div class="inventory-control-grid">
+              <label class="inventory-field" for="adj-warehouse">
+                {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
+                <p-select
+                  inputId="adj-warehouse"
+                  formControlName="warehouseId"
+                  [options]="warehouses()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'common.warehouse' | translate"
+                />
+              </label>
+              <label class="inventory-field" for="adj-note">
+                {{ 'adjustments.noteLabel' | translate }}
+                <input id="adj-note" pInputText formControlName="note" />
+              </label>
+            </div>
+          </section>
 
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="adjustment-form__form">
-            <label class="inventory-field" for="adj-warehouse">
-              {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
-              <p-select
-                inputId="adj-warehouse"
-                formControlName="warehouseId"
-                [options]="warehouses()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'common.warehouse' | translate"
-              />
-            </label>
-            <label class="inventory-field">
-              {{ 'adjustments.noteLabel' | translate }}
-              <input pInputText formControlName="note" />
-            </label>
-
+          <section class="adjustment-form__section">
             <h2 class="inventory-section-title">{{ 'adjustments.lines' | translate }}</h2>
+
+            <!-- A grid rather than a wrapping flex row. The five controls previously wrapped at
+                 whatever width they happened to reach, so the same field landed in a different
+                 place on each line and the columns stopped reading as columns. -->
             <div formArrayName="lines" class="adjustment-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="adjustment-form__line">
@@ -76,13 +84,13 @@ import { AdjustmentService } from './adjustment.service';
                       [placeholder]="'items.list.searchPlaceholder' | translate"
                     />
                   </label>
-                  <label class="inventory-field">
+                  <label class="inventory-field" [attr.for]="'adj-before-' + i">
                     {{ 'adjustments.before' | translate }}
-                    <input pInputText type="number" formControlName="beforeQuantity" />
+                    <input [id]="'adj-before-' + i" pInputText type="number" formControlName="beforeQuantity" />
                   </label>
-                  <label class="inventory-field">
+                  <label class="inventory-field" [attr.for]="'adj-after-' + i">
                     {{ 'adjustments.after' | translate }}
-                    <input pInputText type="number" formControlName="afterQuantity" />
+                    <input [id]="'adj-after-' + i" pInputText type="number" formControlName="afterQuantity" />
                   </label>
                   <label class="inventory-field" [attr.for]="'adj-reason-' + i">
                     {{ 'adjustments.reasonCode' | translate }}
@@ -100,11 +108,13 @@ import { AdjustmentService } from './adjustment.service';
                     severity="danger"
                     [text]="true"
                     icon="pi pi-trash"
+                    [ariaLabel]="'adjustments.removeLine' | translate"
                     (onClick)="removeLine(i)"
                     [disabled]="lines.length === 1"
                   />
                 </div>
               }
+
               <p-button
                 severity="secondary"
                 [text]="true"
@@ -113,18 +123,9 @@ import { AdjustmentService } from './adjustment.service';
                 (onClick)="addLine()"
               />
             </div>
-
-            <div class="adjustment-form__actions">
-              <p-button
-                type="submit"
-                [loading]="saving()"
-                [disabled]="form.invalid"
-                [label]="'adjustments.createDraft' | translate"
-              />
-            </div>
-          </form>
-        </p-card>
-      </div>
+          </section>
+        </form>
+      </his-inventory-form-page>
     </his-inventory-page>
   `,
   styleUrl: './adjustment-form.page.scss',
@@ -141,6 +142,7 @@ export class AdjustmentFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+  protected readonly saveError = signal<string | null>(null);
   protected readonly reasonCodes = ADJUSTMENT_REASON_CODES;
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -167,6 +169,10 @@ export class AdjustmentFormPage {
     });
   }
 
+  protected cancel(): void {
+    this.router.navigate(['/adjustments']);
+  }
+
   protected addLine(): void {
     this.lines.push(this.newLine());
   }
@@ -184,6 +190,7 @@ export class AdjustmentFormPage {
       return;
     }
     this.saving.set(true);
+    this.saveError.set(null);
     this.adjustmentService
       .create(
         {
@@ -209,7 +216,7 @@ export class AdjustmentFormPage {
           this.router.navigate(['/adjustments', r.id]);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('adjustments.createError'));
+          this.saveError.set(this.translate.instant('adjustments.createError'));
           this.saving.set(false);
         },
       });
