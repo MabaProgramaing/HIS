@@ -7,8 +7,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-6);
-  max-width: 96rem;
-  margin: 0 auto;
+
+  // Below roughly 1900px the page uses its whole column; above that the cap engages so headers and
+  // prose do not run to absurd line lengths on an ultrawide. Form pages are unaffected either way
+  // because they cap their own root (40-56rem), which is what makes widening this safe without
+  // sorting 72 pages into "wide" and "narrow" ones.
+  max-width: min(100%, 120rem);
+  margin-inline: auto;
+
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
@@ -52,6 +58,17 @@
   background: var(--gl-color-surface);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
+}
+
+// A grid of form or filter controls that gains columns as the viewport allows, instead of being
+// pinned to a fixed count that stays two-across on a 1920px screen. Columns never fall below $min
+// (controls stay usable) nor exceed $max (a date picker should not stretch to 40rem on an
+// ultrawide). auto-fit collapses to a single column below $min on its own, which is what the
+// max-width media queries on these grids were doing by hand.
+@mixin control-grid($min: 14rem, $max: 22rem) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax($min, $max));
+  gap: var(--gl-space-4);
 }
 
 // Small muted helper text under a form field -- clarifies an optional/ambiguous field (e.g. a
