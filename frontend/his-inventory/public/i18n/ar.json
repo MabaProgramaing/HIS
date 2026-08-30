@@ -2538,5 +2538,18 @@
     "purchaseEmptySubtitle": "لم تصدر أوامر شراء في هذه الفترة.",
     "noCommitmentsTitle": "لا يوجد التزام قائم",
     "noCommitmentsSubtitle": "تم استلام كل أمر معتمد بالكامل."
+  },
+  "adjustStockDrawer": {
+    "title": "تعديل المخزون",
+    "quantity": "الكمية",
+    "reason": "السبب",
+    "warehouse": "المستودع",
+    "post": "ترحيل التعديل",
+    "increase": "زيادة",
+    "decrease": "إنقاص",
+    "direction": "الاتجاه",
+    "posted": "تم ترحيل تعديل المخزون.",
+    "postError": "تعذّر ترحيل التعديل.",
+    "reasonRequired": "اذكر سبب تعديل المخزون — هذا ما سيقرأه المدقّق لاحقًا."
   }
 }

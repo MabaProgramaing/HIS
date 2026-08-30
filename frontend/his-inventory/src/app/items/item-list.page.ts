@@ -12,6 +12,9 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
+import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { Warehouse } from '../warehouses/warehouse.models';
 import { Item, ItemTag } from './item.models';
 import { ItemService } from './item.service';
 
@@ -20,6 +23,7 @@ import { ItemService } from './item.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ClickableRowDirective,
+    AdjustStockDrawerComponent,
     FormsModule,
     RouterLink,
     InventoryPageComponent,
@@ -164,11 +168,19 @@ import { ItemService } from './item.service';
           </div>
         }
       </his-inventory-page>
+
+    <his-inventory-adjust-stock-drawer
+      [(visible)]="adjustDrawerOpen"
+      [item]="adjustTarget()"
+      [warehouses]="warehouseOptions()"
+      (posted)="onAdjustmentPosted()"
+    />
   `,
   styleUrl: './item-list.page.scss',
 })
 export class ItemListPage {
   private readonly itemService = inject(ItemService);
+  private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -197,6 +209,13 @@ export class ItemListPage {
 
   constructor() {
     this.itemService.listTags().subscribe((tags) => this.tags.set(tags));
+
+    // Loaded up front rather than when the drawer opens: the adjustment is meant to feel immediate,
+    // and a select that populates a beat late invites picking the wrong warehouse.
+    this.warehouseService.list().subscribe((warehouses: Warehouse[]) =>
+      this.warehouseOptions.set(warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id }))),
+    );
+
     this.load(true);
   }
 
@@ -219,10 +238,25 @@ export class ItemListPage {
     this.router.navigate(['/items', item.id]);
   }
 
+  /**
+   * Opens the adjustment beside the list instead of navigating to /ledger. Stock corrections come
+   * in runs -- someone walks a shelf fixing what they find -- and the old round trip threw away the
+   * scroll position, the filters and the place in the list on every single one.
+   */
   protected adjustStock(item: Item, event: Event): void {
     event.stopPropagation();
-    this.router.navigate(['/ledger'], { queryParams: { itemId: item.id } });
+    this.adjustTarget.set({ id: item.id, code: item.code, name: item.name });
+    this.adjustDrawerOpen.set(true);
   }
+
+  protected onAdjustmentPosted(): void {
+    // The quantities on screen are now stale for the adjusted row, so re-read the current page.
+    this.load(true);
+  }
+
+  protected readonly adjustDrawerOpen = signal(false);
+  protected readonly adjustTarget = signal<{ id: string; code: string; name: string } | null>(null);
+  protected readonly warehouseOptions = signal<{ label: string; value: string }[]>([]);
 
   private load(reset: boolean): void {
     if (reset) {
