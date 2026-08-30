@@ -196,6 +196,11 @@
 // Bilingual-content fields (e.g. an Arabic name input) always render right-to-left for their own
 // text, independent of the overall app direction -- an English-UI user typing an Arabic name
 // still wants that field to display RTL. Replaces the old per-input hardcoded `dir="rtl"` attribute.
+// `right` rather than the logical `end` on purpose, and not an oversight: this rule sets its own
+// `direction: rtl`, so `end` would resolve to right anyway -- identical rendering, but it would
+// silently start following the page direction if that line were ever dropped. The physical value
+// says what is actually meant, which is that this field is right-aligned because its content is
+// Arabic, not because the surrounding UI happens to be.
 .gl-rtl-field {
   direction: rtl;
   text-align: right;
