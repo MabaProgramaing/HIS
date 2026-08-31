@@ -740,6 +740,9 @@ form[class*='-tab__inline-form'],
   flex-direction: column;
   gap: var(--gl-space-4);
   max-width: 100%;
+  // A flex column's items default to min-width:auto, so one wide table inside a tab stretches the
+  // whole chart and the banner with it. This keeps any overflow inside the tab that caused it.
+  min-width: 0;
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
@@ -775,6 +778,13 @@ form[class*='-tab__inline-form'],
 .patient-chart__sticky {
   position: sticky;
   top: 0;
+
+  // On a short viewport (phone landscape, a split window) the header is a large fraction of the
+  // screen, and pinning it leaves nothing to read. It scrolls away there instead.
+  @media (max-height: 640px) {
+    position: static;
+  }
+
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -785,7 +795,7 @@ form[class*='-tab__inline-form'],
 
 .patient-banner {
   display: grid;
-  grid-template-columns: minmax(14rem, auto) 1fr auto;
+  grid-template-columns: minmax(12rem, auto) minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--gl-space-4);
   background: var(--gl-color-bg);
@@ -796,8 +806,26 @@ form[class*='-tab__inline-form'],
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 
-  @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
+  // Nothing in the banner may widen it. Every child is a grid item with content that can run long --
+  // a long name, a long encounter reason -- and without this they push the banner past the viewport
+  // instead of truncating inside it.
+  > * {
+    min-width: 0;
+  }
+
+  // The actions column cannot shrink (it is nowrap), so at this width it stops competing with the
+  // chip strip and moves under the identity block instead.
+  @media (max-width: 1250px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .patient-banner__context {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--gl-space-3);
   }
 }
 
@@ -824,6 +852,9 @@ form[class*='-tab__inline-form'],
   font-size: var(--gl-font-size-lg);
   font-weight: 700;
   line-height: 1.2;
+  // A long name is allowed to wrap rather than force a scrollbar, but never mid-word.
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
 .patient-banner__name-ar {
@@ -863,6 +894,23 @@ form[class*='-tab__inline-form'],
   gap: var(--gl-space-2);
   align-items: stretch;
   min-width: 0;
+
+  // Stacked chips are what made the sticky header eat two thirds of a phone screen. Below the
+  // width where two of them fit side by side they become one swipeable row, so the header stays a
+  // predictable height no matter how many context chips a patient has.
+  @media (max-width: 1024px) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    padding-bottom: var(--gl-space-1);
+    -webkit-overflow-scrolling: touch;
+
+    .patient-banner__chip {
+      flex: 0 0 min(17rem, 78%);
+      scroll-snap-align: start;
+    }
+  }
 }
 
 .patient-banner__chip {
@@ -873,8 +921,9 @@ form[class*='-tab__inline-form'],
   text-align: start;
   appearance: none;
   font-family: inherit;
-  min-width: 9rem;
-  max-width: 22rem;
+  flex: 1 1 auto;
+  min-width: min(9rem, 100%);
+  max-width: 100%;
   padding: var(--gl-space-2) var(--gl-space-3);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
@@ -959,8 +1008,8 @@ span.patient-banner__chip {
 .patient-banner__actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--gl-space-3);
-  white-space: nowrap;
 }
 
 .patient-banner__link {
@@ -984,9 +1033,11 @@ span.patient-banner__chip {
   border-radius: var(--gl-radius);
   font-family: var(--gl-font-family);
 
+  // A fixed 20rem floor here put a 320px box inside a 360px phone and scrolled the whole chart
+  // sideways. It still wants to be wide, but never wider than what it is sitting in.
   > gl-input {
     flex: 1;
-    min-width: 20rem;
+    min-width: min(20rem, 100%);
   }
 }
 
@@ -1006,7 +1057,8 @@ span.patient-banner__chip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+  gap: var(--gl-space-2) var(--gl-space-4);
   border-bottom: 1px solid var(--gl-color-border);
 }
 
@@ -1047,6 +1099,46 @@ span.patient-banner__chip {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gl-space-1);
+}
+
+// The tab strip is inside sticky chrome, so wrapping ten tabs onto five rows eats the screen the
+// chart is supposed to be showing. Below this width both strips scroll sideways instead, which
+// keeps the header a fixed, small height no matter how many tabs or groups the chart has.
+@media (max-width: 1024px) {
+  .chart-nav__tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: var(--gl-space-1);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chart-nav__tab {
+    flex: 0 0 auto;
+  }
+
+  // The groups scroll sideways, so the trailing action can stay on the same row instead of
+  // wrapping onto one of its own and costing another 42px of pinned header. It must keep its own
+  // width though -- squeezed to 92px its label wrapped onto two lines and the row grew right back.
+  .chart-nav {
+    flex-wrap: nowrap;
+
+    > :not(.chart-nav__groups) {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+  }
+
+  .chart-nav__groups {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    min-width: 0;
+  }
+
+  .chart-nav__group {
+    flex: 0 0 auto;
+  }
 }
 
 .chart-nav__tab {
@@ -4001,10 +4093,18 @@ body {
     linear-gradient(135deg, color-mix(in srgb, var(--gl-color-primary-soft) 60%, #ffffff) 0%, #ffffff 34%);
   box-shadow: var(--gl-shadow-card-hover);
   padding: var(--gl-space-4) var(--gl-space-5);
+
+  // This block lands after the layout rules, so the narrow-screen padding has to be restated here
+  // or the roomier redesign padding wins and eats the width on a phone.
+  @media (max-width: 760px) {
+    padding: var(--gl-space-3);
+  }
 }
 
 .patient-banner__name {
-  font-size: 1.35rem;
+  // Fluid rather than fixed: the name is the largest thing in the banner, so it is what pushes a
+  // narrow screen over the edge first.
+  font-size: clamp(1.05rem, 0.85rem + 1vw, 1.35rem);
   font-weight: 800;
   letter-spacing: -0.015em;
 }
