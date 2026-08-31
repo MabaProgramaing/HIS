@@ -76,7 +76,7 @@ import { RequisitionService } from './requisition.service';
               <input pInputText formControlName="businessPurpose" />
             </label>
 
-            <div class="requisition-form__section-title">{{ 'requisitions.lines' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'requisitions.lines' | translate }}</h2>
             <div formArrayName="lines" class="requisition-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="requisition-form__line">

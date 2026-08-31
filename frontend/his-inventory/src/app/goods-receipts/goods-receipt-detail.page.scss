@@ -1,51 +1,8 @@
 @use '../shared/inventory-page' as page;
 
-.goods-receipt-detail {
-  @include page.shell;
-}
-
-.goods-receipt-detail__header {
-  @include page.page-header;
-}
-
-.goods-receipt-detail__subtitle {
-  @include page.page-subtitle;
-}
-
-.goods-receipt-detail__back {
-  font-size: 0.875rem;
-}
-
-.goods-receipt-detail__header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-}
-
-.goods-receipt-detail__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: var(--gl-space-4);
-}
-
-.goods-receipt-detail__meta {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--gl-space-2) 1rem;
-  margin: 0;
-
-  dt {
-    font-weight: 600;
-  }
-
-  dd {
-    margin: 0;
-  }
-}
-
 .goods-receipt-detail__resolution-note {
-  font-size: 0.8125rem;
-  opacity: 0.75;
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
 }
 
 .goods-receipt-detail__resolve-form {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,8 +10,13 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import {
   DepartmentRequisition,
   DepartmentRequisitionLine,
@@ -42,6 +47,10 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    SkeletonModule,
+    TabsModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -56,172 +65,174 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
   ],
   template: `
     <his-inventory-page bare>
-      <div class="requisition-detail">
-        @if (loading()) {
-          <p>{{ 'common.loading' | translate }}</p>
-        } @else if (requisition(); as requisition) {
-          <header class="requisition-detail__header">
-            <div>
-              <a routerLink="/department-requisitions" class="requisition-detail__back">
-                {{ 'nav.departmentRequisitions' | translate }}
-              </a>
-              <h1>{{ requisition.number }}</h1>
-              <p class="requisition-detail__subtitle">
-                {{ requisition.requestingWarehouseName | localizedName: requisition.requestingWarehouseArabicName }}
-                &larr;
-                {{ requisition.supplyingWarehouseName | localizedName: requisition.supplyingWarehouseArabicName }}
-              </p>
+      @if (loading()) {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
+      } @else if (requisition(); as requisition) {
+        <his-inventory-detail-page
+          [title]="requisition.number"
+          backLink="/department-requisitions"
+          [backLabel]="'nav.departmentRequisitions' | translate"
+        >
+          <span detail-subtitle>
+            {{ requisition.requestingWarehouseName | localizedName: requisition.requestingWarehouseArabicName }}
+            &larr;
+            {{ requisition.supplyingWarehouseName | localizedName: requisition.supplyingWarehouseArabicName }}
+          </span>
+
+          <p-tag
+            detail-status
+            [severity]="severity(requisition.status)"
+            [value]="'requisitions58.statusValue.' + requisition.status | translate"
+          />
+
+          <his-inventory-record-actions detail-actions [actions]="actions()" />
+
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'requisitions58.priority' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ 'requisitions58.priorityValue.' + requisition.priority | translate }}
+              </span>
             </div>
-
-            <div class="requisition-detail__header-actions">
-              <p-tag
-                [severity]="severity(requisition.status)"
-                [value]="'requisitions58.statusValue.' + requisition.status | translate"
-              />
-
-              @if (requisition.status === 'Requested' && permissionService.hasPermission('inventory:department-requisitions:approve')) {
-                <p-button [loading]="acting()" [label]="'requisitions58.approve' | translate" (onClick)="approve(requisition, true)" />
-                <p-button
-                  severity="danger"
-                  [outlined]="true"
-                  [loading]="acting()"
-                  [label]="'requisitions58.reject' | translate"
-                  (onClick)="approve(requisition, false)"
-                />
-              }
-
-              @if (requisition.status === 'Approved' && permissionService.hasPermission('inventory:picking:write')) {
-                <p-button
-                  [loading]="acting()"
-                  [label]="'requisitions58.generatePickList' | translate"
-                  (onClick)="generatePickList(requisition)"
-                />
-              }
-
-              @if (requisition.status === 'InTransit' && permissionService.hasPermission('inventory:transfers:receive')) {
-                <p-button
-                  [loading]="acting()"
-                  [label]="'requisitions58.confirmReceipt' | translate"
-                  (onClick)="confirmReceipt(requisition)"
-                />
-              }
-
-              @if (canClose(requisition) && permissionService.hasPermission('inventory:department-requisitions:write')) {
-                <p-button
-                  severity="secondary"
-                  [outlined]="true"
-                  [loading]="acting()"
-                  [label]="'requisitions58.close' | translate"
-                  (onClick)="openClose()"
-                />
-              }
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'requisitions58.neededBy' | translate }}</span>
+              <span class="inventory-facts__value">{{ requisition.neededByDate || '&mdash;' }}</span>
             </div>
-          </header>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'requisitions58.destination' | translate }}</span>
+              <span class="inventory-facts__value">{{ requisition.destinationLocationName || '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'requisitions58.costCentre' | translate }}</span>
+              <span class="inventory-facts__value">{{ requisition.costCenterReference || '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'requisitions58.requestedBy' | translate }}</span>
+              <span class="inventory-facts__value">{{ requisition.requestedByUserName || '&mdash;' }}</span>
+            </div>
+          </ng-container>
 
-          @if (requisition.status === 'InTransit') {
-            <p-message severity="warn" [closable]="false">
-              {{ 'requisitions58.inTransitNotice' | translate }}
-            </p-message>
-          }
+          <ng-container detail-banners>
+            @if (requisition.status === 'InTransit') {
+              <p-message severity="warn" [closable]="false">{{ 'requisitions58.inTransitNotice' | translate }}</p-message>
+            }
 
-          @if (requisition.hasBackorder) {
-            <p-message severity="warn" [closable]="false">
-              {{ 'requisitions58.backorderNotice' | translate }}
-            </p-message>
-          }
+            @if (requisition.hasBackorder) {
+              <p-message severity="warn" [closable]="false">{{ 'requisitions58.backorderNotice' | translate }}</p-message>
+            }
 
-          <div class="requisition-detail__grid">
-            <p-card [header]="'requisitions58.detailsHeader' | translate">
-              <dl class="requisition-detail__meta">
-                <dt>{{ 'requisitions58.priority' | translate }}</dt>
-                <dd>{{ 'requisitions58.priorityValue.' + requisition.priority | translate }}</dd>
+            @if (requisition.closureExplanation) {
+              <p-message severity="info" [closable]="false">
+                {{ 'requisitions58.closureExplanation' | translate }}: {{ requisition.closureExplanation }}
+              </p-message>
+            }
+          </ng-container>
 
-                <dt>{{ 'requisitions58.neededBy' | translate }}</dt>
-                <dd>{{ requisition.neededByDate || '—' }}</dd>
+          <p-tabs value="lines">
+            <p-tablist>
+              <p-tab value="lines">
+                {{ 'requisitions58.linesHeader' | translate }}
+                <span class="inventory-tab-count">{{ requisition.lines.length }}</span>
+              </p-tab>
+              <p-tab value="custody">{{ 'requisitions58.custodyHeader' | translate }}</p-tab>
+            </p-tablist>
 
-                <dt>{{ 'requisitions58.costCentre' | translate }}</dt>
-                <dd>{{ requisition.costCenterReference || '—' }}</dd>
+            <p-tabpanels>
+              <p-tabpanel value="lines">
+                <p-table [value]="requisition.lines" dataKey="id" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'common.item' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'requisitions58.requested' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'requisitions58.issued' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'requisitions58.unfulfilled' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'requisitions58.outstanding' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'requisitions58.availableAtSupplier' | translate }}</th>
+                      <th></th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-line>
+                    <tr>
+                      <td>
+                        <div class="inventory-identity">
+                          <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                          <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                        </div>
+                      </td>
+                      <td class="inventory-numeric">{{ line.requestedQuantity | number: '1.0-4' }}</td>
+                      <td class="inventory-numeric">{{ line.issuedQuantity | number: '1.0-4' }}</td>
+                      <td class="inventory-numeric">
+                        {{ line.unfulfilledQuantity | number: '1.0-4' }}
+                        @if (line.unfulfilledReason) {
+                          <div class="requisition-detail__reason">{{ line.unfulfilledReason }}</div>
+                        }
+                      </td>
+                      <td class="inventory-numeric">
+                        @if (line.outstandingQuantity > 0) {
+                          <p-tag severity="warn" [value]="line.outstandingQuantity" />
+                        } @else {
+                          &mdash;
+                        }
+                      </td>
+                      <td class="inventory-numeric">{{ line.availableAtSupplier | number: '1.0-4' }}</td>
+                      <td>
+                        @if (
+                          line.outstandingQuantity > 0 &&
+                          permissionService.hasPermission('inventory:department-requisitions:write')
+                        ) {
+                          <p-button
+                            [text]="true"
+                            [label]="'requisitions58.writeOff' | translate"
+                            (onClick)="openWriteOff(line)"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </p-tabpanel>
 
-                <dt>{{ 'requisitions58.destination' | translate }}</dt>
-                <dd>{{ requisition.destinationLocationName || '—' }}</dd>
-
-                <dt>{{ 'common.notes' | translate }}</dt>
-                <dd>{{ requisition.notes || '—' }}</dd>
-              </dl>
-            </p-card>
-
-            <p-card [header]="'requisitions58.custodyHeader' | translate">
-              <dl class="requisition-detail__meta">
-                <dt>{{ 'requisitions58.requestedBy' | translate }}</dt>
-                <dd>{{ requisition.requestedByUserName || '—' }}</dd>
-
-                <dt>{{ 'requisitions58.issuedBy' | translate }}</dt>
-                <dd>{{ requisition.issuedByUserName || '—' }}</dd>
-
-                <dt>{{ 'requisitions58.issuedAt' | translate }}</dt>
-                <dd>{{ requisition.issuedAt ? (requisition.issuedAt | date: 'medium') : '—' }}</dd>
-
-                <dt>{{ 'requisitions58.receivedBy' | translate }}</dt>
-                <dd>{{ requisition.receivedByUserName || '—' }}</dd>
-
-                <dt>{{ 'requisitions58.receivedAt' | translate }}</dt>
-                <dd>{{ requisition.receivedAt ? (requisition.receivedAt | date: 'medium') : '—' }}</dd>
-
-                <dt>{{ 'requisitions58.closureExplanation' | translate }}</dt>
-                <dd>{{ requisition.closureExplanation || '—' }}</dd>
-              </dl>
-            </p-card>
-          </div>
-
-          <p-card [header]="'requisitions58.linesHeader' | translate">
-            <p-table [value]="requisition.lines" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'requisitions58.requested' | translate }}</th>
-                  <th>{{ 'requisitions58.issued' | translate }}</th>
-                  <th>{{ 'requisitions58.unfulfilled' | translate }}</th>
-                  <th>{{ 'requisitions58.outstanding' | translate }}</th>
-                  <th>{{ 'requisitions58.availableAtSupplier' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.requestedQuantity | number: '1.0-4' }}</td>
-                  <td>{{ line.issuedQuantity | number: '1.0-4' }}</td>
-                  <td>
-                    {{ line.unfulfilledQuantity | number: '1.0-4' }}
-                    @if (line.unfulfilledReason) {
-                      <div class="requisition-detail__reason">{{ line.unfulfilledReason }}</div>
-                    }
-                  </td>
-                  <td>
-                    @if (line.outstandingQuantity > 0) {
-                      <p-tag severity="warn" [value]="line.outstandingQuantity" />
-                    } @else {
-                      —
-                    }
-                  </td>
-                  <td>{{ line.availableAtSupplier | number: '1.0-4' }}</td>
-                  <td>
-                    @if (line.outstandingQuantity > 0 && permissionService.hasPermission('inventory:department-requisitions:write')) {
-                      <p-button
-                        [text]="true"
-                        [label]="'requisitions58.writeOff' | translate"
-                        (onClick)="openWriteOff(line)"
-                      />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </p-card>
-        } @else {
-          <p>{{ 'requisitions58.notFound' | translate }}</p>
-        }
-      </div>
+              <p-tabpanel value="custody">
+                <dl class="inventory-facts inventory-facts--stacked">
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'requisitions58.issuedBy' | translate }}</dt>
+                    <dd class="inventory-facts__value">{{ requisition.issuedByUserName || '&mdash;' }}</dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'requisitions58.issuedAt' | translate }}</dt>
+                    <dd class="inventory-facts__value">
+                      {{ requisition.issuedAt ? (requisition.issuedAt | date: 'medium') : '&mdash;' }}
+                    </dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'requisitions58.receivedBy' | translate }}</dt>
+                    <dd class="inventory-facts__value">{{ requisition.receivedByUserName || '&mdash;' }}</dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'requisitions58.receivedAt' | translate }}</dt>
+                    <dd class="inventory-facts__value">
+                      {{ requisition.receivedAt ? (requisition.receivedAt | date: 'medium') : '&mdash;' }}
+                    </dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'common.notes' | translate }}</dt>
+                    <dd class="inventory-facts__value">{{ requisition.notes || '&mdash;' }}</dd>
+                  </div>
+                </dl>
+              </p-tabpanel>
+            </p-tabpanels>
+          </p-tabs>
+        </his-inventory-detail-page>
+      } @else {
+        <div class="inventory-empty">
+          <p class="inventory-empty__title">{{ 'requisitions58.notFound' | translate }}</p>
+          <a routerLink="/department-requisitions">{{ 'nav.departmentRequisitions' | translate }}</a>
+        </div>
+      }
 
       <p-dialog
         [visible]="!!writingOff()"
@@ -347,6 +358,64 @@ export class RequisitionDetailPage {
       this.loading.set(false);
     }
   }
+
+  /**
+   * Requested -> Approved -> InTransit -> Received -> Closed, one move per stop. Rejecting is the
+   * exception at the approval fork, so it goes to the overflow instead of standing beside Approve.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const requisition = this.requisition();
+
+    if (!requisition) {
+      return { primary: null, overflow: [] };
+    }
+
+    const busy = this.acting();
+
+    if (
+      requisition.status === 'Requested' &&
+      this.permissionService.hasPermission('inventory:department-requisitions:approve')
+    ) {
+      return {
+        primary: { labelKey: 'requisitions58.approve', busy, run: () => this.approve(requisition, true) },
+        overflow: [
+          {
+            label: this.translate.instant('requisitions58.reject'),
+            icon: 'pi pi-ban',
+            styleClass: 'inventory-menu-item--danger',
+            command: () => this.approve(requisition, false),
+          },
+        ],
+      };
+    }
+
+    if (requisition.status === 'Approved' && this.permissionService.hasPermission('inventory:picking:write')) {
+      return {
+        primary: { labelKey: 'requisitions58.generatePickList', busy, run: () => this.generatePickList(requisition) },
+        overflow: [],
+      };
+    }
+
+    if (requisition.status === 'InTransit' && this.permissionService.hasPermission('inventory:transfers:receive')) {
+      return {
+        primary: { labelKey: 'requisitions58.confirmReceipt', busy, run: () => this.confirmReceipt(requisition) },
+        overflow: [],
+      };
+    }
+
+    if (
+      this.canClose(requisition) &&
+      this.permissionService.hasPermission('inventory:department-requisitions:write')
+    ) {
+      return {
+        primary: null,
+        secondary: { labelKey: 'requisitions58.close', busy, run: () => this.openClose() },
+        overflow: [],
+      };
+    }
+
+    return { primary: null, overflow: [] };
+  });
 
   protected severity(status: DepartmentRequisitionStatus): TagSeverity {
     return STATUS_SEVERITY[status];

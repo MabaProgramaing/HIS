@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import {LanguageService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {LanguageService, LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +11,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { WarehouseService } from '../warehouses/warehouse.service';
@@ -27,6 +28,7 @@ import { ItemService } from './item.service';
     FormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryListPageComponent,
     ButtonModule,
     InputTextModule,
     IconFieldModule,
@@ -46,7 +48,17 @@ import { ItemService } from './item.service';
           actions icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
           }
 
-        <div class="item-list__toolbar">
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="items().length"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
           <p-iconfield class="item-list__search">
             <p-inputicon styleClass="pi pi-search" />
             <input
@@ -71,10 +83,9 @@ import { ItemService } from './item.service';
           >
             <ng-template #item let-option>{{ option.name | localizedName: option.arabicName }}</ng-template>
           </p-multiselect>
-        </div>
+        </ng-container>
 
-        <div class="item-list__card">
-          <p-table
+        <p-table
             [value]="items()"
             [loading]="loading()"
             dataKey="id"
@@ -153,21 +164,9 @@ import { ItemService } from './item.service';
                 </td>
               </tr>
             </ng-template>
-          </p-table>
-        </div>
-
-        @if (hasMore()) {
-          <div class="item-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
-      </his-inventory-page>
+        </p-table>
+      </his-inventory-list-page>
+    </his-inventory-page>
 
     <his-inventory-adjust-stock-drawer
       [(visible)]="adjustDrawerOpen"
@@ -181,7 +180,6 @@ import { ItemService } from './item.service';
 export class ItemListPage {
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
-  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
@@ -203,6 +201,13 @@ export class ItemListPage {
   protected readonly selectedTagIds = signal<string[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /**
+   * Set when a load fails, so the list can say so in place of the table. Previously this was a
+   * toast: it vanished after a few seconds and left an empty table behind, which reads exactly like
+   * "this warehouse has no items" -- the one meaning it must never be confused with.
+   */
+  protected readonly loadError = signal<string | null>(null);
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -258,6 +263,35 @@ export class ItemListPage {
   protected readonly adjustTarget = signal<{ id: string; code: string; name: string } | null>(null);
   protected readonly warehouseOptions = signal<{ label: string; value: string }[]>([]);
 
+  /**
+   * What is currently narrowing the list, in words. Shown as chips beside the result count so a
+   * short list is explicable at a glance rather than only by re-reading every control.
+   */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const tagCount = this.selectedTagIds().length;
+    if (tagCount > 0) {
+      chips.push(`${this.translate.instant('items.list.tagFilterPlaceholder')} (${tagCount})`);
+    }
+
+    return chips;
+  });
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.selectedTagIds.set([]);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
     if (reset) {
       this.nextCursor = null;
@@ -265,6 +299,7 @@ export class ItemListPage {
     }
 
     this.loading.set(true);
+    this.loadError.set(null);
 
     this.itemService.list(this.search() || null, this.nextCursor, 20, this.selectedTagIds()).subscribe({
       next: (page) => {
@@ -274,7 +309,9 @@ export class ItemListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('items.list.loadError'));
+        // Rendered in place of the table by the list template, with a retry, rather than thrown at
+        // a toast that leaves the screen looking like an empty catalogue.
+        this.loadError.set(this.translate.instant('items.list.loadError'));
         this.loading.set(false);
       },
     });

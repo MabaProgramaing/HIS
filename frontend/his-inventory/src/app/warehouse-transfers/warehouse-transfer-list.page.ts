@@ -47,16 +47,6 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
           actions icon="pi pi-plus" [label]="'warehouseTransfers.list.newButton' | translate" routerLink="/warehouse-transfers/new" />
           }
 
-        <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
-              {{ 'warehouseTransfers.list.totalTransfers' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
-          </div>
-        </div>
-
         <div class="warehouse-transfer-list__filters">
           <p-iconfield class="warehouse-transfer-list__search">
             <p-inputicon styleClass="pi pi-search" />
@@ -170,8 +160,6 @@ export class WarehouseTransferListPage {
   protected readonly voidingId = signal<string | null>(null);
 
   protected readonly warehouseOptions = computed(() => this.warehouses());
-
-  protected readonly kpis = computed(() => ({ total: this.transfers().length }));
 
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;

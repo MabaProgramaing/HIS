@@ -6,8 +6,11 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { ProductRecall, ProductRecallStatus, RecallClassification, RecallImpact } from './recall.models';
 import { RecallService } from './recall.service';
 
@@ -40,6 +43,9 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    SkeletonModule,
+    TabsModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -51,133 +57,152 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
   ],
   template: `
     <his-inventory-page bare>
-      <div class="recall-detail">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'recalls.backToList' | translate"
-          routerLink="/recalls"
-        />
+      @if (recall(); as record) {
+        <his-inventory-detail-page
+          [title]="record.number"
+          backLink="/recalls"
+          [backLabel]="'recalls.backToList' | translate"
+        >
+          <span detail-subtitle>{{ record.itemCode }} &mdash; {{ record.itemName | localizedName: record.itemArabicName }}</span>
 
-        @if (recall(); as record) {
-          <header class="recall-detail__header">
-            <div class="recall-detail__title-row">
-              <h1>{{ record.number }}</h1>
-              <p-tag
-                [severity]="statusSeverity(record.status)"
-                [value]="'recalls.statusValue.' + record.status | translate"
-              />
-              <p-tag
-                [severity]="classificationSeverity(record.classification)"
-                [value]="'recalls.classificationValue.' + record.classification | translate"
-              />
+          <ng-container detail-status>
+            <p-tag [severity]="statusSeverity(record.status)" [value]="'recalls.statusValue.' + record.status | translate" />
+            <p-tag
+              [severity]="classificationSeverity(record.classification)"
+              [value]="'recalls.classificationValue.' + record.classification | translate"
+            />
+          </ng-container>
+
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.source' | translate }}</span>
+              <span class="inventory-facts__value">{{ 'recalls.sourceValue.' + record.source | translate }}</span>
             </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.externalReference' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.externalReference ?? '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.announcedAt' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.announcedAt | date: 'medium' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.activatedAt' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.activatedAt ? (record.activatedAt | date: 'medium') : '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'recalls.closedAt' | translate }}</span>
+              <span class="inventory-facts__value">{{ record.closedAt ? (record.closedAt | date: 'medium') : '&mdash;' }}</span>
+            </div>
+          </ng-container>
 
-            <dl class="recall-detail__meta">
-              <dt>{{ 'common.item' | translate }}</dt>
-              <dd>{{ record.itemCode }} — {{ record.itemName | localizedName: record.itemArabicName }}</dd>
+          <!-- The reason and the notice are why the recall exists, so they lead rather than sitting
+               as two rows part-way down a definition list. -->
+          <ng-container detail-banners>
+            <p-message severity="warn" [closable]="false">{{ record.reason }}</p-message>
+          </ng-container>
 
-              <dt>{{ 'recalls.source' | translate }}</dt>
-              <dd>{{ 'recalls.sourceValue.' + record.source | translate }}</dd>
-
-              <dt>{{ 'recalls.externalReference' | translate }}</dt>
-              <dd>{{ record.externalReference ?? '—' }}</dd>
-
-              <dt>{{ 'requisitions58.reason' | translate }}</dt>
-              <dd>{{ record.reason }}</dd>
-
-              <dt>{{ 'recalls.announcedAt' | translate }}</dt>
-              <dd>{{ record.announcedAt | date: 'medium' }}</dd>
-
-              <dt>{{ 'recalls.activatedAt' | translate }}</dt>
-              <dd>{{ record.activatedAt ? (record.activatedAt | date: 'medium') : '—' }}</dd>
-
-              <dt>{{ 'recalls.closedAt' | translate }}</dt>
-              <dd>{{ record.closedAt ? (record.closedAt | date: 'medium') : '—' }}</dd>
-            </dl>
-
-            @if (record.noticeText) {
-              <div class="recall-detail__card">
-                <div class="recall-detail__section-title">{{ 'recalls.noticeText' | translate }}</div>
-                <p>{{ record.noticeText }}</p>
-              </div>
-            }
-          </header>
+          @if (record.noticeText) {
+            <section class="inventory-section">
+              <h2 class="inventory-section-title">{{ 'recalls.noticeText' | translate }}</h2>
+              <p class="recall-detail__notice">{{ record.noticeText }}</p>
+            </section>
+          }
 
           @if (impact(); as report) {
-            <p-message severity="warn" [closable]="false">
-              {{ 'recalls.impactHint' | translate }}
-            </p-message>
+            <p-tabs value="patients">
+              <!-- Affected patients leads, not blocked lots. Blocking stock is housekeeping; a
+                   patient who already received a recalled lot is the reason anyone opens this page
+                   in a hurry. -->
+              <p-tablist>
+                <p-tab value="patients">
+                  {{ 'recalls.affectedPatients' | translate }}
+                  @if (report.affectedPatients.length) {
+                    <span class="inventory-tab-count">{{ report.affectedPatients.length }}</span>
+                  }
+                </p-tab>
+                <p-tab value="lots">
+                  {{ 'recalls.blockedLots' | translate }}
+                  @if (report.blockedLots.length) {
+                    <span class="inventory-tab-count">{{ report.blockedLots.length }}</span>
+                  }
+                </p-tab>
+              </p-tablist>
 
-            <div class="recall-detail__section-title">{{ 'recalls.blockedLots' | translate }}</div>
-            <div class="recall-detail__card">
-              <p-table [value]="report.blockedLots" dataKey="id" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'recalls.lotNumber' | translate }}</th>
-                    <th>{{ 'recalls.blocked' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-lot>
-                  <tr>
-                    <td>{{ lot.lotNumber ?? '—' }}</td>
-                    <td>{{ lot.quantityBlocked | number: '1.0-4' }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="2">
-                      <div class="inventory-empty">
-                        <p class="inventory-empty__title">{{ 'recalls.noBlockedLots' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+              <p-tabpanels>
+                <p-tabpanel value="patients">
+                  <p-table [value]="report.affectedPatients" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'recalls.patientId' | translate }}</th>
+                        <th>{{ 'recalls.lotNumber' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                        <th>{{ 'recalls.consumedAt' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-patient>
+                      <tr>
+                        <td>{{ patient.patientId }}</td>
+                        <td>{{ patient.lotNumber ?? '&mdash;' }}</td>
+                        <td class="inventory-numeric">{{ patient.quantity | number: '1.0-4' }}</td>
+                        <td>{{ patient.consumedAt | date: 'short' }}</td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="4">
+                          <div class="inventory-empty">
+                            <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">{{ 'recalls.noAffectedPatients' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </p-tabpanel>
 
-            <div class="recall-detail__section-title">
-              {{ 'recalls.affectedPatients' | translate }} ({{ report.affectedPatients.length }})
-            </div>
-            <div class="recall-detail__card">
-              <p-table [value]="report.affectedPatients" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'recalls.patientId' | translate }}</th>
-                    <th>{{ 'recalls.lotNumber' | translate }}</th>
-                    <th>{{ 'common.quantity' | translate }}</th>
-                    <th>{{ 'recalls.consumedAt' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-patient>
-                  <tr>
-                    <td>{{ patient.patientId }}</td>
-                    <td>{{ patient.lotNumber ?? '—' }}</td>
-                    <td>{{ patient.quantity | number: '1.0-4' }}</td>
-                    <td>{{ patient.consumedAt | date: 'short' }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="4">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'recalls.noAffectedPatients' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+                <p-tabpanel value="lots">
+                  <p-table [value]="report.blockedLots" dataKey="id" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'recalls.lotNumber' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'recalls.blocked' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-lot>
+                      <tr>
+                        <td>{{ lot.lotNumber ?? '&mdash;' }}</td>
+                        <td class="inventory-numeric">{{ lot.quantityBlocked | number: '1.0-4' }}</td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="2">
+                          <div class="inventory-empty">
+                            <p class="inventory-empty__title">{{ 'recalls.noBlockedLots' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </p-tabpanel>
+              </p-tabpanels>
+            </p-tabs>
           }
-        } @else if (!loading()) {
-          <div class="inventory-empty">
-            <span class="inventory-empty__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
-            <p class="inventory-empty__title">{{ 'recalls.notFound' | translate }}</p>
-          </div>
-        }
-      </div>
+        </his-inventory-detail-page>
+      } @else if (loading()) {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
+      } @else {
+        <div class="inventory-empty">
+          <span class="inventory-empty__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
+          <p class="inventory-empty__title">{{ 'recalls.notFound' | translate }}</p>
+          <a routerLink="/recalls">{{ 'recalls.backToList' | translate }}</a>
+        </div>
+      }
     </his-inventory-page>
   `,
   styleUrl: './recall-detail.page.scss',

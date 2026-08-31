@@ -6,7 +6,12 @@
 @mixin shell {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-6);
+
+  // 2rem between major sections rather than the old uniform 1.5rem. A single gap everywhere is why
+  // pages read as one undifferentiated stack: nothing tells the eye where the filter bar ends and
+  // the data begins. Sections breathe at 2rem, blocks inside them at 1rem -- the grouping is what
+  // lets someone parse a page without reading it.
+  gap: var(--gl-space-8);
 
   // Below roughly 1900px the page uses its whole column; above that the cap engages so headers and
   // prose do not run to absurd line lengths on an ultrawide. Form pages are unaffected either way
@@ -33,9 +38,12 @@
   gap: var(--gl-space-4);
   flex-wrap: wrap;
 
+  // xl rather than 2xl. 2rem is display size: on a screen whose job is showing data it made the
+  // page title the loudest thing present, competing with the KPI values (also 2xl) beside it.
+  // The title only has to say where you are, not dominate.
   h1 {
     margin: 0;
-    font-size: var(--gl-font-size-2xl);
+    font-size: var(--gl-font-size-xl);
     font-weight: var(--gl-font-weight-bold);
     line-height: var(--gl-line-height-tight);
     letter-spacing: var(--gl-letter-spacing-tight);
@@ -48,15 +56,49 @@
   font-size: var(--gl-font-size-sm);
 }
 
+// A resting surface: border only, no shadow.
+//
+// Shadow was doing the wrong job here. A list page carries a filter bar, four KPI cards and a table
+// card, so shadowing every resting surface put a dozen soft rectangles on one screen -- texture that
+// reads as busy and, worse, competes with the status colour that is the only thing on a clinical
+// screen that genuinely needs to be noticed. The border already separates the card from the tinted
+// canvas; the shadow was adding noise, not information.
 @mixin card {
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
+}
 
-  // --gl-shadow-card exists precisely for this and was never wired up: it is the softer, cooler
-  // pair tuned for white cards on the tinted canvas, where the generic --gl-shadow-sm reads as a
-  // grey smudge. It also has a dark-theme value, which --gl-shadow-sm does not.
+// For the things that genuinely float above the page -- dialogs, drawers, popovers, a sticky form
+// footer. Elevation should mean "this is on top of that", so it is worth keeping for the few cases
+// where it is literally true.
+@mixin raised {
+  @include card;
   box-shadow: var(--gl-shadow-card);
+}
+
+// A run of label/value pairs summarising a record, for the top of a detail page. Replaces the
+// definition-list card most detail pages open with, so the answer to "what is this" fits above the
+// fold instead of occupying the first screenful.
+@mixin fact-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-4) var(--gl-space-8);
+  margin: 0;
+  padding-block: var(--gl-space-4);
+  border-block: 1px solid var(--gl-color-border);
+}
+
+// A section heading that actually reads as one. The old treatment was smaller than body text,
+// uppercase, letter-spaced and muted -- a heading that recedes beneath its own content. Uppercase
+// is also lost entirely in Arabic, which has no case, so the RTL locale silently got no heading
+// distinction at all. Weight and spacing carry it instead.
+@mixin section-title {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: var(--gl-line-height-snug);
+  color: var(--gl-color-text);
 }
 
 @mixin filter-bar {

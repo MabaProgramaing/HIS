@@ -5,18 +5,6 @@
   @include page.shell;
 }
 
-.item-list__header {
-  @include page.page-header;
-}
-
-.item-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.item-list__toolbar {
-  @include page.filter-bar;
-}
-
 .item-list__search {
   flex: 1;
   min-width: 16rem;
@@ -40,11 +28,6 @@
   color: var(--gl-color-text-muted);
 }
 
-.item-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .item-list__row {
   @include layout.clickable-row;
 }
@@ -66,9 +49,4 @@
 
 .item-list__empty {
   @include page.empty-state;
-}
-
-.item-list__load-more {
-  display: flex;
-  justify-content: center;
 }

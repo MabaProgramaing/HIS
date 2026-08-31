@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
@@ -6,8 +6,13 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import { SupplierReturn, SupplierReturnStatus } from './quality.models';
 import { SupplierReturnService } from './quality.service';
 
@@ -25,6 +30,10 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    SkeletonModule,
+    TabsModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -36,124 +45,145 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
   ],
   template: `
     <his-inventory-page bare>
-      <div class="supplier-return-detail">
-        @if (loading()) {
-          <p>{{ 'common.loading' | translate }}</p>
-        } @else if (supplierReturn(); as supplierReturn) {
-          <header class="supplier-return-detail__header">
-            <div>
-              <a routerLink="/supplier-returns" class="supplier-return-detail__back">{{ 'nav.supplierReturns' | translate }}</a>
-              <h1>{{ supplierReturn.number }}</h1>
-              <p class="supplier-return-detail__subtitle">
-                {{ supplierReturn.supplierName | localizedName: supplierReturn.supplierArabicName }}
-                &middot; {{ 'quality.returnReason.' + supplierReturn.reason | translate }}
-              </p>
+      @if (loading()) {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
+      } @else if (supplierReturn(); as supplierReturn) {
+        <his-inventory-detail-page
+          [title]="supplierReturn.number"
+          backLink="/supplier-returns"
+          [backLabel]="'nav.supplierReturns' | translate"
+        >
+          <span detail-subtitle>
+            {{ supplierReturn.supplierName | localizedName: supplierReturn.supplierArabicName }}
+            &middot; {{ 'quality.returnReason.' + supplierReturn.reason | translate }}
+          </span>
+
+          <p-tag
+            detail-status
+            [severity]="severity(supplierReturn.status)"
+            [value]="'quality.returnStatus.' + supplierReturn.status | translate"
+          />
+
+          <his-inventory-record-actions detail-actions [actions]="actions()" />
+
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ supplierReturn.warehouseName | localizedName: supplierReturn.warehouseArabicName }}
+              </span>
             </div>
-
-            <div class="supplier-return-detail__header-actions">
-              <p-tag
-                [severity]="severity(supplierReturn.status)"
-                [value]="'quality.returnStatus.' + supplierReturn.status | translate"
-              />
-
-              @if (supplierReturn.status === 'Draft' && permissionService.hasPermission('inventory:supplier-returns:write')) {
-                <p-button
-                  [loading]="completing()"
-                  [label]="'quality.supplierReturns.complete' | translate"
-                  (onClick)="complete(supplierReturn)"
-                />
-                <p-button
-                  severity="danger"
-                  [outlined]="true"
-                  [loading]="cancelling()"
-                  [label]="'common.cancel' | translate"
-                  (onClick)="cancel(supplierReturn)"
-                />
-              }
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.quantity' | translate }}</span>
+              <span class="inventory-facts__value">{{ supplierReturn.totalQuantity | number: '1.0-4' }}</span>
             </div>
-          </header>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'quality.supplierReturns.totalValue' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ supplierReturn.totalValue !== null ? (supplierReturn.totalValue | number: '1.2-2') : '&mdash;' }}
+              </span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.reference' | translate }}</span>
+              <span class="inventory-facts__value">{{ supplierReturn.referenceNumber || '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'quality.supplierReturns.completedAt' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ supplierReturn.completedAt ? (supplierReturn.completedAt | date: 'medium') : '&mdash;' }}
+              </span>
+            </div>
+          </ng-container>
 
-          <div class="supplier-return-detail__grid">
-            <p-card [header]="'quality.supplierReturns.detailsHeader' | translate">
-              <dl class="supplier-return-detail__meta">
-                <dt>{{ 'common.warehouse' | translate }}</dt>
-                <dd>{{ supplierReturn.warehouseName | localizedName: supplierReturn.warehouseArabicName }}</dd>
+          <p-tabs value="lines">
+            <p-tablist>
+              <p-tab value="lines">
+                {{ 'quality.supplierReturns.linesHeader' | translate }}
+                <span class="inventory-tab-count">{{ supplierReturn.lines.length }}</span>
+              </p-tab>
+              <p-tab value="linkage">{{ 'quality.supplierReturns.linkageHeader' | translate }}</p-tab>
+            </p-tablist>
 
-                <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>
-                <dd>{{ supplierReturn.referenceNumber || '—' }}</dd>
+            <p-tabpanels>
+              <p-tabpanel value="lines">
+                <p-table [value]="supplierReturn.lines" dataKey="id" styleClass="inventory-table">
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'common.item' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                      <th>{{ 'quality.supplierReturns.fromStatus' | translate }}</th>
+                      <th>{{ 'expiringStock.lotNumber' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
+                      <th>{{ 'quality.supplierReturns.condition' | translate }}</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-line>
+                    <tr>
+                      <td>
+                        <div class="inventory-identity">
+                          <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                          <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                        </div>
+                      </td>
+                      <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
+                      <td>{{ 'stockStatus.' + line.fromStatus | translate }}</td>
+                      <td>{{ line.lotNumber || '&mdash;' }}</td>
+                      <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
+                      <td>{{ line.conditionNote || '&mdash;' }}</td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </p-tabpanel>
 
-                <dt>{{ 'quality.supplierReturns.completedAt' | translate }}</dt>
-                <dd>{{ supplierReturn.completedAt ? (supplierReturn.completedAt | date: 'medium') : '—' }}</dd>
-
-                <dt>{{ 'common.quantity' | translate }}</dt>
-                <dd>{{ supplierReturn.totalQuantity | number: '1.0-4' }}</dd>
-
-                <dt>{{ 'quality.supplierReturns.totalValue' | translate }}</dt>
-                <dd>{{ supplierReturn.totalValue !== null ? (supplierReturn.totalValue | number: '1.2-2') : '—' }}</dd>
-
-                <dt>{{ 'common.notes' | translate }}</dt>
-                <dd>{{ supplierReturn.notes || '—' }}</dd>
-              </dl>
-            </p-card>
-
-            <p-card [header]="'quality.supplierReturns.linkageHeader' | translate">
-              <dl class="supplier-return-detail__meta">
-                <dt>{{ 'nav.goodsReceipts' | translate }}</dt>
-                <dd>
-                  @if (supplierReturn.sourceGoodsReceiptId) {
-                    <a [routerLink]="['/goods-receipts', supplierReturn.sourceGoodsReceiptId]">
-                      {{ supplierReturn.sourceGoodsReceiptNumber }}
-                    </a>
-                  } @else {
-                    —
-                  }
-                </dd>
-
-                <dt>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</dt>
-                <dd>
-                  @if (supplierReturn.purchaseOrderId) {
-                    <a [routerLink]="['/purchase-orders', supplierReturn.purchaseOrderId]">
-                      {{ supplierReturn.purchaseOrderNumber }}
-                    </a>
-                  } @else {
-                    —
-                  }
-                </dd>
-
-                <dt>{{ 'nav.qualityInspections' | translate }}</dt>
-                <dd>{{ supplierReturn.qualityInspectionNumber || '—' }}</dd>
-              </dl>
-            </p-card>
-          </div>
-
-          <p-card [header]="'quality.supplierReturns.linesHeader' | translate">
-            <p-table [value]="supplierReturn.lines" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'common.quantity' | translate }}</th>
-                  <th>{{ 'quality.supplierReturns.fromStatus' | translate }}</th>
-                  <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                  <th>{{ 'stockValuation.unitCost' | translate }}</th>
-                  <th>{{ 'quality.supplierReturns.condition' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.quantity | number: '1.0-4' }}</td>
-                  <td>{{ 'stockStatus.' + line.fromStatus | translate }}</td>
-                  <td>{{ line.lotNumber || '—' }}</td>
-                  <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
-                  <td>{{ line.conditionNote || '—' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </p-card>
-        } @else {
-          <p>{{ 'quality.supplierReturns.notFound' | translate }}</p>
-        }
-      </div>
+              <p-tabpanel value="linkage">
+                <dl class="inventory-facts inventory-facts--stacked">
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'nav.goodsReceipts' | translate }}</dt>
+                    <dd class="inventory-facts__value">
+                      @if (supplierReturn.sourceGoodsReceiptId) {
+                        <a [routerLink]="['/goods-receipts', supplierReturn.sourceGoodsReceiptId]">
+                          {{ supplierReturn.sourceGoodsReceiptNumber }}
+                        </a>
+                      } @else {
+                        &mdash;
+                      }
+                    </dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'goodsReceipts.list.purchaseOrder' | translate }}</dt>
+                    <dd class="inventory-facts__value">
+                      @if (supplierReturn.purchaseOrderId) {
+                        <a [routerLink]="['/purchase-orders', supplierReturn.purchaseOrderId]">
+                          {{ supplierReturn.purchaseOrderNumber }}
+                        </a>
+                      } @else {
+                        &mdash;
+                      }
+                    </dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'nav.qualityInspections' | translate }}</dt>
+                    <dd class="inventory-facts__value">{{ supplierReturn.qualityInspectionNumber || '&mdash;' }}</dd>
+                  </div>
+                  <div class="inventory-facts__item">
+                    <dt class="inventory-facts__label">{{ 'common.notes' | translate }}</dt>
+                    <dd class="inventory-facts__value">{{ supplierReturn.notes || '&mdash;' }}</dd>
+                  </div>
+                </dl>
+              </p-tabpanel>
+            </p-tabpanels>
+          </p-tabs>
+        </his-inventory-detail-page>
+      } @else {
+        <div class="inventory-empty">
+          <p class="inventory-empty__title">{{ 'quality.supplierReturns.notFound' | translate }}</p>
+          <a routerLink="/supplier-returns">{{ 'nav.supplierReturns' | translate }}</a>
+        </div>
+      }
     </his-inventory-page>
   `,
   styleUrl: './supplier-return-detail.page.scss',
@@ -180,6 +210,39 @@ export class SupplierReturnDetailPage {
       this.loading.set(false);
     }
   }
+
+  /**
+   * A supplier return is only open while it is a Draft; once completed or cancelled the stock has
+   * already moved and there is nothing left to do here. Complete and Cancel used to sit side by
+   * side as equal-weight buttons, one of them irreversible.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const supplierReturn = this.supplierReturn();
+
+    if (!supplierReturn || supplierReturn.status !== 'Draft') {
+      return { primary: null, overflow: [] };
+    }
+
+    if (!this.permissionService.hasPermission('inventory:supplier-returns:write')) {
+      return { primary: null, overflow: [] };
+    }
+
+    return {
+      primary: {
+        labelKey: 'quality.supplierReturns.complete',
+        busy: this.completing(),
+        run: () => this.complete(supplierReturn),
+      },
+      overflow: [
+        {
+          label: this.translate.instant('common.cancel'),
+          icon: 'pi pi-times',
+          styleClass: 'inventory-menu-item--danger',
+          command: () => this.cancel(supplierReturn),
+        },
+      ],
+    };
+  });
 
   protected severity(status: SupplierReturnStatus): TagSeverity {
     return STATUS_SEVERITY[status];

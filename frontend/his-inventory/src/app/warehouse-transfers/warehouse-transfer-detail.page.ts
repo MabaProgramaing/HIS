@@ -4,65 +4,82 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { WarehouseTransfer } from './warehouse-transfer.models';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { WarehouseTransfer, WarehouseTransferStatus } from './warehouse-transfer.models';
 import { WarehouseTransferService } from './warehouse-transfer.service';
 
 @Component({
   selector: 'his-inventory-warehouse-transfer-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, InventoryPageComponent, DatePipe, ButtonModule, TableModule, TagModule, TranslatePipe, LocalizedNamePipe],
+  imports: [
+    RouterLink,
+    InventoryPageComponent,
+    InventoryDetailPageComponent,
+    DatePipe,
+    ButtonModule,
+    SkeletonModule,
+    TableModule,
+    TagModule,
+    TranslatePipe,
+    LocalizedNamePipe,
+  ],
   template: `
     <his-inventory-page bare>
       @if (transfer(); as transfer) {
-        <div class="warehouse-transfer-detail">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'warehouseTransfers.detail.back' | translate"
-            routerLink="/warehouse-transfers"
-          />
+        <his-inventory-detail-page
+          [title]="transfer.number"
+          backLink="/warehouse-transfers"
+          [backLabel]="'warehouseTransfers.detail.back' | translate"
+        >
+          <p-tag detail-status [severity]="statusSeverity(transfer.status)" [value]="transfer.status" />
 
-          <header class="warehouse-transfer-detail__header">
-            <div class="warehouse-transfer-detail__title-row">
-              <h1>{{ transfer.number }}</h1>
-              <p-tag class="warehouse-transfer-detail__status" severity="success" [value]="transfer.status" />
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.sourceWarehouse' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}
+              </span>
             </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.destinationWarehouse' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}
+              </span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.reference' | translate }}</span>
+              <span class="inventory-facts__value">{{ transfer.referenceNumber || '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.created' | translate }}</span>
+              <span class="inventory-facts__value">{{ transfer.createdAt | date: 'medium' }}</span>
+            </div>
+          </ng-container>
 
-            <dl class="warehouse-transfer-detail__meta">
-              <dt>{{ 'warehouseTransfers.detail.sourceWarehouse' | translate }}</dt>
-              <dd>{{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}</dd>
-              <dt>{{ 'warehouseTransfers.detail.destinationWarehouse' | translate }}</dt>
-              <dd>{{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}</dd>
-              <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>
-              <dd>{{ transfer.referenceNumber || '—' }}</dd>
-              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
-              <dd>{{ transfer.createdAt | date: 'medium' }}</dd>
-            </dl>
-          </header>
-
-          <div class="warehouse-transfer-detail__section-title">{{ 'warehouseTransfers.detail.transferLines' | translate }}</div>
-
-          <div class="warehouse-transfer-detail__card">
-            <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'common.quantity' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.quantity }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </div>
+          <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'common.item' | translate }}</th>
+                <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-line>
+              <tr>
+                <td>
+                  <div class="inventory-identity">
+                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                    <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                  </div>
+                </td>
+                <td class="inventory-numeric">{{ line.quantity }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </his-inventory-detail-page>
       } @else if (loadError()) {
         <div class="inventory-empty">
           <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -71,7 +88,11 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
           <p-button severity="secondary" [outlined]="true" [label]="'warehouseTransfers.detail.retry' | translate" (onClick)="retry()" />
         </div>
       } @else {
-        <p>{{ 'common.loading' | translate }}</p>
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
       }
     </his-inventory-page>
   `,
@@ -94,6 +115,14 @@ export class WarehouseTransferDetailPage {
     if (this.id) {
       this.load(this.id);
     }
+  }
+
+  /**
+   * A voided transfer rendered green: the severity was a literal on the tag rather than a function
+   * of the status. Transfers only have the two states, so this is the whole map.
+   */
+  protected statusSeverity(status: WarehouseTransferStatus): 'success' | 'danger' {
+    return status === 'Voided' ? 'danger' : 'success';
   }
 
   protected retry(): void {

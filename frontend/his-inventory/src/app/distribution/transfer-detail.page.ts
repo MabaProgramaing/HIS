@@ -11,8 +11,12 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import {
   StockTransfer,
   StockTransferLine,
@@ -45,6 +49,9 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    SkeletonModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -60,110 +67,102 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
   ],
   template: `
     <his-inventory-page bare>
-      <div class="transfer-detail">
-        @if (loading()) {
-          <p>{{ 'common.loading' | translate }}</p>
-        } @else if (transfer(); as transfer) {
-          <header class="transfer-detail__header">
-            <div>
-              <a routerLink="/stock-transfers" class="transfer-detail__back">{{ 'nav.stockTransfers' | translate }}</a>
-              <h1>{{ transfer.number }}</h1>
-              <p class="transfer-detail__subtitle">
-                {{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}
-                &rarr;
-                {{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}
-              </p>
+      @if (loading()) {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
+      } @else if (transfer(); as transfer) {
+        <his-inventory-detail-page
+          [title]="transfer.number"
+          backLink="/stock-transfers"
+          [backLabel]="'nav.stockTransfers' | translate"
+        >
+          <span detail-subtitle>
+            {{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}
+            &rarr;
+            {{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}
+          </span>
+
+          <p-tag
+            detail-status
+            [severity]="severity(transfer.status)"
+            [value]="'transfers58.statusValue.' + transfer.status | translate"
+          />
+
+          <his-inventory-record-actions detail-actions [actions]="actions()" />
+
+          <!-- Custody is what a transfer record is for: who handed the stock over and who took it.
+               It was a card-wrapped definition list below two banners; it is the header now. -->
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'transfers58.dispatchedBy' | translate }}</span>
+              <span class="inventory-facts__value">{{ transfer.dispatchedByUserName || '&mdash;' }}</span>
             </div>
-
-            <div class="transfer-detail__header-actions">
-              <p-tag [severity]="severity(transfer.status)" [value]="'transfers58.statusValue.' + transfer.status | translate" />
-
-              @if (transfer.status === 'Requested' && permissionService.hasPermission('inventory:transfers:approve')) {
-                <p-button [loading]="acting()" [label]="'transfers58.approve' | translate" (onClick)="approve(transfer, true)" />
-                <p-button
-                  severity="danger"
-                  [outlined]="true"
-                  [loading]="acting()"
-                  [label]="'transfers58.reject' | translate"
-                  (onClick)="approve(transfer, false)"
-                />
-              }
-
-              @if (canDispatch(transfer) && permissionService.hasPermission('inventory:transfers:write')) {
-                <p-button [loading]="acting()" [label]="'transfers58.dispatch' | translate" (onClick)="openDispatch(transfer)" />
-              }
-
-              @if (transfer.status === 'InTransit' && permissionService.hasPermission('inventory:transfers:receive')) {
-                <p-button [loading]="acting()" [label]="'transfers58.receive' | translate" (onClick)="openReceive(transfer)" />
-              }
-
-              @if (transfer.status === 'Received' && permissionService.hasPermission('inventory:transfers:write')) {
-                <p-button
-                  severity="secondary"
-                  [outlined]="true"
-                  [loading]="acting()"
-                  [label]="'transfers58.close' | translate"
-                  (onClick)="close(transfer)"
-                />
-              }
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'transfers58.dispatchedAt' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ transfer.dispatchedAt ? (transfer.dispatchedAt | date: 'medium') : '&mdash;' }}
+              </span>
             </div>
-          </header>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'transfers58.receivedBy' | translate }}</span>
+              <span class="inventory-facts__value">{{ transfer.receivedByUserName || '&mdash;' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'transfers58.receivedAt' | translate }}</span>
+              <span class="inventory-facts__value">
+                {{ transfer.receivedAt ? (transfer.receivedAt | date: 'medium') : '&mdash;' }}
+              </span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.reference' | translate }}</span>
+              <span class="inventory-facts__value">{{ transfer.referenceNumber || '&mdash;' }}</span>
+            </div>
+          </ng-container>
 
-          @if (transfer.status === 'InTransit') {
-            <p-message severity="warn" [closable]="false">
-              {{ 'transfers58.inTransitNotice' | translate }}
-            </p-message>
-          }
+          <ng-container detail-banners>
+            @if (transfer.status === 'InTransit') {
+              <p-message severity="warn" [closable]="false">{{ 'transfers58.inTransitNotice' | translate }}</p-message>
+            }
 
-          @if (transfer.hasDiscrepancy) {
-            <p-message severity="error" [closable]="false">
-              {{ 'transfers58.discrepancyNotice' | translate }}
-            </p-message>
-          }
+            @if (transfer.hasDiscrepancy) {
+              <p-message severity="error" [closable]="false">{{ 'transfers58.discrepancyNotice' | translate }}</p-message>
+            }
+          </ng-container>
 
-          <p-card [header]="'transfers58.custodyHeader' | translate">
-            <dl class="transfer-detail__meta">
-              <dt>{{ 'transfers58.dispatchedBy' | translate }}</dt>
-              <dd>{{ transfer.dispatchedByUserName || '—' }}</dd>
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">{{ 'transfers58.linesHeader' | translate }}</h2>
 
-              <dt>{{ 'transfers58.dispatchedAt' | translate }}</dt>
-              <dd>{{ transfer.dispatchedAt ? (transfer.dispatchedAt | date: 'medium') : '—' }}</dd>
-
-              <dt>{{ 'transfers58.receivedBy' | translate }}</dt>
-              <dd>{{ transfer.receivedByUserName || '—' }}</dd>
-
-              <dt>{{ 'transfers58.receivedAt' | translate }}</dt>
-              <dd>{{ transfer.receivedAt ? (transfer.receivedAt | date: 'medium') : '—' }}</dd>
-
-              <dt>{{ 'warehouseTransfers.detail.reference' | translate }}</dt>
-              <dd>{{ transfer.referenceNumber || '—' }}</dd>
-            </dl>
-          </p-card>
-
-          <p-card [header]="'transfers58.linesHeader' | translate">
             <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
                   <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'common.quantity' | translate }}</th>
-                  <th>{{ 'transfers58.dispatched' | translate }}</th>
-                  <th>{{ 'transfers58.received' | translate }}</th>
-                  <th>{{ 'transfers58.variance' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'transfers58.dispatched' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'transfers58.received' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'transfers58.variance' | translate }}</th>
                   <th>{{ 'transfers58.resolution' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
               <ng-template #body let-line>
                 <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.quantity | number: '1.0-4' }}</td>
-                  <td>{{ line.dispatchedQuantity | number: '1.0-4' }}</td>
-                  <td>{{ line.receivedQuantity | number: '1.0-4' }}</td>
                   <td>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                      <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                    </div>
+                  </td>
+                  <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
+                  <td class="inventory-numeric">{{ line.dispatchedQuantity | number: '1.0-4' }}</td>
+                  <td class="inventory-numeric">{{ line.receivedQuantity | number: '1.0-4' }}</td>
+                  <td class="inventory-numeric">
                     @if (line.hasDiscrepancy) {
                       <p-tag severity="danger" [value]="line.varianceQuantity" />
                     } @else {
-                      —
+                      &mdash;
                     }
                   </td>
                   <td>
@@ -173,23 +172,29 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
                         <div class="transfer-detail__reason">{{ line.discrepancyNote }}</div>
                       }
                     } @else {
-                      —
+                      &mdash;
                     }
                   </td>
                   <td>
-                    @if (line.hasDiscrepancy && line.discrepancyResolution === 'Pending'
-                          && permissionService.hasPermission('inventory:transfers:write')) {
+                    @if (
+                      line.hasDiscrepancy &&
+                      line.discrepancyResolution === 'Pending' &&
+                      permissionService.hasPermission('inventory:transfers:write')
+                    ) {
                       <p-button [text]="true" [label]="'transfers58.resolve' | translate" (onClick)="openResolve(line)" />
                     }
                   </td>
                 </tr>
               </ng-template>
             </p-table>
-          </p-card>
-        } @else {
-          <p>{{ 'transfers58.notFound' | translate }}</p>
-        }
-      </div>
+          </section>
+        </his-inventory-detail-page>
+      } @else {
+        <div class="inventory-empty">
+          <p class="inventory-empty__title">{{ 'transfers58.notFound' | translate }}</p>
+          <a routerLink="/stock-transfers">{{ 'nav.stockTransfers' | translate }}</a>
+        </div>
+      }
 
       <p-dialog
         [visible]="movementMode() !== null"
@@ -330,6 +335,59 @@ export class TransferDetailPage {
       this.loading.set(false);
     }
   }
+
+  /**
+   * A transfer walks Requested -> Approved -> InTransit -> Received -> Closed, and each stop has one
+   * move. Only the approval step has a genuine fork, and rejecting is the exception, so it goes to
+   * the overflow rather than sitting beside Approve as an equal.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const transfer = this.transfer();
+
+    if (!transfer) {
+      return { primary: null, overflow: [] };
+    }
+
+    const busy = this.acting();
+
+    if (transfer.status === 'Requested' && this.permissionService.hasPermission('inventory:transfers:approve')) {
+      return {
+        primary: { labelKey: 'transfers58.approve', busy, run: () => this.approve(transfer, true) },
+        overflow: [
+          {
+            label: this.translate.instant('transfers58.reject'),
+            icon: 'pi pi-ban',
+            styleClass: 'inventory-menu-item--danger',
+            command: () => this.approve(transfer, false),
+          },
+        ],
+      };
+    }
+
+    if (this.canDispatch(transfer) && this.permissionService.hasPermission('inventory:transfers:write')) {
+      return {
+        primary: { labelKey: 'transfers58.dispatch', busy, run: () => this.openDispatch(transfer) },
+        overflow: [],
+      };
+    }
+
+    if (transfer.status === 'InTransit' && this.permissionService.hasPermission('inventory:transfers:receive')) {
+      return {
+        primary: { labelKey: 'transfers58.receive', busy, run: () => this.openReceive(transfer) },
+        overflow: [],
+      };
+    }
+
+    if (transfer.status === 'Received' && this.permissionService.hasPermission('inventory:transfers:write')) {
+      return {
+        primary: null,
+        secondary: { labelKey: 'transfers58.close', busy, run: () => this.close(transfer) },
+        overflow: [],
+      };
+    }
+
+    return { primary: null, overflow: [] };
+  });
 
   protected severity(status: StockTransferStatus): TagSeverity {
     return STATUS_SEVERITY[status];

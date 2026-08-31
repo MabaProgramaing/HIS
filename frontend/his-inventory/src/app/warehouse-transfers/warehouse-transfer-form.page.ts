@@ -48,7 +48,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="warehouse-transfer-form__form">
-            <div class="warehouse-transfer-form__section-title">{{ 'warehouseTransfers.form.sectionTransferDetails' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'warehouseTransfers.form.sectionTransferDetails' | translate }}</h2>
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.transferDetailsHint' | translate }}</p>
 
             <div class="warehouse-transfer-form__row">
@@ -114,7 +114,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               <p class="warehouse-transfer-form__error">{{ 'warehouseTransfers.form.sameWarehouseError' | translate }}</p>
             }
 
-            <div class="warehouse-transfer-form__section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</h2>
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.linesHint' | translate }}</p>
 
             <div formArrayName="lines" class="warehouse-transfer-form__lines">

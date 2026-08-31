@@ -48,14 +48,6 @@
   flex-wrap: wrap;
 }
 
-.purchase-order-detail__section-title {
-  font-size: var(--gl-font-size-sm);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gl-color-text-muted);
-}
-
 .purchase-order-detail__section-hint {
   margin: -0.25rem 0 var(--gl-space-2);
   font-size: var(--gl-font-size-sm);
