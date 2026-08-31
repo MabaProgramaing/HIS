@@ -46,6 +46,9 @@ public sealed class EncounterConfiguration : IEntityTypeConfiguration<Encounter>
         builder.HasOne<ClinicalCatalogItem>().WithMany()
             .HasForeignKey(e => e.DepartmentItemId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(e => e.FacilityItemId).OnDelete(DeleteBehavior.Restrict);
+
         // A department board reads by department and time, so the two travel together.
         builder.HasIndex(e => new { e.DepartmentItemId, e.StartedAt });
 

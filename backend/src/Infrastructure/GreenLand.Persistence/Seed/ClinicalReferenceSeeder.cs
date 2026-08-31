@@ -57,6 +57,19 @@ public static class ClinicalReferenceSeeder
             // of the time, which is why the codes match the specialty ones -- but a department is a
             // place with a board and a duty roster, and "show me today's orthopaedics visits" is a
             // question about the place.
+            // Sites. Short, fixed, and previously retyped on every visit -- which is why any report
+            // grouping by facility saw the same site under several spellings.
+            ("facility", "Facilities", "المنشآت", new (string, string, string?)[]
+            {
+                ("MAIN", "Main Hospital", "المستشفى الرئيسي"),
+                ("EMERGENCY", "Emergency Building", "مبنى الطوارئ"),
+                ("OUTPATIENT", "Outpatient Centre", "مركز العيادات الخارجية"),
+                ("SURGICAL", "Surgical Centre", "المركز الجراحي"),
+                ("MATERNITY", "Maternity Hospital", "مستشفى الولادة"),
+                ("DAYCARE", "Day Care Unit", "وحدة الرعاية النهارية"),
+                ("REHAB", "Rehabilitation Centre", "مركز التأهيل"),
+                ("DIALYSIS", "Dialysis Centre", "مركز غسيل الكلى"),
+            }),
             ("department", "Clinical Departments", "الأقسام الطبية", new (string, string, string?)[]
             {
                 ("ORTHO", "Orthopedics", "العظام"), ("INT-MED", "Internal Medicine", "الباطنية"),

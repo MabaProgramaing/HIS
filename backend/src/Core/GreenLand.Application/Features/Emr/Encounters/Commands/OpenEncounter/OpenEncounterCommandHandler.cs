@@ -38,7 +38,8 @@ public sealed class OpenEncounterCommandHandler(
             request.Department,
             request.ProviderId,
             request.Location,
-            request.DepartmentItemId);
+            request.DepartmentItemId,
+            request.FacilityItemId);
 
         var repository = unitOfWork.Repository<Encounter>();
         await repository.AddAsync(encounter, cancellationToken);

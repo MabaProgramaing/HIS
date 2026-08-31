@@ -49,6 +49,7 @@ public sealed class ListEncountersForPatientQueryHandler(IApplicationDbContext d
                 e.EndedAt,
                 e.Facility,
                 e.Department,
+                e.FacilityItemId,
                 e.DepartmentItemId,
                 dbContext.ClinicalCatalogItems.Where(i => i.Id == e.DepartmentItemId).Select(i => i.NameEn).FirstOrDefault(),
                 e.ProviderId,

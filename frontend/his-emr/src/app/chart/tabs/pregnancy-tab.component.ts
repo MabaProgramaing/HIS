@@ -93,7 +93,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
       <his-emr-labor-delivery
         [patientId]="patientId"
-        [activePregnancyId]="activeRecords()[0]?.id ?? null"
+        [activePregnancyId]="activeRecords().at(0)?.id ?? null"
         (changed)="reload()"
       />
 

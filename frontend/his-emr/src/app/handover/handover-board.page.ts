@@ -130,7 +130,7 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
                     <div class="handover__state">
                       @if (item.handover?.acknowledgedAt) {
                         <span class="handover__pill handover__pill--done">
-                          Acknowledged by {{ item.handover?.acknowledgedByName ?? 'the incoming nurse' }}
+                          Acknowledged by {{ item.handover.acknowledgedByName ?? 'the incoming nurse' }}
                         </span>
                       } @else if (item.handover) {
                         <span class="handover__pill handover__pill--given">Given, not yet acknowledged</span>
