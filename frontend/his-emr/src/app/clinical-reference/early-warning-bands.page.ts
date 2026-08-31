@@ -63,7 +63,7 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
           recorded level text instead of min/max). Nothing is built in; with no bands loaded no score is shown.
         </p>
 
-        <his-emr-section [heading]="'emr.s.activeStandard' | translate" [count]="bands().length" [subtitle]="bands()[0]?.source ?? null">
+        <his-emr-section [heading]="'emr.s.activeStandard' | translate" [count]="bands().length" [subtitle]="bands().at(0)?.source ?? null">
           @if (bands().length === 0) {
             <his-emr-empty
               [message]="'emr.s.noEarlyWarningStandardIsLoaded' | translate"
