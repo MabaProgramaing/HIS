@@ -1189,7 +1189,10 @@
       "pharmacyAskedAQuestion": "الصيدلية أرسلت استفساراً",
       "awaitingPharmacistCheck": "بانتظار مراجعة الصيدلاني",
       "notSentToPharmacy": "لم يُرسل للصيدلية",
-      "responsibleTeamOtherNotInCatalog": "الفريق المسؤول (أخرى — غير موجود بالقائمة)"
+      "responsibleTeamOtherNotInCatalog": "الفريق المسؤول (أخرى — غير موجود بالقائمة)",
+      "focusOnArea": "عرض هذا القسم فقط",
+      "showAllAreas": "عرض كل الأقسام ({{count}} مخفي)",
+      "chooseDepartmentFirst": "اختر القسم أولاً — الأسباب بتعتمد عليه."
     },
     "tab": {
       "accessLog": "سجل الوصول",

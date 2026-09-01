@@ -31,6 +31,7 @@ public sealed class GetPatientChartContextQueryHandler(IApplicationDbContext dbC
             .Select(e => new
             {
                 e.Id, e.EncounterType, e.Status, e.StartedAt, e.Facility, e.Department, e.Location, e.Reason, e.ProviderId,
+                e.DepartmentItemId,
             })
             .ToListAsync(cancellationToken);
 
@@ -62,6 +63,15 @@ public sealed class GetPatientChartContextQueryHandler(IApplicationDbContext dbC
             .ToListAsync(cancellationToken);
 
         var admission = activeAdmissions.OrderByDescending(a => a.AdmittedAt).FirstOrDefault();
+
+        // The chart tailors itself to the department the encounter belongs to, and keys that off the
+        // catalog code rather than the id so the rule stays readable on the client.
+        var department = encounter?.DepartmentItemId is Guid departmentItemId
+            ? await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => i.Id == departmentItemId)
+                .Select(i => new { i.Code, i.NameEn, i.NameAr })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
 
         var providerIds = new List<Guid>();
 
@@ -110,7 +120,8 @@ public sealed class GetPatientChartContextQueryHandler(IApplicationDbContext dbC
                 : new PatientChartEncounterDto(
                     encounter.Id, encounter.EncounterType.ToString(), encounter.Status.ToString(), encounter.StartedAt,
                     encounter.Facility, encounter.Department, encounter.Location, encounter.Reason, encounter.ProviderId,
-                    LookupName(providerNames, encounter.ProviderId)),
+                    LookupName(providerNames, encounter.ProviderId), encounter.DepartmentItemId,
+                    department?.Code, department?.NameEn, department?.NameAr),
             admission is null
                 ? null
                 : new PatientChartAdmissionDto(

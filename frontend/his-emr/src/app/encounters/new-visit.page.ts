@@ -181,7 +181,7 @@ interface PatientOption extends PatientSearchResult {
               [source]="departmentSource"
               [label]="'emr.s.department' | translate"
               [item]="department()"
-              (itemChange)="department.set($event)"
+              (itemChange)="changeDepartment($event)"
             />
 
             <his-emr-clinical-lookup
@@ -198,7 +198,19 @@ interface PatientOption extends PatientSearchResult {
               [item]="facility()"
               (itemChange)="facility.set($event)"
             />
-            <gl-input [label]="'emr.s.reasonForVisit' | translate" formControlName="reason" [required]="true" />
+            @if (reasonSource(); as source) {
+              <his-emr-clinical-lookup
+                [source]="source"
+                [label]="'emr.s.reasonForVisit' | translate"
+                [required]="true"
+                [item]="reason()"
+                (itemChange)="reason.set($event)"
+              />
+            } @else {
+              <p class="new-visit__hint new-visit__hint--blocking">
+                {{ 'emr.s.chooseDepartmentFirst' | translate }}
+              </p>
+            }
             <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
             <gl-input [label]="'emr.s.location' | translate" formControlName="location" />
           </form>
@@ -249,9 +261,23 @@ export class NewVisitPage {
 
   protected readonly visitForm = this.formBuilder.nonNullable.group({
     encounterType: ['Outpatient' as EncounterType, Validators.required],
-    reason: ['', Validators.required],
     chiefComplaint: [''],
     location: [''],
+  });
+
+  protected readonly reason = signal<ClinicalLookupItem | null>(null);
+
+  /**
+   * The reasons a visit can be for, narrowed to the department that will see the patient. There is
+   * no useful list before the department is known -- "what are they here for" has ninety-six
+   * answers across the hospital and five inside any one department.
+   */
+  protected readonly reasonSource = computed<ClinicalLookupSource | null>(() => {
+    const departmentCode = this.department()?.code;
+
+    return departmentCode
+      ? { kind: 'catalog', catalog: 'visit-reason', parentCode: departmentCode }
+      : null;
   });
 
   /** Step 2 opens once step 1 can produce a patient -- an existing one, or a valid new one. */
@@ -264,8 +290,14 @@ export class NewVisitPage {
     return patient ? `MRN ${patient.mrn} · ${patient.dateOfBirth} · ${patient.biologicalSex}` : '';
   });
 
+  /** A reason belongs to one department, so it cannot survive a change of department. */
+  protected changeDepartment(department: ClinicalLookupItem | null): void {
+    this.department.set(department);
+    this.reason.set(null);
+  }
+
   protected canStart(): boolean {
-    if (this.visitForm.invalid || this.facility() === null) {
+    if (this.visitForm.invalid || this.facility() === null || this.reason() === null) {
       return false;
     }
 
@@ -350,7 +382,9 @@ export class NewVisitPage {
       .open({
         patientId,
         encounterType: value.encounterType,
-        reason: value.reason.trim(),
+        // Derived from the chosen catalog entry rather than typed, so the wording is controlled
+        // even while the encounter still stores the reason as text.
+        reason: this.reason()?.nameEn ?? '',
         facility: this.facility()?.nameEn ?? '',
         facilityItemId: this.facility()?.id ?? null,
         chiefComplaint: value.chiefComplaint.trim() || null,

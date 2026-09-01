@@ -1101,6 +1101,66 @@ span.patient-banner__chip {
   gap: var(--gl-space-1);
 }
 
+// Groups the area chip with the print action so the whole trailing cluster wraps or scrolls as one.
+.chart-nav__trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  // Shrinkable: on a 320px screen the chip and the print action together are wider than the row,
+  // and the chip is the half that can give -- the action cannot be made narrower than its label.
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+// Says which department the chart is currently shaped for, and is the way back to the whole
+// record. It has to read as a statement about what is being hidden, not as a decoration -- a
+// clinician who cannot tell the chart is filtered will assume the missing tab has no data.
+.chart-area {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: var(--gl-space-1) var(--gl-space-3);
+  border: 1px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius);
+  background: color-mix(in srgb, var(--gl-color-primary) 8%, transparent);
+  color: var(--gl-color-text);
+  font: inherit;
+  line-height: 1.15;
+  cursor: pointer;
+  text-align: start;
+  min-width: 0;
+  overflow: hidden;
+
+  &:hover {
+    background: color-mix(in srgb, var(--gl-color-primary) 14%, transparent);
+  }
+
+  // Showing everything is the neutral state, so it stops advertising itself.
+  &--all {
+    border-color: var(--gl-color-border);
+    background: transparent;
+  }
+}
+
+.chart-area__name,
+.chart-area__hint {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-area__name {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 700;
+}
+
+.chart-area__hint {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
 // The tab strip is inside sticky chrome, so wrapping ten tabs onto five rows eats the screen the
 // chart is supposed to be showing. Below this width both strips scroll sideways instead, which
 // keeps the header a fixed, small height no matter how many tabs or groups the chart has.
@@ -1117,23 +1177,42 @@ span.patient-banner__chip {
     flex: 0 0 auto;
   }
 
-  // The groups scroll sideways, so the trailing action can stay on the same row instead of
-  // wrapping onto one of its own and costing another 42px of pinned header. It must keep its own
-  // width though -- squeezed to 92px its label wrapped onto two lines and the row grew right back.
+  // The groups scroll sideways, so the trailing cluster can stay on the same row instead of
+  // wrapping onto one of its own and costing another 42px of pinned header. The squeeze has to
+  // land on the groups strip, which is built to scroll -- letting the cluster shrink instead just
+  // pushed the print action out past the edge of the screen.
   .chart-nav {
     flex-wrap: nowrap;
-
-    > :not(.chart-nav__groups) {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
   }
 
   .chart-nav__groups {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: thin;
+    flex: 1 1 0;
     min-width: 0;
+  }
+
+  .chart-nav__trailing {
+    flex: 0 0 auto;
+
+    > gl-button {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+  }
+
+  // Narrower than this the chip and the action cannot share a row without the chip being ground
+  // down to an ellipsis, and a filter indicator nobody can read is worse than one extra row.
+  @media (max-width: 560px) {
+    .chart-nav {
+      flex-wrap: wrap;
+    }
+
+    .chart-nav__trailing {
+      flex: 1 0 100%;
+      justify-content: space-between;
+    }
   }
 
   .chart-nav__group {

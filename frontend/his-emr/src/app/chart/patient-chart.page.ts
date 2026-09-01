@@ -25,6 +25,7 @@ import { VitalSignsService } from '../vital-signs/vital-signs.service';
 import { PatientHeaderComponent } from './patient-header.component';
 import { PatientChartContext } from './patient-chart-context.models';
 import { CHART_GROUPS, ChartTab, groupForTab, isChartTab, tabAppliesToSex } from './chart-navigation';
+import { clinicalAreaProfileFor } from './clinical-area-profile';
 import { OverviewTabComponent } from './tabs/overview-tab.component';
 import { EncountersTabComponent } from './tabs/encounters-tab.component';
 import { ProblemsTabComponent } from './tabs/problems-tab.component';
@@ -150,7 +151,25 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 </button>
               }
             </div>
-            <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">{{ 'emr.s.printSummary' | translate }}</gl-button>
+            <div class="chart-nav__trailing">
+              @if (clinicalArea(); as area) {
+                <button
+                  type="button"
+                  class="chart-area"
+                  [class.chart-area--all]="showAllAreas()"
+                  [attr.aria-pressed]="!showAllAreas()"
+                  (click)="showAllAreas.set(!showAllAreas())"
+                >
+                  <span class="chart-area__name">{{ clinicalAreaLabel() }}</span>
+                  @if (showAllAreas()) {
+                    <span class="chart-area__hint">{{ 'emr.s.focusOnArea' | translate }}</span>
+                  } @else if (hiddenTabCount() > 0) {
+                    <span class="chart-area__hint">{{ 'emr.s.showAllAreas' | translate: { count: hiddenTabCount() } }}</span>
+                  }
+                </button>
+              }
+              <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">{{ 'emr.s.printSummary' | translate }}</gl-button>
+            </div>
           </nav>
 
           <nav class="chart-nav__tabs" aria-label="Chart sections">
@@ -400,8 +419,22 @@ export class PatientChartPage {
 
   private readonly translate = inject(TranslateService);
 
-  /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
-  protected readonly groups = computed(() => {
+  /**
+   * The clinical area of the encounter the patient is currently in, which decides how much of the
+   * chart is shown by default. Null means "no open encounter, no department on it, or a department
+   * with no profile" -- in all three the whole chart is shown.
+   */
+  protected readonly clinicalArea = computed(() =>
+    clinicalAreaProfileFor(this.chartContext()?.currentEncounter?.departmentCode));
+
+  /** Set by the clinician to see every area regardless of the department they are working in. */
+  protected readonly showAllAreas = signal(false);
+
+  /**
+   * Every tab the user is allowed to see here, before the clinical area narrows it down. Kept
+   * separate so the header can say how much the area profile is folding away.
+   */
+  private readonly permittedGroups = computed(() => {
     this.translate.currentLang();
 
     return CHART_GROUPS.map((group) => ({
@@ -412,6 +445,49 @@ export class PatientChartPage {
         .filter((tab) => tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null))
         .map((tab) => ({ ...tab, label: translateLabel(this.translate, 'emr.tab', tab.label) })),
     })).filter((group) => group.tabs.length > 0);
+  });
+
+  /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
+  protected readonly groups = computed(() => {
+    const permitted = this.permittedGroups();
+    const area = this.clinicalArea();
+
+    if (area === null || this.showAllAreas()) {
+      return permitted;
+    }
+
+    // The tab being read never disappears from under the clinician, even when the profile would
+    // not have led with it -- they navigated there deliberately.
+    const activeTab = this.activeTab();
+
+    return permitted
+      .map((group) => ({
+        ...group,
+        tabs: group.tabs.filter((tab) => area.tabs.has(tab.key) || tab.key === activeTab),
+      }))
+      .filter((group) => group.tabs.length > 0);
+  });
+
+  /** The department name in the reading language, for the chip that says what the chart is showing. */
+  protected readonly clinicalAreaLabel = computed(() => {
+    const encounter = this.chartContext()?.currentEncounter;
+
+    if (!encounter) {
+      return '';
+    }
+
+    return (this.translate.currentLang() === 'ar' ? encounter.departmentNameAr : encounter.departmentNameEn)
+      ?? encounter.departmentNameEn
+      ?? encounter.departmentCode
+      ?? '';
+  });
+
+  /** How many areas the department profile is currently folding away, for the header to declare. */
+  protected readonly hiddenTabCount = computed(() => {
+    const countTabs = (groups: readonly { tabs: readonly unknown[] }[]) =>
+      groups.reduce((total, group) => total + group.tabs.length, 0);
+
+    return countTabs(this.permittedGroups()) - countTabs(this.groups());
   });
 
   protected readonly patientLabel = computed(() => {

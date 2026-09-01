@@ -9,6 +9,11 @@ export interface PatientChartEncounter {
   reason: string;
   providerId: string | null;
   providerName: string | null;
+  departmentItemId: string | null;
+  /** Catalog code (ORTHO, PHYSIO, ...) -- what the chart keys its clinical-area profile off. */
+  departmentCode: string | null;
+  departmentNameEn: string | null;
+  departmentNameAr: string | null;
 }
 
 export interface PatientChartAdmission {

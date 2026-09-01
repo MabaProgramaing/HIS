@@ -23,9 +23,13 @@ public sealed class ClinicalReferenceController(ISender sender) : ControllerBase
     // ---- Lookups (autocomplete) ----
 
     [HttpGet("lookup/{catalogCode}")]
-    public async Task<IActionResult> LookupCatalog(string catalogCode, [FromQuery] string? search, [FromQuery] int limit, CancellationToken cancellationToken)
+    public async Task<IActionResult> LookupCatalog(
+        string catalogCode, [FromQuery] string? search, [FromQuery] int limit,
+        [FromQuery] string? parentCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new SearchClinicalCatalogItemsQuery(catalogCode, search, NormalizeLimit(limit)), cancellationToken);
+        var result = await sender.Send(
+            new SearchClinicalCatalogItemsQuery(catalogCode, search, NormalizeLimit(limit), parentCode),
+            cancellationToken);
         return result.ToActionResult(this);
     }
 

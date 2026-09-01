@@ -54,11 +54,32 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               {{ 'emr.s.type' | translate }}
               <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions" />
             </label>
-            <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+            <his-emr-clinical-lookup
+              [source]="departmentSource"
+              [label]="'emr.s.department' | translate"
+              [item]="department()"
+              (itemChange)="changeDepartment($event)"
+            />
+            @if (reasonSource(); as source) {
+              <his-emr-clinical-lookup
+                [source]="source"
+                [label]="'emr.s.reason' | translate"
+                [required]="true"
+                [item]="reason()"
+                (itemChange)="reason.set($event)"
+              />
+            } @else {
+              <p class="encounters-tab__meta">{{ 'emr.s.chooseDepartmentFirst' | translate }}</p>
+            }
+            <his-emr-clinical-lookup
+              [source]="facilitySource"
+              [label]="'emr.s.facility' | translate"
+              [required]="true"
+              [item]="facility()"
+              (itemChange)="facility.set($event)"
+            />
             <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
-            <gl-input [label]="'emr.s.facility' | translate" formControlName="facility" />
-            <gl-input [label]="'emr.s.department' | translate" formControlName="department" />
-            <gl-button [loading]="opening()" [disabled]="form.invalid" (pressed)="openEncounter()">{{ 'emr.s.openEncounter' | translate }}</gl-button>
+            <gl-button [loading]="opening()" [disabled]="!canOpen()" (pressed)="openEncounter()">{{ 'emr.s.openEncounter' | translate }}</gl-button>
           </form>
         }
 
@@ -225,11 +246,34 @@ export class EncountersTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterType: ['Outpatient' as EncounterType, Validators.required],
-    reason: ['', Validators.required],
     chiefComplaint: [''],
-    facility: ['', Validators.required],
-    department: [''],
   });
+
+  protected readonly department = signal<ClinicalLookupItem | null>(null);
+  protected readonly facility = signal<ClinicalLookupItem | null>(null);
+  protected readonly reason = signal<ClinicalLookupItem | null>(null);
+
+  protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
+  protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
+
+  /** Reasons for the chosen department only; there is no meaningful list before one is picked. */
+  protected readonly reasonSource = computed<ClinicalLookupSource | null>(() => {
+    const departmentCode = this.department()?.code;
+
+    return departmentCode
+      ? { kind: 'catalog', catalog: 'visit-reason', parentCode: departmentCode }
+      : null;
+  });
+
+  protected canOpen(): boolean {
+    return this.form.valid && this.facility() !== null && this.reason() !== null;
+  }
+
+  /** A reason belongs to one department, so it cannot survive a change of department. */
+  protected changeDepartment(department: ClinicalLookupItem | null): void {
+    this.department.set(department);
+    this.reason.set(null);
+  }
 
   protected readonly cancelForm = this.formBuilder.nonNullable.group({
     reason: [''],
@@ -255,7 +299,7 @@ export class EncountersTabComponent implements OnInit {
   }
 
   protected openEncounter(): void {
-    if (this.form.invalid) {
+    if (!this.canOpen()) {
       return;
     }
 
@@ -266,19 +310,24 @@ export class EncountersTabComponent implements OnInit {
       .open({
         patientId: this.patientId,
         encounterType: value.encounterType,
-        reason: value.reason,
-        facility: value.facility,
+        // Derived from the chosen catalog entry rather than typed, so the wording is controlled
+        // even while the encounter still stores the reason as text.
+        reason: this.reason()?.nameEn ?? '',
+        facility: this.facility()?.nameEn ?? '',
         chiefComplaint: value.chiefComplaint || null,
-        facilityItemId: null,
-        department: value.department || null,
-        departmentItemId: null,
+        facilityItemId: this.facility()?.id ?? null,
+        department: null,
+        departmentItemId: this.department()?.id ?? null,
         providerId: null,
         location: null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Encounter opened.');
-          this.form.reset({ encounterType: 'Outpatient', reason: '', chiefComplaint: '', facility: value.facility, department: '' });
+          // Facility and department are kept: the next encounter opened from this chart is almost
+          // always in the same place. The reason is not -- it is what changes per visit.
+          this.form.reset({ encounterType: 'Outpatient', chiefComplaint: '' });
+          this.reason.set(null);
           this.opening.set(false);
           this.formOpen.set(false);
           this.load(true);

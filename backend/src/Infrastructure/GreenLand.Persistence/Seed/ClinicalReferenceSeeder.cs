@@ -14,6 +14,7 @@ public static class ClinicalReferenceSeeder
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
         await SeedCatalogsAsync(dbContext, cancellationToken);
+        await SeedVisitReasonsAsync(dbContext, cancellationToken);
         await SeedDiagnosesAsync(dbContext, cancellationToken);
         await SeedMedicationsAsync(dbContext, cancellationToken);
         await SeedLabTestsAsync(dbContext, cancellationToken);
@@ -451,6 +452,229 @@ public static class ClinicalReferenceSeeder
 
                 dbContext.ClinicalCatalogItems.Add(ClinicalCatalogItem.Create(
                     catalogId, itemCode, itemEn, itemAr, displayOrder: order));
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Why patients come in, grouped by the department that sees them. Seeded separately from the
+    /// flat catalogs because this is the one place hierarchy carries meaning (policy §33): the
+    /// parent item is the department, its children are that department's reasons, and the lookup
+    /// asks for one department's children -- so a physiotherapist is never offered an obstetric
+    /// reason, and "what was this patient admitted for" becomes a question a query can answer.
+    ///
+    /// The parent codes deliberately match the "department" catalog codes. That is the join between
+    /// "which department is this visit for" and "what it can be for".
+    /// </summary>
+    private static async Task SeedVisitReasonsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // (departmentCode, departmentEn, departmentAr, reasons: (code, en, ar))
+        var groups = new (string Code, string En, string Ar, (string Code, string En, string Ar)[] Reasons)[]
+        {
+            ("ORTHO", "Orthopedics", "العظام", new[]
+            {
+                ("ORTHO-FRACTURE", "Fracture", "كسر"),
+                ("ORTHO-DISLOCATION", "Dislocation", "خلع"),
+                ("ORTHO-LIGAMENT", "Ligament or tendon injury", "إصابة رباط أو وتر"),
+                ("ORTHO-ARTHROPLASTY", "Joint replacement", "استبدال مفصل"),
+                ("ORTHO-BACK-PAIN", "Back pain", "ألم الظهر"),
+                ("ORTHO-ARTHRITIS", "Osteoarthritis", "خشونة المفاصل"),
+            }),
+            ("PHYSIO", "Physiotherapy", "العلاج الطبيعي", new[]
+            {
+                ("PHYSIO-POST-OP", "Post-operative rehabilitation", "تأهيل بعد العملية"),
+                ("PHYSIO-POST-FRACTURE", "Post-fracture rehabilitation", "تأهيل بعد الكسر"),
+                ("PHYSIO-STROKE", "Stroke rehabilitation", "تأهيل بعد الجلطة الدماغية"),
+                ("PHYSIO-BACK-PAIN", "Low back pain", "ألم أسفل الظهر"),
+                ("PHYSIO-SPORTS", "Sports injury rehabilitation", "تأهيل إصابة رياضية"),
+                ("PHYSIO-GAIT", "Gait and balance training", "تدريب المشي والتوازن"),
+            }),
+            ("CARDIO", "Cardiology", "القلبية", new[]
+            {
+                ("CARDIO-CHEST-PAIN", "Chest pain", "ألم في الصدر"),
+                ("CARDIO-HEART-FAILURE", "Heart failure", "قصور القلب"),
+                ("CARDIO-ARRHYTHMIA", "Arrhythmia", "اضطراب نظم القلب"),
+                ("CARDIO-HTN", "Hypertension follow-up", "متابعة ارتفاع ضغط الدم"),
+                ("CARDIO-POST-MI", "Post-infarction follow-up", "متابعة بعد احتشاء القلب"),
+            }),
+            ("PEDS", "Pediatrics", "الأطفال", new[]
+            {
+                ("PEDS-FEVER", "Fever", "حرارة"),
+                ("PEDS-VACCINATION", "Vaccination", "تطعيم"),
+                ("PEDS-GROWTH", "Growth and development check", "متابعة النمو والتطور"),
+                ("PEDS-RESPIRATORY", "Respiratory infection", "التهاب تنفسي"),
+                ("PEDS-DEHYDRATION", "Diarrhoea and dehydration", "إسهال وجفاف"),
+            }),
+            ("OBGYN", "Obstetrics & Gynecology", "النسائية والتوليد", new[]
+            {
+                ("OBGYN-ANTENATAL", "Antenatal care", "متابعة الحمل"),
+                ("OBGYN-DELIVERY", "Labour and delivery", "المخاض والولادة"),
+                ("OBGYN-MISCARRIAGE", "Miscarriage", "إجهاض"),
+                ("OBGYN-BLEEDING", "Abnormal uterine bleeding", "نزيف رحمي غير طبيعي"),
+                ("OBGYN-FAMILY-PLANNING", "Family planning", "تنظيم الأسرة"),
+            }),
+            ("EM", "Emergency", "الطوارئ", new[]
+            {
+                ("EM-TRAUMA", "Trauma or accident", "رضح أو حادث"),
+                ("EM-CHEST-PAIN", "Chest pain", "ألم في الصدر"),
+                ("EM-BREATHING", "Difficulty breathing", "ضيق تنفس"),
+                ("EM-POISONING", "Poisoning or overdose", "تسمم أو جرعة زائدة"),
+                ("EM-SEVERE-PAIN", "Severe pain", "ألم شديد"),
+            }),
+            ("ICU", "Intensive Care", "العناية الحثيثة", new[]
+            {
+                ("ICU-RESP-FAILURE", "Respiratory failure", "فشل تنفسي"),
+                ("ICU-SEPSIS", "Sepsis or septic shock", "إنتان أو صدمة إنتانية"),
+                ("ICU-POST-OP", "Post-operative monitoring", "مراقبة بعد العملية"),
+                ("ICU-MULTI-ORGAN", "Multi-organ failure", "فشل أعضاء متعدد"),
+                ("ICU-HEAD-INJURY", "Severe head injury", "إصابة رأس شديدة"),
+            }),
+            ("NEURO", "Neurology", "الأعصاب", new[]
+            {
+                ("NEURO-STROKE", "Stroke", "جلطة دماغية"),
+                ("NEURO-SEIZURE", "Seizure", "نوبة تشنج"),
+                ("NEURO-HEADACHE", "Headache", "صداع"),
+                ("NEURO-NEUROPATHY", "Peripheral neuropathy", "اعتلال أعصاب طرفية"),
+                ("NEURO-MS", "Multiple sclerosis follow-up", "متابعة التصلب اللويحي"),
+            }),
+            ("DERMA", "Dermatology", "الجلدية", new[]
+            {
+                ("DERMA-RASH", "Rash", "طفح جلدي"),
+                ("DERMA-INFECTION", "Skin infection", "التهاب جلدي"),
+                ("DERMA-ACNE", "Acne", "حب الشباب"),
+                ("DERMA-ULCER", "Chronic wound or ulcer", "جرح أو قرحة مزمنة"),
+                ("DERMA-LESION", "Skin lesion assessment", "تقييم آفة جلدية"),
+            }),
+            ("PSYCH", "Psychiatry", "النفسية", new[]
+            {
+                ("PSYCH-DEPRESSION", "Depression", "اكتئاب"),
+                ("PSYCH-ANXIETY", "Anxiety", "قلق"),
+                ("PSYCH-PSYCHOSIS", "Psychosis", "ذهان"),
+                ("PSYCH-SUBSTANCE", "Substance use", "تعاطي مواد"),
+                ("PSYCH-MED-REVIEW", "Medication review", "مراجعة الأدوية"),
+            }),
+            ("OPHTHA", "Ophthalmology", "العيون", new[]
+            {
+                ("OPHTHA-CATARACT", "Cataract", "الساد"),
+                ("OPHTHA-VISION-LOSS", "Vision loss", "فقدان البصر"),
+                ("OPHTHA-INJURY", "Eye injury", "إصابة العين"),
+                ("OPHTHA-GLAUCOMA", "Glaucoma follow-up", "متابعة الزرق"),
+                ("OPHTHA-RETINOPATHY", "Diabetic retinopathy screening", "فحص اعتلال الشبكية السكري"),
+            }),
+            ("ENT", "Otolaryngology (ENT)", "الأنف والأذن والحنجرة", new[]
+            {
+                ("ENT-HEARING-LOSS", "Hearing loss", "ضعف السمع"),
+                ("ENT-TONSILLITIS", "Tonsillitis", "التهاب اللوزتين"),
+                ("ENT-SINUSITIS", "Sinusitis", "التهاب الجيوب الأنفية"),
+                ("ENT-OBSTRUCTION", "Nasal obstruction", "انسداد الأنف"),
+                ("ENT-VERTIGO", "Vertigo", "دوار"),
+            }),
+            ("URO", "Urology", "المسالك البولية", new[]
+            {
+                ("URO-RETENTION", "Urinary retention", "احتباس بولي"),
+                ("URO-STONE", "Kidney or ureteric stone", "حصوة كلوية أو حالبية"),
+                ("URO-UTI", "Urinary tract infection", "التهاب المسالك البولية"),
+                ("URO-PROSTATE", "Prostate assessment", "تقييم البروستات"),
+                ("URO-HAEMATURIA", "Blood in urine", "دم في البول"),
+            }),
+            ("NEPHRO", "Nephrology", "الكلى", new[]
+            {
+                ("NEPHRO-DIALYSIS", "Dialysis session", "جلسة غسيل كلى"),
+                ("NEPHRO-AKI", "Acute kidney injury", "أذية كلوية حادة"),
+                ("NEPHRO-CKD", "Chronic kidney disease follow-up", "متابعة مرض الكلى المزمن"),
+                ("NEPHRO-TRANSPLANT", "Transplant follow-up", "متابعة زراعة الكلى"),
+                ("NEPHRO-ELECTROLYTE", "Electrolyte disturbance", "اضطراب الشوارد"),
+            }),
+            ("ONCO", "Oncology", "الأورام", new[]
+            {
+                ("ONCO-CHEMO", "Chemotherapy session", "جلسة علاج كيماوي"),
+                ("ONCO-RADIO-PLAN", "Radiotherapy planning", "تخطيط العلاج الإشعاعي"),
+                ("ONCO-STAGING", "Staging work-up", "تحديد مرحلة الورم"),
+                ("ONCO-FOLLOW-UP", "Oncology follow-up", "متابعة الأورام"),
+                ("ONCO-PALLIATIVE", "Palliative care", "رعاية تلطيفية"),
+            }),
+            ("RADIO", "Radiology", "الأشعة", new[]
+            {
+                ("RADIO-DIAGNOSTIC", "Diagnostic imaging", "تصوير تشخيصي"),
+                ("RADIO-GUIDED", "Image-guided procedure", "إجراء موجه بالصورة"),
+                ("RADIO-CONTRAST", "Contrast study", "دراسة بالصبغة"),
+                ("RADIO-SCREENING", "Screening study", "تصوير مسحي"),
+            }),
+            ("ENDO", "Endocrinology", "الغدد الصم والسكري", new[]
+            {
+                ("ENDO-DIABETES", "Diabetes follow-up", "متابعة السكري"),
+                ("ENDO-THYROID", "Thyroid disorder", "اضطراب الغدة الدرقية"),
+                ("ENDO-OBESITY", "Obesity management", "علاج السمنة"),
+                ("ENDO-ADRENAL", "Adrenal disorder", "اضطراب الغدة الكظرية"),
+                ("ENDO-GROWTH", "Growth disorder", "اضطراب النمو"),
+            }),
+            ("DENTAL", "Dental", "الأسنان", new[]
+            {
+                ("DENTAL-PAIN", "Toothache", "ألم أسنان"),
+                ("DENTAL-EXTRACTION", "Extraction", "قلع"),
+                ("DENTAL-RESTORATION", "Restoration or filling", "ترميم أو حشوة"),
+                ("DENTAL-ORTHO", "Orthodontic follow-up", "متابعة تقويم"),
+                ("DENTAL-SCALING", "Scaling and cleaning", "تنظيف وتقليح"),
+            }),
+            ("OUTPATIENT", "Outpatient Clinics", "العيادات الخارجية", new[]
+            {
+                ("OPD-CONSULT", "General consultation", "استشارة عامة"),
+                ("OPD-CHRONIC", "Chronic disease follow-up", "متابعة مرض مزمن"),
+                ("OPD-RESULTS", "Test results review", "مراجعة نتائج فحوصات"),
+                ("OPD-REFERRAL", "Referral assessment", "تقييم إحالة"),
+                ("OPD-CERTIFICATE", "Medical certificate", "تقرير طبي"),
+            }),
+        };
+
+        const string catalogCode = "visit-reason";
+
+        var catalogId = await dbContext.ClinicalCatalogs.AsNoTracking()
+            .Where(c => c.Code == catalogCode)
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (catalogId is null)
+        {
+            var catalog = ClinicalCatalog.Create(
+                catalogCode, "Visit Reasons", "أسباب الزيارة", null, isSystem: true);
+            dbContext.ClinicalCatalogs.Add(catalog);
+            catalogId = catalog.Id;
+        }
+
+        var existingItems = await dbContext.ClinicalCatalogItems.AsNoTracking()
+            .Where(i => i.CatalogId == catalogId)
+            .Select(i => new { i.Id, i.Code })
+            .ToListAsync(cancellationToken);
+
+        var idByCode = existingItems.ToDictionary(i => i.Code, i => i.Id);
+
+        var groupOrder = 0;
+        foreach (var (groupCode, groupEn, groupAr, reasons) in groups)
+        {
+            groupOrder += 10;
+
+            if (!idByCode.TryGetValue(groupCode, out var parentId))
+            {
+                var parent = ClinicalCatalogItem.Create(
+                    catalogId.Value, groupCode, groupEn, groupAr, displayOrder: groupOrder);
+                dbContext.ClinicalCatalogItems.Add(parent);
+                parentId = parent.Id;
+                idByCode[groupCode] = parentId;
+            }
+
+            var reasonOrder = 0;
+            foreach (var (reasonCode, reasonEn, reasonAr) in reasons)
+            {
+                reasonOrder += 10;
+
+                if (idByCode.ContainsKey(reasonCode))
+                    continue;
+
+                dbContext.ClinicalCatalogItems.Add(ClinicalCatalogItem.Create(
+                    catalogId.Value, reasonCode, reasonEn, reasonAr,
+                    parentId: parentId, displayOrder: reasonOrder));
             }
         }
 

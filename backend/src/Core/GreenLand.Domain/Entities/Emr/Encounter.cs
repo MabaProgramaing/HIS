@@ -16,6 +16,14 @@ public sealed class Encounter : AuditableEntity
 
     public EncounterStatus Status { get; private set; }
 
+    /// <summary>
+    /// The reason as recorded text. New visits derive it from a "visit-reason" catalog entry chosen
+    /// by autocomplete rather than from typing, so the wording is controlled even though the column
+    /// itself is still text.
+    ///
+    /// The structured ReasonItemId that should sit beside this is not here yet -- see
+    /// docs/backend/Emr/CLINICAL_AREA_REFACTOR.md.
+    /// </summary>
     public string Reason { get; private set; } = null!;
 
     public string? ChiefComplaint { get; private set; }

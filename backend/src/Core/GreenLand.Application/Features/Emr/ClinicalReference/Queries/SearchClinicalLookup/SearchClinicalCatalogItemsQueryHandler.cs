@@ -26,6 +26,19 @@ public sealed class SearchClinicalCatalogItemsQueryHandler(
         var query = dbContext.ClinicalCatalogItems.AsNoTracking()
             .Where(i => i.CatalogId == catalogId && i.IsActive);
 
+        if (!string.IsNullOrWhiteSpace(request.ParentCode))
+        {
+            var parentCode = request.ParentCode.Trim().ToUpperInvariant();
+            var parentId = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => i.CatalogId == catalogId && i.Code == parentCode)
+                .Select(i => (Guid?)i.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            // An unknown parent narrows to nothing rather than falling back to the whole catalog:
+            // silently widening the list is how a reason from another department gets recorded.
+            query = query.Where(i => i.ParentId == parentId && parentId != null);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim().ToLowerInvariant();

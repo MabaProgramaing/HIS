@@ -140,3 +140,15 @@
   display: flex;
   justify-content: flex-end;
 }
+
+// Stands in for the reason field until a department is chosen. It reads as a required step rather
+// than as help text, because the form genuinely cannot be completed without it.
+.new-visit__hint--blocking {
+  align-self: center;
+  margin: 0;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px dashed var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

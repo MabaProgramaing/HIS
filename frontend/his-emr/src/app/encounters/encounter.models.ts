@@ -43,6 +43,7 @@ export interface Encounter {
 export interface OpenEncounterRequest {
   patientId: string;
   encounterType: EncounterType;
+  /** Derived from the chosen visit-reason catalog entry rather than typed. */
   reason: string;
   facility: string;
   chiefComplaint: string | null;

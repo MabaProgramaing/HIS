@@ -1189,7 +1189,10 @@
       "pharmacyAskedAQuestion": "Pharmacy has asked a question",
       "awaitingPharmacistCheck": "Awaiting pharmacist check",
       "notSentToPharmacy": "Not sent to pharmacy",
-      "responsibleTeamOtherNotInCatalog": "Responsible team (other — not in catalog)"
+      "responsibleTeamOtherNotInCatalog": "Responsible team (other — not in catalog)",
+      "focusOnArea": "Show only this area",
+      "showAllAreas": "Show all areas ({{count}} hidden)",
+      "chooseDepartmentFirst": "Choose a department first — the reasons depend on it."
     },
     "tab": {
       "accessLog": "Access Log",

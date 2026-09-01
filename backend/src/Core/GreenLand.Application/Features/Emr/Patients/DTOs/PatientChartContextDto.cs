@@ -28,7 +28,17 @@ public sealed record PatientChartEncounterDto(
     string? Location,
     string Reason,
     Guid? ProviderId,
-    string? ProviderName);
+    string? ProviderName,
+    Guid? DepartmentItemId,
+    /// <summary>
+    /// The department's catalog code (ORTHO, PHYSIO, ...). The chart shows a different set of
+    /// clinical areas depending on which department the patient is being seen by, and it needs a
+    /// stable key to decide that -- the display name is translated and the id means nothing to the
+    /// client.
+    /// </summary>
+    string? DepartmentCode,
+    string? DepartmentNameEn,
+    string? DepartmentNameAr);
 
 public sealed record PatientChartAdmissionDto(
     Guid Id,
