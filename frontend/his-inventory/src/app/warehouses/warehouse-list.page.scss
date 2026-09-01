@@ -51,13 +51,6 @@
   margin-inline-start: 0.15em;
 }
 
-.warehouse-page__section-title {
-  font-size: var(--gl-font-size-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--gl-color-text-muted);
-}
-
 // Deliberately a fixed two-column grid rather than the shared control-grid: this is a dialog form
 // whose fields pair up by meaning, and one of them spans both columns. An auto-fit track list would
 // vary the column count and break that pairing.

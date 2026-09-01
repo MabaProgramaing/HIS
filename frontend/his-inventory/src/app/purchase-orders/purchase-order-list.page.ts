@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
@@ -34,6 +35,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
     ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -47,51 +49,36 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
     LocalizedNamePipe,
   ],
   template: `
-    <his-inventory-page [title]="'purchaseOrders.list.title' | translate"
+    <his-inventory-page
+      [title]="'purchaseOrders.list.title' | translate"
       [subtitle]="'purchaseOrders.list.subtitle' | translate"
     >
       @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
-            <p-button
-          actions icon="pi pi-plus" [label]="'purchaseOrders.list.newButton' | translate" routerLink="/purchase-orders/new" />
-          }
+        <p-button
+          actions
+          icon="pi pi-plus"
+          [label]="'purchaseOrders.list.newButton' | translate"
+          routerLink="/purchase-orders/new"
+        />
+      }
 
-        <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-              {{ 'purchaseOrders.list.totalOrders' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
-          </div>
-          <div class="inventory-kpi-card inventory-kpi-card--warning">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
-              {{ 'purchaseOrders.list.pendingApproval' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().pendingApproval }}</span>
-          </div>
-          <div class="inventory-kpi-card inventory-kpi-card--success">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-              {{ 'purchaseOrders.list.received' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().received }}</span>
-          </div>
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-              {{ 'purchaseOrders.list.totalDrafts' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().drafts }}</span>
-          </div>
-        </div>
-
-        <div class="purchase-order-list__filters">
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="orders().length"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
           <p-iconfield class="purchase-order-list__search">
             <p-inputicon styleClass="pi pi-search" />
             <input
               pInputText
               [placeholder]="'purchaseOrders.list.searchPlaceholder' | translate"
+              [attr.aria-label]="'purchaseOrders.list.searchPlaceholder' | translate"
               [ngModel]="search()"
               (ngModelChange)="onSearchChange($event)"
               [ngModelOptions]="{ standalone: true }"
@@ -105,65 +92,79 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
             [ngModel]="status()"
             (ngModelChange)="onStatusChange($event)"
             [ngModelOptions]="{ standalone: true }"
+            [ariaLabel]="'common.status' | translate"
             [placeholder]="'purchaseOrders.list.statusAll' | translate"
           />
-        </div>
+        </ng-container>
 
-        <div class="purchase-order-list__card">
-          <p-table [value]="orders()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'common.supplier' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-order>
-              <tr (click)="open(order)" hisInventoryClickableRow (rowActivate)="open(order)" class="purchase-order-list__row">
-                <td>{{ order.number }}</td>
-                <td>{{ order.supplierName | localizedName: order.supplierArabicName }}</td>
-                <td>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</td>
-                <td><p-tag [severity]="severity(order.status)" [value]="statusLabel(order.status)" /></td>
-                <td>{{ order.createdAt | date: 'short' }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="5">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'purchaseOrders.list.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'purchaseOrders.list.emptySubtitle' | translate }}</p>
-                    @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
-                      <p-button icon="pi pi-plus" [label]="'purchaseOrders.list.createButton' | translate" routerLink="/purchase-orders/new" />
-                    }
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
-
-        @if (hasMore()) {
-          <div class="purchase-order-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
+        <!-- Each tile filters the list to exactly the rows it counts. A KPI you cannot act on is
+             decoration, and these are counts of what is loaded rather than of what exists -- the
+             API pages by cursor and returns no total -- so the only honest thing they can be is a
+             shortcut into the list they are counting. -->
+        <ng-container kpis>
+          <div class="inventory-kpi-grid">
+            @for (tile of kpiTiles(); track tile.status) {
+              <button
+                type="button"
+                class="inventory-kpi-card inventory-kpi-card--link"
+                [class.inventory-kpi-card--active]="status() === tile.status"
+                (click)="onStatusChange(tile.status)"
+              >
+                <span class="inventory-kpi-card__label">
+                  <span class="inventory-kpi-card__icon"><i [class]="'pi ' + tile.icon" aria-hidden="true"></i></span>
+                  {{ tile.labelKey | translate }}
+                </span>
+                <span class="inventory-kpi-card__value">{{ tile.count }}</span>
+              </button>
+            }
           </div>
-        }
-      </his-inventory-page>
+        </ng-container>
+
+        <p-table [value]="orders()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+              <th>{{ 'common.supplier' | translate }}</th>
+              <th>{{ 'common.warehouse' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
+              <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-order>
+            <tr (click)="open(order)" hisInventoryClickableRow (rowActivate)="open(order)" class="purchase-order-list__row">
+              <td>{{ order.number }}</td>
+              <td>{{ order.supplierName | localizedName: order.supplierArabicName }}</td>
+              <td>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</td>
+              <td><p-tag [severity]="severity(order.status)" [value]="statusLabel(order.status)" /></td>
+              <td>{{ order.createdAt | date: 'short' }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="5">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'purchaseOrders.list.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">{{ 'purchaseOrders.list.emptySubtitle' | translate }}</p>
+                  @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
+                    <p-button
+                      icon="pi pi-plus"
+                      [label]="'purchaseOrders.list.createButton' | translate"
+                      routerLink="/purchase-orders/new"
+                    />
+                  }
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </his-inventory-list-page>
+    </his-inventory-page>
   `,
   styleUrl: './purchase-order-list.page.scss',
 })
 export class PurchaseOrderListPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
-  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
@@ -194,18 +195,77 @@ export class PurchaseOrderListPage {
   protected readonly orders = signal<PurchaseOrderSummary[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+  /**
+   * Set when a load fails, so the list says so in place of the table. As a toast it vanished and
+   * left an empty table behind, which reads exactly like "there are no purchase orders".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
   protected readonly search = signal('');
   protected readonly status = signal<PurchaseOrderStatus | null>(null);
 
-  protected readonly kpis = computed(() => {
+  /**
+   * Counts over the rows currently loaded, offered as filters rather than as totals.
+   *
+   * These were labelled "Total orders", "Pending approval" and so on, computed over `orders()` --
+   * which under cursor paging is the first twenty rows, not the order book. "Total orders: 20" on a
+   * purchasing screen with two hundred open orders is worse than no number at all. The API returns
+   * no total and inventing one would be a lie, so the tiles say what they are counting and each one
+   * filters the list to exactly those rows.
+   */
+  protected readonly kpiTiles = computed(() => {
     const orders = this.orders();
-    return {
-      total: orders.length,
-      pendingApproval: orders.filter((order) => order.status === 'Submitted').length,
-      received: orders.filter((order) => order.status === 'Received').length,
-      drafts: orders.filter((order) => order.status === 'Draft').length,
-    };
+
+    const count = (status: PurchaseOrderStatus) => orders.filter((order) => order.status === status).length;
+
+    return [
+      { status: 'Draft' as const, labelKey: 'purchaseOrders.list.loadedDrafts', icon: 'pi-file-edit', count: count('Draft') },
+      {
+        status: 'Submitted' as const,
+        labelKey: 'purchaseOrders.list.loadedPendingApproval',
+        icon: 'pi-clock',
+        count: count('Submitted'),
+      },
+      {
+        status: 'Approved' as const,
+        labelKey: 'purchaseOrders.list.loadedApproved',
+        icon: 'pi-check',
+        count: count('Approved'),
+      },
+      {
+        status: 'Received' as const,
+        labelKey: 'purchaseOrders.list.loadedReceived',
+        icon: 'pi-check-circle',
+        count: count('Received'),
+      },
+    ];
   });
+
+  /** What is narrowing the list right now, so a short list is explicable without re-reading every control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const status = this.status();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.statusLabel(status)}`);
+    }
+
+    return chips;
+  });
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.status.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
 
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;
@@ -241,6 +301,7 @@ export class PurchaseOrderListPage {
   }
 
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.orders.set([]);
@@ -256,7 +317,7 @@ export class PurchaseOrderListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('purchaseOrders.list.loadError'));
+        this.loadError.set(this.translate.instant('purchaseOrders.list.loadError'));
         this.loading.set(false);
       },
     });

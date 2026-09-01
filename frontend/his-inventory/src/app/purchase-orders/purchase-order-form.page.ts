@@ -68,7 +68,7 @@ import { PurchaseOrderService } from './purchase-order.service';
         } @else {
           <p-card>
             <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
-              <div class="purchase-order-form__section-title">{{ 'purchaseOrders.form.sectionOrderDetails' | translate }}</div>
+              <h2 class="inventory-section-title">{{ 'purchaseOrders.form.sectionOrderDetails' | translate }}</h2>
               <p class="purchase-order-form__section-hint">{{ 'purchaseOrders.form.orderDetailsHint' | translate }}</p>
 
               <div class="purchase-order-form__row">
@@ -109,7 +109,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                 </label>
               </div>
 
-              <div class="purchase-order-form__section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</div>
+              <h2 class="inventory-section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</h2>
               <p class="purchase-order-form__section-hint">{{ 'purchaseOrders.form.linesHint' | translate }}</p>
 
               <div formArrayName="lines" class="purchase-order-form__lines">

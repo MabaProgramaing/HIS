@@ -1,13 +1,17 @@
-import { ActivatedRoute, Router } from '@angular/router';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import { SupplierContractDetail } from './supplier-contract.models';
 import { SupplierContractService } from './supplier-contract.service';
 
@@ -16,6 +20,9 @@ import { SupplierContractService } from './supplier-contract.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    SkeletonModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -27,100 +34,79 @@ import { SupplierContractService } from './supplier-contract.service';
   ],
   template: `
     <his-inventory-page bare>
-      <div class="contract-detail">
-        @if (detail(); as data) {
-          <header class="contract-detail__header">
-            <div>
-              <h1>{{ data.header.contractNumber }}</h1>
-              <p class="contract-detail__subtitle">
-                {{ data.header.supplierName | localizedName: data.header.supplierArabicName }}
-              </p>
-            </div>
+      @if (detail(); as data) {
+        <his-inventory-detail-page
+          [title]="data.header.contractNumber"
+          [subtitle]="data.header.supplierName | localizedName: data.header.supplierArabicName"
+          backLink="/supplier-contracts"
+          [backLabel]="'nav.supplierContracts' | translate"
+        >
+          <!-- isActiveToday is the fact that matters: a contract can be status Active and still be
+               outside its effective dates, which is exactly the case the lapsed banner explains. -->
+          <p-tag
+            detail-status
+            [severity]="data.header.isActiveToday ? 'success' : 'secondary'"
+            [value]="'supplierContracts.status.' + data.header.status | translate"
+          />
 
-            <div class="contract-detail__actions">
-              <p-button
-                severity="secondary"
-                icon="pi pi-arrow-left"
-                [label]="'common.back' | translate"
-                (onClick)="back()"
-              />
+          <his-inventory-record-actions detail-actions [actions]="actions()" />
 
-              @if (data.header.status === 'Draft' && permissionService.hasPermission('inventory:contracts:approve')) {
-                <p-button [label]="'supplierContracts.activate' | translate" (onClick)="activate(data.header.id)" />
-              }
-            </div>
-          </header>
-
-          @if (data.header.status === 'Active' && !data.header.isActiveToday) {
-            <p-message severity="warn" [closable]="false">
-              {{ 'supplierContracts.lapsedExplainer' | translate }}
-            </p-message>
-          }
-
-          @if (data.header.status === 'Terminated') {
-            <p-message severity="warn" [closable]="false">
-              {{ 'supplierContracts.terminatedExplainer' | translate }}
-              @if (data.header.terminationReason) {
-                — {{ data.header.terminationReason }}
-              }
-            </p-message>
-          }
-
-          <div class="contract-detail__summary">
-            <div class="contract-detail__fact">
-              <span class="contract-detail__fact-label">{{ 'common.status' | translate }}</span>
-              <span class="contract-detail__fact-value">
-                <p-tag
-                  [severity]="data.header.isActiveToday ? 'success' : 'secondary'"
-                  [value]="'supplierContracts.status.' + data.header.status | translate"
-                />
-              </span>
-            </div>
-
-            <div class="contract-detail__fact">
-              <span class="contract-detail__fact-label">{{ 'supplierContracts.effectivePeriod' | translate }}</span>
-              <span class="contract-detail__fact-value">
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'supplierContracts.effectivePeriod' | translate }}</span>
+              <span class="inventory-facts__value">
                 {{ data.header.effectiveFrom | date: 'mediumDate' }}
                 @if (data.header.effectiveTo) {
-                  — {{ data.header.effectiveTo | date: 'mediumDate' }}
+                  &mdash; {{ data.header.effectiveTo | date: 'mediumDate' }}
                 } @else {
-                  — {{ 'supplierContracts.openEnded' | translate }}
+                  &mdash; {{ 'supplierContracts.openEnded' | translate }}
                 }
               </span>
             </div>
-
-            <div class="contract-detail__fact">
-              <span class="contract-detail__fact-label">{{ 'supplierContracts.currency' | translate }}</span>
-              <span class="contract-detail__fact-value">{{ data.header.currencyCode }}</span>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'supplierContracts.currency' | translate }}</span>
+              <span class="inventory-facts__value">{{ data.header.currencyCode }}</span>
             </div>
-
-            <div class="contract-detail__fact">
-              <span class="contract-detail__fact-label">{{ 'supplierContracts.scope' | translate }}</span>
-              <span class="contract-detail__fact-value">
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'supplierContracts.scope' | translate }}</span>
+              <span class="inventory-facts__value">
                 {{ data.header.facilityWarehouseName ?? ('supplierContracts.allFacilities' | translate) }}
               </span>
             </div>
-
             @if (data.header.paymentTerms) {
-              <div class="contract-detail__fact">
-                <span class="contract-detail__fact-label">{{ 'supplierContracts.paymentTerms' | translate }}</span>
-                <span class="contract-detail__fact-value">{{ data.header.paymentTerms }}</span>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'supplierContracts.paymentTerms' | translate }}</span>
+                <span class="inventory-facts__value">{{ data.header.paymentTerms }}</span>
               </div>
             }
-
             @if (data.header.deliveryTerms) {
-              <div class="contract-detail__fact">
-                <span class="contract-detail__fact-label">{{ 'supplierContracts.deliveryTerms' | translate }}</span>
-                <span class="contract-detail__fact-value">{{ data.header.deliveryTerms }}</span>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'supplierContracts.deliveryTerms' | translate }}</span>
+                <span class="inventory-facts__value">{{ data.header.deliveryTerms }}</span>
               </div>
             }
-          </div>
+          </ng-container>
 
-          <p-message severity="info" [closable]="false">
-            {{ 'supplierContracts.pricingExplainer' | translate }}
-          </p-message>
+          <ng-container detail-banners>
+            @if (data.header.status === 'Active' && !data.header.isActiveToday) {
+              <p-message severity="warn" [closable]="false">
+                {{ 'supplierContracts.lapsedExplainer' | translate }}
+              </p-message>
+            }
 
-          <div class="contract-detail__card">
+            @if (data.header.status === 'Terminated') {
+              <p-message severity="warn" [closable]="false">
+                {{ 'supplierContracts.terminatedExplainer' | translate }}
+                @if (data.header.terminationReason) {
+                  &mdash; {{ data.header.terminationReason }}
+                }
+              </p-message>
+            }
+          </ng-container>
+
+          <section class="inventory-section">
+            <p class="inventory-section-hint">{{ 'supplierContracts.pricingExplainer' | translate }}</p>
+
             <p-table [value]="data.lines" dataKey="id" styleClass="inventory-table">
               <ng-template #header>
                 <tr>
@@ -134,34 +120,38 @@ import { SupplierContractService } from './supplier-contract.service';
               <ng-template #body let-row>
                 <tr [class.contract-detail__superseded]="!row.isInForce">
                   <td>
-                    <span class="contract-detail__code">{{ row.itemCode }}</span>
-                    <span class="contract-detail__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ row.itemCode }}</span>
+                      <span class="inventory-identity__secondary">{{ row.itemName | localizedName: row.itemArabicName }}</span>
+                    </div>
                   </td>
                   <td class="inventory-numeric">{{ row.contractPrice | number: '1.2-4' }}</td>
                   <td>
                     {{ row.effectiveFrom | date: 'mediumDate' }}
                     @if (row.effectiveTo) {
-                      — {{ row.effectiveTo | date: 'mediumDate' }}
+                      &mdash; {{ row.effectiveTo | date: 'mediumDate' }}
                     }
                     @if (!row.isInForce) {
-                      <span class="contract-detail__muted">{{ 'supplierContracts.superseded' | translate }}</span>
+                      <span class="inventory-identity__secondary">{{ 'supplierContracts.superseded' | translate }}</span>
                     }
                   </td>
                   <td class="inventory-numeric">
-                    {{ row.minimumOrderQuantity ? (row.minimumOrderQuantity | number) : '—' }}
+                    {{ row.minimumOrderQuantity ? (row.minimumOrderQuantity | number) : '&mdash;' }}
                   </td>
                   <td>
                     @if (row.volumeBreaks.length) {
                       <div class="contract-detail__breaks">
                         @for (vb of row.volumeBreaks; track vb.id) {
+                          <!-- Neutral, not info-blue: a volume break is a price tier, not something
+                               that needs anyone's attention today. -->
                           <p-tag
-                            severity="info"
-                            [value]="'≥ ' + (vb.minimumQuantity | number) + ' → ' + (vb.price | number: '1.2-4')"
+                            severity="secondary"
+                            [value]="'&ge; ' + (vb.minimumQuantity | number) + ' &rarr; ' + (vb.price | number: '1.2-4')"
                           />
                         }
                       </div>
                     } @else {
-                      <span class="contract-detail__muted">—</span>
+                      <span class="inventory-identity__secondary">&mdash;</span>
                     }
                   </td>
                 </tr>
@@ -178,9 +168,15 @@ import { SupplierContractService } from './supplier-contract.service';
                 </tr>
               </ng-template>
             </p-table>
-          </div>
-        }
-      </div>
+          </section>
+        </his-inventory-detail-page>
+      } @else {
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
+      }
     </his-inventory-page>
   `,
   styleUrl: './supplier-contract-detail.page.scss',
@@ -190,7 +186,6 @@ export class SupplierContractDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
 
   protected readonly permissionService = inject(PermissionService);
   protected readonly detail = signal<SupplierContractDetail | null>(null);
@@ -203,9 +198,27 @@ export class SupplierContractDetailPage {
     }
   }
 
-  protected back(): void {
-    void this.router.navigate(['/supplier-contracts']);
-  }
+  /**
+   * A contract has one transition worth a button: a Draft becomes Active. The page previously put
+   * Back next to it as a filled secondary, so the way out of the screen carried the same weight as
+   * the only thing you could do on it.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const data = this.detail();
+
+    if (!data || data.header.status !== 'Draft') {
+      return { primary: null, overflow: [] };
+    }
+
+    if (!this.permissionService.hasPermission('inventory:contracts:approve')) {
+      return { primary: null, overflow: [] };
+    }
+
+    return {
+      primary: { labelKey: 'supplierContracts.activate', run: () => this.activate(data.header.id) },
+      overflow: [],
+    };
+  });
 
   protected activate(id: string): void {
     this.contractService.activate(id, crypto.randomUUID()).subscribe({

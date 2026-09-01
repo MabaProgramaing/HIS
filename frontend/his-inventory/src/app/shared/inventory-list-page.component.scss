@@ -1,0 +1,68 @@
+@use './inventory-page' as page;
+
+// The host is the page's vertical stack, so a page using this needs no layout CSS of its own.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.inventory-list__filters {
+  @include page.filter-bar;
+
+  // Empty when a page projects no filters; collapse rather than leaving a bordered empty bar.
+  &:empty {
+    display: none;
+  }
+}
+
+// Sits between the filters and the data, tying one to the other: the count is the answer to what
+// the controls above just did.
+.inventory-list__results {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+  min-height: 1.5rem;
+}
+
+.inventory-list__count {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.inventory-list__more-hint {
+  font-weight: var(--gl-font-weight-normal);
+  color: var(--gl-color-text-muted);
+}
+
+.inventory-list__chips {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+// Quiet, because a filter chip describes state rather than demanding action. Saturated colour on
+// this page belongs to status alone.
+.inventory-list__chip {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+  white-space: nowrap;
+}
+
+.inventory-list__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.inventory-list__more {
+  display: flex;
+  justify-content: center;
+}

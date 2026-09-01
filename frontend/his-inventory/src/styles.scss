@@ -155,16 +155,22 @@ gl-app-shell-layout .gl-shell__main {
     width: 2rem;
     height: 2rem;
     border-radius: var(--gl-radius);
-    background: var(--gl-color-primary-light);
-    color: var(--gl-color-primary);
+
+    // Neutral by default. Teal is the interactive colour -- buttons and links -- so spending it on
+    // a decorative icon chip taught the eye to ignore it in the place it matters. The --warning and
+    // --danger modifiers below still tint, because there the colour is saying something.
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
     font-size: 0.9rem;
   }
 
+  // xl, matching the page title rather than out-shouting it. At 2xl a KPI value was the largest
+  // thing on the page, so four of them read as four competing headlines above the actual data.
   &__value {
-    font-size: var(--gl-font-size-2xl);
-    font-weight: 700;
+    font-size: var(--gl-font-size-xl);
+    font-weight: var(--gl-font-weight-bold);
     font-variant-numeric: tabular-nums;
-    line-height: 1.1;
+    line-height: var(--gl-line-height-tight);
   }
 
   &--warning &__icon {
@@ -191,9 +197,13 @@ gl-app-shell-layout .gl-shell__main {
     position: sticky;
     top: 0;
     z-index: var(--gl-z-sticky);
-    background: var(--gl-color-surface);
+
+    // The header sits on the card, not on a grey band. A filled header stripe is a second block of
+    // colour above data that is already bounded by the card border; the hairline below is enough to
+    // separate labels from rows.
+    background: var(--gl-color-bg);
     color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
+    font-size: var(--gl-font-size-xs);
     font-weight: var(--gl-font-weight-semibold);
 
     // Deliberately not uppercase. Headers here label drug names and item codes, and forcing caps
@@ -201,6 +211,16 @@ gl-app-shell-layout .gl-shell__main {
     // "AMOXICILLIN 500MG". Weight and colour carry the hierarchy instead.
     letter-spacing: normal;
     border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  // Hairline between rows, and no zebra striping: banding doubles the visual texture of a table and
+  // competes with the status colour, which is the one thing that has to win on these screens.
+  .p-datatable-tbody > tr > td {
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  .p-datatable-tbody > tr:last-child > td {
+    border-bottom: 0;
   }
 
   // Density is a token pair so one rule covers every table in the module. The selector is written
@@ -219,6 +239,129 @@ gl-app-shell-layout .gl-shell__main {
   tbody tr:hover {
     background: var(--gl-color-surface);
   }
+}
+
+// A section heading inside a page. Global because 31 pages had declared their own `__section-title`
+// and every one of them made it *smaller, uppercase and greyer than body text* -- a heading that
+// recedes below the content it introduces, which is why pages read as a flat wall with one h1 and
+// nothing under it. Applied to a real <h2>/<h3> so the document outline exists too.
+.inventory-section-title {
+  @include inventorypage.section-title;
+}
+
+// The muted line that often follows a section title, explaining what the section is for.
+.inventory-section-hint {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+// Form fields laid out on a responsive grid instead of a single stacked column. A two-field group
+// reads as a row on a desktop and stacks on a narrow window without either case needing its own
+// media query in a page stylesheet.
+.inventory-control-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+// Destructive entries in an overflow menu. They sit last in the list, and this is the one place a
+// menu earns colour: cancelling an order or voiding a receipt is not undoable, and it should not
+// look identical to Print sitting two rows above it.
+.inventory-menu-item--danger .p-menu-item-link {
+  color: var(--gl-color-danger);
+
+  .p-menu-item-icon {
+    color: inherit;
+  }
+}
+
+// A titled block within a page. The gap between a heading and what it heads is deliberately
+// smaller than the gap between one section and the next, so grouping is visible without a border
+// around everything.
+.inventory-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+// Key facts about a record, run along the top of a detail page.
+.inventory-facts {
+  @include inventorypage.fact-strip;
+}
+
+.inventory-facts__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.inventory-facts__label {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.inventory-facts__value {
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+// The same fact pairs stacked into a column instead of run along a strip. Detail pages push their
+// secondary facts -- the ones nobody checks unless something looks wrong -- into a tab, where a
+// vertical list reads better than a strip that would wrap to three rows.
+.inventory-facts--stacked {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gl-space-4) var(--gl-space-8);
+  padding-block: 0;
+  border-block: 0;
+}
+
+// A count on a tab label. Discrepancies, receipts and history tabs are frequently empty, and a
+// number on the tab means nobody has to open one to find that out.
+.inventory-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding-inline: var(--gl-space-1);
+  margin-inline-start: var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: 1.25rem;
+}
+
+// Loading placeholders shaped like the content that replaces them. Detail pages previously rendered
+// a bare one-line "Loading..." that the arriving record then shoved off the screen.
+.inventory-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+// A two-line cell: the canonical identifier above, the human label beneath. One of these replaces
+// the two or three columns most lists spend on code / name / arabic-name, which is how a table gets
+// back under the six columns a person can actually scan.
+.inventory-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.inventory-identity__primary {
+  font-weight: var(--gl-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-identity__secondary {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
 }
 
 // Numbers align right and use tabular figures so columns compare down the page rather than
@@ -273,4 +416,30 @@ gl-app-shell-layout .gl-shell__main {
   align-items: center;
   gap: var(--gl-space-2);
   flex-wrap: wrap;
+}
+
+// A KPI that is a way in rather than a fact to admire. Every count on the dashboard links to the
+// list filtered to exactly that number -- a KPI you cannot act on is decoration.
+// A KPI that is also a way into the rows it counts -- either a link or, where the tile toggles a
+// filter on the list beneath it, a button. Reset the button chrome so both spell the same thing.
+.inventory-kpi-card--link {
+  appearance: none;
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--gl-duration-fast) var(--gl-ease-standard);
+
+  &:hover {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+// The tile whose filter is currently applied. It is the only state on the page that says which
+// slice of the list you are looking at, so it carries a real border rather than a tint.
+.inventory-kpi-card--active {
+  border-color: var(--gl-color-primary);
+  box-shadow: inset 0 0 0 1px var(--gl-color-primary);
 }

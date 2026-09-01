@@ -29,7 +29,7 @@
     "no": "No",
     "item": "Item",
     "quantity": "Quantity",
-    "retry": "Retry",
+    "retry": "Try again",
     "warehouse": "Warehouse",
     "items": "Items",
     "supplier": "Supplier",
@@ -47,7 +47,15 @@
     "sortWithinLoaded": "Sorting applies to the rows loaded so far.",
     "resultCount": "{{count}} results",
     "resultCountOne": "1 result",
-    "resultCountNone": "No results"
+    "resultCountNone": "No results",
+    "resultsFiltered": "{{count}} results",
+    "moreFilters": "More filters",
+    "loadMore": "Load more",
+    "loadFailedTitle": "Could not load this list",
+    "loadFailedHint": "The server did not respond. Your filters are unchanged.",
+    "moreActions": "More actions",
+    "notFoundTitle": "Record not found",
+    "notFoundHint": "It may have been deleted, or the link may be wrong."
   },
   "cycleCounts": {
     "form": {
@@ -68,7 +76,6 @@
     "list": {
       "subtitle": "Plan and run physical stock counts, and post variances back to the ledger.",
       "newButton": "New Cycle Count",
-      "totalCycleCounts": "Total Cycle Counts",
       "searchPlaceholder": "Search by cycle count number...",
       "columnLines": "Lines",
       "statusPlanned": "Planned",
@@ -191,7 +198,11 @@
       "statusSent": "Sent",
       "statusSupplierConfirmed": "Supplier confirmed",
       "statusFullyReceived": "Fully received",
-      "statusClosed": "Closed"
+      "statusClosed": "Closed",
+      "loadedDrafts": "Drafts loaded",
+      "loadedPendingApproval": "Awaiting approval (loaded)",
+      "loadedApproved": "Approved (loaded)",
+      "loadedReceived": "Received (loaded)"
     },
     "form": {
       "backToOrder": "Back to Purchase Order",
@@ -347,7 +358,6 @@
     "list": {
       "subtitle": "Move stock between warehouses. Transfers post immediately.",
       "newButton": "New Transfer",
-      "totalTransfers": "Total Transfers",
       "searchPlaceholder": "Search by transfer number...",
       "source": "Source",
       "destination": "Destination",
@@ -805,6 +815,12 @@
       "cycleCountsDescription": "Review planned and in-progress counts.",
       "stockOverviewDescription": "Balances across every item and warehouse.",
       "ledgerDescription": "Browse posted and reversed inventory transactions."
+    },
+    "triage": {
+      "allClear": "Nothing needs attention right now.",
+      "allClearHint": "Shortages, expiring stock and pending approvals will appear here.",
+      "needsAttention": "Needs attention",
+      "review": "Review"
     }
   },
   "warehouses": {
@@ -1076,7 +1092,8 @@
     "actionSuccess": "Adjustment updated.",
     "actionError": "The action could not be completed.",
     "emptyTitle": "No adjustments",
-    "emptySubtitle": "Stock corrections appear here once one has been raised and posted."
+    "emptySubtitle": "Stock corrections appear here once one has been raised and posted.",
+    "removeLine": "Remove line"
   },
   "adjustmentStatus": {
     "Draft": "Draft",
@@ -1901,9 +1918,9 @@
       "Posted": "Posted",
       "Cancelled": "Cancelled"
     },
-    "kpiDraft": "Draft",
-    "kpiPosted": "Posted",
-    "kpiCancelled": "Cancelled",
+    "kpiDraft": "Draft (loaded)",
+    "kpiPosted": "Posted (loaded)",
+    "kpiCancelled": "Cancelled (loaded)",
     "backToList": "Back to returns",
     "whyReturned": "Why it came back",
     "auditTrail": "Audit trail",
@@ -1990,9 +2007,9 @@
       "Expired": "Expired",
       "RecallHold": "Recall hold"
     },
-    "kpiAwaiting": "Awaiting approval",
-    "kpiApproved": "Approved, not yet destroyed",
-    "kpiDisposed": "Disposed",
+    "kpiAwaiting": "Awaiting approval (loaded)",
+    "kpiApproved": "Approved, not destroyed (loaded)",
+    "kpiDisposed": "Disposed (loaded)",
     "backToList": "Back to disposals",
     "justificationSection": "Justification",
     "approvalTrail": "Approval trail",
@@ -2066,9 +2083,9 @@
       "Closed": "Closed",
       "Cancelled": "Withdrawn"
     },
-    "kpiActive": "Active recalls",
-    "kpiBlocked": "Quantity blocked",
-    "kpiLots": "Batches affected",
+    "kpiActive": "Active (loaded)",
+    "kpiBlocked": "Quantity blocked (loaded)",
+    "kpiLots": "Batches affected (loaded)",
     "backToList": "Back to recalls",
     "announcedAt": "Announced",
     "activatedAt": "Activated",

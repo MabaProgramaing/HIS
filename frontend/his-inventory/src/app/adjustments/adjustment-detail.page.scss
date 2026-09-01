@@ -1,22 +1,5 @@
 @use '../shared/inventory-page' as page;
 
-.adjustment-list, .adjustment-detail, .adjustment-form { @include page.shell; }
-.adjustment-list__header, .adjustment-detail__header { @include page.page-header; }
-.adjustment-list__subtitle { @include page.page-subtitle; }
-
-.adjustment-list__filter, .adjustment-form__field {
-  display: flex; flex-direction: column; gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm); margin-bottom: var(--gl-space-3);
+.inventory-empty {
+  @include page.empty-state;
 }
-.adjustment-list__row { cursor: pointer; }
-
-.adjustment-detail__title-row { display: flex; align-items: center; gap: var(--gl-space-3); }
-.adjustment-detail__meta { display: grid; grid-template-columns: max-content 1fr; gap: var(--gl-space-1) var(--gl-space-4); margin-top: var(--gl-space-3); }
-.adjustment-detail__meta dt { font-weight: 600; color: var(--gl-color-text-muted); }
-.adjustment-detail__actions { display: flex; gap: var(--gl-space-2); margin: var(--gl-space-4) 0; }
-.adjustment-detail__error { color: var(--gl-color-danger); }
-
-.adjustment-form__form { display: flex; flex-direction: column; gap: var(--gl-space-3); }
-.adjustment-form__section-title { font-weight: 600; margin-top: var(--gl-space-4); }
-.adjustment-form__line { display: flex; gap: var(--gl-space-3); align-items: flex-end; flex-wrap: wrap; }
-.adjustment-form__actions { display: flex; justify-content: flex-end; }

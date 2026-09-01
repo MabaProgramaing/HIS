@@ -50,7 +50,7 @@ import { CycleCountService } from './cycle-count.service';
 
         <p-card>
           <form [formGroup]="form" (ngSubmit)="save()" class="cycle-count-form__form">
-            <div class="cycle-count-form__section-title">{{ 'cycleCounts.form.sectionCountDetails' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'cycleCounts.form.sectionCountDetails' | translate }}</h2>
 
             <div class="cycle-count-form__row">
               <label class="inventory-field" for="cc-form-warehouse">
@@ -80,7 +80,7 @@ import { CycleCountService } from './cycle-count.service';
               <textarea id="cc-form-notes" rows="2" formControlName="notes"></textarea>
             </label>
 
-            <div class="cycle-count-form__section-title">{{ 'cycleCounts.form.sectionItemsToCount' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'cycleCounts.form.sectionItemsToCount' | translate }}</h2>
             <p class="cycle-count-form__section-hint">
               {{ 'cycleCounts.form.itemsToCountHint' | translate }}
             </p>

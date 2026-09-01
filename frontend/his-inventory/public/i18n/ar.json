@@ -47,7 +47,15 @@
     "sortWithinLoaded": "يُطبَّق الترتيب على الصفوف المحمَّلة حتى الآن.",
     "resultCount": "{{count}} نتيجة",
     "resultCountOne": "نتيجة واحدة",
-    "resultCountNone": "لا توجد نتائج"
+    "resultCountNone": "لا توجد نتائج",
+    "resultsFiltered": "{{count}} نتيجة",
+    "moreFilters": "عوامل تصفية إضافية",
+    "loadMore": "تحميل المزيد",
+    "loadFailedTitle": "تعذّر تحميل القائمة",
+    "loadFailedHint": "لم يستجب الخادم. عوامل التصفية كما هي.",
+    "moreActions": "إجراءات أخرى",
+    "notFoundTitle": "السجل غير موجود",
+    "notFoundHint": "ربما تم حذفه، أو أن الرابط غير صحيح."
   },
   "cycleCounts": {
     "form": {
@@ -68,7 +76,6 @@
     "list": {
       "subtitle": "خطط لعمليات الجرد الفعلي للمخزون ونفّذها، وسجّل الفروقات في دفتر الأستاذ.",
       "newButton": "جرد دوري جديد",
-      "totalCycleCounts": "إجمالي عمليات الجرد الدوري",
       "searchPlaceholder": "ابحث برقم الجرد الدوري...",
       "columnLines": "السطور",
       "statusPlanned": "مخطط له",
@@ -191,7 +198,11 @@
       "statusSent": "مُرسَل",
       "statusSupplierConfirmed": "مؤكَّد من المورّد",
       "statusFullyReceived": "مستلم بالكامل",
-      "statusClosed": "مغلق"
+      "statusClosed": "مغلق",
+      "loadedDrafts": "المسودات المحمّلة",
+      "loadedPendingApproval": "بانتظار الموافقة (المحمّلة)",
+      "loadedApproved": "المعتمدة (المحمّلة)",
+      "loadedReceived": "المستلمة (المحمّلة)"
     },
     "form": {
       "backToOrder": "العودة إلى أمر الشراء",
@@ -347,7 +358,6 @@
     "list": {
       "subtitle": "انقل المخزون بين المستودعات. تُرحَّل التحويلات فورًا.",
       "newButton": "تحويل جديد",
-      "totalTransfers": "إجمالي التحويلات",
       "searchPlaceholder": "ابحث برقم التحويل...",
       "source": "المصدر",
       "destination": "الوجهة",
@@ -805,6 +815,12 @@
       "cycleCountsDescription": "راجع عمليات الجرد المخططة والجارية.",
       "stockOverviewDescription": "الأرصدة عبر كل صنف ومستودع.",
       "ledgerDescription": "تصفّح حركات المخزون المُرحَّلة والمعكوسة."
+    },
+    "triage": {
+      "allClear": "لا شيء يحتاج انتباهك الآن.",
+      "allClearHint": "ستظهر هنا النواقص والأصناف قاربت على الانتهاء والموافقات المعلّقة.",
+      "needsAttention": "يحتاج انتباهك",
+      "review": "مراجعة"
     }
   },
   "warehouses": {
@@ -1076,7 +1092,8 @@
     "actionSuccess": "تم تحديث التسوية.",
     "actionError": "تعذّر إتمام الإجراء.",
     "emptyTitle": "لا توجد تسويات",
-    "emptySubtitle": "تظهر تصحيحات المخزون هنا بعد إنشائها وترحيلها."
+    "emptySubtitle": "تظهر تصحيحات المخزون هنا بعد إنشائها وترحيلها.",
+    "removeLine": "حذف السطر"
   },
   "adjustmentStatus": {
     "Draft": "مسودة",
@@ -1901,9 +1918,9 @@
       "Posted": "مُرحّل",
       "Cancelled": "ملغى"
     },
-    "kpiDraft": "مسودة",
-    "kpiPosted": "مُرحّل",
-    "kpiCancelled": "ملغى",
+    "kpiDraft": "مسودة (المحمّلة)",
+    "kpiPosted": "مرحّلة (المحمّلة)",
+    "kpiCancelled": "ملغاة (المحمّلة)",
     "backToList": "العودة إلى المرتجعات",
     "whyReturned": "سبب الإرجاع",
     "auditTrail": "مسار التدقيق",
@@ -1990,9 +2007,9 @@
       "Expired": "منتهي الصلاحية",
       "RecallHold": "محجوز للسحب"
     },
-    "kpiAwaiting": "بانتظار الموافقة",
-    "kpiApproved": "مُعتمد ولم يُتلف بعد",
-    "kpiDisposed": "تم الإتلاف",
+    "kpiAwaiting": "بانتظار الموافقة (المحمّلة)",
+    "kpiApproved": "معتمدة وغير متلفة (المحمّلة)",
+    "kpiDisposed": "متلفة (المحمّلة)",
     "backToList": "العودة إلى الإتلاف",
     "justificationSection": "المبرر",
     "approvalTrail": "مسار الموافقة",
@@ -2066,9 +2083,9 @@
       "Closed": "مغلق",
       "Cancelled": "مسحوب"
     },
-    "kpiActive": "عمليات سحب نشطة",
-    "kpiBlocked": "الكمية المحجوبة",
-    "kpiLots": "الدفعات المتأثرة",
+    "kpiActive": "النشطة (المحمّلة)",
+    "kpiBlocked": "الكمية المحجوبة (المحمّلة)",
+    "kpiLots": "الدفعات المتأثرة (المحمّلة)",
     "backToList": "العودة إلى عمليات السحب",
     "announcedAt": "تاريخ الإعلان",
     "activatedAt": "تاريخ التفعيل",

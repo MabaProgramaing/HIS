@@ -13,8 +13,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -37,6 +39,8 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryDetailPageComponent,
+    SkeletonModule,
     DecimalPipe,
     ButtonModule,
     CardModule,
@@ -55,25 +59,25 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     <his-inventory-page bare>
       <div class="procedure-detail">
         @if (loading()) {
-          <p>{{ 'common.loading' | translate }}</p>
+          <div class="inventory-skeleton" aria-busy="true">
+            <p-skeleton height="2rem" width="24rem" />
+            <p-skeleton height="4rem" />
+            <p-skeleton height="20rem" />
+          </div>
         } @else if (template(); as template) {
-          <header class="procedure-detail__header">
-            <div>
-              <a routerLink="/procedure-templates" class="procedure-detail__back">
-                {{ 'nav.procedureTemplates' | translate }}
-              </a>
-              <h1>{{ template.procedureCode }} — {{ template.name | localizedName: template.arabicName }}</h1>
-              <p class="procedure-detail__subtitle">
-                {{ template.departmentWarehouseName || ('procedures.hospitalWide' | translate) }}
-              </p>
-            </div>
+          <his-inventory-detail-page
+            [title]="template.name | localizedName: template.arabicName"
+            [subtitle]="template.departmentWarehouseName || ('procedures.hospitalWide' | translate)"
+            backLink="/procedure-templates"
+            [backLabel]="'nav.procedureTemplates' | translate"
+          >
+            <p-tag detail-status severity="secondary" [value]="template.procedureCode" />
 
-            <div class="procedure-detail__header-actions">
+            <div detail-actions>
               @if (permissionService.hasPermission('inventory:procedure-templates:write') && !hasDraft(template)) {
                 <p-button [label]="'procedures.newVersion' | translate" (onClick)="openNewVersion()" />
               }
             </div>
-          </header>
 
           <p-card [header]="'procedures.demandHeader' | translate">
             <div class="procedure-detail__demand-controls">
@@ -260,8 +264,12 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
               </p-table>
             </p-card>
           }
+          </his-inventory-detail-page>
         } @else {
-          <p>{{ 'procedures.notFound' | translate }}</p>
+          <div class="inventory-empty">
+            <p class="inventory-empty__title">{{ 'procedures.notFound' | translate }}</p>
+            <a routerLink="/procedure-templates">{{ 'nav.procedureTemplates' | translate }}</a>
+          </div>
         }
       </div>
 

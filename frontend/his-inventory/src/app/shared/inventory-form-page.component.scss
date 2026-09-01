@@ -1,0 +1,82 @@
+@use './inventory-page' as page;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-8);
+
+  // Forms are read down a single column and their fields have a natural comfortable measure. Left
+  // to the shell's 120rem a two-field form stretches a select across a 24-inch monitor, which is
+  // both ugly and genuinely harder to fill in.
+  max-width: min(100%, 64rem);
+}
+
+.inventory-form__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.inventory-form__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  align-self: flex-start;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
+.inventory-form__title {
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
+  font-weight: var(--gl-font-weight-bold);
+  line-height: var(--gl-line-height-tight);
+  letter-spacing: var(--gl-letter-spacing-tight);
+}
+
+.inventory-form__subtitle {
+  @include page.page-subtitle;
+  margin: 0;
+
+  &:not(:empty) {
+    margin-block-start: var(--gl-space-1);
+  }
+}
+
+.inventory-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-8);
+}
+
+// Sticky, so a purchase order with twenty lines does not push its own Save button three screens
+// below the fold. One of the few places a shadow is earned: this genuinely floats above content
+// scrolling underneath it.
+.inventory-form__footer {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--gl-z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding-block: var(--gl-space-4);
+  background: var(--gl-color-bg);
+  border-block-start: 1px solid var(--gl-color-border);
+}
+
+.inventory-form__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+
+  // Cancel keeps the leading edge and the primary the trailing edge on every form in the module.
+  // Two of the eight pages had these reversed relative to the other six.
+  :last-child {
+    margin-inline-start: auto;
+  }
+}
