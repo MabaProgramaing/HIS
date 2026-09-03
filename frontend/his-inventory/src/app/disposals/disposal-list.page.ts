@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { createStatusTotals } from '../shared/status-totals';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -82,7 +83,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-hourglass" aria-hidden="true"></i></span>
               {{ 'disposals.kpiAwaiting' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().awaitingApproval }}</span>
+            <span class="inventory-kpi-card__value">{{ kpis().awaitingApproval ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -90,7 +91,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-verified" aria-hidden="true"></i></span>
               {{ 'disposals.kpiApproved' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().approved }}</span>
+            <span class="inventory-kpi-card__value">{{ kpis().approved ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -98,7 +99,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-trash" aria-hidden="true"></i></span>
               {{ 'disposals.kpiDisposed' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().disposed }}</span>
+            <span class="inventory-kpi-card__value">{{ kpis().disposed ?? '—' }}</span>
           </div>
         </div>
 
@@ -447,12 +448,28 @@ export class DisposalListPage {
   );
 
   /** Approval is the gate that matters here, so the tiles track where requests are stuck. */
+  /**
+   * Real totals per status, asked of the API rather than tallied from the rows on screen.
+   */
+  private readonly statusTotals = createStatusTotals<DisposalRequestStatus>(
+    ['Submitted', 'PendingExternalApproval', 'Approved', 'Disposed'],
+    (status) => this.disposalService.list(null, null, { status }),
+  );
+
+  /**
+   * "Awaiting approval" spans two statuses, so it is the sum of two counts -- and stays unknown
+   * until both have arrived, rather than briefly showing half the true figure.
+   */
   protected readonly kpis = computed(() => {
-    const rows = this.disposals();
+    const counts = this.statusTotals.counts();
+    const internal = counts.Submitted;
+    const external = counts.PendingExternalApproval;
+
     return {
-      awaitingApproval: rows.filter((r) => r.status === 'Submitted' || r.status === 'PendingExternalApproval').length,
-      approved: rows.filter((r) => r.status === 'Approved').length,
-      disposed: rows.filter((r) => r.status === 'Disposed').length,
+      awaitingApproval:
+        internal !== undefined && external !== undefined ? internal + external : undefined,
+      approved: counts.Approved,
+      disposed: counts.Disposed,
     };
   });
 
@@ -658,6 +675,7 @@ export class DisposalListPage {
     if (reset) {
       this.nextCursor = null;
       this.disposals.set([]);
+      this.statusTotals.refresh();
     }
 
     this.loading.set(true);

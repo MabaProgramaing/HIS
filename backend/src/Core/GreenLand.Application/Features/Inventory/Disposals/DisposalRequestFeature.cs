@@ -452,6 +452,11 @@ public sealed class ListDisposalRequestsQueryHandler(IApplicationDbContext dbCon
         if (request.ItemId is { } itemId)
             filtered = filtered.Where(d => d.ItemId == itemId);
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await filtered.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             filtered = filtered.Where(d => d.Id.CompareTo(afterId) < 0);
 
@@ -467,7 +472,7 @@ public sealed class ListDisposalRequestsQueryHandler(IApplicationDbContext dbCon
         var pageRows = hasMore ? rows.Take(pageSize).ToList() : rows;
         var nextCursor = hasMore ? pageRows[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<DisposalRequestDto>(pageRows, nextCursor));
+        return Result.Success(new CursorPagedResult<DisposalRequestDto>(pageRows, nextCursor, totalCount));
     }
 }
 

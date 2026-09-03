@@ -300,6 +300,11 @@ public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
         if (request.ItemId is { } itemId)
             query = query.Where(r => r.ItemId == itemId);
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await query.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             query = query.Where(r => r.Id.CompareTo(afterId) < 0);
 
@@ -314,7 +319,7 @@ public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
         var pageRows = hasMore ? rows.Take(pageSize).ToList() : rows;
         var nextCursor = hasMore ? pageRows[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<ReturnTransactionDto>(pageRows, nextCursor));
+        return Result.Success(new CursorPagedResult<ReturnTransactionDto>(pageRows, nextCursor, totalCount));
     }
 }
 

@@ -626,6 +626,11 @@ public sealed class ListConsignmentAgreementsQueryHandler(IApplicationDbContext 
         if (request.WarehouseId is { } warehouseId)
             filtered = filtered.Where(a => a.WarehouseId == warehouseId);
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await filtered.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             filtered = filtered.Where(a => a.Id.CompareTo(afterId) < 0);
 
@@ -638,7 +643,7 @@ public sealed class ListConsignmentAgreementsQueryHandler(IApplicationDbContext 
         var pageRows = hasMore ? rows.Take(pageSize).ToList() : rows;
         var nextCursor = hasMore ? pageRows[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<ConsignmentAgreementDto>(pageRows, nextCursor));
+        return Result.Success(new CursorPagedResult<ConsignmentAgreementDto>(pageRows, nextCursor, totalCount));
     }
 }
 
@@ -706,6 +711,11 @@ public sealed class ListConsignmentConsumptionsQueryHandler(IApplicationDbContex
         if (request.Status is { } status)
             filtered = filtered.Where(c => c.Status == status);
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await filtered.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             filtered = filtered.Where(c => c.Id.CompareTo(afterId) < 0);
 
@@ -728,7 +738,7 @@ public sealed class ListConsignmentConsumptionsQueryHandler(IApplicationDbContex
         var pageRows = hasMore ? rows.Take(pageSize).ToList() : rows;
         var nextCursor = hasMore ? pageRows[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<ConsignmentConsumptionDto>(pageRows, nextCursor));
+        return Result.Success(new CursorPagedResult<ConsignmentConsumptionDto>(pageRows, nextCursor, totalCount));
     }
 }
 

@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { createStatusTotals } from '../shared/status-totals';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -80,7 +81,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
               {{ 'returns.kpiDraft' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().draft }}</span>
+            <span class="inventory-kpi-card__value">{{ kpis().Draft ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card inventory-kpi-card--success">
@@ -88,7 +89,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
               {{ 'returns.kpiPosted' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().posted }}</span>
+            <span class="inventory-kpi-card__value">{{ kpis().Posted ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -96,7 +97,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-times-circle" aria-hidden="true"></i></span>
               {{ 'returns.kpiCancelled' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().cancelled }}</span>
+            <span class="inventory-kpi-card__value">{{ kpis().Cancelled ?? '—' }}</span>
           </div>
         </div>
 
@@ -382,14 +383,16 @@ export class ReturnListPage {
   );
 
   /** At-a-glance state, so the page opens with a summary rather than a raw table. */
-  protected readonly kpis = computed(() => {
-    const rows = this.returns();
-    return {
-      draft: rows.filter((r) => r.status === 'Draft').length,
-      posted: rows.filter((r) => r.status === 'Posted').length,
-      cancelled: rows.filter((r) => r.status === 'Cancelled').length,
-    };
-  });
+  /**
+   * Real totals per status, asked of the API rather than tallied from the rows on screen. Each was
+   * previously a count of the loaded page dressed up as a total.
+   */
+  private readonly statusTotals = createStatusTotals<ReturnTransactionStatus>(
+    ['Draft', 'Posted', 'Cancelled'],
+    (status) => this.returnService.list(null, null, { status }),
+  );
+
+  protected readonly kpis = this.statusTotals.counts;
 
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
@@ -551,6 +554,7 @@ export class ReturnListPage {
     if (reset) {
       this.nextCursor = null;
       this.returns.set([]);
+      this.statusTotals.refresh();
     }
 
     this.loading.set(true);

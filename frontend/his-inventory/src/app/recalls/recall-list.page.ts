@@ -83,7 +83,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
               {{ 'recalls.kpiActive' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().active }}</span>
+            <span class="inventory-kpi-card__value">{{ activeCount() ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -410,10 +410,18 @@ export class RecallListPage {
   );
 
   /** An active recall is the urgent case; blocked quantity says how much stock it caught. */
+  /** How many recalls are Active in total, from the API rather than from the rows on screen. */
+  protected readonly activeCount = signal<number | undefined>(undefined);
+
+  /**
+   * Blocked quantity and affected batches stay counted over the loaded rows, and stay labelled that
+   * way, because they are sums rather than counts: the API can say how many recalls match a filter,
+   * not how much stock they blocked between them. Answering that properly needs a summary endpoint
+   * of its own -- until then, a number honestly labelled beats a total that is quietly partial.
+   */
   protected readonly kpis = computed(() => {
     const rows = this.recalls();
     return {
-      active: rows.filter((r) => r.status === 'Active').length,
       blocked: rows.reduce((sum, r) => sum + r.totalQuantityBlocked, 0),
       lots: rows.reduce((sum, r) => sum + r.affectedLotCount, 0),
     };
@@ -586,6 +594,19 @@ export class RecallListPage {
     });
   }
 
+  /**
+   * Asks how many recalls are Active in total, ignoring whatever the person is currently filtering
+   * by. That is the point of the tile: "is anything live right now" is a question about the
+   * facility, not about the current view.
+   */
+  private loadActiveCount(): void {
+    this.recallService.list(null, null, { status: 'Active' }).subscribe({
+      next: (page) => this.activeCount.set(page.totalCount),
+      // The list itself reports any real failure; a blank tile is enough here.
+      error: () => undefined,
+    });
+  }
+
   private load(reset: boolean): void {
     if (reset) {
       this.nextCursor = null;
@@ -593,6 +614,10 @@ export class RecallListPage {
     }
 
     this.loading.set(true);
+
+    if (reset) {
+      this.loadActiveCount();
+    }
 
     this.recallService
       .list(this.search() || null, this.nextCursor, {
