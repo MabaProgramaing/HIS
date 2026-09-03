@@ -47,12 +47,13 @@
   font-size: var(--gl-font-size-sm);
 }
 
+// Not uppercased: Arabic has no case, so the distinction uppercase was carrying disappears
+// entirely in the RTL locale. Size and weight say the same thing in both.
 .dashboard__chart-subcaption {
   margin: 0 0 var(--gl-space-2);
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-xs, 0.75rem);
-  font-weight: 600;
-  text-transform: uppercase;
+  font-weight: var(--gl-font-weight-semibold);
 }
 
 // A fixed height on the plot area, reserved whether the chart, its loading state or its empty state
