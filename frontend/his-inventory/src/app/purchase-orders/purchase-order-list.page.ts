@@ -18,6 +18,11 @@ import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
 
+// The four statuses worth a tile: what is being drafted, what is waiting on someone, what is
+// approved but not yet here, and what has landed. The rest of the lifecycle is reachable through
+// the status filter without spending header room on it.
+const KPI_STATUSES: readonly PurchaseOrderStatus[] = ['Draft', 'Submitted', 'Approved', 'Received'];
+
 const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
   { key: 'purchaseOrders.list.statusAll', value: null },
   { key: 'purchaseOrders.list.statusDraft', value: 'Draft' },
@@ -65,6 +70,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
       <his-inventory-list-page
         [loading]="loading()"
         [resultCount]="orders().length"
+        [totalCount]="totalCount()"
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
@@ -114,7 +120,9 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
                   <span class="inventory-kpi-card__icon"><i [class]="'pi ' + tile.icon" aria-hidden="true"></i></span>
                   {{ tile.labelKey | translate }}
                 </span>
-                <span class="inventory-kpi-card__value">{{ tile.count }}</span>
+                <!-- Blank until the count arrives. A zero that means "not asked yet" is the same
+                     lie in a smaller font. -->
+                <span class="inventory-kpi-card__value">{{ tile.count ?? '—' }}</span>
               </button>
             }
           </div>
@@ -201,40 +209,54 @@ export class PurchaseOrderListPage {
    */
   protected readonly loadError = signal<string | null>(null);
 
+  /** How many orders match the current filters in total, as reported by the API. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * The per-status totals behind the KPI tiles, each a real count from the API rather than a tally
+   * of the rows on screen.
+   *
+   * One small request per status, fired once and refreshed after any action that moves an order
+   * between them. They are cheap -- each asks for a single row and reads only the count off the
+   * response -- and they are the difference between a tile that means something and a tile that
+   * reports the page size.
+   */
+  protected readonly statusTotals = signal<Partial<Record<PurchaseOrderStatus, number>>>({});
+
   protected readonly search = signal('');
   protected readonly status = signal<PurchaseOrderStatus | null>(null);
 
   /**
-   * Counts over the rows currently loaded, offered as filters rather than as totals.
+   * One tile per status, each carrying a real total and filtering the list to the rows it counts.
    *
-   * These were labelled "Total orders", "Pending approval" and so on, computed over `orders()` --
-   * which under cursor paging is the first twenty rows, not the order book. "Total orders: 20" on a
-   * purchasing screen with two hundred open orders is worse than no number at all. The API returns
-   * no total and inventing one would be a lie, so the tiles say what they are counting and each one
-   * filters the list to exactly those rows.
+   * These used to be computed over `orders()` -- the twenty rows loaded, not the order book -- while
+   * being labelled "Total orders". Now the API reports a filtered total, so the number means what
+   * the label says. A tile shows nothing rather than a zero until its count has arrived: a
+   * confident "0 awaiting approval" that turns out to be "not asked yet" is the same class of lie
+   * this change removes.
    */
   protected readonly kpiTiles = computed(() => {
-    const orders = this.orders();
+    const totals = this.statusTotals();
 
-    const count = (status: PurchaseOrderStatus) => orders.filter((order) => order.status === status).length;
+    const count = (status: PurchaseOrderStatus) => totals[status];
 
     return [
-      { status: 'Draft' as const, labelKey: 'purchaseOrders.list.loadedDrafts', icon: 'pi-file-edit', count: count('Draft') },
+      { status: 'Draft' as const, labelKey: 'purchaseOrders.list.statusDraft', icon: 'pi-file-edit', count: count('Draft') },
       {
         status: 'Submitted' as const,
-        labelKey: 'purchaseOrders.list.loadedPendingApproval',
+        labelKey: 'purchaseOrders.list.pendingApproval',
         icon: 'pi-clock',
         count: count('Submitted'),
       },
       {
         status: 'Approved' as const,
-        labelKey: 'purchaseOrders.list.loadedApproved',
+        labelKey: 'purchaseOrders.list.statusApproved',
         icon: 'pi-check',
         count: count('Approved'),
       },
       {
         status: 'Received' as const,
-        labelKey: 'purchaseOrders.list.loadedReceived',
+        labelKey: 'purchaseOrders.list.received',
         icon: 'pi-check-circle',
         count: count('Received'),
       },
@@ -261,6 +283,27 @@ export class PurchaseOrderListPage {
     this.search.set('');
     this.status.set(null);
     this.load(true);
+  }
+
+  /**
+   * Asks the API how many orders sit at each status, using the same filters as the list minus the
+   * status itself. Each request returns a single row; only the total is read off it.
+   */
+  private loadStatusTotals(): void {
+    for (const status of KPI_STATUSES) {
+      this.purchaseOrderService
+        .list(status, null, this.search() || null, null, null)
+        .subscribe({
+          next: (page) => {
+            if (page.totalCount !== undefined) {
+              this.statusTotals.update((current) => ({ ...current, [status]: page.totalCount }));
+            }
+          },
+          // A tile that cannot be counted stays blank. The list itself has already reported any
+          // real problem, and a second failure message for a decoration is noise.
+          error: () => undefined,
+        });
+    }
   }
 
   protected reload(): void {
@@ -302,6 +345,11 @@ export class PurchaseOrderListPage {
 
   private load(reset: boolean): void {
     this.loadError.set(null);
+
+    if (reset) {
+      this.loadStatusTotals();
+    }
+
     if (reset) {
       this.nextCursor = null;
       this.orders.set([]);
@@ -314,6 +362,7 @@ export class PurchaseOrderListPage {
         this.orders.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;
         this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
         this.loading.set(false);
       },
       error: () => {

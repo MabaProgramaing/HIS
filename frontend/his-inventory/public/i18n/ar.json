@@ -55,7 +55,9 @@
     "loadFailedHint": "لم يستجب الخادم. عوامل التصفية كما هي.",
     "moreActions": "إجراءات أخرى",
     "notFoundTitle": "السجل غير موجود",
-    "notFoundHint": "ربما تم حذفه، أو أن الرابط غير صحيح."
+    "notFoundHint": "ربما تم حذفه، أو أن الرابط غير صحيح.",
+    "resultsOfTotal": "{{count}} من {{total}} نتيجة",
+    "resultsLoaded": "{{count}} محمّلة"
   },
   "cycleCounts": {
     "form": {
@@ -198,11 +200,7 @@
       "statusSent": "مُرسَل",
       "statusSupplierConfirmed": "مؤكَّد من المورّد",
       "statusFullyReceived": "مستلم بالكامل",
-      "statusClosed": "مغلق",
-      "loadedDrafts": "المسودات المحمّلة",
-      "loadedPendingApproval": "بانتظار الموافقة (المحمّلة)",
-      "loadedApproved": "المعتمدة (المحمّلة)",
-      "loadedReceived": "المستلمة (المحمّلة)"
+      "statusClosed": "مغلق"
     },
     "form": {
       "backToOrder": "العودة إلى أمر الشراء",

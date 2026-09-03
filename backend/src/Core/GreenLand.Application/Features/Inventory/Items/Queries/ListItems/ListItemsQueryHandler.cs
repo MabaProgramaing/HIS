@@ -22,6 +22,11 @@ public sealed class ListItemsQueryHandler(IApplicationDbContext dbContext)
         if (request.TagIds is { Count: > 0 } tagIds)
             query = query.Where(i => i.Tags.Any(t => tagIds.Contains(t.Id)));
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means "rows
+        // after this one", so counting with it applied would report a smaller total on every page
+        // rather than the size of the filtered set.
+        var totalCount = await query.CountAsync(cancellationToken);
+
         if (request.AfterId is not null)
         {
             var afterItem = await dbContext.Items.AsNoTracking()
@@ -48,6 +53,6 @@ public sealed class ListItemsQueryHandler(IApplicationDbContext dbContext)
         var pageItems = hasMore ? items.Take(pageSize).ToList() : items;
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<ItemDto>(pageItems, nextCursor));
+        return Result.Success(new CursorPagedResult<ItemDto>(pageItems, nextCursor, totalCount));
     }
 }

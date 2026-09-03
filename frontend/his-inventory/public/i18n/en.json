@@ -55,7 +55,9 @@
     "loadFailedHint": "The server did not respond. Your filters are unchanged.",
     "moreActions": "More actions",
     "notFoundTitle": "Record not found",
-    "notFoundHint": "It may have been deleted, or the link may be wrong."
+    "notFoundHint": "It may have been deleted, or the link may be wrong.",
+    "resultsOfTotal": "{{count}} of {{total}} results",
+    "resultsLoaded": "{{count}} loaded"
   },
   "cycleCounts": {
     "form": {
@@ -198,11 +200,7 @@
       "statusSent": "Sent",
       "statusSupplierConfirmed": "Supplier confirmed",
       "statusFullyReceived": "Fully received",
-      "statusClosed": "Closed",
-      "loadedDrafts": "Drafts loaded",
-      "loadedPendingApproval": "Awaiting approval (loaded)",
-      "loadedApproved": "Approved (loaded)",
-      "loadedReceived": "Received (loaded)"
+      "statusClosed": "Closed"
     },
     "form": {
       "backToOrder": "Back to Purchase Order",
