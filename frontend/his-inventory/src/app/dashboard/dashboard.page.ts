@@ -160,6 +160,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.topConsumedItems' | translate }}</h2>
             <p class="dashboard__chart-caption">{{ 'dashboard.charts.topConsumedItemsCaption' | translate }}</p>
+            <div class="dashboard__chart-slot">
             @if (!topConsumedItemsLoading() && topConsumedItemsData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
@@ -177,11 +178,13 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                 <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption3Months' | translate }}</p>
               </div>
             }
+            </div>
           </div>
 
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.consumptionTrend' | translate }}</h2>
             <p class="dashboard__chart-caption">{{ 'dashboard.charts.consumptionTrendCaption' | translate }}</p>
+            <div class="dashboard__chart-slot">
             @if (!consumptionTrendLoading() && consumptionTrendData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
@@ -199,11 +202,13 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                 <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption12Months' | translate }}</p>
               </div>
             }
+            </div>
           </div>
 
           <div class="dashboard__chart-card dashboard__chart-card--wide">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.stockMovementByWarehouse' | translate }}</h2>
             <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate }}</p>
+            <div class="dashboard__chart-slot dashboard__chart-slot--split">
             @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
               <div class="dashboard__chart-split">
                 <div>
@@ -238,6 +243,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                 <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noStockMovementDetail' | translate }}</p>
               </div>
             }
+            </div>
           </div>
         </div>
 
