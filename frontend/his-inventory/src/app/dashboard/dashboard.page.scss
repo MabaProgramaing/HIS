@@ -16,6 +16,14 @@
   @include page.empty-state;
 }
 
+// The grid had no rule anywhere, so two chart cards that were meant to sit side by side stacked
+// full-width down the page instead.
+.dashboard__charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
 .dashboard__chart-card {
   @include page.card;
   padding: var(--gl-space-5);
@@ -39,20 +47,52 @@
   font-size: var(--gl-font-size-sm);
 }
 
+// Not uppercased: Arabic has no case, so the distinction uppercase was carrying disappears
+// entirely in the RTL locale. Size and weight say the same thing in both.
 .dashboard__chart-subcaption {
   margin: 0 0 var(--gl-space-2);
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-xs, 0.75rem);
-  font-weight: 600;
-  text-transform: uppercase;
+  font-weight: var(--gl-font-weight-semibold);
 }
 
-.dashboard__chart-canvas-wrap {
+// A fixed height on the plot area, reserved whether the chart, its loading state or its empty state
+// is showing. The height previously existed only on the branch that rendered a chart, so the card
+// grew when data arrived and shoved everything below it down the page -- that single swap was 0.096
+// of the dashboard's cumulative layout shift, effectively all of it.
+.dashboard__chart-canvas-wrap,
+.dashboard__chart-slot {
   height: 18rem;
 }
 
 .dashboard__chart-canvas-wrap--split {
   height: 14rem;
+}
+
+// The split card holds two 14rem plots under their own subcaptions, so its reserved box is taller
+// than a plain one rather than the same height.
+.dashboard__chart-slot--split {
+  height: 17rem;
+}
+
+// Inbound and outbound belong side by side -- that is the comparison the card exists to make.
+// This had no rule either, so they stacked and the card ran to twice its intended height.
+.dashboard__chart-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--gl-space-4);
+  height: 100%;
+}
+
+// The states that share the reserved box centre themselves inside it rather than sizing it.
+.dashboard__chart-slot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  > * {
+    margin: 0;
+  }
 }
 
 .inventory-empty--compact {
@@ -93,10 +133,13 @@
   font-weight: var(--gl-font-weight-semibold);
 }
 
-// The affordance stays quiet until hover -- the count is the message, not the verb.
+// The affordance stays quieter than the message -- the count is what matters, not the verb -- but
+// it is dimmed by weight and size rather than opacity. Opacity here blended the status foreground
+// into its own tinted background and took the pair from a passing contrast ratio down to 3.6,
+// which is below the 4.5 a body-size label has to clear.
 .dashboard__alert-cue {
   font-size: var(--gl-font-size-sm);
-  opacity: 0.75;
+  font-weight: var(--gl-font-weight-regular);
 }
 
 .dashboard__alert--danger {

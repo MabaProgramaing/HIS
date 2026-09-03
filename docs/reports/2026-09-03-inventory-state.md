@@ -1,0 +1,299 @@
+# Inventory module — state, features, gaps and flags
+
+**Date:** 2026-09-03
+**Branch:** `inventory` (541 commits ahead of `main`, never merged — see [Branch divergence](#branch-divergence))
+**Scope of this report:** the GreenLand HIS inventory module, backend and frontend.
+
+---
+
+## 1. Where the module stands
+
+The inventory module is feature-complete against the requirements document and is deployed at
+`greenland.mabahosting.com/inventory`. It covers 43 feature areas across 77 routes and 72 pages.
+
+What is *not* finished is the interface. A UI/UX redesign is in progress: three shared page
+templates now exist, all 16 record screens have been migrated onto them, and 5 of 23 list screens.
+The remaining work is mechanical rather than exploratory — the patterns are settled and proven.
+
+| Area | State |
+|---|---|
+| Backend feature coverage | Complete against the requirements doc, including four spec-gap phases |
+| Backend §43 scenario coverage | Complete (four scenarios) |
+| Frontend feature coverage | Complete — every backend capability has a screen |
+| Frontend UI/UX redesign | In progress — detail pages done, lists and dialogs outstanding |
+| Deployed | Yes |
+| Merged to `main` | **No** — deliberate, see [Branch divergence](#branch-divergence) |
+
+---
+
+## 2. Built features
+
+### 2.1 Backend
+
+Beyond the original module, four spec-gap phases were closed (logged in
+`docs/backend/Inventory/2026-08-29-spec-gap-closure.md`):
+
+**Costing and valuation (§25).** `InventoryTransaction` previously carried no cost at all, and the
+valuation report described itself as *"an approximation, not true costing"* — it valued all stock at
+the most recent receipt price, so a purchase at a new price silently revalued history. Now:
+`InventoryTransaction` carries `UnitCost` / `TotalCost` / `CostMethod`, stamped once and never
+recalculated; `ItemCostState` maintains a running weighted average **per item and warehouse** (the
+same item bought under two contracts for two facilities genuinely has two costs); internal transfers
+preserve cost, so moving stock creates no purchase cost. New permission `inventory:cost:view` —
+seeing how much stock exists and seeing what it is worth are different rights.
+
+**Supplier contracts and pricing (§27).** Contract headers and lines, volume breaks, effective
+dating, and supersession — a superseded price stays listed so an order raised under it can still be
+explained.
+
+**Replenishment planning (§19).** Reorder points, target quantities and suggested orders.
+
+**Events, reports, stock count and the negative-stock guard (§36, §38, §23, §34).** Domain event
+catalog for finance and downstream consumers, report endpoints, and the guard that prevents a
+movement driving a balance below zero.
+
+**§43 end-to-end scenario coverage.** Four full scenarios verified against the running system,
+documented in `docs/backend/Inventory/2026-08-30-scenario-coverage-plan.md`.
+
+### 2.2 Frontend feature areas
+
+43 areas, all with working screens:
+
+*Master data* — items, item master data, manufacturers, suppliers, warehouses, classification,
+barcodes, procedures (templates and versions).
+
+*Procurement* — requisitions, RFQs and quotation comparison, purchase orders with full lifecycle,
+supplier contracts, supplier scorecards, invoice matching.
+
+*Receiving and quality* — goods receipts with batch capture and discrepancy resolution, quality
+inspections, supplier returns.
+
+*Stock movement* — issues, returns, warehouse transfers, department requisitions, stock transfers,
+pick lists, distribution.
+
+*Stock control* — adjustments, cycle counts, reservations, consignment, disposals.
+
+*Monitoring* — dashboard, stock overview, expiring stock, cold chain, warehouse shortages, recalls,
+traceability, audit log, ledger.
+
+*Analysis* — analytics, stock valuation, item movement analysis, replenishment, spec reports,
+integration.
+
+### 2.3 Shared UI foundations built during the redesign
+
+| Component | What it owns |
+|---|---|
+| `inventory-page.component` | Page frame, `bare` escape hatch, skip link, density toggle |
+| `inventory-list-page.component` | Filter slot, KPI slot, result bar with active-filter chips, inline error + retry, table card, cursor load-more |
+| `inventory-detail-page.component` | Back link, title, status slot, actions slot, fact strip, banner slot |
+| `inventory-form-page.component` | Head, body, **sticky footer** with fixed button order and inline save errors |
+| `record-actions` (model + renderer) | One primary computed from status, ≤1 outlined secondary, rest in an overflow with destructive last |
+| `inventory-drawer.component` | RTL-aware drawer; `busy` blocks dismissal |
+| `inventory-row-actions.component` | Row kebab, `appendTo="body"` |
+| `clickable-row.directive` | Whole-row activation with inner-control guard |
+| `density.service` | Table density preference |
+| `InventoryAlertsService` | Lazily-cached shortage and expiry counts |
+
+Design tokens (`--gl-*`) cover spacing, type scale, weights, line heights, radii, shadows, status
+triads (fg/bg/border), motion, focus and z-index.
+
+---
+
+## 3. Redesign progress
+
+Page stylesheets are the burndown metric — every page styling itself is precisely why nothing looked
+like one system.
+
+**5,666 → 4,722 lines** across 67 files (−17%).
+
+| Archetype | Converted | Total |
+|---|---|---|
+| Detail pages | **16** | 16 |
+| List pages | 5 | 23 |
+| Form pages | 1 | 8 |
+| Pages using the computed action model | 9 | — |
+
+Every record screen now answers the same questions in the same order — what is this, is it alright,
+what do I do next, what is inside it — and puts its actions in the same place.
+
+---
+
+## 4. Bugs found and fixed
+
+These were found while migrating screens. None would have been caught by a build, a lint or a test
+run; each needed someone to read the markup or look at the rendered page.
+
+### 4.1 The purchase-order lifecycle was invisible on screen — **functional**
+
+The card holding open quantity, **Send**, **Close**, delivery schedules, amendments and supplier
+confirmations was nested inside `<div class="print-only">`, which is `display: none` except when
+printing. Its own `no-print` class then hid it from the printout too.
+
+**Consequence:** an Approved order could not be sent and a received one could not be closed from
+that page at all. Six pieces of functionality were unreachable.
+
+Fixed by moving the content into on-screen tabs. Audited all other `print-only` blocks — the rest
+correctly contain only a `gl-printable-document`.
+
+### 4.2 Six lists presented a loaded page as a total — **information**
+
+Inventory APIs page by cursor and return `{items, nextCursor, hasMore}` with **no `totalCount`**.
+Every KPI computed as `rows().length` therefore counted the ~20 rows on screen while the label
+claimed otherwise.
+
+Worst case: the recall page's *"Quantity blocked"* and *"Batches affected"* summed quantities across
+one page, so a partial figure read as the facility's total exposure to a recall.
+
+Fixed: labels now say `(loaded)`, each tile filters the list to the rows it counts, and the two
+single-tile "Total" grids were deleted rather than relabelled — the result bar already states the
+loaded count honestly.
+
+### 4.3 A voided warehouse transfer rendered green
+
+`severity` was a literal on the tag rather than a function of status.
+
+### 4.4 Dashboard chart layout rules did not exist
+
+`.dashboard__charts-grid` and `.dashboard__chart-split` were referenced by the template and styled
+nowhere, so cards meant to sit side by side stacked full-width and the split card ran to twice its
+intended height.
+
+### 4.5 Accessibility
+
+- Consignment add-a-line form: every control had a placeholder and **no label**, so the moment
+  someone typed, the only indication of what the field was disappeared — and a screen reader never
+  had one.
+- Cycle-count quantity inputs had no accessible name.
+- Supplier-contract and dashboard labels were uppercased. This is an **i18n correctness** issue, not
+  taste: Arabic has no case, so the distinction uppercase was carrying vanishes entirely in the RTL
+  locale.
+
+---
+
+## 5. Lighthouse audit — 2026-09-03
+
+Run against the deployed dashboard (`/inventory/dashboard`, desktop, Lighthouse 13.4.1).
+
+| Category | Score |
+|---|---|
+| Performance | 74 |
+| Accessibility | 92 |
+| Best practices | 81 |
+| SEO | 82 |
+
+Metrics: FCP 1.5 s · LCP 2.5 s · Speed Index 2.5 s · TBT 10 ms · **CLS 0.096** · server response
+300 ms · first-party JS+CSS 309 KB.
+
+### Fixed in this branch
+
+| Finding | Cause | Fix |
+|---|---|---|
+| CLS 0.096 | The 18rem plot height existed only on the branch that rendered a chart, so cards grew when data arrived | Reserved the box across loading, empty and loaded states — removes effectively all measured shift |
+| Contrast 3.65 / 4.09 on triage alert cues | `opacity: 0.75` blended the status foreground into its own tinted background | Dim by weight instead. Now measures **5.30 / 4.51 / 7.15** for danger / warning / info (AA needs 4.5) |
+| No meta description | — | Added |
+| Tab title was `his-inventory` | Angular scaffold default | Now `Inventory — GreenLand HIS`. Staff run several modules side by side and pick tabs by title |
+| Charts stacked instead of pairing | Grid rules never written | Added |
+
+### Not fixed — out of scope or not ours
+
+- **8 failing contrast labels** (`OVERVIEW`, `MASTER DATA`, `PROCUREMENT` …) at 3.59 — these are
+  `gl-module-nav` section titles in `his-shared`, consumed by all 8 apps. See §7.
+- **Unnamed `role="alertdialog"`** — the `gl-confirm-dialog` outlet sits in the DOM with no header
+  until a confirm is raised. Genuine (a screen reader sees a nameless dialog), but the fix is in
+  `his-shared`. See §7.
+- **Most performance and best-practices penalties are Chrome extensions in the auditing profile**,
+  not this app: 1.7 MB of unused JS from one `chrome-extension://` content script, the deprecated
+  `unload` handler, and the bfcache block are all extension origins. A clean-profile re-run would
+  score materially higher.
+- **`robots.txt` invalid** (13 syntax errors) — served by the host, not in this repository.
+- **4-hour cache lifetime** on hashed JS/CSS bundles — a hosting/CDN header setting. Angular emits
+  content-hashed filenames, so these can safely be cached for a year.
+
+---
+
+## 6. Gaps — redesign work outstanding
+
+| # | Work | Size |
+|---|---|---|
+| 1 | Migrate 18 remaining list pages onto the list template | Largest remaining item |
+| 2 | Migrate 7 remaining form pages onto the form template | Medium |
+| 3 | Build `inventory-form-dialog` and apply the dialog decision rule across **46 dialogs** | Medium |
+| 4 | Restructure inventory's nav *data* (51 links in 8 sections) and extend badges | Small |
+| 5 | Give the 26 non-archetype pages tokens and card primitives only | Small |
+
+**Dialog widths are unmanaged.** 46 dialogs across **ten different widths** — 34rem (×10), 30rem
+(×10), 28rem (×9), 32rem (×8), 26rem (×3), 24rem (×2), and one each at 36/46/56/60rem. Nobody
+decided this. Target: two widths, 32rem and 60rem.
+
+**18 list pages still report load failures through a toast.** The toast vanishes after a few seconds
+and leaves an empty table behind, which reads exactly like "there is nothing here" — a network error
+and an empty result set look identical.
+
+**Three list pages have no loading state at all**: `manufacturer-list`, `supplier-list`,
+`warehouse-list`.
+
+**204 `pInputText` occurrences** should be swept for the placeholder-as-label pattern found in
+consignment.
+
+---
+
+## 7. Flagged — needs a decision from you
+
+### 7.1 Branch divergence
+
+`inventory` is **541 commits ahead of `main`** and has never been merged, per your instruction
+("Never merge — inventory only"). The plan respects this, but the cost is real and worth restating:
+
+- `gl-form-dialog` and a newer palette live on `origin/main`. 46 dialogs would have used them;
+  instead an inventory-owned dialog is being built. **The duplication is deliberate, not an
+  oversight.**
+- The two branches keep diverging with every commit. The longer this runs, the more expensive an
+  eventual reconciliation becomes.
+
+### 7.2 Accessibility fixes blocked by shared code
+
+Two Lighthouse failures are in `his-shared`, consumed by all 8 apps (`his-hr`, `his-emr`,
+`his-pharmacy`, `his-billing`, `his-lab`, `his-workflow`, `his-shell`):
+
+1. **8 nav section labels at 3.59 contrast** (`#7f8988` on white at 8.4pt). Below the 4.5 AA
+   threshold. Affects every app, not just inventory.
+2. **Confirm-dialog outlet has no accessible name.**
+
+Both are small fixes. Both are outside the scope you set. **Say the word and I will do them** — they
+would lift accessibility from 92 toward 100 across the whole platform, not just this module.
+
+### 7.3 The API cannot answer "how many are there?"
+
+Cursor pagination with no `totalCount` has consequences beyond the KPI labels:
+
+- **Numbered pagination is impossible frontend-only.** PrimeNG's paginator and `gl-data-table` both
+  require `totalRecords`. Lists are load-more only.
+- KPI tiles can never show true totals without a summary endpoint. `warehouse-shortages` already
+  does this correctly and is the model to follow.
+
+**This is a backend decision.** Either add `totalCount` to list responses, or add summary endpoints
+per module. Until then the `(loaded)` labels are the honest option.
+
+### 7.4 Hosting configuration
+
+- `robots.txt` has 13 syntax errors.
+- Static bundle cache lifetime is 4 hours; Angular content-hashes filenames, so a year is safe and
+  would remove a repeat visitor's re-download entirely.
+
+Neither is in this repository.
+
+---
+
+## 8. How this was verified
+
+Every batch: `nx lint his-inventory` → `nx test his-inventory` → `nx build his-inventory`, all
+green, 42 tests passing. Compiled output was checked rather than build exit codes — Angular scopes
+component styles with `[_ngcontent-*]` and compiles them into JS chunks, so plain CSS greps mislead,
+and rules that lose on specificity to PrimeNG compile perfectly.
+
+An orphan audit ran after each stylesheet trim, checking that no class still used in a template had
+lost its rule. The i18n parity spec (exact en/ar key parity) stayed green throughout.
+
+**Honest limit:** build, lint, tests and the Lighthouse numbers are verifiable from here.
+*"Beautiful"* is not. The three template pilots and the dashboard are the ones worth looking at
+before the pattern is applied to the remaining 25 pages.
