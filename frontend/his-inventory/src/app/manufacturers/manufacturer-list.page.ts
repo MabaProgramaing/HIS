@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
@@ -12,6 +12,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { Manufacturer } from './manufacturer.models';
 import { ManufacturerService } from './manufacturer.service';
 
@@ -23,6 +25,8 @@ import { ManufacturerService } from './manufacturer.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
+    InventoryFormDialogComponent,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -35,84 +39,100 @@ import { ManufacturerService } from './manufacturer.service';
     LocalizedNamePipe,
   ],
   template: `
-    <his-inventory-page [title]="'manufacturers.title' | translate"
+    <his-inventory-page
+      [title]="'manufacturers.title' | translate"
       [subtitle]="'manufacturers.subtitle' | translate"
     >
       @if (permissionService.hasPermission('inventory:manufacturers:write')) {
-            <p-button
-          actions icon="pi pi-plus" [label]="'manufacturers.newButton' | translate" (onClick)="openNew()" />
+        <p-button
+          actions
+          icon="pi pi-plus"
+          [label]="'manufacturers.newButton' | translate"
+          (onClick)="openNew()"
+        />
+      }
+
+      <his-inventory-form-dialog
+        [(visible)]="dialogVisible"
+        [header]="(editingId() ? 'manufacturers.editManufacturer' : 'manufacturers.newButton') | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        [submitLabel]="(editingId() ? 'suppliers.list.saveChanges' : 'manufacturers.addManufacturer') | translate"
+        (submitted)="save()"
+        (cancelled)="cancelEdit()"
+      >
+        <div [formGroup]="form" class="inventory-control-grid">
+          @if (!editingId()) {
+            <label class="inventory-field" for="mfr-code">
+              {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
+              <input id="mfr-code" pInputText formControlName="code" />
+            </label>
           }
+          <label class="inventory-field" for="mfr-name">
+            {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
+            <input id="mfr-name" pInputText formControlName="name" />
+          </label>
+          <label class="inventory-field" for="mfr-arabic-name">
+            {{ 'common.arabicName' | translate }}
+            <input id="mfr-arabic-name" pInputText formControlName="arabicName" class="gl-rtl-field" />
+          </label>
+          <label class="inventory-field" for="mfr-country">
+            {{ 'manufacturers.country' | translate }}
+            <input id="mfr-country" pInputText formControlName="country" />
+          </label>
+        </div>
+      </his-inventory-form-dialog>
 
-        <p-dialog
-          [(visible)]="dialogVisible"
-          (onHide)="cancelEdit()"
-          [modal]="true"
-          [style]="{ width: '28rem' }"
-          [header]="(editingId() ? 'manufacturers.editManufacturer' : 'manufacturers.newButton') | translate"
-        >
-          <form [formGroup]="form" (ngSubmit)="save()" class="manufacturer-list__form">
-            @if (!editingId()) {
-              <label class="inventory-field">
-                {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
-            }
-            <label class="inventory-field">
-              {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
-            <label class="inventory-field">
-              {{ 'common.arabicName' | translate }}
-              <input pInputText formControlName="arabicName" class="gl-rtl-field" />
-            </label>
-            <label class="inventory-field">
-              {{ 'manufacturers.country' | translate }}
-              <input pInputText formControlName="country" />
-            </label>
-            <div class="inventory-dialog-actions">
-              @if (editingId()) {
-                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogVisible.set(false)" />
-              }
-              <p-button
-                type="submit"
-                [loading]="saving()"
-                [disabled]="form.invalid"
-                [label]="(editingId() ? 'suppliers.list.saveChanges' : 'manufacturers.addManufacturer') | translate"
-              />
-            </div>
-          </form>
-        </p-dialog>
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="manufacturers().length"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+          <p-iconfield class="manufacturer-list__search">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              pInputText
+              [placeholder]="'manufacturers.searchPlaceholder' | translate"
+              [attr.aria-label]="'manufacturers.searchPlaceholder' | translate"
+              [ngModel]="search()"
+              (ngModelChange)="onSearchChange($event)"
+            />
+          </p-iconfield>
 
-        <p-iconfield class="manufacturer-list__search">
-          <p-inputicon styleClass="pi pi-search" />
-          <input
-            pInputText
-            [placeholder]="'manufacturers.searchPlaceholder' | translate"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-        </p-iconfield>
+          <label class="inventory-checkbox" for="mfr-show-inactive">
+            <p-checkbox
+              inputId="mfr-show-inactive"
+              [ngModel]="showInactive()"
+              (ngModelChange)="toggleShowInactive()"
+              [binary]="true"
+            />
+            {{ 'suppliers.list.showInactive' | translate }}
+          </label>
+        </ng-container>
 
-        <label class="inventory-checkbox" for="mfr-show-inactive">
-          <p-checkbox inputId="mfr-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
-          {{ 'suppliers.list.showInactive' | translate }}
-        </label>
-
-        <p-table [value]="manufacturers()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
+        <p-table [value]="manufacturers()" [loading]="loading()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
           <ng-template #header>
             <tr>
-              <th>{{ 'common.code' | translate }}</th>
               <th>{{ 'common.name' | translate }}</th>
               <th>{{ 'manufacturers.country' | translate }}</th>
               <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
+              <th></th>
             </tr>
           </ng-template>
           <ng-template #body let-m>
             <tr>
-              <td>{{ m.code }}</td>
-              <td>{{ m.name | localizedName: m.arabicName }}</td>
-              <td>{{ m.country || '—' }}</td>
+              <td>
+                <div class="inventory-identity">
+                  <span class="inventory-identity__primary">{{ m.code }}</span>
+                  <span class="inventory-identity__secondary">{{ m.name | localizedName: m.arabicName }}</span>
+                </div>
+              </td>
+              <td>{{ m.country || '&mdash;' }}</td>
               <td>
                 <p-tag
                   [severity]="m.isActive ? 'success' : 'secondary'"
@@ -121,7 +141,12 @@ import { ManufacturerService } from './manufacturer.service';
               </td>
               <td>
                 @if (permissionService.hasPermission('inventory:manufacturers:write')) {
-                  <p-button icon="pi pi-pencil" [text]="true" (onClick)="startEdit(m)" />
+                  <p-button
+                    icon="pi pi-pencil"
+                    [text]="true"
+                    [ariaLabel]="'common.edit' | translate"
+                    (onClick)="startEdit(m)"
+                  />
                   <p-button
                     [text]="true"
                     [label]="(m.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
@@ -133,17 +158,18 @@ import { ManufacturerService } from './manufacturer.service';
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="5">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'manufacturers.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'manufacturers.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
+              <td colspan="4">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'manufacturers.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">{{ 'manufacturers.emptySubtitle' | translate }}</p>
+                </div>
+              </td>
             </tr>
           </ng-template>
         </p-table>
-      </his-inventory-page>
+      </his-inventory-list-page>
+    </his-inventory-page>
   `,
   styleUrl: './manufacturer-list.page.scss',
 })
@@ -161,6 +187,16 @@ export class ManufacturerListPage {
   protected readonly dialogVisible = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly saving = signal(false);
+  protected readonly loading = signal(false);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "there are no manufacturers".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** A failed save, shown inside the dialog the person is still looking at. */
+  protected readonly saveError = signal<string | null>(null);
 
   private readonly searchChanged = new Subject<string>();
 
@@ -188,10 +224,44 @@ export class ManufacturerListPage {
     this.load();
   }
 
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    if (this.showInactive()) {
+      chips.push(this.translate.instant('suppliers.list.showInactive'));
+    }
+
+    return chips;
+  });
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.showInactive.set(false);
+    this.load();
+  }
+
+  protected reload(): void {
+    this.load();
+  }
+
   private load(): void {
+    this.loading.set(true);
+    this.loadError.set(null);
+
     this.manufacturerService.list(this.showInactive(), this.search() || null).subscribe({
-      next: (list) => this.manufacturers.set(list),
-      error: () => this.toastService.error(this.translate.instant('manufacturers.loadError')),
+      next: (list) => {
+        this.manufacturers.set(list);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(this.translate.instant('manufacturers.loadError'));
+        this.loading.set(false);
+      },
     });
   }
 
@@ -209,6 +279,7 @@ export class ManufacturerListPage {
   protected cancelEdit(): void {
     this.editingId.set(null);
     this.form.reset();
+    this.saveError.set(null);
   }
 
   protected save(): void {
@@ -218,6 +289,7 @@ export class ManufacturerListPage {
     const value = this.form.getRawValue();
     const editingId = this.editingId();
     this.saving.set(true);
+    this.saveError.set(null);
 
     const request$: Observable<unknown> = editingId
       ? this.manufacturerService.update(editingId, {
@@ -241,7 +313,7 @@ export class ManufacturerListPage {
         this.load();
       },
       error: () => {
-        this.toastService.error(this.translate.instant(editingId ? 'manufacturers.updateError' : 'manufacturers.createError'));
+        this.saveError.set(this.translate.instant(editingId ? 'manufacturers.updateError' : 'manufacturers.createError'));
         this.saving.set(false);
       },
     });
