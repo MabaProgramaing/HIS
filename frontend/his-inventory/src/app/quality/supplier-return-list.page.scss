@@ -1,22 +1,6 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.supplier-return-list {
-  @include page.shell;
-}
-
-.supplier-return-list__header {
-  @include page.page-header;
-}
-
-.supplier-return-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.supplier-return-list__filters {
-  @include page.filter-bar;
-}
-
 .supplier-return-list__search {
   flex: 1;
   min-width: 16rem;
@@ -26,18 +10,8 @@
   }
 }
 
-.supplier-return-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .supplier-return-list__row {
   @include layout.clickable-row;
-}
-
-.supplier-return-list__load-more {
-  display: flex;
-  justify-content: center;
 }
 
 .inventory-empty {

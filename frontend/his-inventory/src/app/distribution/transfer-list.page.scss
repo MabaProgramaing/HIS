@@ -1,18 +1,6 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.transfer-list {
-  @include page.shell;
-}
-
-.transfer-list__header {
-  @include page.page-header;
-}
-
-.transfer-list__subtitle {
-  @include page.page-subtitle;
-}
-
 .transfer-list__back {
   font-size: 0.875rem;
 }
@@ -24,10 +12,6 @@
   gap: var(--gl-space-2);
 }
 
-.transfer-list__filters {
-  @include page.filter-bar;
-}
-
 .transfer-list__search {
   flex: 1;
   min-width: 16rem;
@@ -37,11 +21,6 @@
   }
 }
 
-.transfer-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .transfer-list__row {
   @include layout.clickable-row;
 }
@@ -49,11 +28,6 @@
 .transfer-list__row-actions {
   display: flex;
   gap: var(--gl-space-1);
-}
-
-.transfer-list__load-more {
-  display: flex;
-  justify-content: center;
 }
 
 .transfer-list__grid {
