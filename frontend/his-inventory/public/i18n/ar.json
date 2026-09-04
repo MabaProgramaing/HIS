@@ -883,7 +883,9 @@
       "locationType": "نوع الموقع",
       "locationLevel": "مستوى التسلسل",
       "locationCapacity": "السعة",
-      "facility": "المنشأة"
+      "facility": "المنشأة",
+      "loadError": "تعذّر تحميل المستودعات",
+      "locationsLoadError": "تعذّر تحميل المواقع"
     }
   },
   "ledger": {

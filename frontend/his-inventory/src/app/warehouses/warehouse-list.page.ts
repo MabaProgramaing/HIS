@@ -14,6 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import {
   STORAGE_LOCATION_LEVEL_OPTIONS,
   STORAGE_LOCATION_TYPE_OPTIONS,
@@ -34,6 +35,7 @@ import { WarehouseService } from './warehouse.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -56,15 +58,17 @@ import { WarehouseService } from './warehouse.service';
           actions icon="pi pi-plus" [label]="'warehouses.list.newButton' | translate" (onClick)="openNewWarehouseDialog()" />
           }
 
-        <p-dialog
+        <his-inventory-form-dialog
           [(visible)]="managerDialogVisible"
-          (onHide)="cancelEditManager()"
-          [modal]="true"
-          [style]="{ width: '24rem' }"
           [header]="'warehouses.list.editManagerContact' | translate"
+          [saving]="savingManager()"
+          [error]="managerError()"
+          [submitLabel]="'suppliers.list.saveChanges' | translate"
+          (submitted)="saveManager()"
+          (cancelled)="cancelEditManager()"
         >
-          <p class="warehouse-page__hint">{{ 'warehouses.list.editManagerHint' | translate }}</p>
-          <form [formGroup]="managerForm" (ngSubmit)="saveManager()" class="warehouse-page__form">
+          <p class="inventory-section-hint">{{ 'warehouses.list.editManagerHint' | translate }}</p>
+          <div [formGroup]="managerForm" class="warehouse-page__form">
             <label class="inventory-field">
               {{ 'warehouses.list.managerName' | translate }}
               <input pInputText formControlName="managerName" />
@@ -73,30 +77,24 @@ import { WarehouseService } from './warehouse.service';
               {{ 'warehouses.list.managerContact' | translate }}
               <input pInputText formControlName="managerContact" />
             </label>
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                [disabled]="savingManager()"
-                (onClick)="managerDialogVisible.set(false)"
-              />
-              <p-button type="submit" [loading]="savingManager()" [label]="'suppliers.list.saveChanges' | translate" />
-            </div>
-          </form>
-        </p-dialog>
+          </div>
+        </his-inventory-form-dialog>
 
-        <p-dialog
+        <!-- Ten fields across three sections is past what a dialog comfortably holds, but a
+             warehouse is created rarely and always from this screen; giving it a route of its own
+             would cost more than it saves. The shared dialog scrolls, so the length is survivable. -->
+        <his-inventory-form-dialog
           [(visible)]="warehouseDialogVisible"
-          (onHide)="cancelEditWarehouse()"
-          [modal]="true"
-          [style]="{ width: '34rem', 'max-height': '90vh' }"
-          [contentStyle]="{ 'overflow-y': 'auto' }"
           [header]="(editingWarehouseId() ? 'warehouses.list.editWarehouse' : 'warehouses.list.newButton') | translate"
+          [saving]="creatingWarehouse()"
+          [submitDisabled]="warehouseForm.invalid"
+          [error]="warehouseError()"
+          [submitLabel]="(editingWarehouseId() ? 'suppliers.list.saveChanges' : 'warehouses.list.addWarehouse') | translate"
+          (submitted)="saveWarehouse()"
+          (cancelled)="cancelEditWarehouse()"
         >
-          <p class="warehouse-page__hint">{{ 'warehouses.list.dialogHint' | translate }}</p>
-          <form id="warehouse-form" [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()" class="warehouse-page__form">
+          <p class="inventory-section-hint">{{ 'warehouses.list.dialogHint' | translate }}</p>
+          <div [formGroup]="warehouseForm" class="warehouse-page__form">
             <h2 class="inventory-section-title">{{ 'warehouses.list.sectionClassification' | translate }}</h2>
             <div class="warehouse-page__grid-2">
               @if (!editingWarehouseId()) {
@@ -164,22 +162,8 @@ import { WarehouseService } from './warehouse.service';
                 <input pInputText formControlName="capacityNotes" />
               </label>
             </div>
-          </form>
-          <ng-template #footer>
-            <div class="inventory-dialog-actions">
-              @if (editingWarehouseId()) {
-                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="warehouseDialogVisible.set(false)" />
-              }
-              <p-button
-                type="submit"
-                form="warehouse-form"
-                [loading]="creatingWarehouse()"
-                [disabled]="warehouseForm.invalid"
-                [label]="(editingWarehouseId() ? 'suppliers.list.saveChanges' : 'warehouses.list.addWarehouse') | translate"
-              />
-            </div>
-          </ng-template>
-        </p-dialog>
+          </div>
+        </his-inventory-form-dialog>
 
         <p-card>
             <ng-template #header>
@@ -208,7 +192,20 @@ import { WarehouseService } from './warehouse.service';
               />
             </p-iconfield>
 
-            @if (warehouses().length === 0) {
+            @if (loadError(); as error) {
+              <!-- In place of the table, never beside it: an empty table under an error reads as
+                   "there are no warehouses", which is the one meaning it must not carry. -->
+              <div class="warehouse-page__empty">
+                <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                <p class="inventory-empty__title">{{ error }}</p>
+                <p-button
+                  severity="secondary"
+                  [outlined]="true"
+                  [label]="'common.retry' | translate"
+                  (onClick)="reloadWarehouses()"
+                />
+              </div>
+            } @else if (warehouses().length === 0 && !loadingWarehouses()) {
               <div class="warehouse-page__empty">
                 <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'warehouses.list.emptyTitle' | translate }}</p>
@@ -280,15 +277,18 @@ import { WarehouseService } from './warehouse.service';
             }
           </div>
 
-          <p-dialog
+          <his-inventory-form-dialog
             [(visible)]="locationDialogVisible"
-            (onHide)="cancelEditLocation()"
-            [modal]="true"
-            [style]="{ width: '28rem' }"
             [header]="(editingLocationId() ? 'warehouses.list.editLocation' : 'warehouses.list.newLocation') | translate"
+            [saving]="creatingLocation()"
+            [submitDisabled]="locationForm.invalid"
+            [error]="locationError()"
+            [submitLabel]="(editingLocationId() ? 'suppliers.list.saveChanges' : 'warehouses.list.addLocation') | translate"
+            (submitted)="saveLocation(warehouse.id)"
+            (cancelled)="cancelEditLocation()"
           >
-            <p class="warehouse-page__hint">{{ 'warehouses.list.locationDialogHint' | translate }}</p>
-            <form [formGroup]="locationForm" (ngSubmit)="saveLocation(warehouse.id)" class="warehouse-page__form">
+            <p class="inventory-section-hint">{{ 'warehouses.list.locationDialogHint' | translate }}</p>
+            <div [formGroup]="locationForm" class="warehouse-page__form">
               @if (!editingLocationId()) {
                 <label class="inventory-field">
                   {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
@@ -331,19 +331,8 @@ import { WarehouseService } from './warehouse.service';
                 {{ 'warehouses.list.locationCapacity' | translate }}
                 <input pInputText type="number" formControlName="capacity" />
               </label>
-              <div class="inventory-dialog-actions">
-                @if (editingLocationId()) {
-                  <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="locationDialogVisible.set(false)" />
-                }
-                <p-button
-                  type="submit"
-                  [loading]="creatingLocation()"
-                  [disabled]="locationForm.invalid"
-                  [label]="(editingLocationId() ? 'suppliers.list.saveChanges' : 'warehouses.list.addLocation') | translate"
-                />
-              </div>
-            </form>
-          </p-dialog>
+            </div>
+          </his-inventory-form-dialog>
 
           <p-card>
               <ng-template #header>
@@ -374,9 +363,14 @@ import { WarehouseService } from './warehouse.service';
 
               @if (locations().length === 0) {
                 <div class="warehouse-page__empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'warehouses.list.noLocationsTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'warehouses.list.noLocationsSubtitle' | translate }}</p>
+                  @if (locationsError(); as error) {
+                    <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ error }}</p>
+                  } @else {
+                    <span class="inventory-empty__icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'warehouses.list.noLocationsTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'warehouses.list.noLocationsSubtitle' | translate }}</p>
+                  }
                 </div>
               } @else {
                 <ul class="warehouse-page__list">
@@ -435,6 +429,20 @@ export class WarehouseListPage {
   protected readonly locationDialogVisible = signal(false);
   protected readonly managerDialogVisible = signal(false);
   protected readonly savingManager = signal(false);
+
+  /**
+   * Failures, each shown where the person caused it: a load in place of its table, a save inside the
+   * dialog still on screen. Both loads on this page previously had no error handler at all, so a
+   * failure left the previous rows in place with nothing to say they were stale -- which is worse
+   * than an empty table, because the list looks fine and is quietly wrong.
+   */
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly locationsError = signal<string | null>(null);
+  protected readonly warehouseError = signal<string | null>(null);
+  protected readonly managerError = signal<string | null>(null);
+  protected readonly locationError = signal<string | null>(null);
+  protected readonly loadingWarehouses = signal(false);
+  protected readonly loadingLocations = signal(false);
   private editingManagerWarehouseId: string | null = null;
 
   private readonly warehouseSearchChanged = new Subject<string>();
@@ -562,6 +570,7 @@ export class WarehouseListPage {
   }
 
   protected cancelEditWarehouse(): void {
+    this.warehouseError.set(null);
     this.editingWarehouseId.set(null);
     this.warehouseForm.reset();
   }
@@ -585,6 +594,7 @@ export class WarehouseListPage {
   }
 
   protected cancelEditLocation(): void {
+    this.locationError.set(null);
     this.editingLocationId.set(null);
     this.locationForm.reset();
   }
@@ -625,7 +635,7 @@ export class WarehouseListPage {
         this.loadWarehouses();
       },
       error: () => {
-        this.toastService.error(this.translate.instant(editingId ? 'warehouses.list.updateError' : 'warehouses.list.createError'));
+        this.warehouseError.set(this.translate.instant(editingId ? 'warehouses.list.updateError' : 'warehouses.list.createError'));
         this.creatingWarehouse.set(false);
       },
     });
@@ -664,7 +674,7 @@ export class WarehouseListPage {
         this.loadLocations(warehouseId);
       },
       error: () => {
-        this.toastService.error(this.translate.instant(editingId ? 'warehouses.list.locationUpdateError' : 'warehouses.list.locationCreateError'));
+        this.locationError.set(this.translate.instant(editingId ? 'warehouses.list.locationUpdateError' : 'warehouses.list.locationCreateError'));
         this.creatingLocation.set(false);
       },
     });
@@ -680,6 +690,7 @@ export class WarehouseListPage {
   }
 
   protected cancelEditManager(): void {
+    this.managerError.set(null);
     this.editingManagerWarehouseId = null;
     this.managerForm.reset();
   }
@@ -702,7 +713,7 @@ export class WarehouseListPage {
         this.loadWarehouses();
       },
       error: () => {
-        this.toastService.error(this.translate.instant('warehouses.list.managerUpdateError'));
+        this.managerError.set(this.translate.instant('warehouses.list.managerUpdateError'));
         this.savingManager.set(false);
       },
     });
@@ -761,15 +772,41 @@ export class WarehouseListPage {
     });
   }
 
+  protected reloadWarehouses(): void {
+    this.loadWarehouses();
+  }
+
   private loadWarehouses(): void {
-    this.warehouseService
-      .list(this.showInactiveWarehouses(), this.warehouseSearch() || null)
-      .subscribe((warehouses) => this.warehouses.set(warehouses));
+    this.loadingWarehouses.set(true);
+    this.loadError.set(null);
+
+    this.warehouseService.list(this.showInactiveWarehouses(), this.warehouseSearch() || null).subscribe({
+      next: (warehouses) => {
+        this.warehouses.set(warehouses);
+        this.loadingWarehouses.set(false);
+      },
+      error: () => {
+        this.loadError.set(this.translate.instant('warehouses.list.loadError'));
+        this.loadingWarehouses.set(false);
+      },
+    });
   }
 
   private loadLocations(warehouseId: string): void {
+    this.loadingLocations.set(true);
+    this.locationsError.set(null);
+
     this.warehouseService
       .listLocations(warehouseId, this.showInactiveLocations(), this.locationSearch() || null)
-      .subscribe((locations) => this.locations.set(locations));
+      .subscribe({
+        next: (locations) => {
+          this.locations.set(locations);
+          this.loadingLocations.set(false);
+        },
+        error: () => {
+          this.locationsError.set(this.translate.instant('warehouses.list.locationsLoadError'));
+          this.loadingLocations.set(false);
+        },
+      });
   }
 }

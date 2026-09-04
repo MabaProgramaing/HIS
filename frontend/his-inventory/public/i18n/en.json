@@ -883,7 +883,9 @@
       "locationType": "Location Type",
       "locationLevel": "Hierarchy Level",
       "locationCapacity": "Capacity",
-      "facility": "Facility"
+      "facility": "Facility",
+      "loadError": "Could not load warehouses",
+      "locationsLoadError": "Could not load locations"
     }
   },
   "ledger": {

@@ -19,6 +19,9 @@ import { MessageModule } from 'primeng/message';
  *
  * Anything that fits neither should stay bespoke and say why in a comment.
  *
+ * A tall form scrolls inside the dialog rather than growing past the viewport, and the footer
+ * scrolls with it -- it is inside the form so that pressing Enter in a field still submits.
+ *
  * The footer is fixed in the same order as the form pages: cancel on the leading edge, primary on
  * the trailing edge. Save failures surface inside the dialog rather than as a toast behind it --
  * a toast fires while the dialog still covers the screen, and can be gone before it is closed.
@@ -35,7 +38,8 @@ import { MessageModule } from 'primeng/message';
       [draggable]="false"
       [dismissableMask]="!saving()"
       [closable]="!saving()"
-      [style]="{ width: size() === 'wide' ? '60rem' : '32rem' }"
+      [style]="{ width: size() === 'wide' ? '60rem' : '32rem', 'max-height': '90vh' }"
+      [contentStyle]="{ 'overflow-y': 'auto' }"
       [header]="header()"
     >
       <form class="inventory-form-dialog__body" (ngSubmit)="submitted.emit()">
