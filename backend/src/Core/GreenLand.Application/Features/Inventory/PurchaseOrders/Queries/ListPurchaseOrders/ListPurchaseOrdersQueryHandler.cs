@@ -29,6 +29,11 @@ public sealed class ListPurchaseOrdersQueryHandler(IApplicationDbContext dbConte
             query = query.Where(p => p.Number.Contains(search));
         }
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await query.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             query = query.Where(p => p.Id.CompareTo(afterId) < 0);
 
@@ -46,6 +51,6 @@ public sealed class ListPurchaseOrdersQueryHandler(IApplicationDbContext dbConte
         var pageItems = hasMore ? orders.Take(pageSize).ToList() : orders;
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<PurchaseOrderSummaryDto>(pageItems, nextCursor));
+        return Result.Success(new CursorPagedResult<PurchaseOrderSummaryDto>(pageItems, nextCursor, totalCount));
     }
 }

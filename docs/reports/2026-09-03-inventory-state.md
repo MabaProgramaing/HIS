@@ -137,16 +137,17 @@ correctly contain only a `gl-printable-document`.
 
 ### 4.2 Six lists presented a loaded page as a total — **information**
 
-Inventory APIs page by cursor and return `{items, nextCursor, hasMore}` with **no `totalCount`**.
+Inventory APIs paged by cursor and returned `{items, nextCursor, hasMore}` with **no `totalCount`**.
 Every KPI computed as `rows().length` therefore counted the ~20 rows on screen while the label
 claimed otherwise.
 
 Worst case: the recall page's *"Quantity blocked"* and *"Batches affected"* summed quantities across
 one page, so a partial figure read as the facility's total exposure to a recall.
 
-Fixed: labels now say `(loaded)`, each tile filters the list to the rows it counts, and the two
-single-tile "Total" grids were deleted rather than relabelled — the result bar already states the
-loaded count honestly.
+Fixed in two steps. First the labels were made honest — `(loaded)`, tiles filtering to the rows they
+count, and the two single-tile "Total" grids deleted rather than relabelled. Then the API was taught
+to count (§7.3), so the tiles now carry real totals and the hedge came off everywhere except the two
+recall figures that are sums rather than counts.
 
 ### 4.3 A voided warehouse transfer rendered green
 
@@ -262,17 +263,30 @@ Two Lighthouse failures are in `his-shared`, consumed by all 8 apps (`his-hr`, `
 Both are small fixes. Both are outside the scope you set. **Say the word and I will do them** — they
 would lift accessibility from 92 toward 100 across the whole platform, not just this module.
 
-### 7.3 The API cannot answer "how many are there?"
+### 7.3 ~~The API cannot answer "how many are there?"~~ — **resolved 2026-09-03**
 
-Cursor pagination with no `totalCount` has consequences beyond the KPI labels:
+`CursorPagedResult` now carries an optional `TotalCount`, counted over the filters but before the
+cursor narrows the query. **16 inventory list endpoints report a real total.**
 
-- **Numbered pagination is impossible frontend-only.** PrimeNG's paginator and `gl-data-table` both
-  require `totalRecords`. Lists are load-more only.
-- KPI tiles can never show true totals without a summary endpoint. `warehouse-shortages` already
-  does this correctly and is the model to follow.
+Two deliberately do not, and the parameter is optional so that "we do not count this" stays sayable:
 
-**This is a backend decision.** Either add `totalCount` to list responses, or add summary endpoints
-per module. Until then the `(loaded)` labels are the honest option.
+- **The stock ledger** is append-only and grows with every movement. Its screen is a scrolling audit
+  trail where nothing claims a total, so a full scan is a cost nobody asked for.
+- **The issues list** applies its date filters after materializing, so a SQL count would include rows
+  the filter later removes. A wrong total is worse than none.
+
+The result bar now distinguishes three states in words: *"20 of 143"* while paging through a known
+total, *"12 results"* once everything matching is loaded, *"20 loaded"* where the endpoint does not
+count. `createStatusTotals` carries the per-status KPI pattern.
+
+**Still open — one genuine gap.** The recall page's *"Quantity blocked"* and *"Batches affected"* are
+**sums, not counts**. A count of recalls is not a sum of the stock they blocked, so those two keep
+the `(loaded)` label. Answering them properly needs a summary endpoint of the kind
+`warehouse-shortages` already has. On a recall screen this is not a cosmetic distinction, so it is
+worth doing when there is appetite.
+
+Numbered pagination is now possible where a total is reported, though lists remain load-more by
+choice — that is a design decision rather than a constraint.
 
 ### 7.4 Hosting configuration
 

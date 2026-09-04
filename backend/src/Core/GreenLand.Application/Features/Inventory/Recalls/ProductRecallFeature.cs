@@ -454,6 +454,11 @@ public sealed class ListProductRecallsQueryHandler(IApplicationDbContext dbConte
         if (request.ItemId is { } itemId)
             filtered = filtered.Where(r => r.ItemId == itemId);
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await filtered.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             filtered = filtered.Where(r => r.Id.CompareTo(afterId) < 0);
 
@@ -466,7 +471,7 @@ public sealed class ListProductRecallsQueryHandler(IApplicationDbContext dbConte
         var pageRows = hasMore ? rows.Take(pageSize).ToList() : rows;
         var nextCursor = hasMore ? pageRows[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<ProductRecallDto>(pageRows, nextCursor));
+        return Result.Success(new CursorPagedResult<ProductRecallDto>(pageRows, nextCursor, totalCount));
     }
 }
 

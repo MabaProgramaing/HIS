@@ -62,6 +62,32 @@ describe('InventoryListPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.inventory-list__more')).toBeFalsy();
   });
 
+  it('distinguishes a loaded count from a real total', () => {
+    // The whole point of the API change. With no totalCount the bar must not claim "20 results" for
+    // twenty loaded rows out of two hundred -- that was the defect on six screens, including a
+    // recall page whose partial sum read as total exposure.
+    // The catalogue is not loaded in the harness, so the pipe emits the key -- which is exactly
+    // what matters here: which of the three phrasings the bar chose.
+    const withoutTotal = create({ resultCount: 20, hasMore: true });
+    expect(withoutTotal.nativeElement.querySelector('.inventory-list__count').textContent).toContain(
+      'common.resultsLoaded',
+    );
+
+    const withTotal = create({ resultCount: 20, totalCount: 143, hasMore: true });
+    expect(withTotal.nativeElement.querySelector('.inventory-list__count').textContent).toContain(
+      'common.resultsOfTotal',
+    );
+  });
+
+  it('states a single figure once every matching row is loaded', () => {
+    // "12 of 12" invites the reader to work out whether anything is missing. It is not.
+    const fixture = create({ resultCount: 12, totalCount: 12 });
+
+    const text = fixture.nativeElement.querySelector('.inventory-list__count').textContent;
+    expect(text).toContain('common.resultsFiltered');
+    expect(text).not.toContain('common.resultsOfTotal');
+  });
+
   it('shows a chip per active filter so a short list is explicable', () => {
     const fixture = create({ resultCount: 2, filterSummary: ['Status: Active', 'Warehouse: Main'] });
 

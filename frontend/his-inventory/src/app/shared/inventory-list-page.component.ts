@@ -54,9 +54,15 @@ import { ButtonModule } from 'primeng/button';
           @if (loading()) {
             &nbsp;
           } @else {
-            {{ 'common.resultsFiltered' | translate: { count: resultCount() } }}
-            @if (hasMore()) {
-              <span class="inventory-list__more-hint">· {{ 'common.loadMore' | translate }}</span>
+            <!-- "20 of 143" when the endpoint counts, a plain count when it does not. The two are
+                 different statements and the bar must not blur them: a loaded count presented as a
+                 total is the defect this whole change exists to remove. -->
+            @if (totalCount() !== undefined && totalCount()! > resultCount()) {
+              {{ 'common.resultsOfTotal' | translate: { count: resultCount(), total: totalCount() } }}
+            } @else if (totalCount() !== undefined) {
+              {{ 'common.resultsFiltered' | translate: { count: totalCount() } }}
+            } @else {
+              {{ 'common.resultsLoaded' | translate: { count: resultCount() } }}
             }
           }
         </p>
@@ -119,6 +125,14 @@ export class InventoryListPageComponent {
 
   /** Rows currently held. Deliberately not a total -- the API has no total to report. */
   readonly resultCount = input(0);
+
+  /**
+   * How many rows match the filters in total, when the endpoint reports it.
+   *
+   * Left undefined the bar says "N loaded" instead of "N results", because under cursor paging a
+   * count of the rows on screen is not a total and must not be dressed as one.
+   */
+  readonly totalCount = input<number | undefined>(undefined);
 
   readonly hasMore = input(false);
 

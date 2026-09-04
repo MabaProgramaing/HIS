@@ -439,6 +439,11 @@ public sealed class ListSupplierReturnsQueryHandler(IApplicationDbContext dbCont
         if (request.SupplierId is { } supplierId)
             query = query.Where(r => r.SupplierId == supplierId);
 
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await query.CountAsync(cancellationToken);
+
         if (request.AfterId is { } afterId)
             query = query.Where(r => r.Id.CompareTo(afterId) < 0);
 
@@ -457,6 +462,6 @@ public sealed class ListSupplierReturnsQueryHandler(IApplicationDbContext dbCont
         var pageItems = hasMore ? returns.Take(pageSize).ToList() : returns;
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<SupplierReturnSummaryDto>(pageItems, nextCursor));
+        return Result.Success(new CursorPagedResult<SupplierReturnSummaryDto>(pageItems, nextCursor, totalCount));
     }
 }
