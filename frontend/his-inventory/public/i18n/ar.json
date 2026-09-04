@@ -732,7 +732,8 @@
       "deactivateConfirmMessageSuffix": "لن يظهر بعد ذلك عند إنشاء أوامر الشراء.",
       "activatedToast": "تم تفعيل المورّد.",
       "deactivatedToast": "تم إلغاء تفعيل المورّد.",
-      "statusUpdateError": "فشل تحديث حالة المورّد."
+      "statusUpdateError": "فشل تحديث حالة المورّد.",
+      "loadError": "تعذّر تحميل الموردين"
     }
   },
   "issuesList": {

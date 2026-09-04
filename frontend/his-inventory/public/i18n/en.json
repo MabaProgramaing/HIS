@@ -732,7 +732,8 @@
       "deactivateConfirmMessageSuffix": "It will no longer appear when creating purchase orders.",
       "activatedToast": "Supplier activated.",
       "deactivatedToast": "Supplier deactivated.",
-      "statusUpdateError": "Failed to update supplier status."
+      "statusUpdateError": "Failed to update supplier status.",
+      "loadError": "Could not load suppliers"
     }
   },
   "issuesList": {
