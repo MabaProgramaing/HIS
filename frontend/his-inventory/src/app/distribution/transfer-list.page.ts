@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import {LocalizedNamePipe} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { StockTransferStatus, StockTransferSummary, TRANSFER_STATUSES } from './distribution.models';
 import { StockTransferService } from './distribution.service';
@@ -40,6 +41,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -58,39 +60,49 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
       [subtitle]="'transfers58.subtitle' | translate"
     >
 
-        <div class="transfer-list__filters">
-          <p-iconfield class="transfer-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'transfers58.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="transfers().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="transfer-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'transfers58.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </p-iconfield>
+
+            <p-select
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'transfers58.allStatuses' | translate"
             />
-          </p-iconfield>
 
-          <p-select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            [options]="statusOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'transfers58.allStatuses' | translate"
-          />
+            <label class="inventory-checkbox" for="transfer-discrepancies">
+              <p-checkbox
+                inputId="transfer-discrepancies"
+                [binary]="true"
+                [ngModel]="discrepanciesOnly()"
+                (ngModelChange)="onDiscrepanciesChange($event)"
+              />
+              {{ 'transfers58.discrepanciesOnly' | translate }}
+            </label>
+        </ng-container>
 
-          <label class="inventory-checkbox" for="transfer-discrepancies">
-            <p-checkbox
-              inputId="transfer-discrepancies"
-              [binary]="true"
-              [ngModel]="discrepanciesOnly()"
-              (ngModelChange)="onDiscrepanciesChange($event)"
-            />
-            {{ 'transfers58.discrepanciesOnly' | translate }}
-          </label>
-        </div>
-
-        <div class="transfer-list__card">
           <p-table [value]="transfers()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -134,26 +146,14 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="transfer-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
       </his-inventory-page>
   `,
   styleUrl: './transfer-list.page.scss',
 })
 export class TransferListPage {
   private readonly transferService = inject(StockTransferService);
-  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
 
@@ -163,6 +163,32 @@ export class TransferListPage {
   protected readonly discrepanciesOnly = signal(false);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const status = this.statusFilter();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('transfers58.statusValue.' + status)}`);
+    }
+
+    return chips;
+  });
+
 
   protected readonly statusOptions = computed(() =>
     TRANSFER_STATUSES.map((value) => ({ value, label: this.translate.instant(`transfers58.statusValue.${value}`) })),
@@ -203,7 +229,18 @@ export class TransferListPage {
     this.router.navigate(['/stock-transfers', row.id]);
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.statusFilter.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.transfers.set([]);
@@ -218,10 +255,11 @@ export class TransferListPage {
           this.transfers.update((current) => [...current, ...page.items]);
           this.nextCursor = page.nextCursor;
           this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('transfers58.loadError'));
+          this.loadError.set(this.translate.instant('transfers58.loadError'));
           this.loading.set(false);
         },
       });

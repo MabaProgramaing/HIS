@@ -1,43 +1,8 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.cycle-count-list {
-  @include page.shell;
-}
-
-.cycle-count-list__header {
-  @include page.page-header;
-}
-
-.cycle-count-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.cycle-count-list__filters {
-  @include page.filter-bar;
-
-  .cycle-count-list__search {
-    flex: 1;
-    min-width: 16rem;
-
-    input {
-      width: 100%;
-    }
-  }
-}
-
-.cycle-count-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .cycle-count-list__row {
   @include layout.clickable-row;
-}
-
-.cycle-count-list__load-more {
-  display: flex;
-  justify-content: center;
 }
 
 .inventory-empty {

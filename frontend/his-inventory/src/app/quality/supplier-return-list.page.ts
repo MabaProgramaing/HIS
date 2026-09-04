@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import {LocalizedNamePipe} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -12,6 +12,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { SUPPLIER_RETURN_STATUSES, SupplierReturnStatus, SupplierReturnSummary } from './quality.models';
 import { SupplierReturnService } from './quality.service';
@@ -31,6 +32,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
     ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -48,29 +50,39 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
       [subtitle]="'quality.supplierReturns.subtitle' | translate"
     >
 
-        <div class="supplier-return-list__filters">
-          <p-iconfield class="supplier-return-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'quality.supplierReturns.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="returns().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="supplier-return-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'quality.supplierReturns.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </p-iconfield>
+
+            <p-select
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'quality.supplierReturns.allStatuses' | translate"
             />
-          </p-iconfield>
+        </ng-container>
 
-          <p-select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            [options]="statusOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'quality.supplierReturns.allStatuses' | translate"
-          />
-        </div>
-
-        <div class="supplier-return-list__card">
           <p-table [value]="returns()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -108,26 +120,13 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
               </tr>
             </ng-template>
           </p-table>
-        </div>
-
-        @if (hasMore()) {
-          <div class="supplier-return-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
-      </his-inventory-page>
+      </his-inventory-list-page>
+    </his-inventory-page>
   `,
   styleUrl: './supplier-return-list.page.scss',
 })
 export class SupplierReturnListPage {
   private readonly supplierReturnService = inject(SupplierReturnService);
-  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
 
@@ -136,6 +135,38 @@ export class SupplierReturnListPage {
   protected readonly statusFilter = signal<SupplierReturnStatus | null>(null);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many returns match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /** A failed load in place of the table; as a toast it left an empty table looking like no returns. */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const status = this.statusFilter();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('quality.returnStatus.' + status)}`);
+    }
+
+    return chips;
+  });
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.statusFilter.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
 
   protected readonly statusOptions = computed(() =>
     SUPPLIER_RETURN_STATUSES.map((value) => ({ value, label: this.translate.instant(`quality.returnStatus.${value}`) })),
@@ -172,6 +203,7 @@ export class SupplierReturnListPage {
   }
 
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.returns.set([]);
@@ -184,10 +216,11 @@ export class SupplierReturnListPage {
         this.returns.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;
         this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('quality.supplierReturns.loadError'));
+        this.loadError.set(this.translate.instant('quality.supplierReturns.loadError'));
         this.loading.set(false);
       },
     });

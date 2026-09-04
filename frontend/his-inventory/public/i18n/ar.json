@@ -732,7 +732,8 @@
       "deactivateConfirmMessageSuffix": "لن يظهر بعد ذلك عند إنشاء أوامر الشراء.",
       "activatedToast": "تم تفعيل المورّد.",
       "deactivatedToast": "تم إلغاء تفعيل المورّد.",
-      "statusUpdateError": "فشل تحديث حالة المورّد."
+      "statusUpdateError": "فشل تحديث حالة المورّد.",
+      "loadError": "تعذّر تحميل الموردين"
     }
   },
   "issuesList": {
@@ -882,7 +883,9 @@
       "locationType": "نوع الموقع",
       "locationLevel": "مستوى التسلسل",
       "locationCapacity": "السعة",
-      "facility": "المنشأة"
+      "facility": "المنشأة",
+      "loadError": "تعذّر تحميل المستودعات",
+      "locationsLoadError": "تعذّر تحميل المواقع"
     }
   },
   "ledger": {
