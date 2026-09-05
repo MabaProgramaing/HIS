@@ -1,18 +1,6 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.requisition-list {
-  @include page.shell;
-}
-
-.requisition-list__header {
-  @include page.page-header;
-}
-
-.requisition-list__subtitle {
-  @include page.page-subtitle;
-}
-
 .requisition-list__back {
   font-size: 0.875rem;
 }
@@ -24,10 +12,6 @@
   gap: var(--gl-space-2);
 }
 
-.requisition-list__filters {
-  @include page.filter-bar;
-}
-
 .requisition-list__search {
   flex: 1;
   min-width: 16rem;
@@ -37,11 +21,6 @@
   }
 }
 
-.requisition-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .requisition-list__row {
   @include layout.clickable-row;
 }
@@ -49,11 +28,6 @@
 .requisition-list__row-actions {
   display: flex;
   gap: var(--gl-space-1);
-}
-
-.requisition-list__load-more {
-  display: flex;
-  justify-content: center;
 }
 
 .requisition-list__grid {
