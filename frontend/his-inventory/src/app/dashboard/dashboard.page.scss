@@ -104,16 +104,21 @@
 // The one place on the dashboard allowed to use saturated colour. Everything else on the page is
 // deliberately quiet so that a row here is the thing the eye lands on first.
 
+// A grid rather than one full-width row per alert. Three alerts stacked took three rows of the
+// space above the fold to carry three short sentences, which pushed the KPIs and charts below it;
+// side by side they are all visible at once, which is the point of a triage lane. It still collapses
+// to a single column when there is only room for one.
 .dashboard__triage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--gl-space-3);
 }
 
 .dashboard__alert {
   display: flex;
   align-items: center;
   gap: var(--gl-space-3);
+  height: 100%;
   padding: var(--gl-space-3) var(--gl-space-4);
   border: 1px solid transparent;
   border-radius: var(--gl-radius-lg);
@@ -162,7 +167,10 @@
 
 // "Nothing needs attention" is information worth stating plainly at the start of a shift, not an
 // empty space to be filled.
+// Spans the lane: "nothing needs attention" is one statement, not one of several alerts, and
+// squeezing it into a single grid column would make the calm case look like a fourth warning.
 .dashboard__all-clear {
+  grid-column: 1 / -1;
   display: flex;
   align-items: flex-start;
   gap: var(--gl-space-3);

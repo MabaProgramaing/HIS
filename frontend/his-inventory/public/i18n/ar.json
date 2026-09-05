@@ -49,7 +49,7 @@
     "resultCountOne": "نتيجة واحدة",
     "resultCountNone": "لا توجد نتائج",
     "resultsFiltered": "{{count}} نتيجة",
-    "moreFilters": "عوامل تصفية إضافية",
+    "moreFilters": "مرشحات إضافية",
     "loadMore": "تحميل المزيد",
     "loadFailedTitle": "تعذّر تحميل القائمة",
     "loadFailedHint": "لم يستجب الخادم. عوامل التصفية كما هي.",
@@ -57,7 +57,10 @@
     "notFoundTitle": "السجل غير موجود",
     "notFoundHint": "ربما تم حذفه، أو أن الرابط غير صحيح.",
     "resultsOfTotal": "{{count}} من {{total}} نتيجة",
-    "resultsLoaded": "{{count}} محمّلة"
+    "resultsLoaded": "{{count}} محمّلة",
+    "theme": "المظهر",
+    "themeLight": "فاتح",
+    "themeDark": "داكن"
   },
   "cycleCounts": {
     "form": {

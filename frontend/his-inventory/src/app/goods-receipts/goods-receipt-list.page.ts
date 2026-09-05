@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
@@ -42,6 +43,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
     ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -66,39 +68,49 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
           </div>
         </header>
 
-        <div class="goods-receipt-list__filters">
-          <p-iconfield class="goods-receipt-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'goodsReceipts.list.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="receipts().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="goods-receipt-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'goodsReceipts.list.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </p-iconfield>
+
+            <p-select
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'goodsReceipts.list.allStatuses' | translate"
             />
-          </p-iconfield>
 
-          <p-select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            [options]="statusOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'goodsReceipts.list.allStatuses' | translate"
-          />
+            <label class="inventory-checkbox" for="grn-open-discrepancies">
+              <p-checkbox
+                inputId="grn-open-discrepancies"
+                [binary]="true"
+                [ngModel]="openDiscrepanciesOnly()"
+                (ngModelChange)="onOpenDiscrepanciesChange($event)"
+              />
+              {{ 'goodsReceipts.list.openDiscrepanciesOnly' | translate }}
+            </label>
+        </ng-container>
 
-          <label class="inventory-checkbox" for="grn-open-discrepancies">
-            <p-checkbox
-              inputId="grn-open-discrepancies"
-              [binary]="true"
-              [ngModel]="openDiscrepanciesOnly()"
-              (ngModelChange)="onOpenDiscrepanciesChange($event)"
-            />
-            {{ 'goodsReceipts.list.openDiscrepanciesOnly' | translate }}
-          </label>
-        </div>
-
-        <div class="goods-receipt-list__card">
           <p-table [value]="receipts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -168,19 +180,8 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="goods-receipt-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
       </div>
 
       @if (printReceiptData(); as receipt) {
@@ -251,6 +252,32 @@ export class GoodsReceiptListPage {
   );
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const status = this.statusFilter();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('goodsReceipts.status.' + status)}`);
+    }
+
+    return chips;
+  });
+
   protected readonly voidingId = signal<string | null>(null);
   protected readonly printingId = signal<string | null>(null);
   protected readonly printReceiptData = signal<GoodsReceipt | null>(null);
@@ -343,7 +370,18 @@ export class GoodsReceiptListPage {
     });
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.statusFilter.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.receipts.set([]);
@@ -361,10 +399,11 @@ export class GoodsReceiptListPage {
           this.receipts.update((current) => [...current, ...page.items]);
           this.nextCursor = page.nextCursor;
           this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('goodsReceipts.list.loadError'));
+          this.loadError.set(this.translate.instant('goodsReceipts.list.loadError'));
           this.loading.set(false);
         },
       });

@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import {LanguageService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {LanguageService, LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -10,6 +10,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { InventoryDrawerComponent } from '../shared/inventory-drawer.component';
 import { IssueLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Item } from '../items/item.models';
@@ -28,6 +30,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     DatePickerModule,
     InputTextModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
+    InventoryDrawerComponent,
     SelectModule,
     TableModule,
     TranslatePipe,
@@ -42,7 +46,12 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           actions icon="pi pi-arrow-up-right" [label]="'issues.form.issueStock' | translate" routerLink="/issues/new" />
           }
 
-        <div class="issues-list__filters">
+      <!-- Two of the six filters live in a drawer. Six controls in one bar wrapped to three rows on
+           a 1280px screen and pushed the table below the fold, which is the opposite of what a
+           filter is for. The dates go because they are the least-used and the widest; the count on
+           the button says when they are doing something. -->
+      <his-inventory-drawer [(visible)]="moreFiltersOpen" [header]="'common.moreFilters' | translate">
+
           <label class="issues-list__filter-field" for="issues-from-date">
             <span class="issues-list__filter-label">{{ 'auditLog.fromDate' | translate }}</span>
             <p-datepicker
@@ -65,71 +74,94 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             />
           </label>
 
-          <label class="issues-list__filter-field" for="issues-warehouse">
-            <span class="issues-list__filter-label">{{ 'common.warehouse' | translate }}</span>
-            <p-select
-              inputId="issues-warehouse"
-              [options]="warehouseOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="warehouseId()"
-              (ngModelChange)="onWarehouseChange($event)"
-              [placeholder]="'stockOverview.allWarehouses' | translate"
-            />
-          </label>
+      </his-inventory-drawer>
 
-          <label class="issues-list__filter-field" for="issues-department">
-            <span class="issues-list__filter-label">{{ 'issues.form.department' | translate }}</span>
-            <p-select
-              inputId="issues-department"
-              [options]="departmentOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="destinationWarehouseId()"
-              (ngModelChange)="onDestinationWarehouseChange($event)"
-              [placeholder]="'issuesList.allDepartments' | translate"
-            />
-          </label>
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="issues().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
 
-          <label class="issues-list__filter-field" for="issues-item">
-            <span class="issues-list__filter-label">{{ 'common.item' | translate }}</span>
-            <p-select
-              inputId="issues-item"
-              [options]="itemOptions()"
-              optionLabel="label"
-              optionValue="value"
-              filter="true"
-              filterBy="label"
-              [ngModel]="itemId()"
-              (ngModelChange)="onItemChange($event)"
-              [placeholder]="'issuesList.allItems' | translate"
-            />
-          </label>
 
-          <label class="issues-list__filter-field" for="issues-executed-by">
-            <span class="issues-list__filter-label">{{ 'issuesList.executedBy' | translate }}</span>
-            <input
-              pInputText
-              id="issues-executed-by"
-              [ngModel]="executedBy()"
-              (ngModelChange)="onExecutedByChange($event)"
-              [placeholder]="'issuesList.executedByPlaceholder' | translate"
-            />
-          </label>
-        </div>
+            <label class="issues-list__filter-field" for="issues-warehouse">
+              <span class="issues-list__filter-label">{{ 'common.warehouse' | translate }}</span>
+              <p-select
+                inputId="issues-warehouse"
+                [options]="warehouseOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="warehouseId()"
+                (ngModelChange)="onWarehouseChange($event)"
+                [placeholder]="'stockOverview.allWarehouses' | translate"
+              />
+            </label>
 
-        <div class="issues-list__toolbar">
+            <label class="issues-list__filter-field" for="issues-department">
+              <span class="issues-list__filter-label">{{ 'issues.form.department' | translate }}</span>
+              <p-select
+                inputId="issues-department"
+                [options]="departmentOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="destinationWarehouseId()"
+                (ngModelChange)="onDestinationWarehouseChange($event)"
+                [placeholder]="'issuesList.allDepartments' | translate"
+              />
+            </label>
+
+            <label class="issues-list__filter-field" for="issues-item">
+              <span class="issues-list__filter-label">{{ 'common.item' | translate }}</span>
+              <p-select
+                inputId="issues-item"
+                [options]="itemOptions()"
+                optionLabel="label"
+                optionValue="value"
+                filter="true"
+                filterBy="label"
+                [ngModel]="itemId()"
+                (ngModelChange)="onItemChange($event)"
+                [placeholder]="'issuesList.allItems' | translate"
+              />
+            </label>
+
+            <label class="issues-list__filter-field" for="issues-executed-by">
+              <span class="issues-list__filter-label">{{ 'issuesList.executedBy' | translate }}</span>
+              <input
+                pInputText
+                id="issues-executed-by"
+                [ngModel]="executedBy()"
+                (ngModelChange)="onExecutedByChange($event)"
+                [placeholder]="'issuesList.executedByPlaceholder' | translate"
+              />
+            </label>
+
           <p-button
             severity="secondary"
             [outlined]="true"
-            icon="pi pi-download"
-            [label]="'common.exportCsv' | translate"
-            [disabled]="issues().length === 0"
-            (onClick)="exportIssuesCsv()"
+            icon="pi pi-sliders-h"
+            [label]="'common.moreFilters' | translate"
+            [badge]="drawerFilterCount() ? drawerFilterCount().toString() : undefined"
+            (onClick)="moreFiltersOpen.set(true)"
           />
-        </div>
 
-        <div class="issues-list__card">
+            <p-button
+              severity="secondary"
+              [outlined]="true"
+              icon="pi pi-download"
+              [label]="'common.exportCsv' | translate"
+              [disabled]="issues().length === 0"
+              (onClick)="exportIssuesCsv()"
+            />
+        </ng-container>
+
+
           <p-table [value]="issues()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -181,14 +213,8 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               </tr>
             </ng-template>
           </p-table>
-
-          @if (hasMore()) {
-            <div class="issues-list__load-more">
-              <p-button severity="secondary" [outlined]="true" [label]="'auditLog.loadMore' | translate" [loading]="loading()" (onClick)="loadMore()" />
-            </div>
-          }
-        </div>
-      </his-inventory-page>
+      </his-inventory-list-page>
+    </his-inventory-page>
   `,
   styleUrl: './issues-list.page.scss',
 })
@@ -196,7 +222,6 @@ export class IssuesListPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
-  private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
   protected readonly permissionService = inject(PermissionService);
@@ -204,6 +229,69 @@ export class IssuesListPage {
   protected readonly issues = signal<IssueLine[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly moreFiltersOpen = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "nothing was issued in this period".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** How many of the drawer's filters are set, so the button can say so without being opened. */
+  protected readonly drawerFilterCount = computed(() => (this.fromDate() ? 1 : 0) + (this.toDate() ? 1 : 0));
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+    const label = (key: string) => this.translate.instant(key);
+
+    if (this.fromDate()) {
+      chips.push(`${label('auditLog.fromDate')}: ${this.fromDate()?.toLocaleDateString()}`);
+    }
+
+    if (this.toDate()) {
+      chips.push(`${label('auditLog.toDate')}: ${this.toDate()?.toLocaleDateString()}`);
+    }
+
+    const warehouse = this.warehouseOptions().find((o) => o.value === this.warehouseId());
+    if (warehouse) {
+      chips.push(`${label('common.warehouse')}: ${warehouse.label}`);
+    }
+
+    const department = this.departmentOptions().find((o) => o.value === this.destinationWarehouseId());
+    if (department) {
+      chips.push(`${label('issues.form.department')}: ${department.label}`);
+    }
+
+    const item = this.itemOptions().find((o) => o.value === this.itemId());
+    if (item) {
+      chips.push(`${label('common.item')}: ${item.label}`);
+    }
+
+    if (this.executedBy()) {
+      chips.push(`${label('issuesList.executedBy')}: ${this.executedBy()}`);
+    }
+
+    return chips;
+  });
+
+  protected clearFilters(): void {
+    this.fromDate.set(null);
+    this.toDate.set(null);
+    this.warehouseId.set(null);
+    this.destinationWarehouseId.set(null);
+    this.itemId.set(null);
+    this.executedBy.set('');
+    this.load();
+  }
+
+  protected reload(): void {
+    this.load();
+  }
+
   protected readonly fromDate = signal<Date | null>(null);
   protected readonly toDate = signal<Date | null>(null);
   protected readonly warehouseId = signal<string | null>(null);
@@ -309,6 +397,7 @@ export class IssuesListPage {
   }
 
   private load(): void {
+    this.loadError.set(null);
     this.loading.set(true);
     this.nextCursor = null;
 
@@ -316,11 +405,12 @@ export class IssuesListPage {
       next: (page) => {
         this.issues.set([...page.items]);
         this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
         this.nextCursor = page.nextCursor;
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('issuesList.loadError'));
+        this.loadError.set(this.translate.instant('issuesList.loadError'));
         this.loading.set(false);
       },
     });
@@ -390,7 +480,7 @@ export class IssuesListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('issuesList.loadMoreError'));
+        this.loadError.set(this.translate.instant('issuesList.loadMoreError'));
         this.loading.set(false);
       },
     });
