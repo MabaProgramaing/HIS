@@ -9,6 +9,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -22,6 +23,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     CardModule,
     InputTextModule,
@@ -32,22 +34,19 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   template: `
     <his-inventory-page bare>
       <div class="warehouse-transfer-form">
-        <header class="warehouse-transfer-form__header">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'warehouseTransfers.detail.back' | translate"
-            routerLink="/warehouse-transfers"
-          />
-          <h1>{{ 'warehouseTransfers.form.title' | translate }}</h1>
-          <p class="warehouse-transfer-form__subtitle">
-            {{ 'warehouseTransfers.form.subtitle' | translate }}
-          </p>
-        </header>
-
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="warehouse-transfer-form__form">
+      <his-inventory-form-page
+        [title]="'warehouseTransfers.form.title' | translate"
+        [subtitle]="'warehouseTransfers.form.subtitle' | translate"
+        backLink="/warehouse-transfers"
+        [backLabel]="'warehouseTransfers.detail.back' | translate"
+        [submitLabel]="'warehouseTransfers.form.postTransfer' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="warehouse-transfer-form__form">
             <h2 class="inventory-section-title">{{ 'warehouseTransfers.form.sectionTransferDetails' | translate }}</h2>
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.transferDetailsHint' | translate }}</p>
 
@@ -161,14 +160,8 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'warehouseTransfers.form.addLine' | translate" (onClick)="addLine()" />
             }
 
-            <div class="warehouse-transfer-form__actions">
-              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
-              @if (permissionService.hasPermission('inventory:transfers:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'warehouseTransfers.form.postTransfer' | translate" />
-              }
-            </div>
-          </form>
-        </p-card>
+        </form>
+      </his-inventory-form-page>
       </div>
     </his-inventory-page>
   `,
@@ -193,6 +186,9 @@ export class WarehouseTransferFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     sourceWarehouseId: [null as string | null, Validators.required],
@@ -268,7 +264,7 @@ export class WarehouseTransferFormPage {
           this.router.navigate(['/warehouse-transfers', created.id]);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('warehouseTransfers.form.postError'));
+          this.saveError.set(error.error?.detail ?? this.translate.instant('warehouseTransfers.form.postError'));
           this.saving.set(false);
         },
       });

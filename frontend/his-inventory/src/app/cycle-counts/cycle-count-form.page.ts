@@ -10,6 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -23,6 +24,7 @@ import { CycleCountService } from './cycle-count.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     CardModule,
     DatePickerModule,
@@ -33,23 +35,19 @@ import { CycleCountService } from './cycle-count.service';
   ],
   template: `
     <his-inventory-page bare>
-      <div class="cycle-count-form">
-        <header class="cycle-count-form__header">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'cycleCounts.form.back' | translate"
-            routerLink="/cycle-counts"
-          />
-          <h1>{{ 'cycleCounts.form.title' | translate }}</h1>
-          <p class="cycle-count-form__subtitle">
-            {{ 'cycleCounts.form.subtitle' | translate }}
-          </p>
-        </header>
-
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="cycle-count-form__form">
+      <his-inventory-form-page
+        [title]="'cycleCounts.form.title' | translate"
+        [subtitle]="'cycleCounts.form.subtitle' | translate"
+        backLink="/cycle-counts"
+        [backLabel]="'cycleCounts.form.back' | translate"
+        [submitLabel]="'cycleCounts.form.createButton' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="cycle-count-form__form">
             <h2 class="inventory-section-title">{{ 'cycleCounts.form.sectionCountDetails' | translate }}</h2>
 
             <div class="cycle-count-form__row">
@@ -103,15 +101,8 @@ import { CycleCountService } from './cycle-count.service';
               </p-multiselect>
             </label>
 
-            <div class="cycle-count-form__actions">
-              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
-              @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'cycleCounts.form.createButton' | translate" />
-              }
-            </div>
-          </form>
-        </p-card>
-      </div>
+        </form>
+      </his-inventory-form-page>
     </his-inventory-page>
   `,
   styleUrl: './cycle-count-form.page.scss',
@@ -135,6 +126,9 @@ export class CycleCountFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     warehouseId: [null as string | null, Validators.required],
@@ -189,7 +183,7 @@ export class CycleCountFormPage {
           this.router.navigate(['/cycle-counts', created.id]);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('cycleCounts.form.createError'));
+          this.saveError.set(error.error?.detail ?? this.translate.instant('cycleCounts.form.createError'));
           this.saving.set(false);
         },
       });

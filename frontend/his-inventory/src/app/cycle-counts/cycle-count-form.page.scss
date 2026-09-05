@@ -1,30 +1,6 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.cycle-count-form {
-  @include page.shell;
-  max-width: 56rem;
-}
-
-.cycle-count-form__header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--gl-space-1);
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-2xl);
-    font-weight: 700;
-  }
-}
-
-.cycle-count-form__subtitle {
-  margin: 0;
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
 .cycle-count-form__form {
   @include layout.form-stack;
 }
@@ -39,10 +15,3 @@
   color: var(--gl-color-text-muted);
 }
 
-.cycle-count-form__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--gl-space-3);
-  padding-top: var(--gl-space-4);
-  border-top: 1px solid var(--gl-color-border);
-}
