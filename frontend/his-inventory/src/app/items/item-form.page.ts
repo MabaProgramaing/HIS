@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
@@ -12,6 +12,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import {
   ItemCategory,
   ItemTag,
@@ -31,6 +32,7 @@ import { ItemService } from './item.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -42,23 +44,40 @@ import { ItemService } from './item.service';
   ],
   template: `
     <his-inventory-page bare>
-      <div class="item-form">
-        <header class="item-form__header">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'items.form.backToItems' | translate"
-            routerLink="/items"
-          />
-          <h1>{{ (isEditMode() ? 'items.form.titleEdit' : 'items.form.titleNew') | translate }}</h1>
-          <p class="item-form__subtitle">
-            {{ (isEditMode() ? 'items.form.subtitleEdit' : 'items.form.subtitleNew') | translate }}
-          </p>
-        </header>
+      <his-inventory-form-page
+        [title]="headTitle()"
+        [subtitle]="headSubtitle()"
+        backLink="/items"
+        [backLabel]="'items.form.backToItems' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid || !permissionService.hasPermission('inventory:items:write')"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <!-- Secondary actions sit between cancel and save so the primary keeps the trailing edge.
+             Deactivate is destructive and outlined; movement analysis is a navigation. -->
+        <ng-container secondary-actions>
+          @if (isEditMode()) {
+            <p-button
+              severity="secondary"
+              [text]="true"
+              icon="pi pi-chart-line"
+              [label]="'items.form.viewMovementAnalysis' | translate"
+              [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
+            />
+          }
+          @if (isEditMode() && permissionService.hasPermission('inventory:items:write')) {
+            <p-button
+              severity="danger"
+              [outlined]="true"
+              [loading]="togglingActive()"
+              [label]="(isActive() ? 'items.form.deactivate' : 'items.form.activate') | translate"
+              (onClick)="toggleActive()"
+            />
+          }
+        </ng-container>
 
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="item-form__form">
+          <form [formGroup]="form" class="item-form__form">
             <h2 class="inventory-section-title">{{ 'items.form.sectionIdentification' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.identificationHint' | translate }}</p>
 
@@ -254,7 +273,7 @@ import { ItemService } from './item.service';
               </table>
 
               @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
-                <form [formGroup]="conversionForm" (ngSubmit)="addConversion()" class="item-form__conversion-add">
+                <div [formGroup]="conversionForm" class="item-form__conversion-add">
                   <p-select
                     formControlName="fromUomId"
                     [options]="unitsOfMeasure()"
@@ -274,38 +293,13 @@ import { ItemService } from './item.service';
                     <ng-template #selectedItem let-v>{{ 'unitConversionType.' + v | translate }}</ng-template>
                     <ng-template #item let-v>{{ 'unitConversionType.' + v | translate }}</ng-template>
                   </p-select>
-                  <p-button type="submit" [disabled]="conversionForm.invalid" icon="pi pi-plus" [label]="'itemUnitConversions.add' | translate" />
-                </form>
+                  <p-button type="button" [disabled]="conversionForm.invalid" icon="pi pi-plus" [label]="'itemUnitConversions.add' | translate" (onClick)="addConversion()" />
+                </div>
               }
             }
 
-            <div class="item-form__actions">
-              @if (isEditMode()) {
-                <p-button
-                  severity="secondary"
-                  [text]="true"
-                  icon="pi pi-chart-line"
-                  [label]="'items.form.viewMovementAnalysis' | translate"
-                  [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
-                />
-              }
-              <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
-              @if (isEditMode() && permissionService.hasPermission('inventory:items:write')) {
-                <p-button
-                  severity="danger"
-                  [outlined]="true"
-                  [loading]="togglingActive()"
-                  [label]="(isActive() ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                  (onClick)="toggleActive()"
-                />
-              }
-              @if (permissionService.hasPermission('inventory:items:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'common.save' | translate" />
-              }
-            </div>
           </form>
-        </p-card>
-      </div>
+      </his-inventory-form-page>
     </his-inventory-page>
   `,
   styleUrl: './item-form.page.scss',
@@ -330,6 +324,16 @@ export class ItemFormPage {
   protected readonly tags = signal<ItemTag[]>([]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
+
+  // The frame takes plain strings, so the new-versus-edit choice is made once here rather than
+  // twice in the template -- deciding a title in two places is how the two halves drift apart.
+  protected readonly headTitle = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'items.form.titleEdit' : 'items.form.titleNew'),
+  );
+
+  protected readonly headSubtitle = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'items.form.subtitleEdit' : 'items.form.subtitleNew'),
+  );
   protected readonly isActive = signal(true);
   protected readonly togglingActive = signal(false);
   protected readonly conversions = signal<ItemUnitConversion[]>([]);

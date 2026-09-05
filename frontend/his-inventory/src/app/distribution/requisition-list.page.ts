@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
@@ -55,7 +55,6 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,

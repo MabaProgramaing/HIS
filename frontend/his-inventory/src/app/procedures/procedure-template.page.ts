@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
@@ -28,7 +27,6 @@ import { ProcedureTemplateService } from './procedure.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
-    DecimalPipe,
     ButtonModule,
     CheckboxModule,
     DialogModule,
