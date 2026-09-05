@@ -282,37 +282,47 @@ public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
     public async Task<Result<CursorPagedResult<ReturnTransactionDto>>> Handle(
         ListReturnsQuery request, CancellationToken cancellationToken)
     {
-        var query = ReturnProjection.Query(dbContext);
+        // The filters are applied to the entity set, not to the projection, so the same predicate
+        // can serve both the count and the page. Counting over ReturnProjection.Query -- a select
+        // of a DTO with a positional constructor over two joins -- is what a provider has to
+        // translate into a subquery over a non-comparable projection, and Npgsql cannot: it
+        // returned 500 on every returns request in production while the SQLite tests stayed green.
+        var filtered = dbContext.ReturnTransactions.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var search = request.Search.Trim();
-            query = query.Where(r => r.Number.Contains(search)
-                                     || (r.SourceDocumentReference != null && r.SourceDocumentReference.Contains(search)));
+            filtered = filtered.Where(r => r.Number.Contains(search)
+                                           || (r.SourceDocumentReference != null && r.SourceDocumentReference.Contains(search)));
         }
 
         if (request.ReturnType is { } returnType)
-            query = query.Where(r => r.ReturnType == returnType);
+            filtered = filtered.Where(r => r.ReturnType == returnType);
 
         if (request.Status is { } status)
-            query = query.Where(r => r.Status == status);
+            filtered = filtered.Where(r => r.Status == status);
 
         if (request.ItemId is { } itemId)
-            query = query.Where(r => r.ItemId == itemId);
+            filtered = filtered.Where(r => r.ItemId == itemId);
 
         // Counted over the filters but before the cursor narrows the query: the cursor means
         // "rows after this one", so counting with it applied would report a smaller total on
         // every page rather than the size of the filtered set.
-        var totalCount = await query.CountAsync(cancellationToken);
+        var totalCount = await filtered.CountAsync(cancellationToken);
 
         if (request.AfterId is { } afterId)
-            query = query.Where(r => r.Id.CompareTo(afterId) < 0);
+            filtered = filtered.Where(r => r.Id.CompareTo(afterId) < 0);
 
         var pageSize = request.PageSize <= 0 ? 20 : request.PageSize;
 
-        var rows = await query
-            .OrderByDescending(r => r.Id)
-            .Take(pageSize + 1)
+        // Ordered and paged on the entity, then projected. Ordering the projection instead is what
+        // actually broke this endpoint: ReturnTransactionDto is a positional record, so
+        // `OrderByDescending(r => r.Id)` over the projected query could not be reduced to a column
+        // and EF tried to sort by the whole constructor call -- untranslatable on any provider. It
+        // returned 500 on every returns request in production. Projecting last also means the two
+        // joins run over one page rather than the whole table.
+        var rows = await ReturnProjection
+            .Query(dbContext, filtered.OrderByDescending(r => r.Id).Take(pageSize + 1))
             .ToListAsync(cancellationToken);
 
         var hasMore = rows.Count > pageSize;
@@ -329,8 +339,9 @@ public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
 /// </summary>
 internal static class ReturnProjection
 {
-    internal static IQueryable<ReturnTransactionDto> Query(IApplicationDbContext dbContext) =>
-        from r in dbContext.ReturnTransactions.AsNoTracking()
+    internal static IQueryable<ReturnTransactionDto> Query(
+        IApplicationDbContext dbContext, IQueryable<ReturnTransaction>? source = null) =>
+        from r in source ?? dbContext.ReturnTransactions.AsNoTracking()
         join i in dbContext.Items.AsNoTracking() on r.ItemId equals i.Id
         join w in dbContext.Warehouses.AsNoTracking() on r.WarehouseId equals w.Id
         select new ReturnTransactionDto(
