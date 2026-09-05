@@ -37,7 +37,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

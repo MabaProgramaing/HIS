@@ -13,7 +13,7 @@ import { ApplicationService } from './application.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AppShellLayoutComponent, TableModule, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

@@ -27,7 +27,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

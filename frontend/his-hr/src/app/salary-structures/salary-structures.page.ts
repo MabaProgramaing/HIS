@@ -31,7 +31,7 @@ import { SalaryStructuresService } from './salary-structures.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>
