@@ -4,6 +4,7 @@ import { ButtonModule } from 'primeng/button';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { InventoryNavComponent } from './inventory-nav.component';
 import { DensityService } from './density.service';
+import { ThemeService } from './theme.service';
 
 /**
  * The page frame every Inventory screen sits in: app shell, sidebar nav, the page wrapper, and a
@@ -73,6 +74,23 @@ import { DensityService } from './density.service';
                 "
                 (onClick)="density.toggle()"
               />
+
+              <!-- The dark palette existed in tokens.scss with nothing able to reach it. Sits beside
+                   density because both are the same kind of thing: a viewing preference that belongs
+                   to the person, not to the page. -->
+              <p-button
+                type="button"
+                severity="secondary"
+                [text]="true"
+                size="small"
+                [icon]="theme.resolved() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'"
+                [ariaLabel]="
+                  ('common.theme' | translate) +
+                  ': ' +
+                  (theme.resolved() === 'dark' ? ('common.themeDark' | translate) : ('common.themeLight' | translate))
+                "
+                (onClick)="theme.toggle()"
+              />
             </div>
           </header>
         }
@@ -86,6 +104,9 @@ import { DensityService } from './density.service';
 export class InventoryPageComponent {
   /** Exposed to the template so the header can offer the row-density toggle. */
   protected readonly density = inject(DensityService);
+
+  /** Exposed to the template so the header can offer the light/dark toggle. */
+  protected readonly theme = inject(ThemeService);
 
   /** Not required: a `bare` page supplies its own heading from data that has yet to load. */
   readonly title = input<string>('');

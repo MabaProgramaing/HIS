@@ -2,6 +2,49 @@
 @use '../../his-shared/src/lib/ui/styles/print.scss';
 @use './app/shared/inventory-page' as inventorypage;
 
+// ---- Inventory's token overrides ---------------------------------------------------------------
+//
+// The only place this module diverges from the shared tokens, deliberately kept to one block so the
+// divergence is countable. It sits after the tokens @use so it wins the cascade, and it lives here
+// rather than in his-shared because that file is consumed by all eight apps -- a change there would
+// restyle HR, EMR, pharmacy, billing, lab, workflow and the shell along with this.
+//
+// The values come from the Stitch designs generated off docs/reports/2026-09-05-inventory-ui-design-brief.md.
+// Colours are absent on purpose: those designs used all twenty brief tokens verbatim, so there is
+// nothing to correct there.
+:root {
+  // Tighter corners than the shared scale. A hairline-bordered data card reads as more precise at
+  // 4-6px than at 6-14px, and the designs bear that out; on a screen that is mostly tables and
+  // chips, a soft radius reads as imprecision. --gl-radius-full is untouched -- pills and count
+  // badges still want to be fully round.
+  --gl-radius-sm: 0.25rem;
+  --gl-radius: 0.375rem;
+  --gl-radius-lg: 0.5rem;
+
+  // One height for every control, so a button beside a select beside an input line up without each
+  // page nudging them. Compact density shortens them the way it shortens table rows.
+  --gl-control-height: 2.25rem;
+}
+
+[data-density='compact'] {
+  --gl-control-height: 2rem;
+}
+
+// The dark palette redefines 28 tokens but leaves the brand teal alone, and #0f766e was chosen to
+// sit on white. Measured against the dark surfaces it reaches 3.14 on a card and 2.85 on a raised
+// panel -- fine for a filled button's edge, well under the 4.5 a teal link or an active nav item
+// needs. Lifting it to teal-400 clears every dark surface at 8.38.
+//
+// The foreground flips with it: white on #2dd4bf is 1.86, so a filled button in dark mode takes the
+// near-black canvas colour as its label instead. Both values are dark-only; light mode keeps the
+// brand teal and white exactly as they are.
+[data-theme='dark'] {
+  --gl-color-primary: #2dd4bf;
+  --gl-color-primary-hover: #5eead4;
+  --gl-color-primary-active: #99f6e4;
+  --gl-color-text-on-primary: #0a1614;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -90,6 +133,21 @@ p-card .p-card {
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
   box-shadow: var(--gl-shadow-card);
+}
+
+// One height for every control on a row. A filter bar puts a search field, two selects and a button
+// side by side, and each PrimeNG component sizes itself from its own padding, so they landed within
+// a few pixels of each other rather than on a line. Height is set here instead of per page because
+// the difference is only visible when they are adjacent, which is everywhere.
+//
+// Not applied to text and link buttons: those have no border or fill, so a fixed height only adds
+// dead click area around a word.
+.p-button:not(.p-button-text):not(.p-button-link),
+.p-inputtext,
+.p-select,
+.p-multiselect,
+.p-datepicker-input {
+  min-height: var(--gl-control-height);
 }
 
 // Wide tables scroll inside their own container so the page itself never
@@ -198,10 +256,12 @@ gl-app-shell-layout .gl-shell__main {
     top: 0;
     z-index: var(--gl-z-sticky);
 
-    // The header sits on the card, not on a grey band. A filled header stripe is a second block of
-    // colour above data that is already bounded by the card border; the hairline below is enough to
-    // separate labels from rows.
-    background: var(--gl-color-bg);
+    // A faint tint rather than the card's own white. This was previously white on the reasoning
+    // that a filled stripe adds a second block of colour -- true on a short table, but these tables
+    // run to fifty rows and the header is sticky, so it spends most of its life floating over data
+    // rather than sitting above it. At #f8fafc it separates without competing, and the stronger
+    // hairline underneath does the rest.
+    background: var(--gl-color-surface);
     color: var(--gl-color-text-muted);
     font-size: var(--gl-font-size-xs);
     font-weight: var(--gl-font-weight-semibold);
@@ -210,7 +270,7 @@ gl-app-shell-layout .gl-shell__main {
     // removes the word shapes people scan by -- "Amoxicillin 500mg" is found faster than
     // "AMOXICILLIN 500MG". Weight and colour carry the hierarchy instead.
     letter-spacing: normal;
-    border-bottom: 1px solid var(--gl-color-border);
+    border-bottom: 1px solid var(--gl-color-border-strong);
   }
 
   // Hairline between rows, and no zebra striping: banding doubles the visual texture of a table and

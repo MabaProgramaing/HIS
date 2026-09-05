@@ -94,7 +94,7 @@
   margin: 0 0 var(--gl-space-4);
 
   dt {
-    color: #475569;
+    color: var(--gl-color-text-muted);
   }
 
   dd {
@@ -106,7 +106,7 @@
 .purchase-order-detail__print-table {
   th,
   td {
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--gl-color-border-strong);
     padding: var(--gl-space-2);
     text-align: start;
   }
