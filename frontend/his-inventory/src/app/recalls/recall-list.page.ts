@@ -15,6 +15,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -53,6 +54,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -103,39 +105,49 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
           </div>
         </div>
 
-        <div class="recall-list__filters">
-          <p-iconfield class="recall-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'recalls.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="recalls().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="recall-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'recalls.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </p-iconfield>
+
+            <p-select
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'recalls.allStatuses' | translate"
             />
-          </p-iconfield>
 
-          <p-select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            [options]="statusOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'recalls.allStatuses' | translate"
-          />
+            <p-select
+              [ngModel]="classificationFilter()"
+              (ngModelChange)="onClassificationFilterChange($event)"
+              [options]="classificationOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'recalls.allClassifications' | translate"
+            />
+        </ng-container>
 
-          <p-select
-            [ngModel]="classificationFilter()"
-            (ngModelChange)="onClassificationFilterChange($event)"
-            [options]="classificationOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'recalls.allClassifications' | translate"
-          />
-        </div>
-
-        <div class="recall-list__card">
           <p-table [value]="recalls()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -202,19 +214,8 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="recall-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
       </his-inventory-page>
 
       <p-dialog
@@ -377,6 +378,37 @@ export class RecallListPage {
   protected readonly classificationFilter = signal<RecallClassification | null>(null);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const status = this.statusFilter();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('recalls.statusValue.' + status)}`);
+    }
+
+    const classification = this.classificationFilter();
+    if (classification) {
+      chips.push(`${this.translate.instant('recalls.classification')}: ${this.translate.instant('recalls.classificationValue.' + classification)}`);
+    }
+
+    return chips;
+  });
+
   protected readonly submitting = signal(false);
   protected readonly creating = signal(false);
   protected readonly impact = signal<RecallImpact | null>(null);
@@ -607,7 +639,19 @@ export class RecallListPage {
     });
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.statusFilter.set(null);
+    this.classificationFilter.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.recalls.set([]);
@@ -629,10 +673,11 @@ export class RecallListPage {
           this.recalls.update((current) => [...current, ...page.items]);
           this.nextCursor = page.nextCursor;
           this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('recalls.loadError'));
+          this.loadError.set(this.translate.instant('recalls.loadError'));
           this.loading.set(false);
         },
       });

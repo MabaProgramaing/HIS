@@ -112,63 +112,76 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
                 />
               </div>
 
-              <div class="reservation-list__card">
-                <p-table [value]="reservations()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th>{{ 'reservations.type' | translate }}</th>
-                      <th>{{ 'reservations.strength' | translate }}</th>
-                      <th>{{ 'reservations.remaining' | translate }}</th>
-                      <th>{{ 'reservations.expiresAt' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.number }}</td>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                      <td>{{ 'reservations.reservationType.' + row.type | translate }}</td>
-                      <td>{{ 'reservations.strengthValue.' + row.strength | translate }}</td>
-                      <td>{{ row.remainingQuantity | number: '1.0-4' }} / {{ row.quantity | number: '1.0-4' }}</td>
-                      <td>{{ row.expiresAt ? (row.expiresAt | date: 'short') : '—' }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="severity(row.status)"
-                          [value]="'reservations.statusValue.' + row.status | translate"
-                        />
-                      </td>
-                      <td class="reservation-list__row-actions">
-                        @if (row.status === 'Active' && permissionService.hasPermission('inventory:reservations:write')) {
-                          <p-button [text]="true" [label]="'reservations.issue' | translate" (onClick)="openIssue(row)" />
-                          <p-button
-                            severity="danger"
-                            [text]="true"
-                            [loading]="releasingId() === row.id"
-                            [label]="'reservations.release' | translate"
-                            (onClick)="release(row)"
+              @if (loadError(); as error) {
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ error }}</p>
+                  <p-button
+                    severity="secondary"
+                    [outlined]="true"
+                    [label]="'common.retry' | translate"
+                    (onClick)="reload()"
+                  />
+                </div>
+              } @else {
+                  <div class="reservation-list__card">
+                  <p-table [value]="reservations()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                        <th>{{ 'common.item' | translate }}</th>
+                        <th>{{ 'common.warehouse' | translate }}</th>
+                        <th>{{ 'reservations.type' | translate }}</th>
+                        <th>{{ 'reservations.strength' | translate }}</th>
+                        <th>{{ 'reservations.remaining' | translate }}</th>
+                        <th>{{ 'reservations.expiresAt' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th></th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-row>
+                      <tr>
+                        <td>{{ row.number }}</td>
+                        <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
+                        <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
+                        <td>{{ 'reservations.reservationType.' + row.type | translate }}</td>
+                        <td>{{ 'reservations.strengthValue.' + row.strength | translate }}</td>
+                        <td>{{ row.remainingQuantity | number: '1.0-4' }} / {{ row.quantity | number: '1.0-4' }}</td>
+                        <td>{{ row.expiresAt ? (row.expiresAt | date: 'short') : '—' }}</td>
+                        <td>
+                          <p-tag
+                            [severity]="severity(row.status)"
+                            [value]="'reservations.statusValue.' + row.status | translate"
                           />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="9">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-bookmark" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'reservations.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'reservations.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+                        </td>
+                        <td class="reservation-list__row-actions">
+                          @if (row.status === 'Active' && permissionService.hasPermission('inventory:reservations:write')) {
+                            <p-button [text]="true" [label]="'reservations.issue' | translate" (onClick)="openIssue(row)" />
+                            <p-button
+                              severity="danger"
+                              [text]="true"
+                              [loading]="releasingId() === row.id"
+                              [label]="'reservations.release' | translate"
+                              (onClick)="release(row)"
+                            />
+                          }
+                        </td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="9">
+                          <div class="inventory-empty">
+                            <span class="inventory-empty__icon"><i class="pi pi-bookmark" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">{{ 'reservations.emptyTitle' | translate }}</p>
+                            <p class="inventory-empty__subtitle">{{ 'reservations.emptySubtitle' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              }
 
               @if (hasMore()) {
                 <div class="reservation-list__load-more">
@@ -382,6 +395,17 @@ export class ReservationListPage {
   protected readonly statusFilter = signal<ReservationStatus | null>(null);
   protected readonly typeFilter = signal<ReservationType | null>(null);
   protected readonly loading = signal(false);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   protected readonly coverageLoading = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly submitting = signal(false);
@@ -613,7 +637,7 @@ export class ReservationListPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('reservations.loadError'));
+          this.loadError.set(this.translate.instant('reservations.loadError'));
           this.loading.set(false);
         },
       });
