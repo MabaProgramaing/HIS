@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
@@ -11,6 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Supplier } from '../suppliers/supplier.models';
@@ -26,6 +27,7 @@ import { PurchaseOrderService } from './purchase-order.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -36,37 +38,31 @@ import { PurchaseOrderService } from './purchase-order.service';
   ],
   template: `
     <his-inventory-page bare>
-      <div class="purchase-order-form">
-        <header class="purchase-order-form__header">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="(isEditMode() ? 'purchaseOrders.form.backToOrder' : 'purchaseOrders.form.backToOrders') | translate"
-            [routerLink]="isEditMode() ? ['/purchase-orders', editingId()] : ['/purchase-orders']"
-          />
-          <h1>{{ (isEditMode() ? 'purchaseOrders.form.titleEdit' : 'purchaseOrders.form.titleNew') | translate }}</h1>
-          <p class="purchase-order-form__subtitle">
-            @if (isEditMode()) {
-              {{ 'purchaseOrders.form.subtitleEdit' | translate }}
-            } @else {
-              {{ 'purchaseOrders.form.subtitleNew' | translate }}
-            }
-          </p>
-        </header>
+      <his-inventory-form-page
+        [title]="formTitle()"
+        [subtitle]="formSubtitle()"
+        [backLink]="backLink()"
+        [backLabel]="backLabel()"
+        [submitLabel]="submitLabel()"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+          @if (prefilledFromShortage()) {
+            <p-message severity="info" [closable]="false" styleClass="purchase-order-form__prefill-notice">
+              {{ 'purchaseOrders.form.prefillNotice' | translate }}
+            </p-message>
+          }
 
-        @if (prefilledFromShortage()) {
-          <p-message severity="info" [closable]="false" styleClass="purchase-order-form__prefill-notice">
-            {{ 'purchaseOrders.form.prefillNotice' | translate }}
-          </p-message>
-        }
-
-        @if (loadedNonDraft()) {
-          <p-message severity="warn" [closable]="false" styleClass="purchase-order-form__prefill-notice">
-            {{ 'purchaseOrders.form.nonDraftNotice' | translate }}
-          </p-message>
-        } @else {
-          <p-card>
+          <!-- An order that has left Draft cannot be edited, so the warning replaces the form
+               rather than sitting above it. -->
+          @if (loadedNonDraft()) {
+            <p-message severity="warn" [closable]="false" styleClass="purchase-order-form__prefill-notice">
+              {{ 'purchaseOrders.form.nonDraftNotice' | translate }}
+            </p-message>
+          } @else {
             <form [formGroup]="form" (ngSubmit)="save()" class="purchase-order-form__form">
               <h2 class="inventory-section-title">{{ 'purchaseOrders.form.sectionOrderDetails' | translate }}</h2>
               <p class="purchase-order-form__section-hint">{{ 'purchaseOrders.form.orderDetailsHint' | translate }}</p>
@@ -200,21 +196,9 @@ import { PurchaseOrderService } from './purchase-order.service';
                 <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'warehouseTransfers.form.addLine' | translate" (onClick)="addLine()" />
               }
 
-              <div class="purchase-order-form__actions">
-                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
-                @if (canWrite()) {
-                  <p-button
-                    type="submit"
-                    [loading]="saving()"
-                    [disabled]="form.invalid"
-                    [label]="(isEditMode() ? 'suppliers.list.saveChanges' : 'purchaseOrders.form.create') | translate"
-                  />
-                }
-              </div>
-            </form>
-          </p-card>
+          </form>
         }
-      </div>
+      </his-inventory-form-page>
     </his-inventory-page>
   `,
   styleUrl: './purchase-order-form.page.scss',
@@ -246,6 +230,34 @@ export class PurchaseOrderFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
+
+  /**
+   * The head reads differently for a new order and an edit, so the strings are computed rather than
+   * branched in the template -- the frame takes plain strings, and a template that decides its own
+   * title twice over is how the two halves drift apart.
+   */
+  protected readonly formTitle = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'purchaseOrders.form.titleEdit' : 'purchaseOrders.form.titleNew'),
+  );
+
+  protected readonly formSubtitle = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'purchaseOrders.form.subtitleEdit' : 'purchaseOrders.form.subtitleNew'),
+  );
+
+  protected readonly backLink = computed(() =>
+    this.isEditMode() ? `/purchase-orders/${this.editingId()}` : '/purchase-orders',
+  );
+
+  protected readonly backLabel = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'purchaseOrders.form.backToOrder' : 'purchaseOrders.form.backToOrders'),
+  );
+
+  protected readonly submitLabel = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'suppliers.list.saveChanges' : 'purchaseOrders.form.create'),
+  );
   protected readonly prefilledFromShortage = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly loadedNonDraft = signal(false);
@@ -426,7 +438,7 @@ export class PurchaseOrderFormPage {
           this.router.navigate(['/purchase-orders', created.id]);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('purchaseOrders.form.createError'));
+          this.saveError.set(this.translate.instant('purchaseOrders.form.createError'));
           this.saving.set(false);
         },
       });
@@ -475,7 +487,7 @@ export class PurchaseOrderFormPage {
         this.router.navigate(['/purchase-orders', id]);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('purchaseOrders.form.updateError'));
+        this.saveError.set(this.translate.instant('purchaseOrders.form.updateError'));
         this.saving.set(false);
       },
     });

@@ -8,6 +8,7 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -37,6 +38,7 @@ import { LedgerService } from '../ledger/ledger.service';
     RouterLink,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     DatePickerModule,
     InputTextModule,
@@ -44,14 +46,19 @@ import { LedgerService } from '../ledger/ledger.service';
     TranslatePipe,
   ],
   template: `
-    <his-inventory-page [title]="'issues.form.title' | translate"
-      [subtitle]="'issues.form.subtitle' | translate"
-    >
-      <a class="issue-stock-form__back" routerLink="/issues">
-            <i class="pi pi-arrow-left" aria-hidden="true"></i>
-            {{ 'issues.form.backToIssues' | translate }}
-          </a>
-
+    <his-inventory-page bare>
+      <his-inventory-form-page
+        [title]="'issues.form.title' | translate"
+        [subtitle]="'issues.form.subtitle' | translate"
+        backLink="/issues"
+        [backLabel]="'issues.form.backToIssues' | translate"
+        [submitLabel]="'issues.form.issueStock' | translate"
+        [saving]="posting()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="submit()"
+        (cancelled)="cancel()"
+      >
         <form [formGroup]="form" (ngSubmit)="submit()" class="issue-stock-form__card">
           <label class="inventory-field" for="issue-item-select">
             <span class="issue-stock-form__label">{{ 'common.item' | translate }} <span class="issue-stock-form__required" aria-hidden="true">*</span></span>
@@ -154,13 +161,8 @@ import { LedgerService } from '../ledger/ledger.service';
             />
           </label>
 
-          <div class="issue-stock-form__actions">
-            <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" routerLink="/issues" [disabled]="posting()" />
-            @if (permissionService.hasPermission('inventory:ledger:write')) {
-              <p-button type="submit" [label]="'issues.form.issueStock' | translate" icon="pi pi-arrow-up-right" [loading]="posting()" [disabled]="form.invalid" />
-            }
-          </div>
         </form>
+      </his-inventory-form-page>
       </his-inventory-page>
   `,
   styleUrl: './issue-stock-form.page.scss',
@@ -185,6 +187,13 @@ export class IssueStockFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly balance = signal<number | null>(null);
   protected readonly posting = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
+
+  protected cancel(): void {
+    this.router.navigate(['/issues']);
+  }
 
   protected readonly departmentWarehouses = computed(() =>
     this.warehouses().filter((warehouse) => warehouse.type === 'DepartmentalStore'),
@@ -289,7 +298,7 @@ export class IssueStockFormPage {
           this.router.navigate(['/issues']);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('issues.form.issueError'));
+          this.saveError.set(error.error?.detail ?? this.translate.instant('issues.form.issueError'));
           this.posting.set(false);
         },
       });
