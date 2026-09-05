@@ -148,43 +148,51 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
               </div>
             </header>
 
-            <div class="pick-list__card">
-              <p-table [value]="worklist()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                    <th>{{ 'nav.departmentRequisitions' | translate }}</th>
-                    <th>{{ 'common.warehouse' | translate }}</th>
-                    <th>{{ 'picking.lines' | translate }}</th>
-                    <th>{{ 'picking.pending' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr (click)="openPickList(row)" hisInventoryClickableRow (rowActivate)="openPickList(row)" class="pick-list__row">
-                    <td>{{ row.number }}</td>
-                    <td>{{ row.departmentRequisitionNumber }}</td>
-                    <td>{{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}</td>
-                    <td>{{ row.lineCount }}</td>
-                    <td>{{ row.pendingLineCount }}</td>
-                    <td>
-                      <p-tag severity="info" [value]="'picking.statusValue.' + row.status | translate" />
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="6">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'picking.emptyTitle' | translate }}</p>
-                        <p class="inventory-empty__subtitle">{{ 'picking.emptySubtitle' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+            @if (loadError(); as error) {
+              <div class="inventory-empty">
+                <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                <p class="inventory-empty__title">{{ error }}</p>
+                <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reload()" />
+              </div>
+            } @else {
+              <div class="pick-list__card">
+                <p-table [value]="worklist()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
+                  <ng-template #header>
+                    <tr>
+                      <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                      <th>{{ 'nav.departmentRequisitions' | translate }}</th>
+                      <th>{{ 'common.warehouse' | translate }}</th>
+                      <th>{{ 'picking.lines' | translate }}</th>
+                      <th>{{ 'picking.pending' | translate }}</th>
+                      <th>{{ 'common.status' | translate }}</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-row>
+                    <tr (click)="openPickList(row)" hisInventoryClickableRow (rowActivate)="openPickList(row)" class="pick-list__row">
+                      <td>{{ row.number }}</td>
+                      <td>{{ row.departmentRequisitionNumber }}</td>
+                      <td>{{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}</td>
+                      <td>{{ row.lineCount }}</td>
+                      <td>{{ row.pendingLineCount }}</td>
+                      <td>
+                        <p-tag severity="info" [value]="'picking.statusValue.' + row.status | translate" />
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr>
+                      <td colspan="6">
+                        <div class="inventory-empty">
+                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                          <p class="inventory-empty__title">{{ 'picking.emptyTitle' | translate }}</p>
+                          <p class="inventory-empty__subtitle">{{ 'picking.emptySubtitle' | translate }}</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </div>
+            }
           </div>
         }
       </div>
@@ -304,6 +312,13 @@ export class PickListPage {
   protected readonly pickList = signal<PickList | null>(null);
   protected readonly worklist = signal<PickListSummary[]>([]);
   protected readonly loading = signal(true);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
   protected readonly acting = signal(false);
   protected readonly confirming = signal<PickLine | null>(null);
   protected readonly markingUnavailable = signal<PickLine | null>(null);
@@ -472,6 +487,10 @@ export class PickListPage {
     });
   }
 
+  protected reload(): void {
+    this.loadWorklist();
+  }
+
   private loadPickList(id: string): void {
     this.loading.set(true);
 
@@ -489,6 +508,7 @@ export class PickListPage {
   }
 
   private loadWorklist(): void {
+    this.loadError.set(null);
     this.loading.set(true);
 
     this.pickingService.list().subscribe({
@@ -497,7 +517,7 @@ export class PickListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('picking.loadError'));
+        this.loadError.set(this.translate.instant('picking.loadError'));
         this.loading.set(false);
       },
     });

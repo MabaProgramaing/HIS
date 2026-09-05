@@ -19,13 +19,6 @@
   gap: var(--gl-space-4);
 }
 
-// This folder shipped without a stylesheet, so every class its templates reference rendered as
-// unstyled markup: no page frame, no card, and form fields stacked with no spacing at all.
-
-.requisition-form {
-  @include page.shell;
-}
-
 .requisition-form h1 {
   margin: 0;
   font-size: var(--gl-font-size-2xl);
@@ -56,12 +49,6 @@
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
   background: var(--gl-color-surface);
-}
-
-.requisition-form__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--gl-space-2);
 }
 
 .requisition-form__warning {

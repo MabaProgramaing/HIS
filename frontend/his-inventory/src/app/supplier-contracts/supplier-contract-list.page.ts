@@ -102,64 +102,77 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                 </div>
               </div>
 
-              <div class="contracts__card">
-                <p-table
-                  [value]="contracts()"
-                  [loading]="loading()"
-                  dataKey="id"
-                  styleClass="inventory-table"
-                  [rowHover]="true"
-                >
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'supplierContracts.number' | translate }}</th>
-                      <th>{{ 'common.supplier' | translate }}</th>
-                      <th>{{ 'supplierContracts.effectivePeriod' | translate }}</th>
-                      <th>{{ 'supplierContracts.scope' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'supplierContracts.pricedItems' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr class="contracts__row" (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)">
-                      <td>
-                        <span class="contracts__code">{{ row.contractNumber }}</span>
-                        <span class="contracts__muted">{{ row.currencyCode }}</span>
-                      </td>
-                      <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                      <td>
-                        {{ row.effectiveFrom | date: 'mediumDate' }}
-                        @if (row.effectiveTo) {
-                          — {{ row.effectiveTo | date: 'mediumDate' }}
-                        } @else {
-                          <span class="contracts__muted">{{ 'supplierContracts.openEnded' | translate }}</span>
-                        }
-                      </td>
-                      <td>
-                        {{ row.facilityWarehouseName ?? ('supplierContracts.allFacilities' | translate) }}
-                      </td>
-                      <td class="inventory-numeric">{{ row.lineCount }}</td>
-                      <td>
-                        <p-tag [severity]="statusSeverity(row.status)" [value]="'supplierContracts.status.' + row.status | translate" />
-                        @if (row.status === 'Active' && !row.isActiveToday) {
-                          <p-tag severity="secondary" [value]="'supplierContracts.lapsed' | translate" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'supplierContracts.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'supplierContracts.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              @if (loadError(); as error) {
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ error }}</p>
+                  <p-button
+                    severity="secondary"
+                    [outlined]="true"
+                    [label]="'common.retry' | translate"
+                    (onClick)="reload()"
+                  />
+                </div>
+              } @else {
+                  <div class="contracts__card">
+                  <p-table
+                    [value]="contracts()"
+                    [loading]="loading()"
+                    dataKey="id"
+                    styleClass="inventory-table"
+                    [rowHover]="true"
+                  >
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'supplierContracts.number' | translate }}</th>
+                        <th>{{ 'common.supplier' | translate }}</th>
+                        <th>{{ 'supplierContracts.effectivePeriod' | translate }}</th>
+                        <th>{{ 'supplierContracts.scope' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'supplierContracts.pricedItems' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-row>
+                      <tr class="contracts__row" (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)">
+                        <td>
+                          <span class="contracts__code">{{ row.contractNumber }}</span>
+                          <span class="contracts__muted">{{ row.currencyCode }}</span>
+                        </td>
+                        <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
+                        <td>
+                          {{ row.effectiveFrom | date: 'mediumDate' }}
+                          @if (row.effectiveTo) {
+                            — {{ row.effectiveTo | date: 'mediumDate' }}
+                          } @else {
+                            <span class="contracts__muted">{{ 'supplierContracts.openEnded' | translate }}</span>
+                          }
+                        </td>
+                        <td>
+                          {{ row.facilityWarehouseName ?? ('supplierContracts.allFacilities' | translate) }}
+                        </td>
+                        <td class="inventory-numeric">{{ row.lineCount }}</td>
+                        <td>
+                          <p-tag [severity]="statusSeverity(row.status)" [value]="'supplierContracts.status.' + row.status | translate" />
+                          @if (row.status === 'Active' && !row.isActiveToday) {
+                            <p-tag severity="secondary" [value]="'supplierContracts.lapsed' | translate" />
+                          }
+                        </td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="6">
+                          <div class="inventory-empty">
+                            <span class="inventory-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">{{ 'supplierContracts.emptyTitle' | translate }}</p>
+                            <p class="inventory-empty__subtitle">{{ 'supplierContracts.emptySubtitle' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              }
             </p-tabpanel>
 
             <p-tabpanel value="variances">
@@ -294,6 +307,17 @@ export class SupplierContractListPage {
   protected readonly contracts = signal<SupplierContract[]>([]);
   protected readonly variances = signal<PriceVarianceLine[]>([]);
   protected readonly loading = signal(false);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  protected reload(): void {
+    this.load();
+  }
+
   protected readonly loadingVariances = signal(false);
   protected readonly saving = signal(false);
   protected readonly createVisible = signal(false);
@@ -425,7 +449,7 @@ export class SupplierContractListPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('supplierContracts.loadError'));
+          this.loadError.set(this.translate.instant('supplierContracts.loadError'));
           this.loading.set(false);
         },
       });
@@ -440,7 +464,7 @@ export class SupplierContractListPage {
         this.loadingVariances.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('supplierContracts.loadError'));
+        this.loadError.set(this.translate.instant('supplierContracts.loadError'));
         this.loadingVariances.set(false);
       },
     });

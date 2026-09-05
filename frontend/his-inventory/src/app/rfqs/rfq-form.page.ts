@@ -9,6 +9,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Supplier } from '../suppliers/supplier.models';
@@ -22,6 +23,7 @@ import { RfqService } from './rfq.service';
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ReactiveFormsModule,
     ButtonModule,
     CardModule,
@@ -32,18 +34,18 @@ import { RfqService } from './rfq.service';
   ],
   template: `
     <his-inventory-page bare>
-      <div class="rfq-form">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'rfqs.backToList' | translate"
-          routerLink="/rfqs"
-        />
-        <h1>{{ 'rfqs.newButton' | translate }}</h1>
-
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="rfq-form__form">
+      <his-inventory-form-page
+        [title]="'rfqs.newButton' | translate"
+        backLink="/rfqs"
+        [backLabel]="'rfqs.backToList' | translate"
+        [submitLabel]="'rfqs.createDraft' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="rfq-form__form">
             <label class="inventory-field" for="rfq-suppliers">
               {{ 'rfqs.invitedSuppliers' | translate }} <span aria-hidden="true">*</span>
               <p-multiselect
@@ -122,12 +124,8 @@ import { RfqService } from './rfq.service';
               />
             </div>
 
-            <div class="rfq-form__actions">
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'rfqs.createDraft' | translate" />
-            </div>
-          </form>
-        </p-card>
-      </div>
+        </form>
+      </his-inventory-form-page>
     </his-inventory-page>
   `,
   styleUrl: './rfqs.page.scss',
@@ -145,6 +143,9 @@ export class RfqFormPage {
   protected readonly items = signal<Item[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
   protected readonly saving = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     supplierIds: [[] as string[], Validators.required],
@@ -180,6 +181,10 @@ export class RfqFormPage {
     this.lines.removeAt(i);
   }
 
+  protected cancel(): void {
+    this.router.navigate(['/rfqs']);
+  }
+
   protected save(): void {
     if (this.form.invalid) {
       return;
@@ -213,7 +218,7 @@ export class RfqFormPage {
           this.router.navigate(['/rfqs', r.id]);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('rfqs.createError'));
+          this.saveError.set(this.translate.instant('rfqs.createError'));
           this.saving.set(false);
         },
       });

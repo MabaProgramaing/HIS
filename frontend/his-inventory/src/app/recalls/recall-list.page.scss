@@ -1,22 +1,6 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.recall-list {
-  @include page.shell;
-}
-
-.recall-list__header {
-  @include page.page-header;
-}
-
-.recall-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.recall-list__filters {
-  @include page.filter-bar;
-}
-
 .recall-list__search {
   flex: 1;
   min-width: 16rem;
@@ -26,19 +10,9 @@
   }
 }
 
-.recall-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .recall-list__row-actions {
   display: flex;
   gap: var(--gl-space-1);
-}
-
-.recall-list__load-more {
-  display: flex;
-  justify-content: center;
 }
 
 .recall-list__form {

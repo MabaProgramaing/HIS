@@ -307,5 +307,55 @@ public class ReturnTransactionTests : IDisposable
         Assert.Equal("Return.Invalid", result.FirstError.Code);
     }
 
+    [Fact]
+    public async Task List_ReturnsRowsWithTotal()
+    {
+        // There was no coverage of the list query at all, which is how a handler that threw on every
+        // request reached production. The count used to run over the projected DTO -- a select over
+        // two joins -- and Npgsql could not translate it, so every returns request 500'd while these
+        // SQLite tests stayed green.
+        var issueId = await IssueAsync(4m);
+
+        await CreateHandler().Handle(
+            new CreateReturnCommand(
+                ReturnType.DepartmentToWarehouse, _itemId, 2m, _warehouseId, "Ward over-ordered.",
+                Condition: ReturnedCondition.SealedUnopened, SourceTransactionId: issueId),
+            CancellationToken.None);
+
+        var result = await new ListReturnsQueryHandler(_fixture.DbContext)
+            .Handle(new ListReturnsQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value.Items);
+        Assert.Equal(1, result.Value.TotalCount);
+
+        // The projection still runs: a row carries its joined item and warehouse names, which is the
+        // thing that would break if the filtering and the projection were wired up wrongly.
+        Assert.Equal("ITEM1", result.Value.Items[0].ItemCode);
+        Assert.Equal("Warehouse One", result.Value.Items[0].WarehouseName);
+    }
+
+    [Fact]
+    public async Task List_TotalReflectsStatusFilter()
+    {
+        // The status-filtered call is the one the KPI tiles make, three times per page load.
+        var issueId = await IssueAsync(6m);
+
+        await CreateHandler().Handle(
+            new CreateReturnCommand(
+                ReturnType.DepartmentToWarehouse, _itemId, 2m, _warehouseId, "Draft one.",
+                Condition: ReturnedCondition.SealedUnopened, SourceTransactionId: issueId),
+            CancellationToken.None);
+
+        var drafts = await new ListReturnsQueryHandler(_fixture.DbContext)
+            .Handle(new ListReturnsQuery(Status: ReturnTransactionStatus.Draft), CancellationToken.None);
+
+        var posted = await new ListReturnsQueryHandler(_fixture.DbContext)
+            .Handle(new ListReturnsQuery(Status: ReturnTransactionStatus.Posted), CancellationToken.None);
+
+        Assert.Equal(1, drafts.Value.TotalCount);
+        Assert.Equal(0, posted.Value.TotalCount);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

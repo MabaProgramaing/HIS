@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { createStatusTotals } from '../shared/status-totals';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
@@ -52,6 +53,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
@@ -101,39 +103,49 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
           </div>
         </div>
 
-        <div class="return-list__filters">
-          <p-iconfield class="return-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'returns.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="returns().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="return-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'returns.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </p-iconfield>
+
+            <p-select
+              [ngModel]="typeFilter()"
+              (ngModelChange)="onTypeFilterChange($event)"
+              [options]="typeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'returns.allTypes' | translate"
             />
-          </p-iconfield>
 
-          <p-select
-            [ngModel]="typeFilter()"
-            (ngModelChange)="onTypeFilterChange($event)"
-            [options]="typeOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'returns.allTypes' | translate"
-          />
+            <p-select
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'returns.allStatuses' | translate"
+            />
+        </ng-container>
 
-          <p-select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            [options]="statusOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'returns.allStatuses' | translate"
-          />
-        </div>
-
-        <div class="return-list__card">
           <p-table [value]="returns()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -197,19 +209,8 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="return-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
       </his-inventory-page>
 
       <p-dialog
@@ -342,6 +343,37 @@ export class ReturnListPage {
   protected readonly statusFilter = signal<ReturnTransactionStatus | null>(null);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const type = this.typeFilter();
+    if (type) {
+      chips.push(`${this.translate.instant('returns.type')}: ${this.translate.instant('returns.typeValue.' + type)}`);
+    }
+
+    const status = this.statusFilter();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('returns.statusValue.' + status)}`);
+    }
+
+    return chips;
+  });
+
   protected readonly submitting = signal(false);
   protected readonly actingId = signal<string | null>(null);
   protected readonly creating = signal(false);
@@ -550,7 +582,19 @@ export class ReturnListPage {
     });
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.typeFilter.set(null);
+    this.statusFilter.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.returns.set([]);
@@ -566,10 +610,11 @@ export class ReturnListPage {
           this.returns.update((current) => [...current, ...page.items]);
           this.nextCursor = page.nextCursor;
           this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('returns.loadError'));
+          this.loadError.set(this.translate.instant('returns.loadError'));
           this.loading.set(false);
         },
       });

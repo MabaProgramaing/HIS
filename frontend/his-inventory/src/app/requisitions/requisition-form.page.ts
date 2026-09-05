@@ -8,6 +8,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -27,6 +28,7 @@ import { RequisitionService } from './requisition.service';
   imports: [
     RouterLink,
     InventoryPageComponent,
+    InventoryFormPageComponent,
     ReactiveFormsModule,
     ButtonModule,
     CardModule,
@@ -36,18 +38,18 @@ import { RequisitionService } from './requisition.service';
   ],
   template: `
     <his-inventory-page bare>
-      <div class="requisition-form">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'requisitions.backToList' | translate"
-          routerLink="/requisitions"
-        />
-        <h1>{{ 'requisitions.newButton' | translate }}</h1>
-
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="requisition-form__form">
+      <his-inventory-form-page
+        [title]="'requisitions.newButton' | translate"
+        backLink="/requisitions"
+        [backLabel]="'requisitions.backToList' | translate"
+        [submitLabel]="'requisitions.createDraft' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="requisition-form__form">
             <label class="inventory-field" for="req-warehouse">
               {{ 'requisitions.departmentWarehouse' | translate }} <span aria-hidden="true">*</span>
               <p-select
@@ -141,17 +143,8 @@ import { RequisitionService } from './requisition.service';
               />
             </div>
 
-            <div class="requisition-form__actions">
-              <p-button
-                type="submit"
-                [loading]="saving()"
-                [disabled]="form.invalid"
-                [label]="'requisitions.createDraft' | translate"
-              />
-            </div>
-          </form>
-        </p-card>
-      </div>
+        </form>
+      </his-inventory-form-page>
     </his-inventory-page>
   `,
   styleUrl: './requisitions.page.scss',
@@ -169,6 +162,9 @@ export class RequisitionFormPage {
   protected readonly items = signal<Item[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
   protected readonly saving = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
   protected readonly priorities = REQUISITION_PRIORITIES;
   protected readonly urgencies = REQUISITION_LINE_URGENCIES;
 
@@ -217,6 +213,10 @@ export class RequisitionFormPage {
     this.lines.removeAt(i);
   }
 
+  protected cancel(): void {
+    this.router.navigate(['/requisitions']);
+  }
+
   protected save(): void {
     if (this.form.invalid) {
       return;
@@ -261,7 +261,7 @@ export class RequisitionFormPage {
           this.router.navigate(['/requisitions', r.id]);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('requisitions.createError'));
+          this.saveError.set(this.translate.instant('requisitions.createError'));
           this.saving.set(false);
         },
       });

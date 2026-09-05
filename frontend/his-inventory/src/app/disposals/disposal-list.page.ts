@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { createStatusTotals } from '../shared/status-totals';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
@@ -54,6 +55,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryListPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
@@ -103,39 +105,49 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
           </div>
         </div>
 
-        <div class="disposal-list__filters">
-          <p-iconfield class="disposal-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'disposals.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="disposals().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="disposal-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'disposals.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </p-iconfield>
+
+            <p-select
+              [ngModel]="statusFilter()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'disposals.allStatuses' | translate"
             />
-          </p-iconfield>
 
-          <p-select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            [options]="statusOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'disposals.allStatuses' | translate"
-          />
+            <p-select
+              [ngModel]="reasonFilter()"
+              (ngModelChange)="onReasonFilterChange($event)"
+              [options]="reasonOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [placeholder]="'disposals.allReasons' | translate"
+            />
+        </ng-container>
 
-          <p-select
-            [ngModel]="reasonFilter()"
-            (ngModelChange)="onReasonFilterChange($event)"
-            [options]="reasonOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="true"
-            [placeholder]="'disposals.allReasons' | translate"
-          />
-        </div>
-
-        <div class="disposal-list__card">
           <p-table [value]="disposals()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -215,19 +227,8 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="disposal-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
       </his-inventory-page>
 
       <p-dialog
@@ -399,6 +400,37 @@ export class DisposalListPage {
   protected readonly reasonFilter = signal<DisposalReason | null>(null);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const status = this.statusFilter();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('disposals.statusValue.' + status)}`);
+    }
+
+    const reason = this.reasonFilter();
+    if (reason) {
+      chips.push(`${this.translate.instant('disposals.reason')}: ${this.translate.instant('disposals.reasonValue.' + reason)}`);
+    }
+
+    return chips;
+  });
+
   protected readonly submitting = signal(false);
   protected readonly creating = signal(false);
   protected readonly disposing = signal<DisposalRequest | null>(null);
@@ -671,7 +703,19 @@ export class DisposalListPage {
     });
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.statusFilter.set(null);
+    this.reasonFilter.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.disposals.set([]);
@@ -687,10 +731,11 @@ export class DisposalListPage {
           this.disposals.update((current) => [...current, ...page.items]);
           this.nextCursor = page.nextCursor;
           this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('disposals.loadError'));
+          this.loadError.set(this.translate.instant('disposals.loadError'));
           this.loading.set(false);
         },
       });
