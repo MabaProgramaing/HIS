@@ -1,6 +1,6 @@
 # Inventory module — state, features, gaps and flags
 
-**Date:** 2026-09-03
+**Date:** 2026-09-03, revised 2026-09-05
 **Branch:** `inventory` (541 commits ahead of `main`, never merged — see [Branch divergence](#branch-divergence))
 **Scope of this report:** the GreenLand HIS inventory module, backend and frontend.
 
@@ -12,8 +12,10 @@ The inventory module is feature-complete against the requirements document and i
 `greenland.mabahosting.com/inventory`. It covers 43 feature areas across 77 routes and 72 pages.
 
 What is *not* finished is the interface. A UI/UX redesign is in progress: three shared page
-templates now exist, all 16 record screens have been migrated onto them, and 5 of 23 list screens.
-The remaining work is mechanical rather than exploratory — the patterns are settled and proven.
+templates now exist, all 16 record screens are migrated onto them, along with 17 of 23 list screens
+and 7 of 8 form screens.
+The remaining work is mechanical rather than exploratory — the patterns are
+settled and proven. Dialogs are the largest untouched item.
 
 | Area | State |
 |---|---|
@@ -104,13 +106,14 @@ triads (fg/bg/border), motion, focus and z-index.
 Page stylesheets are the burndown metric — every page styling itself is precisely why nothing looked
 like one system.
 
-**5,666 → 4,722 lines** across 67 files (−17%).
+**5,666 → 4,301 lines** across 67 files (−24%).
 
 | Archetype | Converted | Total |
 |---|---|---|
 | Detail pages | **16** | 16 |
-| List pages | 5 | 23 |
-| Form pages | 1 | 8 |
+| List pages | **17** | 23 |
+| Form pages | **7** | 8 |
+| Dialogs on the shared form dialog | 5 | 46 |
 | Pages using the computed action model | 9 | — |
 
 Every record screen now answers the same questions in the same order — what is this, is it alright,
@@ -149,17 +152,31 @@ count, and the two single-tile "Total" grids deleted rather than relabelled. The
 to count (§7.3), so the tiles now carry real totals and the hedge came off everywhere except the two
 recall figures that are sums rather than counts.
 
-### 4.3 A voided warehouse transfer rendered green
+### 4.3 The returns list returned 500 on every request — **functional, production**
+
+Every call to `/api/v1/inventory/returns` failed, including the three status-filtered calls the KPI
+tiles make per page load. The cause was `OrderByDescending(r => r.Id)` applied to the *projected*
+query: `ReturnTransactionDto` is a positional record, so EF could not reduce that lambda to a column
+and tried to sort by the whole constructor call across two joins — untranslatable on any provider.
+
+The handler now filters, counts, orders and pages on the entity set and projects once the row set is
+settled, which also runs the joins over one page rather than the whole table. Recalls, disposals and
+consignment already did it this way; returns was the outlier.
+
+**Why nothing caught it:** the list query had no test coverage at all. Two tests now cover it and
+reproduce the original failure against the existing SQLite fixture.
+
+### 4.4 A voided warehouse transfer rendered green
 
 `severity` was a literal on the tag rather than a function of status.
 
-### 4.4 Dashboard chart layout rules did not exist
+### 4.5 Dashboard chart layout rules did not exist
 
 `.dashboard__charts-grid` and `.dashboard__chart-split` were referenced by the template and styled
 nowhere, so cards meant to sit side by side stacked full-width and the split card ran to twice its
 intended height.
 
-### 4.5 Accessibility
+### 4.6 Accessibility
 
 - Consignment add-a-line form: every control had a placeholder and **no label**, so the moment
   someone typed, the only indication of what the field was disappeared — and a screen reader never
@@ -216,22 +233,23 @@ Metrics: FCP 1.5 s · LCP 2.5 s · Speed Index 2.5 s · TBT 10 ms · **CLS 0.096
 
 | # | Work | Size |
 |---|---|---|
-| 1 | Migrate 18 remaining list pages onto the list template | Largest remaining item |
-| 2 | Migrate 7 remaining form pages onto the form template | Medium |
-| 3 | Build `inventory-form-dialog` and apply the dialog decision rule across **46 dialogs** | Medium |
-| 4 | Restructure inventory's nav *data* (51 links in 8 sections) and extend badges | Small |
+| 1 | Apply the dialog decision rule across the remaining **41 dialogs** | Largest remaining item |
+| 2 | Migrate the last form page (`item-form`, 584 lines) | Small |
+| 3 | Give the six non-archetype "list" pages the primitives, not the template | Small |
+| 4 | Restructure inventory's nav *data* (45 links in 8 sections) and extend badges | Small |
 | 5 | Give the 26 non-archetype pages tokens and card primitives only | Small |
 
-**Dialog widths are unmanaged.** 46 dialogs across **ten different widths** — 34rem (×10), 30rem
+**Dialog widths are unmanaged.** 41 of 46 dialogs remain across **ten different widths** — 34rem (×10), 30rem
 (×10), 28rem (×9), 32rem (×8), 26rem (×3), 24rem (×2), and one each at 36/46/56/60rem. Nobody
 decided this. Target: two widths, 32rem and 60rem.
 
-**18 list pages still report load failures through a toast.** The toast vanishes after a few seconds
-and leaves an empty table behind, which reads exactly like "there is nothing here" — a network error
-and an empty result set look identical.
+~~**18 list pages still report load failures through a toast.**~~ **Closed.** Three remain and all
+three are deliberate: a pick-list detail load (which must not blank the worklist behind it), the
+goods-receipt print preview, and the inspection form. Every list load failure now replaces the table
+with a retry.
 
-**Three list pages have no loading state at all**: `manufacturer-list`, `supplier-list`,
-`warehouse-list`.
+~~**Three list pages have no loading state at all.**~~ **Closed.** Suppliers and warehouses had no
+error handler either, so a failed load left stale rows on screen with nothing marking them stale.
 
 **204 `pInputText` occurrences** should be swept for the placeholder-as-label pattern found in
 consignment.
@@ -330,7 +348,8 @@ Neither is in this repository.
 ## 8. How this was verified
 
 Every batch: `nx lint his-inventory` → `nx test his-inventory` → `nx build his-inventory`, all
-green, 42 tests passing. Compiled output was checked rather than build exit codes — Angular scopes
+green, 49 frontend tests and 735 inventory backend tests passing. Compiled output was checked
+rather than build exit codes — Angular scopes
 component styles with `[_ngcontent-*]` and compiles them into JS chunks, so plain CSS greps mislead,
 and rules that lose on specificity to PrimeNG compile perfectly.
 
@@ -339,4 +358,9 @@ lost its rule. The i18n parity spec (exact en/ar key parity) stayed green throug
 
 **Honest limit:** build, lint, tests and the Lighthouse numbers are verifiable from here.
 *"Beautiful"* is not. The three template pilots and the dashboard are the ones worth looking at
-before the pattern is applied to the remaining 25 pages.
+before the pattern is applied to what is left.
+
+**Verification is not possible on every machine.** This report was last revised from a checkout with
+no Node or .NET runtime installed, so nothing in it was re-verified at that point -- the numbers come
+from reading the tree, and the green build/lint/test claims above refer to the commits that made
+them.
