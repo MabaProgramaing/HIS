@@ -45,56 +45,64 @@ import { QualityInspectionService } from './quality.service';
       [subtitle]="'quality.worklist.subtitle' | translate"
     >
 
-        <div class="inspection-worklist__card">
-          <p-table [value]="pending()" [loading]="loading()" dataKey="goodsReceiptId" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
-                <th>{{ 'common.supplier' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'goodsReceipts.list.received' | translate }}</th>
-                <th>{{ 'quality.worklist.awaitingBatches' | translate }}</th>
-                <th>{{ 'quality.worklist.pendingQuantity' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  <a [routerLink]="['/goods-receipts', row.goodsReceiptId]">{{ row.number }}</a>
-                </td>
-                <td>{{ row.purchaseOrderNumber }}</td>
-                <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                <td>{{ row.receivedAt | date: 'short' }}</td>
-                <td>{{ row.uninspectedLineCount }}</td>
-                <td>{{ row.pendingQuantity | number: '1.0-4' }}</td>
-                <td>
-                  @if (permissionService.hasPermission('inventory:inspect:write')) {
-                    <p-button
-                      [text]="true"
-                      [loading]="openingId() === row.goodsReceiptId"
-                      [label]="'quality.worklist.inspect' | translate"
-                      (onClick)="openInspection(row)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'quality.worklist.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'quality.worklist.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+        @if (loadError(); as error) {
+          <div class="inventory-empty">
+            <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+            <p class="inventory-empty__title">{{ error }}</p>
+            <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reload()" />
+          </div>
+        } @else {
+          <div class="inspection-worklist__card">
+            <p-table [value]="pending()" [loading]="loading()" dataKey="goodsReceiptId" styleClass="inventory-table">
+              <ng-template #header>
+                <tr>
+                  <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                  <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
+                  <th>{{ 'common.supplier' | translate }}</th>
+                  <th>{{ 'common.warehouse' | translate }}</th>
+                  <th>{{ 'goodsReceipts.list.received' | translate }}</th>
+                  <th>{{ 'quality.worklist.awaitingBatches' | translate }}</th>
+                  <th>{{ 'quality.worklist.pendingQuantity' | translate }}</th>
+                  <th></th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td>
+                    <a [routerLink]="['/goods-receipts', row.goodsReceiptId]">{{ row.number }}</a>
+                  </td>
+                  <td>{{ row.purchaseOrderNumber }}</td>
+                  <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
+                  <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
+                  <td>{{ row.receivedAt | date: 'short' }}</td>
+                  <td>{{ row.uninspectedLineCount }}</td>
+                  <td>{{ row.pendingQuantity | number: '1.0-4' }}</td>
+                  <td>
+                    @if (permissionService.hasPermission('inventory:inspect:write')) {
+                      <p-button
+                        [text]="true"
+                        [loading]="openingId() === row.goodsReceiptId"
+                        [label]="'quality.worklist.inspect' | translate"
+                        (onClick)="openInspection(row)"
+                      />
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="8">
+                    <div class="inventory-empty">
+                      <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+                      <p class="inventory-empty__title">{{ 'quality.worklist.emptyTitle' | translate }}</p>
+                      <p class="inventory-empty__subtitle">{{ 'quality.worklist.emptySubtitle' | translate }}</p>
+                    </div>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+        }
       </his-inventory-page>
 
       <p-dialog
@@ -222,6 +230,13 @@ export class InspectionWorklistPage {
 
   protected readonly pending = signal<PendingInspection[]>([]);
   protected readonly loading = signal(false);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
   protected readonly openingId = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly inspecting = signal<GoodsReceipt | null>(null);
@@ -349,7 +364,12 @@ export class InspectionWorklistPage {
     });
   }
 
+  protected reload(): void {
+    this.load();
+  }
+
   private load(): void {
+    this.loadError.set(null);
     this.loading.set(true);
 
     this.qualityService.listPending().subscribe({
@@ -358,7 +378,7 @@ export class InspectionWorklistPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('quality.worklist.loadError'));
+        this.loadError.set(this.translate.instant('quality.worklist.loadError'));
         this.loading.set(false);
       },
     });

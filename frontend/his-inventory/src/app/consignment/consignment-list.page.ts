@@ -125,72 +125,80 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                 />
               </div>
 
-              <div class="consignment__card">
-                <p-table [value]="agreements()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                      <th>{{ 'common.supplier' | translate }}</th>
-                      <th>{{ 'consignment.model' | translate }}</th>
-                      <th>{{ 'consignment.items' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="consignment__row">
-                      <td>
-                        {{ row.number }}
-                        @if (row.externalReference) {
-                          <span class="consignment__external">{{ row.externalReference }}</span>
-                        }
-                      </td>
-                      <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                      <td>{{ 'consignment.modelValue.' + row.model | translate }}</td>
-                      <td>{{ row.lineCount }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="agreementSeverity(row.status)"
-                          [value]="'consignment.statusValue.' + row.status | translate"
-                        />
-                      </td>
-                      <td class="consignment__row-actions" (click)="$event.stopPropagation()">
+              @if (loadError(); as error) {
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ error }}</p>
+                  <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reload()" />
+                </div>
+              } @else {
+                <div class="consignment__card">
+                  <p-table [value]="agreements()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                        <th>{{ 'common.supplier' | translate }}</th>
+                        <th>{{ 'consignment.model' | translate }}</th>
+                        <th>{{ 'consignment.items' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th></th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-row>
+                      <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="consignment__row">
+                        <td>
+                          {{ row.number }}
+                          @if (row.externalReference) {
+                            <span class="consignment__external">{{ row.externalReference }}</span>
+                          }
+                        </td>
+                        <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
+                        <td>{{ 'consignment.modelValue.' + row.model | translate }}</td>
+                        <td>{{ row.lineCount }}</td>
+                        <td>
+                          <p-tag
+                            [severity]="agreementSeverity(row.status)"
+                            [value]="'consignment.statusValue.' + row.status | translate"
+                          />
+                        </td>
+                        <td class="consignment__row-actions" (click)="$event.stopPropagation()">
 
-                        @if (permissionService.hasPermission('inventory:consignment:write')) {
-                          @if (row.status === 'Draft' || row.status === 'Suspended') {
-                            <p-button [text]="true" [label]="'consignment.activate' | translate" (onClick)="activate(row)" />
+                          @if (permissionService.hasPermission('inventory:consignment:write')) {
+                            @if (row.status === 'Draft' || row.status === 'Suspended') {
+                              <p-button [text]="true" [label]="'consignment.activate' | translate" (onClick)="activate(row)" />
+                            }
+                            @if (row.status === 'Active') {
+                              <p-button
+                                severity="secondary"
+                                [text]="true"
+                                [label]="'consignment.suspend' | translate"
+                                (onClick)="suspend(row)"
+                              />
+                              <p-button
+                                severity="danger"
+                                [text]="true"
+                                [label]="'consignment.terminate' | translate"
+                                (onClick)="terminate(row)"
+                              />
+                            }
                           }
-                          @if (row.status === 'Active') {
-                            <p-button
-                              severity="secondary"
-                              [text]="true"
-                              [label]="'consignment.suspend' | translate"
-                              (onClick)="suspend(row)"
-                            />
-                            <p-button
-                              severity="danger"
-                              [text]="true"
-                              [label]="'consignment.terminate' | translate"
-                              (onClick)="terminate(row)"
-                            />
-                          }
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-handshake" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'consignment.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'consignment.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="6">
+                          <div class="inventory-empty">
+                            <span class="inventory-empty__icon"><i class="pi pi-handshake" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">{{ 'consignment.emptyTitle' | translate }}</p>
+                            <p class="inventory-empty__subtitle">{{ 'consignment.emptySubtitle' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              }
 
               @if (hasMore()) {
                 <div class="consignment__load-more">
@@ -220,99 +228,115 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
 
               <p class="consignment__hint">{{ 'consignment.consumptionHint' | translate }}</p>
 
-              <div class="consignment__card">
-                <p-table [value]="consumptions()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'recalls.lotNumber' | translate }}</th>
-                      <th>{{ 'common.quantity' | translate }}</th>
-                      <th>{{ 'consignment.value' | translate }}</th>
-                      <th>{{ 'recalls.consumedAt' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>{{ row.lotNumber ?? '—' }}</td>
-                      <td>{{ row.quantity | number: '1.0-4' }}</td>
-                      <td>{{ row.totalValue | number: '1.2-2' }} {{ row.currencyCode }}</td>
-                      <td>{{ row.consumedAt | date: 'short' }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="consumptionSeverity(row.status)"
-                          [value]="'consignment.consumptionStatusValue.' + row.status | translate"
-                        />
-                      </td>
-                      <td class="consignment__row-actions" (click)="$event.stopPropagation()">
-                        @if (permissionService.hasPermission('inventory:consignment:settle')) {
-                          @if (row.status === 'PendingSettlement' || row.status === 'Disputed') {
-                            <p-button [text]="true" [label]="'consignment.invoice' | translate" (onClick)="openInvoice(row)" />
+              @if (consumptionsError(); as error) {
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ error }}</p>
+                  <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reloadConsumptions()" />
+                </div>
+              } @else {
+                <div class="consignment__card">
+                  <p-table [value]="consumptions()" dataKey="id" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'common.item' | translate }}</th>
+                        <th>{{ 'recalls.lotNumber' | translate }}</th>
+                        <th>{{ 'common.quantity' | translate }}</th>
+                        <th>{{ 'consignment.value' | translate }}</th>
+                        <th>{{ 'recalls.consumedAt' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th></th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-row>
+                      <tr>
+                        <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
+                        <td>{{ row.lotNumber ?? '—' }}</td>
+                        <td>{{ row.quantity | number: '1.0-4' }}</td>
+                        <td>{{ row.totalValue | number: '1.2-2' }} {{ row.currencyCode }}</td>
+                        <td>{{ row.consumedAt | date: 'short' }}</td>
+                        <td>
+                          <p-tag
+                            [severity]="consumptionSeverity(row.status)"
+                            [value]="'consignment.consumptionStatusValue.' + row.status | translate"
+                          />
+                        </td>
+                        <td class="consignment__row-actions" (click)="$event.stopPropagation()">
+                          @if (permissionService.hasPermission('inventory:consignment:settle')) {
+                            @if (row.status === 'PendingSettlement' || row.status === 'Disputed') {
+                              <p-button [text]="true" [label]="'consignment.invoice' | translate" (onClick)="openInvoice(row)" />
+                            }
+                            @if (row.status === 'Invoiced') {
+                              <p-button [text]="true" [label]="'consignment.settle' | translate" (onClick)="settle(row)" />
+                            }
+                            @if (row.status !== 'Settled' && row.status !== 'Disputed') {
+                              <p-button
+                                severity="danger"
+                                [text]="true"
+                                [label]="'consignment.dispute' | translate"
+                                (onClick)="openDispute(row)"
+                              />
+                            }
                           }
-                          @if (row.status === 'Invoiced') {
-                            <p-button [text]="true" [label]="'consignment.settle' | translate" (onClick)="settle(row)" />
-                          }
-                          @if (row.status !== 'Settled' && row.status !== 'Disputed') {
-                            <p-button
-                              severity="danger"
-                              [text]="true"
-                              [label]="'consignment.dispute' | translate"
-                              (onClick)="openDispute(row)"
-                            />
-                          }
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="7">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'consignment.noConsumptions' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="7">
+                          <div class="inventory-empty">
+                            <p class="inventory-empty__title">{{ 'consignment.noConsumptions' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              }
             </p-tabpanel>
 
             <p-tabpanel value="replenishment">
               <p class="consignment__hint">{{ 'consignment.replenishmentHint' | translate }}</p>
 
-              <div class="consignment__card">
-                <p-table [value]="replenishment()" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'consignment.onShelf' | translate }}</th>
-                      <th>{{ 'consignment.reorderPoint' | translate }}</th>
-                      <th>{{ 'consignment.suggested' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.agreementNumber }}</td>
-                      <td>{{ row.itemCode }} — {{ row.itemName }}</td>
-                      <td>{{ row.quantityOnShelf | number: '1.0-4' }}</td>
-                      <td>{{ row.reorderPoint ?? '—' }}</td>
-                      <td><strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong></td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="5">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'consignment.nothingToReplenish' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              @if (replenishmentError(); as error) {
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ error }}</p>
+                  <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reloadReplenishment()" />
+                </div>
+              } @else {
+                <div class="consignment__card">
+                  <p-table [value]="replenishment()" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                        <th>{{ 'common.item' | translate }}</th>
+                        <th>{{ 'consignment.onShelf' | translate }}</th>
+                        <th>{{ 'consignment.reorderPoint' | translate }}</th>
+                        <th>{{ 'consignment.suggested' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-row>
+                      <tr>
+                        <td>{{ row.agreementNumber }}</td>
+                        <td>{{ row.itemCode }} — {{ row.itemName }}</td>
+                        <td>{{ row.quantityOnShelf | number: '1.0-4' }}</td>
+                        <td>{{ row.reorderPoint ?? '—' }}</td>
+                        <td><strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong></td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="5">
+                          <div class="inventory-empty">
+                            <p class="inventory-empty__title">{{ 'consignment.nothingToReplenish' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              }
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -492,6 +516,17 @@ export class ConsignmentListPage {
   protected readonly modelFilter = signal<ConsignmentModel | null>(null);
   protected readonly consumptionStatusFilter = signal<ConsumedConsignmentStatus | null>(null);
   protected readonly loading = signal(false);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an empty
+   * table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** The other two tabs load independently, so a failure on one must not blank the others. */
+  protected readonly consumptionsError = signal<string | null>(null);
+  protected readonly replenishmentError = signal<string | null>(null);
+
   protected readonly hasMore = signal(false);
   protected readonly submitting = signal(false);
   protected readonly creating = signal(false);
@@ -796,21 +831,38 @@ export class ConsignmentListPage {
   }
 
 
+  protected reload(): void {
+    this.loadAgreements(true);
+  }
+
+  protected reloadConsumptions(): void {
+    this.loadConsumptions();
+  }
+
   private loadConsumptions(): void {
+    this.consumptionsError.set(null);
+
     this.consignmentService.listConsumptions(null, null, this.consumptionStatusFilter()).subscribe({
       next: (page) => this.consumptions.set([...page.items]),
-      error: () => this.toastService.error(this.translate.instant('consignment.loadError')),
+      error: () => this.consumptionsError.set(this.translate.instant('consignment.loadError')),
     });
   }
 
+  protected reloadReplenishment(): void {
+    this.loadReplenishment();
+  }
+
   private loadReplenishment(): void {
+    this.replenishmentError.set(null);
+
     this.consignmentService.getReplenishment(null).subscribe({
       next: (rows) => this.replenishment.set([...rows]),
-      error: () => this.toastService.error(this.translate.instant('consignment.loadError')),
+      error: () => this.replenishmentError.set(this.translate.instant('consignment.loadError')),
     });
   }
 
   private loadAgreements(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.agreements.set([]);
@@ -831,7 +883,7 @@ export class ConsignmentListPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('consignment.loadError'));
+          this.loadError.set(this.translate.instant('consignment.loadError'));
           this.loading.set(false);
         },
       });
