@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, computed, inject } from '@angular/core';
 import { UpperCasePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
@@ -8,6 +8,7 @@ import { ApiConfigService } from '../config/api-config.service';
 import { ToastContainerComponent } from '../ui/toast/toast-container.component';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.component';
 import { LanguageService } from '../services/language/language.service';
+import { ThemeService } from '../services/theme/theme.service';
 
 @Component({
   selector: 'gl-app-shell-layout',
@@ -22,6 +23,17 @@ import { LanguageService } from '../services/language/language.service';
         </a>
         <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
         <div class="gl-shell__user">
+          @if (showThemeToggle) {
+            <p-button
+              icon="pi {{ themeService.theme() === 'dark' ? 'pi-sun' : 'pi-moon' }}"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              [attr.aria-label]="switchThemeAriaLabel()"
+              [pTooltip]="themeTooltip()"
+              (onClick)="themeService.toggle()"
+            />
+          }
           <p-button
             [label]="languageService.language() === 'ar' ? 'English' : 'عربي'"
             icon="pi pi-language"
@@ -63,9 +75,14 @@ import { LanguageService } from '../services/language/language.service';
   styleUrl: './app-shell-layout.component.scss',
 })
 export class AppShellLayoutComponent {
+  // Off by default so this shared shell doesn't grow a toggle for every module app at once --
+  // set it per app as that app's own dark-mode rollout is ready.
+  @Input() showThemeToggle = false;
+
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
   protected readonly languageService = inject(LanguageService);
+  protected readonly themeService = inject(ThemeService);
   private readonly translate = inject(TranslateService);
 
   // Falls back to the previous hardcoded string when the host app's own i18n catalog
@@ -87,6 +104,14 @@ export class AppShellLayoutComponent {
       ? this.translateOrFallback('common.switchToEnglish', 'Switch to English (LTR)')
       : this.translateOrFallback('common.switchToArabic', 'التبديل إلى العربية (RTL)');
   });
+  protected readonly switchThemeAriaLabel = computed(() =>
+    this.translateOrFallback('common.switchTheme', 'Switch theme'),
+  );
+  protected readonly themeTooltip = computed(() =>
+    this.themeService.theme() === 'dark'
+      ? this.translateOrFallback('common.switchToLightMode', 'Switch to light mode')
+      : this.translateOrFallback('common.switchToDarkMode', 'Switch to dark mode'),
+  );
 
   protected logout(): void {
     this.authService.logout().subscribe(() => this.authService.redirectToLogin());

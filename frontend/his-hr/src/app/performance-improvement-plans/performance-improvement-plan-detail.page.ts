@@ -15,7 +15,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

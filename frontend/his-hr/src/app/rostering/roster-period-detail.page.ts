@@ -30,7 +30,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

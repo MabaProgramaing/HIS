@@ -19,7 +19,7 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

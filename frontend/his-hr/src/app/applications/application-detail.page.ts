@@ -67,7 +67,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>

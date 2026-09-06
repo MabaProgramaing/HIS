@@ -43,6 +43,7 @@ export * from './lib/services/direction/direction.service';
 export * from './lib/services/language/language.service';
 export * from './lib/services/language/localized-name.pipe';
 export * from './lib/services/permission/permission.service';
+export * from './lib/services/theme/theme.service';
 
 // Layout
 export * from './lib/layout/app-shell-layout.component';
