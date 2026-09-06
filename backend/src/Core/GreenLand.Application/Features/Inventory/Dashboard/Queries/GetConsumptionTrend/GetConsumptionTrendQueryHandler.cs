@@ -32,29 +32,24 @@ public sealed class GetConsumptionTrendQueryHandler(IApplicationDbContext dbCont
         if (request.WarehouseId is not null)
             query = query.Where(t => t.WarehouseId == request.WarehouseId);
 
-        // Materialize first, then apply the date-range filter in memory -- see
-        // GetIssuesListQueryHandler for why DateTimeOffset range comparisons don't translate on
-        // the SQLite test provider.
-        var issues = await query
-            .Select(t => new { t.Quantity, t.CreatedAt })
-            .ToListAsync(cancellationToken);
+        // Grouped by month in the database. This used to read every Issue transaction ever recorded
+        // into memory before looking at the date, because SQLite -- which only the test fixture uses
+        // -- cannot translate a DateTimeOffset comparison. What comes back now is one row per month
+        // rather than one per transaction; the tests run on Postgres for that reason.
+        var totalsByMonth = await query
+            .Where(t => t.CreatedAt >= periodStart)
+            .GroupBy(t => new { t.CreatedAt.Year, t.CreatedAt.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, TotalIssued = g.Sum(t => t.Quantity) })
+            .ToDictionaryAsync(g => (g.Year, g.Month), g => g.TotalIssued, cancellationToken);
 
-        var periodIssues = issues.Where(t => t.CreatedAt >= periodStart).ToList();
-
-        var months = Enumerable.Range(0, monthsBack)
+        // Every month in the window appears, including the ones with nothing in them: a trend line
+        // with gaps in it is not a trend line.
+        var monthlyTrend = Enumerable.Range(0, monthsBack)
             .Select(offset => periodStart.AddMonths(offset))
-            .ToList();
-
-        var monthlyTrend = months
-            .Select(monthStart =>
-            {
-                var monthEnd = monthStart.AddMonths(1);
-                var totalIssued = periodIssues
-                    .Where(t => t.CreatedAt >= monthStart && t.CreatedAt < monthEnd)
-                    .Sum(t => t.Quantity);
-
-                return new MonthlyConsumptionDto(monthStart.Year, monthStart.Month, totalIssued);
-            })
+            .Select(monthStart => new MonthlyConsumptionDto(
+                monthStart.Year,
+                monthStart.Month,
+                totalsByMonth.GetValueOrDefault((monthStart.Year, monthStart.Month), 0m)))
             .ToList();
 
         return Result.Success(new ConsumptionTrendReportDto(monthsBack, request.ItemId, request.WarehouseId, monthlyTrend));

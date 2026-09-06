@@ -91,18 +91,23 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
         var to = new DateTimeOffset(request.PeriodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
         var periodDays = Math.Max(1, request.PeriodEnd.DayNumber - request.PeriodStart.DayNumber + 1);
 
-        // Materialised before the date filter: SQLite, used by the test fixture, cannot compare
-        // DateTimeOffset columns in a WHERE clause.
-        var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking();
+        // The period is applied in the database. This used to read the entire InventoryTransactions
+        // table -- the hospital's whole ledger, every call -- and then keep the month that was
+        // wanted, because SQLite, which only the test fixture uses, cannot compare DateTimeOffset in
+        // a WHERE clause. This is the first screen most people open.
+        //
+        // The four aggregates below stay in memory deliberately: they run over one period's rows
+        // rather than all history, and one of them matches ReasonCode case-insensitively, which does
+        // not translate either. Four extra round trips would buy nothing here.
+        var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking()
+            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to);
 
         if (request.WarehouseId is { } warehouseId)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == warehouseId);
 
-        var transactions = await transactionsQuery
+        var inPeriod = await transactionsQuery
             .Select(t => new { t.ItemId, t.Type, t.Quantity, t.CreatedAt, t.ReasonCode })
             .ToListAsync(cancellationToken);
-
-        var inPeriod = transactions.Where(t => t.CreatedAt >= from && t.CreatedAt <= to).ToList();
 
         var balancesQuery = dbContext.StockBalances.AsNoTracking().Where(b => b.QuantityOnHand > 0);
 

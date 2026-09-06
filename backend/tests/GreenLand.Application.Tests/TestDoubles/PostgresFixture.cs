@@ -30,6 +30,25 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
     private const string DefaultServer =
         "Host=localhost;Port=5432;Username=postgres;Password=postgres;Include Error Detail=true";
 
+    /// <summary>
+    /// One database with the schema already in it, copied per fixture instead of rebuilt.
+    ///
+    /// `EnsureCreated` against this model builds 400-odd tables and takes about fifteen seconds.
+    /// Paying that per test made the approach too slow to extend beyond a handful of them.
+    /// `CREATE DATABASE ... TEMPLATE` is a file copy and takes about one, so the schema is built
+    /// once per test run and cloned after that.
+    ///
+    /// Named per process so parallel test runs -- or a run that crashed and left one behind -- cannot
+    /// collide.
+    /// </summary>
+    private static readonly Lazy<string> Template = new(CreateTemplateDatabase, isThreadSafe: true);
+
+    /// <summary>
+    /// Postgres refuses to copy a template that has any other session connected to it, and two
+    /// simultaneous copies of the same template hit exactly that. Cloning is serialised for it.
+    /// </summary>
+    private static readonly object CloneGate = new();
+
     private readonly string _databaseName;
     private readonly List<ApplicationDbContext> _contexts = [];
 
@@ -52,15 +71,20 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
     {
         _databaseName = $"greenland_test_{Guid.NewGuid():N}";
 
-        using (var admin = new NpgsqlConnection($"{ServerConnectionString};Database=postgres"))
+        var template = Template.Value;
+
+        lock (CloneGate)
         {
+            using var admin = new NpgsqlConnection($"{ServerConnectionString};Database=postgres");
             admin.Open();
-            using var create = new NpgsqlCommand($"CREATE DATABASE \"{_databaseName}\"", admin);
+
+            using var create = new NpgsqlCommand(
+                $"CREATE DATABASE \"{_databaseName}\" TEMPLATE \"{template}\"", admin);
+
             create.ExecuteNonQuery();
         }
 
         DbContext = CreateContext();
-        DbContext.Database.EnsureCreated();
 
         UnitOfWork = new UnitOfWork(DbContext);
         ConcurrencyLock = new InventoryConcurrencyLock(DbContext);
@@ -84,6 +108,40 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
             unitOfWork,
             new InventoryConcurrencyLock(context),
             new DocumentNumberGenerator(context, DocumentNumberClock));
+    }
+
+    /// <summary>Builds the schema once per test run, and hands back the database holding it.</summary>
+    private static string CreateTemplateDatabase()
+    {
+        var name = $"greenland_test_template_{Environment.ProcessId}";
+
+        using (var admin = new NpgsqlConnection($"{ServerConnectionString};Database=postgres"))
+        {
+            admin.Open();
+
+            // A previous run in this process slot may have died before cleaning up.
+            using (var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", admin))
+            {
+                drop.ExecuteNonQuery();
+            }
+
+            using var create = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", admin);
+            create.ExecuteNonQuery();
+        }
+
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql($"{ServerConnectionString};Database={name}")
+            .Options;
+
+        using (var context = new ApplicationDbContext(options))
+        {
+            context.Database.EnsureCreated();
+        }
+
+        // Nothing may stay connected to a template, or every clone of it fails.
+        NpgsqlConnection.ClearAllPools();
+
+        return name;
     }
 
     private ApplicationDbContext CreateContext()

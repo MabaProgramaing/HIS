@@ -5,9 +5,9 @@ using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Dashboard;
 
-public class GetTopConsumedItemsQueryHandlerTests : IDisposable
+public class GetTopConsumedItemsQueryHandlerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -49,7 +49,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         return item;
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoIssues_ReturnsEmptyList()
     {
         CreateItem("ITEM1", "Item One");
@@ -60,7 +60,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Empty(result.Value.Items);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_RanksItemsByTotalQuantityIssuedDescending()
     {
         var itemA = CreateItem("A1", "Item A");
@@ -83,7 +83,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Equal(2, result.Value.Items[1].Rank);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_RespectsTopLimit()
     {
         var itemA = CreateItem("A1", "Item A");
@@ -102,7 +102,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Equal(2, result.Value.Items.Count);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FilterByWarehouseId_OnlyCountsThatWarehouse()
     {
         var otherWarehouse = Warehouse.Create("WH2", "Warehouse Two");
@@ -124,5 +124,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Equal(10m, result.Value.Items[0].TotalQuantityIssued);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }
