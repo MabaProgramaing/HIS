@@ -1,5 +1,4 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
-@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .cost-center-list {
   @include layout.page;
@@ -11,10 +10,6 @@
 
 .cost-center-list__filters {
   @include layout.filters-row;
-}
-
-.cost-center-list__field {
-  @include forms.field-label;
 }
 
 .cost-center-list__row {
@@ -56,7 +51,3 @@
   border-radius: var(--gl-radius);
 }
 
-.cost-center-list__required {
-  color: var(--gl-color-danger);
-  margin-inline-start: 0.15em;
-}

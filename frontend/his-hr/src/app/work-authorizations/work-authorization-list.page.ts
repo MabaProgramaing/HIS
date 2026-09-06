@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,7 +15,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-work-authorization-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormDialogComponent, FormsModule, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, FormDialogComponent, FormsModule, ReactiveFormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -137,24 +136,25 @@ const PAGE_SIZE = 20;
       >
         <form [formGroup]="form" class="contract-list__dialog-form">
           <div class="contract-list__dialog-row">
-            <label class="contract-list__field" for="wa-dialog-employee">
-              {{ 'workAuthorizations.form.employee' | translate }} <span class="contract-list__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="wa-dialog-employee"
-                formControlName="employeeId"
-                [options]="employees()"
-                optionLabel="fullName"
-                optionValue="id"
-                [filter]="true"
-                filterBy="fullName,employeeNumber"
-                [placeholder]="'workAuthorizations.form.selectEmployee' | translate"
-                fluid
-              />
-            </label>
-            <label class="contract-list__field" for="wa-dialog-type">
-              {{ 'common.type' | translate }} <span class="contract-list__required" aria-hidden="true">*</span>
-              <p-select inputId="wa-dialog-type" formControlName="authorizationType" [options]="typeOptions()" optionLabel="label" optionValue="value" fluid />
-            </label>
+            <gl-select
+              [label]="'workAuthorizations.form.employee' | translate"
+              formControlName="employeeId"
+              [required]="true"
+              [options]="employees()"
+              optionLabel="fullName"
+              optionValue="id"
+              [filter]="true"
+              filterBy="fullName,employeeNumber"
+              [placeholder]="'workAuthorizations.form.selectEmployee' | translate"
+            />
+            <gl-select
+              [label]="'common.type' | translate"
+              formControlName="authorizationType"
+              [required]="true"
+              [options]="typeOptions()"
+              optionLabel="label"
+              optionValue="value"
+            />
           </div>
 
           <div class="contract-list__dialog-row">

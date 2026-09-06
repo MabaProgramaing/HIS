@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,10 +23,10 @@ const PAGE_SIZE = 20;
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    SelectModule,
     TableModule,
     TagModule,
     HrNavComponent,
@@ -46,52 +45,40 @@ const PAGE_SIZE = 20;
         </header>
 
         <div class="we-list__filters">
-          <label class="we-list__field" for="ss-filter-facility">
-            {{ 'common.facility' | translate }}
-            <p-select
-              inputId="ss-filter-facility"
-              [ngModel]="facilityId()"
-              (ngModelChange)="onFacilityChange($event)"
-              [options]="facilities()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'staffingStandards.list.allFacilities' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
+          <gl-select
+            [label]="'common.facility' | translate"
+            [ngModel]="facilityId()"
+            (ngModelChange)="onFacilityChange($event)"
+            [options]="facilities()"
+            optionLabel="name"
+            optionValue="id"
+            [placeholder]="'staffingStandards.list.allFacilities' | translate"
+            [showClear]="true"
+          />
 
           @if (facilityId()) {
-            <label class="we-list__field" for="ss-filter-org-unit">
-              {{ 'staffingStandards.list.orgUnit' | translate }}
-              <p-select
-                inputId="ss-filter-org-unit"
-                [ngModel]="orgUnitId()"
-                (ngModelChange)="onOrgUnitChange($event)"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'staffingStandards.list.allOrgUnits' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'staffingStandards.list.orgUnit' | translate"
+              [ngModel]="orgUnitId()"
+              (ngModelChange)="onOrgUnitChange($event)"
+              [options]="orgUnits()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'staffingStandards.list.allOrgUnits' | translate"
+              [showClear]="true"
+            />
           }
 
-          <label class="we-list__field" for="ss-filter-metric">
-            {{ 'staffingStandards.list.metricType' | translate }}
-            <p-select
-              inputId="ss-filter-metric"
-              [ngModel]="metricType()"
-              (ngModelChange)="onMetricTypeChange($event)"
-              [options]="metricTypes()"
-              optionLabel="label"
-              optionValue="value"
-              [placeholder]="'staffingStandards.list.allMetricTypes' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
+          <gl-select
+            [label]="'staffingStandards.list.metricType' | translate"
+            [ngModel]="metricType()"
+            (ngModelChange)="onMetricTypeChange($event)"
+            [options]="metricTypes()"
+            optionLabel="label"
+            optionValue="value"
+            [placeholder]="'staffingStandards.list.allMetricTypes' | translate"
+            [showClear]="true"
+          />
         </div>
 
         <p-table [value]="standards()" [loading]="loading()" [rowHover]="true">
@@ -154,59 +141,47 @@ const PAGE_SIZE = 20;
 
           @if (!isEditMode()) {
             <div class="we-list__dialog-row">
-              <label class="we-list__field" for="ss-dlg-facility">
-                {{ 'common.facility' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="ss-dlg-facility"
-                  formControlName="facilityId"
-                  [options]="dialogFacilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'staffingStandards.form.selectFacility' | translate"
-                  fluid
-                />
-              </label>
-
-              <label class="we-list__field" for="ss-dlg-org-unit">
-                {{ 'staffingStandards.form.orgUnit' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="ss-dlg-org-unit"
-                  formControlName="orgUnitId"
-                  [options]="dialogOrgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'staffingStandards.form.selectOrgUnit' | translate"
-                  fluid
-                />
-              </label>
-            </div>
-
-            <label class="we-list__field" for="ss-dlg-job">
-              {{ 'staffingStandards.form.job' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="ss-dlg-job"
-                formControlName="jobId"
-                [options]="jobs()"
+              <gl-select
+                [label]="'common.facility' | translate"
+                formControlName="facilityId"
+                [required]="true"
+                [options]="dialogFacilities()"
                 optionLabel="name"
                 optionValue="id"
-                [placeholder]="'staffingStandards.form.selectJob' | translate"
-                fluid
+                [placeholder]="'staffingStandards.form.selectFacility' | translate"
               />
-            </label>
+
+              <gl-select
+                [label]="'staffingStandards.form.orgUnit' | translate"
+                formControlName="orgUnitId"
+                [required]="true"
+                [options]="dialogOrgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'staffingStandards.form.selectOrgUnit' | translate"
+              />
+            </div>
+
+            <gl-select
+              [label]="'staffingStandards.form.job' | translate"
+              formControlName="jobId"
+              [required]="true"
+              [options]="jobs()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'staffingStandards.form.selectJob' | translate"
+            />
           }
 
           <div class="we-list__dialog-row">
-            <label class="we-list__field" for="ss-dlg-metric">
-              {{ 'staffingStandards.form.metricType' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="ss-dlg-metric"
-                formControlName="metricType"
-                [options]="metricTypes()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'staffingStandards.form.metricType' | translate"
+              formControlName="metricType"
+              [required]="true"
+              [options]="metricTypes()"
+              optionLabel="label"
+              optionValue="value"
+            />
 
             <gl-input [label]="'staffingStandards.form.workloadUnitsPerStaff' | translate" formControlName="workloadUnitsPerStaff" type="number" [required]="true" />
           </div>
