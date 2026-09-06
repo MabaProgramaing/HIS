@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
@@ -11,13 +12,18 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
+import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
+import { Item, UnitOfMeasure } from '../items/item.models';
+import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
-import { ProcedureTemplateSummary } from './procedure.models';
-import { ProcedureTemplateService } from './procedure.service';
+import { KitComponent, LogicalKit, ProcedureTemplateSummary } from './procedure.models';
+import { LogicalKitService, ProcedureTemplateService } from './procedure.service';
 
 @Component({
   selector: 'his-inventory-procedure-template-page',
@@ -27,6 +33,8 @@ import { ProcedureTemplateService } from './procedure.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
+    InventoryRowActionsComponent,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -35,6 +43,7 @@ import { ProcedureTemplateService } from './procedure.service';
     InputTextModule,
     SelectModule,
     TableModule,
+    TabsModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -44,9 +53,27 @@ import { ProcedureTemplateService } from './procedure.service';
       [subtitle]="'procedures.subtitle' | translate"
     >
       @if (permissionService.hasPermission('inventory:procedure-templates:write')) {
-            <p-button
-          actions [label]="'procedures.create' | translate" (onClick)="openCreate()" />
-          }
+        <p-button
+          actions
+          [label]="(activeTab() === 'kits' ? 'procedures.kits.create' : 'procedures.create') | translate"
+          (onClick)="activeTab() === 'kits' ? openCreateKit() : openCreate()"
+        />
+      }
+
+      <!-- Kits are shared across templates rather than owned by one, so they belong beside the
+           template list rather than inside a template. The BOM line dialog on the detail page has
+           always had a kit picker; until now nothing could put anything in it to pick. -->
+      <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
+        <p-tablist>
+          <p-tab value="templates">{{ 'nav.procedureTemplates' | translate }}</p-tab>
+          <p-tab value="kits">
+            {{ 'procedures.kits.title' | translate }}
+            <span class="inventory-tab-count">{{ kits().length }}</span>
+          </p-tab>
+        </p-tablist>
+
+        <p-tabpanels>
+          <p-tabpanel value="templates">
 
         <div class="procedure-template__filters">
           <p-iconfield class="procedure-template__search">
@@ -116,6 +143,86 @@ import { ProcedureTemplateService } from './procedure.service';
             </ng-template>
           </p-table>
         </div>
+          </p-tabpanel>
+
+          <p-tabpanel value="kits">
+            <p class="procedure-template__hint">{{ 'procedures.kits.hint' | translate }}</p>
+
+            <div class="procedure-template__card">
+              <p-table [value]="kits()" [loading]="loadingKits()" dataKey="id" styleClass="inventory-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'procedures.kits.components' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th></th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-kit>
+                  <tr>
+                    <td>{{ kit.code }}</td>
+                    <td>{{ kit.name | localizedName: kit.arabicName }}</td>
+                    <td>
+                      @if (kit.components.length) {
+                        <ul class="procedure-template__components">
+                          @for (component of kit.components; track component.id) {
+                            <li>
+                              <span>
+                                {{ component.itemCode }} &mdash; {{ component.quantity }} {{ component.uomCode }}
+                                @if (!component.isMandatory) {
+                                  <span class="procedure-template__optional">
+                                    ({{ 'procedures.optional' | translate }})
+                                  </span>
+                                }
+                              </span>
+                              @if (permissionService.hasPermission('inventory:procedure-templates:write')) {
+                                <p-button
+                                  [text]="true"
+                                  size="small"
+                                  icon="pi pi-times"
+                                  severity="danger"
+                                  [ariaLabel]="'procedures.kits.removeComponent' | translate"
+                                  (onClick)="removeComponent(kit, component)"
+                                />
+                              }
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <span class="procedure-template__optional">{{ 'procedures.kits.noComponents' | translate }}</span>
+                      }
+                    </td>
+                    <td>
+                      <p-tag
+                        [severity]="kit.isActive ? 'success' : 'secondary'"
+                        [value]="(kit.isActive ? 'common.active' : 'common.inactive') | translate"
+                      />
+                    </td>
+                    <td>
+                      <his-inventory-row-actions
+                        [items]="kitActions(kit)"
+                        [label]="'procedures.kits.rowActions' | translate: { kit: kit.code }"
+                      />
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr>
+                    <td colspan="5">
+                      <div class="inventory-empty">
+                        <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+                        <p class="inventory-empty__title">{{ 'procedures.kits.emptyTitle' | translate }}</p>
+                        <p class="inventory-empty__subtitle">{{ 'procedures.kits.emptySubtitle' | translate }}</p>
+                      </div>
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
       </his-inventory-page>
 
       <p-dialog
@@ -171,12 +278,95 @@ import { ProcedureTemplateService } from './procedure.service';
           </div>
         </form>
       </p-dialog>
+
+      <his-inventory-form-dialog
+        [(visible)]="creatingKit"
+        [header]="'procedures.kits.createDialogTitle' | translate"
+        [saving]="submittingKit()"
+        [submitDisabled]="kitForm.invalid"
+        [submitLabel]="'procedures.kits.create' | translate"
+        (submitted)="submitCreateKit()"
+      >
+        <div [formGroup]="kitForm" class="inventory-control-grid">
+          <label class="inventory-field" for="kit-code">
+            {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
+            <input id="kit-code" pInputText formControlName="code" />
+          </label>
+          <label class="inventory-field" for="kit-name">
+            {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
+            <input id="kit-name" pInputText formControlName="name" />
+          </label>
+          <label class="inventory-field" for="kit-arabic-name">
+            {{ 'common.arabicName' | translate }}
+            <input id="kit-arabic-name" pInputText formControlName="arabicName" />
+          </label>
+          <label class="inventory-field" for="kit-notes">
+            {{ 'common.notes' | translate }}
+            <input id="kit-notes" pInputText formControlName="notes" />
+          </label>
+        </div>
+      </his-inventory-form-dialog>
+
+      <his-inventory-form-dialog
+        [visible]="componentTarget() !== null"
+        (visibleChange)="!$event && componentTarget.set(null)"
+        [header]="'procedures.kits.addComponent' | translate"
+        [saving]="submittingKit()"
+        [submitDisabled]="componentForm.invalid"
+        [submitLabel]="'procedures.kits.addComponent' | translate"
+        (submitted)="submitComponent()"
+      >
+        <p class="inventory-section-hint">{{ componentTarget()?.code }}</p>
+
+        <div [formGroup]="componentForm" class="inventory-control-grid">
+          <label class="inventory-field" for="component-item">
+            {{ 'common.item' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="component-item"
+              formControlName="itemId"
+              [options]="itemOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [filter]="true"
+              filterBy="label"
+            />
+          </label>
+          <label class="inventory-field" for="component-quantity">
+            {{ 'common.quantity' | translate }} <span aria-hidden="true">*</span>
+            <input id="component-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+          </label>
+          <label class="inventory-field" for="component-uom">
+            {{ 'items.list.columnUom' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="component-uom"
+              formControlName="uomId"
+              [options]="uomOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [filter]="true"
+              filterBy="label"
+            />
+          </label>
+          <label class="inventory-field" for="component-note">
+            {{ 'common.notes' | translate }}
+            <input id="component-note" pInputText formControlName="note" />
+          </label>
+          <label class="inventory-checkbox" for="component-mandatory">
+            <p-checkbox inputId="component-mandatory" formControlName="isMandatory" [binary]="true" />
+            {{ 'procedures.mandatory' | translate }}
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'procedures.kits.addComponentHint' | translate }}</p>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './procedure-template.page.scss',
 })
 export class ProcedureTemplatePage {
   private readonly templateService = inject(ProcedureTemplateService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly kitService = inject(LogicalKitService);
+  private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -206,7 +396,10 @@ export class ProcedureTemplatePage {
 
   constructor() {
     this.load();
+    this.loadKits();
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set([...warehouses]));
+    this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    this.itemService.listUnitsOfMeasure().subscribe((uoms) => this.unitsOfMeasure.set([...uoms]));
   }
 
   protected onSearchChange(value: string): void {
@@ -271,6 +464,151 @@ export class ProcedureTemplatePage {
           this.submitting.set(false);
         },
       });
+  }
+
+  // ---- Logical kits ---------------------------------------------------------------------------------
+  //
+  // `create`, `addComponent` and `removeComponent` were all orphaned, so the kit picker on the BOM
+  // line dialog could only ever be empty: the list endpoint it reads had nothing to return, and no
+  // screen anywhere could put a kit there. Same permission as a template, so no new gate is needed.
+
+  protected readonly activeTab = signal<'templates' | 'kits'>('templates');
+  protected readonly kits = signal<LogicalKit[]>([]);
+  protected readonly items = signal<Item[]>([]);
+  protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
+  protected readonly loadingKits = signal(false);
+  protected readonly submittingKit = signal(false);
+  protected readonly creatingKit = signal(false);
+  protected readonly componentTarget = signal<LogicalKit | null>(null);
+
+  protected readonly kitForm = this.formBuilder.nonNullable.group({
+    code: ['', [Validators.required, Validators.maxLength(64)]],
+    name: ['', [Validators.required, Validators.maxLength(256)]],
+    arabicName: [''],
+    notes: [''],
+  });
+
+  protected readonly componentForm = this.formBuilder.nonNullable.group({
+    itemId: ['', Validators.required],
+    quantity: [1 as number | null, [Validators.required, Validators.min(0.0001)]],
+    uomId: ['', Validators.required],
+    isMandatory: [true],
+    note: [''],
+  });
+
+  protected readonly itemOptions = computed(() =>
+    this.items().map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
+  );
+
+  protected readonly uomOptions = computed(() =>
+    this.unitsOfMeasure().map((uom) => ({ value: uom.id, label: `${uom.code} — ${uom.name}` })),
+  );
+
+  protected kitActions(kit: LogicalKit) {
+    if (!this.permissionService.hasPermission('inventory:procedure-templates:write')) {
+      return [];
+    }
+
+    return [
+      {
+        label: this.translate.instant('procedures.kits.addComponent'),
+        icon: 'pi pi-plus',
+        command: () => this.openAddComponent(kit),
+      },
+    ];
+  }
+
+  protected openCreateKit(): void {
+    this.kitForm.reset({ code: '', name: '', arabicName: '', notes: '' });
+    this.creatingKit.set(true);
+  }
+
+  protected submitCreateKit(): void {
+    if (this.kitForm.invalid) {
+      return;
+    }
+
+    const value = this.kitForm.getRawValue();
+
+    this.runKitAction(
+      this.kitService.create(
+        {
+          code: value.code,
+          name: value.name,
+          arabicName: value.arabicName || null,
+          notes: value.notes || null,
+        },
+        crypto.randomUUID(),
+      ),
+      () => this.creatingKit.set(false),
+    );
+  }
+
+  protected openAddComponent(kit: LogicalKit): void {
+    this.componentForm.reset({ itemId: '', quantity: 1, uomId: '', isMandatory: true, note: '' });
+    this.componentTarget.set(kit);
+  }
+
+  protected submitComponent(): void {
+    const kit = this.componentTarget();
+
+    if (!kit || this.componentForm.invalid) {
+      return;
+    }
+
+    const value = this.componentForm.getRawValue();
+
+    this.runKitAction(
+      this.kitService.addComponent(
+        kit.id,
+        {
+          itemId: value.itemId,
+          quantity: Number(value.quantity),
+          uomId: value.uomId,
+          isMandatory: value.isMandatory,
+          note: value.note || null,
+        },
+        crypto.randomUUID(),
+      ),
+      () => this.componentTarget.set(null),
+    );
+  }
+
+  protected removeComponent(kit: LogicalKit, component: KitComponent): void {
+    this.runKitAction(this.kitService.removeComponent(kit.id, component.id));
+  }
+
+  /** One place for "call it, say what happened, reload the kits". */
+  private runKitAction(call: Observable<unknown>, onSuccess?: () => void): void {
+    this.submittingKit.set(true);
+
+    call.subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('procedures.kits.savedToast'));
+        this.submittingKit.set(false);
+        onSuccess?.();
+        this.loadKits();
+      },
+      error: (error: { error?: { detail?: string } }) => {
+        this.toastService.error(error.error?.detail ?? this.translate.instant('procedures.kits.saveError'));
+        this.submittingKit.set(false);
+      },
+    });
+  }
+
+  private loadKits(): void {
+    this.loadingKits.set(true);
+
+    this.kitService.list().subscribe({
+      next: (kits) => {
+        this.kits.set([...kits]);
+        this.loadingKits.set(false);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('procedures.kits.loadError'));
+        this.loadingKits.set(false);
+      },
+    });
   }
 
   private load(): void {

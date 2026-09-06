@@ -1869,6 +1869,23 @@
       "None": "No substitute",
       "SameCategory": "Same category",
       "RequiresApproval": "Requires approval"
+    },
+    "kits": {
+      "title": "Logical kits",
+      "hint": "A kit groups items that are always picked together. A BOM line can point at one instead of listing every item, so a change to the kit reaches every procedure that uses it.",
+      "create": "New kit",
+      "createDialogTitle": "New logical kit",
+      "components": "Components",
+      "noComponents": "No components yet",
+      "addComponent": "Add component",
+      "addComponentHint": "A mandatory component blocks the procedure when it is short; an optional one only warns.",
+      "removeComponent": "Remove component",
+      "rowActions": "Actions for {{kit}}",
+      "savedToast": "Kit saved.",
+      "saveError": "The kit could not be saved.",
+      "loadError": "Kits could not be loaded.",
+      "emptyTitle": "No kits defined yet",
+      "emptySubtitle": "Create a kit to group items that are always picked together."
     }
   },
   "consumption": {
