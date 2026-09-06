@@ -16,26 +16,16 @@ const VARIANT_SEVERITY: Record<ButtonVariant, 'primary' | 'secondary' | 'danger'
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonModule],
   template: `
-    <p-button
-      type="button"
-      [severity]="severity()"
-      [text]="variant() === 'ghost'"
-      [disabled]="disabled() || loading()"
-      [loading]="loading()"
-      [icon]="icon()"
-      [iconPos]="iconPos()"
-      (onClick)="pressed.emit()"
-    >
+    <p-button type="button" [severity]="severity()" [text]="variant() === 'ghost'" [disabled]="disabled() || loading()" [loading]="loading()" (onClick)="pressed.emit()">
       <ng-content />
     </p-button>
   `,
+  styleUrl: './button.component.scss',
 })
 export class ButtonComponent {
   readonly variant = input<ButtonVariant>('primary');
   readonly disabled = input(false);
   readonly loading = input(false);
-  readonly icon = input<string | undefined>(undefined);
-  readonly iconPos = input<'left' | 'right' | 'top' | 'bottom'>('left');
   readonly pressed = output<void>();
 
   protected readonly severity = computed(() => VARIANT_SEVERITY[this.variant()]);

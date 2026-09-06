@@ -41,7 +41,7 @@ const PAGE_SIZE = 20;
       <div class="we-list">
         <header class="we-list__header">
           <h1>{{ 'workforceEstablishments.list.title' | translate }}</h1>
-          <gl-button icon="pi pi-plus" (pressed)="openCreate()">{{ 'workforceEstablishments.list.new' | translate }}</gl-button>
+          <gl-button (pressed)="openCreate()">{{ 'workforceEstablishments.list.new' | translate }}</gl-button>
         </header>
 
         <div class="we-list__filters">

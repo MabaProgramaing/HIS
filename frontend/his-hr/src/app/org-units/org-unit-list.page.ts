@@ -40,7 +40,7 @@ const PAGE_SIZE = 50;
       <div class="org-unit-list">
         <header class="org-unit-list__header">
           <h1>{{ 'orgUnits.list.title' | translate }}</h1>
-          <gl-button icon="pi pi-plus" [disabled]="!facilityId()" (pressed)="openCreate()">
+          <gl-button [disabled]="!facilityId()" (pressed)="openCreate()">
             {{ 'orgUnits.list.new' | translate }}
           </gl-button>
         </header>

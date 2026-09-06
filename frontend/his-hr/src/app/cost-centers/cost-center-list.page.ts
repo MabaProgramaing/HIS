@@ -38,7 +38,7 @@ const PAGE_SIZE = 20;
       <div class="cost-center-list">
         <header class="cost-center-list__header">
           <h1>{{ 'costCenters.list.title' | translate }}</h1>
-          <gl-button icon="pi pi-plus" (pressed)="openCreate()">{{ 'costCenters.list.new' | translate }}</gl-button>
+          <gl-button (pressed)="openCreate()">{{ 'costCenters.list.new' | translate }}</gl-button>
         </header>
 
         <div class="cost-center-list__filters">

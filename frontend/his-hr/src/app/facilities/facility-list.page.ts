@@ -38,7 +38,7 @@ const PAGE_SIZE = 20;
       <div class="facility-list">
         <header class="facility-list__header">
           <h1>{{ 'facilities.list.title' | translate }}</h1>
-          <gl-button icon="pi pi-plus" (pressed)="openCreate()">{{ 'facilities.list.new' | translate }}</gl-button>
+          <gl-button (pressed)="openCreate()">{{ 'facilities.list.new' | translate }}</gl-button>
         </header>
 
         <div class="facility-list__filters">

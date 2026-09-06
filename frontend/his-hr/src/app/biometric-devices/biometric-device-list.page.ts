@@ -36,7 +36,7 @@ import { BiometricDeviceService } from './biometric-device.service';
       <div class="contract-list">
         <header class="contract-list__header">
           <h1>{{ 'biometricDevices.list.title' | translate }}</h1>
-          <gl-button icon="pi pi-plus" (pressed)="openCreate()">{{ 'biometricDevices.list.newDevice' | translate }}</gl-button>
+          <gl-button (pressed)="openCreate()">{{ 'biometricDevices.list.newDevice' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
