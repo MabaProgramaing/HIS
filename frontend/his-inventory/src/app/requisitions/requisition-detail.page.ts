@@ -1,9 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import {PermissionService, ToastService} from '@greenland/his-shared';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable } from 'rxjs';
+import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -12,7 +17,16 @@ import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { RecordActionsComponent } from '../shared/record-actions.component';
 import { RecordActions } from '../shared/record-actions';
-import { PurchaseRequisition, RequisitionDecision } from './requisition.models';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
+import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
+import { Warehouse } from '../warehouses/warehouse.models';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import {
+  PurchaseRequisition,
+  PurchaseRequisitionLine,
+  REQUISITION_PRIORITIES,
+  RequisitionDecision,
+} from './requisition.models';
 import { RequisitionService } from './requisition.service';
 
 /** P51: purchase requisition detail + lifecycle actions (submit / approval decision / cancel). */
@@ -24,6 +38,11 @@ import { RequisitionService } from './requisition.service';
     InventoryPageComponent,
     InventoryDetailPageComponent,
     RecordActionsComponent,
+    InventoryFormDialogComponent,
+    InventoryRowActionsComponent,
+    ReactiveFormsModule,
+    InputTextModule,
+    SelectModule,
     MessageModule,
     SkeletonModule,
     DatePipe,
@@ -94,6 +113,7 @@ import { RequisitionService } from './requisition.service';
                 <th>{{ 'requisitions.requiredBy' | translate }}</th>
                 <th>{{ 'requisitions.justification' | translate }}</th>
                 <th>{{ 'common.status' | translate }}</th>
+                <th></th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -109,6 +129,12 @@ import { RequisitionService } from './requisition.service';
                 <td>{{ line.requiredByDate ? (line.requiredByDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
                 <td>{{ line.justification || '&mdash;' }}</td>
                 <td>{{ 'requisitionLineStatus.' + line.lineStatus | translate }}</td>
+                <td class="inventory-numeric">
+                  <his-inventory-row-actions
+                    [items]="lineActions(line)"
+                    [label]="'requisitions.lineActions' | translate: { item: line.itemCode }"
+                  />
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -125,6 +151,92 @@ import { RequisitionService } from './requisition.service';
           <p-skeleton height="20rem" />
         </div>
       }
+    
+      <!-- Approving is one click because it is the expected outcome. Returning and rejecting are
+           not: the requester's only account of what happened is the note, and the banner that
+           displays it could never populate while every decision sent null. -->
+      <his-inventory-form-dialog
+        [visible]="decisionTarget() !== null"
+        (visibleChange)="!$event && decisionTarget.set(null)"
+        [header]="(decisionTarget() === 'Reject' ? 'requisitions.reject' : 'requisitions.return') | translate"
+        [saving]="acting()"
+        [submitDisabled]="decisionForm.invalid"
+        [submitLabel]="(decisionTarget() === 'Reject' ? 'requisitions.reject' : 'requisitions.return') | translate"
+        (submitted)="submitDecision()"
+      >
+        <div [formGroup]="decisionForm" class="inventory-control-grid">
+          <label class="inventory-field" for="decision-note">
+            {{ 'requisitions.decisionNote' | translate }} <span aria-hidden="true">*</span>
+            <input id="decision-note" pInputText formControlName="note" />
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'requisitions.decisionNoteHint' | translate }}</p>
+      </his-inventory-form-dialog>
+
+      <!-- Partial approval: an approver who wants eight of the ten asked for had to reject the
+           whole requisition and ask for a new one. -->
+      <his-inventory-form-dialog
+        [visible]="reduceTarget() !== null"
+        (visibleChange)="!$event && reduceTarget.set(null)"
+        [header]="'requisitions.reduceLine' | translate"
+        [saving]="acting()"
+        [submitDisabled]="reduceForm.invalid"
+        [submitLabel]="'requisitions.reduceLine' | translate"
+        (submitted)="submitReduce()"
+      >
+        <p class="inventory-section-hint">
+          {{ reduceTarget()?.itemCode }} &mdash;
+          {{ 'requisitions.currentQuantity' | translate }}: {{ reduceTarget()?.quantity }}
+        </p>
+
+        <div [formGroup]="reduceForm" class="inventory-control-grid">
+          <label class="inventory-field" for="reduce-quantity">
+            {{ 'requisitions.newQuantity' | translate }} <span aria-hidden="true">*</span>
+            <input id="reduce-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="newQuantity" />
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'requisitions.reduceLineHint' | translate }}</p>
+      </his-inventory-form-dialog>
+
+      <his-inventory-form-dialog
+        [(visible)]="editing"
+        [header]="'requisitions.editDraft' | translate"
+        [saving]="acting()"
+        [submitDisabled]="editForm.invalid"
+        [submitLabel]="'common.save' | translate"
+        (submitted)="submitEdit()"
+      >
+        <div [formGroup]="editForm" class="inventory-control-grid">
+          <label class="inventory-field" for="edit-warehouse">
+            {{ 'requisitions.departmentWarehouse' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="edit-warehouse"
+              formControlName="departmentWarehouseId"
+              [options]="warehouseOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [filter]="true"
+              filterBy="label"
+            />
+          </label>
+          <label class="inventory-field" for="edit-priority">
+            {{ 'requisitions.priority' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="edit-priority"
+              formControlName="priority"
+              [options]="priorityOptions()"
+              optionLabel="label"
+              optionValue="value"
+            />
+          </label>
+          <label class="inventory-field" for="edit-purpose">
+            {{ 'requisitions.businessPurpose' | translate }}
+            <input id="edit-purpose" pInputText formControlName="businessPurpose" />
+          </label>
+        </div>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './requisitions.page.scss',
@@ -134,6 +246,9 @@ export class RequisitionDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly warehouseService = inject(WarehouseService);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly requisition = signal<PurchaseRequisition | null>(null);
@@ -172,6 +287,11 @@ export class RequisitionDetailPage {
         overflow: this.permissionService.hasPermission('inventory:requisitions:write')
           ? [
               {
+                label: this.translate.instant('requisitions.editDraft'),
+                icon: 'pi pi-pencil',
+                command: () => this.startEdit(),
+              },
+              {
                 label: this.translate.instant('requisitions.cancel'),
                 icon: 'pi pi-times',
                 styleClass: 'inventory-menu-item--danger',
@@ -191,13 +311,13 @@ export class RequisitionDetailPage {
           {
             label: this.translate.instant('requisitions.return'),
             icon: 'pi pi-reply',
-            command: () => this.decide('Return'),
+            command: () => this.startDecision('Return'),
           },
           {
             label: this.translate.instant('requisitions.reject'),
             icon: 'pi pi-ban',
             styleClass: 'inventory-menu-item--danger',
-            command: () => this.decide('Reject'),
+            command: () => this.startDecision('Reject'),
           },
         ],
       };
@@ -214,20 +334,186 @@ export class RequisitionDetailPage {
     this.run(this.requisitionService.cancel(this.id));
   }
 
+  /** Approve needs no explanation; the two exceptional outcomes do, so they go through a dialog. */
   protected decide(decision: RequisitionDecision): void {
     this.run(this.requisitionService.decision(this.id, decision, null));
   }
 
-  private run(call: ReturnType<RequisitionService['submit']>): void {
+  // ---- A decision the requester can read back ------------------------------------------------------
+
+  protected readonly decisionTarget = signal<RequisitionDecision | null>(null);
+
+  protected readonly decisionForm = this.formBuilder.nonNullable.group({
+    note: ['', [Validators.required, Validators.maxLength(1024)]],
+  });
+
+  protected startDecision(decision: RequisitionDecision): void {
+    this.decisionForm.reset({ note: '' });
+    this.decisionTarget.set(decision);
+  }
+
+  protected submitDecision(): void {
+    const decision = this.decisionTarget();
+
+    if (!decision || this.decisionForm.invalid) {
+      return;
+    }
+
+    this.run(
+      this.requisitionService.decision(this.id, decision, this.decisionForm.getRawValue().note.trim()),
+      () => this.decisionTarget.set(null),
+    );
+  }
+
+  // ---- Partial approval ----------------------------------------------------------------------------
+  //
+  // Both endpoints existed and neither had a caller, so an approver holding a requisition for ten of
+  // something he would only grant eight of had one move available: reject the lot and ask for a new
+  // requisition. Reducing and cancelling a line are what make an approval partial.
+
+  protected readonly reduceTarget = signal<PurchaseRequisitionLine | null>(null);
+
+  protected readonly reduceForm = this.formBuilder.nonNullable.group({
+    newQuantity: [null as number | null, [Validators.required, Validators.min(0.0001)]],
+  });
+
+  /**
+   * Only an open line: reducing sets the line to `Reduced` and cancelling to `Cancelled`, and the
+   * domain refuses a second change to either. Offering the action anyway would put a menu item there
+   * whose only outcome is a 400.
+   */
+  protected lineActions(line: PurchaseRequisitionLine): MenuItem[] {
+    const r = this.requisition();
+    const changeable = r !== null && r.status !== 'Closed' && r.status !== 'Cancelled';
+
+    if (!changeable || line.lineStatus !== 'Open' || !this.permissionService.hasPermission('inventory:requisitions:write')) {
+      return [];
+    }
+
+    return [
+      {
+        label: this.translate.instant('requisitions.reduceLine'),
+        icon: 'pi pi-arrow-down',
+        command: () => this.startReduce(line),
+      },
+      {
+        label: this.translate.instant('requisitions.cancelLine'),
+        icon: 'pi pi-times',
+        styleClass: 'inventory-menu-item--danger',
+        command: () => this.cancelLine(line),
+      },
+    ];
+  }
+
+  protected startReduce(line: PurchaseRequisitionLine): void {
+    this.reduceForm.reset({ newQuantity: null });
+    this.reduceTarget.set(line);
+  }
+
+  protected submitReduce(): void {
+    const line = this.reduceTarget();
+
+    if (!line || this.reduceForm.invalid) {
+      return;
+    }
+
+    const newQuantity = Number(this.reduceForm.getRawValue().newQuantity);
+
+    // The domain rejects a reduction that is not a reduction; saying so here beats a round trip.
+    if (newQuantity >= line.quantity) {
+      this.toastService.error(this.translate.instant('requisitions.reduceLineHint'));
+      return;
+    }
+
+    this.run(this.requisitionService.reduceLine(this.id, line.id, newQuantity), () => this.reduceTarget.set(null));
+  }
+
+  protected async cancelLine(line: PurchaseRequisitionLine): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: this.translate.instant('requisitions.cancelLineConfirmTitle'),
+      message: this.translate.instant('requisitions.cancelLineConfirmMessage', { item: line.itemCode }),
+      confirmLabel: this.translate.instant('requisitions.cancelLine'),
+      variant: 'danger',
+    });
+
+    if (confirmed) {
+      this.run(this.requisitionService.cancelLine(this.id, line.id));
+    }
+  }
+
+  // ---- Editing the draft header ---------------------------------------------------------------------
+  //
+  // A draft was immutable once created: a requisition raised against the wrong ward, or at the wrong
+  // priority, had to be cancelled and retyped line by line.
+
+  protected readonly editing = signal(false);
+  protected readonly warehouses = signal<Warehouse[]>([]);
+
+  protected readonly editForm = this.formBuilder.nonNullable.group({
+    departmentWarehouseId: ['', Validators.required],
+    priority: ['Routine' as PurchaseRequisition['priority'], Validators.required],
+    businessPurpose: [''],
+  });
+
+  protected readonly warehouseOptions = computed(() =>
+    this.warehouses().map((w) => ({ value: w.id, label: w.name })),
+  );
+
+  protected readonly priorityOptions = computed(() =>
+    REQUISITION_PRIORITIES.map((value) => ({
+      value,
+      label: this.translate.instant(`requisitionPriority.${value}`),
+    })),
+  );
+
+  protected startEdit(): void {
+    const r = this.requisition();
+
+    if (!r) {
+      return;
+    }
+
+    this.editForm.reset({
+      departmentWarehouseId: r.departmentWarehouseId,
+      priority: r.priority,
+      businessPurpose: r.businessPurpose ?? '',
+    });
+
+    if (!this.warehouses().length) {
+      this.warehouseService.list().subscribe((warehouses) => this.warehouses.set([...warehouses]));
+    }
+
+    this.editing.set(true);
+  }
+
+  protected submitEdit(): void {
+    if (this.editForm.invalid) {
+      return;
+    }
+
+    const value = this.editForm.getRawValue();
+
+    this.run(
+      this.requisitionService.updateDraft(this.id, {
+        departmentWarehouseId: value.departmentWarehouseId,
+        businessPurpose: value.businessPurpose.trim() || null,
+        priority: value.priority,
+      }),
+      () => this.editing.set(false),
+    );
+  }
+
+  private run(call: Observable<void>, onSuccess?: () => void): void {
     this.acting.set(true);
     call.subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('requisitions.actionSuccess'));
         this.acting.set(false);
+        onSuccess?.();
         this.load();
       },
-      error: () => {
-        this.toastService.error(this.translate.instant('requisitions.actionError'));
+      error: (error: { error?: { detail?: string } }) => {
+        this.toastService.error(error.error?.detail ?? this.translate.instant('requisitions.actionError'));
         this.acting.set(false);
       },
     });
