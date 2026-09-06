@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -13,6 +15,8 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
+import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -43,6 +47,8 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
+    InventoryRowActionsComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -326,12 +332,17 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                       </td>
                       <td>
                         @if (row.status === 'Suggested' && permissionService.hasPermission('inventory:replenishment:plan')) {
-                          <p-button
-                            size="small"
-                            severity="secondary"
-                            [label]="'replenishment.dismiss' | translate"
-                            (onClick)="dismissSuggestion(row)"
-                          />
+                          <div class="replenishment__row-actions">
+                            <p-button
+                              size="small"
+                              [label]="'replenishment.accept' | translate"
+                              (onClick)="startAccept(row)"
+                            />
+                            <his-inventory-row-actions
+                              [items]="suggestionActions(row)"
+                              [label]="'replenishment.rowActions' | translate: { item: row.itemCode }"
+                            />
+                          </div>
                         } @else {
                           <p-tag severity="secondary" [value]="'replenishment.suggestionStatus.' + row.status | translate" />
                         }
@@ -472,6 +483,61 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           </div>
         </form>
       </p-dialog>
+
+      <!-- Accepting is what the suggestions run exists for: it turns a recommendation into a draft
+           requisition. The quantity stays editable because the arithmetic cannot know about a ward
+           closing or a supplier's pack size, and a changed quantity has to carry its reason -- the
+           accept endpoint rejects one without it, and spec 19.3 keeps both numbers side by side. -->
+      <his-inventory-form-dialog
+        [visible]="acceptTarget() !== null"
+        (visibleChange)="!$event && acceptTarget.set(null)"
+        [header]="'replenishment.accept' | translate"
+        [saving]="acting()"
+        [submitDisabled]="acceptForm.invalid"
+        [submitLabel]="'replenishment.accept' | translate"
+        (submitted)="submitAccept()"
+      >
+        <p class="inventory-section-hint">{{ 'replenishment.acceptHint' | translate }}</p>
+
+        <div [formGroup]="acceptForm" class="inventory-control-grid">
+          <label class="inventory-field" for="accept-quantity">
+            {{ 'replenishment.orderQuantity' | translate }} <span aria-hidden="true">*</span>
+            <input id="accept-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+          </label>
+
+          @if (quantityOverridden()) {
+            <label class="inventory-field" for="accept-reason">
+              {{ 'replenishment.overrideReason' | translate }} <span aria-hidden="true">*</span>
+              <input id="accept-reason" pInputText formControlName="overrideReason" />
+            </label>
+          }
+        </div>
+
+        @if (quantityOverridden()) {
+          <p-message severity="info" [closable]="false">
+            {{ 'replenishment.overrideReasonHint' | translate }}
+          </p-message>
+        }
+      </his-inventory-form-dialog>
+
+      <his-inventory-form-dialog
+        [visible]="dismissTarget() !== null"
+        (visibleChange)="!$event && dismissTarget.set(null)"
+        [header]="'replenishment.dismiss' | translate"
+        [saving]="acting()"
+        [submitDisabled]="dismissForm.invalid"
+        [submitLabel]="'replenishment.dismiss' | translate"
+        (submitted)="submitDismiss()"
+      >
+        <div [formGroup]="dismissForm" class="inventory-control-grid">
+          <label class="inventory-field" for="dismiss-reason">
+            {{ 'replenishment.dismissReason' | translate }} <span aria-hidden="true">*</span>
+            <input id="dismiss-reason" pInputText formControlName="reason" />
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'replenishment.dismissHint' | translate }}</p>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './replenishment.page.scss',
 })
@@ -483,6 +549,7 @@ export class ReplenishmentPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly router = inject(Router);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly parLevels = signal<StockParLevel[]>([]);
@@ -550,6 +617,22 @@ export class ReplenishmentPage {
     this.loadParLevels();
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set([...warehouses]));
+
+    // The reason is required exactly when the planner has departed from the recommendation, which is
+    // the same condition the accept endpoint's validator applies -- asking for it unconditionally
+    // would train people to type "ok" into it.
+    this.acceptForm.controls.quantity.valueChanges.subscribe((value) => {
+      const suggestion = this.acceptTarget();
+      const overridden = suggestion !== null && Number(value) !== suggestion.suggestedQuantity;
+
+      this.quantityOverridden.set(overridden);
+
+      const reason = this.acceptForm.controls.overrideReason;
+      reason.setValidators(
+        overridden ? [Validators.required, Validators.maxLength(1024)] : [Validators.maxLength(1024)],
+      );
+      reason.updateValueAndValidity({ emitEvent: false });
+    });
   }
 
   protected binSeverity(state: KanbanBinState): TagSeverity {
@@ -585,21 +668,125 @@ export class ReplenishmentPage {
     });
   }
 
-  protected dismissSuggestion(suggestion: ReplenishmentSuggestion): void {
-    // A dismissal has to say why, so the same recommendation is not simply re-read next run.
-    const reason = window.prompt(this.translate.instant('replenishment.dismissPrompt'));
+  // ---- Acting on a suggestion ---------------------------------------------------------------------
+  //
+  // Generate and dismiss shipped without accept, so the tab could produce a recommendation and then
+  // only throw it away. Accepting raises the draft requisition, which is where the planning half of
+  // the module finally reaches procurement.
 
-    if (!reason?.trim()) {
+  protected readonly acceptTarget = signal<ReplenishmentSuggestion | null>(null);
+  protected readonly dismissTarget = signal<ReplenishmentSuggestion | null>(null);
+  protected readonly acting = signal(false);
+
+  /** Drives both the reason field's presence and its required-ness, from one comparison. */
+  protected readonly quantityOverridden = signal(false);
+
+  protected readonly acceptForm = this.formBuilder.nonNullable.group({
+    quantity: [null as number | null, [Validators.required, Validators.min(0.0001)]],
+    overrideReason: ['', [Validators.maxLength(1024)]],
+  });
+
+  protected readonly dismissForm = this.formBuilder.nonNullable.group({
+    reason: ['', [Validators.required, Validators.maxLength(1024)]],
+  });
+
+  protected suggestionActions(suggestion: ReplenishmentSuggestion): MenuItem[] {
+    return [
+      {
+        label: this.translate.instant('replenishment.dismiss'),
+        icon: 'pi pi-times',
+        command: () => this.startDismiss(suggestion),
+      },
+    ];
+  }
+
+  protected startAccept(suggestion: ReplenishmentSuggestion): void {
+    // No facility, no requisition: the command requires one, so refuse here rather than opening a
+    // dialog whose submit could only ever fail.
+    if (!this.facilityFor(suggestion)) {
+      this.toastService.error(this.translate.instant('replenishment.noFacility'));
       return;
     }
 
-    this.replenishmentService.dismissSuggestion(suggestion.id, reason.trim(), crypto.randomUUID()).subscribe({
-      next: () => {
-        this.toastService.success(this.translate.instant('replenishment.dismissed'));
-        this.loadSuggestions();
-      },
-      error: () => this.toastService.error(this.translate.instant('replenishment.dismissError')),
-    });
+    // Target first, then reset: the reset fires the quantity subscription below, which needs the
+    // suggestion it is comparing against.
+    this.acceptTarget.set(suggestion);
+    this.acceptForm.reset({ quantity: suggestion.suggestedQuantity, overrideReason: '' });
+  }
+
+  protected submitAccept(): void {
+    const suggestion = this.acceptTarget();
+    const facilityId = suggestion === null ? null : this.facilityFor(suggestion);
+
+    if (!suggestion || !facilityId || this.acceptForm.invalid) {
+      return;
+    }
+
+    const value = this.acceptForm.getRawValue();
+    const quantity = Number(value.quantity);
+    const overridden = quantity !== suggestion.suggestedQuantity;
+
+    this.acting.set(true);
+
+    this.replenishmentService
+      .acceptSuggestion(
+        suggestion.id,
+        facilityId,
+        overridden ? quantity : null,
+        overridden ? value.overrideReason.trim() : null,
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: (result) => {
+          this.toastService.success(this.translate.instant('replenishment.accepted'));
+          this.acting.set(false);
+          this.acceptTarget.set(null);
+          this.loadSuggestions();
+
+          // The draft is what now needs a decision, so land on it rather than leaving the planner to
+          // hunt for it in the requisitions list.
+          this.router.navigate(['/requisitions', result.requisitionId]);
+        },
+        error: (error: { error?: { detail?: string } }) => {
+          this.toastService.error(error.error?.detail ?? this.translate.instant('replenishment.acceptError'));
+          this.acting.set(false);
+        },
+      });
+  }
+
+  protected startDismiss(suggestion: ReplenishmentSuggestion): void {
+    this.dismissForm.reset({ reason: '' });
+    this.dismissTarget.set(suggestion);
+  }
+
+  protected submitDismiss(): void {
+    const suggestion = this.dismissTarget();
+
+    if (!suggestion || this.dismissForm.invalid) {
+      return;
+    }
+
+    this.acting.set(true);
+
+    this.replenishmentService
+      .dismissSuggestion(suggestion.id, this.dismissForm.getRawValue().reason.trim(), crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('replenishment.dismissed'));
+          this.acting.set(false);
+          this.dismissTarget.set(null);
+          this.loadSuggestions();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('replenishment.dismissError'));
+          this.acting.set(false);
+        },
+      });
+  }
+
+  /** A suggestion names a warehouse; the accept command wants the facility behind it. */
+  private facilityFor(suggestion: ReplenishmentSuggestion): string | null {
+    return this.warehouses().find((w) => w.id === suggestion.warehouseId)?.facilityId ?? null;
   }
 
   private loadSuggestions(): void {
