@@ -1,0 +1,6 @@
+// A gl-button sits as a flex child in page headers/toolbars next to a title or other siblings --
+// without flex-shrink: 0 a tight flex parent can compress it below its own label's width.
+:host {
+  display: inline-flex;
+  flex-shrink: 0;
+}
