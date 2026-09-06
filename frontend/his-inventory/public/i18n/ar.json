@@ -910,7 +910,16 @@
       "locationCapacity": "السعة",
       "facility": "المنشأة",
       "loadError": "تعذّر تحميل المستودعات",
-      "locationsLoadError": "تعذّر تحميل المواقع"
+      "locationsLoadError": "تعذّر تحميل المواقع",
+      "putaway": "أين يُخزَّن",
+      "putawayHint": "يرتّب مواقع هذا المستودع لكمية من صنف: الموقع المخصّص لفئة الصنف أولًا، ثم الأكثر مساحة متبقية.",
+      "putawaySuggest": "اقتراح",
+      "putawayRemaining": "المساحة المتبقية",
+      "putawayNoCapacity": "لا سعة محدّدة",
+      "putawayCategoryMatch": "مطابق للفئة",
+      "putawayNone": "لا يوجد موقع في هذا المستودع يمكنه استيعابها.",
+      "putawayError": "تعذّر إنتاج الاقتراح.",
+      "locationCode": "الرمز"
     }
   },
   "ledger": {

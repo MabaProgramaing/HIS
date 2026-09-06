@@ -910,7 +910,16 @@
       "locationCapacity": "Capacity",
       "facility": "Facility",
       "loadError": "Could not load warehouses",
-      "locationsLoadError": "Could not load locations"
+      "locationsLoadError": "Could not load locations",
+      "putaway": "Where to put away",
+      "putawayHint": "Ranks this warehouse’s locations for a quantity of an item: a location restricted to the item’s category first, then the one with the most room left.",
+      "putawaySuggest": "Suggest",
+      "putawayRemaining": "Room left",
+      "putawayNoCapacity": "No capacity set",
+      "putawayCategoryMatch": "Category match",
+      "putawayNone": "No location in this warehouse can take it.",
+      "putawayError": "The suggestion could not be produced.",
+      "locationCode": "Code"
     }
   },
   "ledger": {
