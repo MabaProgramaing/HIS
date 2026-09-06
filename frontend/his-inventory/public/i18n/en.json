@@ -61,7 +61,9 @@
     "theme": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "themeSystem": "Follow system"
+    "themeSystem": "Follow system",
+    "pageNotFoundTitle": "That page does not exist",
+    "pageNotFoundHint": "The link may be out of date, or the address mistyped."
   },
   "cycleCounts": {
     "form": {

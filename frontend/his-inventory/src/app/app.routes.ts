@@ -483,6 +483,12 @@ export const appRoutes: Route[] = [
         data: { permission: 'inventory:rfqs:read' },
         loadComponent: () => import('./rfqs/rfq-detail.page').then((m) => m.RfqDetailPage),
       },
+      {
+        // Last, and inside the module frame: a wrong URL should still show the nav it was typed
+        // into, rather than a blank page that reads as a screen which failed to load.
+        path: '**',
+        loadComponent: () => import('./shared/not-found.page').then((m) => m.NotFoundPage),
+      },
     ],
   },
 ];

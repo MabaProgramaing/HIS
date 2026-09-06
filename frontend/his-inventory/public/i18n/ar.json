@@ -61,7 +61,9 @@
     "theme": "المظهر",
     "themeLight": "فاتح",
     "themeDark": "داكن",
-    "themeSystem": "حسب النظام"
+    "themeSystem": "حسب النظام",
+    "pageNotFoundTitle": "هذه الصفحة غير موجودة",
+    "pageNotFoundHint": "قد يكون الرابط قديمًا أو العنوان مكتوبًا بشكل خاطئ."
   },
   "cycleCounts": {
     "form": {
