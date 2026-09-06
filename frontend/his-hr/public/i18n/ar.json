@@ -2410,7 +2410,11 @@
       "investigationNotes": "ملاحظات التحقيق",
       "noNotes": "لا توجد ملاحظات تحقيق بعد.",
       "anonymousGrievance": "شكوى مجهولة الهوية",
-      "grievanceFallback": "شكوى"
+      "grievanceFallback": "شكوى",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "notes": "ملاحظات التحقيق"
+      }
     },
     "toast": {
       "filed": "تم تقديم الشكوى.",

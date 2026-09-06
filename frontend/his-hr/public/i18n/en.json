@@ -2410,7 +2410,11 @@
       "investigationNotes": "Investigation Notes",
       "noNotes": "No investigation notes yet.",
       "anonymousGrievance": "Anonymous Grievance",
-      "grievanceFallback": "Grievance"
+      "grievanceFallback": "Grievance",
+      "tabs": {
+        "overview": "Overview",
+        "notes": "Investigation Notes"
+      }
     },
     "toast": {
       "filed": "Grievance filed.",
