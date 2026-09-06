@@ -60,7 +60,8 @@
     "resultsLoaded": "{{count}} loaded",
     "theme": "Theme",
     "themeLight": "Light",
-    "themeDark": "Dark"
+    "themeDark": "Dark",
+    "themeSystem": "Follow system"
   },
   "cycleCounts": {
     "form": {

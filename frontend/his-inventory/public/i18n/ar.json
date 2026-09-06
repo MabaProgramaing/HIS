@@ -60,7 +60,8 @@
     "resultsLoaded": "{{count}} محمّلة",
     "theme": "المظهر",
     "themeLight": "فاتح",
-    "themeDark": "داكن"
+    "themeDark": "داكن",
+    "themeSystem": "حسب النظام"
   },
   "cycleCounts": {
     "form": {
