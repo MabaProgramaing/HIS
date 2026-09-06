@@ -297,7 +297,28 @@
       "closeConfirmMessage": "This order still has open quantity. Closing it records an explanation so the shortfall is not lost.",
       "closeDefaultExplanation": "Closed by the buyer with an outstanding balance.",
       "actionSuccess": "Done.",
-      "actionError": "The action could not be completed."
+      "actionError": "The action could not be completed.",
+      "setTerms": "Commercial terms",
+      "deliveryTerms": "Delivery terms",
+      "taxPercent": "Tax %",
+      "discountPercent": "Discount %",
+      "addDeliverySchedule": "Schedule a delivery",
+      "scheduleHint": "Scheduled quantities on a line cannot add up to more than is still receivable on it.",
+      "amend": "Amend order",
+      "amendHint": "An approved order is changed by amendment, so the reason and the previous terms both stay on the record. Leave a term blank to keep it as it is.",
+      "recordConfirmation": "Record supplier confirmation",
+      "confirmationHint": "The supplier’s answer, line by line. A confirmed date later than the one requested is recorded as a delay.",
+      "outcome": "Outcome",
+      "confirmedQuantity": "Confirmed",
+      "expectedDeliveryDate": "Expected",
+      "substituteDescription": "Substitute",
+      "lineActions": "Actions for {{item}}"
+    },
+    "confirmationOutcome": {
+      "Confirmed": "Confirmed",
+      "PartiallyConfirmed": "Partially confirmed",
+      "Unavailable": "Unavailable",
+      "SubstituteProposed": "Substitute proposed"
     }
   },
   "stockOverview": {

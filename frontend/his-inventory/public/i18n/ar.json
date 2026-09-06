@@ -297,7 +297,28 @@
       "closeConfirmMessage": "لا يزال لهذا الأمر كمية مفتوحة. إغلاقه يسجّل مبرراً حتى لا يضيع النقص.",
       "closeDefaultExplanation": "أُغلق من قبل المشتري مع رصيد متبقٍ.",
       "actionSuccess": "تم.",
-      "actionError": "تعذّر إتمام الإجراء."
+      "actionError": "تعذّر إتمام الإجراء.",
+      "setTerms": "الشروط التجارية",
+      "deliveryTerms": "شروط التسليم",
+      "taxPercent": "نسبة الضريبة %",
+      "discountPercent": "نسبة الخصم %",
+      "addDeliverySchedule": "جدولة تسليم",
+      "scheduleHint": "لا يمكن أن يتجاوز مجموع الكميات المجدولة للسطر ما تبقّى قابلًا للاستلام منه.",
+      "amend": "تعديل الأمر",
+      "amendHint": "يُعدَّل الأمر المعتمد عبر تعديل رسمي، فيبقى السبب والشروط السابقة في السجل. اترك أي شرط فارغًا للإبقاء عليه كما هو.",
+      "recordConfirmation": "تسجيل تأكيد المورّد",
+      "confirmationHint": "ردّ المورّد سطرًا بسطر. أي تاريخ مؤكَّد بعد التاريخ المطلوب يُسجَّل كتأخير.",
+      "outcome": "النتيجة",
+      "confirmedQuantity": "المؤكَّد",
+      "expectedDeliveryDate": "المتوقَّع",
+      "substituteDescription": "البديل",
+      "lineActions": "إجراءات {{item}}"
+    },
+    "confirmationOutcome": {
+      "Confirmed": "مؤكَّد",
+      "PartiallyConfirmed": "مؤكَّد جزئيًا",
+      "Unavailable": "غير متوفر",
+      "SubstituteProposed": "اقتُرح بديل"
     }
   },
   "stockOverview": {
