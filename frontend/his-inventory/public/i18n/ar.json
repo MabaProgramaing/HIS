@@ -1798,7 +1798,17 @@
       "RecallBlocked": "موقوف باستدعاء",
       "BelowMinimumShelfLife": "دون الحد الأدنى للصلاحية",
       "NotAvailableStatus": "مخزون غير متاح"
-    }
+    },
+    "preview": "معاينة الصرف",
+    "previewHint": "تستدعي المعاينة الخدمة نفسها التي يستخدمها الصرف وتعرض ما ستقترحه الآن، دون صرف أي شيء.",
+    "runPreview": "معاينة",
+    "previewCovered": "مغطّى بالكامل: {{covered}} من {{requested}}.",
+    "previewShort": "نقص: يمكن تغطية {{covered}} فقط من {{requested}}.",
+    "previewNoLots": "لا توجد دفعة مؤهلة يمكن اقتراحها.",
+    "previewIneligible": "الدفعات المستبعدة",
+    "previewReason": "السبب",
+    "previewError": "تعذّر تشغيل المعاينة.",
+    "remainingShelfLife": "العمر المتبقي (أيام)"
   },
   "procedures": {
     "subtitle": "قائمة المواد القياسية لكل إجراء سريري، بإصدارات تُبقي الحالات السابقة مرتبطة بالبروتوكول الذي كان سارياً.",

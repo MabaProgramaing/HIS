@@ -1798,7 +1798,17 @@
       "RecallBlocked": "Blocked by recall",
       "BelowMinimumShelfLife": "Below minimum shelf life",
       "NotAvailableStatus": "Not available stock"
-    }
+    },
+    "preview": "Preview a pick",
+    "previewHint": "Asks the same endpoint the picker uses and shows what it would propose right now, without picking anything.",
+    "runPreview": "Preview",
+    "previewCovered": "Covered in full: {{covered}} of {{requested}}.",
+    "previewShort": "Short: only {{covered}} of {{requested}} can be covered.",
+    "previewNoLots": "No eligible batch could be proposed.",
+    "previewIneligible": "Passed over",
+    "previewReason": "Why",
+    "previewError": "The preview could not be run.",
+    "remainingShelfLife": "Shelf life left (days)"
   },
   "procedures": {
     "subtitle": "The standard material list for each clinical procedure, versioned so past cases stay bound to the protocol that was in force.",

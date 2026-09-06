@@ -41,3 +41,12 @@
 .inventory-empty {
   @include page.empty-state;
 }
+
+/* The preview form sits above its own results in a drawer, so it stacks rather than sitting in the
+   page's control grid. */
+.picking-policy__preview-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  margin-bottom: var(--gl-space-4);
+}
