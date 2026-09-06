@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, contentChildren, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TableModule, type TableLazyLoadEvent } from 'primeng/table';
 import { TranslateService } from '@ngx-translate/core';
+import { DataTableCellDirective } from './data-table-cell.directive';
 import type { DataTableColumn, SortChange, SortDirection } from './data-table.models';
 
 /**
@@ -13,7 +15,7 @@ import type { DataTableColumn, SortChange, SortDirection } from './data-table.mo
 @Component({
   selector: 'gl-data-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TableModule],
+  imports: [TableModule, NgTemplateOutlet],
   template: `
     <p-table
       [value]="tableValue()"
@@ -45,7 +47,13 @@ import type { DataTableColumn, SortChange, SortDirection } from './data-table.mo
       <ng-template #body let-row>
         <tr (click)="rowClick.emit(row)">
           @for (column of columns(); track column.key) {
-            <td>{{ cellValue(row, column) }}</td>
+            <td>
+              @if (cellTemplateFor(column); as tpl) {
+                <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
+              } @else {
+                {{ cellValue(row, column) }}
+              }
+            </td>
           }
         </tr>
       </ng-template>
@@ -73,6 +81,7 @@ export class DataTableComponent<T> {
   readonly sortChange = output<SortChange>();
   readonly rowClick = output<T>();
 
+  private readonly cellTemplates = contentChildren(DataTableCellDirective);
   private readonly translate = inject(TranslateService);
 
   // Falls back to the previous hardcoded string when the host app's own i18n catalog
@@ -86,6 +95,10 @@ export class DataTableComponent<T> {
 
   protected tableValue(): T[] {
     return this.items() as T[];
+  }
+
+  protected cellTemplateFor(column: DataTableColumn<T>) {
+    return this.cellTemplates().find((template) => template.glCell() === column.key)?.templateRef;
   }
 
   protected cellValue(row: T, column: DataTableColumn<T>): string {

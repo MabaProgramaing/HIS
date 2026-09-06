@@ -64,6 +64,7 @@ export * from './lib/ui/confirm-dialog/confirm-dialog.component';
 export * from './lib/ui/form-dialog/form-dialog.component';
 export * from './lib/ui/data-table/data-table.component';
 export * from './lib/ui/data-table/data-table.models';
+export * from './lib/ui/data-table/data-table-cell.directive';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';
