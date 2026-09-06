@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -57,6 +57,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SkeletonComponent,
     ReactiveFormsModule,
     FormsModule,
     CheckboxModule,
@@ -495,6 +496,19 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
               }
             </section>
           }
+        </div>
+      } @else {
+        <div class="app-detail">
+          <div class="app-detail__card">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="app-detail__card">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
+          </div>
         </div>
       }
     </gl-app-shell-layout>
