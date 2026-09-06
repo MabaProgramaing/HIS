@@ -5,9 +5,9 @@ using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Suppliers;
 
-public class SupplierScorecardHandlerTests : IDisposable
+public class SupplierScorecardHandlerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -57,7 +57,10 @@ public class SupplierScorecardHandlerTests : IDisposable
         Guid supplierId, Guid itemId, decimal orderedQuantity, DateTimeOffset createdAt, DateTimeOffset receivedAt,
         decimal? receivedQuantity = null, decimal? unitCost = null)
     {
-        var po = PurchaseOrder.Create($"PO-{Guid.NewGuid():N}", supplierId, _warehouseId);
+        // Unique, and inside the column's 32 characters. "PO-" plus a full N-format Guid is 35, which
+        // SQLite stored happily -- it does not enforce varchar lengths -- and Postgres rejects with
+        // 22001. Real numbers come from DocumentNumberGenerator and are nothing like this long.
+        var po = PurchaseOrder.Create($"PO-{Guid.NewGuid():N}"[..24], supplierId, _warehouseId);
         po.AddLine(itemId, orderedQuantity);
         po.Submit();
         po.Approve();
@@ -86,7 +89,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         return (po.Id, receipt.Id);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_SupplierWithNoActivity_ShowsInsufficientDataEverywhere()
     {
         var supplierId = CreateSupplier("NOACT");
@@ -106,7 +109,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Null(scorecard.OverallScore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_UnknownSupplier_ReturnsNotFound()
     {
         var result = await CreateGetHandler().Handle(new GetSupplierScorecardQuery(Guid.NewGuid()), CancellationToken.None);
@@ -114,7 +117,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.False(result.IsSuccess);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_DeliveryTimeliness_ComputesAverageDaysAndScore()
     {
         var supplierId = CreateSupplier("FAST1");
@@ -137,7 +140,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Equal(83, delivery.Score);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FulfillmentCompleteness_ComputesPercentAcrossLines()
     {
         var supplierId = CreateSupplier("PART1");
@@ -158,7 +161,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Equal(75m, fulfillment.FulfillmentPercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_PriceConsistency_SingleDataPointPerItem_FlaggedInsufficient()
     {
         var supplierId = CreateSupplier("ONEPRICE");
@@ -182,7 +185,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.NotNull(result.Value.OverallScore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_PriceConsistency_ConsistentPricing_ScoresHigh()
     {
         var supplierId = CreateSupplier("STABLE1");
@@ -202,7 +205,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Equal(100m, price.Score);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_PriceConsistency_VariablePricing_ScoresLowerThanStable()
     {
         var supplierId = CreateSupplier("VARY1");
@@ -223,7 +226,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.True(price.Score > 0m);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ListSupplierScorecards_SortsByOverallScoreDescendingNullsLast()
     {
         var goodSupplierId = CreateSupplier("GOOD1");
@@ -257,7 +260,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Null(result.Value.First(s => s.SupplierId == noActivitySupplierId).OverallScore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ListSupplierScorecards_ExcludesInactiveByDefault()
     {
         var activeSupplierId = CreateSupplier("ACTIVE1");
@@ -277,7 +280,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Contains(withInactiveResult.Value, s => s.SupplierId == inactiveSupplier.Id);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ListSupplierScorecards_NoSuppliers_ReturnsEmpty()
     {
         var result = await CreateListHandler().Handle(new ListSupplierScorecardsQuery(), CancellationToken.None);
@@ -286,5 +289,7 @@ public class SupplierScorecardHandlerTests : IDisposable
         Assert.Empty(result.Value);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

@@ -89,17 +89,15 @@ public sealed class RunAbcAnalysisCommandHandler(
         var from = new DateTimeOffset(request.PeriodStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var to = new DateTimeOffset(request.PeriodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
-        // Materialised before filtering on the timestamp: SQLite, used by the test fixture, cannot
-        // compare DateTimeOffset columns in a WHERE clause.
-        var issues = await dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.Type == InventoryTransactionType.Issue)
-            .Select(t => new { t.ItemId, t.Quantity, t.CreatedAt })
-            .ToListAsync(cancellationToken);
-
-        var consumedByItem = issues
-            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to)
+        // Filtered and totalled in the database. This used to read every Issue transaction ever
+        // recorded and then keep the period, because SQLite -- which only the test fixture uses --
+        // cannot compare DateTimeOffset in a WHERE clause. ABC analysis is run over a period by
+        // definition, so the whole history was never the question.
+        var consumedByItem = await dbContext.InventoryTransactions.AsNoTracking()
+            .Where(t => t.Type == InventoryTransactionType.Issue && t.CreatedAt >= from && t.CreatedAt <= to)
             .GroupBy(t => t.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+            .Select(g => new { ItemId = g.Key, Quantity = g.Sum(t => t.Quantity) })
+            .ToDictionaryAsync(g => g.ItemId, g => g.Quantity, cancellationToken);
 
         if (consumedByItem.Count == 0)
         {

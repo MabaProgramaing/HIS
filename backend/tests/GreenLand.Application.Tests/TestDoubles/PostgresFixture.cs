@@ -119,10 +119,45 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
         {
             admin.Open();
 
-            // A previous run in this process slot may have died before cleaning up.
-            using (var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", admin))
+            // Anything left by a run that was killed rather than finished. Without this they
+            // accumulate: a cancelled run leaves one database per fixture that was live at the
+            // time, and nothing else ever removes them.
+            // Only ones nothing is connected to, and dropped without FORCE. A second test run on the
+            // same server is a normal thing to do, and FORCE would terminate its sessions out from
+            // under it.
+            using (var list = new NpgsqlCommand(
+                """
+                SELECT d.datname FROM pg_database d
+                WHERE d.datname LIKE 'greenland_test%'
+                  AND NOT EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = d.datname)
+                """, admin))
+            using (var reader = list.ExecuteReader())
             {
-                drop.ExecuteNonQuery();
+                var stale = new List<string>();
+
+                while (reader.Read())
+                {
+                    stale.Add(reader.GetString(0));
+                }
+
+                reader.Close();
+
+                foreach (var database in stale)
+                {
+                    // A concurrent run may have connected to it between the query and here, which is
+                    // a reason to skip it rather than to stop.
+                    try
+                    {
+                        using var dropStale = new NpgsqlCommand(
+                            $"DROP DATABASE IF EXISTS \"{database}\"", admin);
+
+                        dropStale.ExecuteNonQuery();
+                    }
+                    catch (PostgresException)
+                    {
+                        // In use elsewhere; leave it.
+                    }
+                }
             }
 
             using var create = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", admin);
@@ -144,10 +179,21 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
         return name;
     }
 
+    /// <summary>
+    /// This fixture's own connection string.
+    ///
+    /// The pool is capped deliberately. Npgsql pools per connection string, each fixture has its
+    /// own database and therefore its own pool, and the server allows a hundred connections in
+    /// total; test classes running in parallel could otherwise exhaust the server between them and
+    /// fail with "sorry, too many clients already" -- a failure that would look like a bug in
+    /// whichever test happened to draw the short straw.
+    /// </summary>
+    private string ConnectionString => $"{ServerConnectionString};Database={_databaseName};Maximum Pool Size=6";
+
     private ApplicationDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql($"{ServerConnectionString};Database={_databaseName}")
+            .UseNpgsql(ConnectionString)
             .AddInterceptors(
                 new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
                 new DispatchDomainEventsInterceptor(new NoOpPublisher()))
@@ -170,8 +216,12 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
 
         _contexts.Clear();
 
-        // Every pooled connection to the database has to go before it can be dropped.
-        NpgsqlConnection.ClearAllPools();
+        // Only this fixture's pool: ClearAllPools would reach into every other fixture running in
+        // parallel and drop connections they are between uses of.
+        await using (var mine = new NpgsqlConnection(ConnectionString))
+        {
+            NpgsqlConnection.ClearPool(mine);
+        }
 
         await using var admin = new NpgsqlConnection($"{ServerConnectionString};Database=postgres");
         await admin.OpenAsync();

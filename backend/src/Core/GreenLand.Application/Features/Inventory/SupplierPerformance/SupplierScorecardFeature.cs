@@ -126,14 +126,15 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
 
         var supplierIds = suppliers.Select(s => s.Id).ToList();
 
-        // Materialised before the date filter: SQLite, used by the test fixture, cannot compare
-        // DateTimeOffset columns in a WHERE clause.
-        var orders = await dbContext.PurchaseOrders.AsNoTracking()
-            .Where(p => supplierIds.Contains(p.SupplierId))
-            .Select(p => new { p.Id, p.SupplierId, p.CreatedAt })
+        // The period is applied in the database. This used to load every purchase order ever raised
+        // against any of these suppliers and then keep the ones in range, because SQLite -- which
+        // only the test fixture uses -- cannot compare DateTimeOffset in a WHERE clause. Every query
+        // below is keyed off this set, so it decided the size of all of them.
+        var ordersInPeriod = await dbContext.PurchaseOrders.AsNoTracking()
+            .Where(p => supplierIds.Contains(p.SupplierId) && p.CreatedAt >= from && p.CreatedAt <= to)
+            .Select(p => new { p.Id, p.SupplierId })
             .ToListAsync(cancellationToken);
 
-        var ordersInPeriod = orders.Where(p => p.CreatedAt >= from && p.CreatedAt <= to).ToList();
         var orderIds = ordersInPeriod.Select(p => p.Id).ToList();
         var supplierByOrder = ordersInPeriod.ToDictionary(p => p.Id, p => p.SupplierId);
 

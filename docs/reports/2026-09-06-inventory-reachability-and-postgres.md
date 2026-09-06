@@ -93,14 +93,38 @@ gains the translation the workarounds can be deleted on a failing test rather th
 
 ---
 
+### 5. The queries the dashboard runs no longer read the whole ledger
+
+Five handlers filtered in memory what the database could have filtered. Four of them are the
+analytics and dashboard screens — the first thing every user opens.
+
+| Handler | Was | Now |
+|---|---|---|
+| `GetInventoryKpis` | The **entire** `InventoryTransactions` table, every call | Period in the `WHERE` clause |
+| `GetTopConsumedItems` | Every `Issue` transaction ever recorded | Filtered and `GROUP BY` in SQL |
+| `GetConsumptionTrend` | Same, then bucketed by month in memory | One row per month from SQL |
+| `GetStockMovementByWarehouse` | Every transaction in every active warehouse | One row per warehouse from SQL |
+| `GetIssuesList` | Three joins across all issue history, paged in memory | `WHERE` plus a server-side `LIMIT` |
+
+`InventoryTransaction.InboundTypes` became a public array so a query can use it — `Contains` renders
+as `IN (...)`, whereas the equivalent call to `IsInbound` cannot be translated and was itself forcing
+rows into memory.
+
+`PostgresFixture` builds the schema once per run and clones it with `CREATE DATABASE ... TEMPLATE`.
+`EnsureCreated` over this model builds 400-odd tables and takes about fifteen seconds; paying that
+per test would have made the approach unaffordable past a handful.
+
+**The cost, stated plainly:** those tests skip on a machine with no PostgreSQL, and the suite went
+from 21m11s to 26m45s. CI has to provide a server rather than rely on the skip.
+
+---
+
 ## Still open
 
-- **The 22 materialise-before-filter handlers.** Now unblocked — `PostgresFixture` exists, so the
-  affected handlers can be moved to server-side filtering with Postgres-backed tests. `GET
-  /inventory/analytics/kpis` and all three dashboard tiles still read the whole
-  `InventoryTransactions` table on every call, which is the first screen every user opens.
-- **`GetIssuesListQueryHandler` has no server-side `Take`** — you cannot page what you cannot order,
-  and it cannot order on `DateTimeOffset` under SQLite.
+- **The remaining materialise-before-filter handlers.** ABC classification and the supplier
+  scorecard are in progress; the rest are lower-traffic. Note the pattern exists in **106 files
+  codebase-wide** — the other modules inherit the same problem and it should be logged for them
+  rather than fixed silently here.
 - **No screenshot evidence, and no end-to-end walk** of requisition → PO → receipt → inspection →
   issue against the live database. Everything above is verified by compilers and tests, which is the
   standard that let a returns list ship a 500-on-every-request.
