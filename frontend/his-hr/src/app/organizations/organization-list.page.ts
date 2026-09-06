@@ -35,7 +35,7 @@ const PAGE_SIZE = 20;
       <div class="organization-list">
         <header class="organization-list__header">
           <h1>{{ 'orgs.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'orgs.list.new' | translate }}</gl-button>
+          <gl-button icon="pi pi-plus" (pressed)="openCreate()">{{ 'orgs.list.new' | translate }}</gl-button>
         </header>
 
         <div class="organization-list__search">

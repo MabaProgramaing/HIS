@@ -25,7 +25,7 @@ const PAGE_SIZE = 20;
       <div class="contract-list">
         <header class="contract-list__header">
           <h1>{{ 'workAuthorizations.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'workAuthorizations.list.new' | translate }}</gl-button>
+          <gl-button icon="pi pi-plus" (pressed)="openCreate()">{{ 'workAuthorizations.list.new' | translate }}</gl-button>
         </header>
 
         <div class="contract-list__filters">
