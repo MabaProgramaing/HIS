@@ -124,31 +124,21 @@
 }
 
 .eval-page__status-badge {
-  display: inline-block;
-  padding: 0.2em 0.6em;
-  border-radius: 999px;
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  background: color-mix(in srgb, var(--gl-color-text-muted) 15%, transparent);
-  color: var(--gl-color-text-muted);
+  @include layout.badge;
+}
 
-  &--success {
-    color: var(--gl-color-success);
-    background: var(--gl-color-success-light);
-  }
+.eval-page__status-badge--success {
+  @include layout.badge-tone('success');
+}
 
-  &--warning {
-    color: var(--gl-color-warning);
-    background: var(--gl-color-warning-light);
-  }
+.eval-page__status-badge--warning {
+  @include layout.badge-tone('warning');
+}
 
-  &--danger {
-    color: var(--gl-color-danger);
-    background: var(--gl-color-danger-light);
-  }
+.eval-page__status-badge--danger {
+  @include layout.badge-tone('danger');
+}
 
-  &--info {
-    color: var(--gl-color-info);
-    background: var(--gl-color-info-light);
-  }
+.eval-page__status-badge--info {
+  @include layout.badge-tone('info');
 }
