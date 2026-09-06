@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -23,6 +23,7 @@ import { EmployeeService } from './employee.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SkeletonComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -351,6 +352,19 @@ import { EmployeeService } from './employee.service';
               }
             }
           </section>
+        </div>
+      } @else {
+        <div class="employee-detail employee-detail--loading">
+          <div class="employee-detail__card">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="employee-detail__card">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
+          </div>
         </div>
       }
     </gl-app-shell-layout>
