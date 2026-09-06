@@ -1,0 +1,133 @@
+using GreenLand.Infrastructure.Repositories;
+using GreenLand.Persistence;
+using GreenLand.Persistence.Interceptors;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace GreenLand.Application.Tests.TestDoubles;
+
+/// <summary>
+/// A real PostgreSQL database, for the handful of things SQLite cannot answer.
+///
+/// This deliberately does *not* replace <see cref="SqliteInMemoryFixture"/>, which 398 test files
+/// use across every module. Postgres is slower and needs a server; making every test pay that to
+/// benefit a dozen would be a bad trade. Use this only where the question is specifically about
+/// behaviour SQLite gets wrong:
+///
+///   * <c>pg_advisory_xact_lock</c>, which SQLite cannot execute at all, so every inventory test
+///     runs with <see cref="NoOpInventoryConcurrencyLock"/> and every "lock first, then read"
+///     comment in the codebase is an unverified assertion.
+///   * <c>DateTimeOffset</c> comparison in WHERE and ORDER BY, which SQLite cannot translate --
+///     see <c>SqliteCannotTranslateDateTimeOffsetTests</c>. Twenty-two inventory handlers
+///     materialise a whole table to work around it.
+///
+/// Each instance gets its own database, so tests cannot see each other's rows and can run in
+/// parallel. Skips rather than fails when no server is reachable: see
+/// <see cref="RequiresPostgresFactAttribute"/>.
+/// </summary>
+public sealed class PostgresFixture : IAsyncDisposable, IDisposable
+{
+    private const string DefaultServer =
+        "Host=localhost;Port=5432;Username=postgres;Password=postgres;Include Error Detail=true";
+
+    private readonly string _databaseName;
+    private readonly List<ApplicationDbContext> _contexts = [];
+
+    public ApplicationDbContext DbContext { get; }
+
+    public UnitOfWork UnitOfWork { get; }
+
+    /// <summary>The real thing, not the no-op: this is the whole point of the fixture.</summary>
+    public InventoryConcurrencyLock ConcurrencyLock { get; }
+
+    public MutableDateTimeProvider DocumentNumberClock { get; } = new(DateTimeOffset.UtcNow);
+
+    public DocumentNumberGenerator DocumentNumberGenerator { get; }
+
+    /// <summary>Where the server is. Override to point CI at its own instance.</summary>
+    public static string ServerConnectionString =>
+        Environment.GetEnvironmentVariable("GREENLAND_TEST_POSTGRES") ?? DefaultServer;
+
+    public PostgresFixture()
+    {
+        _databaseName = $"greenland_test_{Guid.NewGuid():N}";
+
+        using (var admin = new NpgsqlConnection($"{ServerConnectionString};Database=postgres"))
+        {
+            admin.Open();
+            using var create = new NpgsqlCommand($"CREATE DATABASE \"{_databaseName}\"", admin);
+            create.ExecuteNonQuery();
+        }
+
+        DbContext = CreateContext();
+        DbContext.Database.EnsureCreated();
+
+        UnitOfWork = new UnitOfWork(DbContext);
+        ConcurrencyLock = new InventoryConcurrencyLock(DbContext);
+        DocumentNumberGenerator = new DocumentNumberGenerator(DbContext, DocumentNumberClock);
+    }
+
+    /// <summary>
+    /// A second, independent connection to the same database.
+    ///
+    /// Two contexts sharing one connection cannot contend for a lock -- they would be the same
+    /// session, and Postgres advisory locks are re-entrant within a session, so the test would pass
+    /// while proving nothing. Concurrency tests need this.
+    /// </summary>
+    public PostgresScope CreateScope()
+    {
+        var context = CreateContext();
+        var unitOfWork = new UnitOfWork(context);
+
+        return new PostgresScope(
+            context,
+            unitOfWork,
+            new InventoryConcurrencyLock(context),
+            new DocumentNumberGenerator(context, DocumentNumberClock));
+    }
+
+    private ApplicationDbContext CreateContext()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql($"{ServerConnectionString};Database={_databaseName}")
+            .AddInterceptors(
+                new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
+                new DispatchDomainEventsInterceptor(new NoOpPublisher()))
+            .Options;
+
+        var context = new ApplicationDbContext(options);
+        _contexts.Add(context);
+
+        return context;
+    }
+
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var context in _contexts)
+        {
+            await context.DisposeAsync();
+        }
+
+        _contexts.Clear();
+
+        // Every pooled connection to the database has to go before it can be dropped.
+        NpgsqlConnection.ClearAllPools();
+
+        await using var admin = new NpgsqlConnection($"{ServerConnectionString};Database=postgres");
+        await admin.OpenAsync();
+
+        await using var drop = new NpgsqlCommand(
+            $"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", admin);
+
+        await drop.ExecuteNonQueryAsync();
+    }
+}
+
+/// <summary>One independent database session: its own context, unit of work and lock.</summary>
+public sealed record PostgresScope(
+    ApplicationDbContext DbContext,
+    UnitOfWork UnitOfWork,
+    InventoryConcurrencyLock ConcurrencyLock,
+    DocumentNumberGenerator DocumentNumberGenerator);

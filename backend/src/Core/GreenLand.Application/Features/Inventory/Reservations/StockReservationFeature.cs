@@ -419,7 +419,16 @@ public sealed class ExpireStaleReservationsCommandHandler(
             .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt != null)
             .ToListAsync(cancellationToken);
 
-        var stale = expiringReservations.Where(r => r.IsExpired(now)).ToList();
+        // Ordered by the lock key, which is what stops two concurrent sweeps deadlocking. Each
+        // advisory lock is transaction-scoped and so is held until the whole sweep commits; taking
+        // them in an order that depends on how Postgres happened to return the rows means one sweep
+        // can hold (A) wanting (B) while the other holds (B) wanting (A). A single global order
+        // makes that impossible. Invisible on SQLite, where the lock is a no-op.
+        var stale = expiringReservations
+            .Where(r => r.IsExpired(now))
+            .OrderBy(r => r.ItemId)
+            .ThenBy(r => r.WarehouseId)
+            .ToList();
 
         foreach (var reservation in stale)
         {
