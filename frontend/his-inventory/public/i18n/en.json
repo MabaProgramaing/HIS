@@ -1393,7 +1393,8 @@
       "inspect": "Inspect",
       "emptyTitle": "Nothing awaiting inspection",
       "emptySubtitle": "Every received batch has been inspected.",
-      "loadError": "Could not load the inspection worklist."
+      "loadError": "Could not load the inspection worklist.",
+      "pendingTab": "Awaiting inspection"
     },
     "form": {
       "title": "Record inspection",
@@ -1453,6 +1454,28 @@
       "emptySubtitle": "Nothing has been returned to a supplier yet.",
       "notFound": "This supplier return was not found.",
       "loadError": "Could not load supplier returns."
+    },
+    "inspectionStatus": {
+      "Draft": "Draft",
+      "Completed": "Completed"
+    },
+    "register": {
+      "title": "Recorded inspections",
+      "inspector": "Inspector",
+      "inspectedAt": "Inspected",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "outcome": "Outcome",
+      "disposition": "Disposition",
+      "setDisposition": "Set disposition",
+      "setDispositionHint": "This records where the rejected material goes. It does not move any stock: quarantined material leaves that bucket only through a supplier return or a release.",
+      "dispositionSet": "Disposition recorded.",
+      "pendingDisposition": "{{count}} rejected line(s) still awaiting a disposition.",
+      "lineActions": "Actions for {{item}}",
+      "emptyTitle": "No inspections recorded yet",
+      "emptySubtitle": "Inspections appear here once a receipt has been inspected.",
+      "loadError": "The inspection could not be loaded.",
+      "actionError": "The action could not be completed."
     }
   },
   "invoiceMatching": {

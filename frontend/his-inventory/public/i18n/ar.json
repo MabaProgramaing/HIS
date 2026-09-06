@@ -1393,7 +1393,8 @@
       "inspect": "فحص",
       "emptyTitle": "لا شيء بانتظار الفحص",
       "emptySubtitle": "تم فحص كل الدفعات المستلمة.",
-      "loadError": "تعذر تحميل قائمة الفحص."
+      "loadError": "تعذر تحميل قائمة الفحص.",
+      "pendingTab": "بانتظار الفحص"
     },
     "form": {
       "title": "تسجيل الفحص",
@@ -1453,6 +1454,28 @@
       "emptySubtitle": "لم يتم إرجاع أي شيء لمورد بعد.",
       "notFound": "لم يُعثر على المرتجع.",
       "loadError": "تعذر تحميل المرتجعات."
+    },
+    "inspectionStatus": {
+      "Draft": "مسودة",
+      "Completed": "مكتمل"
+    },
+    "register": {
+      "title": "الفحوصات المسجّلة",
+      "inspector": "الفاحص",
+      "inspectedAt": "تاريخ الفحص",
+      "accepted": "المقبول",
+      "rejected": "المرفوض",
+      "outcome": "النتيجة",
+      "disposition": "التصرّف",
+      "setDisposition": "تحديد التصرّف",
+      "setDispositionHint": "يسجّل هذا وجهة المواد المرفوضة، ولا يحرّك أي مخزون: المواد المحجوزة لا تغادر الحجر إلا بمرتجع للمورّد أو بإفراج.",
+      "dispositionSet": "تم تسجيل التصرّف.",
+      "pendingDisposition": "{{count}} سطر مرفوض بانتظار تحديد التصرّف.",
+      "lineActions": "إجراءات {{item}}",
+      "emptyTitle": "لا توجد فحوصات مسجّلة بعد",
+      "emptySubtitle": "تظهر الفحوصات هنا بعد فحص أي استلام.",
+      "loadError": "تعذّر تحميل الفحص.",
+      "actionError": "تعذّر إتمام الإجراء."
     }
   },
   "invoiceMatching": {

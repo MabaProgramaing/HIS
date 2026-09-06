@@ -117,6 +117,12 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./quality/inspection-worklist.page').then((m) => m.InspectionWorklistPage),
       },
       {
+        path: 'quality-inspections/:id',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:inspect:read' },
+        loadComponent: () => import('./quality/inspection-detail.page').then((m) => m.InspectionDetailPage),
+      },
+      {
         path: 'quarantine',
         canActivate: [permissionGuard],
         data: { permission: 'inventory:inspect:read' },

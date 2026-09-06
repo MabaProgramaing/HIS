@@ -64,3 +64,9 @@
 .inventory-empty {
   @include page.empty-state;
 }
+
+.inspection-worklist__load-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--gl-space-3) 0;
+}

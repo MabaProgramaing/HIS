@@ -296,7 +296,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                       <th>{{ 'common.item' | translate }}</th>
                       <th>{{ 'common.warehouse' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.onHand' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'replenishment.reorderPoint' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'consignment.reorderPoint' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.onOrder' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.dailyUse' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.leadTime' | translate }}</th>
