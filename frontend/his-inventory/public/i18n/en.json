@@ -2530,7 +2530,22 @@
       "Draft": "Draft",
       "Active": "Active",
       "Terminated": "Terminated"
-    }
+    },
+    "addLine": "Add priced item",
+    "lineAdded": "Priced item added",
+    "addVolumeBreak": "Add volume break",
+    "volumeBreakAdded": "Volume break added",
+    "minimumQuantity": "Minimum quantity",
+    "breakPrice": "Price at this quantity",
+    "reprice": "Reprice",
+    "repriced": "Price superseded",
+    "newPrice": "New price",
+    "terminate": "Terminate",
+    "terminated": "Contract terminated",
+    "terminationReason": "Reason",
+    "terminateConfirmTitle": "Terminate this contract?",
+    "terminateConfirmMessage": "Its prices stop applying to new orders. Orders already raised under it are unaffected.",
+    "actionError": "Could not complete that"
   },
   "specReports": {
     "subtitle": "Stock aging, turnover, purchasing and open commitments. Values use the maintained weighted-average cost, and lines with no recorded cost are shown as unknown rather than zero.",
