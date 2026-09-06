@@ -5401,6 +5401,11 @@
       "rehire": "Rehire",
       "deactivateRecord": "Deactivate Record",
       "activateRecord": "Activate Record",
+      "tabs": {
+        "personal": "Personal & Contact",
+        "employment": "Employment",
+        "access": "Account & Access"
+      },
       "duplicates": {
         "title": "Possible Duplicates",
         "empty": "No duplicate employees detected.",

@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -23,11 +22,11 @@ import { EmployeeService } from './employee.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     SkeletonComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
-    SelectModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -57,301 +56,303 @@ import { EmployeeService } from './employee.service';
             </div>
           </header>
 
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.duplicates.title' | translate }}</h2>
-            @if (duplicates().length === 0) {
-              <p class="employee-detail__subtitle">{{ 'employees.detail.duplicates.empty' | translate }}</p>
-            } @else {
-              <ul>
-                @for (candidate of duplicates(); track candidate.employeeId) {
-                  <li>
-                    {{ candidate.fullName }} ({{ candidate.employeeNumber }}) — {{ candidate.dateOfBirth }} ·
-                    {{ 'employees.detail.duplicates.matchedOn' | translate }}: {{ candidate.matchedOn.join(', ') }}
-                  </li>
-                }
-              </ul>
-            }
-          </section>
+          <div class="employee-detail__tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="employee-detail__tab"
+              [class.employee-detail__tab--active]="activeTab() === 'personal'"
+              (click)="activeTab.set('personal')"
+            >
+              <i class="pi pi-user" aria-hidden="true"></i>
+              {{ 'employees.detail.tabs.personal' | translate }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="employee-detail__tab"
+              [class.employee-detail__tab--active]="activeTab() === 'employment'"
+              (click)="activeTab.set('employment')"
+            >
+              <i class="pi pi-briefcase" aria-hidden="true"></i>
+              {{ 'employees.detail.tabs.employment' | translate }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="employee-detail__tab"
+              [class.employee-detail__tab--active]="activeTab() === 'access'"
+              (click)="activeTab.set('access')"
+            >
+              <i class="pi pi-key" aria-hidden="true"></i>
+              {{ 'employees.detail.tabs.access' | translate }}
+            </button>
+          </div>
 
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.personal.title' | translate }}</h2>
+          @if (activeTab() === 'personal') {
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.duplicates.title' | translate }}</h2>
+              @if (duplicates().length === 0) {
+                <p class="employee-detail__subtitle">{{ 'employees.detail.duplicates.empty' | translate }}</p>
+              } @else {
+                <ul>
+                  @for (candidate of duplicates(); track candidate.employeeId) {
+                    <li>
+                      {{ candidate.fullName }} ({{ candidate.employeeNumber }}) — {{ candidate.dateOfBirth }} ·
+                      {{ 'employees.detail.duplicates.matchedOn' | translate }}: {{ candidate.matchedOn.join(', ') }}
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
 
-            <div [formGroup]="personalForm" class="employee-detail__form">
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.firstName' | translate" formControlName="firstName" [required]="true" />
-                <gl-input [label]="'employees.fields.lastName' | translate" formControlName="lastName" [required]="true" />
-              </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.middleName' | translate" formControlName="middleName" />
-                <gl-input [label]="'employees.fields.arabicFullName' | translate" formControlName="arabicFullName" dir="rtl" />
-              </div>
-              <div class="employee-detail__row">
-                <label class="employee-detail__field" for="emp-gender-1">
-                  {{ 'employees.fields.gender' | translate }}
-                  <p-select
-                    inputId="emp-gender-1"
-                    formControlName="gender"
-                    [options]="genderOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.personal.title' | translate }}</h2>
+
+              <div [formGroup]="personalForm" class="employee-detail__form">
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.firstName' | translate" formControlName="firstName" [required]="true" />
+                  <gl-input [label]="'employees.fields.lastName' | translate" formControlName="lastName" [required]="true" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.middleName' | translate" formControlName="middleName" />
+                  <gl-input [label]="'employees.fields.arabicFullName' | translate" formControlName="arabicFullName" dir="rtl" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-select [label]="'employees.fields.gender' | translate" formControlName="gender" [options]="genderOptions()" optionLabel="label" optionValue="value" />
+                  <gl-input
+                    type="date"
+                    [label]="'employees.fields.dateOfBirth' | translate"
+                    formControlName="dateOfBirth"
+                    [required]="true"
+                    placeholder="YYYY-MM-DD"
                   />
-                </label>
-                <gl-input
-                  type="date"
-                  [label]="'employees.fields.dateOfBirth' | translate"
-                  formControlName="dateOfBirth"
-                  [required]="true"
-                  placeholder="YYYY-MM-DD"
-                />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.preferredName' | translate" formControlName="preferredName" />
+                  <gl-input [label]="'employees.fields.nationality' | translate" formControlName="nationality" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.nationalId' | translate" formControlName="nationalId" />
+                  <gl-input [label]="'employees.fields.passportNumber' | translate" formControlName="passportNumber" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.maritalStatus' | translate" formControlName="maritalStatus" />
+                </div>
+                <div class="employee-detail__form-actions">
+                  <gl-button [loading]="savingPersonal()" [disabled]="personalForm.invalid" (pressed)="savePersonal()">
+                    {{ 'employees.detail.personal.submit' | translate }}
+                  </gl-button>
+                </div>
               </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.preferredName' | translate" formControlName="preferredName" />
-                <gl-input [label]="'employees.fields.nationality' | translate" formControlName="nationality" />
-              </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.nationalId' | translate" formControlName="nationalId" />
-                <gl-input [label]="'employees.fields.passportNumber' | translate" formControlName="passportNumber" />
-              </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.maritalStatus' | translate" formControlName="maritalStatus" />
-              </div>
-              <div class="employee-detail__form-actions">
-                <gl-button [loading]="savingPersonal()" [disabled]="personalForm.invalid" (pressed)="savePersonal()">
-                  {{ 'employees.detail.personal.submit' | translate }}
-                </gl-button>
-              </div>
-            </div>
-          </section>
+            </section>
 
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.contact.title' | translate }}</h2>
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.contact.title' | translate }}</h2>
 
-            <div [formGroup]="contactForm" class="employee-detail__form">
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.phone' | translate" formControlName="phoneNumber" />
-                <gl-input [label]="'employees.fields.mobile' | translate" formControlName="mobileNumber" />
+              <div [formGroup]="contactForm" class="employee-detail__form">
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.phone' | translate" formControlName="phoneNumber" />
+                  <gl-input [label]="'employees.fields.mobile' | translate" formControlName="mobileNumber" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.personalEmail' | translate" formControlName="personalEmail" type="email" />
+                  <gl-input [label]="'employees.fields.workEmail' | translate" formControlName="workEmail" type="email" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'common.address' | translate" formControlName="addressLine" />
+                  <gl-input [label]="'common.city' | translate" formControlName="city" />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-input [label]="'common.country' | translate" formControlName="country" />
+                </div>
+                <div class="employee-detail__form-actions">
+                  <gl-button [loading]="savingContact()" [disabled]="contactForm.invalid" (pressed)="saveContact()">
+                    {{ 'employees.detail.contact.submit' | translate }}
+                  </gl-button>
+                </div>
               </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.personalEmail' | translate" formControlName="personalEmail" type="email" />
-                <gl-input [label]="'employees.fields.workEmail' | translate" formControlName="workEmail" type="email" />
-              </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'common.address' | translate" formControlName="addressLine" />
-                <gl-input [label]="'common.city' | translate" formControlName="city" />
-              </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'common.country' | translate" formControlName="country" />
-              </div>
-              <div class="employee-detail__form-actions">
-                <gl-button [loading]="savingContact()" [disabled]="contactForm.invalid" (pressed)="saveContact()">
-                  {{ 'employees.detail.contact.submit' | translate }}
-                </gl-button>
-              </div>
-            </div>
-          </section>
+            </section>
+          }
 
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.account.title' | translate }}</h2>
+          @if (activeTab() === 'employment') {
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.transfer.title' | translate }}</h2>
 
-            <p class="employee-detail__subtitle">
-              {{ 'employees.detail.account.description' | translate }}
-            </p>
-            <div class="employee-detail__status-row">
-              <label class="employee-detail__field" for="emp-appUser">
-                {{ 'employees.fields.linkedUser' | translate }}
-                <p-select
-                inputId="emp-appUser"
-                [ngModel]="appUserId()"
-                (ngModelChange)="appUserId.set($event)"
-                [options]="userOptions()"
-                optionLabel="label"
-                optionValue="value"
-                [filter]="true"
-                [showClear]="true"
-                [placeholder]="'employees.detail.account.noLinkedAccount' | translate"
-                fluid
-              />
-            </label>
-              <gl-button [loading]="savingAppUser()" (pressed)="saveAppUser()">{{ 'employees.detail.account.submit' | translate }}</gl-button>
-            </div>
-          </section>
-
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.transfer.title' | translate }}</h2>
-
-            <div [formGroup]="transferForm" class="employee-detail__form">
-              <div class="employee-detail__row">
-                <label class="employee-detail__field" for="emp-facilityId-2">
-                  {{ 'common.facility' | translate }}
-                  <p-select
-                inputId="emp-facilityId-2"
-                formControlName="facilityId"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'employees.placeholders.selectFacility' | translate"
-                fluid
-              />
-            </label>
-                <label class="employee-detail__field" for="emp-orgUnitId-3">
-                  {{ 'employees.fields.orgUnit' | translate }}
-                  <p-select
-                inputId="emp-orgUnitId-3"
-                formControlName="orgUnitId"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'employees.placeholders.selectOrgUnit' | translate"
-                fluid
-              />
-            </label>
-              </div>
-              <div class="employee-detail__row">
-                <label class="employee-detail__field" for="employee-detail-new-position">
-                  {{ 'employees.fields.newPosition' | translate }} <span class="employee-detail__required" aria-hidden="true">*</span>
-                  <p-select
-                    inputId="employee-detail-new-position"
+              <div [formGroup]="transferForm" class="employee-detail__form">
+                <div class="employee-detail__row">
+                  <gl-select
+                    [label]="'common.facility' | translate"
+                    formControlName="facilityId"
+                    [options]="facilities()"
+                    optionLabel="name"
+                    optionValue="id"
+                    [placeholder]="'employees.placeholders.selectFacility' | translate"
+                  />
+                  <gl-select
+                    [label]="'employees.fields.orgUnit' | translate"
+                    formControlName="orgUnitId"
+                    [options]="orgUnits()"
+                    optionLabel="name"
+                    optionValue="id"
+                    [placeholder]="'employees.placeholders.selectOrgUnit' | translate"
+                  />
+                </div>
+                <div class="employee-detail__row">
+                  <gl-select
+                    [label]="'employees.fields.newPosition' | translate"
                     formControlName="newPositionId"
+                    [required]="true"
                     [options]="positionOptions()"
                     optionLabel="label"
                     optionValue="value"
                     [placeholder]="'employees.placeholders.selectVacantPosition' | translate"
                     [filter]="true"
-                    fluid
                   />
-                </label>
-                <label class="employee-detail__field" for="emp-newManagerId-4">
-                  {{ 'employees.fields.newManager' | translate }}
-                  <p-select
-                inputId="emp-newManagerId-4"
-                formControlName="newManagerId"
-                [options]="managers()"
-                optionLabel="fullName"
-                optionValue="id"
-                [placeholder]="'employees.placeholders.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-              </div>
-              <div class="employee-detail__row">
-                <gl-input [label]="'employees.fields.fte' | translate" formControlName="fte" type="number" [required]="true" />
-                <gl-input
-                  type="date"
-                  [label]="'employees.fields.effectiveDate' | translate"
-                  formControlName="effectiveDate"
-                  [required]="true"
-                  placeholder="YYYY-MM-DD"
-                />
-              </div>
-              <div class="employee-detail__row">
-                <gl-input
-                  [label]="'employees.fields.reason' | translate"
-                  formControlName="reason"
-                  placeholder="e.g. Promotion, Department transfer"
-                />
-                <label class="employee-detail__field" for="emp-changeType-5">
-                  {{ 'employees.fields.changeType' | translate }}
-                  <p-select
-                inputId="emp-changeType-5"
-                formControlName="changeType"
-                [options]="changeTypeOptions()"
-                optionLabel="label"
-                optionValue="value"
-                [placeholder]="'employees.placeholders.unclassified' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-              </div>
-              <div class="employee-detail__form-actions">
-                <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="transfer()">
-                  {{ 'employees.detail.transfer.submit' | translate }}
-                </gl-button>
-              </div>
-            </div>
-          </section>
-
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.status.title' | translate }}</h2>
-
-            <div class="employee-detail__status-row">
-              <label class="employee-detail__field" for="emp-sel-6">
-                {{ 'common.status' | translate }}
-                <p-select
-                inputId="emp-sel-6"
-                [ngModel]="selectedStatus()"
-                (ngModelChange)="selectedStatus.set($event)"
-                [options]="employmentStatusOptions()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-              <gl-button [loading]="changingStatus()" (pressed)="changeStatus()">{{ 'employees.detail.status.submit' | translate }}</gl-button>
-            </div>
-          </section>
-
-          <section class="employee-detail__card">
-            <h2 class="employee-detail__card-title">{{ 'employees.detail.access.title' | translate }}</h2>
-
-            @if (accessStatus(); as status) {
-              @if (status.userId) {
-                <p>
-                  {{ 'employees.detail.access.linkedTo' | translate }} <strong>{{ status.username }}</strong> —
-                  <strong>{{ (status.isUserActive ? 'common.active' : 'common.inactive') | translate }}</strong>
-                </p>
-                <div class="employee-detail__status-row">
-                  <gl-button variant="secondary" [loading]="accessActionLoading()" (pressed)="unlinkAccess()">
-                    {{ 'employees.detail.access.unlink' | translate }}
-                  </gl-button>
-                  <gl-button variant="danger" [loading]="accessActionLoading()" [disabled]="!status.isUserActive" (pressed)="revokeAccess()">
-                    {{ 'employees.detail.access.revoke' | translate }}
-                  </gl-button>
+                  <gl-select
+                    [label]="'employees.fields.newManager' | translate"
+                    formControlName="newManagerId"
+                    [options]="managers()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    [placeholder]="'employees.placeholders.noneOption' | translate"
+                    [showClear]="true"
+                  />
                 </div>
-              } @else {
-                <p class="employee-detail__subtitle">{{ 'employees.detail.access.noAccount' | translate }}</p>
-
+                <div class="employee-detail__row">
+                  <gl-input [label]="'employees.fields.fte' | translate" formControlName="fte" type="number" [required]="true" />
+                  <gl-input
+                    type="date"
+                    [label]="'employees.fields.effectiveDate' | translate"
+                    formControlName="effectiveDate"
+                    [required]="true"
+                    placeholder="YYYY-MM-DD"
+                  />
+                </div>
                 <div class="employee-detail__row">
                   <gl-input
-                    [label]="'employees.fields.existingUserId' | translate"
-                    [(ngModel)]="linkUserIdInput"
-                    [ngModelOptions]="{ standalone: true }"
-                    [placeholder]="'employees.placeholders.userGuid' | translate"
+                    [label]="'employees.fields.reason' | translate"
+                    formControlName="reason"
+                    placeholder="e.g. Promotion, Department transfer"
                   />
-                  <div class="employee-detail__status-row">
-                    <gl-button variant="secondary" [loading]="accessActionLoading()" [disabled]="!linkUserIdInput" (pressed)="linkAccess()">
-                      {{ 'employees.detail.access.linkExisting' | translate }}
-                    </gl-button>
-                  </div>
-                </div>
-
-                <div class="employee-detail__row">
-                  <gl-input
-                    [label]="'employees.fields.newUsername' | translate"
-                    [(ngModel)]="provisionUsernameInput"
-                    [ngModelOptions]="{ standalone: true }"
-                  />
-                  <gl-input
-                    [label]="'employees.fields.newPassword' | translate"
-                    type="password"
-                    [(ngModel)]="provisionPasswordInput"
-                    [ngModelOptions]="{ standalone: true }"
+                  <gl-select
+                    [label]="'employees.fields.changeType' | translate"
+                    formControlName="changeType"
+                    [options]="changeTypeOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [placeholder]="'employees.placeholders.unclassified' | translate"
+                    [showClear]="true"
                   />
                 </div>
                 <div class="employee-detail__form-actions">
-                  <gl-button
-                    [loading]="accessActionLoading()"
-                    [disabled]="!provisionUsernameInput || !provisionPasswordInput"
-                    (pressed)="provisionAccess()"
-                  >
-                    {{ 'employees.detail.access.provisionNew' | translate }}
+                  <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="transfer()">
+                    {{ 'employees.detail.transfer.submit' | translate }}
                   </gl-button>
                 </div>
+              </div>
+            </section>
+
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.status.title' | translate }}</h2>
+
+              <div class="employee-detail__status-row">
+                <gl-select
+                  [label]="'common.status' | translate"
+                  [ngModel]="selectedStatus()"
+                  (ngModelChange)="selectedStatus.set($event)"
+                  [options]="employmentStatusOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                />
+                <gl-button [loading]="changingStatus()" (pressed)="changeStatus()">{{ 'employees.detail.status.submit' | translate }}</gl-button>
+              </div>
+            </section>
+          }
+
+          @if (activeTab() === 'access') {
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.account.title' | translate }}</h2>
+
+              <p class="employee-detail__subtitle">
+                {{ 'employees.detail.account.description' | translate }}
+              </p>
+              <div class="employee-detail__status-row">
+                <gl-select
+                  [label]="'employees.fields.linkedUser' | translate"
+                  [ngModel]="appUserId()"
+                  (ngModelChange)="appUserId.set($event)"
+                  [options]="userOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [filter]="true"
+                  [showClear]="true"
+                  [placeholder]="'employees.detail.account.noLinkedAccount' | translate"
+                />
+                <gl-button [loading]="savingAppUser()" (pressed)="saveAppUser()">{{ 'employees.detail.account.submit' | translate }}</gl-button>
+              </div>
+            </section>
+
+            <section class="employee-detail__card">
+              <h2 class="employee-detail__card-title">{{ 'employees.detail.access.title' | translate }}</h2>
+
+              @if (accessStatus(); as status) {
+                @if (status.userId) {
+                  <p>
+                    {{ 'employees.detail.access.linkedTo' | translate }} <strong>{{ status.username }}</strong> —
+                    <strong>{{ (status.isUserActive ? 'common.active' : 'common.inactive') | translate }}</strong>
+                  </p>
+                  <div class="employee-detail__status-row">
+                    <gl-button variant="secondary" [loading]="accessActionLoading()" (pressed)="unlinkAccess()">
+                      {{ 'employees.detail.access.unlink' | translate }}
+                    </gl-button>
+                    <gl-button variant="danger" [loading]="accessActionLoading()" [disabled]="!status.isUserActive" (pressed)="revokeAccess()">
+                      {{ 'employees.detail.access.revoke' | translate }}
+                    </gl-button>
+                  </div>
+                } @else {
+                  <p class="employee-detail__subtitle">{{ 'employees.detail.access.noAccount' | translate }}</p>
+
+                  <div class="employee-detail__row">
+                    <gl-input
+                      [label]="'employees.fields.existingUserId' | translate"
+                      [(ngModel)]="linkUserIdInput"
+                      [ngModelOptions]="{ standalone: true }"
+                      [placeholder]="'employees.placeholders.userGuid' | translate"
+                    />
+                    <div class="employee-detail__status-row">
+                      <gl-button variant="secondary" [loading]="accessActionLoading()" [disabled]="!linkUserIdInput" (pressed)="linkAccess()">
+                        {{ 'employees.detail.access.linkExisting' | translate }}
+                      </gl-button>
+                    </div>
+                  </div>
+
+                  <div class="employee-detail__row">
+                    <gl-input
+                      [label]="'employees.fields.newUsername' | translate"
+                      [(ngModel)]="provisionUsernameInput"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <gl-input
+                      [label]="'employees.fields.newPassword' | translate"
+                      type="password"
+                      [(ngModel)]="provisionPasswordInput"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </div>
+                  <div class="employee-detail__form-actions">
+                    <gl-button
+                      [loading]="accessActionLoading()"
+                      [disabled]="!provisionUsernameInput || !provisionPasswordInput"
+                      (pressed)="provisionAccess()"
+                    >
+                      {{ 'employees.detail.access.provisionNew' | translate }}
+                    </gl-button>
+                  </div>
+                }
               }
-            }
-          </section>
+            </section>
+          }
         </div>
       } @else {
         <div class="employee-detail employee-detail--loading">
@@ -400,6 +401,7 @@ export class EmployeeDetailPage {
       label: this.translate.instant(`employees.types.transferChangeTypes.${c.translationKey}`),
     }));
   });
+  protected readonly activeTab = signal<'personal' | 'employment' | 'access'>('personal');
   protected readonly employee = signal<Employee | null>(null);
   protected readonly duplicates = signal<DuplicateEmployee[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
