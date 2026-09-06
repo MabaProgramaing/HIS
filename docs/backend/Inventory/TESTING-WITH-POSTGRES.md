@@ -86,3 +86,23 @@ does:
 Separately, on bare Windows Server the frontend's Jest run fails with a misleading
 `Preset ../jest.preset.js not found`. The real cause is the `unrs-resolver` native module failing to
 load for want of the VC++ runtime: `winget install Microsoft.VCRedist.2015+.x64`.
+
+## Running the API locally
+
+Redis is a **hard startup dependency**: `ConnectionMultiplexer.Connect` is resolved eagerly in
+`AddInfrastructure`, so without it the API dies partway through seeding — after the roles and
+bootstrap admin have been written. Redis has no current Windows build; Memurai is the maintained
+drop-in (`winget install --id Memurai.MemuraiDeveloper`, runs as a service on 6379). Do not install
+`Redis.Redis` from winget — that is the abandoned 2016 MSOpenTech port.
+
+```bash
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080 \
+  dotnet run --project src/Presentation/GreenLand.API --no-launch-profile
+```
+
+Then `admin` / `admin123` (from `appsettings.Development.json`) at
+`POST /api/v1/auth/login`.
+
+`/health/live` should be Healthy. `/health/ready` reports **Degraded** on a fresh instance and that
+is correct: the workflow heartbeat checks report "never ticked yet" rather than fabricating a healthy
+answer they have no evidence for.

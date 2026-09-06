@@ -117,6 +117,42 @@ per test would have made the approach unaffordable past a handful.
 **The cost, stated plainly:** those tests skip on a machine with no PostgreSQL, and the suite went
 from 21m11s to 26m45s. CI has to provide a server rather than rely on the skip.
 
+### 6. The system was actually run, for the first time
+
+Everything above this point was verified by compilers and tests. This is the part that was not.
+
+PostgreSQL 18.6 and Memurai (Redis-compatible, since Redis has no current Windows build) were
+installed locally, the API started against them on `:5080`, the identity seeder ran, and admin
+logged in. `/health/live` reports Healthy; `/health/ready` reports Degraded, which is correct on a
+fresh instance — the workflow heartbeats report "never ticked yet" rather than fabricating a healthy
+answer, exactly as their comments say they should.
+
+**Redis is a hard startup dependency, not a soft one.** `ConnectionMultiplexer.Connect` is resolved
+eagerly in `AddInfrastructure`, so with no Redis the API dies during seeding — after writing roles
+and the bootstrap admin. For something used as a cache, that is worth knowing before a deployment
+discovers it.
+
+Every endpoint behind today's work answered with real seeded data:
+
+| Endpoint | Result |
+|---|---|
+| `analytics/kpis` | 200 — turnover 0.16x, days of stock 2339.2, availability 72.73% |
+| `dashboard/consumption-trend`, `top-consumed-items`, `stock-movement-by-warehouse` | 200 |
+| `ledger/issues` | 200 |
+| `returns` | 200 — the list that used to 500 on every request |
+| `quality-inspections` | 200 |
+| `classification/abc-analysis` | 200 — 1 item analysed, class A, value 290 |
+| `supplier-scorecards` | 200 — 3 rated, 1 unrated |
+| `warehouses/{id}/locations/putaway-suggestion` | 200 — proposes COLD-F1 (vaccine fridge) |
+| `picking-policies/suggest` | 200 — FEFO, 90-day shelf-life floor |
+| `replenishment/suggestions`, `logical-kits`, `purchase-orders` | 200, all with seeded rows |
+
+The last four matter most: they are the endpoints behind screens built today, including two client
+methods written from scratch. They return data, so those screens have something to show.
+
+This is the first evidence that any of it runs. It is still not a walk through the UI, and there are
+still no screenshots.
+
 ---
 
 ## Still open
@@ -125,9 +161,11 @@ from 21m11s to 26m45s. CI has to provide a server rather than rely on the skip.
   scorecard are in progress; the rest are lower-traffic. Note the pattern exists in **106 files
   codebase-wide** — the other modules inherit the same problem and it should be logged for them
   rather than fixed silently here.
-- **No screenshot evidence, and no end-to-end walk** of requisition → PO → receipt → inspection →
-  issue against the live database. Everything above is verified by compilers and tests, which is the
-  standard that let a returns list ship a 500-on-every-request.
+- **No screenshot evidence, and no walk through the UI.** The API demonstrably runs and its
+  inventory endpoints answer with real data (section 6), but nobody has driven requisition → PO →
+  receipt → inspection → issue through the screens. That remains the only check that would catch
+  what compilers and tests cannot — the standard that let a returns list ship a 500 on every
+  request.
 - **54 queries with no test references**, notably the reference-data list queries the whole UI
   depends on.
 - **Three supplier-scorecard endpoints, two DTOs, two calculation paths.** Pick one.
