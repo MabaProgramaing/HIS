@@ -953,6 +953,11 @@
       "post": "ترحيل",
       "cancelRun": "إلغاء الدورة",
       "reverse": "عكس الدورة",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "history": "سجل الاعتمادات",
+        "payslips": "قسائم الرواتب"
+      },
       "decisionTitle": "القرار ({{stage}})",
       "approvingAs": "الموافقة كـ:",
       "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
@@ -5274,6 +5279,10 @@
     },
     "detail": {
       "caseTitle": "قضية تأديبية",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "actions": "الإجراءات التأديبية"
+      },
       "startInvestigation": "بدء التحقيق",
       "scheduleHearing": "جدولة جلسة الاستماع",
       "recordDecision": "تسجيل القرار",
@@ -6429,6 +6438,11 @@
       "title": "{{name}} — حالة إنهاء خدمة",
       "reason": "السبب",
       "lastWorkingDate": "آخر يوم عمل",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "clearance": "قائمة براءة الذمة",
+        "settlement": "التسوية النهائية"
+      },
       "acknowledgeManager": "إقرار المدير",
       "completeHrReview": "إتمام مراجعة الموارد البشرية",
       "startClearance": "بدء إجراءات براءة الذمة",
@@ -6985,6 +6999,10 @@
       "empty": "لا توجد خطط تعاقب وظيفي بعد."
     },
     "detail": {
+      "tabs": {
+        "overview": "نظرة عامة",
+        "candidates": "المرشحون"
+      },
       "saveCurrentHolderButton": "حفظ شاغل المنصب الحالي",
       "riskLevel": "مستوى الخطورة",
       "saveRiskButton": "حفظ المخاطر",

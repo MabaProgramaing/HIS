@@ -953,6 +953,11 @@
       "post": "Post",
       "cancelRun": "Cancel Run",
       "reverse": "Reverse",
+      "tabs": {
+        "overview": "Overview",
+        "history": "Approval History",
+        "payslips": "Payslips"
+      },
       "decisionTitle": "Decision ({{stage}})",
       "approvingAs": "Approving as:",
       "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
@@ -5274,6 +5279,10 @@
     },
     "detail": {
       "caseTitle": "Disciplinary Case",
+      "tabs": {
+        "overview": "Overview",
+        "actions": "Disciplinary Actions"
+      },
       "startInvestigation": "Start Investigation",
       "scheduleHearing": "Schedule Hearing",
       "recordDecision": "Record Decision",
@@ -6429,6 +6438,11 @@
       "title": "{{name}} — Offboarding Case",
       "reason": "Reason",
       "lastWorkingDate": "Last Working Date",
+      "tabs": {
+        "overview": "Overview",
+        "clearance": "Clearance Checklist",
+        "settlement": "Final Settlement"
+      },
       "acknowledgeManager": "Acknowledge (Manager)",
       "completeHrReview": "Complete HR Review",
       "startClearance": "Start Clearance",
@@ -6985,6 +6999,10 @@
       "empty": "No succession plans yet."
     },
     "detail": {
+      "tabs": {
+        "overview": "Overview",
+        "candidates": "Candidates"
+      },
       "saveCurrentHolderButton": "Save Current Holder",
       "riskLevel": "Risk Level",
       "saveRiskButton": "Save Risk",
