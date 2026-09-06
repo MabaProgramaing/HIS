@@ -1302,7 +1302,19 @@
     "actionError": "The action could not be completed.",
     "loadError": "Could not load RFQs.",
     "emptyTitle": "No requests for quotation",
-    "emptySubtitle": "Raise an RFQ to invite suppliers to quote for items you need."
+    "emptySubtitle": "Raise an RFQ to invite suppliers to quote for items you need.",
+    "captureQuotation": "Capture quotation",
+    "captureQuotationHint": "Price each line the supplier quoted. Clear Available for a line they cannot supply.",
+    "quotationCaptured": "Quotation captured",
+    "quotationCaptureError": "Could not capture the quotation",
+    "amend": "Amend",
+    "awardRationale": "Why this supplier",
+    "allowExpired": "Award despite the quotation having expired",
+    "validFrom": "Valid from",
+    "taxPercent": "Tax %",
+    "discountPercent": "Discount %",
+    "supplierReference": "Supplier reference",
+    "available": "Available"
   },
   "stockStatus": {
     "Available": "Available",

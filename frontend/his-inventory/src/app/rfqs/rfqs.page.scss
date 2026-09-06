@@ -69,3 +69,11 @@
   flex-wrap: wrap;
 }
 
+
+// The per-line price cell in the capture-quotation dialog. Narrow on purpose: it holds a price, and
+// a full-width input in a table cell reads as a text field rather than a figure.
+.rfq-detail__price-input {
+  width: 8rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

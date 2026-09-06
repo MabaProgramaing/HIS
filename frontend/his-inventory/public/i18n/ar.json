@@ -1302,7 +1302,19 @@
     "actionError": "تعذّر إتمام الإجراء.",
     "loadError": "تعذّر تحميل طلبات العروض.",
     "emptyTitle": "لا توجد طلبات عروض أسعار",
-    "emptySubtitle": "أنشئ طلب عرض سعر لدعوة المورّدين لتسعير الأصناف المطلوبة."
+    "emptySubtitle": "أنشئ طلب عرض سعر لدعوة المورّدين لتسعير الأصناف المطلوبة.",
+    "captureQuotation": "تسجيل عرض سعر",
+    "captureQuotationHint": "أدخل سعر كل بند عرضه المورّد. أزل علامة \"متوفر\" للبنود التي لا يستطيع توريدها.",
+    "quotationCaptured": "تم تسجيل عرض السعر",
+    "quotationCaptureError": "تعذّر تسجيل عرض السعر",
+    "amend": "تعديل",
+    "awardRationale": "سبب اختيار هذا المورّد",
+    "allowExpired": "الترسية رغم انتهاء صلاحية العرض",
+    "validFrom": "صالح من",
+    "taxPercent": "نسبة الضريبة %",
+    "discountPercent": "نسبة الخصم %",
+    "supplierReference": "مرجع المورّد",
+    "available": "متوفر"
   },
   "stockStatus": {
     "Available": "متاح",
