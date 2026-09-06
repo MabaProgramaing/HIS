@@ -27,8 +27,8 @@ function prefersDark(): boolean {
  * Nothing anywhere set it, so the whole palette was unreachable. This is the switch.
  *
  * Three states rather than two. "System" is the default and the honest one: someone who has set
- * their OS to dark at 6pm has already expressed the preference, and a two-state toggle forces them
- * to say it again per app. Choosing light or dark explicitly pins it and stops the app following
+ * their OS to dark at 6pm has already expressed the preference, and a two-state control would
+ * force them to say it again per app. Choosing light or dark explicitly pins it and stops the app following
  * the OS.
  *
  * Deliberately mirrors DensityService: same signal-plus-effect shape, same swallowed localStorage
@@ -76,15 +76,5 @@ export class ThemeService {
 
   setPreference(preference: ThemePreference): void {
     this._preference.set(preference);
-  }
-
-  /**
-   * Flips to the opposite of what is currently showing.
-   *
-   * From "system" this pins the explicit opposite rather than cycling through a third state: a
-   * person clicking a light/dark control wants the other one, not a tour of the options.
-   */
-  toggle(): void {
-    this._preference.set(this.resolved() === 'dark' ? 'light' : 'dark');
   }
 }

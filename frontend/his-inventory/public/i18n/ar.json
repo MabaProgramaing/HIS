@@ -60,7 +60,8 @@
     "resultsLoaded": "{{count}} محمّلة",
     "theme": "المظهر",
     "themeLight": "فاتح",
-    "themeDark": "داكن"
+    "themeDark": "داكن",
+    "themeSystem": "حسب النظام"
   },
   "cycleCounts": {
     "form": {
@@ -297,7 +298,28 @@
       "closeConfirmMessage": "لا يزال لهذا الأمر كمية مفتوحة. إغلاقه يسجّل مبرراً حتى لا يضيع النقص.",
       "closeDefaultExplanation": "أُغلق من قبل المشتري مع رصيد متبقٍ.",
       "actionSuccess": "تم.",
-      "actionError": "تعذّر إتمام الإجراء."
+      "actionError": "تعذّر إتمام الإجراء.",
+      "setTerms": "الشروط التجارية",
+      "deliveryTerms": "شروط التسليم",
+      "taxPercent": "نسبة الضريبة %",
+      "discountPercent": "نسبة الخصم %",
+      "addDeliverySchedule": "جدولة تسليم",
+      "scheduleHint": "لا يمكن أن يتجاوز مجموع الكميات المجدولة للسطر ما تبقّى قابلًا للاستلام منه.",
+      "amend": "تعديل الأمر",
+      "amendHint": "يُعدَّل الأمر المعتمد عبر تعديل رسمي، فيبقى السبب والشروط السابقة في السجل. اترك أي شرط فارغًا للإبقاء عليه كما هو.",
+      "recordConfirmation": "تسجيل تأكيد المورّد",
+      "confirmationHint": "ردّ المورّد سطرًا بسطر. أي تاريخ مؤكَّد بعد التاريخ المطلوب يُسجَّل كتأخير.",
+      "outcome": "النتيجة",
+      "confirmedQuantity": "المؤكَّد",
+      "expectedDeliveryDate": "المتوقَّع",
+      "substituteDescription": "البديل",
+      "lineActions": "إجراءات {{item}}"
+    },
+    "confirmationOutcome": {
+      "Confirmed": "مؤكَّد",
+      "PartiallyConfirmed": "مؤكَّد جزئيًا",
+      "Unavailable": "غير متوفر",
+      "SubstituteProposed": "اقتُرح بديل"
     }
   },
   "stockOverview": {
@@ -888,7 +910,16 @@
       "locationCapacity": "السعة",
       "facility": "المنشأة",
       "loadError": "تعذّر تحميل المستودعات",
-      "locationsLoadError": "تعذّر تحميل المواقع"
+      "locationsLoadError": "تعذّر تحميل المواقع",
+      "putaway": "أين يُخزَّن",
+      "putawayHint": "يرتّب مواقع هذا المستودع لكمية من صنف: الموقع المخصّص لفئة الصنف أولًا، ثم الأكثر مساحة متبقية.",
+      "putawaySuggest": "اقتراح",
+      "putawayRemaining": "المساحة المتبقية",
+      "putawayNoCapacity": "لا سعة محدّدة",
+      "putawayCategoryMatch": "مطابق للفئة",
+      "putawayNone": "لا يوجد موقع في هذا المستودع يمكنه استيعابها.",
+      "putawayError": "تعذّر إنتاج الاقتراح.",
+      "locationCode": "الرمز"
     }
   },
   "ledger": {
@@ -1223,6 +1254,17 @@
     "cancel": "إلغاء الطلب",
     "submittedAt": "وقت التقديم",
     "approvalNote": "ملاحظة الاعتماد",
+    "decisionNote": "ملاحظة القرار",
+    "decisionNoteHint": "يرى مقدّم الطلب هذه الملاحظة على الطلب، وهي السجل الوحيد لسبب اتخاذ هذا القرار.",
+    "reduceLine": "تخفيض الكمية",
+    "currentQuantity": "الكمية الحالية",
+    "newQuantity": "الكمية الجديدة",
+    "reduceLineHint": "يجب أن تكون الكمية المخفّضة أقل من الكمية الحالية، ولا يمكن تخفيض السطر أكثر من مرة.",
+    "cancelLine": "إلغاء السطر",
+    "cancelLineConfirmTitle": "إلغاء هذا السطر؟",
+    "cancelLineConfirmMessage": "سيُحذف {{item}} من هذا الطلب. لن تتأثر بقية السطور.",
+    "lineActions": "إجراءات {{item}}",
+    "editDraft": "تعديل البيانات",
     "noFacilityWarning": "مخزن القسم المحدد غير مرتبط بمنشأة؛ حدِّد منشأته قبل إنشاء طلب شراء.",
     "createdToast": "تم إنشاء طلب الشراء.",
     "createError": "تعذّر إنشاء طلب الشراء.",
@@ -1302,7 +1344,19 @@
     "actionError": "تعذّر إتمام الإجراء.",
     "loadError": "تعذّر تحميل طلبات العروض.",
     "emptyTitle": "لا توجد طلبات عروض أسعار",
-    "emptySubtitle": "أنشئ طلب عرض سعر لدعوة المورّدين لتسعير الأصناف المطلوبة."
+    "emptySubtitle": "أنشئ طلب عرض سعر لدعوة المورّدين لتسعير الأصناف المطلوبة.",
+    "captureQuotation": "تسجيل عرض سعر",
+    "captureQuotationHint": "أدخل سعر كل بند عرضه المورّد. أزل علامة \"متوفر\" للبنود التي لا يستطيع توريدها.",
+    "quotationCaptured": "تم تسجيل عرض السعر",
+    "quotationCaptureError": "تعذّر تسجيل عرض السعر",
+    "amend": "تعديل",
+    "awardRationale": "سبب اختيار هذا المورّد",
+    "allowExpired": "الترسية رغم انتهاء صلاحية العرض",
+    "validFrom": "صالح من",
+    "taxPercent": "نسبة الضريبة %",
+    "discountPercent": "نسبة الخصم %",
+    "supplierReference": "مرجع المورّد",
+    "available": "متوفر"
   },
   "stockStatus": {
     "Available": "متاح",
@@ -1349,7 +1403,8 @@
       "inspect": "فحص",
       "emptyTitle": "لا شيء بانتظار الفحص",
       "emptySubtitle": "تم فحص كل الدفعات المستلمة.",
-      "loadError": "تعذر تحميل قائمة الفحص."
+      "loadError": "تعذر تحميل قائمة الفحص.",
+      "pendingTab": "بانتظار الفحص"
     },
     "form": {
       "title": "تسجيل الفحص",
@@ -1409,6 +1464,28 @@
       "emptySubtitle": "لم يتم إرجاع أي شيء لمورد بعد.",
       "notFound": "لم يُعثر على المرتجع.",
       "loadError": "تعذر تحميل المرتجعات."
+    },
+    "inspectionStatus": {
+      "Draft": "مسودة",
+      "Completed": "مكتمل"
+    },
+    "register": {
+      "title": "الفحوصات المسجّلة",
+      "inspector": "الفاحص",
+      "inspectedAt": "تاريخ الفحص",
+      "accepted": "المقبول",
+      "rejected": "المرفوض",
+      "outcome": "النتيجة",
+      "disposition": "التصرّف",
+      "setDisposition": "تحديد التصرّف",
+      "setDispositionHint": "يسجّل هذا وجهة المواد المرفوضة، ولا يحرّك أي مخزون: المواد المحجوزة لا تغادر الحجر إلا بمرتجع للمورّد أو بإفراج.",
+      "dispositionSet": "تم تسجيل التصرّف.",
+      "pendingDisposition": "{{count}} سطر مرفوض بانتظار تحديد التصرّف.",
+      "lineActions": "إجراءات {{item}}",
+      "emptyTitle": "لا توجد فحوصات مسجّلة بعد",
+      "emptySubtitle": "تظهر الفحوصات هنا بعد فحص أي استلام.",
+      "loadError": "تعذّر تحميل الفحص.",
+      "actionError": "تعذّر إتمام الإجراء."
     }
   },
   "invoiceMatching": {
@@ -1731,7 +1808,17 @@
       "RecallBlocked": "موقوف باستدعاء",
       "BelowMinimumShelfLife": "دون الحد الأدنى للصلاحية",
       "NotAvailableStatus": "مخزون غير متاح"
-    }
+    },
+    "preview": "معاينة الصرف",
+    "previewHint": "تستدعي المعاينة الخدمة نفسها التي يستخدمها الصرف وتعرض ما ستقترحه الآن، دون صرف أي شيء.",
+    "runPreview": "معاينة",
+    "previewCovered": "مغطّى بالكامل: {{covered}} من {{requested}}.",
+    "previewShort": "نقص: يمكن تغطية {{covered}} فقط من {{requested}}.",
+    "previewNoLots": "لا توجد دفعة مؤهلة يمكن اقتراحها.",
+    "previewIneligible": "الدفعات المستبعدة",
+    "previewReason": "السبب",
+    "previewError": "تعذّر تشغيل المعاينة.",
+    "remainingShelfLife": "العمر المتبقي (أيام)"
   },
   "procedures": {
     "subtitle": "قائمة المواد القياسية لكل إجراء سريري، بإصدارات تُبقي الحالات السابقة مرتبطة بالبروتوكول الذي كان سارياً.",
@@ -1802,6 +1889,23 @@
       "None": "لا بديل",
       "SameCategory": "نفس الفئة",
       "RequiresApproval": "يتطلب موافقة"
+    },
+    "kits": {
+      "title": "الأطقم المنطقية",
+      "hint": "يجمع الطقم أصنافًا تُصرف معًا دائمًا. يمكن لسطر قائمة المواد أن يشير إلى طقم بدل سرد كل صنف، فيصل أي تعديل على الطقم إلى كل إجراء يستخدمه.",
+      "create": "طقم جديد",
+      "createDialogTitle": "طقم منطقي جديد",
+      "components": "المكوّنات",
+      "noComponents": "لا توجد مكوّنات بعد",
+      "addComponent": "إضافة مكوّن",
+      "addComponentHint": "المكوّن الإلزامي يوقف الإجراء عند نقصه، أما الاختياري فينبّه فقط.",
+      "removeComponent": "إزالة المكوّن",
+      "rowActions": "إجراءات {{kit}}",
+      "savedToast": "تم حفظ الطقم.",
+      "saveError": "تعذّر حفظ الطقم.",
+      "loadError": "تعذّر تحميل الأطقم.",
+      "emptyTitle": "لا توجد أطقم معرّفة بعد",
+      "emptySubtitle": "أنشئ طقمًا لتجميع الأصناف التي تُصرف معًا دائمًا."
     }
   },
   "consumption": {
@@ -2244,8 +2348,18 @@
     "noLeadTime": "غير مسجّلة",
     "suggestedQuantity": "الكمية المقترحة",
     "overriddenTo": "عُدّلت إلى",
+    "accept": "قبول",
+    "acceptHint": "القبول ينشئ طلب شراء مبدئيًا لهذا الصنف. التوصية بحد ذاتها ليست طلب شراء.",
+    "orderQuantity": "الكمية المطلوبة",
+    "overrideReason": "سبب التعديل",
+    "overrideReasonHint": "يجري تعديل الكمية الموصى بها، لذلك يُحفظ الرقم الأصلي وهذا السبب معًا.",
+    "accepted": "تم إنشاء طلب الشراء المبدئي.",
+    "acceptError": "تعذّر قبول التوصية.",
+    "noFacility": "هذا المستودع غير مرتبط بمنشأة، لذلك لا يمكن إنشاء طلب شراء له.",
+    "rowActions": "إجراءات {{item}}",
     "dismiss": "تجاهل",
-    "dismissPrompt": "لماذا لا حاجة لهذه التوصية؟",
+    "dismissReason": "سبب التجاهل",
+    "dismissHint": "اذكر السبب حتى لا تتكرر التوصية نفسها في التشغيل التالي.",
     "dismissed": "تم تجاهل التوصية.",
     "dismissError": "تعذّر تجاهل التوصية.",
     "noSuggestionsTitle": "لا حاجة لإعادة التزويد",
@@ -2518,7 +2632,22 @@
       "Draft": "مسودة",
       "Active": "نافذ",
       "Terminated": "منتهٍ"
-    }
+    },
+    "addLine": "إضافة صنف مسعّر",
+    "lineAdded": "تمت إضافة الصنف المسعّر",
+    "addVolumeBreak": "إضافة سعر بالكمية",
+    "volumeBreakAdded": "تمت إضافة سعر الكمية",
+    "minimumQuantity": "الحد الأدنى للكمية",
+    "breakPrice": "السعر عند هذه الكمية",
+    "reprice": "تحديث السعر",
+    "repriced": "تم استبدال السعر",
+    "newPrice": "السعر الجديد",
+    "terminate": "إنهاء العقد",
+    "terminated": "تم إنهاء العقد",
+    "terminationReason": "السبب",
+    "terminateConfirmTitle": "إنهاء هذا العقد؟",
+    "terminateConfirmMessage": "لن تنطبق أسعاره على الطلبات الجديدة. الطلبات المُنشأة بموجبه لا تتأثر.",
+    "actionError": "تعذّر إتمام العملية"
   },
   "specReports": {
     "subtitle": "تقادم المخزون ومعدّل الدوران والمشتريات والالتزامات المفتوحة. تُحتسب القيم بالمتوسط المرجّح للتكلفة، وتُعرض الأسطر بلا تكلفة مسجّلة كغير معروفة لا كصفر.",

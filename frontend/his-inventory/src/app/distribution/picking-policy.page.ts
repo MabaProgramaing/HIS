@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
@@ -12,11 +13,17 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { ItemCategory } from '../items/item.models';
+import { InventoryDrawerComponent } from '../shared/inventory-drawer.component';
+import { Item, ItemCategory } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
-import { PICKING_STRATEGIES, PickingStrategy, PickingStrategyPolicy } from './picking-policy.models';
+import {
+  PICKING_STRATEGIES,
+  PickLotSuggestion,
+  PickingStrategy,
+  PickingStrategyPolicy,
+} from './picking-policy.models';
 import { PickingPolicyService } from './picking-policy.service';
 
 @Component({
@@ -26,14 +33,17 @@ import { PickingPolicyService } from './picking-policy.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryDrawerComponent,
     ButtonModule,
     CheckboxModule,
     DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
+    DecimalPipe,
     TableModule,
     TagModule,
+    DatePipe,
     TranslatePipe,
     LocalizedNamePipe,
   ],
@@ -41,10 +51,17 @@ import { PickingPolicyService } from './picking-policy.service';
     <his-inventory-page [title]="'nav.pickingPolicies' | translate"
       [subtitle]="'pickingPolicies.subtitle' | translate"
     >
+      <p-button
+        actions
+        severity="secondary"
+        [outlined]="true"
+        [label]="'pickingPolicies.preview' | translate"
+        (onClick)="openPreview()"
+      />
+
       @if (permissionService.hasPermission('inventory:picking-policies:write')) {
-            <p-button
-          actions [label]="'pickingPolicies.create' | translate" (onClick)="openCreate()" />
-          }
+        <p-button actions [label]="'pickingPolicies.create' | translate" (onClick)="openCreate()" />
+      }
 
         <p-message severity="info" [closable]="false">
           {{ 'pickingPolicies.defaultHint' | translate }}
@@ -213,6 +230,141 @@ import { PickingPolicyService } from './picking-policy.service';
           </div>
         </form>
       </p-dialog>
+
+      <!-- A policy is a rule about batches nobody can see the effect of until stock is picked.
+           This asks the same endpoint the picker uses and shows the answer: which batches, in what
+           order, and -- the part worth having -- which were passed over and why. Read-only, so it
+           is a drawer rather than a form: nothing here changes anything. -->
+      <his-inventory-drawer
+        [(visible)]="previewOpen"
+        [header]="'pickingPolicies.preview' | translate"
+        [busy]="previewing()"
+        width="min(44rem, 100vw)"
+      >
+        <p class="inventory-section-hint">{{ 'pickingPolicies.previewHint' | translate }}</p>
+
+        <div [formGroup]="previewForm" class="picking-policy__preview-form">
+          <label class="inventory-field" for="preview-item">
+            {{ 'common.item' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="preview-item"
+              formControlName="itemId"
+              [options]="itemOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [filter]="true"
+              filterBy="label"
+            />
+          </label>
+
+          <label class="inventory-field" for="preview-warehouse">
+            {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="preview-warehouse"
+              formControlName="warehouseId"
+              [options]="warehouseOptions()"
+              optionLabel="label"
+              optionValue="value"
+            />
+          </label>
+
+          <label class="inventory-field" for="preview-quantity">
+            {{ 'common.quantity' | translate }} <span aria-hidden="true">*</span>
+            <input id="preview-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+          </label>
+
+          <label class="inventory-field" for="preview-shelf-life">
+            {{ 'pickingPolicies.minimumShelfLifeDays' | translate }}
+            <input id="preview-shelf-life" pInputText type="number" min="0" formControlName="minimumShelfLifeDays" />
+          </label>
+
+          <p-button
+            [label]="'pickingPolicies.runPreview' | translate"
+            [loading]="previewing()"
+            [disabled]="previewForm.invalid"
+            (onClick)="runPreview()"
+          />
+        </div>
+
+        @if (preview(); as result) {
+          <p-message [severity]="result.isShort ? 'warn' : 'success'" [closable]="false">
+            {{
+              (result.isShort ? 'pickingPolicies.previewShort' : 'pickingPolicies.previewCovered')
+                | translate: { covered: result.coveredQuantity, requested: result.requestedQuantity }
+            }}
+          </p-message>
+
+          <section class="inventory-section">
+            <h2 class="inventory-section-title">
+              {{ 'pickingPolicies.strategyValue.' + result.strategy | translate }}
+            </h2>
+
+            <p-table [value]="result.lots" dataKey="rank" styleClass="inventory-table">
+              <ng-template #header>
+                <tr>
+                  <th>#</th>
+                  <th>{{ 'expiringStock.lotNumber' | translate }}</th>
+                  <th>{{ 'expiringStock.expiryDate' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                  <th class="inventory-numeric">{{ 'pickingPolicies.remainingShelfLife' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-lot>
+                <tr>
+                  <td>{{ lot.rank }}</td>
+                  <td>{{ lot.lotNumber || '&mdash;' }}</td>
+                  <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
+                  <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
+                  <td class="inventory-numeric">
+                    @if (lot.remainingShelfLifeDays !== null) {
+                      {{ lot.remainingShelfLifeDays }}
+                      @if (lot.belowMinimumShelfLife) {
+                        <p-tag severity="warn" [value]="'pickingPolicies.belowMinimum' | translate" />
+                      }
+                    } @else {
+                      &mdash;
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="5">
+                    <p class="inventory-section-hint">{{ 'pickingPolicies.previewNoLots' | translate }}</p>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </section>
+
+          <!-- The passed-over batches are the reason to run this at all: "why did it not take the
+               one expiring first" has an answer, and it is here. -->
+          @if (result.ineligible.length) {
+            <section class="inventory-section">
+              <h2 class="inventory-section-title">{{ 'pickingPolicies.previewIneligible' | translate }}</h2>
+
+              <p-table [value]="result.ineligible" styleClass="inventory-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'expiringStock.lotNumber' | translate }}</th>
+                    <th>{{ 'expiringStock.expiryDate' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                    <th>{{ 'pickingPolicies.previewReason' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-lot>
+                  <tr>
+                    <td>{{ lot.lotNumber || '&mdash;' }}</td>
+                    <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
+                    <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
+                    <td>{{ 'pickingPolicies.ineligibleReason.' + lot.reason | translate }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </section>
+          }
+        }
+      </his-inventory-drawer>
       `,
   styleUrl: './picking-policy.page.scss',
 })
@@ -256,6 +408,62 @@ export class PickingPolicyPage {
   protected readonly warehouseOptions = computed(() =>
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
+
+  // ---- Preview -----------------------------------------------------------------------------------
+  //
+  // `suggest` had a tested endpoint and no caller, which left the whole feature unverifiable from
+  // the UI: a policy could be written and nobody could see what it would do until stock was actually
+  // picked under it.
+
+  protected readonly previewOpen = signal(false);
+  protected readonly previewing = signal(false);
+  protected readonly preview = signal<PickLotSuggestion | null>(null);
+  protected readonly items = signal<Item[]>([]);
+
+  protected readonly previewForm = this.formBuilder.nonNullable.group({
+    itemId: ['', Validators.required],
+    warehouseId: ['', Validators.required],
+    quantity: [1 as number | null, [Validators.required, Validators.min(0.0001)]],
+    minimumShelfLifeDays: [null as number | null, [Validators.min(0)]],
+  });
+
+  protected readonly itemOptions = computed(() =>
+    this.items().map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
+  );
+
+  protected openPreview(): void {
+    // The last answer belongs to the last question; keeping it would make a stale table look current.
+    this.preview.set(null);
+    this.previewOpen.set(true);
+
+    if (!this.items().length) {
+      this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    }
+  }
+
+  protected runPreview(): void {
+    if (this.previewForm.invalid) {
+      return;
+    }
+
+    const value = this.previewForm.getRawValue();
+
+    this.previewing.set(true);
+
+    this.policyService
+      .suggest(value.itemId, value.warehouseId, Number(value.quantity), value.minimumShelfLifeDays)
+      .subscribe({
+        next: (result) => {
+          this.preview.set(result);
+          this.previewing.set(false);
+        },
+        error: (error: { error?: { detail?: string } }) => {
+          this.toastService.error(error.error?.detail ?? this.translate.instant('pickingPolicies.previewError'));
+          this.preview.set(null);
+          this.previewing.set(false);
+        },
+      });
+  }
 
   constructor() {
     this.load();

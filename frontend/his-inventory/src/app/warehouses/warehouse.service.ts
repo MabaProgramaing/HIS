@@ -7,6 +7,7 @@ import {
   UpdateWarehouseLocationRequest,
   UpdateWarehouseRequest,
   Warehouse,
+  PutawaySuggestion,
   WarehouseLocation,
 } from './warehouse.models';
 
@@ -60,7 +61,20 @@ export class WarehouseService {
     return this.apiClient.put<void>(`/inventory/warehouses/${id}/manager`, { managerName, managerContact });
   }
 
-  setLocationActive(warehouseId: string, locationId: string, isActive: boolean): Observable<void> {
+  /**
+   * Where to put a quantity of an item, ranked by category match then remaining capacity.
+   *
+   * The endpoint was tested and had no client at all -- there was no method here to call it -- so a
+   * receiver deciding where to put a pallet was reading the location list and guessing.
+   */
+  getPutawaySuggestion(warehouseId: string, itemId: string, quantity: number): Observable<PutawaySuggestion[]> {
+    return this.apiClient.get<PutawaySuggestion[]>(
+      `/inventory/warehouses/${warehouseId}/locations/putaway-suggestion`,
+      { itemId, quantity },
+    );
+  }
+
+  setLocationActive(warehouseId: string, locationId: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/inventory/warehouses/${warehouseId}/locations/${locationId}/active`, {
       isActive,
     });

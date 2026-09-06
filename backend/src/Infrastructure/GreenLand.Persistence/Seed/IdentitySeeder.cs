@@ -354,7 +354,7 @@ public static class IdentitySeeder
         ("hr:resignation-requests:write", "Acknowledge or reject employee-submitted resignation requests.")
     ];
 
-    private static readonly (string Code, string Description)[] InventoryPermissions =
+    internal static readonly (string Code, string Description)[] InventoryPermissions =
     [
         ("inventory:items:read", "View inventory items and look them up by barcode."),
         ("inventory:items:write", "Create, update, and retire inventory items."),
@@ -599,7 +599,7 @@ public static class IdentitySeeder
     /// is the cleanest fit for "every authenticated user with a linked employee should have this."
     /// "Manager" includes every ESS permission too, since a manager is also an employee.
     /// </summary>
-    private static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
+    internal static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
     [
         ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
         ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"]),
@@ -680,7 +680,149 @@ public static class IdentitySeeder
         ("Technical Administrator", "Service/infrastructure configuration as assigned -- no implicit business access to payroll, health, discipline, or documents.",
             ["module:shell", "admin:users:create", "admin:users:read", "admin:users:update",
              "admin:roles:create", "admin:roles:read", "admin:roles:update", "admin:roles:assign", "admin:audit:read",
-             "module:workflow", "workflow:definitions:manage", "workflow:definitions:publish"])
+             "module:workflow", "workflow:definitions:manage", "workflow:definitions:publish"]),
+
+        // ---- Inventory ---------------------------------------------------------------------------
+        //
+        // Not automatically granted to anyone, same as the payroll and requisition roles above: they
+        // exist so an administrator can assign real supply-chain staff. Until this block existed the
+        // 111 inventory codes were seeded into the catalog and held by nobody but Administrator, so
+        // every permission-gated control in the module was invisible to every other user -- the module
+        // was effectively single-role.
+        //
+        // The split across six roles is segregation of duties, not convenience. Four pairs are kept
+        // apart on purpose and InventorySeederTests asserts no single role holds both halves:
+        // requisitions write/approve, contracts write/approve, quotations write/award, and
+        // adjustments write/authorize. The same reasoning splits raising a disposal from approving it.
+        ("Storekeeper", "Day-to-day warehouse operations: receive, issue, move, count, and raise the corrections those turn up.",
+            ["module:inventory", "inventory:dashboard:read",
+             "inventory:items:read", "inventory:item-categories:read", "inventory:item-tags:read",
+             "inventory:units-of-measure:read", "inventory:unit-conversions:read", "inventory:stock-lots:read",
+             "inventory:warehouses:read", "inventory:warehouse-locations:read",
+             "inventory:ledger:read", "inventory:issues:read", "inventory:reports:read",
+             "inventory:goods-receipts:read", "inventory:goods-receipts:write",
+             "inventory:transfers:read", "inventory:transfers:write", "inventory:transfers:receive",
+             "inventory:department-requisitions:read",
+             "inventory:picking:read", "inventory:picking:write", "inventory:picking:issue",
+             "inventory:cycle-counts:read", "inventory:cycle-counts:write",
+             "inventory:adjustments:read", "inventory:adjustments:write",
+             "inventory:disposals:read", "inventory:disposals:write",
+             "inventory:returns:read", "inventory:returns:write",
+             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal"]),
+
+        // Raises demand and places orders. Deliberately cannot approve a requisition, award a quotation,
+        // approve a contract, or amend/confirm/close a PO -- a buyer who can also approve their own
+        // orders is the most common purchasing-fraud shape, and those codes live on the manager below.
+        ("Purchasing Officer", "Raises requisitions, runs RFQs, captures quotations and places purchase orders -- without approving any of them.",
+            ["module:inventory", "inventory:dashboard:read",
+             "inventory:items:read", "inventory:manufacturers:read", "inventory:reports:read", "inventory:ledger:read",
+             "inventory:suppliers:read", "inventory:suppliers:write",
+             "inventory:supplier-items:read", "inventory:supplier-items:write",
+             "inventory:requisitions:read", "inventory:requisitions:write", "inventory:requisitions:submit",
+             "inventory:rfqs:read", "inventory:rfqs:write",
+             "inventory:quotations:read", "inventory:quotations:write",
+             "inventory:purchase-orders:read", "inventory:purchase-orders:write", "inventory:purchase-orders:update",
+             "inventory:contracts:read", "inventory:contracts:write",
+             "inventory:invoice-matching:read", "inventory:invoice-matching:write"]),
+
+        // The approval half of purchasing, and only that half: no :write anywhere it approves. Also
+        // holds cost:view, because judging whether a price is acceptable needs the cost basis a buyer
+        // does not require. quotations:award-expired stays off it -- see the exception list below.
+        ("Purchasing Manager", "Approves requisitions, awards quotations, approves contracts and closes purchase orders -- segregated from raising them.",
+            ["module:inventory", "inventory:dashboard:read",
+             "inventory:items:read", "inventory:reports:read", "inventory:analytics:read", "inventory:cost:view",
+             "inventory:suppliers:read", "inventory:suppliers:scorecard",
+             "inventory:requisitions:read", "inventory:requisitions:approve",
+             "inventory:rfqs:read", "inventory:quotations:read", "inventory:quotations:award",
+             "inventory:purchase-orders:read", "inventory:purchase-orders:amend",
+             "inventory:purchase-orders:confirm", "inventory:purchase-orders:close",
+             "inventory:contracts:read", "inventory:contracts:approve"]),
+
+        // Everything between the delivery arriving and the stock being fit to issue. Holds
+        // quarantine:release because releasing quarantined stock is the same judgement as passing the
+        // inspection that quarantined it, not a separate approval stage.
+        ("Receiving & QA Inspector", "Inspects deliveries, quarantines and releases stock, raises supplier returns, and monitors cold chain.",
+            ["module:inventory", "inventory:dashboard:read",
+             "inventory:items:read", "inventory:warehouses:read", "inventory:stock-lots:read", "inventory:reports:read",
+             "inventory:goods-receipts:read", "inventory:goods-receipts:write",
+             "inventory:inspect:read", "inventory:inspect:write", "inventory:quarantine:release",
+             "inventory:supplier-returns:read", "inventory:supplier-returns:write",
+             "inventory:coldchain:read", "inventory:coldchain:record", "inventory:coldchain:review",
+             "inventory:recalls:read"]),
+
+        // The narrowest role: a ward or theatre clerk who asks central stores for stock and reserves
+        // what a scheduled case needs. Read-only elsewhere, and no access to purchasing at all.
+        ("Department Requester", "Requests stock from central stores and reserves it for a patient or procedure.",
+            ["module:inventory", "inventory:dashboard:read",
+             "inventory:items:read", "inventory:reports:read", "inventory:parlevels:read",
+             "inventory:department-requisitions:read", "inventory:department-requisitions:write",
+             "inventory:reservations:read", "inventory:reservations:write"]),
+
+        // Owns stock integrity and the compliance documents. Authorizes the adjustments and approves the
+        // disposals the Storekeeper raises -- holding neither :write -- and owns recalls, classification,
+        // par levels and consignment settlement.
+        ("Inventory Controller", "Authorizes adjustments, approves disposals, manages recalls, classification and replenishment policy.",
+            ["module:inventory", "inventory:dashboard:read",
+             "inventory:items:read", "inventory:warehouses:read", "inventory:stock-lots:read",
+             "inventory:ledger:read", "inventory:ledger:write", "inventory:cycle-counts:read",
+             "inventory:reports:read", "inventory:analytics:read", "inventory:cost:view",
+             "inventory:adjustments:read", "inventory:adjustments:authorize",
+             "inventory:disposals:read", "inventory:disposals:approve", "inventory:disposals:dispose",
+             "inventory:recalls:read", "inventory:recalls:write", "inventory:recalls:activate",
+             "inventory:classification:read", "inventory:classification:run", "inventory:classification:write",
+             "inventory:parlevels:read", "inventory:parlevels:write", "inventory:replenishment:plan",
+             "inventory:picking-policies:read", "inventory:picking-policies:write",
+             "inventory:consignment:read", "inventory:consignment:write",
+             "inventory:consignment:consume", "inventory:consignment:settle",
+             "inventory:returns:read", "inventory:returns:post"])
+    ];
+
+    /// <summary>
+    /// Inventory codes deliberately held by no baseline role. Each is an authorized exception, a
+    /// machine-to-machine hook, or master data that no single supply-chain job owns -- so an
+    /// administrator grants it deliberately rather than it arriving with a job title.
+    ///
+    /// InventorySeederTests asserts every inventory code is either reachable from a baseline role or
+    /// listed here, so a code added later cannot quietly end up granted to nobody the way all 111
+    /// were before the roles above existed.
+    /// </summary>
+    internal static readonly string[] IntentionallyUnassignedInventoryPermissions =
+    [
+        // Overrides. Each exists to break a rule the role model otherwise enforces, so it is granted
+        // per person and audited, never bundled into a job title.
+        "inventory:quotations:award-expired",
+        "inventory:picking:override",
+
+        // Machine-to-machine: the integration inbox consumer is a service account, not a person.
+        "inventory:integration:consume",
+
+        // Clinical data reached through an inventory door. It belongs to whoever owns patient-record
+        // access, so no supply-chain role grants it.
+        "inventory:patient-consumption:read",
+
+        // Master data with no single owning job. Every operational role above reads these; writing
+        // them is an administrator or data-steward task.
+        "inventory:items:write",
+        "inventory:item-categories:write",
+        "inventory:item-tags:write",
+        "inventory:units-of-measure:write",
+        "inventory:unit-conversions:write",
+        "inventory:manufacturers:write",
+        "inventory:warehouses:write",
+        "inventory:warehouse-locations:write",
+        "inventory:barcodes:write",
+        "inventory:labels:write",
+        "inventory:procedure-templates:read",
+        "inventory:procedure-templates:write",
+        "inventory:procedure-templates:publish",
+
+        // Approval that belongs to a specific warehouse's manager rather than a central role, so it is
+        // assigned per warehouse alongside one of the roles above.
+        "inventory:department-requisitions:approve",
+        "inventory:transfers:approve",
+
+        // Operator/support diagnostics, not a supply-chain job.
+        "inventory:integration:read"
     ];
 
     /// <summary>

@@ -12,11 +12,17 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { GoodsReceipt, GoodsReceiptLine } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
-import { PendingInspection, REJECTED_MATERIAL_DISPOSITIONS, RejectedMaterialDisposition } from './quality.models';
+import {
+  PendingInspection,
+  QualityInspectionSummary,
+  REJECTED_MATERIAL_DISPOSITIONS,
+  RejectedMaterialDisposition,
+} from './quality.models';
 import { QualityInspectionService } from './quality.service';
 
 @Component({
@@ -36,6 +42,7 @@ import { QualityInspectionService } from './quality.service';
     MessageModule,
     SelectModule,
     TableModule,
+    TabsModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -52,6 +59,20 @@ import { QualityInspectionService } from './quality.service';
             <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reload()" />
           </div>
         } @else {
+          <!-- Two halves of one job. The worklist is what is owed a decision; the register is what
+               was decided, which until now had no screen at all -- an inspection could be recorded
+               and then never read again. -->
+          <p-tabs value="pending">
+            <p-tablist>
+              <p-tab value="pending">
+                {{ 'quality.worklist.pendingTab' | translate }}
+                <span class="inventory-tab-count">{{ pending().length }}</span>
+              </p-tab>
+              <p-tab value="register">{{ 'quality.register.title' | translate }}</p-tab>
+            </p-tablist>
+
+            <p-tabpanels>
+              <p-tabpanel value="pending">
           <div class="inspection-worklist__card">
             <p-table [value]="pending()" [loading]="loading()" dataKey="goodsReceiptId" styleClass="inventory-table">
               <ng-template #header>
@@ -102,6 +123,71 @@ import { QualityInspectionService } from './quality.service';
               </ng-template>
             </p-table>
           </div>
+              </p-tabpanel>
+
+              <p-tabpanel value="register">
+                <div class="inspection-worklist__card">
+                  <p-table
+                    [value]="recorded()"
+                    [loading]="loadingRecorded()"
+                    dataKey="id"
+                    styleClass="inventory-table"
+                  >
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
+                        <th>{{ 'nav.goodsReceipts' | translate }}</th>
+                        <th>{{ 'quality.register.inspectedAt' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'quality.register.accepted' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'quality.register.rejected' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-row>
+                      <tr>
+                        <td>
+                          <a [routerLink]="['/quality-inspections', row.id]">{{ row.number }}</a>
+                        </td>
+                        <td>{{ row.goodsReceiptNumber }}</td>
+                        <td>{{ row.inspectedAt | date: 'short' }}</td>
+                        <td class="inventory-numeric">{{ row.totalAcceptedQuantity | number: '1.0-4' }}</td>
+                        <td class="inventory-numeric">{{ row.totalRejectedQuantity | number: '1.0-4' }}</td>
+                        <td>
+                          <p-tag
+                            [severity]="row.status === 'Completed' ? 'success' : 'info'"
+                            [value]="'quality.inspectionStatus.' + row.status | translate"
+                          />
+                        </td>
+                      </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                      <tr>
+                        <td colspan="6">
+                          <div class="inventory-empty">
+                            <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+                            <p class="inventory-empty__title">{{ 'quality.register.emptyTitle' | translate }}</p>
+                            <p class="inventory-empty__subtitle">{{ 'quality.register.emptySubtitle' | translate }}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+
+                  @if (recordedHasMore()) {
+                    <div class="inspection-worklist__load-more">
+                      <p-button
+                        severity="secondary"
+                        [outlined]="true"
+                        [loading]="loadingRecorded()"
+                        [label]="'common.loadMore' | translate"
+                        (onClick)="loadRecorded()"
+                      />
+                    </div>
+                  }
+                </div>
+              </p-tabpanel>
+            </p-tabpanels>
+          </p-tabs>
         }
       </his-inventory-page>
 
@@ -265,6 +351,7 @@ export class InspectionWorklistPage {
 
   constructor() {
     this.load();
+    this.loadRecorded();
   }
 
   protected openInspection(row: PendingInspection): void {
@@ -364,8 +451,39 @@ export class InspectionWorklistPage {
     });
   }
 
+  // ---- The register --------------------------------------------------------------------------------
+  //
+  // `list` and `getById` were both tested and neither had a caller, and there was no
+  // `quality-inspections/:id` route: an inspection could be recorded and then never read again.
+
+  protected readonly recorded = signal<QualityInspectionSummary[]>([]);
+  protected readonly loadingRecorded = signal(false);
+  protected readonly recordedHasMore = signal(false);
+  private recordedCursor: string | null = null;
+
+  /** Called with no cursor for a first page, and again from Load more for each page after it. */
+  protected loadRecorded(): void {
+    this.loadingRecorded.set(true);
+
+    this.qualityService.list(null, this.recordedCursor).subscribe({
+      next: (page) => {
+        this.recorded.update((rows) => [...rows, ...page.items]);
+        this.recordedCursor = page.nextCursor;
+        this.recordedHasMore.set(page.hasMore);
+        this.loadingRecorded.set(false);
+      },
+      error: () => {
+        this.toastService.error(this.translate.instant('quality.register.loadError'));
+        this.loadingRecorded.set(false);
+      },
+    });
+  }
+
   protected reload(): void {
     this.load();
+    this.recorded.set([]);
+    this.recordedCursor = null;
+    this.loadRecorded();
   }
 
   private load(): void {

@@ -1,0 +1,3 @@
+
+# dotnet test --logger trx output
+backend/TestResults/

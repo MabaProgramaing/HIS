@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
@@ -20,6 +20,8 @@ import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { RecordActionsComponent } from '../shared/record-actions.component';
 import { RecordActions } from '../shared/record-actions';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
+import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
@@ -35,6 +37,8 @@ import {
   PurchaseOrderLifecycle,
   PurchaseOrderLine,
   PurchaseOrderStatus,
+  SUPPLIER_CONFIRMATION_OUTCOMES,
+  SupplierConfirmationOutcome,
   TagSeverity,
 } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
@@ -43,11 +47,13 @@ import { PurchaseOrderService } from './purchase-order.service';
   selector: 'his-inventory-purchase-order-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FormsModule,
     ReactiveFormsModule,
-    RouterLink,
     InventoryPageComponent,
     InventoryDetailPageComponent,
     RecordActionsComponent,
+    InventoryFormDialogComponent,
+    InventoryRowActionsComponent,
     TabsModule,
     DatePipe,
     DecimalPipe,
@@ -161,6 +167,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                           <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
                           <th>{{ 'purchaseOrders.detail.received' | translate }}</th>
                           <th>{{ 'purchaseOrders.detail.remaining' | translate }}</th>
+                          <th></th>
                         </tr>
                       </ng-template>
                       <ng-template #body let-line>
@@ -170,6 +177,12 @@ import { PurchaseOrderService } from './purchase-order.service';
                           <td>{{ line.bonusQuantity ?? '—' }}</td>
                           <td>{{ line.receivedQuantity }}</td>
                           <td>{{ line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }}</td>
+                          <td class="inventory-numeric">
+                            <his-inventory-row-actions
+                              [items]="lineActions(line)"
+                              [label]="'purchaseOrders.lifecycle.lineActions' | translate: { item: line.itemCode }"
+                            />
+                          </td>
                         </tr>
                       </ng-template>
                     </p-table>
@@ -555,6 +568,204 @@ import { PurchaseOrderService } from './purchase-order.service';
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
       }
+    
+      <!-- Terms are settable only while the order is Draft; afterwards the same fields are reached
+           through an amendment, which is why they are two dialogs rather than one form. The source
+           references are passed straight back because the command sets them unconditionally, and
+           sending null would quietly detach the order from the requisition that produced it. -->
+      <his-inventory-form-dialog
+        [(visible)]="settingTerms"
+        [header]="'purchaseOrders.lifecycle.setTerms' | translate"
+        [saving]="lifecycleActing()"
+        [submitLabel]="'common.save' | translate"
+        (submitted)="submitTerms()"
+      >
+        <div [formGroup]="termsForm" class="inventory-control-grid">
+          <label class="inventory-field" for="terms-currency">
+            {{ 'purchaseOrders.lifecycle.currency' | translate }}
+            <input id="terms-currency" pInputText formControlName="currency" maxlength="3" />
+          </label>
+          <label class="inventory-field" for="terms-payment">
+            {{ 'purchaseOrders.lifecycle.paymentTerms' | translate }}
+            <input id="terms-payment" pInputText formControlName="paymentTerms" />
+          </label>
+          <label class="inventory-field" for="terms-delivery">
+            {{ 'purchaseOrders.lifecycle.deliveryTerms' | translate }}
+            <input id="terms-delivery" pInputText formControlName="deliveryTerms" />
+          </label>
+          <label class="inventory-field" for="terms-tax">
+            {{ 'purchaseOrders.lifecycle.taxPercent' | translate }}
+            <input id="terms-tax" pInputText type="number" min="0" step="0.01" formControlName="taxPercent" />
+          </label>
+          <label class="inventory-field" for="terms-discount">
+            {{ 'purchaseOrders.lifecycle.discountPercent' | translate }}
+            <input id="terms-discount" pInputText type="number" min="0" step="0.01" formControlName="discountPercent" />
+          </label>
+        </div>
+      </his-inventory-form-dialog>
+
+      <his-inventory-form-dialog
+        [visible]="scheduleTarget() !== null"
+        (visibleChange)="!$event && scheduleTarget.set(null)"
+        [header]="'purchaseOrders.lifecycle.addDeliverySchedule' | translate"
+        [saving]="lifecycleActing()"
+        [submitDisabled]="scheduleForm.invalid"
+        [submitLabel]="'common.save' | translate"
+        (submitted)="submitSchedule()"
+      >
+        <p class="inventory-section-hint">{{ scheduleTarget()?.itemCode }}</p>
+
+        <div [formGroup]="scheduleForm" class="inventory-control-grid">
+          <label class="inventory-field" for="schedule-quantity">
+            {{ 'purchaseOrders.lifecycle.quantity' | translate }} <span aria-hidden="true">*</span>
+            <input id="schedule-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+          </label>
+          <label class="inventory-field" for="schedule-date">
+            {{ 'purchaseOrders.lifecycle.requestedDate' | translate }} <span aria-hidden="true">*</span>
+            <p-datepicker inputId="schedule-date" formControlName="requestedDate" dateFormat="yy-mm-dd" [showIcon]="true" />
+          </label>
+          <label class="inventory-field" for="schedule-note">
+            {{ 'common.notes' | translate }}
+            <input id="schedule-note" pInputText formControlName="note" />
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'purchaseOrders.lifecycle.scheduleHint' | translate }}</p>
+      </his-inventory-form-dialog>
+
+      <his-inventory-form-dialog
+        [(visible)]="amending"
+        [header]="'purchaseOrders.lifecycle.amend' | translate"
+        [saving]="lifecycleActing()"
+        [submitDisabled]="amendForm.invalid"
+        [submitLabel]="'purchaseOrders.lifecycle.amend' | translate"
+        (submitted)="submitAmend()"
+      >
+        <div [formGroup]="amendForm" class="inventory-control-grid">
+          <label class="inventory-field" for="amend-summary">
+            {{ 'purchaseOrders.lifecycle.changeSummary' | translate }} <span aria-hidden="true">*</span>
+            <input id="amend-summary" pInputText formControlName="changeSummary" />
+          </label>
+          <label class="inventory-field" for="amend-reason">
+            {{ 'purchaseOrders.lifecycle.reason' | translate }}
+            <input id="amend-reason" pInputText formControlName="reason" />
+          </label>
+          <label class="inventory-field" for="amend-currency">
+            {{ 'purchaseOrders.lifecycle.currency' | translate }}
+            <input id="amend-currency" pInputText formControlName="currency" maxlength="3" />
+          </label>
+          <label class="inventory-field" for="amend-payment">
+            {{ 'purchaseOrders.lifecycle.paymentTerms' | translate }}
+            <input id="amend-payment" pInputText formControlName="paymentTerms" />
+          </label>
+          <label class="inventory-field" for="amend-delivery">
+            {{ 'purchaseOrders.lifecycle.deliveryTerms' | translate }}
+            <input id="amend-delivery" pInputText formControlName="deliveryTerms" />
+          </label>
+          <label class="inventory-field" for="amend-tax">
+            {{ 'purchaseOrders.lifecycle.taxPercent' | translate }}
+            <input id="amend-tax" pInputText type="number" min="0" step="0.01" formControlName="taxPercent" />
+          </label>
+          <label class="inventory-field" for="amend-discount">
+            {{ 'purchaseOrders.lifecycle.discountPercent' | translate }}
+            <input id="amend-discount" pInputText type="number" min="0" step="0.01" formControlName="discountPercent" />
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'purchaseOrders.lifecycle.amendHint' | translate }}</p>
+      </his-inventory-form-dialog>
+
+      <!-- Wide, because the supplier answers line by line and the answer is the point: a partial
+           confirmation, a substitute or an outright refusal all land here, and a confirmed date
+           later than the one asked for is what raises the delay. -->
+      <his-inventory-form-dialog
+        [(visible)]="confirming"
+        size="wide"
+        [header]="'purchaseOrders.lifecycle.recordConfirmation' | translate"
+        [saving]="lifecycleActing()"
+        [submitDisabled]="confirmationForm.invalid"
+        [submitLabel]="'purchaseOrders.lifecycle.recordConfirmation' | translate"
+        (submitted)="submitConfirmation()"
+      >
+        <div [formGroup]="confirmationForm" class="inventory-control-grid">
+          <label class="inventory-field" for="confirmation-date">
+            {{ 'purchaseOrders.lifecycle.confirmationDate' | translate }} <span aria-hidden="true">*</span>
+            <p-datepicker inputId="confirmation-date" formControlName="confirmationDate" dateFormat="yy-mm-dd" [showIcon]="true" />
+          </label>
+          <label class="inventory-field" for="confirmation-reference">
+            {{ 'purchaseOrders.lifecycle.supplierReference' | translate }}
+            <input id="confirmation-reference" pInputText formControlName="supplierReference" />
+          </label>
+          <label class="inventory-field" for="confirmation-note">
+            {{ 'common.notes' | translate }}
+            <input id="confirmation-note" pInputText formControlName="note" />
+          </label>
+        </div>
+
+        <p class="inventory-section-hint">{{ 'purchaseOrders.lifecycle.confirmationHint' | translate }}</p>
+
+        <p-table [value]="confirmationLines()" dataKey="purchaseOrderLineId" styleClass="inventory-table">
+          <ng-template #header>
+            <tr>
+              <th>{{ 'common.item' | translate }}</th>
+              <th class="inventory-numeric">{{ 'purchaseOrders.detail.ordered' | translate }}</th>
+              <th>{{ 'purchaseOrders.lifecycle.outcome' | translate }}</th>
+              <th class="inventory-numeric">{{ 'purchaseOrders.lifecycle.confirmedQuantity' | translate }}</th>
+              <th>{{ 'purchaseOrders.lifecycle.expectedDeliveryDate' | translate }}</th>
+              <th>{{ 'purchaseOrders.lifecycle.substituteDescription' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-line>
+            <tr>
+              <td>{{ line.itemCode }}</td>
+              <td class="inventory-numeric">{{ line.orderedQuantity }}</td>
+              <td>
+                <p-select
+                  [options]="confirmationOutcomeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ariaLabel]="'purchaseOrders.lifecycle.outcome' | translate"
+                  [ngModel]="line.outcome"
+                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { outcome: $event })"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              </td>
+              <td class="inventory-numeric">
+                <input
+                  pInputText
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  [attr.aria-label]="'purchaseOrders.lifecycle.confirmedQuantity' | translate"
+                  [ngModel]="line.confirmedQuantity"
+                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { confirmedQuantity: $event })"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              </td>
+              <td>
+                <p-datepicker
+                  dateFormat="yy-mm-dd"
+                  [showIcon]="true"
+                  [ariaLabel]="'purchaseOrders.lifecycle.expectedDeliveryDate' | translate"
+                  [ngModel]="line.expectedDeliveryDate"
+                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { expectedDeliveryDate: $event })"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              </td>
+              <td>
+                <input
+                  pInputText
+                  [attr.aria-label]="'purchaseOrders.lifecycle.substituteDescription' | translate"
+                  [disabled]="line.outcome !== 'SubstituteProposed'"
+                  [ngModel]="line.substituteDescription"
+                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { substituteDescription: $event })"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './purchase-order-detail.page.scss',
@@ -666,6 +877,22 @@ export class PurchaseOrderDetailPage {
       command: () => this.cancel(order.id),
     };
 
+    const terms = {
+      label: this.translate.instant('purchaseOrders.lifecycle.setTerms'),
+      icon: 'pi pi-percentage',
+      command: () => this.startTerms(),
+    };
+
+    // An approved order is changed by amendment, never in place, so this is the counterpart of
+    // Terms above rather than a second way to do the same thing.
+    const amend = {
+      label: this.translate.instant('purchaseOrders.lifecycle.amend'),
+      icon: 'pi pi-file-edit',
+      command: () => this.startAmend(),
+    };
+
+    const canAmend = this.permissionService.hasPermission('inventory:purchase-orders:amend');
+
     const overflow = (...extra: MenuItem[]): MenuItem[] => [print, ...extra];
 
     switch (order.status) {
@@ -681,7 +908,7 @@ export class PurchaseOrderDetailPage {
           secondary: canUpdate
             ? { labelKey: 'common.edit', icon: 'pi pi-pencil', run: () => this.editOrder(order.id) }
             : undefined,
-          overflow: canWrite ? overflow(cancel) : overflow(),
+          overflow: canWrite ? overflow(terms, cancel) : overflow(),
         };
 
       case 'Submitted':
@@ -692,12 +919,24 @@ export class PurchaseOrderDetailPage {
           overflow: canWrite ? overflow(cancel) : overflow(),
         };
 
+      // Sent and SupplierConfirmed both wait on the supplier, and recording what came back is
+      // the only thing anyone can do about it from here. A second confirmation is normal: a
+      // supplier who first confirmed eight of ten later says when the other two arrive.
+      case 'Sent':
+      case 'SupplierConfirmed':
+        return {
+          primary: this.permissionService.hasPermission('inventory:purchase-orders:confirm')
+            ? { labelKey: 'purchaseOrders.lifecycle.recordConfirmation', busy, run: () => this.startConfirmation() }
+            : null,
+          overflow: canAmend ? overflow(amend, ...(canWrite ? [cancel] : [])) : overflow(...(canWrite ? [cancel] : [])),
+        };
+
       case 'Approved':
         return {
           primary: canWrite
             ? { labelKey: 'purchaseOrders.lifecycle.send', busy, run: () => this.sendOrder() }
             : null,
-          overflow: canWrite ? overflow(cancel) : overflow(),
+          overflow: canAmend ? overflow(amend, ...(canWrite ? [cancel] : [])) : overflow(...(canWrite ? [cancel] : [])),
         };
 
       case 'PartiallyReceived':
@@ -730,8 +969,8 @@ export class PurchaseOrderDetailPage {
         };
 
       default:
-        // Sent, SupplierConfirmed, PendingExternalApproval, Closed and Cancelled are all waiting on
-        // something outside this screen. Offering nothing is the honest answer.
+        // PendingExternalApproval, Closed and Cancelled are all waiting on something outside this
+        // screen. Offering nothing is the honest answer.
         return { primary: null, overflow: overflow() };
     }
   });
@@ -1096,7 +1335,287 @@ export class PurchaseOrderDetailPage {
     this.runLifecycleAction(this.purchaseOrderService.close(id, explanation));
   }
 
-  private runLifecycleAction(call: Observable<void>): void {
+  // ---- Terms, schedules, amendments and confirmations ---------------------------------------------
+  //
+  // Four endpoints, all tested, none of them reachable: the History tab rendered three tables that
+  // could only ever be empty, and the commercial terms shown in the facts strip could only ever be
+  // blank, because nothing in the UI could write any of them.
+
+  protected readonly settingTerms = signal(false);
+  protected readonly amending = signal(false);
+  protected readonly confirming = signal(false);
+  protected readonly scheduleTarget = signal<PurchaseOrderLine | null>(null);
+
+  protected readonly termsForm = this.formBuilder.nonNullable.group({
+    currency: [''],
+    paymentTerms: [''],
+    deliveryTerms: [''],
+    taxPercent: [null as number | null],
+    discountPercent: [null as number | null],
+  });
+
+  protected readonly scheduleForm = this.formBuilder.nonNullable.group({
+    quantity: [null as number | null, [Validators.required, Validators.min(0.0001)]],
+    requestedDate: [null as Date | null, Validators.required],
+    note: ['', Validators.maxLength(500)],
+  });
+
+  protected readonly amendForm = this.formBuilder.nonNullable.group({
+    changeSummary: ['', [Validators.required, Validators.maxLength(2000)]],
+    reason: ['', Validators.maxLength(2000)],
+    currency: [''],
+    paymentTerms: [''],
+    deliveryTerms: [''],
+    taxPercent: [null as number | null],
+    discountPercent: [null as number | null],
+  });
+
+  protected readonly confirmationForm = this.formBuilder.nonNullable.group({
+    confirmationDate: [null as Date | null, Validators.required],
+    supplierReference: [''],
+    note: [''],
+  });
+
+  /** The supplier's answer per line, kept beside the form because it is a grid rather than fields. */
+  protected readonly confirmationLines = signal<
+    {
+      purchaseOrderLineId: string;
+      itemCode: string;
+      orderedQuantity: number;
+      outcome: SupplierConfirmationOutcome;
+      confirmedQuantity: number;
+      expectedDeliveryDate: Date | null;
+      substituteDescription: string;
+    }[]
+  >([]);
+
+  protected readonly confirmationOutcomeOptions = computed(() =>
+    SUPPLIER_CONFIRMATION_OUTCOMES.map((value) => ({
+      value,
+      label: this.translate.instant(`purchaseOrders.confirmationOutcome.${value}`),
+    })),
+  );
+
+  /**
+   * Scheduling is the only per-line action, and the domain refuses one on a closed or cancelled
+   * order, so the menu is empty there rather than offering a certain failure.
+   */
+  protected lineActions(line: PurchaseOrderLine): MenuItem[] {
+    const order = this.order();
+    const schedulable = order !== null && order.status !== 'Closed' && order.status !== 'Cancelled';
+
+    if (!schedulable || !this.permissionService.hasPermission('inventory:purchase-orders:write')) {
+      return [];
+    }
+
+    return [
+      {
+        label: this.translate.instant('purchaseOrders.lifecycle.addDeliverySchedule'),
+        icon: 'pi pi-calendar-plus',
+        command: () => this.startSchedule(line),
+      },
+    ];
+  }
+
+  protected startTerms(): void {
+    const lc = this.lifecycle();
+
+    this.termsForm.reset({
+      currency: lc?.currency ?? '',
+      paymentTerms: lc?.paymentTerms ?? '',
+      deliveryTerms: lc?.deliveryTerms ?? '',
+      taxPercent: lc?.taxPercent ?? null,
+      discountPercent: lc?.discountPercent ?? null,
+    });
+
+    this.settingTerms.set(true);
+  }
+
+  protected submitTerms(): void {
+    const id = this.order()?.id;
+    const lc = this.lifecycle();
+
+    if (!id) {
+      return;
+    }
+
+    const value = this.termsForm.getRawValue();
+
+    this.runLifecycleAction(
+      this.purchaseOrderService.setTerms(id, {
+        currency: value.currency.trim() || null,
+        paymentTerms: value.paymentTerms.trim() || null,
+        deliveryTerms: value.deliveryTerms.trim() || null,
+        taxPercent: value.taxPercent,
+        discountPercent: value.discountPercent,
+        // Set unconditionally by the command, so they are echoed back rather than blanked.
+        sourceRequisitionId: lc?.sourceRequisitionId ?? null,
+        sourceQuotationId: lc?.sourceQuotationId ?? null,
+      }),
+      () => this.settingTerms.set(false),
+    );
+  }
+
+  protected startSchedule(line: PurchaseOrderLine): void {
+    this.scheduleForm.reset({ quantity: null, requestedDate: new Date(), note: '' });
+    this.scheduleTarget.set(line);
+  }
+
+  protected submitSchedule(): void {
+    const id = this.order()?.id;
+    const line = this.scheduleTarget();
+
+    if (!id || !line || this.scheduleForm.invalid) {
+      return;
+    }
+
+    const value = this.scheduleForm.getRawValue();
+
+    this.runLifecycleAction(
+      this.purchaseOrderService.addDeliverySchedule(id, {
+        lineId: line.id,
+        quantity: Number(value.quantity),
+        requestedDate: this.toDateOnlyString(value.requestedDate ?? new Date()),
+        note: value.note.trim() || null,
+      }),
+      () => this.scheduleTarget.set(null),
+    );
+  }
+
+  protected startAmend(): void {
+    this.amendForm.reset({
+      changeSummary: '',
+      reason: '',
+      currency: '',
+      paymentTerms: '',
+      deliveryTerms: '',
+      taxPercent: null,
+      discountPercent: null,
+    });
+
+    this.amending.set(true);
+  }
+
+  protected submitAmend(): void {
+    const id = this.order()?.id;
+
+    if (!id || this.amendForm.invalid) {
+      return;
+    }
+
+    const value = this.amendForm.getRawValue();
+
+    // A blank term means "leave it alone": the domain coalesces a null onto the current value, so
+    // sending an empty string instead would erase the term the amendment was not about.
+    this.runLifecycleAction(
+      this.purchaseOrderService.amend(id, {
+        changeSummary: value.changeSummary.trim(),
+        reason: value.reason.trim() || null,
+        currency: value.currency.trim() || null,
+        paymentTerms: value.paymentTerms.trim() || null,
+        deliveryTerms: value.deliveryTerms.trim() || null,
+        taxPercent: value.taxPercent,
+        discountPercent: value.discountPercent,
+      }),
+      () => this.amending.set(false),
+    );
+  }
+
+  protected startConfirmation(): void {
+    const order = this.order();
+
+    if (!order) {
+      return;
+    }
+
+    this.confirmationForm.reset({ confirmationDate: new Date(), supplierReference: '', note: '' });
+
+    // Confirmed in full is the common answer, so that is what the grid opens on.
+    this.confirmationLines.set(
+      order.lines.map((line) => ({
+        purchaseOrderLineId: line.id,
+        itemCode: line.itemCode,
+        orderedQuantity: line.orderedQuantity,
+        outcome: 'Confirmed' as SupplierConfirmationOutcome,
+        confirmedQuantity: line.orderedQuantity,
+        expectedDeliveryDate: null,
+        substituteDescription: '',
+      })),
+    );
+
+    this.confirming.set(true);
+  }
+
+  protected updateConfirmationLine(
+    lineId: string,
+    patch: Partial<{
+      outcome: SupplierConfirmationOutcome;
+      confirmedQuantity: number;
+      expectedDeliveryDate: Date | null;
+      substituteDescription: string;
+    }>,
+  ): void {
+    this.confirmationLines.update((lines) =>
+      lines.map((line) => {
+        if (line.purchaseOrderLineId !== lineId) {
+          return line;
+        }
+
+        const next = { ...line, ...patch };
+
+        // An unavailable line is confirmed for nothing; leaving the ordered quantity there would
+        // record the opposite of what the supplier said.
+        return patch.outcome === 'Unavailable' ? { ...next, confirmedQuantity: 0 } : next;
+      }),
+    );
+  }
+
+  protected submitConfirmation(): void {
+    const id = this.order()?.id;
+
+    if (!id || this.confirmationForm.invalid) {
+      return;
+    }
+
+    const value = this.confirmationForm.getRawValue();
+
+    this.lifecycleActing.set(true);
+
+    this.purchaseOrderService
+      .recordConfirmation(
+        id,
+        {
+          confirmationDate: this.toDateOnlyString(value.confirmationDate ?? new Date()),
+          supplierReference: value.supplierReference.trim() || null,
+          note: value.note.trim() || null,
+          lines: this.confirmationLines().map((line) => ({
+            purchaseOrderLineId: line.purchaseOrderLineId,
+            outcome: line.outcome,
+            confirmedQuantity: Number(line.confirmedQuantity),
+            expectedDeliveryDate: line.expectedDeliveryDate ? this.toDateOnlyString(line.expectedDeliveryDate) : null,
+            substituteDescription: line.substituteDescription.trim() || null,
+            note: null,
+          })),
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('purchaseOrders.lifecycle.actionSuccess'));
+          this.lifecycleActing.set(false);
+          this.confirming.set(false);
+          this.load(id);
+        },
+        error: (error: { error?: { detail?: string } }) => {
+          this.toastService.error(
+            error.error?.detail ?? this.translate.instant('purchaseOrders.lifecycle.actionError'),
+          );
+          this.lifecycleActing.set(false);
+        },
+      });
+  }
+
+  private runLifecycleAction(call: Observable<void>, onSuccess?: () => void): void {
     const id = this.order()?.id;
     if (!id) {
       return;
@@ -1107,10 +1626,13 @@ export class PurchaseOrderDetailPage {
       next: () => {
         this.toastService.success(this.translate.instant('purchaseOrders.lifecycle.actionSuccess'));
         this.lifecycleActing.set(false);
+        onSuccess?.();
         this.load(id);
       },
-      error: () => {
-        this.toastService.error(this.translate.instant('purchaseOrders.lifecycle.actionError'));
+      error: (error: { error?: { detail?: string } }) => {
+        this.toastService.error(
+          error.error?.detail ?? this.translate.instant('purchaseOrders.lifecycle.actionError'),
+        );
         this.lifecycleActing.set(false);
       },
     });

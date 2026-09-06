@@ -60,7 +60,8 @@
     "resultsLoaded": "{{count}} loaded",
     "theme": "Theme",
     "themeLight": "Light",
-    "themeDark": "Dark"
+    "themeDark": "Dark",
+    "themeSystem": "Follow system"
   },
   "cycleCounts": {
     "form": {
@@ -297,7 +298,28 @@
       "closeConfirmMessage": "This order still has open quantity. Closing it records an explanation so the shortfall is not lost.",
       "closeDefaultExplanation": "Closed by the buyer with an outstanding balance.",
       "actionSuccess": "Done.",
-      "actionError": "The action could not be completed."
+      "actionError": "The action could not be completed.",
+      "setTerms": "Commercial terms",
+      "deliveryTerms": "Delivery terms",
+      "taxPercent": "Tax %",
+      "discountPercent": "Discount %",
+      "addDeliverySchedule": "Schedule a delivery",
+      "scheduleHint": "Scheduled quantities on a line cannot add up to more than is still receivable on it.",
+      "amend": "Amend order",
+      "amendHint": "An approved order is changed by amendment, so the reason and the previous terms both stay on the record. Leave a term blank to keep it as it is.",
+      "recordConfirmation": "Record supplier confirmation",
+      "confirmationHint": "The supplier’s answer, line by line. A confirmed date later than the one requested is recorded as a delay.",
+      "outcome": "Outcome",
+      "confirmedQuantity": "Confirmed",
+      "expectedDeliveryDate": "Expected",
+      "substituteDescription": "Substitute",
+      "lineActions": "Actions for {{item}}"
+    },
+    "confirmationOutcome": {
+      "Confirmed": "Confirmed",
+      "PartiallyConfirmed": "Partially confirmed",
+      "Unavailable": "Unavailable",
+      "SubstituteProposed": "Substitute proposed"
     }
   },
   "stockOverview": {
@@ -888,7 +910,16 @@
       "locationCapacity": "Capacity",
       "facility": "Facility",
       "loadError": "Could not load warehouses",
-      "locationsLoadError": "Could not load locations"
+      "locationsLoadError": "Could not load locations",
+      "putaway": "Where to put away",
+      "putawayHint": "Ranks this warehouse’s locations for a quantity of an item: a location restricted to the item’s category first, then the one with the most room left.",
+      "putawaySuggest": "Suggest",
+      "putawayRemaining": "Room left",
+      "putawayNoCapacity": "No capacity set",
+      "putawayCategoryMatch": "Category match",
+      "putawayNone": "No location in this warehouse can take it.",
+      "putawayError": "The suggestion could not be produced.",
+      "locationCode": "Code"
     }
   },
   "ledger": {
@@ -1223,6 +1254,17 @@
     "cancel": "Cancel requisition",
     "submittedAt": "Submitted at",
     "approvalNote": "Approval note",
+    "decisionNote": "Decision note",
+    "decisionNoteHint": "The requester sees this on the requisition, and it is the only account of why the decision went the way it did.",
+    "reduceLine": "Reduce quantity",
+    "currentQuantity": "Current quantity",
+    "newQuantity": "New quantity",
+    "reduceLineHint": "A reduction has to be smaller than the current quantity, and a line can only be reduced once.",
+    "cancelLine": "Cancel line",
+    "cancelLineConfirmTitle": "Cancel this line?",
+    "cancelLineConfirmMessage": "{{item}} will be dropped from this requisition. The rest of the lines are unaffected.",
+    "lineActions": "Actions for {{item}}",
+    "editDraft": "Edit details",
     "noFacilityWarning": "The selected department store is not linked to a facility; set its facility before raising a requisition.",
     "createdToast": "Requisition created.",
     "createError": "Could not create the requisition.",
@@ -1302,7 +1344,19 @@
     "actionError": "The action could not be completed.",
     "loadError": "Could not load RFQs.",
     "emptyTitle": "No requests for quotation",
-    "emptySubtitle": "Raise an RFQ to invite suppliers to quote for items you need."
+    "emptySubtitle": "Raise an RFQ to invite suppliers to quote for items you need.",
+    "captureQuotation": "Capture quotation",
+    "captureQuotationHint": "Price each line the supplier quoted. Clear Available for a line they cannot supply.",
+    "quotationCaptured": "Quotation captured",
+    "quotationCaptureError": "Could not capture the quotation",
+    "amend": "Amend",
+    "awardRationale": "Why this supplier",
+    "allowExpired": "Award despite the quotation having expired",
+    "validFrom": "Valid from",
+    "taxPercent": "Tax %",
+    "discountPercent": "Discount %",
+    "supplierReference": "Supplier reference",
+    "available": "Available"
   },
   "stockStatus": {
     "Available": "Available",
@@ -1349,7 +1403,8 @@
       "inspect": "Inspect",
       "emptyTitle": "Nothing awaiting inspection",
       "emptySubtitle": "Every received batch has been inspected.",
-      "loadError": "Could not load the inspection worklist."
+      "loadError": "Could not load the inspection worklist.",
+      "pendingTab": "Awaiting inspection"
     },
     "form": {
       "title": "Record inspection",
@@ -1409,6 +1464,28 @@
       "emptySubtitle": "Nothing has been returned to a supplier yet.",
       "notFound": "This supplier return was not found.",
       "loadError": "Could not load supplier returns."
+    },
+    "inspectionStatus": {
+      "Draft": "Draft",
+      "Completed": "Completed"
+    },
+    "register": {
+      "title": "Recorded inspections",
+      "inspector": "Inspector",
+      "inspectedAt": "Inspected",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "outcome": "Outcome",
+      "disposition": "Disposition",
+      "setDisposition": "Set disposition",
+      "setDispositionHint": "This records where the rejected material goes. It does not move any stock: quarantined material leaves that bucket only through a supplier return or a release.",
+      "dispositionSet": "Disposition recorded.",
+      "pendingDisposition": "{{count}} rejected line(s) still awaiting a disposition.",
+      "lineActions": "Actions for {{item}}",
+      "emptyTitle": "No inspections recorded yet",
+      "emptySubtitle": "Inspections appear here once a receipt has been inspected.",
+      "loadError": "The inspection could not be loaded.",
+      "actionError": "The action could not be completed."
     }
   },
   "invoiceMatching": {
@@ -1731,7 +1808,17 @@
       "RecallBlocked": "Blocked by recall",
       "BelowMinimumShelfLife": "Below minimum shelf life",
       "NotAvailableStatus": "Not available stock"
-    }
+    },
+    "preview": "Preview a pick",
+    "previewHint": "Asks the same endpoint the picker uses and shows what it would propose right now, without picking anything.",
+    "runPreview": "Preview",
+    "previewCovered": "Covered in full: {{covered}} of {{requested}}.",
+    "previewShort": "Short: only {{covered}} of {{requested}} can be covered.",
+    "previewNoLots": "No eligible batch could be proposed.",
+    "previewIneligible": "Passed over",
+    "previewReason": "Why",
+    "previewError": "The preview could not be run.",
+    "remainingShelfLife": "Shelf life left (days)"
   },
   "procedures": {
     "subtitle": "The standard material list for each clinical procedure, versioned so past cases stay bound to the protocol that was in force.",
@@ -1802,6 +1889,23 @@
       "None": "No substitute",
       "SameCategory": "Same category",
       "RequiresApproval": "Requires approval"
+    },
+    "kits": {
+      "title": "Logical kits",
+      "hint": "A kit groups items that are always picked together. A BOM line can point at one instead of listing every item, so a change to the kit reaches every procedure that uses it.",
+      "create": "New kit",
+      "createDialogTitle": "New logical kit",
+      "components": "Components",
+      "noComponents": "No components yet",
+      "addComponent": "Add component",
+      "addComponentHint": "A mandatory component blocks the procedure when it is short; an optional one only warns.",
+      "removeComponent": "Remove component",
+      "rowActions": "Actions for {{kit}}",
+      "savedToast": "Kit saved.",
+      "saveError": "The kit could not be saved.",
+      "loadError": "Kits could not be loaded.",
+      "emptyTitle": "No kits defined yet",
+      "emptySubtitle": "Create a kit to group items that are always picked together."
     }
   },
   "consumption": {
@@ -2244,8 +2348,18 @@
     "noLeadTime": "Not recorded",
     "suggestedQuantity": "Suggested",
     "overriddenTo": "Overridden to",
+    "accept": "Accept",
+    "acceptHint": "Accepting raises a draft purchase requisition for this item. A suggestion is never itself an order.",
+    "orderQuantity": "Quantity to request",
+    "overrideReason": "Reason for the change",
+    "overrideReasonHint": "The recommended quantity is being changed, so the original number and this reason are both kept.",
+    "accepted": "Draft requisition raised.",
+    "acceptError": "The suggestion could not be accepted.",
+    "noFacility": "This warehouse is not attached to a facility, so no requisition can be raised for it.",
+    "rowActions": "Actions for {{item}}",
     "dismiss": "Dismiss",
-    "dismissPrompt": "Why is this suggestion not needed?",
+    "dismissReason": "Reason for dismissal",
+    "dismissHint": "Say why, so the same recommendation is not simply repeated on the next run.",
     "dismissed": "Suggestion dismissed.",
     "dismissError": "The suggestion could not be dismissed.",
     "noSuggestionsTitle": "Nothing to replenish",
@@ -2518,7 +2632,22 @@
       "Draft": "Draft",
       "Active": "Active",
       "Terminated": "Terminated"
-    }
+    },
+    "addLine": "Add priced item",
+    "lineAdded": "Priced item added",
+    "addVolumeBreak": "Add volume break",
+    "volumeBreakAdded": "Volume break added",
+    "minimumQuantity": "Minimum quantity",
+    "breakPrice": "Price at this quantity",
+    "reprice": "Reprice",
+    "repriced": "Price superseded",
+    "newPrice": "New price",
+    "terminate": "Terminate",
+    "terminated": "Contract terminated",
+    "terminationReason": "Reason",
+    "terminateConfirmTitle": "Terminate this contract?",
+    "terminateConfirmMessage": "Its prices stop applying to new orders. Orders already raised under it are unaffected.",
+    "actionError": "Could not complete that"
   },
   "specReports": {
     "subtitle": "Stock aging, turnover, purchasing and open commitments. Values use the maintained weighted-average cost, and lines with no recorded cost are shown as unknown rather than zero.",

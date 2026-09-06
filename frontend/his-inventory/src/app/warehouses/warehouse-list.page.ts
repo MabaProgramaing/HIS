@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
@@ -15,7 +16,11 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
+import { InventoryDrawerComponent } from '../shared/inventory-drawer.component';
+import { Item } from '../items/item.models';
+import { ItemService } from '../items/item.service';
 import {
+  PutawaySuggestion,
   STORAGE_LOCATION_LEVEL_OPTIONS,
   STORAGE_LOCATION_TYPE_OPTIONS,
   StorageLocationLevel,
@@ -36,6 +41,8 @@ import { WarehouseService } from './warehouse.service';
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
+    InventoryDrawerComponent,
+    DecimalPipe,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -347,6 +354,15 @@ import { WarehouseService } from './warehouse.service';
                     />
                     {{ 'suppliers.list.showInactive' | translate }}
                   </label>
+
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    icon="pi pi-compass"
+                    [label]="'warehouses.list.putaway' | translate"
+                    (onClick)="openPutaway(warehouse)"
+                  />
                 </div>
               </ng-template>
 
@@ -403,11 +419,94 @@ import { WarehouseService } from './warehouse.service';
           </p-card>
         }
       </his-inventory-page>
+
+      <!-- Where a pallet should go. The endpoint was tested and had no client at all, so a receiver
+           deciding where to put something was reading the location list and guessing -- which is how
+           a cold item ends up on an ambient shelf that happened to be empty. -->
+      <his-inventory-drawer
+        [(visible)]="putawayOpen"
+        [header]="'warehouses.list.putaway' | translate"
+        [busy]="suggestingPutaway()"
+        width="min(40rem, 100vw)"
+      >
+        <p class="inventory-section-hint">{{ 'warehouses.list.putawayHint' | translate }}</p>
+
+        <div [formGroup]="putawayForm" class="warehouse-page__putaway-form">
+          <label class="inventory-field" for="putaway-item">
+            {{ 'common.item' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="putaway-item"
+              formControlName="itemId"
+              [options]="itemOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [filter]="true"
+              filterBy="label"
+            />
+          </label>
+
+          <label class="inventory-field" for="putaway-quantity">
+            {{ 'common.quantity' | translate }} <span aria-hidden="true">*</span>
+            <input id="putaway-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+          </label>
+
+          <p-button
+            [label]="'warehouses.list.putawaySuggest' | translate"
+            [loading]="suggestingPutaway()"
+            [disabled]="putawayForm.invalid"
+            (onClick)="runPutaway()"
+          />
+        </div>
+
+        @if (putawaySuggestions(); as suggestions) {
+          <p-table [value]="suggestions" dataKey="locationId" styleClass="inventory-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'warehouses.list.locationCode' | translate }}</th>
+                <th>{{ 'common.name' | translate }}</th>
+                <th class="inventory-numeric">{{ 'warehouses.list.putawayRemaining' | translate }}</th>
+                <th></th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td>{{ row.code }}</td>
+                <td>
+                  {{ row.name }}
+                  <p-tag severity="info" [value]="'storageLocationType.' + row.locationType | translate" />
+                </td>
+                <td class="inventory-numeric">
+                  @if (row.remainingCapacity !== null) {
+                    {{ row.remainingCapacity | number: '1.0-4' }}
+                  } @else {
+                    {{ 'warehouses.list.putawayNoCapacity' | translate }}
+                  }
+                </td>
+                <td>
+                  <!-- The ranking's first key, said out loud: a location restricted to this item's
+                       category outranks a bigger one that is not. -->
+                  @if (row.categoryMatches) {
+                    <p-tag severity="success" [value]="'warehouses.list.putawayCategoryMatch' | translate" />
+                  }
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="4">
+                  <p class="inventory-section-hint">{{ 'warehouses.list.putawayNone' | translate }}</p>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      </his-inventory-drawer>
   `,
   styleUrl: './warehouse-list.page.scss',
 })
 export class WarehouseListPage {
   private readonly warehouseService = inject(WarehouseService);
+  private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -429,6 +528,61 @@ export class WarehouseListPage {
   protected readonly locationDialogVisible = signal(false);
   protected readonly managerDialogVisible = signal(false);
   protected readonly savingManager = signal(false);
+
+  // ---- Putaway suggestion --------------------------------------------------------------------------
+
+  protected readonly putawayOpen = signal(false);
+  protected readonly suggestingPutaway = signal(false);
+  protected readonly putawaySuggestions = signal<PutawaySuggestion[] | null>(null);
+  protected readonly items = signal<Item[]>([]);
+  private putawayWarehouseId = '';
+
+  protected readonly putawayForm = this.formBuilder.nonNullable.group({
+    itemId: ['', Validators.required],
+    quantity: [1 as number | null, [Validators.required, Validators.min(0.0001)]],
+  });
+
+  protected readonly itemOptions = computed(() =>
+    this.items().map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
+  );
+
+  protected openPutaway(warehouse: Warehouse): void {
+    this.putawayWarehouseId = warehouse.id;
+
+    // Last warehouse's answer is not this warehouse's answer.
+    this.putawaySuggestions.set(null);
+    this.putawayForm.reset({ itemId: '', quantity: 1 });
+    this.putawayOpen.set(true);
+
+    // Items are only needed once this drawer is opened, which on a master-data screen is rarely.
+    if (!this.items().length) {
+      this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    }
+  }
+
+  protected runPutaway(): void {
+    if (this.putawayForm.invalid || !this.putawayWarehouseId) {
+      return;
+    }
+
+    const value = this.putawayForm.getRawValue();
+
+    this.suggestingPutaway.set(true);
+
+    this.warehouseService
+      .getPutawaySuggestion(this.putawayWarehouseId, value.itemId, Number(value.quantity))
+      .subscribe({
+        next: (suggestions) => {
+          this.putawaySuggestions.set([...suggestions]);
+          this.suggestingPutaway.set(false);
+        },
+        error: (error: { error?: { detail?: string } }) => {
+          this.toastService.error(error.error?.detail ?? this.translate.instant('warehouses.list.putawayError'));
+          this.putawaySuggestions.set(null);
+          this.suggestingPutaway.set(false);
+        },
+      });
+  }
 
   /**
    * Failures, each shown where the person caused it: a load in place of its table, a save inside the
