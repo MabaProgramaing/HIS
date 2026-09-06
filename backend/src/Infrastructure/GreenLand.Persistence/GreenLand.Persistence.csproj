@@ -13,6 +13,14 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The role model is data, and InventorySeederTests asserts a policy about it: every inventory
+         permission is reachable from a baseline role or explicitly listed as unassigned, and no role
+         holds both halves of a segregation pair. Testing that needs the arrays, and they are better
+         internal than public: widening the API so a test can read a constant is the wrong trade. -->
+    <InternalsVisibleTo Include="GreenLand.Application.Tests" />
+  </ItemGroup>
+
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
