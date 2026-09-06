@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -23,10 +22,10 @@ const PAGE_SIZE = 50;
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    SelectModule,
     TableModule,
     TagModule,
     HrNavComponent,
@@ -47,19 +46,16 @@ const PAGE_SIZE = 50;
         </header>
 
         <div class="org-unit-list__filters">
-          <label class="org-unit-list__field" for="org-unit-facility-filter">
-            {{ 'common.facility' | translate }} <span class="org-unit-list__required" aria-hidden="true">*</span>
-            <p-select
-              inputId="org-unit-facility-filter"
-              [options]="facilities()"
-              optionLabel="name"
-              optionValue="id"
-              [ngModel]="facilityId()"
-              (ngModelChange)="onFacilityChange($event)"
-              [placeholder]="'orgUnits.list.selectFacility' | translate"
-              fluid
-            />
-          </label>
+          <gl-select
+            [label]="'common.facility' | translate"
+            [required]="true"
+            [options]="facilities()"
+            optionLabel="name"
+            optionValue="id"
+            [ngModel]="facilityId()"
+            (ngModelChange)="onFacilityChange($event)"
+            [placeholder]="'orgUnits.list.selectFacility' | translate"
+          />
 
           @if (facilityId()) {
             <gl-input
@@ -127,40 +123,36 @@ const PAGE_SIZE = 50;
           <div class="org-unit-list__dialog-row">
             <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="وحدة العناية المركزة" />
 
-            <label class="org-unit-list__field" for="org-unit-dialog-type">
-              {{ 'common.type' | translate }} <span class="org-unit-list__required" aria-hidden="true">*</span>
-              <p-select inputId="org-unit-dialog-type" formControlName="type" [options]="orgUnitTypes()" optionLabel="label" optionValue="value" fluid />
-            </label>
+            <gl-select
+              [label]="'common.type' | translate"
+              formControlName="type"
+              [required]="true"
+              [options]="orgUnitTypes()"
+              optionLabel="label"
+              optionValue="value"
+            />
           </div>
 
           <div class="org-unit-list__dialog-row">
-            <label class="org-unit-list__field" for="org-unit-dialog-parent">
-              {{ 'orgUnits.form.parent' | translate }}
-              <p-select
-                inputId="org-unit-dialog-parent"
-                formControlName="parentId"
-                [options]="dialogParentOptions()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'orgUnits.form.noParent' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'orgUnits.form.parent' | translate"
+              formControlName="parentId"
+              [options]="dialogParentOptions()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'orgUnits.form.noParent' | translate"
+              [showClear]="true"
+            />
 
-            <label class="org-unit-list__field" for="org-unit-dialog-cost-center">
-              {{ 'orgUnits.form.costCenter' | translate }}
-              <p-select
-                inputId="org-unit-dialog-cost-center"
-                formControlName="costCenterId"
-                [options]="dialogCostCenters()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'orgUnits.form.noCostCenter' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'orgUnits.form.costCenter' | translate"
+              formControlName="costCenterId"
+              [options]="dialogCostCenters()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'orgUnits.form.noCostCenter' | translate"
+              [showClear]="true"
+            />
           </div>
         </form>
       </gl-form-dialog>

@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,10 +23,10 @@ const PAGE_SIZE = 20;
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    SelectModule,
     TableModule,
     TagModule,
     HrNavComponent,
@@ -46,36 +45,28 @@ const PAGE_SIZE = 20;
         </header>
 
         <div class="we-list__filters">
-          <label class="we-list__field" for="we-sel-1">
-            {{ 'common.facility' | translate }}
-            <p-select
-                inputId="we-sel-1"
-                [ngModel]="facilityId()"
-                (ngModelChange)="onFacilityChange($event)"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'workforceEstablishments.list.allFacilities' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
+          <gl-select
+            [label]="'common.facility' | translate"
+            [ngModel]="facilityId()"
+            (ngModelChange)="onFacilityChange($event)"
+            [options]="facilities()"
+            optionLabel="name"
+            optionValue="id"
+            [placeholder]="'workforceEstablishments.list.allFacilities' | translate"
+            [showClear]="true"
+          />
 
           @if (facilityId()) {
-            <label class="we-list__field" for="we-sel-2">
-              {{ 'workforceEstablishments.list.orgUnit' | translate }}
-              <p-select
-                inputId="we-sel-2"
-                [ngModel]="orgUnitId()"
-                (ngModelChange)="onOrgUnitChange($event)"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'workforceEstablishments.list.allOrgUnits' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'workforceEstablishments.list.orgUnit' | translate"
+              [ngModel]="orgUnitId()"
+              (ngModelChange)="onOrgUnitChange($event)"
+              [options]="orgUnits()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'workforceEstablishments.list.allOrgUnits' | translate"
+              [showClear]="true"
+            />
           }
         </div>
 
@@ -139,45 +130,36 @@ const PAGE_SIZE = 20;
 
           @if (!isEditMode()) {
             <div class="we-list__dialog-row">
-              <label class="we-list__field" for="we-dlg-facilityId">
-                {{ 'common.facility' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="we-dlg-facilityId"
-                  formControlName="facilityId"
-                  [options]="dialogFacilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'workforceEstablishments.form.selectFacility' | translate"
-                  fluid
-                />
-              </label>
-
-              <label class="we-list__field" for="we-dlg-orgUnitId">
-                {{ 'workforceEstablishments.form.orgUnit' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="we-dlg-orgUnitId"
-                  formControlName="orgUnitId"
-                  [options]="dialogOrgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'workforceEstablishments.form.selectOrgUnit' | translate"
-                  fluid
-                />
-              </label>
-            </div>
-
-            <label class="we-list__field" for="we-dlg-jobId">
-              {{ 'workforceEstablishments.form.job' | translate }} <span class="we-list__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="we-dlg-jobId"
-                formControlName="jobId"
-                [options]="jobs()"
+              <gl-select
+                [label]="'common.facility' | translate"
+                formControlName="facilityId"
+                [required]="true"
+                [options]="dialogFacilities()"
                 optionLabel="name"
                 optionValue="id"
-                [placeholder]="'workforceEstablishments.form.selectJob' | translate"
-                fluid
+                [placeholder]="'workforceEstablishments.form.selectFacility' | translate"
               />
-            </label>
+
+              <gl-select
+                [label]="'workforceEstablishments.form.orgUnit' | translate"
+                formControlName="orgUnitId"
+                [required]="true"
+                [options]="dialogOrgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'workforceEstablishments.form.selectOrgUnit' | translate"
+              />
+            </div>
+
+            <gl-select
+              [label]="'workforceEstablishments.form.job' | translate"
+              formControlName="jobId"
+              [required]="true"
+              [options]="jobs()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'workforceEstablishments.form.selectJob' | translate"
+            />
           }
 
           <div class="we-list__dialog-row">
