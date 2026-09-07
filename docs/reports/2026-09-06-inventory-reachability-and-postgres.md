@@ -150,8 +150,41 @@ Every endpoint behind today's work answered with real seeded data:
 The last four matter most: they are the endpoints behind screens built today, including two client
 methods written from scratch. They return data, so those screens have something to show.
 
-This is the first evidence that any of it runs. It is still not a walk through the UI, and there are
-still no screenshots.
+### 7. The screens were walked, and photographed (2026-09-07)
+
+`frontend/tools/ui-walk.mjs` and `ui-walk-interactions.mjs` drive Chromium against the running dev
+server. A screen counts as clean only if the browser reported no console error, no uncaught
+exception, and no 4xx/5xx from the API — a screenshot alone would only prove something was painted.
+Output is in `docs/reports/screenshots/2026-09-07/`.
+
+**14 top-level screens, all clean.** Dashboard, items, requisitions, purchase orders, quality
+inspections, replenishment, procedure templates, picking policies, warehouses, returns, analytics,
+classification, supplier scorecards, and a deliberately wrong URL.
+
+**8 interactions, all working** — the parts added on 2026-09-06 that a page load never reaches: the
+Recorded-inspections tab, the Logical-kits tab, the picking preview drawer, the putaway drawer, the
+replenishment Suggestions tab, purchase-order and requisition detail pages, and the Arabic switch.
+
+Worth singling out:
+
+- The **dashboard renders all three charts I rewrote** — Top Consumed Items, Consumption Trend and
+  Stock Movement by Warehouse — populated from the server-side-grouped queries, alongside 22 active
+  items, 115 shortages and the expiring-lots banner. That is the query rewrite proven end to end.
+- The **`**` fallback route** shows the not-found page inside the module frame, with the nav intact.
+- **Arabic mirrors correctly**: nav on the right, charts flipped, every string translated. This is
+  where a missing or mis-encoded catalogue entry would have shown, and none did — including the
+  Arabic added yesterday, which had to be repaired once for double-encoding.
+
+**One defect found, and it is pre-existing.** Required-field asterisks render on their own line
+below the label rather than beside it (visible in `22-picking-preview.png`). `.inventory-field` is a
+flex column, and the markup `{{ label }} <span aria-hidden="true">*</span>` makes the text and the
+span two separate flex items, so each gets its own row. It affects **18 files**, the oldest dating to
+2026-08-30, so it long predates this work — the screens built yesterday inherited it by following the
+established pattern. The fix is markup rather than CSS (the label text and the asterisk need a
+wrapping element), which is why it is reported rather than changed at the end of a long session.
+
+This is what the walk was for: nothing in the compiler, the tests or the API responses would have
+surfaced it.
 
 ---
 
@@ -161,11 +194,12 @@ still no screenshots.
   scorecard are in progress; the rest are lower-traffic. Note the pattern exists in **106 files
   codebase-wide** — the other modules inherit the same problem and it should be logged for them
   rather than fixed silently here.
-- **No screenshot evidence, and no walk through the UI.** The API demonstrably runs and its
-  inventory endpoints answer with real data (section 6), but nobody has driven requisition → PO →
-  receipt → inspection → issue through the screens. That remains the only check that would catch
-  what compilers and tests cannot — the standard that let a returns list ship a 500 on every
-  request.
+- **Required-field asterisks sit on their own line** in all 18 files using that markup — see
+  section 7. Pre-existing, cosmetic, and a markup fix rather than a CSS one.
+- **No transactional walk.** Section 7 covers every screen and the controls added yesterday, but
+  read-only: nobody has driven requisition → PO → receipt → inspection → issue *through* the screens
+  and watched the stock move. The screens load and the dialogs open; that a full document lifecycle
+  completes through the UI is still unproven.
 - **54 queries with no test references**, notably the reference-data list queries the whole UI
   depends on.
 - **Three supplier-scorecard endpoints, two DTOs, two calculation paths.** Pick one.
