@@ -58,12 +58,11 @@
     "notFoundHint": "It may have been deleted, or the link may be wrong.",
     "resultsOfTotal": "{{count}} of {{total}} results",
     "resultsLoaded": "{{count}} loaded",
-    "theme": "Theme",
-    "themeLight": "Light",
-    "themeDark": "Dark",
-    "themeSystem": "Follow system",
     "pageNotFoundTitle": "That page does not exist",
-    "pageNotFoundHint": "The link may be out of date, or the address mistyped."
+    "pageNotFoundHint": "The link may be out of date, or the address mistyped.",
+    "switchTheme": "Switch theme",
+    "switchToLightMode": "Switch to light mode",
+    "switchToDarkMode": "Switch to dark mode"
   },
   "cycleCounts": {
     "form": {

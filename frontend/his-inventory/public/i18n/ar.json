@@ -58,12 +58,11 @@
     "notFoundHint": "ربما تم حذفه، أو أن الرابط غير صحيح.",
     "resultsOfTotal": "{{count}} من {{total}} نتيجة",
     "resultsLoaded": "{{count}} محمّلة",
-    "theme": "المظهر",
-    "themeLight": "فاتح",
-    "themeDark": "داكن",
-    "themeSystem": "حسب النظام",
     "pageNotFoundTitle": "هذه الصفحة غير موجودة",
-    "pageNotFoundHint": "قد يكون الرابط قديمًا أو العنوان مكتوبًا بشكل خاطئ."
+    "pageNotFoundHint": "قد يكون الرابط قديمًا أو العنوان مكتوبًا بشكل خاطئ.",
+    "switchTheme": "تبديل السمة",
+    "switchToLightMode": "التبديل إلى الوضع الفاتح",
+    "switchToDarkMode": "التبديل إلى الوضع الداكن"
   },
   "cycleCounts": {
     "form": {
