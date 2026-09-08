@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -28,9 +28,9 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
 @Component({
   selector: 'his-hr-roster-period-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>
@@ -200,6 +200,19 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
               </div>
             }
           </section>
+        </div>
+      } @else {
+        <div class="contract-form">
+          <div class="contract-form__card">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="contract-form__card">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
+          </div>
         </div>
       }
     </gl-app-shell-layout>

@@ -43,6 +43,7 @@ export * from './lib/services/direction/direction.service';
 export * from './lib/services/language/language.service';
 export * from './lib/services/language/localized-name.pipe';
 export * from './lib/services/permission/permission.service';
+export * from './lib/services/theme/theme.service';
 
 // Layout
 export * from './lib/layout/app-shell-layout.component';
@@ -54,6 +55,7 @@ export * from './lib/layout/module-nav.component';
 // UI kit
 export * from './lib/ui/button/button.component';
 export * from './lib/ui/input/input.component';
+export * from './lib/ui/select/select.component';
 export * from './lib/ui/skeleton/skeleton.component';
 export * from './lib/ui/toast/toast.service';
 export * from './lib/ui/toast/toast-container.component';
@@ -62,6 +64,7 @@ export * from './lib/ui/confirm-dialog/confirm-dialog.component';
 export * from './lib/ui/form-dialog/form-dialog.component';
 export * from './lib/ui/data-table/data-table.component';
 export * from './lib/ui/data-table/data-table.models';
+export * from './lib/ui/data-table/data-table-cell.directive';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';

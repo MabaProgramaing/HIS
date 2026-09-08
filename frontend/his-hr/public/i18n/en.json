@@ -32,6 +32,9 @@
     "switchLanguage": "Switch language",
     "switchToEnglish": "Switch to English (LTR)",
     "switchToArabic": "Switch to Arabic (RTL)",
+    "switchTheme": "Switch theme",
+    "switchToDarkMode": "Switch to dark mode",
+    "switchToLightMode": "Switch to light mode",
     "noRecordsFound": "No records found.",
     "description": "Description",
     "yes": "Yes",
@@ -955,6 +958,11 @@
       "post": "Post",
       "cancelRun": "Cancel Run",
       "reverse": "Reverse",
+      "tabs": {
+        "overview": "Overview",
+        "history": "Approval History",
+        "payslips": "Payslips"
+      },
       "decisionTitle": "Decision ({{stage}})",
       "approvingAs": "Approving as:",
       "approverNotLinked": "Your account is not linked to an employee record, so you cannot record an approval decision.",
@@ -2407,7 +2415,11 @@
       "investigationNotes": "Investigation Notes",
       "noNotes": "No investigation notes yet.",
       "anonymousGrievance": "Anonymous Grievance",
-      "grievanceFallback": "Grievance"
+      "grievanceFallback": "Grievance",
+      "tabs": {
+        "overview": "Overview",
+        "notes": "Investigation Notes"
+      }
     },
     "toast": {
       "filed": "Grievance filed.",
@@ -5276,6 +5288,10 @@
     },
     "detail": {
       "caseTitle": "Disciplinary Case",
+      "tabs": {
+        "overview": "Overview",
+        "actions": "Disciplinary Actions"
+      },
       "startInvestigation": "Start Investigation",
       "scheduleHearing": "Schedule Hearing",
       "recordDecision": "Record Decision",
@@ -5403,6 +5419,11 @@
       "rehire": "Rehire",
       "deactivateRecord": "Deactivate Record",
       "activateRecord": "Activate Record",
+      "tabs": {
+        "personal": "Personal & Contact",
+        "employment": "Employment",
+        "access": "Account & Access"
+      },
       "duplicates": {
         "title": "Possible Duplicates",
         "empty": "No duplicate employees detected.",
@@ -6426,6 +6447,11 @@
       "title": "{{name}} — Offboarding Case",
       "reason": "Reason",
       "lastWorkingDate": "Last Working Date",
+      "tabs": {
+        "overview": "Overview",
+        "clearance": "Clearance Checklist",
+        "settlement": "Final Settlement"
+      },
       "acknowledgeManager": "Acknowledge (Manager)",
       "completeHrReview": "Complete HR Review",
       "startClearance": "Start Clearance",
@@ -6982,6 +7008,10 @@
       "empty": "No succession plans yet."
     },
     "detail": {
+      "tabs": {
+        "overview": "Overview",
+        "candidates": "Candidates"
+      },
       "saveCurrentHolderButton": "Save Current Holder",
       "riskLevel": "Risk Level",
       "saveRiskButton": "Save Risk",

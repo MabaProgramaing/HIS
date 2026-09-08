@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, type AppError } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ButtonComponent,
+  InputComponent,
+  SkeletonComponent,
+  statusBadgeTone,
+  ToastService,
+  type AppError,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -12,9 +20,9 @@ import { CommitteeService } from './committee.service';
 @Component({
   selector: 'his-hr-committee-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>
@@ -150,6 +158,19 @@ import { CommitteeService } from './committee.service';
               </gl-button>
             </div>
           </section>
+        </div>
+      } @else {
+        <div class="contract-form">
+          <div class="contract-form__card">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="contract-form__card">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
+          </div>
         </div>
       }
     </gl-app-shell-layout>

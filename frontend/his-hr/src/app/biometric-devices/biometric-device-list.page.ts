@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -20,16 +19,16 @@ import { BiometricDeviceService } from './biometric-device.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     FormDialogComponent,
     ReactiveFormsModule,
     TableModule,
     TagModule,
-    SelectModule,
     HrNavComponent,
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>
@@ -99,31 +98,24 @@ import { BiometricDeviceService } from './biometric-device.service';
           }
 
           <div class="contract-list__dialog-row">
-            <label class="contract-list__field" for="device-facility">
-              {{ 'common.facility' | translate }} <span class="contract-list__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="device-facility"
-                formControlName="facilityId"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'biometricDevices.form.selectFacility' | translate"
-                fluid
-              />
-            </label>
-            <label class="contract-list__field" for="device-org-unit">
-              {{ 'biometricDevices.form.orgUnit' | translate }}
-              <p-select
-                inputId="device-org-unit"
-                formControlName="orgUnitId"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'biometricDevices.form.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'common.facility' | translate"
+              formControlName="facilityId"
+              [required]="true"
+              [options]="facilities()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'biometricDevices.form.selectFacility' | translate"
+            />
+            <gl-select
+              [label]="'biometricDevices.form.orgUnit' | translate"
+              formControlName="orgUnitId"
+              [options]="orgUnits()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'biometricDevices.form.noneOption' | translate"
+              [showClear]="true"
+            />
           </div>
 
           <div class="contract-list__dialog-row">
@@ -137,10 +129,7 @@ import { BiometricDeviceService } from './biometric-device.service';
           </div>
 
           <div class="contract-list__dialog-row">
-            <label class="contract-list__field" for="device-type">
-              {{ 'common.type' | translate }} <span class="contract-list__required" aria-hidden="true">*</span>
-              <p-select inputId="device-type" formControlName="type" [options]="deviceTypes()" optionLabel="label" optionValue="value" fluid />
-            </label>
+            <gl-select [label]="'common.type' | translate" formControlName="type" [required]="true" [options]="deviceTypes()" optionLabel="label" optionValue="value" />
             <gl-input
               [label]="'biometricDevices.form.vendorName' | translate"
               formControlName="vendorName"

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { OnboardingInstanceDetail, OnboardingTaskInstance } from './onboarding.models';
@@ -10,9 +10,9 @@ import { OnboardingService } from './onboarding.service';
 @Component({
   selector: 'his-hr-onboarding-instance-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, SkeletonComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>
@@ -85,6 +85,19 @@ import { OnboardingService } from './onboarding.service';
                 }
               </div>
             }
+          </div>
+        </div>
+      } @else {
+        <div class="instance-detail">
+          <div class="instance-detail__status-bar">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="instance-detail__task">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
           </div>
         </div>
       }

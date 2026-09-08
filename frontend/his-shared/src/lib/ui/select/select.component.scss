@@ -1,0 +1,22 @@
+.gl-select {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-family: var(--gl-font-family);
+}
+
+.gl-select__label {
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+}
+
+.gl-select__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
+}
+
+.gl-select__error {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger);
+}

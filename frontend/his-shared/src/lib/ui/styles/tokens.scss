@@ -211,6 +211,25 @@
   // Shadows tuned for light backgrounds vanish on dark ones; deepen them so elevation still reads.
   --gl-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.32);
   --gl-shadow-card-hover: 0 2px 4px rgb(0 0 0 / 0.46), 0 8px 24px rgb(0 0 0 / 0.4);
+
+  // The base tone colors double as plain text/border/icon colors (form validation, required-field
+  // markers) *and* as badge text paired with the "-light" background below -- both uses sit
+  // directly on a near-black surface in dark mode, so each gets brightened to the usual
+  // dark-theme equivalent of its light-mode shade rather than staying at the light-mode value
+  // (which reads as a muddy, low-contrast color against a dark background).
+  --gl-color-danger: #f87171;
+  --gl-color-warning: #fbbf24;
+  --gl-color-success: #4ade80;
+  --gl-color-info: #38bdf8;
+
+  // The "-light" tokens are pastel tints in light mode (badge/status-pill backgrounds paired
+  // with their saturated "-color" text above). Left as-is they'd render as near-white boxes on a
+  // dark surface, so dark mode gets its own darker, hue-matched tints for the same pairings.
+  --gl-color-primary-light: #123330;
+  --gl-color-danger-light: #3a1616;
+  --gl-color-warning-light: #3a2a0e;
+  --gl-color-success-light: #113321;
+  --gl-color-info-light: #0e2739;
 }
 
 // Bilingual-content fields (e.g. an Arabic name input) always render right-to-left for their own

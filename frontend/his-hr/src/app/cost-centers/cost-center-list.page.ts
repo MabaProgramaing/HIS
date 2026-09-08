@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -21,17 +20,17 @@ const PAGE_SIZE = 20;
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    SelectModule,
     TableModule,
     TagModule,
     HrNavComponent,
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
+    <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
         <his-hr-nav />
       </div>
@@ -50,20 +49,16 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="cost-center-list__field" for="cost-center-facility-filter">
-            {{ 'common.facility' | translate }}
-            <p-select
-              inputId="cost-center-facility-filter"
-              [options]="facilityOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="facilityId()"
-              (ngModelChange)="onFacilityChange($event)"
-              [placeholder]="'costCenters.list.allFacilities' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
+          <gl-select
+            [label]="'common.facility' | translate"
+            [options]="facilityOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="facilityId()"
+            (ngModelChange)="onFacilityChange($event)"
+            [placeholder]="'costCenters.list.allFacilities' | translate"
+            [showClear]="true"
+          />
         </div>
 
         <p-table [value]="costCenters()" [loading]="loading()" [rowHover]="true">
@@ -125,18 +120,15 @@ const PAGE_SIZE = 20;
 
           @if (!isEditMode()) {
             <div class="cost-center-list__dialog-row">
-              <label class="cost-center-list__field" for="cost-center-facility">
-                {{ 'common.facility' | translate }} <span class="cost-center-list__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="cost-center-facility"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'costCenters.form.selectFacility' | translate"
-                  fluid
-                />
-              </label>
+              <gl-select
+                [label]="'common.facility' | translate"
+                formControlName="facilityId"
+                [required]="true"
+                [options]="facilities()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'costCenters.form.selectFacility' | translate"
+              />
               <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. CC-ICU" />
             </div>
           }

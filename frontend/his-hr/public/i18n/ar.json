@@ -32,6 +32,9 @@
     "switchLanguage": "تبديل اللغة",
     "switchToEnglish": "التبديل إلى الإنجليزية (LTR)",
     "switchToArabic": "التبديل إلى العربية (RTL)",
+    "switchTheme": "تبديل المظهر",
+    "switchToDarkMode": "التبديل إلى الوضع الداكن",
+    "switchToLightMode": "التبديل إلى الوضع الفاتح",
     "noRecordsFound": "لا توجد سجلات.",
     "description": "الوصف",
     "yes": "نعم",
@@ -955,6 +958,11 @@
       "post": "ترحيل",
       "cancelRun": "إلغاء الدورة",
       "reverse": "عكس الدورة",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "history": "سجل الاعتمادات",
+        "payslips": "قسائم الرواتب"
+      },
       "decisionTitle": "القرار ({{stage}})",
       "approvingAs": "الموافقة كـ:",
       "approverNotLinked": "حسابك غير مرتبط بسجل موظف، لذا لا يمكنك تسجيل قرار موافقة.",
@@ -2407,7 +2415,11 @@
       "investigationNotes": "ملاحظات التحقيق",
       "noNotes": "لا توجد ملاحظات تحقيق بعد.",
       "anonymousGrievance": "شكوى مجهولة الهوية",
-      "grievanceFallback": "شكوى"
+      "grievanceFallback": "شكوى",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "notes": "ملاحظات التحقيق"
+      }
     },
     "toast": {
       "filed": "تم تقديم الشكوى.",
@@ -5276,6 +5288,10 @@
     },
     "detail": {
       "caseTitle": "قضية تأديبية",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "actions": "الإجراءات التأديبية"
+      },
       "startInvestigation": "بدء التحقيق",
       "scheduleHearing": "جدولة جلسة الاستماع",
       "recordDecision": "تسجيل القرار",
@@ -5403,6 +5419,11 @@
       "rehire": "إعادة توظيف",
       "deactivateRecord": "إلغاء تفعيل السجل",
       "activateRecord": "تفعيل السجل",
+      "tabs": {
+        "personal": "البيانات الشخصية والتواصل",
+        "employment": "الوظيفة",
+        "access": "الحساب والوصول"
+      },
       "duplicates": {
         "title": "احتمال وجود تكرار",
         "empty": "لا يوجد موظفون مكررون محتملون.",
@@ -6426,6 +6447,11 @@
       "title": "{{name}} — حالة إنهاء خدمة",
       "reason": "السبب",
       "lastWorkingDate": "آخر يوم عمل",
+      "tabs": {
+        "overview": "نظرة عامة",
+        "clearance": "قائمة براءة الذمة",
+        "settlement": "التسوية النهائية"
+      },
       "acknowledgeManager": "إقرار المدير",
       "completeHrReview": "إتمام مراجعة الموارد البشرية",
       "startClearance": "بدء إجراءات براءة الذمة",
@@ -6982,6 +7008,10 @@
       "empty": "لا توجد خطط تعاقب وظيفي بعد."
     },
     "detail": {
+      "tabs": {
+        "overview": "نظرة عامة",
+        "candidates": "المرشحون"
+      },
       "saveCurrentHolderButton": "حفظ شاغل المنصب الحالي",
       "riskLevel": "مستوى الخطورة",
       "saveRiskButton": "حفظ المخاطر",
