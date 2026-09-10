@@ -169,6 +169,8 @@ public interface IApplicationDbContext
 
     DbSet<InventoryPostingAccountMap> InventoryPostingAccountMaps { get; }
 
+    DbSet<DocumentNumberPolicy> DocumentNumberPolicies { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }

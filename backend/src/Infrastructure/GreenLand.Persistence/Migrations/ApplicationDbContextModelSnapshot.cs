@@ -32622,6 +32622,73 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("AuditLogs", "shared");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Shared.DocumentNumberPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DocumentTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IncludeYear")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Padding")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Separator")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentTypeKey", "FacilityId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentNumberPolicies", "shared");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Shared.DocumentSequence", b =>
                 {
                     b.Property<string>("DocumentTypeKey")
@@ -32631,10 +32698,13 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<int>("Year")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("LastValue")
                         .HasColumnType("integer");
 
-                    b.HasKey("DocumentTypeKey", "Year");
+                    b.HasKey("DocumentTypeKey", "Year", "FacilityId");
 
                     b.ToTable("DocumentSequences", "shared");
                 });
