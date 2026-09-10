@@ -57,6 +57,7 @@ export class InventoryNavComponent {
     { key: 'nav.items', icon: 'pi-box', routerLink: '/items', permission: 'inventory:items:read', groupKey: 'navGroup.masterData' },
     { key: 'nav.categoriesAndUom', icon: 'pi-tags', routerLink: '/item-master-data', permission: 'inventory:item-categories:read' },
     { key: 'nav.barcodes', icon: 'pi-qrcode', routerLink: '/barcodes', permission: 'inventory:barcodes:read' },
+    { key: 'nav.rfid', icon: 'pi-wifi', routerLink: '/rfid', permission: 'inventory:rfid:read' },
     { key: 'nav.warehouses', icon: 'pi-warehouse', routerLink: '/warehouses', permission: 'inventory:warehouses:read' },
     { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers', permission: 'inventory:suppliers:read' },
     { key: 'nav.supplierScorecards', icon: 'pi-star', routerLink: '/supplier-scorecards', permission: 'inventory:suppliers:scorecard' },

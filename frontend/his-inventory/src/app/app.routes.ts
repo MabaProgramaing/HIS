@@ -460,6 +460,12 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./barcodes/barcode.page').then((m) => m.BarcodePage),
       },
       {
+        path: 'rfid',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:rfid:read' },
+        loadComponent: () => import('./rfid/rfid.page').then((m) => m.RfidPage),
+      },
+      {
         path: 'cold-chain',
         canActivate: [permissionGuard],
         data: { permission: 'inventory:coldchain:read' },

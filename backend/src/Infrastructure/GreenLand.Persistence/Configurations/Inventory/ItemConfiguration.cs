@@ -17,6 +17,12 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.ArabicName).HasMaxLength(300);
         builder.Property(i => i.Description).HasMaxLength(2000);
         builder.Property(i => i.Barcode).HasMaxLength(64);
+        // Always the normalised 14-digit form -- see Gs1CheckDigit.NormaliseGtin.
+        builder.Property(i => i.Gtin).HasMaxLength(14);
+        builder.Property(i => i.UdiDeviceIdentifier).HasMaxLength(64);
+        builder.Property(i => i.UdiIssuingAgency)
+            .HasConversion<string>()
+            .HasMaxLength(20);
         builder.Property(i => i.CategoryId).IsRequired();
         builder.Property(i => i.BaseUomId).IsRequired();
         builder.Property(i => i.LotTrackingRequired).IsRequired();
@@ -54,6 +60,10 @@ public sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         // not collide against each other (a plain unique index would treat all those NULLs as
         // distinct in Postgres anyway, but this is explicit rather than relying on that default).
         builder.HasIndex(i => i.Barcode).IsUnique().HasFilter("\"Barcode\" IS NOT NULL");
+        // A GTIN identifies one product globally, so two items claiming the same one is a data error
+        // rather than a preference -- and the scan lookup would have to pick between them arbitrarily.
+        builder.HasIndex(i => i.Gtin).IsUnique().HasFilter("\"Gtin\" IS NOT NULL");
+        builder.HasIndex(i => i.UdiDeviceIdentifier).HasFilter("\"UdiDeviceIdentifier\" IS NOT NULL");
         builder.HasIndex(i => i.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

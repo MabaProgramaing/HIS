@@ -179,6 +179,10 @@ public interface IApplicationDbContext
 
     DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies { get; }
 
+    DbSet<RfidTag> RfidTags { get; }
+
+    DbSet<RfidRead> RfidReads { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }

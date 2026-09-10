@@ -40,6 +40,13 @@ public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
                 return Result.Failure(Error.Conflict("Item.BarcodeTaken", $"Barcode '{barcode}' is already in use."));
         }
 
+        var identifiers = await ItemGlobalIdentifierGuard.ResolveAsync(
+            dbContext, request.Gtin, request.UdiDeviceIdentifier, request.UdiIssuingAgency,
+            excludingItemId: request.Id, cancellationToken);
+
+        if (identifiers.IsFailure)
+            return Result.Failure(identifiers.FirstError);
+
         item.Update(
             request.Name,
             request.CategoryId,
@@ -54,6 +61,7 @@ public sealed class UpdateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.SerialTrackingRequired,
             request.Type);
         item.SetManufacturer(request.ManufacturerId);
+        item.SetGlobalIdentifiers(identifiers.Value, request.UdiDeviceIdentifier, request.UdiIssuingAgency);
 
         repository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

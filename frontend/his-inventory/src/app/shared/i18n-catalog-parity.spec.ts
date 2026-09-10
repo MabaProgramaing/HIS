@@ -41,6 +41,12 @@ const IDENTICAL_BY_DESIGN = new Set([
   'barcodes.symbologyValue.Ean13',
   'barcodes.symbologyValue.Code128',
   'barcodes.symbologyValue.Gs1DataMatrix',
+  // UDI issuing agencies are the accreditors' own names, written in Latin script worldwide --
+  // transliterating HIBCC into Arabic would make the value harder to match against the label.
+  'items.udiAgency.Gs1',
+  'items.udiAgency.Hibcc',
+  'items.udiAgency.Iccbba',
+  'items.udiAgency.Ifa',
 ]);
 
 describe('i18n catalog parity (en.json vs ar.json)', () => {

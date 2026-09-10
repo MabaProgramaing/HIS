@@ -432,6 +432,9 @@ public static class IdentitySeeder
         ("inventory:classification:run", "Run the ABC consumption-value analysis."),
         ("inventory:barcodes:read", "Resolve scanned barcodes and view registered codes."),
         ("inventory:barcodes:write", "Register and retire item barcodes."),
+        ("inventory:rfid:read", "Resolve EPCs and view registered RFID tags and reads."),
+        ("inventory:rfid:write", "Register, bind and retire RFID tags."),
+        ("inventory:rfid:ingest", "Submit batches of RFID reads from a reader."),
         ("inventory:labels:read", "View label templates."),
         ("inventory:labels:write", "Create and configure label templates."),
         ("inventory:coldchain:read", "View temperature readings, excursions, and cold-chain status."),
@@ -709,7 +712,8 @@ public static class IdentitySeeder
              "inventory:adjustments:read", "inventory:adjustments:write",
              "inventory:disposals:read", "inventory:disposals:write",
              "inventory:returns:read", "inventory:returns:write",
-             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal"]),
+             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal",
+             "inventory:rfid:read", "inventory:rfid:write"]),
 
         // Raises demand and places orders. Deliberately cannot approve a requisition, award a quotation,
         // approve a contract, or amend/confirm/close a PO -- a buyer who can also approve their own
@@ -800,6 +804,8 @@ public static class IdentitySeeder
 
         // Machine-to-machine: the integration inbox consumer is a service account, not a person.
         "inventory:integration:consume",
+        // Reader estates post their own sightings; a person never submits a batch of RFID reads.
+        "inventory:rfid:ingest",
 
         // Clinical data reached through an inventory door. It belongs to whoever owns patient-record
         // access, so no supply-chain role grants it.

@@ -57,6 +57,9 @@ export interface Item {
   arabicName: string | null;
   description: string | null;
   barcode: string | null;
+  gtin: string | null;
+  udiDeviceIdentifier: string | null;
+  udiIssuingAgency: UdiIssuingAgency | null;
   categoryId: string;
   categoryName: string;
   categoryArabicName: string | null;
@@ -105,6 +108,9 @@ export interface CreateItemRequest {
   arabicName: string | null;
   description: string | null;
   barcode: string | null;
+  gtin: string | null;
+  udiDeviceIdentifier: string | null;
+  udiIssuingAgency: UdiIssuingAgency | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   serialTrackingRequired: boolean;
@@ -122,6 +128,9 @@ export interface UpdateItemRequest {
   arabicName: string | null;
   description: string | null;
   barcode: string | null;
+  gtin: string | null;
+  udiDeviceIdentifier: string | null;
+  udiIssuingAgency: UdiIssuingAgency | null;
   lotTrackingRequired: boolean;
   expiryTrackingRequired: boolean;
   serialTrackingRequired: boolean;
@@ -130,3 +139,14 @@ export interface UpdateItemRequest {
   minQuantity: number | null;
   unitsPerCarton: number | null;
 }
+
+/**
+ * Who issued a device's UDI. The identifier is only decodable against its agency, so the two are
+ * always captured together — see the backend `UdiIssuingAgency`.
+ */
+export type UdiIssuingAgency = 'Gs1' | 'Hibcc' | 'Iccbba' | 'Ifa';
+
+export const UDI_ISSUING_AGENCIES: UdiIssuingAgency[] = ['Gs1', 'Hibcc', 'Iccbba', 'Ifa'];
+
+/** Item types for which a UDI is a regulatory requirement rather than a convenience. */
+export const UDI_REQUIRED_ITEM_TYPES: ItemType[] = ['Implant', 'DeviceAsset'];

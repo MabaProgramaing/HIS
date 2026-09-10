@@ -183,6 +183,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies => Set<ReceiptTolerancePolicy>();
 
+    public DbSet<RfidTag> RfidTags => Set<RfidTag>();
+
+    public DbSet<RfidRead> RfidReads => Set<RfidRead>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

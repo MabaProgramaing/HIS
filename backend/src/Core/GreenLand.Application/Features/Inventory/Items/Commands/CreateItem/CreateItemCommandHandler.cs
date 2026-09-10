@@ -42,6 +42,13 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
                 return Result.Failure<Guid>(Error.Conflict("Item.BarcodeTaken", $"Barcode '{barcode}' is already in use."));
         }
 
+        var identifiers = await ItemGlobalIdentifierGuard.ResolveAsync(
+            dbContext, request.Gtin, request.UdiDeviceIdentifier, request.UdiIssuingAgency,
+            excludingItemId: null, cancellationToken);
+
+        if (identifiers.IsFailure)
+            return Result.Failure<Guid>(identifiers.FirstError);
+
         var item = Item.Create(
             request.Code,
             request.Name,
@@ -57,6 +64,7 @@ public sealed class CreateItemCommandHandler(IUnitOfWork unitOfWork, IApplicatio
             request.SerialTrackingRequired,
             request.Type);
         item.SetManufacturer(request.ManufacturerId);
+        item.SetGlobalIdentifiers(identifiers.Value, request.UdiDeviceIdentifier, request.UdiIssuingAgency);
 
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

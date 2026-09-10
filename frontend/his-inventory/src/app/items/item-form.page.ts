@@ -1,7 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
@@ -22,8 +28,24 @@ import {
   UnitConversionType,
   UNIT_CONVERSION_TYPES,
   UnitOfMeasure,
+  UdiIssuingAgency,
+  UDI_ISSUING_AGENCIES,
+  UDI_REQUIRED_ITEM_TYPES,
 } from './item.models';
+import { gtinValidator, normaliseGtin } from './gtin.validator';
 import { ItemService } from './item.service';
+
+/**
+ * A UDI device identifier and its issuing agency are entered together or not at all — the identifier
+ * cannot be decoded without knowing whose scheme it follows, so half of one is a record that looks
+ * populated and is not usable. Mirrors the same rule in `Item.SetGlobalIdentifiers`.
+ */
+function udiPairValidator(control: AbstractControl): ValidationErrors | null {
+  const deviceIdentifier = (control.get('udiDeviceIdentifier')?.value as string | null)?.trim();
+  const agency = control.get('udiIssuingAgency')?.value as UdiIssuingAgency | null;
+
+  return !!deviceIdentifier === !!agency ? null : { udiIncomplete: true };
+}
 
 @Component({
   selector: 'his-inventory-item-form-page',
@@ -111,6 +133,63 @@ import { ItemService } from './item.service';
                 <input pInputText formControlName="barcode" [placeholder]="'items.form.barcodePlaceholder' | translate" />
               </label>
             </div>
+
+            <h2 class="inventory-section-title">{{ 'items.form.sectionIdentifiers' | translate }}</h2>
+            <p class="item-form__section-hint">{{ 'items.form.identifiersHint' | translate }}</p>
+
+            <div class="item-form__row">
+              <label class="inventory-field">
+                {{ 'items.form.gtinLabel' | translate }}
+                <input
+                  pInputText
+                  formControlName="gtin"
+                  inputmode="numeric"
+                  [placeholder]="'items.form.gtinPlaceholder' | translate"
+                />
+                @if (form.controls.gtin.touched && form.controls.gtin.hasError('gtin')) {
+                  <small class="item-form__error">{{ 'items.form.gtinInvalid' | translate }}</small>
+                } @else if (normalisedGtin(); as normalised) {
+                  <small class="item-form__hint">{{ 'items.form.gtinNormalised' | translate: { gtin: normalised } }}</small>
+                }
+              </label>
+            </div>
+
+            <div class="item-form__row">
+              <label class="inventory-field">
+                {{ 'items.form.udiDeviceIdentifierLabel' | translate }}
+                @if (udiExpected()) {
+                  <span class="item-form__required" aria-hidden="true">*</span>
+                }
+                <input
+                  pInputText
+                  formControlName="udiDeviceIdentifier"
+                  [placeholder]="'items.form.udiDeviceIdentifierPlaceholder' | translate"
+                />
+              </label>
+
+              <label class="inventory-field" for="item-form-udi-agency">
+                {{ 'items.form.udiIssuingAgencyLabel' | translate }}
+                @if (udiExpected()) {
+                  <span class="item-form__required" aria-hidden="true">*</span>
+                }
+                <p-select
+                  inputId="item-form-udi-agency"
+                  formControlName="udiIssuingAgency"
+                  [options]="udiIssuingAgencies"
+                  [showClear]="true"
+                  [placeholder]="'items.form.udiIssuingAgencyPlaceholder' | translate"
+                >
+                  <ng-template #selectedItem let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
+                  <ng-template #item let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
+                </p-select>
+              </label>
+            </div>
+
+            @if (form.hasError('udiIncomplete')) {
+              <p class="item-form__error">{{ 'items.form.udiIncomplete' | translate }}</p>
+            } @else if (udiExpected() && !hasUdi()) {
+              <p class="item-form__hint">{{ 'items.form.udiExpected' | translate }}</p>
+            }
 
             <h2 class="inventory-section-title">{{ 'items.form.sectionClassification' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.classificationHint' | translate }}</p>
@@ -338,6 +417,7 @@ export class ItemFormPage {
   protected readonly togglingActive = signal(false);
   protected readonly conversions = signal<ItemUnitConversion[]>([]);
   protected readonly itemTypes = ITEM_TYPES;
+  protected readonly udiIssuingAgencies = UDI_ISSUING_AGENCIES;
   protected readonly conversionTypes = UNIT_CONVERSION_TYPES;
 
   private itemId: string | null = null;
@@ -356,6 +436,9 @@ export class ItemFormPage {
     arabicName: [''],
     description: [''],
     barcode: [''],
+    gtin: ['', gtinValidator()],
+    udiDeviceIdentifier: [''],
+    udiIssuingAgency: [null as UdiIssuingAgency | null],
     categoryId: [null as string | null, Validators.required],
     baseUomId: [null as string | null, Validators.required],
     type: ['Consumable' as ItemType, Validators.required],
@@ -365,7 +448,7 @@ export class ItemFormPage {
     minQuantity: [null as number | null, [Validators.min(0)]],
     unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
     tagIds: [[] as string[]],
-  });
+  }, { validators: udiPairValidator });
 
   constructor() {
     this.itemService.listCategories().subscribe((categories) => this.categories.set(categories));
@@ -389,6 +472,9 @@ export class ItemFormPage {
           arabicName: item.arabicName ?? '',
           description: item.description ?? '',
           barcode: item.barcode ?? '',
+          gtin: item.gtin ?? '',
+          udiDeviceIdentifier: item.udiDeviceIdentifier ?? '',
+          udiIssuingAgency: item.udiIssuingAgency,
           categoryId: item.categoryId,
           baseUomId: item.baseUomId,
           type: item.type,
@@ -456,6 +542,24 @@ export class ItemFormPage {
     });
   }
 
+  /**
+   * The 14-digit form the backend will actually store, shown back while typing so a GTIN entered as
+   * an EAN-13 is visibly the same key as the one in the supplier catalogue rather than looking like
+   * a different number that happened to be accepted.
+   */
+  protected normalisedGtin(): string | null {
+    return normaliseGtin(this.form.controls.gtin.value);
+  }
+
+  /** Regulated devices carry a UDI by law, so the asterisk appears for those item types only. */
+  protected udiExpected(): boolean {
+    return UDI_REQUIRED_ITEM_TYPES.includes(this.form.controls.type.value);
+  }
+
+  protected hasUdi(): boolean {
+    return !!this.form.controls.udiDeviceIdentifier.value.trim();
+  }
+
   protected itemIdForLink(): string {
     return this.itemId ?? '';
   }
@@ -508,6 +612,9 @@ export class ItemFormPage {
           arabicName: value.arabicName || null,
           description: value.description || null,
           barcode: value.barcode || null,
+          gtin: value.gtin || null,
+          udiDeviceIdentifier: value.udiDeviceIdentifier || null,
+          udiIssuingAgency: value.udiIssuingAgency,
           type: value.type,
           lotTrackingRequired: value.lotTrackingRequired,
           serialTrackingRequired: value.serialTrackingRequired,
@@ -525,6 +632,9 @@ export class ItemFormPage {
             arabicName: value.arabicName || null,
             description: value.description || null,
             barcode: value.barcode || null,
+            gtin: value.gtin || null,
+            udiDeviceIdentifier: value.udiDeviceIdentifier || null,
+            udiIssuingAgency: value.udiIssuingAgency,
             type: value.type,
             lotTrackingRequired: value.lotTrackingRequired,
             serialTrackingRequired: value.serialTrackingRequired,

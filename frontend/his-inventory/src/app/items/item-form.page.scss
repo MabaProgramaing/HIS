@@ -44,6 +44,20 @@
   margin-inline-start: 0.15em;
 }
 
+// Field-level feedback under an input. The hint carries the normalised GTIN back to the person
+// typing, which is the only way they can see that an EAN-13 and a GTIN-14 are the same key.
+.item-form__hint {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.item-form__error {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger);
+}
+
 .item-form__checkbox-row {
   display: flex;
   flex-wrap: wrap;

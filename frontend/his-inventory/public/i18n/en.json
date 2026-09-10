@@ -520,7 +520,25 @@
       "serialTrackingLabel": "Serial-number tracked",
       "typeLabel": "Item type",
       "sectionUnitConversions": "Unit conversions",
-      "unitConversionsHint": "Define how this item converts between purchase, stock and issue units."
+      "unitConversionsHint": "Define how this item converts between purchase, stock and issue units.",
+      "sectionIdentifiers": "Global identifiers",
+      "identifiersHint": "The manufacturer’s codes, as opposed to the barcode above, which may be one the hospital printed itself.",
+      "gtinLabel": "GTIN",
+      "gtinPlaceholder": "Optional, 8, 12, 13 or 14 digits",
+      "gtinInvalid": "That is not a valid GTIN — check the digits; the last one is a checksum.",
+      "gtinNormalised": "Stored as {{gtin}}",
+      "udiDeviceIdentifierLabel": "UDI device identifier",
+      "udiDeviceIdentifierPlaceholder": "The static part of the UDI, identifying the model",
+      "udiIssuingAgencyLabel": "UDI issuing agency",
+      "udiIssuingAgencyPlaceholder": "Select the issuing agency",
+      "udiIncomplete": "A UDI needs both the device identifier and its issuing agency.",
+      "udiExpected": "Implants and device assets are normally required to carry a UDI."
+    },
+    "udiAgency": {
+      "Gs1": "GS1",
+      "Hibcc": "HIBCC",
+      "Iccbba": "ICCBBA (ISBT 128)",
+      "Ifa": "IFA"
     }
   },
   "navGroup": {
@@ -578,7 +596,8 @@
     "supplierScorecards": "Supplier Scorecards",
     "analytics": "Analytics & KPIs",
     "supplierContracts": "Supplier contracts",
-    "specReports": "Analysis reports"
+    "specReports": "Analysis reports",
+    "rfid": "RFID"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2705,5 +2724,48 @@
     "posted": "Stock adjustment posted.",
     "postError": "The adjustment could not be posted.",
     "reasonRequired": "Say why the stock is being adjusted -- this is what an auditor reads later."
+  },
+  "rfid": {
+    "subtitle": "Tags, and the reads that come off them. A read records that a tag was seen somewhere — it never moves stock.",
+    "resolveTab": "Resolve",
+    "tagsTab": "Tags",
+    "readsTab": "Reads",
+    "epc": "EPC",
+    "epcPlaceholder": "Scan or paste a 24-character EPC",
+    "resolve": "Resolve",
+    "resolveHint": "Decodes the EPC and shows what is registered against it. An unregistered tag is a result worth seeing, not an error.",
+    "scheme": "Scheme",
+    "sscc": "SSCC (pallet)",
+    "registerTag": "Register tag",
+    "registerThisTag": "Register this tag",
+    "registerHint": "Leave the item empty and it is bound automatically when the EPC carries a GTIN the catalogue already holds.",
+    "registered": "Tag registered.",
+    "itemFromGtin": "Derived from the GTIN, if the EPC carries one",
+    "searchPlaceholder": "EPC, GTIN or serial",
+    "readerPlaceholder": "Reader code",
+    "boundTo": "Bound to",
+    "boundToItem": "Item",
+    "lastSeen": "Last seen",
+    "neverSeen": "Never seen",
+    "retire": "Retire",
+    "retireConfirm": "Retire tag {{epc}}? It stays on record — a retired tag that reappears is information.",
+    "retired": "Tag retired.",
+    "noTags": "No RFID tags are registered yet.",
+    "noReads": "No reads match these filters.",
+    "readAt": "Read at",
+    "reader": "Reader",
+    "unknownTag": "Unregistered",
+    "unknownOnly": "Unregistered tags only",
+    "readsHint": "Newest first, capped server-side. A portal reads continuously, so this is a window on the log rather than all of it.",
+    "schemeValue": {
+      "Sgtin96": "SGTIN-96 (product + serial)",
+      "Sscc96": "SSCC-96 (pallet)",
+      "Unknown": "Not decoded"
+    },
+    "statusValue": {
+      "Active": "Active",
+      "Retired": "Retired",
+      "Lost": "Lost"
+    }
   }
 }
