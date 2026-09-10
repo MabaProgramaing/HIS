@@ -384,6 +384,7 @@ public static class IdentitySeeder
         ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
         ("inventory:cost:view", "View inventory cost and stock valuation. Distinct from reports because unit cost is commercially sensitive: seeing what stock is worth is not the same right as seeing how much of it there is."),
+        ("inventory:reports:cross-facility:read", "Read inventory reports across every facility rather than only your own. Without it a report is silently narrowed to the caller's facility, which is the safe default; with it a group-level buyer or auditor sees the whole estate."),
         ("inventory:contracts:read", "View supplier contracts, contract prices, and flagged purchase-order price variances."),
         ("inventory:contracts:write", "Draft supplier contracts, price items, and reprice them with effective dating."),
         ("inventory:contracts:approve", "Activate and terminate supplier contracts -- distinct from drafting them, per segregation of duties."),
@@ -791,6 +792,10 @@ public static class IdentitySeeder
         // Overrides. Each exists to break a rule the role model otherwise enforces, so it is granted
         // per person and audited, never bundled into a job title.
         "inventory:quotations:award-expired",
+        // Deliberately unassigned: every seeded role belongs to one facility, so granting this by
+        // job title would quietly undo the scoping it exists to lift. A group buyer or an auditor
+        // gets it per person.
+        "inventory:reports:cross-facility:read",
         "inventory:picking:override",
 
         // Machine-to-machine: the integration inbox consumer is a service account, not a person.

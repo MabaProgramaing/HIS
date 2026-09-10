@@ -8,5 +8,16 @@ public sealed class FakeCurrentUserFacilityScopeResolver : ICurrentUserFacilityS
 {
     public Guid? RestrictedFacilityId { get; set; }
 
-    public Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken) => Task.FromResult(RestrictedFacilityId);
+    /// <summary>The permission code the last call asked about, so a test can assert which one a query uses.</summary>
+    public string? LastCrossFacilityPermissionCode { get; private set; }
+
+    public Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(RestrictedFacilityId);
+
+    public Task<Guid?> ResolveRestrictedFacilityIdAsync(
+        string crossFacilityPermissionCode, CancellationToken cancellationToken)
+    {
+        LastCrossFacilityPermissionCode = crossFacilityPermissionCode;
+        return Task.FromResult(RestrictedFacilityId);
+    }
 }

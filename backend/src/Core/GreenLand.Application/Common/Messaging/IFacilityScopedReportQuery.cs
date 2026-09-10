@@ -11,4 +11,14 @@ namespace GreenLand.Application.Common.Messaging;
 public interface IFacilityScopedReportQuery
 {
     Guid? FacilityId { get; set; }
+
+    /// <summary>
+    /// The permission that lets a caller read across facilities.
+    ///
+    /// Defaulted to HR's, which is where this mechanism started and what its nine existing
+    /// implementers rely on. A module with its own idea of who may look across sites overrides it --
+    /// inventory does, because a storekeeper's reach should not be decided by an HR report
+    /// permission.
+    /// </summary>
+    string CrossFacilityPermissionCode => "hr:reports:cross-facility:read";
 }

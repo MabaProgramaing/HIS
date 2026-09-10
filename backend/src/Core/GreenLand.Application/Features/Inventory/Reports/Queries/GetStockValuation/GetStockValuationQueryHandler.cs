@@ -32,6 +32,19 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
         if (request.WarehouseId is not null)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == request.WarehouseId);
 
+        // Facility scoping runs through the warehouse rather than a column on the transaction. The
+        // ledger's governing rule is one source of truth, and a facility field copied onto every
+        // movement would be a second one to keep in step. FacilityScopeBehavior has already forced
+        // this to the caller's own facility where a restriction applies, so by here it is trustworthy.
+        if (request.FacilityId is { } facilityId)
+        {
+            var facilityWarehouseIds = dbContext.Warehouses.AsNoTracking()
+                .Where(w => w.FacilityId == facilityId)
+                .Select(w => w.Id);
+
+            transactionsQuery = transactionsQuery.Where(t => facilityWarehouseIds.Contains(t.WarehouseId));
+        }
+
         var rawTransactions = await transactionsQuery
             .Select(t => new { t.ItemId, t.WarehouseId, t.Type, t.Quantity })
             .ToListAsync(cancellationToken);

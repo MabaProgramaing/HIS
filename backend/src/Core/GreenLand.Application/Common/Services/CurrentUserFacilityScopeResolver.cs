@@ -9,9 +9,13 @@ public sealed class CurrentUserFacilityScopeResolver(
 {
     public const string CrossFacilityPermissionCode = "hr:reports:cross-facility:read";
 
-    public async Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken)
+    public Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken) =>
+        ResolveRestrictedFacilityIdAsync(CrossFacilityPermissionCode, cancellationToken);
+
+    public async Task<Guid?> ResolveRestrictedFacilityIdAsync(
+        string crossFacilityPermissionCode, CancellationToken cancellationToken)
     {
-        if (currentUser.HasPermission(CrossFacilityPermissionCode))
+        if (currentUser.HasPermission(crossFacilityPermissionCode))
             return null;
 
         var employeeResult = await employeeResolver.ResolveCurrentEmployeeAsync(cancellationToken);

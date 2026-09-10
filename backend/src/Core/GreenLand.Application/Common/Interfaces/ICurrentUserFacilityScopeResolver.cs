@@ -15,4 +15,8 @@ public interface ICurrentUserFacilityScopeResolver
     /// there is nothing to restrict them BY), or their current position carries no facility.
     /// </summary>
     Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken);
+
+    /// <summary>As above, but for a module that gates cross-facility reads on its own permission.</summary>
+    Task<Guid?> ResolveRestrictedFacilityIdAsync(
+        string crossFacilityPermissionCode, CancellationToken cancellationToken);
 }
