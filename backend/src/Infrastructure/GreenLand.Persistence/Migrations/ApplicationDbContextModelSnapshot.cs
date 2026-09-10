@@ -27016,6 +27016,66 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("ReceiptDiscrepancies", "inventory");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Inventory.ReceiptTolerancePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ItemCategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("OverReceiptPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnderReceiptPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCategoryId", "SupplierId", "FacilityId")
+                        .IsUnique();
+
+                    b.ToTable("ReceiptTolerancePolicies", "inventory");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Inventory.ReplenishmentSuggestion", b =>
                 {
                     b.Property<Guid>("Id")

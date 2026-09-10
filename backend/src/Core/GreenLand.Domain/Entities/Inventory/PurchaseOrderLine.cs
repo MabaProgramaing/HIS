@@ -136,15 +136,24 @@ public sealed class PurchaseOrderLine
         UnitCost = unitCost;
     }
 
-    internal void RecordReceipt(decimal quantity)
+    /// <param name="receivableCeiling">
+    /// The most this line may accept in total, from the receipt tolerance in force. Null keeps the
+    /// strict behaviour -- ordered plus bonus and not one unit more -- which is what applies when
+    /// nobody has configured a tolerance.
+    /// </param>
+    internal void RecordReceipt(decimal quantity, decimal? receivableCeiling = null)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Received quantity must be positive.");
 
-        if (ReceivedQuantity + quantity > MaxReceivableQuantity)
+        // Never below the strict ceiling: a tolerance is permission to accept more than was ordered,
+        // never licence to accept less than the line already allows.
+        var ceiling = Math.Max(MaxReceivableQuantity, receivableCeiling ?? MaxReceivableQuantity);
+
+        if (ReceivedQuantity + quantity > ceiling)
         {
             throw new InvalidOperationException(
-                $"Cannot receive {quantity} against a line with only {RemainingQuantity} remaining.");
+                $"Cannot receive {quantity} against a line that will accept only {ceiling - ReceivedQuantity} more.");
         }
 
         ReceivedQuantity += quantity;

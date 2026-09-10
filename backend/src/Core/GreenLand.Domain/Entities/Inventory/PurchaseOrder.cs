@@ -301,13 +301,13 @@ public sealed class PurchaseOrder : AuditableEntity
     }
 
     /// <summary>Called by GoodsReceipt confirmation to record what was received against each line and advance status.</summary>
-    public void RecordReceipt(Guid lineId, decimal quantity)
+    public void RecordReceipt(Guid lineId, decimal quantity, decimal? receivableCeiling = null)
     {
         if (Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived
             or PurchaseOrderStatus.Sent or PurchaseOrderStatus.SupplierConfirmed))
             throw new InvalidOperationException($"Cannot receive against a purchase order in {Status} status.");
 
-        Line(lineId).RecordReceipt(quantity);
+        Line(lineId).RecordReceipt(quantity, receivableCeiling);
 
         Status = _lines.All(l => l.IsFullyReceived)
             ? PurchaseOrderStatus.Received

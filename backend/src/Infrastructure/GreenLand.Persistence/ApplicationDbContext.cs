@@ -181,6 +181,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<InventoryCostingPolicy> InventoryCostingPolicies => Set<InventoryCostingPolicy>();
 
+    public DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies => Set<ReceiptTolerancePolicy>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

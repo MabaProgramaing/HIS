@@ -177,6 +177,8 @@ public interface IApplicationDbContext
 
     DbSet<InventoryCostingPolicy> InventoryCostingPolicies { get; }
 
+    DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }
