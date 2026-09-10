@@ -177,6 +177,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<InventoryAlertRule> InventoryAlertRules => Set<InventoryAlertRule>();
 
+    public DbSet<InventoryCostLayer> InventoryCostLayers => Set<InventoryCostLayer>();
+
+    public DbSet<InventoryCostingPolicy> InventoryCostingPolicies => Set<InventoryCostingPolicy>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

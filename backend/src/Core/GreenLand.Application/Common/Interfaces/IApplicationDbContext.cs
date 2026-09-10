@@ -173,6 +173,10 @@ public interface IApplicationDbContext
 
     DbSet<InventoryAlertRule> InventoryAlertRules { get; }
 
+    DbSet<InventoryCostLayer> InventoryCostLayers { get; }
+
+    DbSet<InventoryCostingPolicy> InventoryCostingPolicies { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }
