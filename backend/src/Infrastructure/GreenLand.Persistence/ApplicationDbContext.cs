@@ -171,6 +171,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ItemCostState> ItemCostStates => Set<ItemCostState>();
 
+    public DbSet<InventoryPostingAccountMap> InventoryPostingAccountMaps => Set<InventoryPostingAccountMap>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

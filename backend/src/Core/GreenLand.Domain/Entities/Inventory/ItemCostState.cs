@@ -70,7 +70,10 @@ public sealed class ItemCostState : AuditableEntity
     /// Note what this deliberately does not do: it never revalues movements already posted. Stock
     /// bought yesterday at one price stays worth that price after today's purchase at another.
     /// </summary>
-    public decimal ReceiveAt(decimal quantity, decimal unitCost)
+    public decimal ReceiveAt(decimal quantity, decimal unitCost) =>
+        BringIn(quantity, unitCost, InventoryCostDirection.Received);
+
+    private decimal BringIn(decimal quantity, decimal unitCost, InventoryCostDirection direction)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Received quantity must be positive.");
@@ -87,7 +90,7 @@ public sealed class ItemCostState : AuditableEntity
         AverageUnitCost = newQuantity > 0 ? Math.Round(TotalValue / newQuantity, 6) : unitCost;
 
         LastCostedAt = DateTimeOffset.UtcNow;
-        RaiseCostPosted(quantity, unitCost);
+        RaiseCostPosted(quantity, unitCost, direction);
         return AverageUnitCost;
     }
 
@@ -105,7 +108,7 @@ public sealed class ItemCostState : AuditableEntity
         QuantityOnHand -= quantity;
         TotalValue = Math.Round(Math.Max(0m, TotalValue - (quantity * unitCost)), 4);
         LastCostedAt = DateTimeOffset.UtcNow;
-        RaiseCostPosted(quantity, unitCost);
+        RaiseCostPosted(quantity, unitCost, InventoryCostDirection.Issued);
         return unitCost;
     }
 
@@ -115,9 +118,10 @@ public sealed class ItemCostState : AuditableEntity
     /// new purchase cost. Arithmetically identical to a receipt, kept separate so a caller cannot
     /// pass a purchase price down this path by accident.
     /// </summary>
-    public decimal AbsorbAt(decimal quantity, decimal unitCost) => ReceiveAt(quantity, unitCost);
+    public decimal AbsorbAt(decimal quantity, decimal unitCost) =>
+        BringIn(quantity, unitCost, InventoryCostDirection.Absorbed);
 
-    private void RaiseCostPosted(decimal quantity, decimal unitCost) =>
+    private void RaiseCostPosted(decimal quantity, decimal unitCost, InventoryCostDirection direction) =>
         AddDomainEvent(new InventoryCostPostedDomainEvent(
-            ItemId, WarehouseId, quantity, unitCost, AverageUnitCost, CurrencyCode));
+            ItemId, WarehouseId, quantity, unitCost, AverageUnitCost, CurrencyCode, direction));
 }

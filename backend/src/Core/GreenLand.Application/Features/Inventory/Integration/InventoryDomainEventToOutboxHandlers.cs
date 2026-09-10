@@ -884,6 +884,7 @@ public sealed class InventoryCostPostedToOutboxHandler(
                     ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
                     ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
                     ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
+                    ["direction"] = e.Direction.ToString(),
                     ["currencyCode"] = e.CurrencyCode,
                 },
                 correlation, currentUser),

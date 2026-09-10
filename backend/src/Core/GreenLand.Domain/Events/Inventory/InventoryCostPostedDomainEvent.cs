@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Domain.Events.Inventory;
 
@@ -13,7 +14,8 @@ public sealed class InventoryCostPostedDomainEvent(
     decimal quantity,
     decimal unitCost,
     decimal resultingAverageUnitCost,
-    string currencyCode)
+    string currencyCode,
+    InventoryCostDirection direction)
     : IDomainEvent
 {
     public Guid ItemId { get; } = itemId;
@@ -21,6 +23,12 @@ public sealed class InventoryCostPostedDomainEvent(
     public Guid WarehouseId { get; } = warehouseId;
 
     public decimal Quantity { get; } = quantity;
+
+    /// <summary>
+    /// Which way the value moved. Quantity is always positive, so without this a consumer cannot tell
+    /// a receipt from an issue — which is to say, cannot tell a debit from a credit.
+    /// </summary>
+    public InventoryCostDirection Direction { get; } = direction;
 
     /// <summary>What this movement was worth per base unit.</summary>
     public decimal UnitCost { get; } = unitCost;
