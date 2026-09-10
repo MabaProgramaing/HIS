@@ -54,6 +54,11 @@ public sealed record ThreeWayMatchDto(
     decimal TotalOrderedAmount,
     decimal TotalAcceptedAmount,
     decimal TotalInvoicedAmount,
+    /// <summary>The order's discount and tax in money, so the comparison below can be read.</summary>
+    decimal DiscountAmount,
+    decimal TaxAmount,
+    /// <summary>Accepted value with the order's discount and tax applied — what the supplier should invoice.</summary>
+    decimal TotalAcceptedAmountWithTax,
     decimal QuantityVariance,
     decimal AmountVariance,
     bool HasVariance,
@@ -236,6 +241,8 @@ public sealed class GetThreeWayMatchQueryHandler(IApplicationDbContext dbContext
                 p.Number,
                 p.SupplierId,
                 p.Currency,
+                p.TaxPercent,
+                p.DiscountPercent,
                 Lines = p.Lines.Select(l => new { l.ItemId, l.OrderedQuantity, l.UnitCost }).ToList(),
             })
             .FirstOrDefaultAsync(cancellationToken);
@@ -328,6 +335,18 @@ public sealed class GetThreeWayMatchQueryHandler(IApplicationDbContext dbContext
 
         var totalAcceptedQuantity = lineDtos.Sum(l => l.AcceptedQuantity);
         var totalAcceptedAmount = lineDtos.Sum(l => l.AcceptedAmount);
+
+        // The supplier invoices with the order's discount and tax applied; the accepted value above
+        // is the bare sum of quantity x unit cost. Comparing those two directly reported a variance
+        // exactly equal to the tax on every taxed order, so invoice matching flagged all of them and
+        // the exception list meant nothing. Scale the accepted value the same way the order itself
+        // does -- discount first, then tax -- and compare like with like.
+        var discountPercent = purchaseOrder.DiscountPercent ?? 0m;
+        var taxPercent = purchaseOrder.TaxPercent ?? 0m;
+        var discountOnAccepted = Math.Round(totalAcceptedAmount * discountPercent / 100m, 4);
+        var taxOnAccepted = Math.Round((totalAcceptedAmount - discountOnAccepted) * taxPercent / 100m, 4);
+        var totalAcceptedAmountWithTax =
+            Math.Round(totalAcceptedAmount - discountOnAccepted + taxOnAccepted, 4);
         var totalInvoicedQuantity = invoiceDtos.Sum(i => i.InvoicedQuantity);
         var totalInvoicedAmount = invoiceDtos.Sum(i => i.InvoicedAmount);
 
@@ -344,8 +363,11 @@ public sealed class GetThreeWayMatchQueryHandler(IApplicationDbContext dbContext
             lineDtos.Sum(l => l.OrderedAmount),
             totalAcceptedAmount,
             totalInvoicedAmount,
+            discountOnAccepted,
+            taxOnAccepted,
+            totalAcceptedAmountWithTax,
             totalInvoicedQuantity - totalAcceptedQuantity,
-            totalInvoicedAmount - totalAcceptedAmount,
+            totalInvoicedAmount - totalAcceptedAmountWithTax,
             invoiceDtos.Any(i => i.MatchStatus is not (InvoiceMatchStatus.Matched or InvoiceMatchStatus.Unmatched)),
             lineDtos,
             invoiceDtos));

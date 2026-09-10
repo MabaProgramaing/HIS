@@ -177,6 +177,14 @@ export interface PurchaseOrderLifecycle {
   taxPercent: number | null;
   discountPercent: number | null;
   totalOpenQuantity: number;
+
+  /** Line value before the order's own discount and tax. */
+  grossTotal: number;
+  discountAmount: number;
+  taxAmount: number;
+
+  /** What the supplier should invoice: discount first, then tax on the remainder. */
+  netTotal: number;
   closureExplanation: string | null;
   sentAt: string | null;
   closedAt: string | null;

@@ -24,6 +24,20 @@ handlers materialising a whole table before filtering it in memory — `GET /inv
 reads every row of `InventoryTransactions` on every call. If those probe tests ever start failing, EF
 Core has gained the translation and the workarounds can be deleted.
 
+## Before you push a filter server-side
+
+Moving a `DateTimeOffset` filter into the `WHERE` clause breaks **every SQLite test that reaches that
+code path**, not just the ones named after the handler. Trace transitive callers first.
+
+This was learned the expensive way: pushing the date filter into `ReplenishmentPlanner` broke six
+`InventorySeederTests`, because `InventorySeeder` calls the planner to generate demo suggestions.
+A grep for tests mentioning `ReplenishmentPlanner` found none of them — the seeder sits in between.
+Runtime was never at risk (the seeder is Development-only and runs against Postgres), but the test
+suite went red for a reason that looked unrelated to the change.
+
+So: `grep -rl "<TheThingYouChanged>" src/` to find callers, then find *their* tests, then migrate
+every affected class to `PostgresFixture`.
+
 ## Running them
 
 Tests marked `[RequiresPostgresFact]` **skip** when no server is reachable, so the suite still passes

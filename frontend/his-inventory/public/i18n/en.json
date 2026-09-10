@@ -314,7 +314,10 @@
       "confirmedQuantity": "Confirmed",
       "expectedDeliveryDate": "Expected",
       "substituteDescription": "Substitute",
-      "lineActions": "Actions for {{item}}"
+      "lineActions": "Actions for {{item}}",
+      "grossTotal": "Subtotal",
+      "discountAmount": "Discount",
+      "taxAmount": "Tax"
     },
     "confirmationOutcome": {
       "Confirmed": "Confirmed",

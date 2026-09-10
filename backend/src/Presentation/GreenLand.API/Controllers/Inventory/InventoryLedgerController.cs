@@ -193,10 +193,14 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Reports an approximate stock valuation per item/warehouse: last known unit cost (from the most
-    /// recent goods receipt) times current on-hand quantity. Not true FIFO or weighted-average costing --
-    /// see the response's ApproximationNote. Items with no recorded receipt cost are flagged with
-    /// HasKnownCost=false rather than valued at zero.
+    /// Reports stock valuation per item/warehouse from the maintained weighted-average cost
+    /// (<c>ItemCostState</c>), falling back to the last known receipt price only for lines that have
+    /// no costed movement yet. The response says which case each line is in: <c>IsApproximate</c> is
+    /// true exactly when at least one line is on that fallback. Items with no recorded cost at all
+    /// are flagged <c>HasKnownCost=false</c> rather than valued at zero.
+    ///
+    /// FIFO is not implemented -- <c>CostMethod.Fifo</c> exists in the enum but is never assigned,
+    /// and <c>StockLot</c> carries no cost layer.
     /// </summary>
     /// <param name="warehouseId">Optional warehouse filter.</param>
     /// <param name="search">Case-insensitive substring match against item code or name.</param>

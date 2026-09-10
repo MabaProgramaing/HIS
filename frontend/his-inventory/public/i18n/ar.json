@@ -314,7 +314,10 @@
       "confirmedQuantity": "المؤكَّد",
       "expectedDeliveryDate": "المتوقَّع",
       "substituteDescription": "البديل",
-      "lineActions": "إجراءات {{item}}"
+      "lineActions": "إجراءات {{item}}",
+      "grossTotal": "المجموع الفرعي",
+      "discountAmount": "الخصم",
+      "taxAmount": "الضريبة"
     },
     "confirmationOutcome": {
       "Confirmed": "مؤكَّد",

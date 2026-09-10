@@ -16,8 +16,14 @@ namespace GreenLand.Application.Features.Inventory.SupplierPerformance;
 /// inspections — and nothing here is stored. A scorecard that keeps its own copy of the numbers
 /// drifts away from the ledger, and then two screens disagree about the same supplier with no way to
 /// tell which is right.
+///
+/// Deliberately no longer called <c>SupplierScorecardDto</c>: that name also belongs to
+/// <c>Features.Inventory.Suppliers.DTOs</c>, the all-time view behind
+/// <c>SupplierScorecardCalculator</c>, which answers a different question — lifetime behaviour
+/// rather than behaviour this quarter. Two records of the same name in two namespaces is a trap:
+/// importing the wrong one still compiles, and simply means something else.
 /// </summary>
-public sealed record SupplierScorecardDto(
+public sealed record SupplierPeriodScorecardDto(
     Guid SupplierId,
     string SupplierCode,
     string SupplierName,
@@ -46,7 +52,7 @@ public sealed record SupplierScorecardReportDto(
     DateOnly PeriodEnd,
     int SuppliersRated,
     int SuppliersUnrated,
-    IReadOnlyList<SupplierScorecardDto> Scorecards);
+    IReadOnlyList<SupplierPeriodScorecardDto> Scorecards);
 
 // ---- Query -----------------------------------------------------------------------------------
 
@@ -182,7 +188,7 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
 
         // ---- Fold everything down to one row per supplier ----
 
-        var scorecards = new List<SupplierScorecardDto>();
+        var scorecards = new List<SupplierPeriodScorecardDto>();
         var unrated = 0;
 
         var receiptQuantityById = receiptLines
@@ -260,7 +266,7 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             if (score is null)
                 unrated++;
 
-            scorecards.Add(new SupplierScorecardDto(
+            scorecards.Add(new SupplierPeriodScorecardDto(
                 supplier.Id, supplier.Code, supplier.Name, supplier.ArabicName,
                 theirOrders.Count, theirReceipts.Count, onTime, late,
                 onTimePercent,

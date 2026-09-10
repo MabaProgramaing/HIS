@@ -96,10 +96,38 @@ import { PurchaseOrderService } from './purchase-order.service';
                 <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.created' | translate }}</span>
                 <span class="inventory-facts__value">{{ order.createdAt | date: 'medium' }}</span>
               </div>
-              <div class="inventory-facts__item">
-                <span class="inventory-facts__label">{{ 'purchaseOrders.detail.total' | translate }}</span>
-                <span class="inventory-facts__value">{{ orderTotal() | number: '1.2-2' }}</span>
-              </div>
+              <!-- The order's own discount and tax, broken out. They were stored and displayed as
+                   percentages but applied to nothing, so the only total anyone could see was the
+                   pre-tax line sum -- which is not what the supplier invoices. -->
+              @if (lifecycle(); as lc) {
+                @if (lc.discountAmount || lc.taxAmount) {
+                  <div class="inventory-facts__item">
+                    <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.grossTotal' | translate }}</span>
+                    <span class="inventory-facts__value">{{ lc.grossTotal | number: '1.2-2' }}</span>
+                  </div>
+                }
+                @if (lc.discountAmount) {
+                  <div class="inventory-facts__item">
+                    <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.discountAmount' | translate }}</span>
+                    <span class="inventory-facts__value">&minus;{{ lc.discountAmount | number: '1.2-2' }}</span>
+                  </div>
+                }
+                @if (lc.taxAmount) {
+                  <div class="inventory-facts__item">
+                    <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.taxAmount' | translate }}</span>
+                    <span class="inventory-facts__value">{{ lc.taxAmount | number: '1.2-2' }}</span>
+                  </div>
+                }
+                <div class="inventory-facts__item">
+                  <span class="inventory-facts__label">{{ 'purchaseOrders.detail.total' | translate }}</span>
+                  <span class="inventory-facts__value">{{ lc.netTotal | number: '1.2-2' }}</span>
+                </div>
+              } @else {
+                <div class="inventory-facts__item">
+                  <span class="inventory-facts__label">{{ 'purchaseOrders.detail.total' | translate }}</span>
+                  <span class="inventory-facts__value">{{ orderTotal() | number: '1.2-2' }}</span>
+                </div>
+              }
               @if (lifecycle(); as lc) {
                 <div class="inventory-facts__item">
                   <span class="inventory-facts__label">{{ 'purchaseOrders.lifecycle.openQuantity' | translate }}</span>

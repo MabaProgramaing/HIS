@@ -133,18 +133,21 @@ public static class ReplenishmentPlanner
     {
         var since = DateTimeOffset.UtcNow.AddDays(-ConsumptionWindowDays);
 
+        // Windowed and totalled in the database. This used to read every issue ever recorded for
+        // these items and then keep the look-back window, which grows without bound as the ledger
+        // does, on a query that runs for every par level each time suggestions are generated.
         var rows = await dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => itemIds.Contains(t.ItemId)
                         && warehouseIds.Contains(t.WarehouseId)
-                        && t.Type == InventoryTransactionType.Issue)
-            .Select(t => new { t.ItemId, t.WarehouseId, t.Quantity, t.CreatedAt })
+                        && t.Type == InventoryTransactionType.Issue
+                        && t.CreatedAt >= since)
+            .GroupBy(t => new { t.ItemId, t.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, Total = g.Sum(t => t.Quantity) })
             .ToListAsync(cancellationToken);
 
-        // Filtered in memory: SQLite cannot compare DateTimeOffset in a WHERE clause.
-        return rows
-            .Where(t => t.CreatedAt >= since)
-            .GroupBy(t => (t.ItemId, t.WarehouseId))
-            .ToDictionary(g => g.Key, g => Math.Round(g.Sum(t => t.Quantity) / ConsumptionWindowDays, 6));
+        return rows.ToDictionary(
+            r => (r.ItemId, r.WarehouseId),
+            r => Math.Round(r.Total / ConsumptionWindowDays, 6));
     }
 
     /// <summary>

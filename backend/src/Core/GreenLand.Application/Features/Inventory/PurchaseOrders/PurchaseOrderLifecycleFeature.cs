@@ -282,7 +282,14 @@ public sealed record GetPurchaseOrderLifecycleQuery(Guid Id)
 public sealed record PurchaseOrderLifecycleDto(
     Guid Id, string Number, string Status, Guid? SourceRequisitionId, Guid? SourceQuotationId,
     string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
-    decimal TotalOpenQuantity, string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
+    decimal TotalOpenQuantity,
+    /// <summary>Line value before the order's own discount and tax.</summary>
+    decimal GrossTotal,
+    decimal DiscountAmount,
+    decimal TaxAmount,
+    /// <summary>What the supplier should invoice: discount first, then tax on the remainder.</summary>
+    decimal NetTotal,
+    string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
     IReadOnlyList<PurchaseOrderLineOpenQuantityDto> Lines,
     IReadOnlyList<PurchaseOrderDeliveryScheduleDto> DeliverySchedules,
     IReadOnlyList<PurchaseOrderAmendmentDto> Amendments,
@@ -315,7 +322,9 @@ public sealed class GetPurchaseOrderLifecycleQueryHandler(IApplicationDbContext 
         return Result.Success(new PurchaseOrderLifecycleDto(
             order.Id, order.Number, order.Status.ToString(), order.SourceRequisitionId, order.SourceQuotationId,
             order.Currency, order.PaymentTerms, order.DeliveryTerms, order.TaxPercent, order.DiscountPercent,
-            order.TotalOpenQuantity, order.ClosureExplanation, order.SentAt, order.ClosedAt,
+            order.TotalOpenQuantity,
+            order.GrossTotal, order.DiscountAmount, order.TaxAmount, order.NetTotal,
+            order.ClosureExplanation, order.SentAt, order.ClosedAt,
             order.Lines.Select(l => new PurchaseOrderLineOpenQuantityDto(
                 l.Id, l.ItemId, itemCodes.GetValueOrDefault(l.ItemId, string.Empty), l.OrderedQuantity,
                 l.ReceivedQuantity, l.RejectedQuantity, l.ReturnedQuantity, l.OpenQuantity)).ToList(),

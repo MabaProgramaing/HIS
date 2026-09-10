@@ -221,17 +221,13 @@ public sealed class GetInventoryTurnoverQueryHandler(IApplicationDbContext dbCon
         if (request.WarehouseId is { } warehouseId)
             transactionQuery = transactionQuery.Where(t => t.WarehouseId == warehouseId);
 
-        // Materialized before the date filter: SQLite cannot compare DateTimeOffset in a WHERE.
-        var transactions = (await transactionQuery
-                .Select(t => new { t.ItemId, t.Type, t.Quantity, t.CreatedAt })
-                .ToListAsync(cancellationToken))
-            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to)
-            .ToList();
-
-        var consumedByItem = transactions
-            .Where(t => t.Type == InventoryTransactionType.Issue)
+        // Filtered and totalled in the database. This used to read the whole InventoryTransactions
+        // table and then keep the period, and only issues within it were ever used.
+        var consumedByItem = await transactionQuery
+            .Where(t => t.Type == InventoryTransactionType.Issue && t.CreatedAt >= from && t.CreatedAt <= to)
             .GroupBy(t => t.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+            .Select(g => new { ItemId = g.Key, Total = g.Sum(t => t.Quantity) })
+            .ToDictionaryAsync(g => g.ItemId, g => g.Total, cancellationToken);
 
         var balanceQuery = dbContext.StockBalances.AsNoTracking().AsQueryable();
 

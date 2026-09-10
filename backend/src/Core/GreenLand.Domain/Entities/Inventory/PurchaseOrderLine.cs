@@ -46,6 +46,13 @@ public sealed class PurchaseOrderLine
     /// <summary>Quantity sent back to the supplier after receipt (spec §6.5); recorded by P55's return flow.</summary>
     public decimal ReturnedQuantity { get; private set; }
 
+    /// <summary>
+    /// What this line is worth before order-level tax and discount, mirroring
+    /// <see cref="SupplierQuotationLine.LineTotal"/>. Bonus quantity is free of charge by
+    /// definition, so it is deliberately not priced here.
+    /// </summary>
+    public decimal LineTotal => OrderedQuantity * (UnitCost ?? 0m);
+
     /// <summary>The maximum quantity that can legitimately be received against this line, ordered plus any bonus.</summary>
     public decimal MaxReceivableQuantity => OrderedQuantity + (BonusQuantity ?? 0);
 

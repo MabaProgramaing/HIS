@@ -105,7 +105,7 @@ public class SupplierScorecardTests : IAsyncLifetime
         return po.Id;
     }
 
-    private async Task<SupplierScorecardDto> ScoreAsync(GetSupplierScorecardsQuery? query = null)
+    private async Task<SupplierPeriodScorecardDto> ScoreAsync(GetSupplierScorecardsQuery? query = null)
     {
         var result = await new GetSupplierScorecardsQueryHandler(_fixture.DbContext)
             .Handle(query ?? WholePeriod(), CancellationToken.None);
