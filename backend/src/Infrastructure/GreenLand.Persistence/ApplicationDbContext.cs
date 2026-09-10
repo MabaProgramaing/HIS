@@ -175,6 +175,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DocumentNumberPolicy> DocumentNumberPolicies => Set<DocumentNumberPolicy>();
 
+    public DbSet<InventoryAlertRule> InventoryAlertRules => Set<InventoryAlertRule>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

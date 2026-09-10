@@ -171,6 +171,8 @@ public interface IApplicationDbContext
 
     DbSet<DocumentNumberPolicy> DocumentNumberPolicies { get; }
 
+    DbSet<InventoryAlertRule> InventoryAlertRules { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }
