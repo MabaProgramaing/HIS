@@ -68,6 +68,7 @@ export class InventoryNavComponent {
     { key: 'nav.rfqs', icon: 'pi-send', routerLink: '/rfqs', permission: 'inventory:rfqs:read' },
     { key: 'nav.supplierContracts', icon: 'pi-file-edit', routerLink: '/supplier-contracts', permission: 'inventory:contracts:read' },
     { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders', permission: 'inventory:purchase-orders:read' },
+    { key: 'nav.asns', icon: 'pi-truck', routerLink: '/asns', permission: 'inventory:asn:read' },
     { key: 'nav.invoiceMatching', icon: 'pi-file-check', routerLink: '/invoice-matching', permission: 'inventory:invoice-matching:read' },
 
     { key: 'nav.goodsReceipts', icon: 'pi-inbox', routerLink: '/goods-receipts', permission: 'inventory:goods-receipts:read', groupKey: 'navGroup.receivingQuality' },

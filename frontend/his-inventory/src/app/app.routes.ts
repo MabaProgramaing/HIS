@@ -373,6 +373,18 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./returns/return-detail.page').then((m) => m.ReturnDetailPage),
       },
       {
+        path: 'asns',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:asn:read' },
+        loadComponent: () => import('./asns/asn-list.page').then((m) => m.AsnListPage),
+      },
+      {
+        path: 'asns/:id',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:asn:read' },
+        loadComponent: () => import('./asns/asn-detail.page').then((m) => m.AsnDetailPage),
+      },
+      {
         path: 'disposals',
         canActivate: [permissionGuard],
         data: { permission: 'inventory:disposals:read' },
