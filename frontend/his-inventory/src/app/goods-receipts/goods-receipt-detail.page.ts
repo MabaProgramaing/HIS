@@ -7,12 +7,12 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import {
@@ -46,13 +46,13 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryDetailPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
     SkeletonModule,
     TabsModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -299,14 +299,16 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
         </div>
       }
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!resolvingDiscrepancy()"
         (visibleChange)="onResolveDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="'goodsReceipts.detail.resolveDialogTitle' | translate"
+        [saving]="resolving()"
+        [submitLabel]="'goodsReceipts.detail.resolve' | translate"
+        (submitted)="submitResolution()"
+        (cancelled)="closeResolveDialog()"
       >
-        <form [formGroup]="resolveForm" (ngSubmit)="submitResolution()" class="goods-receipt-detail__resolve-form">
+        <div [formGroup]="resolveForm" class="goods-receipt-detail__resolve-form">
           <label class="inventory-field" for="grn-resolution">
             {{ 'goodsReceipts.detail.resolution' | translate }}
             <p-select
@@ -322,19 +324,8 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             {{ 'goodsReceipts.detail.resolutionNote' | translate }}
             <input id="grn-resolution-note" pInputText formControlName="resolutionNote" />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeResolveDialog()"
-            />
-            <p-button type="submit" [loading]="resolving()" [label]="'goodsReceipts.detail.resolve' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './goods-receipt-detail.page.scss',
