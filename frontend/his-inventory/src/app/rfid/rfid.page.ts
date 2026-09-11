@@ -7,7 +7,6 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -36,7 +35,6 @@ import { RfidService } from './rfid.service';
     DatePipe,
     AutoCompleteModule,
     ButtonModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -318,14 +316,15 @@ import { RfidService } from './rfid.service';
       </p-tabs>
     </his-inventory-page>
 
-    <p-dialog
-      [visible]="registerOpen()"
-      (visibleChange)="registerOpen.set($event)"
-      [modal]="true"
-      [style]="{ width: '32rem' }"
+    <his-inventory-form-dialog
+      [(visible)]="registerOpen"
       [header]="'rfid.registerTag' | translate"
+      [saving]="saving()"
+      [submitDisabled]="registerForm.invalid"
+      (submitted)="register()"
+      (cancelled)="registerOpen.set(false)"
     >
-      <form [formGroup]="registerForm" class="rfid__form">
+      <div [formGroup]="registerForm" class="rfid__form">
         <label class="inventory-field">
           {{ 'rfid.epc' | translate }} <span aria-hidden="true">*</span>
           <input pInputText formControlName="epc" [placeholder]="'rfid.epcPlaceholder' | translate" />
@@ -347,18 +346,8 @@ import { RfidService } from './rfid.service';
         </label>
 
         <p class="rfid__hint">{{ 'rfid.registerHint' | translate }}</p>
-
-        <div class="inventory-dialog-actions">
-          <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="registerOpen.set(false)" />
-          <p-button
-            [label]="'common.save' | translate"
-            [loading]="saving()"
-            [disabled]="registerForm.invalid"
-            (onClick)="register()"
-          />
-        </div>
-      </form>
-    </p-dialog>
+      </div>
+    </his-inventory-form-dialog>
 
     <!-- Binding is three optional levels on purpose: a tag on a pallet of gauze binds to the item, one
          on a carton to the lot, one on an implant to the serial. Lot and serial are auto-complete over
