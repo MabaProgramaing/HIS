@@ -187,6 +187,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<RfidRead> RfidReads => Set<RfidRead>();
 
+    public DbSet<AdvanceShippingNotice> AdvanceShippingNotices => Set<AdvanceShippingNotice>();
+
+    public DbSet<AdvanceShippingNoticeLine> AdvanceShippingNoticeLines => Set<AdvanceShippingNoticeLine>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

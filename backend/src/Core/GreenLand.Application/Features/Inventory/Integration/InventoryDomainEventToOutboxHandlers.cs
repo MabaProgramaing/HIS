@@ -1026,3 +1026,47 @@ public sealed class StockExpiredToOutboxHandler(
             cancellationToken);
     }
 }
+
+public sealed class AdvanceShippingNoticeAnnouncedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<AdvanceShippingNoticeAnnouncedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<AdvanceShippingNoticeAnnouncedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.AdvanceShippingNoticeAnnounced, "AdvanceShippingNotice", e.AdvanceShippingNoticeId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["supplierId"] = e.SupplierId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["expectedArrivalDate"] = e.ExpectedArrivalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["lineCount"] = e.LineCount.ToString(CultureInfo.InvariantCulture),
+                    ["totalAnnouncedQuantity"] = e.TotalAnnouncedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class AdvanceShippingNoticeReceivedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<AdvanceShippingNoticeReceivedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<AdvanceShippingNoticeReceivedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.AdvanceShippingNoticeReceived, "AdvanceShippingNotice", e.AdvanceShippingNoticeId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}

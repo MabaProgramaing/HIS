@@ -31,6 +31,12 @@ public sealed class GoodsReceipt : AuditableEntity
     /// <summary>Supplier's invoice reference, when the invoice travels with the goods (feeds the 3-way match in P56).</summary>
     public string? InvoiceReference { get; private set; }
 
+    /// <summary>
+    /// The advance shipping notice this receipt was raised from, when there was one. Optional: a
+    /// delivery that turns up unannounced is received straight against the order, as it always was.
+    /// </summary>
+    public Guid? AdvanceShippingNoticeId { get; private set; }
+
     /// <summary>Warehouse the shipment was received into. Denormalized from the PO so the receipt stands alone.</summary>
     public Guid WarehouseId { get; private set; }
 
@@ -195,6 +201,18 @@ public sealed class GoodsReceipt : AuditableEntity
 
         if (orderOpenQuantity > 0)
             AddDomainEvent(new PartialReceiptRecordedDomainEvent(Id, Number, PurchaseOrderId, orderOpenQuantity));
+    }
+
+    /// <summary>Records which announced shipment this receipt is for. Set once, at creation from the ASN.</summary>
+    public void LinkAdvanceShippingNotice(Guid advanceShippingNoticeId)
+    {
+        if (advanceShippingNoticeId == Guid.Empty)
+            throw new ArgumentException("Advance shipping notice is required.", nameof(advanceShippingNoticeId));
+
+        if (AdvanceShippingNoticeId is not null)
+            throw new InvalidOperationException("This receipt is already linked to a shipping notice.");
+
+        AdvanceShippingNoticeId = advanceShippingNoticeId;
     }
 
     /// <summary>

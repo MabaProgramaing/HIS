@@ -16,6 +16,8 @@ public static class InventoryEventTypes
     public const string QualityAccepted = "Inventory.QualityInspection.Accepted.v1";
     public const string QualityRejected = "Inventory.QualityInspection.Rejected.v1";
     public const string QualityInspectionReversed = "Inventory.QualityInspection.Reversed.v1";
+    public const string AdvanceShippingNoticeAnnounced = "Inventory.AdvanceShippingNotice.Announced.v1";
+    public const string AdvanceShippingNoticeReceived = "Inventory.AdvanceShippingNotice.Received.v1";
     public const string StockQuarantined = "Inventory.Stock.Quarantined.v1";
     public const string QuarantineReleased = "Inventory.Stock.QuarantineReleased.v1";
     public const string SupplierReturnCompleted = "Inventory.SupplierReturn.Completed.v1";

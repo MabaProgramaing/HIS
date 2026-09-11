@@ -183,6 +183,10 @@ public interface IApplicationDbContext
 
     DbSet<RfidRead> RfidReads { get; }
 
+    DbSet<AdvanceShippingNotice> AdvanceShippingNotices { get; }
+
+    DbSet<AdvanceShippingNoticeLine> AdvanceShippingNoticeLines { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }
