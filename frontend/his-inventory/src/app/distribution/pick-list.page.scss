@@ -14,7 +14,7 @@
 }
 
 .pick-list__back {
-  font-size: 0.875rem;
+  font-size: var(--gl-font-size-sm);
 }
 
 .pick-list__header-actions {
@@ -52,20 +52,17 @@
 }
 
 .pick-list__load-more {
-  display: flex;
-  justify-content: center;
+  @include layout.pager;
 }
 
 .pick-list__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: var(--gl-space-4);
+  @include page.control-grid(20rem, 1fr);
 }
 
 .pick-list__meta {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: var(--gl-space-2) 1rem;
+  gap: var(--gl-space-2) var(--gl-space-4);
   margin: 0;
 
   dt {
@@ -78,9 +75,7 @@
 }
 
 .pick-list__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .pick-list__target,
@@ -92,15 +87,15 @@
 .pick-list__reason,
 .pick-list__expiry,
 .pick-list__movement-hint {
-  font-size: 0.8125rem;
-  opacity: 0.75;
+  @include page.field-hint;
+  font-size: var(--gl-font-size-sm);
 }
 
 .pick-list__movement-line {
   display: flex;
   align-items: center;
   gap: var(--gl-space-3);
-  padding-block: 0.375rem;
+  padding-block: var(--gl-space-2);
 }
 
 .inventory-empty {

@@ -5,6 +5,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -63,6 +64,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
     DatePipe,
     DecimalPipe,
     ButtonModule,
+    DatePickerModule,
     DialogModule,
     IconFieldModule,
     InputIconModule,
@@ -387,12 +389,12 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
 
           <label class="inventory-field" for="csg-from">
             {{ 'consignment.effectiveFrom' | translate }}
-            <input id="csg-from" pInputText type="date" formControlName="effectiveFrom" />
+            <p-datepicker inputId="csg-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" [showIcon]="true" />
           </label>
 
           <label class="inventory-field" for="csg-to">
             {{ 'consignment.effectiveTo' | translate }}
-            <input id="csg-to" pInputText type="date" formControlName="effectiveTo" />
+            <p-datepicker inputId="csg-to" formControlName="effectiveTo" dateFormat="yy-mm-dd" [showIcon]="true" [showClear]="true" />
           </label>
 
           <label class="inventory-field" for="csg-settlement">
@@ -537,8 +539,8 @@ export class ConsignmentListPage {
     supplierId: ['', [Validators.required]],
     warehouseId: ['', [Validators.required]],
     model: ['Consignment' as ConsignmentModel, [Validators.required]],
-    effectiveFrom: ['', [Validators.required]],
-    effectiveTo: [''],
+    effectiveFrom: [new Date(), [Validators.required]],
+    effectiveTo: [null as Date | null],
     settlementDays: [30 as number | null],
     externalReference: [''],
   });
@@ -644,8 +646,8 @@ export class ConsignmentListPage {
       supplierId: '',
       warehouseId: '',
       model: 'Consignment',
-      effectiveFrom: new Date().toISOString().slice(0, 10),
-      effectiveTo: '',
+      effectiveFrom: new Date(),
+      effectiveTo: null,
       settlementDays: 30,
       externalReference: '',
     });
@@ -676,8 +678,8 @@ export class ConsignmentListPage {
           supplierId: value.supplierId,
           warehouseId: value.warehouseId,
           model: value.model,
-          effectiveFrom: value.effectiveFrom,
-          effectiveTo: value.effectiveTo || null,
+          effectiveFrom: this.toDateOnly(value.effectiveFrom),
+          effectiveTo: value.effectiveTo ? this.toDateOnly(value.effectiveTo) : null,
           externalReference: value.externalReference || null,
           settlementDays: value.settlementDays,
           notes: null,
@@ -859,6 +861,18 @@ export class ConsignmentListPage {
       next: (rows) => this.replenishment.set([...rows]),
       error: () => this.replenishmentError.set(this.translate.instant('consignment.loadError')),
     });
+  }
+
+  /**
+   * Calendar date in the local zone, as the API takes it. toISOString() would shift a late-evening
+   * pick to the next day in UTC.
+   */
+  private toDateOnly(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
   }
 
   private loadAgreements(reset: boolean): void {
