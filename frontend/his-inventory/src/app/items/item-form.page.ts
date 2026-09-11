@@ -17,6 +17,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import {
@@ -61,6 +62,7 @@ function udiPairValidator(control: AbstractControl): ValidationErrors | null {
     InputTextModule,
     MultiSelectModule,
     SelectModule,
+    TableModule,
     DatePipe,
     TranslatePipe,
   ],
@@ -317,8 +319,8 @@ function udiPairValidator(control: AbstractControl): ValidationErrors | null {
               <h2 class="inventory-section-title">{{ 'items.form.sectionUnitConversions' | translate }}</h2>
               <p class="item-form__section-hint">{{ 'items.form.unitConversionsHint' | translate }}</p>
 
-              <table class="item-form__conversions">
-                <thead>
+              <p-table [value]="conversions()" dataKey="id" styleClass="inventory-table" class="item-form__conversions">
+                <ng-template #header>
                   <tr>
                     <th>{{ 'itemUnitConversions.from' | translate }}</th>
                     <th>{{ 'itemUnitConversions.to' | translate }}</th>
@@ -327,29 +329,27 @@ function udiPairValidator(control: AbstractControl): ValidationErrors | null {
                     <th>{{ 'itemUnitConversions.effectiveDate' | translate }}</th>
                     <th></th>
                   </tr>
-                </thead>
-                <tbody>
-                  @for (c of conversions(); track c.id) {
-                    <tr>
-                      <td>{{ c.fromUomCode }}</td>
-                      <td>{{ c.toUomCode }}</td>
-                      <td>{{ c.factor }}</td>
-                      <td>{{ 'unitConversionType.' + c.conversionType | translate }}</td>
-                      <td>{{ c.effectiveDate | date: 'yyyy-MM-dd' }}</td>
-                      <td>
-                        @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
-                          <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeConversion(c.id)" />
-                        }
-                      </td>
-                    </tr>
-                  }
-                  @if (conversions().length === 0) {
-                    <tr>
-                      <td colspan="6" class="item-form__conversions-empty">{{ 'itemUnitConversions.empty' | translate }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+                </ng-template>
+                <ng-template #body let-c>
+                  <tr>
+                    <td>{{ c.fromUomCode }}</td>
+                    <td>{{ c.toUomCode }}</td>
+                    <td>{{ c.factor }}</td>
+                    <td>{{ 'unitConversionType.' + c.conversionType | translate }}</td>
+                    <td>{{ c.effectiveDate | date: 'yyyy-MM-dd' }}</td>
+                    <td class="item-form__conversion-actions">
+                      @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
+                        <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeConversion(c.id)" />
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr>
+                    <td colspan="6" class="item-form__conversions-empty">{{ 'itemUnitConversions.empty' | translate }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
 
               @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
                 <div [formGroup]="conversionForm" class="item-form__conversion-add">
