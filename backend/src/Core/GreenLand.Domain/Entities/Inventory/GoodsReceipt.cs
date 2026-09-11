@@ -215,14 +215,19 @@ public sealed class GoodsReceipt : AuditableEntity
 
     /// <summary>
     /// Transitions to Voided. Voiding never edits or deletes this record or its lines -- the command
-    /// handler posts a reversing Issue InventoryTransaction per line separately; this method only
-    /// flips the header's status so the receipt can no longer be voided a second time. A fully
-    /// inspected receipt is past the point of a clean reversal: its stock has been released into
-    /// circulation, so it is corrected by adjustment or supplier return, not by voiding.
+    /// handler posts the reversing ledger legs separately; this method only flips the header's status
+    /// so the receipt can no longer be voided a second time.
+    ///
+    /// An inspected receipt may be voided too. It used to be refused outright on the grounds that
+    /// its stock was "in circulation" -- but whether it is in circulation is a fact about the ledger,
+    /// not about the status: a receipt inspected an hour ago with every unit still on the shelf is
+    /// as cleanly reversible as one awaiting inspection. So the guard that matters -- every unit the
+    /// inspection released must still be on hand in the status it went into -- lives in the handler
+    /// where the balances are, and what this refuses is only the receipt that is already void.
     /// </summary>
     public void Void()
     {
-        if (Status is GoodsReceiptStatus.Voided or GoodsReceiptStatus.Inspected)
+        if (Status is GoodsReceiptStatus.Voided)
             throw new InvalidOperationException($"Cannot void a goods receipt in {Status} status.");
 
         Status = GoodsReceiptStatus.Voided;

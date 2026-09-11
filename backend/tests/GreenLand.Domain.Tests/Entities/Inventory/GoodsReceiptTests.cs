@@ -165,13 +165,20 @@ public class GoodsReceiptTests
         Assert.Equal(GoodsReceiptStatus.Inspected, receipt.Status);
     }
 
+    /// <summary>
+    /// Whether inspected stock is still reversible is a ledger fact, not a status fact, so the
+    /// entity no longer refuses on status alone -- the handler checks the balances. What stays
+    /// refused here is the receipt that is already void.
+    /// </summary>
     [Fact]
-    public void Void_WhenFullyInspected_Throws()
+    public void Void_WhenFullyInspected_IsAllowed()
     {
         var receipt = CreateReceipt();
         receipt.RecordInspection(allLinesInspected: true);
 
-        Assert.Throws<InvalidOperationException>(() => receipt.Void());
+        receipt.Void();
+
+        Assert.Equal(GoodsReceiptStatus.Voided, receipt.Status);
     }
 
     [Fact]

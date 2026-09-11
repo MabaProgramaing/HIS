@@ -164,6 +164,28 @@ public sealed class QualityInspectionCompletedToOutboxHandler(
     }
 }
 
+public sealed class QualityInspectionReversedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<QualityInspectionReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<QualityInspectionReversedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.QualityInspectionReversed, "QualityInspection", e.QualityInspectionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                    ["goodsReceiptNumber"] = e.GoodsReceiptNumber,
+                    ["acceptedQuantityReversed"] = e.AcceptedQuantityReversed.ToString(CultureInfo.InvariantCulture),
+                    ["rejectedQuantityReversed"] = e.RejectedQuantityReversed.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class QualityAcceptedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<QualityAcceptedDomainEvent>>

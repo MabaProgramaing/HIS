@@ -629,7 +629,8 @@
       "batches": "Batches",
       "openDiscrepancies": "Open issues",
       "openDiscrepanciesOnly": "Open issues only",
-      "allStatuses": "All statuses"
+      "allStatuses": "All statuses",
+      "voidInspectedConfirmMessage": "This receipt has been inspected. Voiding takes the accepted and rejected stock back out of the statuses it was released into and reverses the inspection — it is refused if any of that stock has already been issued. Continue?"
     },
     "status": {
       "Posted": "Posted",

@@ -380,9 +380,13 @@ export class GoodsReceiptDetailPage {
     return STATUS_SEVERITY[status];
   }
 
-  /** Inspected stock is already in circulation, so it is corrected by adjustment, not by voiding. */
+  /**
+   * An inspected receipt can be voided too: the backend checks that every unit the inspection
+   * released is still on hand and refuses with the item and shortfall if not. That is a ledger
+   * question, so the gate here is only "not already void".
+   */
   protected canVoid(receipt: GoodsReceipt): boolean {
-    return receipt.status !== 'Voided' && receipt.status !== 'Inspected';
+    return receipt.status !== 'Voided';
   }
 
   protected openResolveDialog(discrepancy: ReceiptDiscrepancy): void {
@@ -435,7 +439,11 @@ export class GoodsReceiptDetailPage {
   protected async voidReceipt(receipt: GoodsReceipt): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
       title: this.translate.instant('goodsReceipts.list.voidConfirmTitle'),
-      message: this.translate.instant('goodsReceipts.list.voidConfirmMessage'),
+      message: this.translate.instant(
+        receipt.status === 'Inspected' || receipt.status === 'PartiallyInspected'
+          ? 'goodsReceipts.list.voidInspectedConfirmMessage'
+          : 'goodsReceipts.list.voidConfirmMessage',
+      ),
       confirmLabel: this.translate.instant('goodsReceipts.list.voidConfirmLabel'),
       variant: 'danger',
     });
