@@ -6,7 +6,6 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,6 +13,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { createStatusTotals } from '../shared/status-totals';
@@ -53,11 +53,11 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryListPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -213,14 +213,17 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
 
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'returns.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'returns.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="return-list__form">
+        <div [formGroup]="createForm" class="return-list__form">
           <label class="inventory-field" for="return-type">
             {{ 'returns.type' | translate }}
             <p-select
@@ -302,24 +305,8 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             <p-checkbox inputId="return-post-now" formControlName="postImmediately" [binary]="true" />
             {{ 'returns.postImmediately' | translate }}
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'returns.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './return-list.page.scss',
 })

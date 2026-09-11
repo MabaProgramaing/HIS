@@ -8,13 +8,13 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { Item } from '../items/item.models';
@@ -39,6 +39,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryDetailPageComponent,
     SkeletonModule,
     DecimalPipe,
@@ -46,7 +47,6 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     CardModule,
     CheckboxModule,
     DatePickerModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -273,14 +273,16 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
         }
       </div>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="addingVersion()"
         (visibleChange)="onVersionDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '28rem' }"
         [header]="'procedures.newVersionDialogTitle' | translate"
+        [saving]="acting()"
+        [submitDisabled]="versionForm.invalid"
+        (submitted)="submitVersion()"
+        (cancelled)="closeVersionDialog()"
       >
-        <form [formGroup]="versionForm" (ngSubmit)="submitVersion()" class="procedure-detail__form">
+        <div [formGroup]="versionForm" class="procedure-detail__form">
           <p-message severity="info" [closable]="false">
             {{ 'procedures.versionHint' | translate }}
           </p-message>
@@ -294,28 +296,19 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             {{ 'procedures.changeSummary' | translate }}
             <input id="version-summary" pInputText formControlName="changeSummary" />
           </label>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeVersionDialog()"
-            />
-            <p-button type="submit" [loading]="acting()" [disabled]="versionForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!addingLineTo()"
         (visibleChange)="onLineDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="'procedures.addLineDialogTitle' | translate"
+        [saving]="acting()"
+        [submitDisabled]="lineForm.invalid"
+        (submitted)="submitLine()"
+        (cancelled)="closeLineDialog()"
       >
-        <form [formGroup]="lineForm" (ngSubmit)="submitLine()" class="procedure-detail__form">
+        <div [formGroup]="lineForm" class="procedure-detail__form">
           <label class="inventory-field" for="line-item">
             {{ 'common.item' | translate }}
             <p-select
@@ -366,19 +359,8 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
               optionValue="value"
             />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeLineDialog()"
-            />
-            <p-button type="submit" [loading]="acting()" [disabled]="lineForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './procedure-template-detail.page.scss',

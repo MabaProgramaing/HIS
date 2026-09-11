@@ -6,7 +6,6 @@ import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -37,7 +36,6 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     InventoryRowActionsComponent,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -225,14 +223,17 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
       </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="'procedures.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'procedures.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="procedure-template__form">
+        <div [formGroup]="createForm" class="procedure-template__form">
           <label class="inventory-field" for="template-code">
             {{ 'procedures.procedureCode' | translate }}
             <input id="template-code" pInputText formControlName="procedureCode" />
@@ -260,24 +261,8 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
               [placeholder]="'procedures.hospitalWide' | translate"
             />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'procedures.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
       <his-inventory-form-dialog
         [(visible)]="creatingKit"
