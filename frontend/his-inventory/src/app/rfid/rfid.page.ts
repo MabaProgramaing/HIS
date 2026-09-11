@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import { ConfirmDialogService, LocalizedNamePipe, PermissionService, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { forkJoin } from 'rxjs';
+import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -14,8 +17,9 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { Item } from '../items/item.models';
+import { Item, StockLot, StockSerial } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { EpcResolution, RFID_TAG_STATUSES, RfidRead, RfidTag, RfidTagStatus } from './rfid.models';
 import { RfidService } from './rfid.service';
@@ -27,7 +31,10 @@ import { RfidService } from './rfid.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
+    SelectComponent,
     DatePipe,
+    AutoCompleteModule,
     ButtonModule,
     DialogModule,
     IconFieldModule,
@@ -178,7 +185,17 @@ import { RfidService } from './rfid.service';
                         —
                       }
                     </td>
-                    <td>{{ row.serialNumber ?? row.lotNumber ?? (row.itemId ? ('rfid.boundToItem' | translate) : '—') }}</td>
+                    <td>
+                      @if (row.serialNumber) {
+                        {{ 'rfid.boundToSerial' | translate: { serial: row.serialNumber } }}
+                      } @else if (row.lotNumber) {
+                        {{ 'rfid.boundToLot' | translate: { lot: row.lotNumber } }}
+                      } @else if (row.itemId) {
+                        {{ 'rfid.boundToItem' | translate }}
+                      } @else {
+                        —
+                      }
+                    </td>
                     <td>
                       <p-tag
                         [severity]="statusSeverity(row.status)"
@@ -197,6 +214,13 @@ import { RfidService } from './rfid.service';
                     </td>
                     <td class="rfid__row-actions">
                       @if (row.status !== 'Retired' && permissionService.hasPermission('inventory:rfid:write')) {
+                        <p-button
+                          severity="secondary"
+                          [text]="true"
+                          icon="pi pi-link"
+                          [label]="'rfid.bind' | translate"
+                          (onClick)="openBind(row)"
+                        />
                         <p-button
                           severity="danger"
                           [text]="true"
@@ -335,6 +359,92 @@ import { RfidService } from './rfid.service';
         </div>
       </form>
     </p-dialog>
+
+    <!-- Binding is three optional levels on purpose: a tag on a pallet of gauze binds to the item, one
+         on a carton to the lot, one on an implant to the serial. Lot and serial are auto-complete over
+         the item's real lots and serials, and only a selection is accepted -- what is stored is an
+         identifier, never the text somebody typed. -->
+    <his-inventory-form-dialog
+      [(visible)]="bindOpen"
+      [header]="'rfid.bindTag' | translate"
+      [saving]="saving()"
+      [submitDisabled]="bindForm.invalid"
+      [error]="bindError()"
+      [submitLabel]="'rfid.bind' | translate"
+      (submitted)="bind()"
+      (cancelled)="bindOpen.set(false)"
+    >
+      <form [formGroup]="bindForm" class="rfid__form">
+        @if (bindingTag(); as tag) {
+          <p class="rfid__hint">
+            <span class="rfid__epc">{{ tag.epc }}</span>
+            @if (tag.decodedGtin) {
+              · {{ 'barcodes.gtin' | translate }} {{ tag.decodedGtin }}
+            }
+          </p>
+        }
+
+        <gl-select
+          formControlName="itemId"
+          [label]="'common.item' | translate"
+          [options]="itemOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          filterBy="label"
+          [showClear]="true"
+          [placeholder]="'rfid.itemFromGtin' | translate"
+          [required]="true"
+        />
+
+        <label class="inventory-field" for="rfid-bind-lot">
+          {{ 'recalls.lotNumber' | translate }}
+          <p-autocomplete
+            inputId="rfid-bind-lot"
+            formControlName="lot"
+            [suggestions]="lotSuggestions()"
+            optionLabel="lotNumber"
+            [dropdown]="true"
+            [forceSelection]="true"
+            [showClear]="true"
+            fluid
+            [disabled]="!bindForm.controls.itemId.value"
+            [placeholder]="'rfid.lotPlaceholder' | translate"
+            (completeMethod)="searchLots($event.query)"
+          >
+            <ng-template #item let-lot>
+              {{ lot.lotNumber }}
+              <small class="rfid__cell-note">
+                @if (lot.expiryDate) {
+                  {{ 'barcodes.expiry' | translate }} {{ lot.expiryDate }} ·
+                }
+                {{ lot.quantityOnHand }} {{ 'rfid.onHand' | translate }}
+              </small>
+            </ng-template>
+          </p-autocomplete>
+        </label>
+
+        <label class="inventory-field" for="rfid-bind-serial">
+          {{ 'barcodes.serial' | translate }}
+          <p-autocomplete
+            inputId="rfid-bind-serial"
+            formControlName="serial"
+            [suggestions]="serialSuggestions()"
+            optionLabel="serialNumber"
+            [dropdown]="true"
+            [forceSelection]="true"
+            [showClear]="true"
+            fluid
+            [disabled]="!bindForm.controls.itemId.value"
+            [placeholder]="'rfid.serialPlaceholder' | translate"
+            (completeMethod)="searchSerials($event.query)"
+            (onSelect)="onSerialSelected($event.value)"
+          />
+        </label>
+
+        <p class="rfid__hint">{{ 'rfid.bindHint' | translate }}</p>
+      </form>
+    </his-inventory-form-dialog>
   `,
   styleUrl: './rfid.page.scss',
 })
@@ -370,6 +480,25 @@ export class RfidPage {
     itemId: [null as string | null],
   });
 
+  // ---- Bind dialog --------------------------------------------------------------------------
+  //
+  // Lot and serial are held as the selected records, not as ids, because that is what the
+  // auto-complete needs to display the chosen value; the ids are read off them on submit.
+  protected readonly bindOpen = signal(false);
+  protected readonly bindingTag = signal<RfidTag | null>(null);
+  protected readonly bindError = signal<string | null>(null);
+  protected readonly lotSuggestions = signal<StockLot[]>([]);
+  protected readonly serialSuggestions = signal<StockSerial[]>([]);
+
+  private itemLots: StockLot[] = [];
+  private itemSerials: StockSerial[] = [];
+
+  protected readonly bindForm = this.formBuilder.nonNullable.group({
+    itemId: [null as string | null, Validators.required],
+    lot: [null as StockLot | null],
+    serial: [null as StockSerial | null],
+  });
+
   protected readonly statusOptions = computed(() =>
     RFID_TAG_STATUSES.map((value) => ({ value, label: this.translate.instant(`rfid.statusValue.${value}`) })),
   );
@@ -380,6 +509,12 @@ export class RfidPage {
 
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+
+    // Changing the item invalidates any lot or serial already picked -- they belong to the old one.
+    this.bindForm.controls.itemId.valueChanges.pipe(takeUntilDestroyed()).subscribe((itemId) => {
+      this.bindForm.patchValue({ lot: null, serial: null }, { emitEvent: false });
+      this.loadBindTargets(itemId);
+    });
   }
 
   protected onTabChange(value: string | number | undefined): void {
@@ -495,6 +630,108 @@ export class RfidPage {
           this.loadTags();
         },
         error: () => this.saving.set(false),
+      });
+  }
+
+  // ---- Bind -----------------------------------------------------------------------------------
+
+  protected openBind(tag: RfidTag): void {
+    this.bindingTag.set(tag);
+    this.bindError.set(null);
+    this.itemLots = [];
+    this.itemSerials = [];
+    this.lotSuggestions.set([]);
+    this.serialSuggestions.set([]);
+
+    // Setting the item through the form fires the valueChanges load; the existing lot/serial are then
+    // restored once the lists are in, so the dialog opens showing what the tag is bound to today.
+    this.bindForm.reset({ itemId: tag.itemId, lot: null, serial: null });
+    this.bindOpen.set(true);
+  }
+
+  private loadBindTargets(itemId: string | null): void {
+    if (!itemId) {
+      this.itemLots = [];
+      this.itemSerials = [];
+      return;
+    }
+
+    // Exhausted lots included: a tag on a carton whose last unit was issued is still on that lot.
+    forkJoin({
+      lots: this.itemService.listStockLots(itemId, true),
+      serials: this.itemService.listStockSerials(itemId),
+    }).subscribe(({ lots, serials }) => {
+      this.itemLots = lots;
+      this.itemSerials = serials;
+
+      const tag = this.bindingTag();
+
+      if (tag && tag.itemId === itemId) {
+        this.bindForm.patchValue(
+          {
+            lot: lots.find((l) => l.id === tag.stockLotId) ?? null,
+            serial: serials.find((s) => s.id === tag.stockSerialId) ?? null,
+          },
+          { emitEvent: false },
+        );
+      }
+    });
+  }
+
+  protected searchLots(query: string): void {
+    const q = query.trim().toLowerCase();
+    this.lotSuggestions.set(q ? this.itemLots.filter((l) => l.lotNumber.toLowerCase().includes(q)) : [...this.itemLots]);
+  }
+
+  protected searchSerials(query: string): void {
+    const q = query.trim().toLowerCase();
+    const lot = this.bindForm.controls.lot.value;
+
+    // A chosen lot narrows the serials to the ones in it; nothing chosen shows them all.
+    const pool = lot ? this.itemSerials.filter((s) => s.stockLotId === lot.id) : this.itemSerials;
+
+    this.serialSuggestions.set(q ? pool.filter((s) => s.serialNumber.toLowerCase().includes(q)) : [...pool]);
+  }
+
+  /** A serial knows its own lot; picking the serial fills the lot rather than asking twice. */
+  protected onSerialSelected(serial: StockSerial | null): void {
+    if (!serial?.stockLotId || this.bindForm.controls.lot.value) {
+      return;
+    }
+
+    const lot = this.itemLots.find((l) => l.id === serial.stockLotId) ?? null;
+    this.bindForm.patchValue({ lot }, { emitEvent: false });
+  }
+
+  protected bind(): void {
+    const tag = this.bindingTag();
+
+    if (!tag || this.bindForm.invalid) {
+      return;
+    }
+
+    const value = this.bindForm.getRawValue();
+    this.saving.set(true);
+    this.bindError.set(null);
+
+    this.rfidService
+      .bindTag({
+        id: tag.id,
+        itemId: value.itemId,
+        stockLotId: value.lot?.id ?? null,
+        stockSerialId: value.serial?.id ?? null,
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.bindOpen.set(false);
+          this.toastService.success(this.translate.instant('rfid.bound'));
+          this.loadTags();
+        },
+        error: (err: { error?: { detail?: string } }) => {
+          this.saving.set(false);
+          this.bindError.set(err?.error?.detail ?? this.translate.instant('rfid.bindFailed'));
+        },
       });
   }
 

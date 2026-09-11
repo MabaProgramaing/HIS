@@ -150,3 +150,29 @@ export const UDI_ISSUING_AGENCIES: UdiIssuingAgency[] = ['Gs1', 'Hibcc', 'Iccbba
 
 /** Item types for which a UDI is a regulatory requirement rather than a convenience. */
 export const UDI_REQUIRED_ITEM_TYPES: ItemType[] = ['Implant', 'DeviceAsset'];
+
+/** One batch of an item on hand — the lot half of a UDI's production identifier. */
+export interface StockLot {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  lotNumber: string;
+  expiryDate: string | null;
+  manufacturingDate: string | null;
+  manufacturerId: string | null;
+  countryOfOrigin: string | null;
+  supplierId: string | null;
+  isRecallBlocked: boolean;
+  quantityOnHand: number;
+}
+
+/** One serialised unit of an item — the serial half of a UDI's production identifier. */
+export interface StockSerial {
+  id: string;
+  itemId: string;
+  serialNumber: string;
+  stockLotId: string | null;
+  status: string;
+  currentWarehouseId: string | null;
+  currentLocationId: string | null;
+}

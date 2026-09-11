@@ -2766,6 +2766,16 @@
       "Active": "Active",
       "Retired": "Retired",
       "Lost": "Lost"
-    }
+    },
+    "bind": "Bind",
+    "bindTag": "Bind tag",
+    "bindHint": "Leave lot and serial empty to bind to the item alone. Only a lot or serial the item actually has can be chosen.",
+    "lotPlaceholder": "Search the item’s lots",
+    "serialPlaceholder": "Search the item’s serials",
+    "onHand": "on hand",
+    "boundToLot": "Lot {{lot}}",
+    "boundToSerial": "Serial {{serial}}",
+    "bound": "Tag bound.",
+    "bindFailed": "The tag could not be bound."
   }
 }
