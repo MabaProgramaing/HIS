@@ -2,10 +2,16 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmDialogService, LocalizedNamePipe, PermissionService, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AutocompleteComponent,
+  ConfirmDialogService,
+  LocalizedNamePipe,
+  PermissionService,
+  SelectComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
-import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -33,7 +39,7 @@ import { RfidService } from './rfid.service';
     InventoryFormDialogComponent,
     SelectComponent,
     DatePipe,
-    AutoCompleteModule,
+    AutocompleteComponent,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
@@ -386,52 +392,42 @@ import { RfidService } from './rfid.service';
           [required]="true"
         />
 
-        <label class="inventory-field" for="rfid-bind-lot">
-          {{ 'recalls.lotNumber' | translate }}
-          <p-autocomplete
-            inputId="rfid-bind-lot"
-            formControlName="lot"
-            [suggestions]="lotSuggestions()"
-            optionLabel="lotNumber"
-            [dropdown]="true"
-            [forceSelection]="true"
-            [showClear]="true"
-            fluid
-            [disabled]="!bindForm.controls.itemId.value"
-            [placeholder]="'rfid.lotPlaceholder' | translate"
-            (completeMethod)="searchLots($event.query)"
-          >
-            <ng-template #item let-lot>
-              {{ lot.lotNumber }}
-              <small class="rfid__cell-note">
-                @if (lot.expiryDate) {
-                  {{ 'barcodes.expiry' | translate }} {{ lot.expiryDate }} ·
-                }
-                {{ lot.quantityOnHand }} {{ 'rfid.onHand' | translate }}
-              </small>
-            </ng-template>
-          </p-autocomplete>
-        </label>
+        <gl-autocomplete
+          formControlName="lot"
+          [label]="'recalls.lotNumber' | translate"
+          [suggestions]="lotSuggestions()"
+          optionLabel="lotNumber"
+          [dropdown]="true"
+          [showClear]="true"
+          [minQueryLength]="0"
+          [placeholder]="'rfid.lotPlaceholder' | translate"
+          (queryChange)="searchLots($event)"
+        >
+          <ng-template #option let-lot>
+            {{ lot.lotNumber }}
+            <small class="rfid__cell-note">
+              @if (lot.expiryDate) {
+                {{ 'barcodes.expiry' | translate }} {{ lot.expiryDate }} ·
+              }
+              {{ lot.quantityOnHand }} {{ 'rfid.onHand' | translate }}
+            </small>
+          </ng-template>
+        </gl-autocomplete>
 
-        <label class="inventory-field" for="rfid-bind-serial">
-          {{ 'barcodes.serial' | translate }}
-          <p-autocomplete
-            inputId="rfid-bind-serial"
-            formControlName="serial"
-            [suggestions]="serialSuggestions()"
-            optionLabel="serialNumber"
-            [dropdown]="true"
-            [forceSelection]="true"
-            [showClear]="true"
-            fluid
-            [disabled]="!bindForm.controls.itemId.value"
-            [placeholder]="'rfid.serialPlaceholder' | translate"
-            (completeMethod)="searchSerials($event.query)"
-            (onSelect)="onSerialSelected($event.value)"
-          />
-        </label>
+        <gl-autocomplete
+          formControlName="serial"
+          [label]="'barcodes.serial' | translate"
+          [suggestions]="serialSuggestions()"
+          optionLabel="serialNumber"
+          [dropdown]="true"
+          [showClear]="true"
+          [minQueryLength]="0"
+          [placeholder]="'rfid.serialPlaceholder' | translate"
+          (queryChange)="searchSerials($event)"
+        />
 
         <p class="rfid__hint">{{ 'rfid.bindHint' | translate }}</p>
+
       </form>
     </his-inventory-form-dialog>
   `,
@@ -499,11 +495,17 @@ export class RfidPage {
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
 
-    // Changing the item invalidates any lot or serial already picked -- they belong to the old one.
+    // Changing the item invalidates any lot or serial already picked -- they belong to the old one --
+    // and until an item is chosen there is nothing to pick from, so both pickers stay disabled.
     this.bindForm.controls.itemId.valueChanges.pipe(takeUntilDestroyed()).subscribe((itemId) => {
       this.bindForm.patchValue({ lot: null, serial: null }, { emitEvent: false });
+      this.setBindTargetsEnabled(!!itemId);
       this.loadBindTargets(itemId);
     });
+
+    this.bindForm.controls.serial.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((serial) => this.onSerialSelected(serial));
   }
 
   protected onTabChange(value: string | number | undefined): void {
@@ -635,7 +637,18 @@ export class RfidPage {
     // Setting the item through the form fires the valueChanges load; the existing lot/serial are then
     // restored once the lists are in, so the dialog opens showing what the tag is bound to today.
     this.bindForm.reset({ itemId: tag.itemId, lot: null, serial: null });
+    this.setBindTargetsEnabled(!!tag.itemId);
     this.bindOpen.set(true);
+  }
+
+  private setBindTargetsEnabled(enabled: boolean): void {
+    for (const control of [this.bindForm.controls.lot, this.bindForm.controls.serial]) {
+      if (enabled) {
+        control.enable({ emitEvent: false });
+      } else {
+        control.disable({ emitEvent: false });
+      }
+    }
   }
 
   private loadBindTargets(itemId: string | null): void {
