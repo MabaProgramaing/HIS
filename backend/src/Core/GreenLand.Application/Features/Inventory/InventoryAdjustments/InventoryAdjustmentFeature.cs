@@ -47,11 +47,15 @@ public sealed record CreateInventoryAdjustmentLineInput(
 
 public sealed record CreateInventoryAdjustmentCommand(
     Guid WarehouseId, string? Note, IReadOnlyList<CreateInventoryAdjustmentLineInput> Lines, Guid? SourceCountId = null)
-    : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand
+    : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:adjustments:write";
 
     public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
+
+    public string EntityName => "InventoryAdjustment";
+
+    public string? Summary => $"Inventory adjustment created for warehouse {WarehouseId}";
 }
 
 public sealed class CreateInventoryAdjustmentCommandHandler(
@@ -101,13 +105,19 @@ public sealed class CreateInventoryAdjustmentCommandHandler(
 
 // ---- Propose (may start a workflow) ------------------------------------------------------
 
-public sealed record ProposeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
+public sealed record ProposeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:adjustments:write";
 
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
+
+    public string EntityName => "InventoryAdjustment";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Inventory adjustment {Id} proposed";
 }
 
 public sealed class ProposeInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -141,13 +151,19 @@ public sealed class ProposeInventoryAdjustmentCommandHandler(IUnitOfWork unitOfW
 
 // ---- Authorize (inline) -----------------------------------------------------------------
 
-public sealed record AuthorizeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
+public sealed record AuthorizeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:adjustments:authorize";
 
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
+
+    public string EntityName => "InventoryAdjustment";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Inventory adjustment {Id} authorized";
 }
 
 public sealed class AuthorizeInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -176,13 +192,38 @@ public sealed class AuthorizeInventoryAdjustmentCommandHandler(IUnitOfWork unitO
 
 // ---- Post (append ledger transactions) ------------------------------------------------
 
-public sealed record PostInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
+public sealed record PostInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction, IAuditSummaryProvider
 {
     public string PermissionCode => "inventory:adjustments:authorize";
 
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
+
+    public string EntityName => "InventoryAdjustment";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Inventory adjustment {Id} posted";
+
+    /// <summary>What the posting did to stock and to its value, read once the lines have posted.</summary>
+    public async Task<string?> SummarizeAsync(IApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var adjustment = await dbContext.InventoryAdjustments.AsNoTracking()
+            .Where(a => a.Id == Id)
+            .Select(a => new
+            {
+                a.Number,
+                LineCount = a.Lines.Count,
+                Quantity = a.Lines.Sum(l => l.AfterQuantity - l.BeforeQuantity),
+                Value = a.Lines.Sum(l => l.ValueImpact ?? 0m),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return adjustment is null
+            ? null
+            : $"Inventory adjustment {adjustment.Number} posted: {adjustment.LineCount} line(s), net quantity {adjustment.Quantity:+0.####;-0.####;0}, value impact {adjustment.Value:+0.00;-0.00;0.00}";
+    }
 }
 
 public sealed class PostInventoryAdjustmentCommandHandler(
@@ -230,13 +271,19 @@ public sealed class PostInventoryAdjustmentCommandHandler(
 
 // ---- Cancel -----------------------------------------------------------------------------
 
-public sealed record CancelInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
+public sealed record CancelInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:adjustments:write";
 
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
+
+    public string EntityName => "InventoryAdjustment";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Inventory adjustment {Id} cancelled";
 }
 
 public sealed class CancelInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

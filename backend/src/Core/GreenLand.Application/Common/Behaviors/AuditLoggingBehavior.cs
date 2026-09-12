@@ -44,11 +44,16 @@ public sealed class AuditLoggingBehavior<TRequest, TResponse>(IApplicationDbCont
 
         var entityId = auditableAction.EntityId ?? TryExtractEntityIdFromResponse(response);
 
+        // The most specific summary available: read after the fact, stated by the request, or generic.
+        var summary = (request is IAuditSummaryProvider provider ? await provider.SummarizeAsync(dbContext, cancellationToken) : null)
+            ?? auditableAction.Summary
+            ?? $"{typeof(TRequest).Name} executed successfully.";
+
         var auditLog = AuditLog.Create(
             currentUser.UserId,
             currentUser.Username,
             typeof(TRequest).Name,
-            $"{typeof(TRequest).Name} executed successfully.",
+            summary,
             auditableAction.EntityName,
             entityId);
 

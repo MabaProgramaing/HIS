@@ -15,11 +15,17 @@ public sealed record UpdateWarehouseLocationCommand(
     Guid? AllowedCategoryId = null,
     decimal? MinTemperatureCelsius = null,
     decimal? MaxTemperatureCelsius = null,
-    string? SecurityClass = null) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
+    string? SecurityClass = null) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:warehouse-locations:write";
 
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.WarehouseLocation;
+
+    public string EntityName => "WarehouseLocation";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Location {Id} updated";
 }

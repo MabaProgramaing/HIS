@@ -17,9 +17,13 @@ public sealed record CreateWarehouseLocationCommand(
     Guid? AllowedCategoryId = null,
     decimal? MinTemperatureCelsius = null,
     decimal? MaxTemperatureCelsius = null,
-    string? SecurityClass = null) : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand
+    string? SecurityClass = null) : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:warehouse-locations:write";
 
     public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
+
+    public string EntityName => "WarehouseLocation";
+
+    public string? Summary => $"Location {Code} created in warehouse {WarehouseId}";
 }

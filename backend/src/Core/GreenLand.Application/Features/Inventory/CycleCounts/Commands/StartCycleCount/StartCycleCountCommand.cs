@@ -10,11 +10,17 @@ namespace GreenLand.Application.Features.Inventory.CycleCounts.Commands.StartCyc
 /// Defaults to false: a straight status transition that keeps the original snapshot.
 /// </summary>
 public sealed record StartCycleCountCommand(Guid Id, bool ResnapshotExpectedQuantities = false)
-    : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
+    : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:cycle-counts:write";
 
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.CycleCount;
+
+    public string EntityName => "CycleCount";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Cycle count {Id} started";
 }

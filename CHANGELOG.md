@@ -3,6 +3,28 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-045 · Audit trail for procurement, adjustments and master data · 2026-09-12
+
+- Every inventory command now writes an activity-log row: the 62 that did not — the whole purchase
+  order, requisition, RFQ and quotation lifecycle, the adjustment chain, cycle-count start/record/
+  cancel, and every item / category / tag / unit / conversion / manufacturer / supplier / supplier-item
+  / warehouse-location create, update and activate — carry `IAuditableAction` with a summary that says
+  what happened ("Purchase order … submitted for approval", "Item tag … deactivated").
+- Three rows carry the figure an auditor wants: approving a purchase order logs the net total,
+  currency, supplier and line count; posting an adjustment logs lines, net quantity and value impact;
+  awarding quotation lines logs the lines awarded and their value (`IAuditSummaryProvider`, read after
+  the handler ran). `IAuditableAction.Summary` lets any command state its own line.
+- A guard (`InventoryAuditCoverageTests`) admits only three documented exemptions: the two
+  scheduler-dispatched sweeps and RFID read ingestion (device traffic).
+- The activity log page shows the new action codes as words (`auditLog.actions.*`, en/ar), the raw
+  code in the tooltip and as the fallback.
+- Files: `Common/Messaging/IAuditableAction.cs`, `Common/Behaviors/AuditLoggingBehavior.cs`, 62 command
+  records under `Features/Inventory/**`, `tests/.../InventoryAuditCoverageTests.cs`,
+  `InventoryAuditSummaryTests.cs`, `docs/backend/Inventory/audit-coverage.md`,
+  `his-inventory` `audit-log.page.ts`, `public/i18n/{en,ar}.json`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~Audit|~PurchaseOrder|~Adjustment` 130/130 (two PostgresFixture timeouts re-run green); `npx nx test his-inventory` 79/79.
+
 ## HIS-044 · CI for every branch · 2026-09-12
 
 - Every push touching `backend/**` or `frontend/**` now gets a GitHub check (`.github/workflows/ci.yml`):
