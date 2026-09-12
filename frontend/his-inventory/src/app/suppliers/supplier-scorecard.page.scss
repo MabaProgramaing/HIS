@@ -30,9 +30,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  padding: 0.75rem 1.25rem;
-  border-radius: var(--gl-radius-md, 0.5rem);
-  background: var(--gl-color-surface-alt, var(--gl-color-surface));
+  padding: var(--gl-space-3) var(--gl-space-5);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
   border: 1px solid var(--gl-color-border);
 }
 
@@ -67,11 +67,11 @@
   font-size: 1.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--gl-space-2);
 }
 
 .supplier-scorecard__criterion-detail {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
-  margin: 0.5rem 0 0;
+  margin: var(--gl-space-2) 0 0;
 }
