@@ -29,6 +29,7 @@ import {
   RecallClassification,
   RecallImpact,
   RecallSource,
+  RecallSummary,
 } from './recall.models';
 import { RecallService } from './recall.service';
 
@@ -86,7 +87,15 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
               {{ 'recalls.kpiActive' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ activeCount() ?? '—' }}</span>
+            <span class="inventory-kpi-card__value">{{ summary()?.openRecalls ?? '—' }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
+              {{ 'recalls.kpiTotal' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ summary()?.totalRecalls ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -94,7 +103,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-ban" aria-hidden="true"></i></span>
               {{ 'recalls.kpiBlocked' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().blocked }}</span>
+            <span class="inventory-kpi-card__value">{{ summary()?.quantityBlocked ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -102,7 +111,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
               {{ 'recalls.kpiLots' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().lots }}</span>
+            <span class="inventory-kpi-card__value">{{ summary()?.batchesAffected ?? '—' }}</span>
           </div>
         </div>
 
@@ -430,23 +439,12 @@ export class RecallListPage {
     this.items().map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
   );
 
-  /** An active recall is the urgent case; blocked quantity says how much stock it caught. */
-  /** How many recalls are Active in total, from the API rather than from the rows on screen. */
-  protected readonly activeCount = signal<number | undefined>(undefined);
-
   /**
-   * Blocked quantity and affected batches stay counted over the loaded rows, and stay labelled that
-   * way, because they are sums rather than counts: the API can say how many recalls match a filter,
-   * not how much stock they blocked between them. Answering that properly needs a summary endpoint
-   * of its own -- until then, a number honestly labelled beats a total that is quietly partial.
+   * The header figures, counted by the API over every recall the current filters match rather than
+   * over the rows loaded so far: an open count, and the blocked quantity and batches those recalls
+   * add up to between them.
    */
-  protected readonly kpis = computed(() => {
-    const rows = this.recalls();
-    return {
-      blocked: rows.reduce((sum, r) => sum + r.totalQuantityBlocked, 0),
-      lots: rows.reduce((sum, r) => sum + r.affectedLotCount, 0),
-    };
-  });
+  protected readonly summary = signal<RecallSummary | undefined>(undefined);
 
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
@@ -622,17 +620,17 @@ export class RecallListPage {
     });
   }
 
-  /**
-   * Asks how many recalls are Active in total, ignoring whatever the person is currently filtering
-   * by. That is the point of the tile: "is anything live right now" is a question about the
-   * facility, not about the current view.
-   */
-  private loadActiveCount(): void {
-    this.recallService.list(null, null, { status: 'Active' }).subscribe({
-      next: (page) => this.activeCount.set(page.totalCount),
-      // The list itself reports any real failure; a blank tile is enough here.
-      error: () => undefined,
-    });
+  private loadSummary(): void {
+    this.recallService
+      .summary(this.search() || null, {
+        status: this.statusFilter(),
+        classification: this.classificationFilter(),
+      })
+      .subscribe({
+        next: (summary) => this.summary.set(summary),
+        // The list itself reports any real failure; blank tiles are enough here.
+        error: () => undefined,
+      });
   }
 
   protected clearFilters(): void {
@@ -656,7 +654,7 @@ export class RecallListPage {
     this.loading.set(true);
 
     if (reset) {
-      this.loadActiveCount();
+      this.loadSummary();
     }
 
     this.recallService

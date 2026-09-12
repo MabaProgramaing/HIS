@@ -2242,9 +2242,10 @@
       "Closed": "Closed",
       "Cancelled": "Withdrawn"
     },
+    "kpiTotal": "Recalls in view",
     "kpiActive": "Active recalls",
-    "kpiBlocked": "Quantity blocked (loaded)",
-    "kpiLots": "Batches affected (loaded)",
+    "kpiBlocked": "Quantity blocked",
+    "kpiLots": "Batches affected",
     "backToList": "Back to recalls",
     "announcedAt": "Announced",
     "activatedAt": "Activated",

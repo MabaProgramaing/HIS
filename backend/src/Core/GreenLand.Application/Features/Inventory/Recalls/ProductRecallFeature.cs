@@ -432,29 +432,40 @@ public sealed record ListProductRecallsQuery(
     public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 }
 
+/// <summary>The filters the list and its summary share, so the header can never describe a different set than the rows.</summary>
+public static class RecallFilters
+{
+    public static IQueryable<ProductRecall> Apply(
+        IQueryable<ProductRecall> recalls, string? search, ProductRecallStatus? status, RecallClassification? classification, Guid? itemId)
+    {
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            recalls = recalls.Where(r => r.Number.Contains(term)
+                                         || (r.ExternalReference != null && r.ExternalReference.Contains(term)));
+        }
+
+        if (status is { } s)
+            recalls = recalls.Where(r => r.Status == s);
+
+        if (classification is { } c)
+            recalls = recalls.Where(r => r.Classification == c);
+
+        if (itemId is { } i)
+            recalls = recalls.Where(r => r.ItemId == i);
+
+        return recalls;
+    }
+}
+
 public sealed class ListProductRecallsQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<ListProductRecallsQuery, Result<CursorPagedResult<ProductRecallDto>>>
 {
     public async Task<Result<CursorPagedResult<ProductRecallDto>>> Handle(
         ListProductRecallsQuery request, CancellationToken cancellationToken)
     {
-        var filtered = dbContext.ProductRecalls.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var search = request.Search.Trim();
-            filtered = filtered.Where(r => r.Number.Contains(search)
-                                           || (r.ExternalReference != null && r.ExternalReference.Contains(search)));
-        }
-
-        if (request.Status is { } status)
-            filtered = filtered.Where(r => r.Status == status);
-
-        if (request.Classification is { } classification)
-            filtered = filtered.Where(r => r.Classification == classification);
-
-        if (request.ItemId is { } itemId)
-            filtered = filtered.Where(r => r.ItemId == itemId);
+        var filtered = RecallFilters.Apply(
+            dbContext.ProductRecalls.AsNoTracking(), request.Search, request.Status, request.Classification, request.ItemId);
 
         // Counted over the filters but before the cursor narrows the query: the cursor means
         // "rows after this one", so counting with it applied would report a smaller total on

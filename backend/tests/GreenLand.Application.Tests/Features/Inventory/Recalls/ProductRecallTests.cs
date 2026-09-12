@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Recalls;
+using GreenLand.Application.Features.Inventory.Recalls.Queries.GetRecallSummary;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -349,6 +350,57 @@ public class ProductRecallTests : IDisposable
             new ListProductRecallsQuery(Classification: RecallClassification.ClassIII), CancellationToken.None);
         Assert.True(byClass.IsSuccess);
         Assert.Single(byClass.Value.Items);
+    }
+
+    /// <summary>
+    /// The header figures the page used to sum over the rows it had loaded, labelled "(loaded)". The
+    /// summary answers over every recall the filters match, so the page can stop hedging.
+    /// </summary>
+    [Fact]
+    public async Task Summary_SumsEveryMatchingRecall_NotOnlyAPage()
+    {
+        // Three activated recalls, each raised after one more lot (10, 20, 30) reached the shelf; one more left
+        // in draft; one cancelled. A recall names every lot of its item, so the later ones carry the earlier,
+        // already-emptied lots too: 1 + 2 + 3 batches, but only 60 units blocked.
+        foreach (var (lot, quantity) in new[] { ("LOT-A", 10m), ("LOT-B", 20m), ("LOT-C", 30m) })
+        {
+            await ReceiveLotAsync(lot, quantity);
+            var id = await RaiseRecallAsync();
+            Assert.True((await ActivateHandler().Handle(new ActivateProductRecallCommand(id), CancellationToken.None)).IsSuccess);
+            _fixture.DbContext.ChangeTracker.Clear();
+        }
+
+        await RaiseRecallAsync();
+        var cancelled = await RaiseRecallAsync();
+        await CancelHandler().Handle(new CancelProductRecallCommand(cancelled), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = new GetRecallSummaryQueryHandler(_fixture.DbContext);
+
+        var all = await handler.Handle(new GetRecallSummaryQuery(), CancellationToken.None);
+        Assert.True(all.IsSuccess);
+        Assert.Equal(5, all.Value.TotalRecalls);
+        Assert.Equal(3, all.Value.OpenRecalls);
+        Assert.Equal(60m, all.Value.QuantityBlocked);
+        Assert.Equal(6, all.Value.BatchesAffected);
+
+        // The same filters as the list: a status filter narrows the totals the same way it narrows the rows.
+        var active = await handler.Handle(new GetRecallSummaryQuery(Status: ProductRecallStatus.Active), CancellationToken.None);
+        Assert.Equal(3, active.Value.TotalRecalls);
+        Assert.Equal(60m, active.Value.QuantityBlocked);
+
+        var draft = await handler.Handle(new GetRecallSummaryQuery(Status: ProductRecallStatus.Draft), CancellationToken.None);
+        Assert.Equal(1, draft.Value.TotalRecalls);
+        Assert.Equal(0, draft.Value.OpenRecalls);
+        Assert.Equal(0m, draft.Value.QuantityBlocked);
+        Assert.Equal(0, draft.Value.BatchesAffected);
+
+        // And it agrees with the list walked to the end for the same filters.
+        var page = await new ListProductRecallsQueryHandler(_fixture.DbContext)
+            .Handle(new ListProductRecallsQuery(PageSize: 100), CancellationToken.None);
+        Assert.Equal(all.Value.TotalRecalls, page.Value.Items.Count);
+        Assert.Equal(all.Value.QuantityBlocked, page.Value.Items.Sum(r => r.TotalQuantityBlocked));
+        Assert.Equal(all.Value.BatchesAffected, page.Value.Items.Sum(r => r.AffectedLotCount));
     }
 
     public void Dispose() => _fixture.Dispose();

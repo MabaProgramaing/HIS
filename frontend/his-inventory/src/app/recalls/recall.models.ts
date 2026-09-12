@@ -76,3 +76,11 @@ export const RECALL_SOURCES: readonly RecallSource[] = [
 export const RECALL_CLASSIFICATIONS: readonly RecallClassification[] = ['ClassI', 'ClassII', 'ClassIII'];
 
 export const RECALL_STATUSES: readonly ProductRecallStatus[] = ['Draft', 'Active', 'Closed', 'Cancelled'];
+
+/** Totals over every recall the list filters match, not only the rows on screen. */
+export interface RecallSummary {
+  totalRecalls: number;
+  openRecalls: number;
+  quantityBlocked: number;
+  batchesAffected: number;
+}
