@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, FacilityContextComponent } from '@greenland/hi
 import { InventoryNavComponent } from './inventory-nav.component';
 import { DensityService } from './density.service';
 import { FacilityContextReloadService } from './facility-context-reload.service';
+import { ScannerModeService } from '../scanner/scanner-mode.service';
 
 /**
  * The page frame every Inventory screen sits in: app shell, sidebar nav, the page wrapper, and a
@@ -47,6 +48,19 @@ import { FacilityContextReloadService } from './facility-context-reload.service'
           [allLabel]="'facilityContext.all' | translate"
           [scopedLabel]="'facilityContext.scoped' | translate"
         />
+        <!-- Beside the facility context, once per module: whether this device is a handheld. When
+             on, opening a purchase order, pick list or cycle count lands on its scanner page. -->
+        <button
+          type="button"
+          class="inventory-scanner-toggle"
+          [class.inventory-scanner-toggle--on]="scannerMode.enabled()"
+          [attr.aria-pressed]="scannerMode.enabled()"
+          (click)="scannerMode.toggle()"
+        >
+          <i class="pi pi-barcode" aria-hidden="true"></i>
+          <span>{{ 'scanner.modeToggle' | translate }}</span>
+          <span class="inventory-scanner-toggle__state">{{ (scannerMode.enabled() ? 'scanner.modeOn' : 'scanner.modeOff') | translate }}</span>
+        </button>
         <his-inventory-nav />
       </div>
 
@@ -98,6 +112,9 @@ import { FacilityContextReloadService } from './facility-context-reload.service'
 export class InventoryPageComponent {
   /** Exposed to the template so the header can offer the row-density toggle. */
   protected readonly density = inject(DensityService);
+
+  /** Exposed so the sidebar can offer the handheld toggle. */
+  protected readonly scannerMode = inject(ScannerModeService);
 
   // Injected for its side effect: a facility change re-enters the current route.
   private readonly facilityReload = inject(FacilityContextReloadService);

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Reports.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,10 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
 
         var itemIds = itemsWithThreshold.Select(i => i.Id).ToList();
 
-        var warehousesQuery = dbContext.Warehouses.AsNoTracking().Where(w => w.IsActive);
+        // Scoped at the warehouse set: every balance, par level and zero-stock scope below is keyed off it.
+        var warehousesQuery = dbContext.Warehouses.AsNoTracking()
+            .Where(w => w.IsActive)
+            .InFacility(dbContext, request.FacilityId, w => w.Id);
 
         if (request.WarehouseId is not null)
             warehousesQuery = warehousesQuery.Where(w => w.Id == request.WarehouseId);

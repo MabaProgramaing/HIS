@@ -253,7 +253,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                     <ng-template #body let-row>
                       <tr>
                         <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                        <td>{{ row.lotNumber ?? '—' }}</td>
+                        <td class="inventory-identifier">{{ row.lotNumber ?? '—' }}</td>
                         <td>{{ row.quantity | number: '1.0-4' }}</td>
                         <td>{{ row.totalValue | number: '1.2-2' }} {{ row.currencyCode }}</td>
                         <td>{{ row.consumedAt | date: 'short' }}</td>

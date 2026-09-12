@@ -126,7 +126,7 @@ import { QualityInspectionService } from './quality.service';
                     </span>
                   </div>
                 </td>
-                <td>{{ line.lotNumber || '&mdash;' }}</td>
+                <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
                 <td class="inventory-numeric">{{ line.receivedQuantity | number: '1.0-4' }}</td>
                 <td class="inventory-numeric">{{ line.acceptedQuantity | number: '1.0-4' }}</td>
                 <td class="inventory-numeric">{{ line.rejectedQuantity | number: '1.0-4' }}</td>

@@ -59,6 +59,7 @@ FacilityId = @facility)` — never after materialisation.
 | `ListTemperatureReadingsQuery`, `ListTemperatureExcursionsQuery` | warehouse |
 | `ListRfidReadsQuery` | the reader's warehouse (a read with none is hidden) |
 | `ListRfidTagsQuery` | last-seen warehouse, **or never seen** (`InFacilityOrUnplaced`) — a tag nobody has read has no site to be hidden from |
+| the sixteen warehouse-bearing reads above (HIS-040) | the warehouse the request names or filters by — see "Warehouse-bearing reads" below |
 
 ## Facility-agnostic lists (2026-09-12, pass 2)
 
@@ -82,3 +83,34 @@ gets the ordinary **NotFound** — indistinguishable from an id that does not ex
 a scoped caller cannot even learn the document is there. `GetByIdFacilityScopeTests` covers one per
 family and its guard `EveryGetByIdOfAScopedDocument_IsFacilityScoped` fails on any `Get*Query` with a
 `Guid Id` in a feature whose list is scoped but which is not scoped itself.
+
+## Warehouse-bearing reads (2026-09-12, HIS-040)
+
+A query that takes a `WarehouseId` reads one site's stock by construction, and sixteen of them —
+the ledger reads (`GetStockBalanceQuery`, `GetStockAvailabilityQuery`, `GetStockOverviewQuery`,
+`GetIssuesListQuery`), the reports (`GetExpiringStockQuery`, `GetWarehouseShortagesQuery`,
+`GetStockAgingQuery`, `GetInventoryTurnoverQuery`, `GetInventoryKpisQuery`), the dashboard
+(`GetConsumptionTrendQuery`, `GetTopConsumedItemsQuery`), reservations (`GetReservationCoverageQuery`),
+picking (`SuggestPickLotsQuery`, `CalculateProcedureMaterialDemandQuery`) and the location reads
+(`ListWarehouseLocationsQuery`, `GetPutawaySuggestionQuery`) — had no scope at all, so a facility-bound
+user could name any warehouse in the estate. All implement `IInventoryFacilityScopedQuery` now:
+
+- an **optional** warehouse filter is applied on top of `InFacility` (naming another site's warehouse
+  yields an empty result, not that site's stock);
+- a **required** single warehouse goes through `FacilityScope.ContainsWarehouseAsync` and answers the
+  same `Warehouse.NotFound` an unknown id gets.
+
+`ListWarehouseLocationsQuery` was `IFacilityAgnosticQuery` in pass 2 (the locations themselves are
+master data); it is scoped now because the request names a warehouse, and a bin list is a picture of
+that site. The guard `EveryWarehouseBearingInventoryQuery_IsFacilityScoped` fails on any inventory
+query with a `WarehouseId` (or `SourceWarehouseId` / `SupplyingWarehouseId`) property that lacks the
+marker — no exemption set.
+
+### Permissions
+
+`GetExpiringStockQuery` was the one inventory request with no `IRequirePermission`; it carries
+`inventory:reports:read` like the shortages and valuation reports beside it. The guard
+`EveryInventoryRequest_CarriesAPermission` now fails on any request without one. The two commands the
+hosted services send with no caller (`SweepStockExpiryCommand`, `ExpireStaleReservationsCommand`) declare
+`ISystemDispatchedRequest` instead — a request is one or the other, and the HTTP-facing sweep wraps the
+system one in its own permission-gated command.

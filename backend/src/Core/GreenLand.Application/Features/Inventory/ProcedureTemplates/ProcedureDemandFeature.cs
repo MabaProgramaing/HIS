@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Picking;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Events.Inventory;
@@ -52,8 +53,11 @@ public sealed record CalculateProcedureMaterialDemandQuery(
     Guid WarehouseId,
     int? TemplateVersionNumber = null,
     DateOnly? AsOfDate = null,
-    int Multiplier = 1) : IQuery<Result<ProcedureDemandDto>>, IRequirePermission
+    int Multiplier = 1) : IQuery<Result<ProcedureDemandDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
     public string PermissionCode => "inventory:procedure-templates:read";
 }
 
@@ -98,8 +102,10 @@ public sealed class CalculateProcedureMaterialDemandQueryHandler(
                 "This template has no published version applicable to the requested version or date."));
         }
 
+        // A warehouse outside the caller's facility is the same NotFound an unknown id gets.
         var warehouse = await dbContext.Warehouses.AsNoTracking()
             .Where(w => w.Id == request.WarehouseId)
+            .InFacility(dbContext, request.FacilityId, w => w.Id)
             .Select(w => new { w.Id, w.Name })
             .FirstOrDefaultAsync(cancellationToken);
 

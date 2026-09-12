@@ -64,6 +64,17 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
               <p-tag [severity]="listSeverity(pickList)" [value]="'picking.statusValue.' + pickList.status | translate" />
 
               @if (pickList.status !== 'Completed' && pickList.status !== 'Cancelled'
+                    && permissionService.hasPermission('inventory:picking:write')) {
+                <p-button
+                  severity="secondary"
+                  [outlined]="true"
+                  icon="pi pi-barcode"
+                  [label]="'scanner.openPick' | translate"
+                  [routerLink]="['/pick-lists', pickList.id, 'scan']"
+                />
+              }
+
+              @if (pickList.status !== 'Completed' && pickList.status !== 'Cancelled'
                     && permissionService.hasPermission('inventory:picking:issue')) {
                 <p-button
                   [loading]="acting()"

@@ -28,3 +28,38 @@
   gap: var(--gl-space-2);
   flex-wrap: wrap;
 }
+
+// The handheld toggle sits in the sidebar under the facility context. On the dark chrome it borrows
+// the nav link palette; when on, the primary colour says so without a second glance.
+.inventory-scanner-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: var(--gl-space-3);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-module-nav-border, var(--gl-color-border));
+  border-radius: var(--gl-radius);
+  background: var(--gl-module-nav-hover-bg, var(--gl-color-surface));
+  color: var(--gl-module-nav-text, var(--gl-color-text));
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+  text-align: start;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.inventory-scanner-toggle--on {
+  border-color: var(--gl-color-primary);
+  color: var(--gl-color-primary);
+}
+
+.inventory-scanner-toggle__state {
+  margin-inline-start: auto;
+  font-weight: var(--gl-font-weight-semibold);
+}

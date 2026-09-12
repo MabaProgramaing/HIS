@@ -53,6 +53,10 @@
   // Typography -- Segoe UI Variable first (ships with Windows 11, renders best at clinical-UI
   // sizes); Segoe UI/Tahoma fallbacks render Arabic cleanly, -apple-system/Roboto cover the rest.
   --gl-font-family: 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, sans-serif;
+  // Identifiers -- lot numbers, serials, GTINs, EPCs, document codes -- are compared character by
+  // character by eye; a proportional face makes 1 and l, 0 and O the same width and the wrong
+  // batch plausible. Pages referenced this name before it existed and fell back to the browser face.
+  --gl-font-family-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, 'Roboto Mono', Menlo, monospace;
   --gl-font-size-xs: 0.75rem;
   --gl-font-size-sm: 0.875rem;
   --gl-font-size-base: 0.9375rem;
@@ -74,6 +78,7 @@
   --gl-line-height-tight: 1.15;
   --gl-line-height-snug: 1.35;
   --gl-line-height-base: 1.5;
+  --gl-line-height-relaxed: 1.65;
 
   --gl-letter-spacing-tight: -0.01em;
   --gl-letter-spacing-wide: 0.03em;

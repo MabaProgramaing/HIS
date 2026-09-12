@@ -921,7 +921,15 @@ export class PurchaseOrderDetailPage {
 
     const canAmend = this.permissionService.hasPermission('inventory:purchase-orders:amend');
 
-    const overflow = (...extra: MenuItem[]): MenuItem[] => [print, ...extra];
+    // The handheld layout of the receive tab: one scan field, big targets (HIS-038).
+    const receiveWithScanner = {
+      label: this.translate.instant('scanner.openReceive'),
+      icon: 'pi pi-barcode',
+      visible: this.canReceive(order) && this.permissionService.hasPermission('inventory:goods-receipts:write'),
+      command: () => this.router.navigate(['/purchase-orders', order.id, 'scan']),
+    };
+
+    const overflow = (...extra: MenuItem[]): MenuItem[] => [print, receiveWithScanner, ...extra];
 
     switch (order.status) {
       case 'Draft':

@@ -79,7 +79,7 @@ import { TraceabilityService } from './traceability.service';
             <ng-template #body let-row>
               <tr>
                 <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                <td>{{ row.lotNumber || '—' }}</td>
+                <td class="inventory-identifier">{{ row.lotNumber || '—' }}</td>
                 <td>{{ row.quantity | number: '1.0-4' }}</td>
                 <td>{{ row.sourceWarehouseName | localizedName: row.sourceWarehouseArabicName }}</td>
                 <td class="consumption-report__identifier">{{ row.patientId || '—' }}</td>

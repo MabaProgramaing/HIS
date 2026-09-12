@@ -185,7 +185,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                       <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
                       <td class="inventory-numeric">{{ line.bonusQuantity !== null ? (line.bonusQuantity | number: '1.0-4') : '&mdash;' }}</td>
                       <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
-                      <td>{{ line.lotNumber || '&mdash;' }}</td>
+                      <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
                       <td>{{ line.expiryDate || '&mdash;' }}</td>
                       <td>{{ 'stockStatus.' + line.receivedIntoStatus | translate }}</td>
                     </tr>

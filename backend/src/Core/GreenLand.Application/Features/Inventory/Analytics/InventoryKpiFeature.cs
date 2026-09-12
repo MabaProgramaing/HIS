@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -57,9 +58,12 @@ public sealed record GetInventoryKpisQuery(
     DateOnly PeriodStart,
     DateOnly PeriodEnd,
     Guid? WarehouseId = null,
-    int TopCount = 10) : IQuery<Result<InventoryKpiReportDto>>, IRequirePermission
+    int TopCount = 10) : IQuery<Result<InventoryKpiReportDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:analytics:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -97,7 +101,8 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
         // the entire InventoryTransactions table -- the hospital's whole ledger, every call -- then
         // later the whole period, and fold either here.
         var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to);
+            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to)
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == warehouseId);
@@ -120,7 +125,9 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
             })
             .ToListAsync(cancellationToken);
 
-        var balancesQuery = dbContext.StockBalances.AsNoTracking().Where(b => b.QuantityOnHand > 0);
+        var balancesQuery = dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.QuantityOnHand > 0)
+            .InFacility(dbContext, request.FacilityId, b => b.WarehouseId);
 
         if (request.WarehouseId is { } balanceWarehouseId)
             balancesQuery = balancesQuery.Where(b => b.WarehouseId == balanceWarehouseId);

@@ -380,7 +380,7 @@ public sealed class ConvertReservationToIssueCommandHandler(
 /// arriving over HTTP go through <see cref="RequestReservationExpirySweepCommand"/>, which carries
 /// the permission.
 /// </summary>
-public sealed record ExpireStaleReservationsCommand : ICommand<Result<int>>;
+public sealed record ExpireStaleReservationsCommand : ICommand<Result<int>>, ISystemDispatchedRequest;
 
 /// <summary>The permission-gated entry point for the same sweep, used by the on-demand endpoint.</summary>
 public sealed record RequestReservationExpirySweepCommand : ICommand<Result<int>>, IRequirePermission, IAuditableAction
@@ -586,9 +586,12 @@ public sealed class ListStockReservationsQueryHandler(IApplicationDbContext dbCo
 }
 
 public sealed record GetReservationCoverageQuery(Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<ReservationCoverageDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ReservationCoverageDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:reservations:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -603,7 +606,8 @@ public sealed class GetReservationCoverageQueryHandler(IApplicationDbContext dbC
         GetReservationCoverageQuery request, CancellationToken cancellationToken)
     {
         var reservationQuery = dbContext.StockReservations.AsNoTracking()
-            .Where(r => r.Status == ReservationStatus.Active);
+            .Where(r => r.Status == ReservationStatus.Active)
+            .InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (request.WarehouseId is { } filterWarehouseId)
             reservationQuery = reservationQuery.Where(r => r.WarehouseId == filterWarehouseId);

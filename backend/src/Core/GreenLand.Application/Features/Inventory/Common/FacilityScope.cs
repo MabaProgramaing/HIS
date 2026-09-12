@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Inventory.Common;
 
@@ -132,6 +133,20 @@ public static class FacilityScope
         var equals = Expression.Equal(rowFacilityId.Body, Expression.Constant(id, typeof(Guid?)));
 
         return query.Where(Expression.Lambda<Func<T, bool>>(equals, parameter));
+    }
+
+    /// <summary>
+    /// Whether a warehouse named outright by the request belongs to the facility. A single-warehouse
+    /// read (a balance, a bin list) either is or is not in scope; the answer for a warehouse outside it
+    /// is the same NotFound an unknown id gets, so the shape of the response reveals nothing.
+    /// </summary>
+    public static async Task<bool> ContainsWarehouseAsync(
+        IApplicationDbContext dbContext, Guid? facilityId, Guid warehouseId, CancellationToken cancellationToken)
+    {
+        if (facilityId is not { } id)
+            return true;
+
+        return await dbContext.Warehouses.AnyAsync(w => w.Id == warehouseId && w.FacilityId == id, cancellationToken);
     }
 
     /// <summary>The warehouse ids of a facility, for handlers that filter a materialised list.</summary>

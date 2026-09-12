@@ -20,7 +20,7 @@ namespace GreenLand.Application.Features.Inventory.Expiry;
 /// today and does not raise it again tomorrow, because a notification that repeats daily is one
 /// people learn to ignore.
 /// </summary>
-public sealed record SweepStockExpiryCommand : ICommand<Result<int>>;
+public sealed record SweepStockExpiryCommand : ICommand<Result<int>>, ISystemDispatchedRequest;
 
 public sealed class SweepStockExpiryCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<SweepStockExpiryCommand, Result<int>>

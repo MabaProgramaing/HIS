@@ -1,12 +1,20 @@
 using GreenLand.Application.Common.Behaviors;
+using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.DTOs;
+using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockBalance;
+using GreenLand.Application.Features.Inventory.Ledger.Queries.GetStockOverview;
 using GreenLand.Application.Features.Inventory.Ledger.Queries.ListInventoryTransactions;
+using GreenLand.Application.Features.Inventory.Reports.DTOs;
+using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
+using GreenLand.Application.Features.Inventory.WarehouseLocations.DTOs;
+using GreenLand.Application.Features.Inventory.WarehouseLocations.Queries.ListWarehouseLocations;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.DTOs;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.Queries.ListWarehouseTransfers;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
+using MediatR;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Reports;
 
@@ -164,6 +172,126 @@ public class InventoryListFacilityScopeTests : IDisposable
         Assert.True(both.Count == 0, "Inventory list queries claiming both: " + string.Join(", ", both));
         Assert.True(lists.Count >= 45, $"expected the full set of inventory lists to be scanned, found {lists.Count}");
     }
+
+    private async Task<TResult> ScopedAsync<TQuery, TResult>(TQuery query, IRequestHandler<TQuery, TResult> handler)
+        where TQuery : IRequest<TResult>
+        where TResult : Result
+    {
+        var behavior = new FacilityScopeBehavior<TQuery, TResult>(_scope);
+        return await behavior.Handle(query, ct => handler.Handle(query, ct), CancellationToken.None);
+    }
+
+    // ---- HIS-040: the ledger, dashboard, report and location reads that named a warehouse unscoped ----
+
+    [Fact]
+    public async Task RestrictedCaller_StockOverview_ShowsOnlyTheirOwnWarehouses()
+    {
+        _scope.RestrictedFacilityId = _alpha;
+
+        var mine = await ScopedAsync(new GetStockOverviewQuery(null, null), new GetStockOverviewQueryHandler(_fixture.DbContext));
+        var theirs = await ScopedAsync(new GetStockOverviewQuery(null, _betaStoreId), new GetStockOverviewQueryHandler(_fixture.DbContext));
+
+        Assert.True(mine.IsSuccess);
+        Assert.Equal([_alphaStoreId], mine.Value.Select(l => l.WarehouseId).Distinct());
+        // Naming the other site's warehouse outright yields nothing, not that site's stock.
+        Assert.True(theirs.IsSuccess);
+        Assert.Empty(theirs.Value);
+    }
+
+    [Fact]
+    public async Task RestrictedCaller_StockBalanceOfAnotherFacilitysWarehouse_IsNotFound()
+    {
+        _scope.RestrictedFacilityId = _alpha;
+        var itemId = _fixture.DbContext.Items.Select(i => i.Id).Single();
+
+        var mine = await ScopedAsync(new GetStockBalanceQuery(itemId, _alphaStoreId), new GetStockBalanceQueryHandler(_fixture.DbContext));
+        var theirs = await ScopedAsync(new GetStockBalanceQuery(itemId, _betaStoreId), new GetStockBalanceQueryHandler(_fixture.DbContext));
+
+        Assert.True(mine.IsSuccess);
+        Assert.Equal(10m, mine.Value.QuantityOnHand);
+        Assert.True(theirs.IsFailure);
+        Assert.Equal("Warehouse.NotFound", theirs.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task RestrictedCaller_ExpiringStock_IsTheirOwnFacilitysOnly()
+    {
+        var itemId = _fixture.DbContext.Items.Select(i => i.Id).Single();
+        var soon = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(5);
+        _fixture.DbContext.InventoryTransactions.AddRange(
+            InventoryTransaction.Create(InventoryTransactionType.Receipt, itemId, _alphaStoreId, 3m, lotNumber: "A-LOT", expiryDate: soon, stockStatus: StockStatus.Available),
+            InventoryTransaction.Create(InventoryTransactionType.Receipt, itemId, _betaStoreId, 4m, lotNumber: "B-LOT", expiryDate: soon, stockStatus: StockStatus.Available));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        _scope.RestrictedFacilityId = _beta;
+        var result = await ScopedAsync(new GetExpiringStockQuery(null), new GetExpiringStockQueryHandler(_fixture.DbContext));
+
+        Assert.True(result.IsSuccess);
+        var line = Assert.Single(result.Value.Lines);
+        Assert.Equal("B-LOT", line.LotNumber);
+    }
+
+    [Fact]
+    public async Task RestrictedCaller_WarehouseLocationsOfAnotherFacility_AreNotFound()
+    {
+        _fixture.DbContext.WarehouseLocations.Add(WarehouseLocation.Create(_betaStoreId, "BIN-B1", "Bin B1", level: StorageLocationLevel.Bin));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        _scope.RestrictedFacilityId = _alpha;
+        var theirs = await ScopedAsync(new ListWarehouseLocationsQuery(_betaStoreId), new ListWarehouseLocationsQueryHandler(_fixture.DbContext));
+
+        _scope.RestrictedFacilityId = _beta;
+        var mine = await ScopedAsync(new ListWarehouseLocationsQuery(_betaStoreId), new ListWarehouseLocationsQueryHandler(_fixture.DbContext));
+
+        Assert.True(theirs.IsFailure);
+        Assert.Equal("Warehouse.NotFound", theirs.FirstError.Code);
+        Assert.True(mine.IsSuccess);
+        Assert.Single(mine.Value);
+    }
+
+    [Fact]
+    public void EveryWarehouseBearingInventoryQuery_IsFacilityScoped()
+    {
+        // The second door HIS-040 closed: a query that takes a WarehouseId reads one site's stock by
+        // construction, and ten of them -- balances, availability, overview, expiry, shortages,
+        // consumption, issues, putaway, bin lists -- carried no scope at all, so a facility-bound user
+        // could name any warehouse. No exemption set: naming a warehouse means being scoped.
+        var unscoped = InventoryRequests()
+            .Where(t => t.Name.EndsWith("Query", StringComparison.Ordinal))
+            .Where(t => t.GetProperties().Any(p => p.Name is "WarehouseId" or "SourceWarehouseId" or "SupplyingWarehouseId"))
+            .Where(t => !typeof(IInventoryFacilityScopedQuery).IsAssignableFrom(t))
+            .Select(t => t.Name)
+            .OrderBy(n => n)
+            .ToList();
+
+        Assert.True(unscoped.Count == 0, "Warehouse-bearing inventory queries with no facility scope: " + string.Join(", ", unscoped));
+    }
+
+    [Fact]
+    public void EveryInventoryRequest_CarriesAPermission()
+    {
+        // GetExpiringStockQuery was the one inventory request without IRequirePermission, so
+        // AuthorizationBehavior waved every signed-in user through to every warehouse's expiry. The
+        // only requests allowed to carry none are the two the hosted services send with no caller at
+        // all, and those say so with ISystemDispatchedRequest.
+        var unguarded = InventoryRequests()
+            .Where(t => !typeof(IRequirePermission).IsAssignableFrom(t) && !typeof(ISystemDispatchedRequest).IsAssignableFrom(t))
+            .Select(t => t.Name)
+            .OrderBy(n => n)
+            .ToList();
+
+        Assert.True(unguarded.Count == 0, "Inventory requests with no permission marker: " + string.Join(", ", unguarded));
+    }
+
+    /// <summary>Every MediatR request type under Features.Inventory -- commands and queries alike.</summary>
+    private static List<Type> InventoryRequests() =>
+        typeof(FacilityScope).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false, IsNested: false })
+            .Where(t => t.Namespace?.Contains(".Features.Inventory", StringComparison.Ordinal) == true)
+            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)))
+            .ToList();
 
     public void Dispose() => _fixture.Dispose();
 }

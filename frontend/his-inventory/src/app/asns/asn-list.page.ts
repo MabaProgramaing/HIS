@@ -99,7 +99,7 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
           </ng-template>
           <ng-template #body let-row>
             <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="asn-list__row">
-              <td>{{ row.number }}</td>
+              <td class="inventory-identifier">{{ row.number }}</td>
               <td>{{ row.purchaseOrderNumber }}</td>
               <td>{{ row.supplierName }}</td>
               <td>{{ row.warehouseName }}</td>

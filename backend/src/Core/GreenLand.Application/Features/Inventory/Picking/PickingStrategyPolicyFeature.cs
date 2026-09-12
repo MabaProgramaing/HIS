@@ -43,18 +43,24 @@ public sealed record SuggestPickLotsQuery(
     Guid ItemId,
     Guid WarehouseId,
     decimal Quantity,
-    int? MinimumShelfLifeDays = null) : IQuery<Result<PickLotSuggestionDto>>, IRequirePermission
+    int? MinimumShelfLifeDays = null) : IQuery<Result<PickLotSuggestionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:picking:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
-public sealed class SuggestPickLotsQueryHandler(IPickLotSuggestionService suggestionService)
+public sealed class SuggestPickLotsQueryHandler(IApplicationDbContext dbContext, IPickLotSuggestionService suggestionService)
     : IRequestHandler<SuggestPickLotsQuery, Result<PickLotSuggestionDto>>
 {
     public async Task<Result<PickLotSuggestionDto>> Handle(SuggestPickLotsQuery request, CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
             return Result.Failure<PickLotSuggestionDto>(Error.Validation("PickSuggestion.InvalidQuantity", "Quantity must be positive."));
+
+        if (!await FacilityScope.ContainsWarehouseAsync(dbContext, request.FacilityId, request.WarehouseId, cancellationToken))
+            return Result.Failure<PickLotSuggestionDto>(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.WarehouseId}' was not found."));
 
         var suggestion = await suggestionService.SuggestAsync(
             request.ItemId, request.WarehouseId, request.Quantity,

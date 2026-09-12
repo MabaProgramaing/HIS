@@ -27,7 +27,7 @@
 // An SSCC is compared digit by digit against the pallet label; a proportional face makes 1 and l
 // and 0 and O the same width and the wrong pallet plausible.
 .asn-detail__sscc {
-  font-family: monospace;
+  font-family: var(--gl-font-family-mono);
   letter-spacing: 0.04em;
 }
 

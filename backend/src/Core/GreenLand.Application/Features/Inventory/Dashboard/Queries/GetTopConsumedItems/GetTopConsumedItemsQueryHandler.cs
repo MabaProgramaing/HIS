@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Dashboard.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,8 @@ public sealed class GetTopConsumedItemsQueryHandler(IApplicationDbContext dbCont
         var periodStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-(monthsBack - 1));
 
         var query = dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.Type == InventoryTransactionType.Issue);
+            .Where(t => t.Type == InventoryTransactionType.Issue)
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is not null)
             query = query.Where(t => t.WarehouseId == request.WarehouseId);

@@ -172,7 +172,7 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
                 </td>
                 <td class="inventory-numeric">{{ line.announcedQuantity | number: '1.0-4' }}</td>
                 <td class="asn-detail__sscc">{{ line.sscc || '&mdash;' }}</td>
-                <td>{{ line.lotNumber || '&mdash;' }}</td>
+                <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
                 <td>{{ line.expiryDate || '&mdash;' }}</td>
                 @if (asn.status === 'Draft') {
                   <td class="asn-detail__row-actions">
