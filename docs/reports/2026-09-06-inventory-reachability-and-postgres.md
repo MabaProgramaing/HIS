@@ -193,7 +193,11 @@ surfaced it.
 - **The remaining materialise-before-filter handlers.** ABC classification and the supplier
   scorecard are in progress; the rest are lower-traffic. Note the pattern exists in **106 files
   codebase-wide** — the other modules inherit the same problem and it should be logged for them
-  rather than fixed silently here.
+  rather than fixed silently here. *Closed for inventory 2026-09-12 (HIS-036): 19 handlers now group,
+  sum, bucket or pick in SQL (expiring stock, shortages, overview, valuation, movement analysis, KPIs,
+  ABC, spec reports, matching worklist, planner, availability, cold chain, quotations); the one fold left
+  is the supplier scorecard's per-supplier on-time arithmetic over receipts already filtered to the
+  period. Other modules, same heuristic count: Billing 25, EMR 21, HR 27, Pharmacy 7 — logged, not touched.*
 - **Required-field asterisks sit on their own line** in all 18 files using that markup — see
   section 7. Pre-existing, cosmetic, and a markup fix rather than a CSS one. *Closed 2026-09-10 (585924a0) by the
   `.inventory-field` wrapping-row rule, with measured screenshots; HIS-037 added `required-marker.spec.ts`, which
