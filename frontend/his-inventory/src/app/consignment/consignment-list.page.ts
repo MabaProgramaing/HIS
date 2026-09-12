@@ -6,7 +6,6 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -67,7 +66,6 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     DatePickerModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -419,40 +417,33 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
       </his-inventory-form-dialog>
 
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="invoicing() !== null"
         (visibleChange)="onInvoiceDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '26rem' }"
         [header]="'consignment.invoiceDialogTitle' | translate"
+        [submitDisabled]="invoiceForm.invalid"
+        [submitLabel]="'consignment.invoice' | translate"
+        (submitted)="submitInvoice()"
+        (cancelled)="closeInvoiceDialog()"
       >
-        <form [formGroup]="invoiceForm" (ngSubmit)="submitInvoice()" class="consignment__form">
+        <div [formGroup]="invoiceForm" class="consignment__form">
           <label class="inventory-field" for="csg-invoice-ref">
             {{ 'consignment.invoiceReference' | translate }}
             <input id="csg-invoice-ref" pInputText formControlName="supplierInvoiceReference" />
           </label>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeInvoiceDialog()"
-            />
-            <p-button type="submit" [disabled]="invoiceForm.invalid" [label]="'consignment.invoice' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="disputing() !== null"
         (visibleChange)="onDisputeDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '26rem' }"
         [header]="'consignment.disputeDialogTitle' | translate"
+        [submitDisabled]="disputeForm.invalid"
+        [submitLabel]="'consignment.dispute' | translate"
+        (submitted)="submitDispute()"
+        (cancelled)="closeDisputeDialog()"
       >
-        <form [formGroup]="disputeForm" (ngSubmit)="submitDispute()" class="consignment__form">
+        <div [formGroup]="disputeForm" class="consignment__form">
           <p-message severity="warn" [closable]="false">
             {{ 'consignment.disputeHint' | translate }}
           </p-message>
@@ -461,24 +452,8 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             {{ 'requisitions58.reason' | translate }}
             <input id="csg-dispute-reason" pInputText formControlName="reason" />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeDisputeDialog()"
-            />
-            <p-button
-              type="submit"
-              severity="danger"
-              [disabled]="disputeForm.invalid"
-              [label]="'consignment.dispute' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './consignment-list.page.scss',
 })

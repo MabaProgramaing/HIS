@@ -5,7 +5,6 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -60,7 +59,6 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -287,11 +285,11 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
         </div>
       </his-inventory-form-dialog>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="impact() !== null"
         (visibleChange)="onImpactDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '46rem' }"
+        size="wide"
+        [readonly]="true"
         [header]="'recalls.impactDialogTitle' | translate"
       >
         @if (impact(); as report) {
@@ -345,7 +343,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             }
           </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './recall-list.page.scss',
 })

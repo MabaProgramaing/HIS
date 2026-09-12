@@ -8,11 +8,11 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
@@ -72,11 +72,11 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     ButtonModule,
     CardModule,
     DatePickerModule,
-    DialogModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -267,17 +267,17 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
             </p-table>
           </div>
 
-          <p-dialog
-            [header]="'ledger.correctReference' | translate"
+          <his-inventory-form-dialog
             [(visible)]="correctReferenceDialogVisible"
-            [modal]="true"
-            [style]="{ width: '24rem' }"
-            [closable]="!correctingReference()"
+            [header]="'ledger.correctReference' | translate"
+            [saving]="correctingReference()"
+            [submitLabel]="'suppliers.list.saveChanges' | translate"
+            (submitted)="saveCorrectedReference()"
           >
             <p class="ledger-page__hint">
               {{ 'ledger.correctReferenceHint' | translate }}
             </p>
-            <form [formGroup]="correctReferenceForm" (ngSubmit)="saveCorrectedReference()" class="ledger-page__post-form">
+            <div [formGroup]="correctReferenceForm" class="ledger-page__post-form">
               <label class="inventory-field">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input pInputText formControlName="referenceNumber" />
@@ -286,31 +286,21 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 {{ 'ledger.reasonCode' | translate }}
                 <input pInputText formControlName="reasonCode" />
               </label>
-              <div class="inventory-dialog-actions">
-                <p-button
-                  type="button"
-                  severity="secondary"
-                  [text]="true"
-                  [label]="'common.cancel' | translate"
-                  [disabled]="correctingReference()"
-                  (onClick)="correctReferenceDialogVisible.set(false)"
-                />
-                <p-button type="submit" [loading]="correctingReference()" [label]="'suppliers.list.saveChanges' | translate" />
-              </div>
-            </form>
-          </p-dialog>
+            </div>
+          </his-inventory-form-dialog>
 
-          <p-dialog
-            [header]="'stockOverview.postReverseTransaction' | translate"
+          <his-inventory-form-dialog
             [(visible)]="postDialogVisible"
-            [modal]="true"
-            [style]="{ width: '32rem' }"
-            [closable]="!posting()"
+            [header]="'stockOverview.postReverseTransaction' | translate"
+            [saving]="posting()"
+            [submitDisabled]="postForm.invalid"
+            [submitLabel]="'stockOverview.postReverseTransaction' | translate"
+            (submitted)="postTransaction()"
           >
             <p class="ledger-page__hint">
               {{ 'ledger.postTransactionHint' | translate }}
             </p>
-            <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
+            <div [formGroup]="postForm" class="ledger-page__post-form">
               <label class="inventory-field" for="ledger-post-type">
                 {{ 'ledger.type' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
                 <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
@@ -355,19 +345,8 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 </label>
               }
 
-              <div class="inventory-dialog-actions">
-                <p-button
-                  type="button"
-                  severity="secondary"
-                  [text]="true"
-                  [label]="'common.cancel' | translate"
-                  [disabled]="posting()"
-                  (onClick)="postDialogVisible.set(false)"
-                />
-                <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" [label]="'stockOverview.postReverseTransaction' | translate" />
-              </div>
-            </form>
-          </p-dialog>
+            </div>
+          </his-inventory-form-dialog>
         } @else {
           <div class="ledger-page__empty-card">
             <div class="ledger-page__empty">

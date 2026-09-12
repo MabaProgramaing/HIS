@@ -7,7 +7,6 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -53,7 +52,6 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -367,14 +365,15 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="parDialogOpen()"
         (visibleChange)="onParDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="(editing() ? 'replenishment.editParLevel' : 'replenishment.createParLevel') | translate"
+        [submitDisabled]="parForm.invalid"
+        (submitted)="submitPar()"
+        (cancelled)="closeParDialog()"
       >
-        <form [formGroup]="parForm" (ngSubmit)="submitPar()" class="replenishment__form">
+        <div [formGroup]="parForm" class="replenishment__form">
           @if (!editing()) {
             <label class="inventory-field" for="par-item">
               {{ 'common.item' | translate }}
@@ -435,28 +434,18 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'replenishment.parAboveReorderHint' | translate }}
           </p-message>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeParDialog()"
-            />
-            <p-button type="submit" [disabled]="parForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="binFor() !== null"
         (visibleChange)="onBinDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '26rem' }"
         [header]="'replenishment.addBin' | translate"
+        [submitDisabled]="binForm.invalid"
+        (submitted)="submitBin()"
+        (cancelled)="closeBinDialog()"
       >
-        <form [formGroup]="binForm" (ngSubmit)="submitBin()" class="replenishment__form">
+        <div [formGroup]="binForm" class="replenishment__form">
           <label class="inventory-field" for="bin-code">
             {{ 'replenishment.binCode' | translate }}
             <input id="bin-code" pInputText formControlName="binCode" />
@@ -470,19 +459,8 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'replenishment.binCodeHint' | translate }}
           </p-message>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeBinDialog()"
-            />
-            <p-button type="submit" [disabled]="binForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
       <!-- Accepting is what the suggestions run exists for: it turns a recommendation into a draft
            requisition. The quantity stays editable because the arithmetic cannot know about a ward

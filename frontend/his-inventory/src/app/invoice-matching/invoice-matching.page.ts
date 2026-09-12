@@ -8,7 +8,6 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
@@ -42,7 +41,6 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
     CardModule,
     CheckboxModule,
     DatePickerModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     TableModule,
@@ -125,11 +123,11 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
         </div>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!match()"
         (visibleChange)="onMatchDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '60rem' }"
+        size="wide"
+        [readonly]="true"
         [header]="'invoiceMatching.matchDialogTitle' | translate"
       >
         @if (match(); as match) {
@@ -211,7 +209,7 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
             }
           </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
 
       <his-inventory-form-dialog
         [visible]="!!capturing()"

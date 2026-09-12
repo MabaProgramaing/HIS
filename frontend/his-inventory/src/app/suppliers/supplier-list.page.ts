@@ -7,7 +7,6 @@ import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -33,7 +32,6 @@ import { SupplierService } from './supplier.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
