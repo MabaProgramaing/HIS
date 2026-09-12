@@ -398,23 +398,37 @@ public sealed class GetColdChainStatusQueryHandler(IApplicationDbContext dbConte
 
         var locationIds = locations.Select(l => l.Id).ToList();
 
-        var readings = await dbContext.TemperatureReadings.AsNoTracking()
-            .Where(r => r.LocationId != null && locationIds.Contains(r.LocationId.Value))
+        // The latest reading per location is a correlated subquery, so one row per location comes
+        // back. This used to load every reading the locations ever logged -- sensor data, the one
+        // table in the module that grows by the minute -- to pick one row each from it here. A
+        // reading's id is a time-ordered GUID assigned as it is logged, which is the order sensors
+        // report in; ordering by ReadingAt would say the same thing but not translate on SQLite.
+        var readings = dbContext.TemperatureReadings.AsNoTracking().Where(r => r.LocationId != null);
+
+        var latestByLocation = await readings
+            .Where(r => locationIds.Contains(r.LocationId!.Value))
+            .Where(r => r.Id == readings
+                .Where(x => x.LocationId == r.LocationId)
+                .OrderByDescending(x => x.Id)
+                .Select(x => x.Id)
+                .First())
             .Select(r => new { LocationId = r.LocationId!.Value, r.TemperatureCelsius, r.ReadingAt, r.IsExcursion })
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(r => r.LocationId, cancellationToken);
 
-        var latestByLocation = readings
-            .GroupBy(r => r.LocationId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.ReadingAt).First());
+        // One open excursion per location at most is the rule the opener enforces; the earliest is
+        // the one to show should that ever be broken.
+        var openExcursions = dbContext.TemperatureExcursions.AsNoTracking()
+            .Where(e => e.Status == ExcursionStatus.Open && e.LocationId != null);
 
-        var ongoing = await dbContext.TemperatureExcursions.AsNoTracking()
-            .Where(e => e.Status == ExcursionStatus.Open && e.LocationId != null && locationIds.Contains(e.LocationId.Value))
+        var ongoingByLocation = await openExcursions
+            .Where(e => locationIds.Contains(e.LocationId!.Value))
+            .Where(e => e.Id == openExcursions
+                .Where(x => x.LocationId == e.LocationId)
+                .OrderBy(x => x.Id)
+                .Select(x => x.Id)
+                .First())
             .Select(e => new { LocationId = e.LocationId!.Value, e.Id })
-            .ToListAsync(cancellationToken);
-
-        var ongoingByLocation = ongoing
-            .GroupBy(e => e.LocationId)
-            .ToDictionary(g => g.Key, g => g.First().Id);
+            .ToDictionaryAsync(e => e.LocationId, e => e.Id, cancellationToken);
 
         var result = locations
             .Select(l =>

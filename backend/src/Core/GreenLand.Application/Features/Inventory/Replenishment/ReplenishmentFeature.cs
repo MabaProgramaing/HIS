@@ -485,13 +485,10 @@ internal static class OnHandLookup
         if (itemIds.Count == 0)
             return [];
 
-        var rows = await dbContext.StockBalances.AsNoTracking()
+        return await dbContext.StockBalances.AsNoTracking()
             .Where(b => itemIds.Contains(b.ItemId) && b.StockStatus == StockStatus.Available)
-            .Select(b => new { b.ItemId, b.WarehouseId, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(r => (r.ItemId, r.WarehouseId))
-            .ToDictionary(g => g.Key, g => g.Sum(r => r.QuantityOnHand));
+            .GroupBy(b => new { b.ItemId, b.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, Quantity = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(b => (b.ItemId, b.WarehouseId), b => b.Quantity, cancellationToken);
     }
 }
