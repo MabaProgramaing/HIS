@@ -112,9 +112,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
+      # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
