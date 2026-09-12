@@ -16,6 +16,7 @@ import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -85,6 +86,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -326,6 +328,13 @@ export class RequisitionListPage {
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/department-requisitions',
+    name: 'department-requisitions',
+    params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, backorderedOnly: this.backorderedOnly() || undefined },
+  }));
 
   constructor() {
     this.load(true);

@@ -6,7 +6,7 @@ import { ApiConfigService } from '../config/api-config.service';
 const IDEMPOTENT_GET_RETRY_COUNT = 2;
 const IDEMPOTENT_GET_RETRY_BASE_DELAY_MS = 300;
 
-type ApiParamValue = string | number | boolean | readonly string[] | undefined;
+export type ApiParamValue = string | number | boolean | readonly string[] | undefined;
 
 function toHttpParams(params?: Record<string, ApiParamValue>): HttpParams {
   let httpParams = new HttpParams();
@@ -58,8 +58,8 @@ export class ApiClient {
     return this.http.post<T>(this.url(path), formData, { withCredentials: true });
   }
 
-  getBlob(path: string): Observable<Blob> {
-    return this.http.get(this.url(path), { withCredentials: true, responseType: 'blob' });
+  getBlob(path: string, params?: Record<string, ApiParamValue>): Observable<Blob> {
+    return this.http.get(this.url(path), { params: toHttpParams(params), withCredentials: true, responseType: 'blob' });
   }
 
   put<T>(path: string, body: unknown): Observable<T> {

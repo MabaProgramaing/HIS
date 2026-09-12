@@ -16,6 +16,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PurchaseOrderSummary } from '../purchase-orders/purchase-order.models';
 import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
@@ -56,6 +57,7 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
         [resultCount]="asns().length"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (retry)="load()"
         (clearFilters)="clearFilters()"
       >
@@ -231,6 +233,13 @@ export class AsnListPage {
   });
 
   private searchDebounce: number | undefined;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/asns',
+    name: 'asns',
+    params: { status: this.statusFilter() ?? undefined, search: this.search() || undefined },
+  }));
 
   constructor() {
     this.load();

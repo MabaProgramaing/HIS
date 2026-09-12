@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
 import { Supplier } from './supplier.models';
@@ -94,6 +95,7 @@ import { SupplierService } from './supplier.service';
         [resultCount]="suppliers().length"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
       >
@@ -206,6 +208,13 @@ export class SupplierListPage {
     contactEmail: [''],
     contactPhone: [''],
   });
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/suppliers',
+    name: 'suppliers',
+    params: { includeInactive: this.showInactive(), search: this.search() || undefined },
+  }));
 
   constructor() {
     this.load();

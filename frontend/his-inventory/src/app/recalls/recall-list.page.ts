@@ -16,6 +16,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -112,6 +113,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -448,6 +450,13 @@ export class RecallListPage {
 
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/recalls',
+    name: 'recalls',
+    params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, classification: this.classificationFilter() ?? undefined },
+  }));
 
   constructor() {
     this.load(true);

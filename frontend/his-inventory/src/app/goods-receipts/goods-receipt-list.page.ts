@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
@@ -75,6 +76,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -284,6 +286,13 @@ export class GoodsReceiptListPage {
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/goods-receipts',
+    name: 'goods-receipts',
+    params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, withOpenDiscrepanciesOnly: this.openDiscrepanciesOnly() || undefined },
+  }));
 
   constructor() {
     this.load(true);

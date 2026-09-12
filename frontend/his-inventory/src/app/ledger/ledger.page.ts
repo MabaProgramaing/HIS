@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ListExportService } from '../shared/list-export.service';
 import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -185,6 +186,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
               [outlined]="true"
               icon="pi pi-download"
               [label]="'ledger.exportLedger' | translate"
+              [loading]="exportService.exporting()"
               [disabled]="transactionRows().length === 0"
               (onClick)="exportLedgerCsv()"
             />
@@ -372,6 +374,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
   styleUrl: './ledger.page.scss',
 })
 export class LedgerPage {
+  protected readonly exportService = inject(ListExportService);
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly ledgerService = inject(LedgerService);
@@ -594,50 +597,16 @@ export class LedgerPage {
     return TRANSACTION_BADGE[type];
   }
 
-  // Client-side only: no backend export endpoint exists, so this builds a CSV from the rows
-  // already loaded in the table rather than claiming a server-side export feature that isn't there.
+  /** Every movement for the selected item and warehouse, from the server -- not only the rows on screen. */
   protected exportLedgerCsv(): void {
-    const rows = this.transactionRows();
-    if (rows.length === 0) {
+    const itemId = this.itemControl.value;
+    const warehouseId = this.warehouseControl.value;
+
+    if (!itemId || !warehouseId) {
       return;
     }
 
-    const header = [
-      this.translate.instant('auditLog.dateAndTime'),
-      this.translate.instant('ledger.transactionType'),
-      this.translate.instant('ledger.referenceHash'),
-      this.translate.instant('common.quantity'),
-      this.translate.instant('ledger.balanceAfter'),
-      this.translate.instant('issuesList.executedBy'),
-    ];
-    const csvRows = rows.map((row) => {
-      const signedQuantity = this.direction(row.transaction.type) === 'Outbound' ? -row.transaction.quantity : row.transaction.quantity;
-      return [
-        new Date(row.transaction.createdAt).toISOString(),
-        this.typeLabel(row.transaction.type),
-        row.transaction.referenceNumber || row.transaction.reasonCode || '',
-        signedQuantity,
-        row.balanceAfter,
-        row.transaction.createdBy || '',
-      ];
-    });
-
-    const escapeCell = (cell: unknown): string => {
-      const value = String(cell);
-      return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-    };
-
-    const csv = [header, ...csvRows].map((row) => row.map(escapeCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const item = this.selectedItem();
-    const warehouseCode = this.warehouses().find((w) => w.id === this.warehouseControl.value)?.code ?? 'warehouse';
-
-    link.href = url;
-    link.download = `ledger-${item?.code ?? 'item'}-${warehouseCode}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    this.exportService.download({ path: '/inventory/ledger/transactions', name: 'ledger', params: { itemId, warehouseId } });
   }
 
   protected startCorrectReference(transaction: InventoryTransaction): void {

@@ -62,7 +62,10 @@
     "pageNotFoundHint": "قد يكون الرابط قديمًا أو العنوان مكتوبًا بشكل خاطئ.",
     "switchTheme": "تبديل السمة",
     "switchToLightMode": "التبديل إلى الوضع الفاتح",
-    "switchToDarkMode": "التبديل إلى الوضع الداكن"
+    "switchToDarkMode": "التبديل إلى الوضع الداكن",
+    "exportReady": "تم تنزيل الملف.",
+    "exportTooLarge": "سيتجاوز التصدير 50,000 صف؛ ضيّق عوامل التصفية.",
+    "exportFailed": "تعذّر إنشاء ملف التصدير."
   },
   "cycleCounts": {
     "form": {
