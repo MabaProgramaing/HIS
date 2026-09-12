@@ -11,6 +11,9 @@ Nx workspace — `his-shared` plus one application per module).
   [docs/frontend/his-inventory/](docs/frontend/his-inventory/).
 
 Every push runs `.github/workflows/ci.yml`: a Release build with the Domain, API and inventory
-Application tests against a PostgreSQL service, and lint / unit tests / production build for
-`his-shared` and `his-inventory`. Run it manually with "full tests" to cover every module's
+Application tests against a PostgreSQL service; lint / unit tests / production build for
+`his-shared` and `his-inventory`; then both images the deploy ships (`greenland-his-api`,
+`greenland-his-frontend`) are built exactly as `deploy.yml` builds them, with a layer cache, and
+the API image is started once with no configuration to prove it stops with the configuration error
+instead of serving. Nothing is pushed. Run it manually with "full tests" to cover every module's
 Application tests.

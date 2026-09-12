@@ -3,6 +3,25 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-048 · CI builds the deploy's two images on every push · 2026-09-12
+
+- A third `ci.yml` job, `images`, runs after the backend and frontend jobs are green and builds both
+  images exactly as `deploy.yml` does — `greenland-his-api` from `backend/src/Presentation/GreenLand.API/Dockerfile`
+  with context `backend`, `greenland-his-frontend` from `frontend/` — including the deploy's
+  domain substitution in every `environment.ts` (with a throwaway host). A Dockerfile, base-image
+  or packaging error on a feature branch now fails the push's check instead of the merge's deploy.
+- Buildx with a GitHub Actions layer cache per image; nothing is pushed, saved or tagged for the
+  server.
+- Smoke: the API image is started once with `ASPNETCORE_ENVIRONMENT=Production` and no connection
+  string and must stop within 60 s logging the startup fatal — proof that configuration validation
+  runs inside the image and that a misconfigured container does not sit there serving nothing.
+  `Program.cs` logs the fatal and exits 0, so the log line is the check (a non-zero exit would be a
+  small app change for a later task).
+- Files: `.github/workflows/ci.yml`, `README.md`. No app code; `deploy.yml` untouched.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK locally (no code change); the run on this push
+  is the proof — URL in `.control/LOG.md`. GitHub Actions for the account is out of budget at the
+  time of writing, so the first run may show the billing failure rather than the job.
+
 ## HIS-046 · Manual ledger postings obey the lot rules · 2026-09-12
 
 - An outbound posting on the ledger page (issue, consumption, transfer out) that names a lot is now
