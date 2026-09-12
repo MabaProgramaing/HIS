@@ -71,7 +71,11 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
 
-    builder.Services.AddControllers()
+    builder.Services.AddControllers(options =>
+        {
+            // Any inventory list answers as a CSV file when asked with ?format=csv -- see CsvExportResultFilter.
+            options.Filters.Add<GreenLand.API.Middleware.CsvExportResultFilter>();
+        })
         .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>

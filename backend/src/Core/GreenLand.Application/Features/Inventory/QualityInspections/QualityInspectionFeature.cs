@@ -417,9 +417,11 @@ public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListQualityInspectionsQuery(string? Search, Guid? AfterId, int PageSize = 20, Guid? GoodsReceiptId = null)
-    : IQuery<Result<CursorPagedResult<QualityInspectionSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    : IQuery<Result<CursorPagedResult<QualityInspectionSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

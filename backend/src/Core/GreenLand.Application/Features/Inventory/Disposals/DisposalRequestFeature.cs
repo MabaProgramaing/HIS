@@ -420,9 +420,11 @@ public sealed record ListDisposalRequestsQuery(
     DisposalRequestStatus? Status = null,
     DisposalReason? Reason = null,
     Guid? WarehouseId = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<DisposalRequestDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<DisposalRequestDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:disposals:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

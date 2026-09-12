@@ -35,6 +35,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(BudgetControlBehavior<,>));
             cfg.AddOpenBehavior(typeof(ApproverIdentityBehavior<,>));
             cfg.AddOpenBehavior(typeof(RequestedFacilityBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ExportCollectBehavior<,>));
             cfg.AddOpenBehavior(typeof(FacilityScopeBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));

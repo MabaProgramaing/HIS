@@ -11,9 +11,11 @@ public sealed record ListCycleCountsQuery(
     CycleCountStatus? Status,
     string? Search,
     Guid? AfterId,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<CycleCountSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<CycleCountSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:cycle-counts:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

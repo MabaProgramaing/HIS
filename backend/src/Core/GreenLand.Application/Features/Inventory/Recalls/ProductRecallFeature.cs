@@ -425,9 +425,11 @@ public sealed record ListProductRecallsQuery(
     int PageSize = 20,
     ProductRecallStatus? Status = null,
     RecallClassification? Classification = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ProductRecallDto>>>, IRequirePermission, IFacilityAgnosticQuery
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ProductRecallDto>>>, IRequirePermission, IKeysetPagedQuery, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:recalls:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 }
 
 public sealed class ListProductRecallsQueryHandler(IApplicationDbContext dbContext)

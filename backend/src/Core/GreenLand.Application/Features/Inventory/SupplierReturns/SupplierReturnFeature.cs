@@ -418,9 +418,11 @@ public sealed record ListSupplierReturnsQuery(
     Guid? AfterId,
     int PageSize = 20,
     SupplierReturnStatus? Status = null,
-    Guid? SupplierId = null) : IQuery<Result<CursorPagedResult<SupplierReturnSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    Guid? SupplierId = null) : IQuery<Result<CursorPagedResult<SupplierReturnSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:supplier-returns:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

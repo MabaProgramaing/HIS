@@ -11,7 +11,9 @@ namespace GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
 /// <see cref="Search"/> is a single loose substring match rather than a strict all-fields match.
 /// </summary>
 public sealed record ListItemsQuery(string? Search, Guid? AfterId, int PageSize = 20, IReadOnlyList<Guid>? TagIds = null)
-    : IQuery<Result<CursorPagedResult<ItemDto>>>, IRequirePermission, IFacilityAgnosticQuery
+    : IQuery<Result<CursorPagedResult<ItemDto>>>, IRequirePermission, IKeysetPagedQuery, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:items:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 }

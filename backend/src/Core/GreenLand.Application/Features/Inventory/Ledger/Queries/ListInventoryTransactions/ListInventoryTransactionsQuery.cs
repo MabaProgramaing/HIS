@@ -9,9 +9,11 @@ public sealed record ListInventoryTransactionsQuery(
     Guid? ItemId,
     Guid? WarehouseId,
     Guid? AfterId,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<InventoryTransactionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<InventoryTransactionDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:ledger:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

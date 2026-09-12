@@ -598,9 +598,11 @@ public sealed record ListConsignmentAgreementsQuery(
     ConsignmentAgreementStatus? Status = null,
     ConsignmentModel? Model = null,
     Guid? SupplierId = null,
-    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<ConsignmentAgreementDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<ConsignmentAgreementDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:consignment:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }
@@ -700,9 +702,11 @@ public sealed record ListConsignmentConsumptionsQuery(
     Guid? AfterId = null,
     int PageSize = 20,
     Guid? AgreementId = null,
-    ConsumedConsignmentStatus? Status = null) : IQuery<Result<CursorPagedResult<ConsignmentConsumptionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    ConsumedConsignmentStatus? Status = null) : IQuery<Result<CursorPagedResult<ConsignmentConsumptionDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:consignment:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

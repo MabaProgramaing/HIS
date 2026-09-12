@@ -469,9 +469,11 @@ public sealed record ListDepartmentRequisitionsQuery(
     DepartmentRequisitionStatus? Status = null,
     Guid? SupplyingWarehouseId = null,
     Guid? RequestingWarehouseId = null,
-    bool? BackorderedOnly = null) : IQuery<Result<CursorPagedResult<DepartmentRequisitionSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    bool? BackorderedOnly = null) : IQuery<Result<CursorPagedResult<DepartmentRequisitionSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:department-requisitions:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

@@ -688,9 +688,11 @@ public sealed record ListStockTransfersQuery(
     Guid? AfterId,
     int PageSize = 20,
     StockTransferStatus? Status = null,
-    bool? WithDiscrepanciesOnly = null) : IQuery<Result<CursorPagedResult<StockTransferSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    bool? WithDiscrepanciesOnly = null) : IQuery<Result<CursorPagedResult<StockTransferSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:transfers:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

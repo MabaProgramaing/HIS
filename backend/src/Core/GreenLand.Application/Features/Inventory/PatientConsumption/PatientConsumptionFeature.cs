@@ -394,9 +394,11 @@ public sealed record ListPatientConsumptionQuery(
     Guid? ItemId = null,
     Guid? StockLotId = null,
     Guid? AfterId = null,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<PatientConsumptionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<PatientConsumptionDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:patient-consumption:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }

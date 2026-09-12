@@ -13,9 +13,11 @@ public sealed record ListGoodsReceiptsQuery(
     GoodsReceiptStatus? Status = null,
     Guid? PurchaseOrderId = null,
     bool? WithOpenDiscrepanciesOnly = null)
-    : IQuery<Result<CursorPagedResult<GoodsReceiptSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
+    : IQuery<Result<CursorPagedResult<GoodsReceiptSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:goods-receipts:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 
     /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
     public Guid? FacilityId { get; set; }
