@@ -195,7 +195,9 @@ surfaced it.
   codebase-wide** — the other modules inherit the same problem and it should be logged for them
   rather than fixed silently here.
 - **Required-field asterisks sit on their own line** in all 18 files using that markup — see
-  section 7. Pre-existing, cosmetic, and a markup fix rather than a CSS one.
+  section 7. Pre-existing, cosmetic, and a markup fix rather than a CSS one. *Closed 2026-09-10 (585924a0) by the
+  `.inventory-field` wrapping-row rule, with measured screenshots; HIS-037 added `required-marker.spec.ts`, which
+  holds every marker inside that label class and the rule in place.*
 - **No transactional walk.** Section 7 covers every screen and the controls added yesterday, but
   read-only: nobody has driven requisition → PO → receipt → inspection → issue *through* the screens
   and watched the stock move. The screens load and the dialogs open; that a full document lifecycle

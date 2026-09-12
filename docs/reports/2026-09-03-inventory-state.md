@@ -215,10 +215,12 @@ Metrics: FCP 1.5 s · LCP 2.5 s · Speed Index 2.5 s · TBT 10 ms · **CLS 0.096
 ### Not fixed — out of scope or not ours
 
 - **8 failing contrast labels** (`OVERVIEW`, `MASTER DATA`, `PROCUREMENT` …) at 3.59 — these are
-  `gl-module-nav` section titles in `his-shared`, consumed by all 8 apps. See §7.
+  `gl-module-nav` section titles in `his-shared`, consumed by all 8 apps. See §7. *Closed 2026-09-12
+  (HIS-037): the 0.8 opacity is gone; light 5.28:1 on the module sidebar, dark 7.06:1, shell chrome 6.66:1.*
 - **Unnamed `role="alertdialog"`** — the `gl-confirm-dialog` outlet sits in the DOM with no header
   until a confirm is raised. Genuine (a screen reader sees a nameless dialog), but the fix is in
-  `his-shared`. See §7.
+  `his-shared`. See §7. *Closed 2026-09-12 (HIS-037): the outlet is `aria-hidden` until a confirmation opens;
+  the open dialog is named by its header (`aria-labelledby`), asserted in `confirm-dialog.component.spec.ts`.*
 - **Most performance and best-practices penalties are Chrome extensions in the auditing profile**,
   not this app: 1.7 MB of unused JS from one `chrome-extension://` content script, the deprecated
   `unload` handler, and the bfcache block are all extension origins. A clean-profile re-run would
