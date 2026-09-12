@@ -10,7 +10,12 @@ public sealed record CycleCountLineDto(
     string? ItemArabicName,
     decimal ExpectedQuantity,
     decimal? CountedQuantity,
-    decimal? Variance);
+    decimal? Variance,
+    Guid? LocationId = null,
+    Guid? StockLotId = null,
+    string? LotNumber = null,
+    Guid? StockSerialId = null,
+    string? SerialNumber = null);
 
 public sealed record CycleCountDto(
     Guid Id,
