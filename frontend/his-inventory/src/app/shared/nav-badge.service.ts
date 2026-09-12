@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { ApiClient } from '@greenland/his-shared';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { ApiClient, FacilityContextService } from '@greenland/his-shared';
 import { EMPTY, Subscription, timer } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 
@@ -35,6 +36,9 @@ export const NAV_BADGE_POLL_MS = 60_000;
 export class NavBadgeService {
   private readonly apiClient = inject(ApiClient);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly facilityContext = inject(FacilityContextService);
+  // Built here, in the injection context; ensurePolling() runs later, from a component.
+  private readonly facility$ = toObservable(this.facilityContext.facilityId);
 
   readonly counts = signal<NavCounts | null>(null);
 
@@ -46,8 +50,12 @@ export class NavBadgeService {
       return;
     }
 
-    this.polling = timer(0, NAV_BADGE_POLL_MS)
+    // The timer restarts whenever the shell's facility changes, so the badges answer for the site the
+    // user just picked rather than for the old one until the next minute. The interceptor adds the
+    // facility to the request; this only has to re-ask.
+    this.polling = this.facility$
       .pipe(
+        switchMap(() => timer(0, NAV_BADGE_POLL_MS)),
         // A failed poll keeps the last good numbers on screen rather than blanking every badge, and
         // must not end the timer: catch inside the switchMap so the next tick still fires.
         switchMap(() => this.apiClient.get<NavCounts>('/inventory/dashboard/nav-counts').pipe(catchError(() => EMPTY))),

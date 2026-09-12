@@ -2854,5 +2854,10 @@
       "Received": "Received",
       "Cancelled": "Cancelled"
     }
+  },
+  "facilityContext": {
+    "label": "Facility",
+    "all": "All facilities",
+    "scoped": "Your facility"
   }
 }

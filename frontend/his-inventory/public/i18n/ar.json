@@ -2854,5 +2854,10 @@
       "Received": "مستلم",
       "Cancelled": "ملغى"
     }
+  },
+  "facilityContext": {
+    "label": "المنشأة",
+    "all": "كل المنشآت",
+    "scoped": "منشأتك"
   }
 }

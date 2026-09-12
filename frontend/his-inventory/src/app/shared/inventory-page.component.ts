@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, FacilityContextComponent } from '@greenland/his-shared';
 import { InventoryNavComponent } from './inventory-nav.component';
 import { DensityService } from './density.service';
+import { FacilityContextReloadService } from './facility-context-reload.service';
 
 /**
  * The page frame every Inventory screen sits in: app shell, sidebar nav, the page wrapper, and a
@@ -29,7 +30,7 @@ import { DensityService } from './density.service';
 @Component({
   selector: 'his-inventory-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, InventoryNavComponent, ButtonModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, FacilityContextComponent, InventoryNavComponent, ButtonModule, TranslatePipe],
   template: `
     <!-- The shell's own theme toggle, opted into per app. Inventory carried its own until the
          shared ThemeService arrived from main: both wrote data-theme and both used the
@@ -39,6 +40,13 @@ import { DensityService } from './density.service';
            Several pages print (receipts, count sheets, purchase orders) and each had set this
            itself; putting it here means a new printable page gets it without having to know. -->
       <div gl-sidebar-nav class="no-print">
+        <!-- Above the nav, once per module: the site a cross-facility user is working in, or the
+             one a restricted user is scoped to. Every list, report and badge below follows it. -->
+        <gl-facility-context
+          [label]="'facilityContext.label' | translate"
+          [allLabel]="'facilityContext.all' | translate"
+          [scopedLabel]="'facilityContext.scoped' | translate"
+        />
         <his-inventory-nav />
       </div>
 
@@ -91,6 +99,12 @@ export class InventoryPageComponent {
   /** Exposed to the template so the header can offer the row-density toggle. */
   protected readonly density = inject(DensityService);
 
+  // Injected for its side effect: a facility change re-enters the current route.
+  private readonly facilityReload = inject(FacilityContextReloadService);
+
+  constructor() {
+    this.facilityReload.ensureWatching();
+  }
 
   /** Not required: a `bare` page supplies its own heading from data that has yet to load. */
   readonly title = input<string>('');

@@ -8,6 +8,10 @@ export interface CurrentUserProfile {
   username: string;
   isMfaEnabled: boolean;
   roles: readonly string[];
+  /** The facility the caller belongs to through their position; null with no linked employee. Whether it restricts them is each module's own permission. */
+  facilityId: string | null;
+  facilityName: string | null;
+  facilityArabicName: string | null;
 }
 
 /** Self-service MFA management -- setup/enable/disable act on the caller's own account (Bearer-token authenticated, not the SKIP_AUTH cookie flow AuthService uses for login/refresh). */
