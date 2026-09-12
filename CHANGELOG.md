@@ -12,7 +12,9 @@ migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untrac
   quantity (`InsufficientStock`, per lot), or when the lot has expired (`LotExpired`).
 - Issuing from an expired lot is possible only with the new permission `inventory:ledger:issue-expired`
   (granted to no role) **and** a written reason of at least 10 characters; the audit row's summary
-  says "EXPIRED LOT OVERRIDE: <reason>".
+  says "EXPIRED LOT OVERRIDE: <reason>". The permission is on the seeder's intentionally-unassigned list
+  (`IdentitySeeder.IntentionallyUnassignedInventoryPermissions`), which the role-model guard checks — CI
+  caught the omission on the first green-frontend run.
 - Clinical consumption (EMR / theatre / lab) now applies the same lot rules pharmacy already did:
   unknown, recalled or expired batches are refused before anything is deducted.
 - The ledger page words the three refusals for the person posting (en/ar), keyed by the API error code.

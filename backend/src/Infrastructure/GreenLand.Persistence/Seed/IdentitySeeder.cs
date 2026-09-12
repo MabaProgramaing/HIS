@@ -806,6 +806,9 @@ public static class IdentitySeeder
         // Overrides. Each exists to break a rule the role model otherwise enforces, so it is granted
         // per person and audited, never bundled into a job title.
         "inventory:quotations:award-expired",
+        // Issuing an expired lot from the manual ledger page (HIS-046): a clinical decision written
+        // down per posting, never something a job title carries.
+        "inventory:ledger:issue-expired",
         // Deliberately unassigned: every seeded role belongs to one facility, so granting this by
         // job title would quietly undo the scoping it exists to lift. A group buyer or an auditor
         // gets it per person.
