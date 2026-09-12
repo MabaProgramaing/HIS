@@ -1,7 +1,9 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.PurchaseRequisitions;
 using GreenLand.Application.Features.Inventory.Replenishment;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 using GreenLand.Application.Tests.TestDoubles;
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -346,6 +348,85 @@ public class ReplenishmentTests : IDisposable
             .Handle(new GetWarehouseShortagesQuery(_wardWarehouseId, null), CancellationToken.None);
 
         Assert.Contains(result.Value.Lines, l => l.WarehouseId == _wardWarehouseId);
+    }
+
+    // ---- Acting on a suggestion --------------------------------------------------------------------
+
+    private Guid SeedFacility()
+    {
+        var organization = Organization.Create("ORG", "Organization");
+        var facility = Facility.Create(organization.Id, "FAC", "Facility", FacilityType.Hospital);
+        _fixture.DbContext.AddRange(organization, facility);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return facility.Id;
+    }
+
+    private Guid SeedSuggestion(decimal quantity = 80m)
+    {
+        var suggestion = ReplenishmentSuggestion.Create(
+            _itemId, _wardWarehouseId, ReplenishmentAction.PurchaseRequisition, quantity,
+            quantityOnHand: 20m, reorderPoint: 30m, parQuantity: 100m, safetyStock: 10m,
+            averageDailyConsumption: 2m, consumptionWindowDays: 30, leadTimeDays: 7,
+            onOrderQuantity: 0m, reservedQuantity: 0m, leadTimeDemand: 14m);
+        _fixture.DbContext.ReplenishmentSuggestions.Add(suggestion);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return suggestion.Id;
+    }
+
+    private AcceptReplenishmentSuggestionCommandHandler AcceptHandler() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext,
+            new CreatePurchaseRequisitionCommandHandler(
+                _fixture.UnitOfWork, _fixture.DbContext,
+                new FakeCurrentUserService { UserId = Guid.NewGuid() }, _fixture.DocumentNumberGenerator));
+
+    [Fact]
+    public async Task Accept_RaisesTheRequisitionAndMarksTheSuggestion_InsideOneTransaction()
+    {
+        var facilityId = SeedFacility();
+        var suggestionId = SeedSuggestion(80m);
+
+        // Run it the way the pipeline does -- inside a transaction the behaviour already opened. The
+        // handler used to dispatch the requisition through ISender, which re-entered the pipeline and
+        // tried to begin a second transaction on the same connection; this is the call that failed.
+        var result = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            ct => AcceptHandler().Handle(new AcceptReplenishmentSuggestionCommand(suggestionId, facilityId, null, null), ct),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Code : string.Empty);
+
+        var requisition = await _fixture.DbContext.PurchaseRequisitions
+            .Include(r => r.Lines)
+            .SingleAsync(r => r.Id == result.Value);
+        var line = Assert.Single(requisition.Lines);
+        Assert.Equal(_itemId, line.ItemId);
+        Assert.Equal(80m, line.Quantity);
+
+        var suggestion = await _fixture.DbContext.ReplenishmentSuggestions.SingleAsync(s => s.Id == suggestionId);
+        Assert.Equal(ReplenishmentSuggestionStatus.Accepted, suggestion.Status);
+        Assert.Equal(requisition.Id, suggestion.ResultingRequisitionId);
+    }
+
+    [Fact]
+    public async Task Accept_WhenTheRequisitionCannotBeRaised_LeavesTheSuggestionUntouched()
+    {
+        var suggestionId = SeedSuggestion();
+        var unknownFacility = Guid.NewGuid();
+
+        var result = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            ct => AcceptHandler().Handle(new AcceptReplenishmentSuggestionCommand(suggestionId, unknownFacility, null, null), ct),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PurchaseRequisition.InvalidFacility", result.FirstError.Code);
+        Assert.False(await _fixture.DbContext.PurchaseRequisitions.AnyAsync());
+
+        var suggestion = await _fixture.DbContext.ReplenishmentSuggestions.SingleAsync(s => s.Id == suggestionId);
+        Assert.Equal(ReplenishmentSuggestionStatus.Suggested, suggestion.Status);
+        Assert.Null(suggestion.ResultingRequisitionId);
     }
 
     public void Dispose() => _fixture.Dispose();

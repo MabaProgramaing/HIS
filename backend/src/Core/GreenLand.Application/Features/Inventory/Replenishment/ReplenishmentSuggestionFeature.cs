@@ -95,8 +95,8 @@ public sealed class GenerateReplenishmentSuggestionsCommandHandler(
 
 /// <summary>
 /// Takes a suggestion up, optionally at a different quantity, by raising a draft purchase
-/// requisition through the normal command. Spec §19.3: a suggestion is not itself a purchase
-/// commitment, so what this produces is a draft that still goes through approval like any other.
+/// requisition. Spec §19.3: a suggestion is not itself a purchase commitment, so what this
+/// produces is a draft that still goes through approval like any other.
 /// </summary>
 public sealed record AcceptReplenishmentSuggestionCommand(
     Guid Id, Guid FacilityId, decimal? OverrideQuantity, string? OverrideReason)
@@ -107,8 +107,20 @@ public sealed record AcceptReplenishmentSuggestionCommand(
     public string EntityName => "ReplenishmentSuggestion";
 }
 
+/// <remarks>
+/// The requisition handler is invoked directly rather than through <c>ISender</c>. This command is
+/// already inside the transaction the pipeline opened for it, and a nested <c>Send</c> would run the
+/// pipeline again, whose <c>TransactionBehavior</c> begins a second transaction on the same connection
+/// -- which EF refuses. Going straight to the handler keeps the requisition and the suggestion's
+/// status change in the one transaction: both land or neither does. The pipeline concerns that are
+/// skipped are covered by this command -- it carries its own permission and audit -- and the input
+/// is built here, not taken from a client, so the requisition's validator has nothing to catch.
+/// Same shape as <c>CreateGoodsReceiptFromAsnCommandHandler</c>.
+/// </remarks>
 public sealed class AcceptReplenishmentSuggestionCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ISender sender)
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IRequestHandler<CreatePurchaseRequisitionCommand, Result<Guid>> createPurchaseRequisition)
     : IRequestHandler<AcceptReplenishmentSuggestionCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(
@@ -133,7 +145,7 @@ public sealed class AcceptReplenishmentSuggestionCommandHandler(
         if (item is null)
             return Result.Failure<Guid>(Error.Validation("Replenishment.InvalidItem", "The suggested item no longer exists."));
 
-        var requisition = await sender.Send(
+        var requisition = await createPurchaseRequisition.Handle(
             new CreatePurchaseRequisitionCommand(
                 request.FacilityId,
                 suggestion.WarehouseId,
