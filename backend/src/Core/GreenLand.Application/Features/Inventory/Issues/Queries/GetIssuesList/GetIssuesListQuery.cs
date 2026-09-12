@@ -12,7 +12,9 @@ public sealed record GetIssuesListQuery(
     Guid? DestinationWarehouseId,
     Guid? AfterId,
     int PageSize = 20,
-    string? ExecutedBy = null) : IQuery<Result<CursorPagedResult<IssueLineDto>>>, IRequirePermission
+    string? ExecutedBy = null) : IQuery<Result<CursorPagedResult<IssueLineDto>>>, IRequirePermission, IKeysetPagedQuery
 {
     public string PermissionCode => "inventory:issues:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
 }

@@ -107,11 +107,11 @@ public class ExportCollectBehaviorTests
     public void EveryCursorPagedInventoryList_CanBeWalked()
     {
         // A paged list that forgets the marker exports only its first page, silently. Every inventory
-        // List*Query answering with a CursorPagedResult must implement IKeysetPagedQuery.
+        // query answering with a CursorPagedResult -- whatever it is called -- must implement IKeysetPagedQuery.
         var offenders = typeof(IKeysetPagedQuery).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false })
             .Where(t => t.Namespace?.Contains(".Features.Inventory.", StringComparison.Ordinal) == true)
-            .Where(t => t.Name.StartsWith("List", StringComparison.Ordinal) && t.Name.EndsWith("Query", StringComparison.Ordinal))
+            .Where(t => t.Name.EndsWith("Query", StringComparison.Ordinal))
             .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)
                                                     && i.GetGenericArguments()[0] is { IsGenericType: true } r
                                                     && r.GetGenericArguments()[0] is { IsGenericType: true } p
