@@ -58,6 +58,11 @@ migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untrac
 - Files: `.github/workflows/ci.yml`, `README.md`.
 - No migration; no code change.
 - Verify: `dotnet build GreenLand.slnx -c Release` OK locally (unchanged code); the run on this push is the proof — URL in `.control/LOG.md`.
+- What the first runs found, all fixed under this task: the frontend job needs Node 24 / npm 11 (npm 10 read
+  the lock as out of sync); the cold-chain "latest reading" query picked by v7 GUID id, which is random
+  inside one millisecond — now by `ReadingAt`; and the HIS-046 permission was missing from the seeder's
+  intentionally-unassigned list. Green run: https://github.com/MabaProgramaing/HIS/actions/runs/34708357671
+  (backend 29 min: 20 min build, Domain 1699 + API 22 + `~Inventory` 902 in 7 m 15 s, zero fixture timeouts).
 
 ## HIS-042 · Facility scoping on writes · 2026-09-12
 
