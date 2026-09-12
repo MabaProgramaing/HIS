@@ -27,7 +27,7 @@ public sealed class ListSupplierScorecardsQueryHandler(IApplicationDbContext dbC
                 .ToListAsync(cancellationToken);
         }
 
-        var results = await SupplierScorecardCalculator.ComputeAsync(dbContext, supplierIds, cancellationToken);
+        var results = await SupplierScorecardCalculator.ComputeAsync(dbContext, supplierIds, cancellationToken, request.FacilityId);
 
         var ordered = results
             .OrderByDescending(r => r.OverallScore.HasValue)

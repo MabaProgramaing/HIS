@@ -465,9 +465,12 @@ public sealed record ListStockReservationsQuery(
     ReservationStatus? Status = null,
     ReservationType? Type = null,
     Guid? ItemId = null,
-    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<StockReservationDto>>>, IRequirePermission
+    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<StockReservationDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:reservations:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListStockReservationsQueryHandler(IApplicationDbContext dbContext)
@@ -477,6 +480,7 @@ public sealed class ListStockReservationsQueryHandler(IApplicationDbContext dbCo
         ListStockReservationsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.StockReservations.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

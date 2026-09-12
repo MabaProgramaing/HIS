@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Suppliers.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public static class SupplierScorecardCalculator
     private const double MaxScoredDays = 30d;
 
     public static async Task<IReadOnlyList<SupplierScorecardDto>> ComputeAsync(
-        IApplicationDbContext dbContext, IReadOnlyCollection<Guid>? supplierIds, CancellationToken cancellationToken)
+        IApplicationDbContext dbContext, IReadOnlyCollection<Guid>? supplierIds, CancellationToken cancellationToken, Guid? facilityId = null)
     {
         var suppliersQuery = dbContext.Suppliers.AsNoTracking();
 
@@ -36,6 +37,7 @@ public static class SupplierScorecardCalculator
 
         var poRows = await dbContext.PurchaseOrders.AsNoTracking()
             .Where(p => ids.Contains(p.SupplierId))
+            .InFacility(dbContext, facilityId, p => p.WarehouseId)
             .Select(p => new { p.Id, p.SupplierId, p.CreatedAt })
             .ToListAsync(cancellationToken);
 

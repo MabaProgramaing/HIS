@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -67,9 +68,12 @@ public sealed record GetSupplierScorecardsQuery(
     Guid? SupplierId = null,
     decimal OnTimeWeight = 0.4m,
     decimal QualityWeight = 0.4m,
-    decimal FillRateWeight = 0.2m) : IQuery<Result<SupplierScorecardReportDto>>, IRequirePermission
+    decimal FillRateWeight = 0.2m) : IQuery<Result<SupplierScorecardReportDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:suppliers:scorecard";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -142,6 +146,8 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
         // only the test fixture uses -- cannot compare DateTimeOffset in a WHERE clause. Every query
         // below is keyed off this set, so it decided the size of all of them.
         var ordersInPeriod = await dbContext.PurchaseOrders.AsNoTracking()
+            // A facility-bound reader scores suppliers on the orders their own site placed.
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
             .Where(p => supplierIds.Contains(p.SupplierId) && p.CreatedAt >= from && p.CreatedAt <= to)
             .Select(p => new { p.Id, p.SupplierId })
             .ToListAsync(cancellationToken);

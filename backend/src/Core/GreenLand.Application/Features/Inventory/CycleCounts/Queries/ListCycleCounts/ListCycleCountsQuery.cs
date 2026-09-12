@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.CycleCounts.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 
@@ -10,7 +11,10 @@ public sealed record ListCycleCountsQuery(
     CycleCountStatus? Status,
     string? Search,
     Guid? AfterId,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<CycleCountSummaryDto>>>, IRequirePermission
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<CycleCountSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:cycle-counts:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }

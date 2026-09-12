@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -14,6 +15,7 @@ public sealed class ListGoodsReceiptsQueryHandler(IApplicationDbContext dbContex
         ListGoodsReceiptsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.GoodsReceipts.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, g => g.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

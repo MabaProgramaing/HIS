@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -336,9 +337,12 @@ public sealed class ReducePurchaseRequisitionLineCommandHandler(IUnitOfWork unit
 // ---- Queries --------------------------------------------------------------------------
 
 public sealed record ListPurchaseRequisitionsQuery(string? Status = null, Guid? DepartmentWarehouseId = null, bool MineOnly = false)
-    : IQuery<Result<IReadOnlyList<PurchaseRequisitionSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PurchaseRequisitionSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:requisitions:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListPurchaseRequisitionsQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
@@ -348,6 +352,7 @@ public sealed class ListPurchaseRequisitionsQueryHandler(IApplicationDbContext d
         ListPurchaseRequisitionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.PurchaseRequisitions.AsNoTracking().Include(r => r.Lines).AsQueryable();
+        query = query.InFacility(request.FacilityId, r => (Guid?)r.FacilityId);
 
         if (request.DepartmentWarehouseId is { } w) query = query.Where(r => r.DepartmentWarehouseId == w);
         if (request.MineOnly && currentUser.UserId is { } uid) query = query.Where(r => r.RequestorId == uid);

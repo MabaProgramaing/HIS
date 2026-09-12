@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -467,9 +468,12 @@ public sealed record ListAsnsQuery(
     Guid? SupplierId = null,
     Guid? WarehouseId = null,
     AdvanceShippingNoticeStatus? Status = null,
-    string? Search = null) : IQuery<Result<IReadOnlyList<AsnSummaryDto>>>, IRequirePermission
+    string? Search = null) : IQuery<Result<IReadOnlyList<AsnSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:asn:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListAsnsQueryHandler(IApplicationDbContext dbContext)
@@ -478,6 +482,7 @@ public sealed class ListAsnsQueryHandler(IApplicationDbContext dbContext)
     public async Task<Result<IReadOnlyList<AsnSummaryDto>>> Handle(ListAsnsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.AdvanceShippingNotices.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, a => a.WarehouseId);
 
         if (request.PurchaseOrderId is { } purchaseOrderId)
             query = query.Where(a => a.PurchaseOrderId == purchaseOrderId);

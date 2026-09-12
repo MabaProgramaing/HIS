@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.PurchaseRequisitions;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -224,9 +225,12 @@ public sealed class DismissReplenishmentSuggestionCommandHandler(
 // ---- Query ---------------------------------------------------------------------------------------
 
 public sealed record ListReplenishmentSuggestionsQuery(Guid? WarehouseId, ReplenishmentSuggestionStatus? Status)
-    : IQuery<Result<IReadOnlyList<ReplenishmentSuggestionDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ReplenishmentSuggestionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:parlevels:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListReplenishmentSuggestionsQueryHandler(IApplicationDbContext dbContext)
@@ -236,6 +240,7 @@ public sealed class ListReplenishmentSuggestionsQueryHandler(IApplicationDbConte
         ListReplenishmentSuggestionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.ReplenishmentSuggestions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, s => s.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(s => s.WarehouseId == warehouseId);

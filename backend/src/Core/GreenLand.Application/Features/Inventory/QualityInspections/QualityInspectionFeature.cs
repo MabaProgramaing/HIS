@@ -413,9 +413,12 @@ public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListQualityInspectionsQuery(string? Search, Guid? AfterId, int PageSize = 20, Guid? GoodsReceiptId = null)
-    : IQuery<Result<CursorPagedResult<QualityInspectionSummaryDto>>>, IRequirePermission
+    : IQuery<Result<CursorPagedResult<QualityInspectionSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListQualityInspectionsQueryHandler(IApplicationDbContext dbContext)
@@ -425,6 +428,12 @@ public sealed class ListQualityInspectionsQueryHandler(IApplicationDbContext dbC
         ListQualityInspectionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.QualityInspections.AsNoTracking();
+        // An inspection sits under its receipt, and the receipt names the warehouse.
+        if (request.FacilityId is { } facilityId)
+        {
+            var facilityWarehouseIds = FacilityScope.WarehouseIds(dbContext, facilityId);
+            query = query.Where(q => dbContext.GoodsReceipts.Any(g => g.Id == q.GoodsReceiptId && facilityWarehouseIds.Contains(g.WarehouseId)));
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
@@ -463,9 +472,12 @@ public sealed class ListQualityInspectionsQueryHandler(IApplicationDbContext dbC
 
 /// <summary>The inspector worklist: receipts with batches still awaiting a decision (spec §6.8).</summary>
 public sealed record ListPendingInspectionsQuery(Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<PendingInspectionDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PendingInspectionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListPendingInspectionsQueryHandler(IApplicationDbContext dbContext)
@@ -476,6 +488,7 @@ public sealed class ListPendingInspectionsQueryHandler(IApplicationDbContext dbC
     {
         var query = dbContext.GoodsReceipts.AsNoTracking()
             .Where(g => g.Status == GoodsReceiptStatus.PendingInspection || g.Status == GoodsReceiptStatus.PartiallyInspected);
+        query = query.InFacility(dbContext, request.FacilityId, g => g.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(g => g.WarehouseId == warehouseId);

@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -464,9 +465,12 @@ public sealed record ListDepartmentRequisitionsQuery(
     DepartmentRequisitionStatus? Status = null,
     Guid? SupplyingWarehouseId = null,
     Guid? RequestingWarehouseId = null,
-    bool? BackorderedOnly = null) : IQuery<Result<CursorPagedResult<DepartmentRequisitionSummaryDto>>>, IRequirePermission
+    bool? BackorderedOnly = null) : IQuery<Result<CursorPagedResult<DepartmentRequisitionSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:department-requisitions:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListDepartmentRequisitionsQueryHandler(IApplicationDbContext dbContext)
@@ -476,6 +480,7 @@ public sealed class ListDepartmentRequisitionsQueryHandler(IApplicationDbContext
         ListDepartmentRequisitionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.DepartmentRequisitions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.RequestingWarehouseId, r => r.SupplyingWarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

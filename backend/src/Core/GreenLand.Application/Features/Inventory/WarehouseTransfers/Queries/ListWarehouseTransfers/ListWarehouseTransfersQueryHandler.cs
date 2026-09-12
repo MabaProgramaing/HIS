@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class ListWarehouseTransfersQueryHandler(IApplicationDbContext dbC
         ListWarehouseTransfersQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.WarehouseTransfers.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, t => t.SourceWarehouseId, t => t.DestinationWarehouseId);
 
         if (request.WarehouseId is not null)
         {

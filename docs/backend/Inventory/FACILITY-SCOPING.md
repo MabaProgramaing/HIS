@@ -1,0 +1,60 @@
+# Facility scoping in inventory
+
+A user bound to one facility sees that facility's documents and stock; a user holding
+`inventory:reports:cross-facility:read` (or with no linked employee at all) sees everything.
+
+## How it works
+
+`FacilityScopeBehavior` runs for any request implementing `IFacilityScopedReportQuery`. Where a
+restriction applies it overwrites the request's `FacilityId` with the caller's own facility before the
+handler runs, so a client cannot widen its reach by asking for a different facility, or none.
+
+Inventory queries implement `IInventoryFacilityScopedQuery` (`Features/Inventory/Common/FacilityScope.cs`),
+which is the same contract with inventory's own cross-facility permission, and expose a settable
+`Guid? FacilityId`. Handlers then filter with the `FacilityScope` extensions:
+
+| Extension | Use |
+|---|---|
+| `query.InFacility(dbContext, facilityId, x => x.WarehouseId)` | a document that names one warehouse |
+| `query.InFacility(dbContext, facilityId, x => x.WarehouseId)` (nullable) | a nullable warehouse; a row with none is hidden from a restricted caller |
+| `query.InFacility(dbContext, facilityId, x => x.SourceWarehouseId, x => x.DestinationWarehouseId)` | a transfer — visible to both the sending and the receiving site |
+| `query.InFacility(facilityId, x => (Guid?)x.FacilityId)` | an aggregate that carries its own facility |
+| `FacilityScope.WarehouseIds(dbContext, facilityId)` | for a handler filtering through a join by hand |
+
+Scoping runs **through the warehouse**. Most inventory documents carry no facility of their own: the
+ledger's governing rule is one source of truth, and a facility copied onto every movement, receipt and
+reservation would be a second one to keep in step. A row is in a facility when the warehouse it names
+belongs to it. A null `FacilityId` (unscoped caller) leaves the query untouched.
+
+All filters are applied at the query — `WHERE WarehouseId IN (SELECT Id FROM Warehouses WHERE
+FacilityId = @facility)` — never after materialisation.
+
+## Scoped queries (2026-09-12)
+
+| Query | Scoped through |
+|---|---|
+| `GetStockValuationQuery` | transaction warehouse |
+| `GetNavCountsQuery` | warehouse (per-facility cached) |
+| `ListInventoryTransactionsQuery` | transaction warehouse |
+| `ListPurchaseOrdersQuery` | order warehouse |
+| `ListGoodsReceiptsQuery` | receipt warehouse |
+| `ListPendingInspectionsQuery` | receipt warehouse |
+| `ListQualityInspectionsQuery` | the inspected receipt's warehouse |
+| `ListAsnsQuery` | ASN warehouse |
+| `ListPurchaseRequisitionsQuery` | requisition `FacilityId` |
+| `ListDepartmentRequisitionsQuery` | requesting **or** supplying warehouse |
+| `ListCycleCountsQuery` | count warehouse |
+| `ListStockReservationsQuery` | reservation warehouse |
+| `ListStockTransfersQuery` | source **or** destination warehouse |
+| `ListWarehouseTransfersQuery` | source **or** destination warehouse |
+| `ListItemStockLotsQuery` | the lot's movements' warehouse (balances are per facility; the lot record itself is global) |
+| `ListItemStockSerialsQuery` | serial's current warehouse (a serial with none is hidden) |
+| `ListReplenishmentSuggestionsQuery`, `ListStockParLevelsQuery`, `ListKanbanBinsQuery` | warehouse |
+| `ListPatientConsumptionQuery` | source warehouse |
+| `GetSupplierScorecardsQuery` (period), `ListSupplierScorecardsQuery` (all-time) | the purchase orders' warehouse — a facility-bound reader scores suppliers on their own site's orders |
+
+`InventoryListFacilityScopeTests.EveryInventoryListQuery_IsFacilityScoped` guards the list: every
+`List*Query` under `Features.Inventory` must implement `IInventoryFacilityScopedQuery` unless it is
+named in the test's exemption set (master data, or lists deliberately left for a later pass:
+pick lists, adjustments, returns, disposals, quarantine, recalls, consignment, cold chain, RFID tags/reads).
+Adding a list query without deciding is a failing test, which is the point.
