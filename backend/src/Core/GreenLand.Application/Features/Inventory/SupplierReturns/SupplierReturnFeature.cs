@@ -414,9 +414,12 @@ public sealed record ListSupplierReturnsQuery(
     Guid? AfterId,
     int PageSize = 20,
     SupplierReturnStatus? Status = null,
-    Guid? SupplierId = null) : IQuery<Result<CursorPagedResult<SupplierReturnSummaryDto>>>, IRequirePermission
+    Guid? SupplierId = null) : IQuery<Result<CursorPagedResult<SupplierReturnSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:supplier-returns:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListSupplierReturnsQueryHandler(IApplicationDbContext dbContext)
@@ -426,6 +429,7 @@ public sealed class ListSupplierReturnsQueryHandler(IApplicationDbContext dbCont
         ListSupplierReturnsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.SupplierReturns.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

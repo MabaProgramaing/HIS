@@ -416,9 +416,12 @@ public sealed record ListDisposalRequestsQuery(
     DisposalRequestStatus? Status = null,
     DisposalReason? Reason = null,
     Guid? WarehouseId = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<DisposalRequestDto>>>, IRequirePermission
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<DisposalRequestDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:disposals:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListDisposalRequestsQueryHandler(IApplicationDbContext dbContext)
@@ -431,6 +434,7 @@ public sealed class ListDisposalRequestsQueryHandler(IApplicationDbContext dbCon
         // projected DTO makes the provider try to translate a comparison against a constructed
         // object, which it cannot do.
         var filtered = dbContext.DisposalRequests.AsNoTracking();
+        filtered = filtered.InFacility(dbContext, request.FacilityId, d => d.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

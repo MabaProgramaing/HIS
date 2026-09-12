@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -151,7 +152,7 @@ public sealed class RemoveSupplierItemCommandHandler(IUnitOfWork unitOfWork)
 // ---- List ------------------------------------------------------------------------------------
 
 public sealed record ListSupplierItemsQuery(Guid? SupplierId = null, Guid? ItemId = null)
-    : IQuery<Result<IReadOnlyList<SupplierItemDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SupplierItemDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:supplier-items:read";
 }

@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -333,7 +334,7 @@ public sealed class DeactivateItemBarcodeCommandHandler(IUnitOfWork unitOfWork, 
 }
 
 public sealed record ListItemBarcodesQuery(Guid? ItemId = null, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<ItemBarcodeDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ItemBarcodeDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:barcodes:read";
 }
@@ -457,7 +458,7 @@ public sealed class SetDefaultLabelTemplateCommandHandler(IUnitOfWork unitOfWork
 }
 
 public sealed record ListLabelTemplatesQuery(LabelPurpose? Purpose = null, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<LabelTemplateDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<LabelTemplateDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:labels:read";
 }

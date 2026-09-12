@@ -248,9 +248,12 @@ public sealed class CancelInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWo
 // ---- Queries --------------------------------------------------------------------------
 
 public sealed record ListInventoryAdjustmentsQuery(string? Status = null, Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<InventoryAdjustmentSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<InventoryAdjustmentSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:adjustments:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListInventoryAdjustmentsQueryHandler(IApplicationDbContext dbContext)
@@ -260,6 +263,7 @@ public sealed class ListInventoryAdjustmentsQueryHandler(IApplicationDbContext d
         ListInventoryAdjustmentsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.InventoryAdjustments.AsNoTracking().Include(a => a.Lines).AsQueryable();
+        query = query.InFacility(dbContext, request.FacilityId, a => a.WarehouseId);
 
         if (request.WarehouseId is { } w) query = query.Where(a => a.WarehouseId == w);
         if (!string.IsNullOrWhiteSpace(request.Status)

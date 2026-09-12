@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -259,7 +260,7 @@ public sealed class GetSupplierQuotationByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListRfqQuotationsQuery(Guid RequestForQuotationId)
-    : IQuery<Result<IReadOnlyList<SupplierQuotationDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SupplierQuotationDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:quotations:read";
 }

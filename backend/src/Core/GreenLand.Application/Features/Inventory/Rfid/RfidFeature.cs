@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -357,9 +358,12 @@ public sealed record ListRfidTagsQuery(
     string? Search = null,
     Guid? ItemId = null,
     RfidTagStatus? Status = null,
-    Guid? WarehouseId = null) : IQuery<Result<IReadOnlyList<RfidTagDto>>>, IRequirePermission
+    Guid? WarehouseId = null) : IQuery<Result<IReadOnlyList<RfidTagDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:rfid:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListRfidTagsQueryHandler(IApplicationDbContext dbContext)
@@ -369,6 +373,7 @@ public sealed class ListRfidTagsQueryHandler(IApplicationDbContext dbContext)
         ListRfidTagsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.RfidTags.AsNoTracking();
+        query = query.InFacilityOrUnplaced(dbContext, request.FacilityId, t => t.LastSeenWarehouseId);
 
         if (request.ItemId is { } itemId)
             query = query.Where(t => t.ItemId == itemId);
@@ -423,9 +428,12 @@ public sealed record ListRfidReadsQuery(
     string? ReaderCode = null,
     Guid? WarehouseId = null,
     bool UnknownTagsOnly = false,
-    int Take = 200) : IQuery<Result<IReadOnlyList<RfidReadDto>>>, IRequirePermission
+    int Take = 200) : IQuery<Result<IReadOnlyList<RfidReadDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:rfid:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListRfidReadsQueryHandler(IApplicationDbContext dbContext)
@@ -435,6 +443,7 @@ public sealed class ListRfidReadsQueryHandler(IApplicationDbContext dbContext)
         ListRfidReadsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.RfidReads.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (EpcDecoder.Normalise(request.Epc) is { } epc)
             query = query.Where(r => r.Epc == epc);

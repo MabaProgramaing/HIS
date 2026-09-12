@@ -271,9 +271,12 @@ public sealed record ListReturnsQuery(
     int PageSize = 20,
     ReturnType? ReturnType = null,
     ReturnTransactionStatus? Status = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ReturnTransactionDto>>>, IRequirePermission
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ReturnTransactionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:returns:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
@@ -288,6 +291,7 @@ public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
         // translate into a subquery over a non-comparable projection, and Npgsql cannot: it
         // returned 500 on every returns request in production while the SQLite tests stayed green.
         var filtered = dbContext.ReturnTransactions.AsNoTracking();
+        filtered = filtered.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

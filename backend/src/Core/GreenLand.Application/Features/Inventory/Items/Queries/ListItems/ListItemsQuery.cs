@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Items.DTOs;
 
 namespace GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
@@ -10,7 +11,7 @@ namespace GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
 /// <see cref="Search"/> is a single loose substring match rather than a strict all-fields match.
 /// </summary>
 public sealed record ListItemsQuery(string? Search, Guid? AfterId, int PageSize = 20, IReadOnlyList<Guid>? TagIds = null)
-    : IQuery<Result<CursorPagedResult<ItemDto>>>, IRequirePermission
+    : IQuery<Result<CursorPagedResult<ItemDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:items:read";
 }

@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -233,7 +234,7 @@ public sealed record ListItemClassificationsQuery(
     AbcClass? Abc = null,
     VedClass? Ved = null,
     Guid? ItemId = null,
-    bool UnclassifiedOnly = false) : IQuery<Result<IReadOnlyList<ItemClassificationDto>>>, IRequirePermission
+    bool UnclassifiedOnly = false) : IQuery<Result<IReadOnlyList<ItemClassificationDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:classification:read";
 }

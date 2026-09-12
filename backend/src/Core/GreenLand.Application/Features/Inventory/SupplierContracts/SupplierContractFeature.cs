@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -408,7 +409,7 @@ public sealed class SetSupplierStandingCommandHandler(IUnitOfWork unitOfWork, IA
 // ---- Queries -------------------------------------------------------------------------------------
 
 public sealed record ListSupplierContractsQuery(Guid? SupplierId, SupplierContractStatus? Status, bool ActiveOnly)
-    : IQuery<Result<IReadOnlyList<SupplierContractDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SupplierContractDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:contracts:read";
 }
@@ -540,7 +541,7 @@ public sealed class GetSupplierContractByIdQueryHandler(IApplicationDbContext db
 /// Variance" scenario). A buyer's worklist rather than a block.
 /// </summary>
 public sealed record ListPriceVariancesQuery(Guid? SupplierId)
-    : IQuery<Result<IReadOnlyList<PriceVarianceLineDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PriceVarianceLineDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:contracts:read";
 }

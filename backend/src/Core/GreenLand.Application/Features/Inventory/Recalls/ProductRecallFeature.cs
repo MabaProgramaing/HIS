@@ -425,7 +425,7 @@ public sealed record ListProductRecallsQuery(
     int PageSize = 20,
     ProductRecallStatus? Status = null,
     RecallClassification? Classification = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ProductRecallDto>>>, IRequirePermission
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ProductRecallDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:recalls:read";
 }

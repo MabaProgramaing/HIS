@@ -611,9 +611,12 @@ public sealed class GetPickListByIdQueryHandler(IApplicationDbContext dbContext)
 
 /// <summary>The picking worklist: lists still needing work, oldest first.</summary>
 public sealed record ListPickListsQuery(PickListStatus? Status = null, Guid? SupplyingWarehouseId = null)
-    : IQuery<Result<IReadOnlyList<PickListSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PickListSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:picking:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListPickListsQueryHandler(IApplicationDbContext dbContext)
@@ -623,6 +626,7 @@ public sealed class ListPickListsQueryHandler(IApplicationDbContext dbContext)
         ListPickListsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.PickLists.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, p => p.SupplyingWarehouseId);
 
         if (request.Status is { } status)
             query = query.Where(p => p.Status == status);

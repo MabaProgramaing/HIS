@@ -17,6 +17,15 @@ public interface IInventoryFacilityScopedQuery : IFacilityScopedReportQuery
 }
 
 /// <summary>
+/// The other answer: a list with no warehouse dimension at all -- master data (items, suppliers,
+/// units, the warehouses themselves) or something deliberately estate-wide (a product recall is a
+/// safety notice; hiding it from a site would be the opposite of the point). Declaring it is what
+/// keeps the coverage guard honest: every inventory list says which of the two it is, so a new one
+/// cannot forget to decide.
+/// </summary>
+public interface IFacilityAgnosticQuery;
+
+/// <summary>
 /// One place that says what "in this facility" means for an inventory row.
 ///
 /// Scoping runs through the warehouse. Most inventory documents carry no facility of their own -- the
@@ -85,6 +94,29 @@ public static class FacilityScope
             Rebind(Contains(warehouseIds, destinationWarehouseId), parameter));
 
         return query.Where(Expression.Lambda<Func<T, bool>>(either, parameter));
+    }
+
+    /// <summary>
+    /// Rows whose last known warehouse belongs to the facility, <b>or that have none yet</b>. For a
+    /// registered tag nobody has read, there is no site to hide it from -- and it is exactly the tag a
+    /// storekeeper is about to bind.
+    /// </summary>
+    public static IQueryable<T> InFacilityOrUnplaced<T>(
+        this IQueryable<T> query,
+        IApplicationDbContext dbContext,
+        Guid? facilityId,
+        Expression<Func<T, Guid?>> warehouseId)
+    {
+        if (facilityId is not { } id)
+            return query;
+
+        var warehouseIds = dbContext.Warehouses.Where(w => w.FacilityId == id).Select(w => (Guid?)w.Id);
+
+        var parameter = warehouseId.Parameters[0];
+        var isNull = Expression.Equal(warehouseId.Body, Expression.Constant(null, typeof(Guid?)));
+        var placed = Expression.Call(typeof(Queryable), nameof(Queryable.Contains), [typeof(Guid?)], Expression.Constant(warehouseIds), warehouseId.Body);
+
+        return query.Where(Expression.Lambda<Func<T, bool>>(Expression.OrElse(isNull, placed), parameter));
     }
 
     /// <summary>Rows that carry the facility themselves.</summary>

@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -249,9 +250,12 @@ public sealed record ListTemperatureReadingsQuery(
     Guid? WarehouseId = null,
     Guid? LocationId = null,
     bool ExcursionsOnly = false,
-    int Limit = 100) : IQuery<Result<IReadOnlyList<TemperatureReadingDto>>>, IRequirePermission
+    int Limit = 100) : IQuery<Result<IReadOnlyList<TemperatureReadingDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:coldchain:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListTemperatureReadingsQueryHandler(IApplicationDbContext dbContext)
@@ -261,6 +265,7 @@ public sealed class ListTemperatureReadingsQueryHandler(IApplicationDbContext db
         ListTemperatureReadingsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.TemperatureReadings.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(r => r.WarehouseId == warehouseId);
@@ -298,9 +303,12 @@ public sealed class ListTemperatureReadingsQueryHandler(IApplicationDbContext db
 public sealed record ListTemperatureExcursionsQuery(
     Guid? WarehouseId = null,
     ExcursionStatus? Status = null,
-    bool UnreviewedOnly = false) : IQuery<Result<IReadOnlyList<TemperatureExcursionDto>>>, IRequirePermission
+    bool UnreviewedOnly = false) : IQuery<Result<IReadOnlyList<TemperatureExcursionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:coldchain:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListTemperatureExcursionsQueryHandler(IApplicationDbContext dbContext)
@@ -310,6 +318,7 @@ public sealed class ListTemperatureExcursionsQueryHandler(IApplicationDbContext 
         ListTemperatureExcursionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.TemperatureExcursions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, e => e.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(e => e.WarehouseId == warehouseId);

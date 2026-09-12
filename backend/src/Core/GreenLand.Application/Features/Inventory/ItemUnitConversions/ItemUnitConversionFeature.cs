@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -111,7 +112,7 @@ public sealed class DeactivateItemUnitConversionCommandHandler(IUnitOfWork unitO
 // ---- List ------------------------------------------------------------------------------------
 
 public sealed record ListItemUnitConversionsQuery(Guid ItemId, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<ItemUnitConversionDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ItemUnitConversionDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:unit-conversions:read";
 }

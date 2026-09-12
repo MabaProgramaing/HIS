@@ -138,34 +138,31 @@ public class InventoryListFacilityScopeTests : IDisposable
     }
 
     [Fact]
-    public void EveryInventoryListQuery_IsFacilityScoped()
+    public void EveryInventoryListQuery_HasDecidedItsFacilityScope()
     {
-        // The guard that made this task necessary: FacilityScopeBehavior is opt-in by marker interface,
-        // and a list that forgets the marker shows the whole estate to a facility-bound user. Every
-        // List*Query over a warehouse-bearing document must opt in; the exempt ones are master data.
-        var exempt = new HashSet<string>
-        {
-            "ListItemsQuery", "ListItemCategoriesQuery", "ListItemTagsQuery", "ListItemUnitConversionsQuery",
-            "ListItemBarcodesQuery", "ListLabelTemplatesQuery", "ListItemClassificationsQuery", "ListManufacturersQuery",
-            "ListSuppliersQuery", "ListSupplierItemsQuery", "ListSupplierContractsQuery", "ListPriceVariancesQuery",
-            "ListUnitsOfMeasureQuery", "ListWarehousesQuery", "ListWarehouseLocationsQuery", "ListPickingStrategyPoliciesQuery",
-            "ListProcedureTemplatesQuery", "ListLogicalKitsQuery", "ListRfqsQuery", "ListRfqQuotationsQuery",
-            "ListProductRecallsQuery", "ListConsignmentAgreementsQuery", "ListConsignmentConsumptionsQuery",
-            "ListTemperatureReadingsQuery", "ListTemperatureExcursionsQuery", "ListQuarantinedStockQuery",
-            "ListInventoryAdjustmentsQuery", "ListDisposalRequestsQuery", "ListReturnsQuery", "ListSupplierReturnsQuery",
-            "ListPickListsQuery", "ListRfidTagsQuery", "ListRfidReadsQuery",
-        };
-
-        var offenders = typeof(FacilityScope).Assembly.GetTypes()
+        // The guard that made this work necessary: FacilityScopeBehavior is opt-in by marker interface,
+        // and a list that forgets the marker shows the whole estate to a facility-bound user. There is
+        // no exemption set: every List*Query under Features.Inventory declares itself either
+        // facility-scoped or facility-agnostic (master data, or deliberately estate-wide), and a new
+        // list that declares neither fails here.
+        var lists = typeof(FacilityScope).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false })
             .Where(t => t.Namespace?.Contains(".Features.Inventory.", StringComparison.Ordinal) == true)
             .Where(t => t.Name.StartsWith("List", StringComparison.Ordinal) && t.Name.EndsWith("Query", StringComparison.Ordinal))
-            .Where(t => !exempt.Contains(t.Name))
-            .Where(t => !typeof(IInventoryFacilityScopedQuery).IsAssignableFrom(t))
+            .ToList();
+
+        var undecided = lists
+            .Where(t => !typeof(IInventoryFacilityScopedQuery).IsAssignableFrom(t) && !typeof(IFacilityAgnosticQuery).IsAssignableFrom(t))
+            .Select(t => t.Name)
+            .ToList();
+        var both = lists
+            .Where(t => typeof(IInventoryFacilityScopedQuery).IsAssignableFrom(t) && typeof(IFacilityAgnosticQuery).IsAssignableFrom(t))
             .Select(t => t.Name)
             .ToList();
 
-        Assert.True(offenders.Count == 0, "Inventory list queries not facility-scoped: " + string.Join(", ", offenders));
+        Assert.True(undecided.Count == 0, "Inventory list queries that decide neither scoped nor agnostic: " + string.Join(", ", undecided));
+        Assert.True(both.Count == 0, "Inventory list queries claiming both: " + string.Join(", ", both));
+        Assert.True(lists.Count >= 45, $"expected the full set of inventory lists to be scanned, found {lists.Count}");
     }
 
     public void Dispose() => _fixture.Dispose();
