@@ -3,6 +3,19 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-044 · CI for every branch · 2026-09-12
+
+- Every push touching `backend/**` or `frontend/**` now gets a GitHub check (`.github/workflows/ci.yml`):
+  backend Release build, Domain + API tests and the `~Inventory` Application tests against a
+  `postgres:18` service container (the fixture's `GREENLAND_TEST_POSTGRES`), TRX results uploaded as an
+  artifact; frontend `his-shared` + `his-inventory` lint, unit tests and production build. One run per
+  branch at a time; a newer push cancels the older.
+- Manual runs (`workflow_dispatch`, "full tests" on by default) also run the whole Application suite.
+- New root `README.md` with the CI badge; `deploy.yml` untouched.
+- Files: `.github/workflows/ci.yml`, `README.md`.
+- No migration; no code change.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK locally (unchanged code); the run on this push is the proof — URL in `.control/LOG.md`.
+
 ## HIS-042 · Facility scoping on writes · 2026-09-12
 
 - A facility-bound user can no longer post, receive, transfer, order, count, reserve, return, adjust,
