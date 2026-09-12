@@ -47,6 +47,10 @@ public static class DependencyInjection
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.Integration.IInventoryOutboxStaging,
+            GreenLand.Application.Features.Inventory.Integration.InventoryOutboxStaging>();
+        services.AddScoped<GreenLand.Application.Features.Inventory.Integration.IInventoryIntegrationPublisher,
+            GreenLand.Application.Features.Inventory.Integration.InventoryIntegrationPublisher>();
         services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();

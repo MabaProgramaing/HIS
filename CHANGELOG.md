@@ -3,6 +3,32 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-049 · Inventory outbox rows are written with the aggregate · 2026-09-12
+
+- A committed inventory write can no longer lose its integration event. `InventoryOutboxSavingChangesInterceptor`
+  (registered before the domain-event dispatch interceptor) adds the `OutboxMessage` row to the
+  change tracker in `SavingChanges`, so it goes to the database in the same statement batch as the
+  aggregate and commits or rolls back with it.
+- What was actually wrong: the old post-commit handlers *added* the row but nothing saved it —
+  `UnitOfWork` commits without a final `SaveChanges`. Audited commands got the row saved by the
+  audit behaviour's own save, by accident; the system-dispatched sweeps and RFID ingestion lost
+  every event they raised, no crash required.
+- The 46 envelope shapes moved into `InventoryIntegrationEnvelopes` (one function per event, one
+  table); the handlers are one line each and hand the event to `IInventoryIntegrationPublisher`,
+  which delivers in-process and marks the staged row — or, when nothing was staged, builds the
+  envelope and takes the old path (the fallback for events raised outside a tracked aggregate).
+- Tests (`InventoryOutboxInSameTransactionTests`, production wiring on SQLite): same-SaveChanges
+  proof via a counting interceptor; rolled-back transaction leaves no row; no second row on a later
+  save; the fallback still stages a row; handler set ⇔ envelope table.
+- Files: `Features/Inventory/Integration/{InventoryIntegrationEnvelopes,InventoryIntegrationPublisher}.cs`
+  (new), `InventoryDomainEventToOutboxHandlers.cs` (rewritten), `Persistence/Interceptors/InventoryOutboxSavingChangesInterceptor.cs`
+  (new), both `DependencyInjection.cs`, `docs/backend/Inventory/OUTBOX-IN-TRANSACTION.md`. No
+  migration.
+- Not covered, for the owner: Billing, EMR, HR and Pharmacy keep the post-commit path and share the
+  exposure.
+- Verify: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter ~Integration|~Outbox|~Alerting`
+  — result in `.control/LOG.md`.
+
 ## HIS-048 · CI builds the deploy's two images on every push · 2026-09-12
 
 - A third `ci.yml` job, `images`, runs after the backend and frontend jobs are green and builds both
