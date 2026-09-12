@@ -50,7 +50,7 @@ public class GetStockValuationQueryHandlerTests : IDisposable
     /// </summary>
     private async Task PostStockAsync(Guid itemId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, itemId, _warehouseId, quantity, null, null, null),
@@ -148,7 +148,7 @@ public class GetStockValuationQueryHandlerTests : IDisposable
 
         var itemId = await CreateItemAsync("MW1");
 
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var wh1Result = await handler.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, itemId, _warehouseId, 10m, null, null, null),

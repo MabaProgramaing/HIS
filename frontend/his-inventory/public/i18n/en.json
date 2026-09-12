@@ -1078,7 +1078,12 @@
     },
     "available": "Available",
     "reserved": "Reserved",
-    "unavailable": "Unavailable"
+    "unavailable": "Unavailable",
+    "errors": {
+      "InventoryTransaction.LotNotFound": "That lot does not exist for this item. An outbound movement cannot create a lot — check the lot number.",
+      "InventoryTransaction.LotNotAvailable": "That lot is not available for issue at this warehouse (quarantined, recall-held or otherwise not in Available status).",
+      "InventoryTransaction.LotExpired": "That lot has expired. Issuing from it needs the issue-expired permission and a written reason."
+    }
   },
   "itemMasterData": {
     "title": "Item Master Data",

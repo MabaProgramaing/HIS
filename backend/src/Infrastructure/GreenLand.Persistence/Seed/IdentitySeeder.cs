@@ -445,6 +445,7 @@ public static class IdentitySeeder
         ("inventory:coldchain:review", "Assess whether stock survived a temperature excursion."),
         ("inventory:suppliers:scorecard", "View measured supplier delivery and quality performance."),
         ("inventory:analytics:read", "View inventory KPIs, write-off concentration, and slow-moving stock."),
+        ("inventory:ledger:issue-expired", "Issue stock from an expired lot with a written reason (granted to no role by default)."),
         ("inventory:alert-rules:read", "View which roles are notified about inventory alerts."),
         ("inventory:alert-rules:manage", "Create, switch off and delete inventory alert rules."),
         ("inventory:patient-consumption:read", "View patient-level consumption and trace chains (clinical authorization required)."),

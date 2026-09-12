@@ -46,7 +46,7 @@ public class PatientConsumptionTests : IDisposable
     private FakeInboxGuard InboxGuard { get; } = new();
 
     private RecordPatientConsumptionCommandHandler ClinicalHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, InboxGuard);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, _clock, InboxGuard);
 
     private RecordPharmacyDispenseConsumptionCommandHandler PharmacyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, _clock, InboxGuard);
@@ -439,6 +439,26 @@ public class PatientConsumptionTests : IDisposable
         Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { ItemId = Guid.Empty })).IsValid);
         Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { SourceWarehouseId = Guid.Empty })).IsValid);
         Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { PatientId = Guid.Empty })).IsValid);
+    }
+
+    /// <summary>
+    /// HIS-046: the EMR / theatre path used to check only the available balance; recall and expiry were
+    /// pharmacy's rule alone. A batch that must not reach a patient must not, whichever system says so.
+    /// </summary>
+    [Fact]
+    public async Task ClinicalConsumption_OfAnExpiredOrRecalledBatch_IsRejectedLikeAPharmacyDispense()
+    {
+        var expired = await StockOnHandAsync(10m, lotNumber: "LOT-EXP", expiryDate: new DateOnly(2026, 1, 1));
+        var recalled = await StockOnHandAsync(10m, lotNumber: "LOT-REC", recallBlocked: true);
+
+        var expiredResult = await ClinicalHandler().Handle(new RecordPatientConsumptionCommand("msg-exp", Input(expired.Id, 2m)), CancellationToken.None);
+        var recalledResult = await ClinicalHandler().Handle(new RecordPatientConsumptionCommand("msg-rec", Input(recalled.Id, 2m)), CancellationToken.None);
+        var unknownResult = await ClinicalHandler().Handle(new RecordPatientConsumptionCommand("msg-unk", Input(Guid.NewGuid(), 2m)), CancellationToken.None);
+
+        Assert.Equal("PatientConsumption.LotExpired", expiredResult.FirstError.Code);
+        Assert.Equal("PatientConsumption.LotRecallBlocked", recalledResult.FirstError.Code);
+        Assert.Equal("PatientConsumption.UnknownLot", unknownResult.FirstError.Code);
+        Assert.Equal(20m, await AvailableAsync());
     }
 
     public void Dispose() => _fixture.Dispose();

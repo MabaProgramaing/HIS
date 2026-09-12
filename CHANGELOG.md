@@ -3,6 +3,25 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-046 · Manual ledger postings obey the lot rules · 2026-09-12
+
+- An outbound posting on the ledger page (issue, consumption, transfer out) that names a lot is now
+  refused when the lot does not exist for the item (`InventoryTransaction.LotNotFound` — no phantom lot
+  is created any more), when the lot's stock at that warehouse/location is not Available or the lot is
+  recall-blocked (`LotNotAvailable`, with what is held where), when the lot alone does not cover the
+  quantity (`InsufficientStock`, per lot), or when the lot has expired (`LotExpired`).
+- Issuing from an expired lot is possible only with the new permission `inventory:ledger:issue-expired`
+  (granted to no role) **and** a written reason of at least 10 characters; the audit row's summary
+  says "EXPIRED LOT OVERRIDE: <reason>".
+- Clinical consumption (EMR / theatre / lab) now applies the same lot rules pharmacy already did:
+  unknown, recalled or expired batches are refused before anything is deducted.
+- The ledger page words the three refusals for the person posting (en/ar), keyed by the API error code.
+- Files: `PostInventoryTransactionCommand{,Handler,Validator}.cs`, `PatientConsumptionFeature.cs`,
+  `IdentitySeeder.cs`, `ManualPostingLotRulesTests.cs` (7), `PatientConsumptionTests.cs` (+1),
+  `his-inventory` `ledger.page.ts`, `public/i18n/{en,ar}.json`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~PostInventoryTransaction|~Ledger|~Consumption` 115/115; `npx nx lint/test his-inventory` OK, 79/79.
+
 ## HIS-045 · Audit trail for procurement, adjustments and master data · 2026-09-12
 
 - Every inventory command now writes an activity-log row: the 62 that did not — the whole purchase

@@ -34,7 +34,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
 
     private async Task PostAsync(InventoryTransactionType type, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, _itemId, _warehouseId, quantity, null, null, null),
@@ -134,7 +134,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
 
         await PostAsync(InventoryTransactionType.Receipt, 20m);
 
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
         await handler.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, _itemId, otherWarehouse.Id, 15m, null, null, null),
             CancellationToken.None);

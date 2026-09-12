@@ -1078,7 +1078,12 @@
     },
     "available": "متاح",
     "reserved": "محجوز",
-    "unavailable": "غير متاح"
+    "unavailable": "غير متاح",
+    "errors": {
+      "InventoryTransaction.LotNotFound": "هذه الدفعة غير موجودة لهذا الصنف. لا يمكن لحركة صادرة إنشاء دفعة — تحقق من رقم الدفعة.",
+      "InventoryTransaction.LotNotAvailable": "هذه الدفعة غير متاحة للصرف من هذا المستودع (محجورة أو محجوبة باستدعاء أو ليست في حالة \"متاح\").",
+      "InventoryTransaction.LotExpired": "انتهت صلاحية هذه الدفعة. يتطلب الصرف منها صلاحية \"صرف المنتهي\" وسببًا مكتوبًا."
+    }
   },
   "itemMasterData": {
     "title": "بيانات الأصناف الرئيسية",

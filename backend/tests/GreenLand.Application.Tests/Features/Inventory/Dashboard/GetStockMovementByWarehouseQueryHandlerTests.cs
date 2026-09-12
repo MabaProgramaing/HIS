@@ -32,7 +32,7 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IAsyncLifetime
 
     private async Task PostAsync(InventoryTransactionType type, Guid warehouseId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, _itemId, warehouseId, quantity, null, null, null),

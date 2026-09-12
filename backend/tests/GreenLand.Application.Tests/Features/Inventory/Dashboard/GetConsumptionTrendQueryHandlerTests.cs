@@ -36,7 +36,7 @@ public class GetConsumptionTrendQueryHandlerTests : IAsyncLifetime
 
     private async Task PostAsync(InventoryTransactionType type, decimal quantity, DateTimeOffset? backdateTo = null)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, _itemId, _warehouseId, quantity, null, null, null),
@@ -107,7 +107,7 @@ public class GetConsumptionTrendQueryHandlerTests : IAsyncLifetime
         _fixture.DbContext.Items.Add(otherItem);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
         await handler.Handle(new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, otherItem.Id, _warehouseId, 50m, null, null, null), CancellationToken.None);
         await handler.Handle(new PostInventoryTransactionCommand(InventoryTransactionType.Issue, otherItem.Id, _warehouseId, 30m, null, null, null), CancellationToken.None);
 
