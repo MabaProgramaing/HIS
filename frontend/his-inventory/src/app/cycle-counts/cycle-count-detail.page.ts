@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   LocalizedNamePipe,
   PermissionService,
@@ -298,6 +298,7 @@ export class CycleCountDetailPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
@@ -412,6 +413,13 @@ export class CycleCountDetailPage {
         command: () => this.openSeed(),
       };
 
+      // The handheld layout of this sheet: scan every unit on the shelf (HIS-038).
+      const countWithScanner = {
+        label: this.translate.instant('scanner.openCount'),
+        icon: 'pi pi-barcode',
+        command: () => this.router.navigate(['/cycle-counts', cycleCount.id, 'scan']),
+      };
+
       return {
         primary: this.allLinesCounted()
           ? { labelKey: 'cycleCounts.detail.completeCount', icon: 'pi pi-check', busy, run: () => this.complete() }
@@ -419,7 +427,7 @@ export class CycleCountDetailPage {
         secondary: this.hasUnsavedChanges()
           ? { labelKey: 'cycleCounts.detail.saveCounts', icon: 'pi pi-save', busy, run: () => this.saveCounts() }
           : undefined,
-        overflow: [seedFromRfid, print, cancel],
+        overflow: [countWithScanner, seedFromRfid, print, cancel],
       };
     }
 
