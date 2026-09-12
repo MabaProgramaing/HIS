@@ -390,11 +390,19 @@ public sealed record RequestReservationExpirySweepCommand : ICommand<Result<int>
     public string EntityName => "StockReservation";
 }
 
-public sealed class RequestReservationExpirySweepCommandHandler(ISender sender)
+/// <remarks>
+/// Invokes the sweep handler directly rather than dispatching <see cref="ExpireStaleReservationsCommand"/>
+/// through <c>ISender</c>: this command is already inside the transaction the pipeline opened for it,
+/// and a nested <c>Send</c> would run the pipeline again and begin a second transaction on the same
+/// connection, which EF refuses. Permission and audit are carried by this command; the inner one has
+/// nothing of its own to skip. Same shape as <c>AcceptReplenishmentSuggestionCommandHandler</c>.
+/// </remarks>
+public sealed class RequestReservationExpirySweepCommandHandler(
+    IRequestHandler<ExpireStaleReservationsCommand, Result<int>> expireStaleReservations)
     : IRequestHandler<RequestReservationExpirySweepCommand, Result<int>>
 {
     public Task<Result<int>> Handle(RequestReservationExpirySweepCommand request, CancellationToken cancellationToken) =>
-        sender.Send(new ExpireStaleReservationsCommand(), cancellationToken);
+        expireStaleReservations.Handle(new ExpireStaleReservationsCommand(), cancellationToken);
 }
 
 /// <summary>
