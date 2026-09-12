@@ -175,4 +175,42 @@ public class ReportQueryShapeTests
         Assert.Equal(15m, warehouse.QuantityOnHand);
         Assert.Equal(20m, warehouse.PeriodReceived);
     }
+    [RequiresPostgresFact]
+    public void SupplierScorecardDeliveries_AreOneGroupedQuery_WithTheDateArithmeticInSql()
+    {
+        // HIS-043: the on-time / late / delay fold. Each receipt's UTC calendar day is compared with
+        // the latest due date of its order, and the lateness is a date difference -- in SQL, per
+        // supplier, one row each. This used to load every receipt, line, schedule and inspection of
+        // the period and fold them here.
+        var db = _fixture.DbContext;
+        var supplierIds = new List<Guid> { _supplierId };
+        var ordersInPeriod = db.PurchaseOrders.AsNoTracking().Where(p => supplierIds.Contains(p.SupplierId));
+
+        var sql = db.GoodsReceipts.AsNoTracking()
+            .Where(r => r.Status != GoodsReceiptStatus.Voided)
+            .Join(ordersInPeriod, r => r.PurchaseOrderId, p => p.Id, (r, p) => new { Receipt = r, p.SupplierId })
+            .Select(x => new
+            {
+                x.SupplierId,
+                ReceivedOn = DateOnly.FromDateTime(x.Receipt.ReceivedAt.UtcDateTime),
+                Due = db.PurchaseOrderDeliverySchedules
+                    .Where(s => db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == x.Receipt.PurchaseOrderId).Select(l => l.Id).Contains(s.PurchaseOrderLineId))
+                    .Max(s => (DateOnly?)(s.ConfirmedDate ?? s.RequestedDate)),
+            })
+            .GroupBy(x => x.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                OnTime = g.Count(x => x.Due != null && x.ReceivedOn <= x.Due),
+                Late = g.Count(x => x.Due != null && x.ReceivedOn > x.Due),
+                DelayDays = g.Sum(x => x.Due != null && x.ReceivedOn > x.Due ? x.ReceivedOn.DayNumber - x.Due.Value.DayNumber : 0),
+            })
+            .ToQueryString();
+        _output.WriteLine(sql);
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(sql, "GROUP BY"));
+        Assert.Contains("AT TIME ZONE 'UTC' AS date", sql);
+        Assert.Contains("max(COALESCE(", sql);
+        Assert.Contains("FILTER (WHERE", sql);
+    }
 }

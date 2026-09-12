@@ -3,6 +3,22 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-043 · Supplier scorecard: the per-supplier fold runs in SQL · 2026-09-12
+
+- The supplier scorecard no longer loads every order line, schedule, receipt, receipt line,
+  discrepancy, inspection and inspection line of the period into memory to fold per supplier. Each
+  measure is one grouped query returning a row per supplier; on-time / late / average delay compare the
+  receipt's UTC calendar day with the latest due date of its order and take the difference in days —
+  all in the database (`CAST(… AT TIME ZONE 'UTC' AS date)`, `max(COALESCE(ConfirmedDate, RequestedDate))`,
+  `count(*) FILTER (WHERE …)`, date subtraction). The figures are unchanged.
+- Files: `Features/Inventory/SupplierPerformance/SupplierScorecardFeature.cs` (handler body),
+  `ReportQueryShapeTests.cs` (+1: prints and checks the fold's SQL), new `ScorecardFoldParityTests.cs`
+  (seeds on-time/late/unscheduled/voided/out-of-period orders, discrepancies, a cold-chain failure,
+  open and completed returns for two suppliers and asserts record-equality with the previous
+  in-memory fold, ported into the test).
+- No migration; formula and the Draft-inspection counting rule untouched.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~Scorecard|~ReportQueryShape` 24/24 (18 existing scorecard tests unchanged and green).
+
 ## HIS-041 · Inventory alert rules: commands, endpoint, seed and the "Alert rules" page · 2026-09-12
 
 - An inventory administrator can now decide who is told about each of the seven alertable events —
