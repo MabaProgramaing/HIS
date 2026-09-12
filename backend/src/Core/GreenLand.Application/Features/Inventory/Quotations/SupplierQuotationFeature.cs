@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -259,7 +260,7 @@ public sealed class GetSupplierQuotationByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListRfqQuotationsQuery(Guid RequestForQuotationId)
-    : IQuery<Result<IReadOnlyList<SupplierQuotationDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SupplierQuotationDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:quotations:read";
 }
@@ -389,13 +390,14 @@ public sealed class GetQuotationComparisonQueryHandler(IApplicationDbContext dbC
     private static async Task<Dictionary<Guid, (decimal? OnTimeRate, int ReceiptCount)>> BuildDeliveryHistoryAsync(
         IApplicationDbContext dbContext, IReadOnlyList<Guid> supplierIds, CancellationToken cancellationToken)
     {
-        var receipts = await dbContext.GoodsReceipts.AsNoTracking()
+        // A COUNT per supplier, not a row per receipt.
+        var receiptsBySupplier = await dbContext.GoodsReceipts.AsNoTracking()
             .Join(dbContext.PurchaseOrders.AsNoTracking(), g => g.PurchaseOrderId, p => p.Id, (g, p) => p.SupplierId)
             .Where(supplierId => supplierIds.Contains(supplierId))
+            .GroupBy(supplierId => supplierId)
+            .Select(g => new { SupplierId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
-        return receipts
-            .GroupBy(supplierId => supplierId)
-            .ToDictionary(g => g.Key, g => ((decimal?)null, g.Count()));
+        return receiptsBySupplier.ToDictionary(r => r.SupplierId, r => ((decimal?)null, r.Count));
     }
 }

@@ -43,20 +43,18 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
 
         var warehouseIds = warehouses.Keys.ToList();
 
-        var balances = await dbContext.InventoryTransactions.AsNoTracking()
+        // One row per (item, warehouse) from a grouped conditional SUM -- the ledger rows themselves
+        // stay in the database.
+        var balancesByScope = await dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => itemIds.Contains(t.ItemId) && warehouseIds.Contains(t.WarehouseId))
-            .Select(t => new { t.ItemId, t.WarehouseId, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        var balancesByScope = balances
             .GroupBy(t => new { t.ItemId, t.WarehouseId })
             .Select(g => new
             {
                 g.Key.ItemId,
                 g.Key.WarehouseId,
-                QuantityOnHand = g.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity)
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity)
             })
-            .ToList();
+            .ToListAsync(cancellationToken);
 
         // Items with a threshold but zero movement in a warehouse have no ledger rows at all --
         // synthesize a zero-balance scope for them so a never-stocked item still surfaces as a
@@ -88,6 +86,9 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
 
         var shortageItemIds = shortageScopes.Select(s => s.ItemId).Distinct().ToList();
 
+        // Purchase history folded per (item, supplier) in the database: last order date, order count and
+        // total quantity are aggregates, and every order line ever raised for these items is not a
+        // result set this report needs.
         var supplierHistory = await dbContext.PurchaseOrderLines.AsNoTracking()
             .Where(l => shortageItemIds.Contains(l.ItemId))
             .Join(dbContext.PurchaseOrders.AsNoTracking(), l => l.PurchaseOrderId, p => p.Id, (l, p) => new
@@ -96,6 +97,15 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
                 p.SupplierId,
                 p.CreatedAt,
                 l.OrderedQuantity
+            })
+            .GroupBy(h => new { h.ItemId, h.SupplierId })
+            .Select(g => new
+            {
+                g.Key.ItemId,
+                g.Key.SupplierId,
+                LastOrderedAt = g.Max(h => h.CreatedAt),
+                OrderCount = g.Count(),
+                TotalQuantityOrdered = g.Sum(h => h.OrderedQuantity)
             })
             .ToListAsync(cancellationToken);
 
@@ -115,14 +125,6 @@ public sealed class GetWarehouseShortagesQueryHandler(IApplicationDbContext dbCo
 
             var suggestedSuppliers = supplierHistory
                 .Where(h => h.ItemId == scope.ItemId && suppliersById.ContainsKey(h.SupplierId))
-                .GroupBy(h => h.SupplierId)
-                .Select(g => new
-                {
-                    SupplierId = g.Key,
-                    LastOrderedAt = g.Max(h => h.CreatedAt),
-                    OrderCount = g.Count(),
-                    TotalQuantityOrdered = g.Sum(h => h.OrderedQuantity)
-                })
                 .OrderByDescending(s => s.LastOrderedAt)
                 .Take(5)
                 .Select((s, index) => new SuggestedSupplierDto(

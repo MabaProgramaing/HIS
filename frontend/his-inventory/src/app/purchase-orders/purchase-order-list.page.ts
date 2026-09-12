@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
@@ -74,6 +75,7 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -312,6 +314,13 @@ export class PurchaseOrderListPage {
 
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/purchase-orders',
+    name: 'purchase-orders',
+    params: { status: this.status() ?? undefined, search: this.search() || undefined },
+  }));
 
   constructor() {
     this.load(true);

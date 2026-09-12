@@ -171,6 +171,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ItemCostState> ItemCostStates => Set<ItemCostState>();
 
+    public DbSet<InventoryPostingAccountMap> InventoryPostingAccountMaps => Set<InventoryPostingAccountMap>();
+
+    public DbSet<DocumentNumberPolicy> DocumentNumberPolicies => Set<DocumentNumberPolicy>();
+
+    public DbSet<InventoryAlertRule> InventoryAlertRules => Set<InventoryAlertRule>();
+
+    public DbSet<InventoryCostLayer> InventoryCostLayers => Set<InventoryCostLayer>();
+
+    public DbSet<InventoryCostingPolicy> InventoryCostingPolicies => Set<InventoryCostingPolicy>();
+
+    public DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies => Set<ReceiptTolerancePolicy>();
+
+    public DbSet<RfidTag> RfidTags => Set<RfidTag>();
+
+    public DbSet<RfidRead> RfidReads => Set<RfidRead>();
+
+    public DbSet<AdvanceShippingNotice> AdvanceShippingNotices => Set<AdvanceShippingNotice>();
+
+    public DbSet<AdvanceShippingNoticeLine> AdvanceShippingNoticeLines => Set<AdvanceShippingNoticeLine>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();

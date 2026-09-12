@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.PurchaseRequisitions;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -95,8 +96,8 @@ public sealed class GenerateReplenishmentSuggestionsCommandHandler(
 
 /// <summary>
 /// Takes a suggestion up, optionally at a different quantity, by raising a draft purchase
-/// requisition through the normal command. Spec §19.3: a suggestion is not itself a purchase
-/// commitment, so what this produces is a draft that still goes through approval like any other.
+/// requisition. Spec §19.3: a suggestion is not itself a purchase commitment, so what this
+/// produces is a draft that still goes through approval like any other.
 /// </summary>
 public sealed record AcceptReplenishmentSuggestionCommand(
     Guid Id, Guid FacilityId, decimal? OverrideQuantity, string? OverrideReason)
@@ -107,8 +108,20 @@ public sealed record AcceptReplenishmentSuggestionCommand(
     public string EntityName => "ReplenishmentSuggestion";
 }
 
+/// <remarks>
+/// The requisition handler is invoked directly rather than through <c>ISender</c>. This command is
+/// already inside the transaction the pipeline opened for it, and a nested <c>Send</c> would run the
+/// pipeline again, whose <c>TransactionBehavior</c> begins a second transaction on the same connection
+/// -- which EF refuses. Going straight to the handler keeps the requisition and the suggestion's
+/// status change in the one transaction: both land or neither does. The pipeline concerns that are
+/// skipped are covered by this command -- it carries its own permission and audit -- and the input
+/// is built here, not taken from a client, so the requisition's validator has nothing to catch.
+/// Same shape as <c>CreateGoodsReceiptFromAsnCommandHandler</c>.
+/// </remarks>
 public sealed class AcceptReplenishmentSuggestionCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ISender sender)
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IRequestHandler<CreatePurchaseRequisitionCommand, Result<Guid>> createPurchaseRequisition)
     : IRequestHandler<AcceptReplenishmentSuggestionCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(
@@ -133,7 +146,7 @@ public sealed class AcceptReplenishmentSuggestionCommandHandler(
         if (item is null)
             return Result.Failure<Guid>(Error.Validation("Replenishment.InvalidItem", "The suggested item no longer exists."));
 
-        var requisition = await sender.Send(
+        var requisition = await createPurchaseRequisition.Handle(
             new CreatePurchaseRequisitionCommand(
                 request.FacilityId,
                 suggestion.WarehouseId,
@@ -212,9 +225,12 @@ public sealed class DismissReplenishmentSuggestionCommandHandler(
 // ---- Query ---------------------------------------------------------------------------------------
 
 public sealed record ListReplenishmentSuggestionsQuery(Guid? WarehouseId, ReplenishmentSuggestionStatus? Status)
-    : IQuery<Result<IReadOnlyList<ReplenishmentSuggestionDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ReplenishmentSuggestionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:parlevels:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListReplenishmentSuggestionsQueryHandler(IApplicationDbContext dbContext)
@@ -224,6 +240,7 @@ public sealed class ListReplenishmentSuggestionsQueryHandler(IApplicationDbConte
         ListReplenishmentSuggestionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.ReplenishmentSuggestions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, s => s.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(s => s.WarehouseId == warehouseId);

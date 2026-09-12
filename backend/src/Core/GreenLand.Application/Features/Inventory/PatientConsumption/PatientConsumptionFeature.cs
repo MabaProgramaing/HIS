@@ -394,9 +394,14 @@ public sealed record ListPatientConsumptionQuery(
     Guid? ItemId = null,
     Guid? StockLotId = null,
     Guid? AfterId = null,
-    int PageSize = 20) : IQuery<Result<CursorPagedResult<PatientConsumptionDto>>>, IRequirePermission
+    int PageSize = 20) : IQuery<Result<CursorPagedResult<PatientConsumptionDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:patient-consumption:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -411,6 +416,7 @@ public sealed class ListPatientConsumptionQueryHandler(IApplicationDbContext dbC
         ListPatientConsumptionQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.PatientConsumptions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, c => c.SourceWarehouseId);
 
         if (request.PatientId is { } patientId)
             query = query.Where(c => c.PatientId == patientId);

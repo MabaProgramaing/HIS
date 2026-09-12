@@ -4,13 +4,13 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import {
   ABC_CLASSES,
@@ -39,10 +39,10 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -218,14 +218,17 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="analysisOpen()"
         (visibleChange)="onAnalysisDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'classification.runAnalysis' | translate"
+        [saving]="running()"
+        [submitDisabled]="analysisForm.invalid"
+        [submitLabel]="'classification.run' | translate"
+        (submitted)="submitAnalysis()"
+        (cancelled)="closeAnalysisDialog()"
       >
-        <form [formGroup]="analysisForm" (ngSubmit)="submitAnalysis()" class="classification__form">
+        <div [formGroup]="analysisForm" class="classification__form">
           <p-message severity="info" [closable]="false">
             {{ 'classification.analysisHint' | translate }}
           </p-message>
@@ -250,32 +253,18 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             <input id="abc-b" pInputText type="number" min="1" max="99" formControlName="classBThresholdPercent" />
           </label>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeAnalysisDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="running()"
-              [disabled]="analysisForm.invalid"
-              [label]="'classification.run' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="vedFor() !== null"
         (visibleChange)="onVedDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'classification.setVed' | translate"
+        [submitDisabled]="vedForm.invalid"
+        (submitted)="submitVed()"
+        (cancelled)="closeVedDialog()"
       >
-        <form [formGroup]="vedForm" (ngSubmit)="submitVed()" class="classification__form">
+        <div [formGroup]="vedForm" class="classification__form">
           <p-message severity="info" [closable]="false">
             {{ 'classification.vedHint' | translate }}
           </p-message>
@@ -302,18 +291,8 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
             </p>
           }
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeVedDialog()"
-            />
-            <p-button type="submit" [disabled]="vedForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './classification.page.scss',
 })

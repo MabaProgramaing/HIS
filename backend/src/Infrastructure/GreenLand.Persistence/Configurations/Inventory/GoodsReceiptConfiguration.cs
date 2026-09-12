@@ -19,6 +19,7 @@ public sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsRe
         builder.Property(g => g.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Property(g => g.DeliveryNoteNumber).HasMaxLength(64);
         builder.Property(g => g.InvoiceReference).HasMaxLength(64);
+        builder.Property(g => g.AdvanceShippingNoticeId);
         builder.Property(g => g.WarehouseId).IsRequired();
         builder.Property(g => g.PackageCondition).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Property(g => g.PackageConditionNote).HasMaxLength(512);
@@ -53,5 +54,6 @@ public sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsRe
         builder.HasIndex(g => g.Number).IsUnique();
         builder.HasIndex(g => g.PurchaseOrderId);
         builder.HasIndex(g => g.Status);
+        builder.HasIndex(g => g.AdvanceShippingNoticeId).HasFilter("\"AdvanceShippingNoticeId\" IS NOT NULL");
     }
 }

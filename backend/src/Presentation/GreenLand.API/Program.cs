@@ -71,7 +71,11 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
 
-    builder.Services.AddControllers()
+    builder.Services.AddControllers(options =>
+        {
+            // Any inventory list answers as a CSV file when asked with ?format=csv -- see CsvExportResultFilter.
+            options.Filters.Add<GreenLand.API.Middleware.CsvExportResultFilter>();
+        })
         .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
@@ -123,6 +127,12 @@ try
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = GreenLand.API.Middleware.CredentialRateLimiting.OnRejected;
+
+        // Credential endpoints (login, MFA verify, forgot/reset password, passkey login): 10/min per IP
+        // here, and 5/min per identifier chained into the global limiter below -- see CredentialRateLimiting.
+        options.AddPolicy(GreenLand.API.Middleware.CredentialRateLimiting.PolicyName,
+            GreenLand.API.Middleware.CredentialRateLimiting.PerIpPartition);
 
         options.AddPolicy("per-user", httpContext => RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
@@ -132,7 +142,7 @@ try
                 Window = TimeSpan.FromMinutes(1)
             }));
 
-        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        var perIp = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
                 factory: _ => new FixedWindowRateLimiterOptions
@@ -140,6 +150,9 @@ try
                     PermitLimit = 300,
                     Window = TimeSpan.FromMinutes(1)
                 }));
+
+        options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+            perIp, GreenLand.API.Middleware.CredentialRateLimiting.PerIdentifierLimiter());
     });
 
     builder.Services.AddHangfire(config => config
@@ -261,6 +274,8 @@ try
 
     app.UseResponseCompression();
     app.UseCors();
+    // Before the limiter: it reads the identifier the per-identifier bucket is keyed on.
+    app.UseMiddleware<GreenLand.API.Middleware.CredentialIdentifierMiddleware>();
     app.UseRateLimiter();
 
     app.UseAuthentication();

@@ -23,9 +23,7 @@
 }
 
 .contracts__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .contracts__hint {
@@ -33,14 +31,13 @@
 }
 
 .contracts__code {
+  @include layout.code-cell;
   display: block;
-  font-weight: 600;
 }
 
 .contracts__muted {
+  @include page.field-hint;
   display: block;
-  font-size: 0.75rem;
-  opacity: 0.7;
 }
 
 // A variance over contract is a cost problem; one under it usually means the wrong item or unit.

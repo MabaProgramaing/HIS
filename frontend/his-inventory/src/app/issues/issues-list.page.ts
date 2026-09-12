@@ -11,6 +11,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { InventoryDrawerComponent } from '../shared/inventory-drawer.component';
 import { IssueLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
@@ -83,6 +84,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -151,14 +153,6 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             (onClick)="moreFiltersOpen.set(true)"
           />
 
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              icon="pi pi-download"
-              [label]="'common.exportCsv' | translate"
-              [disabled]="issues().length === 0"
-              (onClick)="exportIssuesCsv()"
-            />
         </ng-container>
 
 
@@ -310,6 +304,13 @@ export class IssuesListPage {
 
   private nextCursor: string | null = null;
 
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/ledger/issues',
+    name: 'issues',
+    params: { fromDate: this.toDateOnlyString(this.fromDate()) ?? undefined, toDate: this.toDateOnlyString(this.toDate()) ?? undefined, warehouseId: this.warehouseId() ?? undefined, itemId: this.itemId() ?? undefined, destinationWarehouseId: this.destinationWarehouseId() ?? undefined, executedBy: this.executedBy() || undefined },
+  }));
+
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
@@ -414,55 +415,6 @@ export class IssuesListPage {
         this.loading.set(false);
       },
     });
-  }
-
-  // Client-side only, matching the Ledger page's export -- no backend export endpoint exists, so
-  // this builds a CSV from the rows already loaded/filtered in the table.
-  protected exportIssuesCsv(): void {
-    const rows = this.issues();
-    if (rows.length === 0) {
-      return;
-    }
-
-    const header = [
-      this.translate.instant('auditLog.dateAndTime'),
-      this.translate.instant('issuesList.csvItemCode'),
-      this.translate.instant('issuesList.csvItemName'),
-      this.translate.instant('issuesList.csvSourceWarehouse'),
-      this.translate.instant('common.quantity'),
-      this.translate.instant('issuesList.csvDestinationDepartment'),
-      this.translate.instant('issuesList.csvLotNumber'),
-      this.translate.instant('issuesList.csvExpiryDate'),
-      this.translate.instant('issues.form.reason'),
-      this.translate.instant('issuesList.executedBy'),
-    ];
-    const csvRows = rows.map((issue) => [
-      new Date(issue.createdAt).toISOString(),
-      issue.itemCode,
-      issue.itemName,
-      `${issue.warehouseCode} — ${issue.warehouseName}`,
-      issue.quantity,
-      this.destinationLabel(issue),
-      issue.lotNumber || '',
-      issue.expiryDate ? issue.expiryDate.slice(0, 10) : '',
-      issue.reasonCode || '',
-      issue.createdBy || '',
-    ]);
-
-    const escapeCell = (cell: unknown): string => {
-      const value = String(cell);
-      return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-    };
-
-    const csv = [header, ...csvRows].map((row) => row.map(escapeCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `issues-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
   }
 
   protected loadMore(): void {

@@ -16,6 +16,10 @@ namespace GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringSt
 /// and the item+warehouse's overall on-hand balance (so total reported expiring stock can never
 /// overstate what GetStockBalance says is actually on hand), and a lot is dropped once no on-hand
 /// balance remains to attribute to it.
+///
+/// Two grouped queries, both filtered in the database: the receipts of lots expiring inside the
+/// window, and the on-hand balance of only the scopes those lots belong to. This used to load the
+/// whole ledger (every row of every warehouse) and do both sums here.
 /// </summary>
 public sealed class GetExpiringStockQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<GetExpiringStockQuery, Result<ExpiringStockReportDto>>
@@ -23,29 +27,16 @@ public sealed class GetExpiringStockQueryHandler(IApplicationDbContext dbContext
     public async Task<Result<ExpiringStockReportDto>> Handle(GetExpiringStockQuery request, CancellationToken cancellationToken)
     {
         var withinDays = request.WithinDays <= 0 ? 90 : request.WithinDays;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var cutoff = today.AddDays(withinDays);
 
         var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking();
 
         if (request.WarehouseId is not null)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == request.WarehouseId);
 
-        var transactions = await transactionsQuery
-            .Select(t => new { t.ItemId, t.WarehouseId, t.LotNumber, t.ExpiryDate, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        if (transactions.Count == 0)
-            return Result.Success(new ExpiringStockReportDto(0, []));
-
-        // Overall on-hand balance per (item, warehouse), the same rule GetStockBalance uses -- caps
-        // how much of each lot's received quantity can still be considered genuinely on hand.
-        var balanceByScope = transactions
-            .GroupBy(t => new { t.ItemId, t.WarehouseId })
-            .ToDictionary(
-                g => g.Key,
-                g => g.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity));
-
-        var receivedByLot = transactions
-            .Where(t => t.ExpiryDate != null && InventoryTransaction.IsInbound(t.Type))
+        var receivedByLot = await transactionsQuery
+            .Where(t => t.ExpiryDate != null && t.ExpiryDate <= cutoff && InventoryTransaction.InboundTypes.Contains(t.Type))
             .GroupBy(t => new { t.ItemId, t.WarehouseId, t.LotNumber, ExpiryDate = t.ExpiryDate!.Value })
             .Select(g => new
             {
@@ -53,36 +44,43 @@ public sealed class GetExpiringStockQueryHandler(IApplicationDbContext dbContext
                 g.Key.WarehouseId,
                 g.Key.LotNumber,
                 g.Key.ExpiryDate,
-                ReceivedQuantity = g.Sum(t => t.Quantity)
+                ReceivedQuantity = g.Sum(t => t.Quantity),
             })
-            .ToList();
+            .ToListAsync(cancellationToken);
 
-        var balancesByLot = receivedByLot
+        if (receivedByLot.Count == 0)
+            return Result.Success(new ExpiringStockReportDto(0, []));
+
+        var itemIds = receivedByLot.Select(l => l.ItemId).Distinct().ToList();
+
+        // Overall on-hand balance per (item, warehouse), the same rule GetStockBalance uses -- caps
+        // how much of each lot's received quantity can still be considered genuinely on hand.
+        var balanceByScope = await transactionsQuery
+            .Where(t => itemIds.Contains(t.ItemId))
+            .GroupBy(t => new { t.ItemId, t.WarehouseId })
+            .Select(g => new
+            {
+                g.Key.ItemId,
+                g.Key.WarehouseId,
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity),
+            })
+            .ToDictionaryAsync(b => (b.ItemId, b.WarehouseId), b => b.QuantityOnHand, cancellationToken);
+
+        var expiringLots = receivedByLot
             .Select(l => new
             {
                 l.ItemId,
                 l.WarehouseId,
                 l.LotNumber,
                 l.ExpiryDate,
-                QuantityOnHand = Math.Min(l.ReceivedQuantity, balanceByScope.GetValueOrDefault(new { l.ItemId, l.WarehouseId }))
+                QuantityOnHand = Math.Min(l.ReceivedQuantity, balanceByScope.GetValueOrDefault((l.ItemId, l.WarehouseId))),
             })
             .Where(b => b.QuantityOnHand > 0)
-            .ToList();
-
-        if (balancesByLot.Count == 0)
-            return Result.Success(new ExpiringStockReportDto(0, []));
-
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var cutoff = today.AddDays(withinDays);
-
-        var expiringLots = balancesByLot
-            .Where(b => b.ExpiryDate <= cutoff)
             .ToList();
 
         if (expiringLots.Count == 0)
             return Result.Success(new ExpiringStockReportDto(0, []));
 
-        var itemIds = expiringLots.Select(l => l.ItemId).Distinct().ToList();
         var warehouseIds = expiringLots.Select(l => l.WarehouseId).Distinct().ToList();
 
         var itemsById = await dbContext.Items.AsNoTracking()
@@ -117,6 +115,8 @@ public sealed class GetExpiringStockQueryHandler(IApplicationDbContext dbContext
                     l.QuantityOnHand);
             });
 
+        // The search narrows the report's own rows, already reduced to the expiring lots; it is not
+        // a table scan, and keeping it here keeps it case-insensitive on every provider.
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var search = request.Search.Trim();

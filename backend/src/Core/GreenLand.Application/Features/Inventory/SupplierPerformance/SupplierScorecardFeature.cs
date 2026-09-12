@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -16,8 +17,19 @@ namespace GreenLand.Application.Features.Inventory.SupplierPerformance;
 /// inspections — and nothing here is stored. A scorecard that keeps its own copy of the numbers
 /// drifts away from the ledger, and then two screens disagree about the same supplier with no way to
 /// tell which is right.
+///
+/// Voided receipts and reversed inspections are left out entirely. Voiding a receipt takes its stock
+/// back out and restores the order's received quantity; the inspection that judged that stock is
+/// reversed with it. Neither document describes a delivery the supplier still gets credit or blame
+/// for, so they contribute nothing to on-time, fill-rate, quality or discrepancy counts.
+///
+/// Deliberately no longer called <c>SupplierScorecardDto</c>: that name also belongs to
+/// <c>Features.Inventory.Suppliers.DTOs</c>, the all-time view behind
+/// <c>SupplierScorecardCalculator</c>, which answers a different question — lifetime behaviour
+/// rather than behaviour this quarter. Two records of the same name in two namespaces is a trap:
+/// importing the wrong one still compiles, and simply means something else.
 /// </summary>
-public sealed record SupplierScorecardDto(
+public sealed record SupplierPeriodScorecardDto(
     Guid SupplierId,
     string SupplierCode,
     string SupplierName,
@@ -46,7 +58,7 @@ public sealed record SupplierScorecardReportDto(
     DateOnly PeriodEnd,
     int SuppliersRated,
     int SuppliersUnrated,
-    IReadOnlyList<SupplierScorecardDto> Scorecards);
+    IReadOnlyList<SupplierPeriodScorecardDto> Scorecards);
 
 // ---- Query -----------------------------------------------------------------------------------
 
@@ -56,9 +68,12 @@ public sealed record GetSupplierScorecardsQuery(
     Guid? SupplierId = null,
     decimal OnTimeWeight = 0.4m,
     decimal QualityWeight = 0.4m,
-    decimal FillRateWeight = 0.2m) : IQuery<Result<SupplierScorecardReportDto>>, IRequirePermission
+    decimal FillRateWeight = 0.2m) : IQuery<Result<SupplierScorecardReportDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:suppliers:scorecard";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -126,14 +141,17 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
 
         var supplierIds = suppliers.Select(s => s.Id).ToList();
 
-        // Materialised before the date filter: SQLite, used by the test fixture, cannot compare
-        // DateTimeOffset columns in a WHERE clause.
-        var orders = await dbContext.PurchaseOrders.AsNoTracking()
-            .Where(p => supplierIds.Contains(p.SupplierId))
-            .Select(p => new { p.Id, p.SupplierId, p.CreatedAt })
+        // The period is applied in the database. This used to load every purchase order ever raised
+        // against any of these suppliers and then keep the ones in range, because SQLite -- which
+        // only the test fixture uses -- cannot compare DateTimeOffset in a WHERE clause. Every query
+        // below is keyed off this set, so it decided the size of all of them.
+        var ordersInPeriod = await dbContext.PurchaseOrders.AsNoTracking()
+            // A facility-bound reader scores suppliers on the orders their own site placed.
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
+            .Where(p => supplierIds.Contains(p.SupplierId) && p.CreatedAt >= from && p.CreatedAt <= to)
+            .Select(p => new { p.Id, p.SupplierId })
             .ToListAsync(cancellationToken);
 
-        var ordersInPeriod = orders.Where(p => p.CreatedAt >= from && p.CreatedAt <= to).ToList();
         var orderIds = ordersInPeriod.Select(p => p.Id).ToList();
         var supplierByOrder = ordersInPeriod.ToDictionary(p => p.Id, p => p.SupplierId);
 
@@ -147,8 +165,10 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             .Select(s => new { s.PurchaseOrderLineId, s.RequestedDate, s.ConfirmedDate })
             .ToListAsync(cancellationToken);
 
+        // Filtered at the query, not after: receipt lines, discrepancies and inspections below are
+        // all fetched by these receipt ids, so a voided receipt excluded here drops out of every count.
         var receipts = await dbContext.GoodsReceipts.AsNoTracking()
-            .Where(r => orderIds.Contains(r.PurchaseOrderId))
+            .Where(r => orderIds.Contains(r.PurchaseOrderId) && r.Status != GoodsReceiptStatus.Voided)
             .Select(r => new { r.Id, r.PurchaseOrderId, r.ReceivedAt, r.ColdChainIntact })
             .ToListAsync(cancellationToken);
 
@@ -164,8 +184,10 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             .Select(d => new { d.GoodsReceiptId })
             .ToListAsync(cancellationToken);
 
+        // Reversed inspections belong to receipts that were voided after inspection; the receipt
+        // filter above already drops them, and this keeps the rule explicit should that ever change.
         var inspections = await dbContext.QualityInspections.AsNoTracking()
-            .Where(i => receiptIds.Contains(i.GoodsReceiptId))
+            .Where(i => receiptIds.Contains(i.GoodsReceiptId) && i.Status != QualityInspectionStatus.Reversed)
             .Select(i => new { i.Id, i.GoodsReceiptId })
             .ToListAsync(cancellationToken);
 
@@ -181,7 +203,7 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
 
         // ---- Fold everything down to one row per supplier ----
 
-        var scorecards = new List<SupplierScorecardDto>();
+        var scorecards = new List<SupplierPeriodScorecardDto>();
         var unrated = 0;
 
         var receiptQuantityById = receiptLines
@@ -259,7 +281,7 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             if (score is null)
                 unrated++;
 
-            scorecards.Add(new SupplierScorecardDto(
+            scorecards.Add(new SupplierPeriodScorecardDto(
                 supplier.Id, supplier.Code, supplier.Name, supplier.ArabicName,
                 theirOrders.Count, theirReceipts.Count, onTime, late,
                 onTimePercent,

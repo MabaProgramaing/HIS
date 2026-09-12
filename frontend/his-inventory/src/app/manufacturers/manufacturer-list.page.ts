@@ -5,7 +5,6 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -13,6 +12,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { Manufacturer } from './manufacturer.models';
 import { ManufacturerService } from './manufacturer.service';
@@ -29,7 +29,6 @@ import { ManufacturerService } from './manufacturer.service';
     InventoryFormDialogComponent,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -89,6 +88,7 @@ import { ManufacturerService } from './manufacturer.service';
         [resultCount]="manufacturers().length"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
       >
@@ -206,6 +206,13 @@ export class ManufacturerListPage {
     arabicName: [''],
     country: [''],
   });
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/manufacturers',
+    name: 'manufacturers',
+    params: { includeInactive: this.showInactive(), search: this.search() || undefined },
+  }));
 
   constructor() {
     this.load();

@@ -374,6 +374,9 @@ public static class IdentitySeeder
         ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
         ("inventory:purchase-orders:update", "Edit a Draft purchase order's header and lines."),
         ("inventory:purchase-orders:amend", "Record a post-approval amendment to a purchase order (versioned, never a silent overwrite)."),
+        ("inventory:asn:read", "View advance shipping notices."),
+        ("inventory:asn:write", "Create, edit, announce and cancel advance shipping notices."),
+        ("inventory:asn:receive", "Raise a goods receipt from an announced shipment."),
         ("inventory:purchase-orders:confirm", "Record a supplier's confirmation of quantities and delivery dates."),
         ("inventory:purchase-orders:close", "Close a purchase order, including closing one with an explained open quantity."),
         ("inventory:goods-receipts:read", "View goods receipts."),
@@ -384,6 +387,7 @@ public static class IdentitySeeder
         ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
         ("inventory:cost:view", "View inventory cost and stock valuation. Distinct from reports because unit cost is commercially sensitive: seeing what stock is worth is not the same right as seeing how much of it there is."),
+        ("inventory:reports:cross-facility:read", "Read inventory reports across every facility rather than only your own. Without it a report is silently narrowed to the caller's facility, which is the safe default; with it a group-level buyer or auditor sees the whole estate."),
         ("inventory:contracts:read", "View supplier contracts, contract prices, and flagged purchase-order price variances."),
         ("inventory:contracts:write", "Draft supplier contracts, price items, and reprice them with effective dating."),
         ("inventory:contracts:approve", "Activate and terminate supplier contracts -- distinct from drafting them, per segregation of duties."),
@@ -431,6 +435,9 @@ public static class IdentitySeeder
         ("inventory:classification:run", "Run the ABC consumption-value analysis."),
         ("inventory:barcodes:read", "Resolve scanned barcodes and view registered codes."),
         ("inventory:barcodes:write", "Register and retire item barcodes."),
+        ("inventory:rfid:read", "Resolve EPCs and view registered RFID tags and reads."),
+        ("inventory:rfid:write", "Register, bind and retire RFID tags."),
+        ("inventory:rfid:ingest", "Submit batches of RFID reads from a reader."),
         ("inventory:labels:read", "View label templates."),
         ("inventory:labels:write", "Create and configure label templates."),
         ("inventory:coldchain:read", "View temperature readings, excursions, and cold-chain status."),
@@ -701,6 +708,7 @@ public static class IdentitySeeder
              "inventory:warehouses:read", "inventory:warehouse-locations:read",
              "inventory:ledger:read", "inventory:issues:read", "inventory:reports:read",
              "inventory:goods-receipts:read", "inventory:goods-receipts:write",
+             "inventory:asn:read", "inventory:asn:receive",
              "inventory:transfers:read", "inventory:transfers:write", "inventory:transfers:receive",
              "inventory:department-requisitions:read",
              "inventory:picking:read", "inventory:picking:write", "inventory:picking:issue",
@@ -708,7 +716,8 @@ public static class IdentitySeeder
              "inventory:adjustments:read", "inventory:adjustments:write",
              "inventory:disposals:read", "inventory:disposals:write",
              "inventory:returns:read", "inventory:returns:write",
-             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal"]),
+             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal",
+             "inventory:rfid:read", "inventory:rfid:write"]),
 
         // Raises demand and places orders. Deliberately cannot approve a requisition, award a quotation,
         // approve a contract, or amend/confirm/close a PO -- a buyer who can also approve their own
@@ -722,6 +731,7 @@ public static class IdentitySeeder
              "inventory:rfqs:read", "inventory:rfqs:write",
              "inventory:quotations:read", "inventory:quotations:write",
              "inventory:purchase-orders:read", "inventory:purchase-orders:write", "inventory:purchase-orders:update",
+             "inventory:asn:read", "inventory:asn:write",
              "inventory:contracts:read", "inventory:contracts:write",
              "inventory:invoice-matching:read", "inventory:invoice-matching:write"]),
 
@@ -745,6 +755,7 @@ public static class IdentitySeeder
             ["module:inventory", "inventory:dashboard:read",
              "inventory:items:read", "inventory:warehouses:read", "inventory:stock-lots:read", "inventory:reports:read",
              "inventory:goods-receipts:read", "inventory:goods-receipts:write",
+             "inventory:asn:read", "inventory:asn:receive",
              "inventory:inspect:read", "inventory:inspect:write", "inventory:quarantine:release",
              "inventory:supplier-returns:read", "inventory:supplier-returns:write",
              "inventory:coldchain:read", "inventory:coldchain:record", "inventory:coldchain:review",
@@ -791,10 +802,16 @@ public static class IdentitySeeder
         // Overrides. Each exists to break a rule the role model otherwise enforces, so it is granted
         // per person and audited, never bundled into a job title.
         "inventory:quotations:award-expired",
+        // Deliberately unassigned: every seeded role belongs to one facility, so granting this by
+        // job title would quietly undo the scoping it exists to lift. A group buyer or an auditor
+        // gets it per person.
+        "inventory:reports:cross-facility:read",
         "inventory:picking:override",
 
         // Machine-to-machine: the integration inbox consumer is a service account, not a person.
         "inventory:integration:consume",
+        // Reader estates post their own sightings; a person never submits a batch of RFID reads.
+        "inventory:rfid:ingest",
 
         // Clinical data reached through an inventory door. It belongs to whoever owns patient-record
         // access, so no supply-chain role grants it.

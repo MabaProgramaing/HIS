@@ -36,9 +36,12 @@ public sealed record QuarantinedStockDto(
 /// projection answers.
 /// </summary>
 public sealed record ListQuarantinedStockQuery(Guid? WarehouseId = null, bool IncludeRejected = true)
-    : IQuery<Result<IReadOnlyList<QuarantinedStockDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<QuarantinedStockDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:ledger:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListQuarantinedStockQueryHandler(IApplicationDbContext dbContext)
@@ -53,6 +56,7 @@ public sealed class ListQuarantinedStockQueryHandler(IApplicationDbContext dbCon
 
         var query = dbContext.StockBalances.AsNoTracking()
             .Where(b => statuses.Contains(b.StockStatus) && b.QuantityOnHand > 0);
+        query = query.InFacility(dbContext, request.FacilityId, b => b.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(b => b.WarehouseId == warehouseId);

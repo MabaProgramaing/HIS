@@ -583,9 +583,12 @@ public sealed class CloseStockTransferCommandHandler(IUnitOfWork unitOfWork, IAp
 
 // ---- Queries -----------------------------------------------------------------------------------------
 
-public sealed record GetStockTransferByIdQuery(Guid Id) : IQuery<Result<StockTransferDto>>, IRequirePermission
+public sealed record GetStockTransferByIdQuery(Guid Id) : IQuery<Result<StockTransferDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:transfers:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetStockTransferByIdQueryHandler(IApplicationDbContext dbContext)
@@ -595,6 +598,7 @@ public sealed class GetStockTransferByIdQueryHandler(IApplicationDbContext dbCon
     {
         var transfer = await dbContext.StockTransfers.AsNoTracking()
             .Where(t => t.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, t => t.SourceWarehouseId, t => t.DestinationWarehouseId)
             .Select(t => new
             {
                 t.Id,
@@ -684,9 +688,14 @@ public sealed record ListStockTransfersQuery(
     Guid? AfterId,
     int PageSize = 20,
     StockTransferStatus? Status = null,
-    bool? WithDiscrepanciesOnly = null) : IQuery<Result<CursorPagedResult<StockTransferSummaryDto>>>, IRequirePermission
+    bool? WithDiscrepanciesOnly = null) : IQuery<Result<CursorPagedResult<StockTransferSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:transfers:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListStockTransfersQueryHandler(IApplicationDbContext dbContext)
@@ -696,6 +705,7 @@ public sealed class ListStockTransfersQueryHandler(IApplicationDbContext dbConte
         ListStockTransfersQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.StockTransfers.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, t => t.SourceWarehouseId, t => t.DestinationWarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

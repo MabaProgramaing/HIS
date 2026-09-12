@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -274,15 +275,25 @@ internal static class PurchaseOrderMutation
 // ---- Queries ---------------------------------------------------------------------------
 
 public sealed record GetPurchaseOrderLifecycleQuery(Guid Id)
-    : IQuery<Result<PurchaseOrderLifecycleDto>>, IRequirePermission
+    : IQuery<Result<PurchaseOrderLifecycleDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:purchase-orders:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed record PurchaseOrderLifecycleDto(
     Guid Id, string Number, string Status, Guid? SourceRequisitionId, Guid? SourceQuotationId,
     string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
-    decimal TotalOpenQuantity, string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
+    decimal TotalOpenQuantity,
+    /// <summary>Line value before the order's own discount and tax.</summary>
+    decimal GrossTotal,
+    decimal DiscountAmount,
+    decimal TaxAmount,
+    /// <summary>What the supplier should invoice: discount first, then tax on the remainder.</summary>
+    decimal NetTotal,
+    string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
     IReadOnlyList<PurchaseOrderLineOpenQuantityDto> Lines,
     IReadOnlyList<PurchaseOrderDeliveryScheduleDto> DeliverySchedules,
     IReadOnlyList<PurchaseOrderAmendmentDto> Amendments,
@@ -294,6 +305,7 @@ public sealed class GetPurchaseOrderLifecycleQueryHandler(IApplicationDbContext 
     public async Task<Result<PurchaseOrderLifecycleDto>> Handle(GetPurchaseOrderLifecycleQuery request, CancellationToken cancellationToken)
     {
         var order = await dbContext.PurchaseOrders.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
             .Include(p => p.Lines)
             .Include(p => p.DeliverySchedules)
             .Include(p => p.Amendments)
@@ -315,7 +327,9 @@ public sealed class GetPurchaseOrderLifecycleQueryHandler(IApplicationDbContext 
         return Result.Success(new PurchaseOrderLifecycleDto(
             order.Id, order.Number, order.Status.ToString(), order.SourceRequisitionId, order.SourceQuotationId,
             order.Currency, order.PaymentTerms, order.DeliveryTerms, order.TaxPercent, order.DiscountPercent,
-            order.TotalOpenQuantity, order.ClosureExplanation, order.SentAt, order.ClosedAt,
+            order.TotalOpenQuantity,
+            order.GrossTotal, order.DiscountAmount, order.TaxAmount, order.NetTotal,
+            order.ClosureExplanation, order.SentAt, order.ClosedAt,
             order.Lines.Select(l => new PurchaseOrderLineOpenQuantityDto(
                 l.Id, l.ItemId, itemCodes.GetValueOrDefault(l.ItemId, string.Empty), l.OrderedQuantity,
                 l.ReceivedQuantity, l.RejectedQuantity, l.ReturnedQuantity, l.OpenQuantity)).ToList(),

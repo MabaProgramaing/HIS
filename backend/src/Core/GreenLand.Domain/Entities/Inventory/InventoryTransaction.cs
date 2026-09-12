@@ -170,7 +170,13 @@ public sealed class InventoryTransaction : AuditableEntity
     public void RaiseQuarantineReleased(Guid releasedByUserId) =>
         AddDomainEvent(new QuarantineReleasedDomainEvent(ItemId, WarehouseId, StockLotId, Quantity, releasedByUserId));
 
-    private static readonly HashSet<InventoryTransactionType> InboundTypes =
+    /// <summary>
+    /// Public and an array rather than a private HashSet so a query can use it: EF renders
+    /// <c>InboundTypes.Contains(t.Type)</c> as an <c>IN (...)</c>, whereas a call to
+    /// <see cref="IsInbound"/> cannot be translated and forces the rows into memory first. Ten
+    /// elements, so the linear scan in <see cref="IsInbound"/> costs nothing worth measuring.
+    /// </summary>
+    public static readonly InventoryTransactionType[] InboundTypes =
     [
         InventoryTransactionType.OpeningBalance, InventoryTransactionType.Receipt,
         InventoryTransactionType.PositiveAdjustment, InventoryTransactionType.TransferIn,
@@ -196,9 +202,17 @@ public sealed class InventoryTransaction : AuditableEntity
     /// the per-status split. Disposal, return, and transfer legs are NOT status moves: they change
     /// total on-hand and are counted normally.
     /// </summary>
-    public static bool IsStatusMove(InventoryTransactionType type) =>
-        type is InventoryTransactionType.StatusChangeOut or InventoryTransactionType.StatusChangeIn
-            or InventoryTransactionType.ReservationHold or InventoryTransactionType.ReservationRelease
-            or InventoryTransactionType.QuarantineIn or InventoryTransactionType.QuarantineRelease
-            or InventoryTransactionType.RecallBlockOut or InventoryTransactionType.RecallReleaseIn;
+    public static bool IsStatusMove(InventoryTransactionType type) => StatusMoveTypes.Contains(type);
+
+    /// <summary>
+    /// The status-move types as an array, for the same reason as <see cref="InboundTypes"/>: a query
+    /// renders <c>StatusMoveTypes.Contains(t.Type)</c> as an <c>IN (...)</c>.
+    /// </summary>
+    public static readonly InventoryTransactionType[] StatusMoveTypes =
+    [
+        InventoryTransactionType.StatusChangeOut, InventoryTransactionType.StatusChangeIn,
+        InventoryTransactionType.ReservationHold, InventoryTransactionType.ReservationRelease,
+        InventoryTransactionType.QuarantineIn, InventoryTransactionType.QuarantineRelease,
+        InventoryTransactionType.RecallBlockOut, InventoryTransactionType.RecallReleaseIn,
+    ];
 }

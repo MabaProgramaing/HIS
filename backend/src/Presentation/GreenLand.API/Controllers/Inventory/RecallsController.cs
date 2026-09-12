@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Recalls;
+using GreenLand.Application.Features.Inventory.Recalls.Queries.GetRecallSummary;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -52,6 +53,20 @@ public sealed class RecallsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Gets one recall.</summary>
+    /// <summary>The list header's totals over every recall the same filters match, not only the page on screen.</summary>
+    [HttpGet("summary")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Summary(
+        [FromQuery] string? search,
+        [FromQuery] ProductRecallStatus? status,
+        [FromQuery] RecallClassification? classification,
+        [FromQuery] Guid? itemId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetRecallSummaryQuery(search, status, classification, itemId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]

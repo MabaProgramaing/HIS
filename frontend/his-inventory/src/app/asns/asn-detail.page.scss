@@ -1,0 +1,46 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.asn-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.asn-detail__lines-header {
+  @include layout.card-header;
+  margin-block-end: var(--gl-space-3);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.asn-detail__form {
+  @include layout.form-stack;
+}
+
+.asn-detail__row-actions {
+  @include layout.actions-col;
+}
+
+// An SSCC is compared digit by digit against the pallet label; a proportional face makes 1 and l
+// and 0 and O the same width and the wrong pallet plausible.
+.asn-detail__sscc {
+  font-family: monospace;
+  letter-spacing: 0.04em;
+}
+
+.asn-detail__hint {
+  @include page.field-hint;
+  font-size: var(--gl-font-size-sm);
+}
+
+.asn-detail__error {
+  @include page.field-hint;
+  color: var(--gl-color-danger);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

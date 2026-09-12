@@ -10,9 +10,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.SupplierPerformance;
 /// "no deliveries on time", and the fact that a supplier can be strong on one measure and weak on
 /// another so the components stay visible beside the composite.
 /// </summary>
-public class SupplierScorecardTests : IDisposable
+public class SupplierScorecardTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
 
     private readonly Guid _supplierId;
     private readonly Guid _warehouseId;
@@ -105,7 +105,7 @@ public class SupplierScorecardTests : IDisposable
         return po.Id;
     }
 
-    private async Task<SupplierScorecardDto> ScoreAsync(GetSupplierScorecardsQuery? query = null)
+    private async Task<SupplierPeriodScorecardDto> ScoreAsync(GetSupplierScorecardsQuery? query = null)
     {
         var result = await new GetSupplierScorecardsQueryHandler(_fixture.DbContext)
             .Handle(query ?? WholePeriod(), CancellationToken.None);
@@ -114,7 +114,7 @@ public class SupplierScorecardTests : IDisposable
         return Assert.Single(result.Value.Scorecards);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ASupplierWithNoActivity_IsUnratedRatherThanZeroRated()
     {
         // "No deliveries" and "no deliveries on time" look identical as a number and mean opposite
@@ -127,7 +127,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Null(card.FillRatePercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ADeliveryOnTheDueDate_CountsAsOnTime()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10), receivedOn: new DateOnly(2026, 6, 10));
@@ -139,7 +139,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(100m, card.OnTimeDeliveryPercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ALateDelivery_IsCountedWithItsDelay()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10), receivedOn: new DateOnly(2026, 6, 15));
@@ -152,7 +152,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(5m, card.AverageDelayDays);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task OnTimePercent_IsTheShareOfDeliveriesJudged()
     {
         await OrderAsync(10m, new DateOnly(2026, 6, 10), receivedOn: new DateOnly(2026, 6, 10));
@@ -167,7 +167,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(75m, card.OnTimeDeliveryPercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Lateness_IsMeasuredAgainstTheConfirmedDateWhereThereIsOne()
     {
         // Requested the 10th, the supplier confirmed the 20th, delivered on the 20th. Judging them
@@ -201,7 +201,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(0, card.DeliveriesLate);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task FillRate_ReflectsAShortShipment()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10),
@@ -214,7 +214,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(80m, card.FillRatePercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task FillRate_IsCappedAtOneHundredForOverDelivery()
     {
         // Over-delivery is a different problem from under-delivery. Letting it exceed 100 would let a
@@ -227,7 +227,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(100m, card.FillRatePercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Quality_IsTheShareOfInspectedQuantityAccepted()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10),
@@ -241,7 +241,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(90m, card.QualityAcceptancePercent);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Quality_IsUnratedWhenNothingHasBeenInspected()
     {
         // Goods not yet inspected have not failed inspection. Scoring the absence as failure would
@@ -254,7 +254,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.NotNull(card.OverallScore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task TheCompositeRenormalisesOverTheMeasuresThatHaveData()
     {
         // On time and fully shipped, never inspected: the score reflects the two measures that exist
@@ -267,7 +267,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal("A", card.Grade);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task TheCompositeIsWeighted()
     {
         // Perfect on time and fill rate, half the goods rejected. With quality at 40% weight the
@@ -283,7 +283,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal("C", card.Grade);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task CustomWeightsChangeTheComposite()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10),
@@ -300,7 +300,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(50m, Assert.Single(result.Value.Scorecards).OverallScore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ColdChainFailuresAreCounted()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10),
@@ -311,7 +311,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal(1, card.ColdChainFailures);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task OrdersOutsideThePeriodAreExcluded()
     {
         await OrderAsync(100m, new DateOnly(2026, 6, 10), receivedOn: new DateOnly(2026, 6, 10));
@@ -325,7 +325,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Null(card.OverallScore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task RefusesAPeriodThatEndsBeforeItStarts()
     {
         var result = await new GetSupplierScorecardsQueryHandler(_fixture.DbContext).Handle(
@@ -336,7 +336,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal("Scorecard.InvalidPeriod", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task RefusesWeightsThatAreAllZero()
     {
         var result = await new GetSupplierScorecardsQueryHandler(_fixture.DbContext).Handle(
@@ -349,7 +349,7 @@ public class SupplierScorecardTests : IDisposable
         Assert.Equal("Scorecard.InvalidWeights", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task RatedSuppliersRankAboveUnratedOnes()
     {
         var quiet = Supplier.Create("SUP2", "Quiet Supplier");
@@ -368,5 +368,37 @@ public class SupplierScorecardTests : IDisposable
         Assert.Null(result.Value.Scorecards[1].OverallScore);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    [RequiresPostgresFact]
+    public async Task AVoidedReceipt_ContributesNothing_EvenAfterItWasInspected()
+    {
+        // Received late, short, and with a rejection -- every count a scorecard keeps. Then voided,
+        // which (HIS-006) is allowed after inspection: the stock goes back out, the order's received
+        // quantity is restored, and the inspection is reversed. The scorecard must read as though
+        // the delivery never happened rather than keep blaming the supplier for a disowned document.
+        var poId = await OrderAsync(100m, new DateOnly(2026, 6, 10),
+            receivedOn: new DateOnly(2026, 6, 15), receivedQuantity: 80m,
+            acceptedQuantity: 70m, rejectedQuantity: 10m);
+
+        var receipt = await _fixture.DbContext.GoodsReceipts.SingleAsync(r => r.PurchaseOrderId == poId);
+        var inspection = await _fixture.DbContext.QualityInspections.Include(i => i.Lines)
+            .SingleAsync(i => i.GoodsReceiptId == receipt.Id);
+        inspection.Complete(allReceiptLinesInspected: true, poId);
+        inspection.Reverse(receipt.Number);
+        receipt.Void();
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var card = await ScoreAsync();
+
+        Assert.Equal(0, card.DeliveriesLate);
+        Assert.Null(card.OnTimeDeliveryPercent);
+        Assert.Equal(0m, card.QuantityReceived);
+        Assert.Equal(0m, card.QuantityInspected);
+        Assert.Equal(0m, card.QuantityRejected);
+        Assert.Null(card.QualityAcceptancePercent);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

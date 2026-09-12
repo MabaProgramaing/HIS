@@ -55,18 +55,20 @@ import { MessageModule } from 'primeng/message';
             severity="secondary"
             [text]="true"
             [disabled]="saving()"
-            [label]="cancelLabel() || ('common.cancel' | translate)"
+            [label]="cancelLabel() || ((readonly() ? 'common.close' : 'common.cancel') | translate)"
             (onClick)="close()"
           />
 
           <ng-content select="[secondary-actions]" />
 
-          <p-button
-            type="submit"
-            [loading]="saving()"
-            [disabled]="submitDisabled()"
-            [label]="submitLabel() || ('common.save' | translate)"
-          />
+          @if (!readonly()) {
+            <p-button
+              type="submit"
+              [loading]="saving()"
+              [disabled]="submitDisabled()"
+              [label]="submitLabel() || ('common.save' | translate)"
+            />
+          }
         </div>
       </form>
     </p-dialog>
@@ -95,6 +97,9 @@ export class InventoryFormDialogComponent {
   readonly saving = input(false);
 
   readonly submitDisabled = input(false);
+
+  /** A view, not a form: no primary button, and the one button left says "Close". */
+  readonly readonly = input(false);
 
   /** A save failure, shown inside the dialog where the person is still looking. */
   readonly error = input<string | null>(null);

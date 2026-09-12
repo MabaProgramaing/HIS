@@ -7,7 +7,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Reports;
 
 public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    // Postgres, not SQLite: the month grouping and the period comparisons now run in SQL on CreatedAt, a
+    // DateTimeOffset the SQLite provider cannot compare or bucket (HIS-036).
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _itemId;
     private readonly Guid _warehouseId;
 
@@ -41,7 +43,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NonExistentItem_ReturnsNotFound()
     {
         var result = await CreateHandler().Handle(new GetItemMovementAnalysisQuery(Guid.NewGuid()), CancellationToken.None);
@@ -50,7 +52,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.Equal("Item.NotFound", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoTransactions_ReturnsZeroedAnalysis()
     {
         var result = await CreateHandler().Handle(new GetItemMovementAnalysisQuery(_itemId), CancellationToken.None);
@@ -62,7 +64,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.Equal(12, result.Value.MonthlyBreakdown.Count);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ReceiptsAndIssues_ComputesCurrentStockOnHand()
     {
         await PostAsync(InventoryTransactionType.Receipt, 100m);
@@ -76,7 +78,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.Equal(100m, result.Value.TotalReceivedInPeriod);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_WithIssueHistory_ComputesDaysOfStockRemaining()
     {
         await PostAsync(InventoryTransactionType.Receipt, 300m);
@@ -89,7 +91,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.True(result.Value.DaysOfStockRemaining > 0);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_MonthlyBreakdown_HasRequestedMonthCount()
     {
         await PostAsync(InventoryTransactionType.Receipt, 50m);
@@ -101,7 +103,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.Equal(6, result.Value.MonthsAnalyzed);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_CurrentMonthReceipt_ReflectedInLastMonthlyBucket()
     {
         await PostAsync(InventoryTransactionType.Receipt, 42m);
@@ -114,7 +116,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.Equal(42m, lastMonth.EndOfMonthBalance);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_OutOfRangeMonthsBack_DefaultsToTwelve()
     {
         var result = await CreateHandler().Handle(new GetItemMovementAnalysisQuery(_itemId, 100), CancellationToken.None);
@@ -123,7 +125,7 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
         Assert.Equal(12, result.Value.MonthsAnalyzed);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_WarehouseBreakdown_IncludesEachWarehouseWithActivity()
     {
         var otherWarehouse = Warehouse.Create("WH2", "Warehouse Two");

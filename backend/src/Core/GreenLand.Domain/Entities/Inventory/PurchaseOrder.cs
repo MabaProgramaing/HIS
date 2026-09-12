@@ -301,13 +301,13 @@ public sealed class PurchaseOrder : AuditableEntity
     }
 
     /// <summary>Called by GoodsReceipt confirmation to record what was received against each line and advance status.</summary>
-    public void RecordReceipt(Guid lineId, decimal quantity)
+    public void RecordReceipt(Guid lineId, decimal quantity, decimal? receivableCeiling = null)
     {
         if (Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived
             or PurchaseOrderStatus.Sent or PurchaseOrderStatus.SupplierConfirmed))
             throw new InvalidOperationException($"Cannot receive against a purchase order in {Status} status.");
 
-        Line(lineId).RecordReceipt(quantity);
+        Line(lineId).RecordReceipt(quantity, receivableCeiling);
 
         Status = _lines.All(l => l.IsFullyReceived)
             ? PurchaseOrderStatus.Received
@@ -337,6 +337,26 @@ public sealed class PurchaseOrder : AuditableEntity
 
     /// <summary>Total quantity the supplier still owes across all lines (spec §6.5).</summary>
     public decimal TotalOpenQuantity => _lines.Sum(l => l.OpenQuantity);
+
+    /// <summary>What the lines come to before the order's own discount and tax.</summary>
+    public decimal GrossTotal => _lines.Sum(l => l.LineTotal);
+
+    /// <summary>The order's discount in money, zero when no discount was agreed.</summary>
+    public decimal DiscountAmount => Math.Round(GrossTotal * (DiscountPercent ?? 0m) / 100m, 4);
+
+    /// <summary>Tax in money, charged on the discounted amount rather than the gross.</summary>
+    public decimal TaxAmount => Math.Round((GrossTotal - DiscountAmount) * (TaxPercent ?? 0m) / 100m, 4);
+
+    /// <summary>
+    /// What the supplier will actually invoice: discount first, then tax on the remainder.
+    ///
+    /// Deliberately the same order of operations as <see cref="SupplierQuotation.NetTotal"/>, so a
+    /// quotation and the order raised from it cannot disagree about the same numbers. Until this
+    /// existed the order had no monetary total at all, and three-way match compared a supplier's
+    /// tax-inclusive invoice against a pre-tax order value — which made every taxed order look like
+    /// it had a variance exactly equal to its tax.
+    /// </summary>
+    public decimal NetTotal => Math.Round(GrossTotal - DiscountAmount + TaxAmount, 4);
 
     /// <summary>
     /// Closes the order (spec §34). An order with open quantity can only be closed with an explicit

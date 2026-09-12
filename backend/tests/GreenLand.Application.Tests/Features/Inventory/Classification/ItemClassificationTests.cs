@@ -10,9 +10,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Classification;
 /// Covers the distinction the feature exists for (spec §25): ABC is arithmetic over consumption value
 /// and gets recomputed; VED is a clinical judgement and must survive every recomputation untouched.
 /// </summary>
-public class ItemClassificationTests : IDisposable
+public class ItemClassificationTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly FakeDateTimeProvider _clock = new();
 
     private readonly Guid _warehouseId;
@@ -96,7 +96,7 @@ public class ItemClassificationTests : IDisposable
     private static RunAbcAnalysisCommand WholePeriod() =>
         new(new DateOnly(2000, 1, 1), new DateOnly(2100, 1, 1));
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_PutsTheHighValueItemInClassA()
     {
         var expensive = await ItemAsync("ITEM-A");
@@ -116,7 +116,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(5000m, classifications.Single(c => c.ItemId == expensive).AnnualConsumptionValue);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_MeasuresConsumptionFromIssuesNotReceipts()
     {
         var item = await ItemAsync("ITEM-A");
@@ -131,7 +131,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(100m, classification.AnnualConsumptionValue);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_TreatsItemsWithNoRecordedCostAsClassC()
     {
         var priced = await ItemAsync("ITEM-A");
@@ -160,7 +160,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(0m, classifications.Single(c => c.ItemId == unpriced).AnnualConsumptionValue);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_IgnoresConsumptionOutsideThePeriod()
     {
         var item = await ItemAsync("ITEM-A");
@@ -175,7 +175,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(0, result.Value.ItemsAnalysed);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_RefusesAPeriodThatEndsBeforeItStarts()
     {
         var result = await AbcHandler().Handle(
@@ -185,7 +185,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal("Abc.InvalidPeriod", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_RefusesThresholdsThatDoNotRise()
     {
         var result = await AbcHandler().Handle(
@@ -197,7 +197,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal("Abc.InvalidThresholds", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Ved_SurvivesARecalculationOfAbc()
     {
         // The case the whole design turns on: a cheap item that is nonetheless life-critical.
@@ -225,7 +225,7 @@ public class ItemClassificationTests : IDisposable
         Assert.NotNull(classification.VedRationale);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Ved_CanBeSetBeforeAnyAbcAnalysisHasRun()
     {
         var item = await ItemAsync("ITEM-A");
@@ -240,7 +240,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Null(classification.CombinedClass);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Ved_RecordsWhoMadeTheCall()
     {
         var item = await ItemAsync("ITEM-A");
@@ -255,7 +255,7 @@ public class ItemClassificationTests : IDisposable
         Assert.NotNull(classification.VedSetAt);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Ved_RefusesAnItemThatDoesNotExist()
     {
         var result = await VedHandler().Handle(
@@ -265,7 +265,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal("Classification.InvalidItem", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task CountInterval_IsMonthlyForAnythingVitalRegardlessOfCost()
     {
         var item = await ItemAsync("ITEM-CHEAP-VITAL");
@@ -281,7 +281,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(30, row.SuggestedCountIntervalDays);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task CountInterval_IsAnnualForTheLongTail()
     {
         // A dominant item alongside it, so the cheap one genuinely lands in the tail rather than
@@ -305,7 +305,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(180, row.SuggestedCountIntervalDays);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task List_FiltersByClass()
     {
         var vital = await ItemAsync("ITEM-V");
@@ -325,7 +325,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(vital, Assert.Single(result.Value).ItemId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Unclassified_ListsItemsNobodyHasJudged()
     {
         var judged = await ItemAsync("ITEM-JUDGED");
@@ -341,7 +341,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(unjudged, Assert.Single(result.Value).ItemId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Abc_RerunUpdatesTheExistingRowRatherThanAddingASecond()
     {
         var item = await ItemAsync("ITEM-A");
@@ -356,5 +356,7 @@ public class ItemClassificationTests : IDisposable
         Assert.Equal(1, count);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

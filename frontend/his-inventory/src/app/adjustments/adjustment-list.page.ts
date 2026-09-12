@@ -10,6 +10,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { InventoryAdjustmentStatus, InventoryAdjustmentSummary } from './adjustment.models';
 import { AdjustmentService } from './adjustment.service';
@@ -69,6 +70,7 @@ const STATUS_OPTIONS: (InventoryAdjustmentStatus | null)[] = [
         [resultCount]="adjustments().length"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
       >
@@ -150,6 +152,13 @@ export class AdjustmentListPage {
       ? [`${this.translate.instant('common.status')}: ${this.translate.instant('adjustmentStatus.' + status)}`]
       : [];
   });
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/adjustments',
+    name: 'adjustments',
+    params: { status: this.statusFilter() ?? undefined },
+  }));
 
   constructor() {
     this.load();

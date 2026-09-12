@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -181,9 +182,12 @@ public sealed record ListStockParLevelsQuery(
     Guid? ItemId = null,
     ReplenishmentMethod? Method = null,
     bool BreachedOnly = false,
-    bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<StockParLevelDto>>>, IRequirePermission
+    bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<StockParLevelDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:parlevels:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -197,6 +201,7 @@ public sealed class ListStockParLevelsQueryHandler(IApplicationDbContext dbConte
         ListStockParLevelsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.StockParLevels.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, p => p.WarehouseId);
 
         if (!request.IncludeInactive)
             query = query.Where(p => p.IsActive);
@@ -417,9 +422,12 @@ public sealed class RefillKanbanBinCommandHandler(
 public sealed record ListKanbanBinsQuery(
     Guid? WarehouseId = null,
     Guid? ItemId = null,
-    KanbanBinState? State = null) : IQuery<Result<IReadOnlyList<KanbanBinDto>>>, IRequirePermission
+    KanbanBinState? State = null) : IQuery<Result<IReadOnlyList<KanbanBinDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:parlevels:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListKanbanBinsQueryHandler(IApplicationDbContext dbContext)
@@ -429,6 +437,7 @@ public sealed class ListKanbanBinsQueryHandler(IApplicationDbContext dbContext)
         ListKanbanBinsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.KanbanBins.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, b => b.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(b => b.WarehouseId == warehouseId);
@@ -476,13 +485,10 @@ internal static class OnHandLookup
         if (itemIds.Count == 0)
             return [];
 
-        var rows = await dbContext.StockBalances.AsNoTracking()
+        return await dbContext.StockBalances.AsNoTracking()
             .Where(b => itemIds.Contains(b.ItemId) && b.StockStatus == StockStatus.Available)
-            .Select(b => new { b.ItemId, b.WarehouseId, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(r => (r.ItemId, r.WarehouseId))
-            .ToDictionary(g => g.Key, g => g.Sum(r => r.QuantityOnHand));
+            .GroupBy(b => new { b.ItemId, b.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, Quantity = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(b => (b.ItemId, b.WarehouseId), b => b.Quantity, cancellationToken);
     }
 }

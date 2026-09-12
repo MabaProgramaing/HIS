@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -566,9 +567,12 @@ public sealed class DisputeConsignmentConsumptionCommandHandler(IUnitOfWork unit
 // ---- Queries ---------------------------------------------------------------------------------
 
 public sealed record GetConsignmentAgreementByIdQuery(Guid Id)
-    : IQuery<Result<ConsignmentAgreementDto>>, IRequirePermission
+    : IQuery<Result<ConsignmentAgreementDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:consignment:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetConsignmentAgreementByIdQueryHandler(IApplicationDbContext dbContext)
@@ -578,7 +582,7 @@ public sealed class GetConsignmentAgreementByIdQueryHandler(IApplicationDbContex
         GetConsignmentAgreementByIdQuery request, CancellationToken cancellationToken)
     {
         var dto = await ConsignmentProjection
-            .Project(dbContext, dbContext.ConsignmentAgreements.AsNoTracking().Where(a => a.Id == request.Id))
+            .Project(dbContext, dbContext.ConsignmentAgreements.AsNoTracking().Where(a => a.Id == request.Id).InFacility(dbContext, request.FacilityId, a => a.WarehouseId))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null
@@ -594,9 +598,14 @@ public sealed record ListConsignmentAgreementsQuery(
     ConsignmentAgreementStatus? Status = null,
     ConsignmentModel? Model = null,
     Guid? SupplierId = null,
-    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<ConsignmentAgreementDto>>>, IRequirePermission
+    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<ConsignmentAgreementDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:consignment:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListConsignmentAgreementsQueryHandler(IApplicationDbContext dbContext)
@@ -606,6 +615,7 @@ public sealed class ListConsignmentAgreementsQueryHandler(IApplicationDbContext 
         ListConsignmentAgreementsQuery request, CancellationToken cancellationToken)
     {
         var filtered = dbContext.ConsignmentAgreements.AsNoTracking();
+        filtered = filtered.InFacility(dbContext, request.FacilityId, a => a.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
@@ -692,9 +702,14 @@ public sealed record ListConsignmentConsumptionsQuery(
     Guid? AfterId = null,
     int PageSize = 20,
     Guid? AgreementId = null,
-    ConsumedConsignmentStatus? Status = null) : IQuery<Result<CursorPagedResult<ConsignmentConsumptionDto>>>, IRequirePermission
+    ConsumedConsignmentStatus? Status = null) : IQuery<Result<CursorPagedResult<ConsignmentConsumptionDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:consignment:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListConsignmentConsumptionsQueryHandler(IApplicationDbContext dbContext)
@@ -704,6 +719,7 @@ public sealed class ListConsignmentConsumptionsQueryHandler(IApplicationDbContex
         ListConsignmentConsumptionsQuery request, CancellationToken cancellationToken)
     {
         var filtered = dbContext.ConsignmentConsumptions.AsNoTracking();
+        filtered = filtered.InFacility(dbContext, request.FacilityId, c => c.WarehouseId);
 
         if (request.AgreementId is { } agreementId)
             filtered = filtered.Where(c => c.ConsignmentAgreementId == agreementId);

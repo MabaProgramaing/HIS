@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -59,7 +60,9 @@ public sealed record ScanResolutionDto(
     Guid? StockLotId,
     bool LotIsRecallBlocked,
     bool LotIsExpired,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    string? Sscc = null,
+    bool IsLogisticsUnit = false);
 
 // ---- Resolve a scan --------------------------------------------------------------------------
 
@@ -102,6 +105,11 @@ public sealed class ResolveScanQueryHandler(IApplicationDbContext dbContext, IDa
 
         // GTIN first, then the raw string, then the legacy item-level barcode.
         var candidates = new List<string>();
+
+        // The GTIN can come from AI 01, or the whole scan can simply *be* a GTIN — a plain EAN-13 off
+        // a unit carries no application identifiers at all, so the raw string is tried as one too.
+        var scannedGtin = Gs1CheckDigit.NormaliseGtin(gs1.Gtin) ?? Gs1CheckDigit.NormaliseGtin(raw);
+
         if (gs1.Gtin is { Length: > 0 })
         {
             candidates.Add(gs1.Gtin);
@@ -111,7 +119,22 @@ public sealed class ResolveScanQueryHandler(IApplicationDbContext dbContext, IDa
                 candidates.Add(gs1.Gtin[1..]);
         }
 
+        // Registered barcodes hold whatever form was printed, so every zero-padding of the same key
+        // has to be tried: an item registered by its EAN-13 must still resolve from a GTIN-14 scan.
+        foreach (var form in Gs1CheckDigit.EquivalentForms(scannedGtin))
+        {
+            if (!candidates.Contains(form))
+                candidates.Add(form);
+        }
+
         candidates.Add(raw);
+
+        if (gs1.IsLogisticsUnit)
+        {
+            warnings.Add(
+                $"This is a logistics label for pallet {gs1.Sscc}, not a product code. It identifies a "
+                + "shipment rather than an item.");
+        }
 
         var barcode = await dbContext.ItemBarcodes.AsNoTracking()
             .Where(b => b.IsActive && candidates.Contains(b.Code))
@@ -120,6 +143,16 @@ public sealed class ResolveScanQueryHandler(IApplicationDbContext dbContext, IDa
 
         Guid? itemId = barcode?.ItemId;
         var unitsPerScan = barcode?.UnitsPerScan ?? 1m;
+
+        // The item's own GTIN, which is stored normalised, so this is one exact comparison rather than
+        // a search across the printed forms.
+        if (itemId is null && scannedGtin is not null)
+        {
+            itemId = await dbContext.Items.AsNoTracking()
+                .Where(i => i.Gtin == scannedGtin)
+                .Select(i => (Guid?)i.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
 
         if (itemId is null)
         {
@@ -133,8 +166,8 @@ public sealed class ResolveScanQueryHandler(IApplicationDbContext dbContext, IDa
         {
             return Result.Success(new ScanResolutionDto(
                 raw, false, null, null, null, null, 1m,
-                gs1.Gtin, gs1.LotNumber, gs1.ExpiryDate, gs1.SerialNumber,
-                null, false, false, warnings));
+                scannedGtin ?? gs1.Gtin, gs1.LotNumber, gs1.ExpiryDate, gs1.SerialNumber,
+                null, false, false, warnings, gs1.Sscc, gs1.IsLogisticsUnit));
         }
 
         var item = await dbContext.Items.AsNoTracking()
@@ -192,8 +225,8 @@ public sealed class ResolveScanQueryHandler(IApplicationDbContext dbContext, IDa
 
         return Result.Success(new ScanResolutionDto(
             raw, true, item.Id, item.Code, item.Name, item.ArabicName, unitsPerScan,
-            gs1.Gtin, gs1.LotNumber, gs1.ExpiryDate, gs1.SerialNumber,
-            stockLotId, recallBlocked, expired, warnings));
+            scannedGtin ?? gs1.Gtin, gs1.LotNumber, gs1.ExpiryDate, gs1.SerialNumber,
+            stockLotId, recallBlocked, expired, warnings, gs1.Sscc, gs1.IsLogisticsUnit));
     }
 }
 
@@ -301,7 +334,7 @@ public sealed class DeactivateItemBarcodeCommandHandler(IUnitOfWork unitOfWork, 
 }
 
 public sealed record ListItemBarcodesQuery(Guid? ItemId = null, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<ItemBarcodeDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ItemBarcodeDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:barcodes:read";
 }
@@ -425,7 +458,7 @@ public sealed class SetDefaultLabelTemplateCommandHandler(IUnitOfWork unitOfWork
 }
 
 public sealed record ListLabelTemplatesQuery(LabelPurpose? Purpose = null, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<LabelTemplateDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<LabelTemplateDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:labels:read";
 }

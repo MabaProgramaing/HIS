@@ -3,7 +3,6 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.CreateSupplier;
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.SetSupplierActive;
 using GreenLand.Application.Features.Inventory.Suppliers.Commands.UpdateSupplier;
-using GreenLand.Application.Features.Inventory.Suppliers.Queries.GetSupplierScorecard;
 using GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSuppliers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -71,17 +70,16 @@ public sealed class SuppliersController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Computes this supplier's data-derived scorecard: delivery timeliness, order fulfillment
-    /// completeness, and price consistency, each computed live from purchase order/goods receipt
-    /// history. Any criterion with no computable data is flagged HasSufficientData=false rather than
-    /// shown as a fabricated score.
+    /// Retired. The all-time scorecard this answered was one of two supplier calculations that had
+    /// already diverged once; the one that remains is <c>GET /inventory/supplier-scorecards</c>,
+    /// which takes <c>supplierId</c> and a period. Answers 410 for one release so a stale client
+    /// learns where to go rather than seeing a bare 404.
     /// </summary>
     [HttpGet("{id:guid}/scorecard")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> GetScorecard(Guid id, CancellationToken cancellationToken)
-    {
-        var result = await sender.Send(new GetSupplierScorecardQuery(id), cancellationToken);
-        return result.ToActionResult(this);
-    }
+    [ProducesResponseType(StatusCodes.Status410Gone, Type = typeof(ProblemDetails))]
+    public IActionResult GetScorecard(Guid id) =>
+        Problem(
+            statusCode: StatusCodes.Status410Gone,
+            title: "Endpoint retired",
+            detail: $"Use GET /api/v1/inventory/supplier-scorecards?supplierId={id}&periodStart=...&periodEnd=... (one scorecard, one calculation).");
 }

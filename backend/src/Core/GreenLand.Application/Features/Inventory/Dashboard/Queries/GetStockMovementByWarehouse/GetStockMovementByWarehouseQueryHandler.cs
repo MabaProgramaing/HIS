@@ -34,25 +34,24 @@ public sealed class GetStockMovementByWarehouseQueryHandler(IApplicationDbContex
 
         var warehouseIds = warehouses.Select(w => w.Id).ToList();
 
-        // Materialize first, then apply the date-range filter in memory -- DateTimeOffset range
-        // comparisons against a literal don't translate on the SQLite test provider (see
-        // GetIssuesListQueryHandler for the same workaround).
-        var transactions = await dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => warehouseIds.Contains(t.WarehouseId))
-            .Select(t => new { t.WarehouseId, t.Type, t.Quantity, t.CreatedAt })
-            .ToListAsync(cancellationToken);
-
-        var periodTransactions = transactions.Where(t => t.CreatedAt >= periodStart).ToList();
-
-        var movementsByWarehouse = periodTransactions
+        // Filtered and aggregated in the database: one row per warehouse, rather than every
+        // transaction in every active warehouse pulled into memory to be dated afterwards. SQLite --
+        // which only the test fixture uses -- can translate neither the DateTimeOffset comparison
+        // nor a call to IsInbound, hence the array membership test and the Postgres-backed tests.
+        var movementsByWarehouse = await dbContext.InventoryTransactions.AsNoTracking()
+            .Where(t => warehouseIds.Contains(t.WarehouseId) && t.CreatedAt >= periodStart)
             .GroupBy(t => t.WarehouseId)
-            .ToDictionary(
-                g => g.Key,
-                g => new
-                {
-                    TotalInboundQuantity = g.Where(t => InventoryTransaction.IsInbound(t.Type)).Sum(t => t.Quantity),
-                    TotalOutboundQuantity = g.Where(t => !InventoryTransaction.IsInbound(t.Type)).Sum(t => t.Quantity)
-                });
+            .Select(g => new
+            {
+                WarehouseId = g.Key,
+                TotalInboundQuantity = g
+                    .Where(t => InventoryTransaction.InboundTypes.Contains(t.Type))
+                    .Sum(t => t.Quantity),
+                TotalOutboundQuantity = g
+                    .Where(t => !InventoryTransaction.InboundTypes.Contains(t.Type))
+                    .Sum(t => t.Quantity),
+            })
+            .ToDictionaryAsync(g => g.WarehouseId, cancellationToken);
 
         var result = warehouses
             .Select(w =>

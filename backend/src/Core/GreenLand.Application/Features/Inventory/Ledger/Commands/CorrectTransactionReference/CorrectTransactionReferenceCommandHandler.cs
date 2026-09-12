@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Inventory.Ledger.Commands.CorrectTransactionReference;
 
 /// <summary>
-/// Reads and saves through IApplicationDbContext directly (like ReverseInventoryTransactionCommandHandler)
-/// rather than the generic repository -- GetByIdAsync there returns an AsNoTracking instance, and
-/// re-attaching it via Repository.Update() would collide with the transaction already being tracked in
-/// this scope's DbContext when a Post and a Correct run back-to-back (e.g. through the pipeline).
-/// Tracked EF change detection persists the mutation on SaveChangesAsync without a separate Update call.
+/// Reads and saves through IApplicationDbContext directly (like ReverseInventoryTransactionCommandHandler).
+/// Written this way when the generic repository handed back a detached copy that Repository.Update()
+/// then collided with, if a Post and a Correct ran back-to-back in one scope; the repository now
+/// returns the tracked instance, so either style is safe, and tracked change detection persists the
+/// mutation on SaveChangesAsync without a separate Update call.
 /// </summary>
 public sealed class CorrectTransactionReferenceCommandHandler(IApplicationDbContext dbContext)
     : IRequestHandler<CorrectTransactionReferenceCommand, Result>

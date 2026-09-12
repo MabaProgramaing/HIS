@@ -35,7 +35,7 @@
 
 .audit-log__action {
   display: inline-block;
-  padding: 0.1875rem 0.625rem;
+  padding: var(--gl-space-1) var(--gl-space-3);
   border-radius: var(--gl-radius-full);
   background: var(--gl-color-surface);
   border: 1px solid var(--gl-color-border);

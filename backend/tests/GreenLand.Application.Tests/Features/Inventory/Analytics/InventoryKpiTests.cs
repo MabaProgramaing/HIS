@@ -11,9 +11,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Analytics;
 /// zero, because "nothing measured" and "measured zero" mean opposite things and only one of them is
 /// an achievement.
 /// </summary>
-public class InventoryKpiTests : IDisposable
+public class InventoryKpiTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
 
     private readonly Guid _warehouseId;
     private readonly Guid _categoryId;
@@ -97,7 +97,7 @@ public class InventoryKpiTests : IDisposable
     private static InventoryKpiDto Kpi(InventoryKpiReportDto report, string key) =>
         report.Kpis.Single(k => k.Key == key);
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task AnEmptyWarehouse_ReportsNullsRatherThanZeroes()
     {
         // Nothing has been measured, which is not the same as measuring zero.
@@ -109,7 +109,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Null(Kpi(report, "stockAvailability").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task EveryRatioCarriesItsNumeratorAndDenominator()
     {
         // A percentage without its basis misleads: 100% of two items is not 100% of two thousand.
@@ -126,7 +126,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal(1m, availability.Denominator);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Availability_CountsItemsAtOrAboveTheirMinimum()
     {
         var stocked = await ItemAsync("ITEM-OK", minQuantity: 10m);
@@ -143,7 +143,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal(50m, availability.Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Turnover_IsAnnualisedSoAQuarterDoesNotLookLikeACollapse()
     {
         var item = await ItemAsync("ITEM-A");
@@ -164,7 +164,7 @@ public class InventoryKpiTests : IDisposable
             $"expected roughly 4 turns annualised, got {turnover.Value}");
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task DaysOfStock_IsNullWhenNothingWasConsumed()
     {
         // The stock would last forever, which is not a number worth printing.
@@ -177,7 +177,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Null(Kpi(report, "daysOfStock").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task DaysOfStock_ReflectsTheObservedConsumptionRate()
     {
         var item = await ItemAsync("ITEM-A");
@@ -193,7 +193,7 @@ public class InventoryKpiTests : IDisposable
         Assert.True(days.Value > 360m && days.Value < 370m, $"expected about a year of cover, got {days.Value}");
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ExpiryWriteOffRate_MeasuresWhatWasLostAgainstWhatLeftTheShelf()
     {
         var item = await ItemAsync("ITEM-A");
@@ -209,7 +209,7 @@ public class InventoryKpiTests : IDisposable
         Assert.False(rate.HigherIsBetter);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task DisposalRate_CountsEveryDisposalNotJustExpiry()
     {
         var item = await ItemAsync("ITEM-A");
@@ -225,7 +225,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal(20m, Kpi(report, "disposalRate").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task UnusableShare_CountsStockThatIsPresentButCannotBeIssued()
     {
         var item = await ItemAsync("ITEM-A");
@@ -237,7 +237,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal(25m, Kpi(report, "unusableStockShare").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockValue_UsesTheMostRecentRecordedReceiptCost()
     {
         var item = await ItemAsync("ITEM-A");
@@ -251,7 +251,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal(400m, Kpi(report, "stockValue").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ItemsWithNoRecordedCost_ContributeNothingRatherThanAGuess()
     {
         var item = await ItemAsync("ITEM-NOCOST");
@@ -262,7 +262,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Null(Kpi(report, "stockValue").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task WriteOffs_AreRankedByValueNotQuantity()
     {
         // Ten expensive units matter more than a hundred cheap ones.
@@ -283,7 +283,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal(5000m, report.TopExpiryWriteOffs[0].EstimatedValue);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SlowMoving_ListsNeverIssuedItemsFirst()
     {
         var moving = await ItemAsync("ITEM-MOVING");
@@ -301,7 +301,7 @@ public class InventoryKpiTests : IDisposable
         Assert.NotNull(report.SlowMovingItems[1].DaysOfStock);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task MovementOutsideThePeriodIsExcluded()
     {
         var item = await ItemAsync("ITEM-A");
@@ -317,7 +317,7 @@ public class InventoryKpiTests : IDisposable
         Assert.NotNull(Kpi(report, "stockValue").Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task RefusesAPeriodThatEndsBeforeItStarts()
     {
         var result = await new GetInventoryKpisQueryHandler(_fixture.DbContext).Handle(
@@ -328,7 +328,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Equal("Kpi.InvalidPeriod", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task WarehouseFilterNarrowsEveryFigure()
     {
         var other = Warehouse.Create("WH2", "Warehouse Two");
@@ -348,5 +348,7 @@ public class InventoryKpiTests : IDisposable
         Assert.Empty(report.SlowMovingItems);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

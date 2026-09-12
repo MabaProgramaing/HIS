@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
@@ -70,6 +71,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -207,6 +209,13 @@ export class CycleCountListPage {
 
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/cycle-counts',
+    name: 'cycle-counts',
+    params: { warehouseId: this.warehouseId() ?? undefined, status: this.status() ?? undefined, search: this.search() || undefined },
+  }));
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));

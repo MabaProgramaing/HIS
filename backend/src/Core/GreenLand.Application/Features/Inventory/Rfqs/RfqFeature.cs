@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -200,7 +201,7 @@ internal static class RfqMutation
 
 // ---- Queries --------------------------------------------------------------------------
 
-public sealed record ListRfqsQuery(string? Status = null) : IQuery<Result<IReadOnlyList<RfqSummaryDto>>>, IRequirePermission
+public sealed record ListRfqsQuery(string? Status = null) : IQuery<Result<IReadOnlyList<RfqSummaryDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:rfqs:read";
 }

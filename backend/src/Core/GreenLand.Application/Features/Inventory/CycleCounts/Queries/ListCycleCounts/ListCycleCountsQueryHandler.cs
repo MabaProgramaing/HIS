@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.CycleCounts.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class ListCycleCountsQueryHandler(IApplicationDbContext dbContext)
         ListCycleCountsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.CycleCounts.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, c => c.WarehouseId);
 
         if (request.WarehouseId is not null)
             query = query.Where(c => c.WarehouseId == request.WarehouseId);

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ListExportRequest, ListExportService } from './list-export.service';
 import { ButtonModule } from 'primeng/button';
 
 /**
@@ -82,6 +83,21 @@ import { ButtonModule } from 'primeng/button';
             />
           </div>
         }
+
+        @if (exportRequest(); as request) {
+          <!-- The whole filtered list from the server, not the rows on screen: see ListExportService. -->
+          <p-button
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            icon="pi pi-download"
+            [label]="'common.exportCsv' | translate"
+            [loading]="exportService.exporting()"
+            [disabled]="loading() || resultCount() === 0"
+            (onClick)="exportService.download(request)"
+          />
+        }
       </div>
     }
 
@@ -144,6 +160,11 @@ export class InventoryListPageComponent {
    * is what makes an unexpectedly short list explicable rather than alarming.
    */
   readonly filterSummary = input<readonly string[]>([]);
+
+  /** When set, the result bar offers Export CSV: the same list, every row, from the server. */
+  readonly exportRequest = input<ListExportRequest | null>(null);
+
+  protected readonly exportService = inject(ListExportService);
 
   readonly loadMore = output<void>();
   readonly retry = output<void>();

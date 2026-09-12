@@ -1,44 +1,30 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.item-form {
-  @include page.shell;
-  max-width: 48rem;
-}
-
-.item-form__header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--gl-space-1);
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-2xl);
-    font-weight: 700;
-  }
-}
-
-.item-form__subtitle {
-  margin: 0;
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
+// The page shell, header, subtitle and action bar are owned by <his-inventory-form-page>, the same
+// frame the other form pages use. Only what is specific to this form lives here.
 
 .item-form__form {
   @include layout.form-stack;
-}
-
-.item-form__section-hint {
-  margin: -0.25rem 0 0;
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
 }
 
 .item-form__row {
   @include layout.form-row;
 }
 
+.item-form__section-hint,
+.item-form__hint {
+  @include page.field-hint;
+}
+
+.item-form__error {
+  @include page.field-hint;
+  color: var(--gl-color-danger);
+}
+
+// An explicit marker span rather than forms.field-required's ::after, because the asterisk has to
+// sit inside the .inventory-field flex row next to the label text (see styles.scss), and a
+// pseudo-element on the label lands after the input instead.
 .item-form__required {
   color: var(--gl-color-danger);
   margin-inline-start: 0.15em;
@@ -50,11 +36,28 @@
   gap: var(--gl-space-6);
 }
 
-.item-form__actions {
-  display: flex;
-  justify-content: flex-end;
+.item-form__conversion-actions {
+  @include layout.actions-col;
+}
+
+.item-form__conversions-empty {
+  @include page.field-hint;
+  text-align: center;
+  padding-block: var(--gl-space-4);
+}
+
+// Fixed tracks so the same field lands in the same place on every line, the add button in its own
+// auto column at the end -- the same shape as adjustment-form__line.
+.item-form__conversion-add {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7rem, 1fr) minmax(9rem, 1fr) minmax(10rem, 1fr) auto;
   gap: var(--gl-space-3);
-  margin-top: var(--gl-space-2);
-  padding-top: var(--gl-space-4);
-  border-top: 1px solid var(--gl-color-border);
+  align-items: end;
+  width: 100%;
+}
+
+@media (max-width: 60rem) {
+  .item-form__conversion-add {
+    grid-template-columns: 1fr 1fr;
+  }
 }

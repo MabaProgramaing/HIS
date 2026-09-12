@@ -4034,6 +4034,9 @@ Verified: `nx lint/test/build --projects=his-inventory` clean, including the `an
   his-inventory` was not attempted here since Phase 12 is explicitly reserved for "real browser
   verification attempt," so this phase relied on build/lint/test plus careful template/logic review
   only, consistent with how Phases 1-9 were each verified.
+- *Superseded 2026-09-12 (HIS-035): the Phase 9 calculator, its two queries and DTO were removed in favour of the
+  period scorecard (`SupplierPerformance/SupplierScorecardFeature.cs`); the entry below is history. See
+  `docs/backend/Inventory/SUPPLIER-SCORECARD.md`.*
 - **Phase 9 of the 12-phase roadmap: supplier evaluation/scorecarding.** A live-computed report, not a
   persisted entity -- the plan's literal phrasing said "Add a SupplierEvaluation entity," but every
   criterion here is cheap to recompute from `PurchaseOrder`/`PurchaseOrderLine`/`GoodsReceipt`/

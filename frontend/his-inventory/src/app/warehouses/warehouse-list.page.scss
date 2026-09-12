@@ -37,9 +37,9 @@
 }
 
 .warehouse-page__hint {
-  margin: 0 0 var(--gl-space-4);
+  @include page.field-hint;
+  margin-block-end: var(--gl-space-4);
   font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
 }
 
 .warehouse-page__form {
@@ -51,13 +51,11 @@
   margin-inline-start: 0.15em;
 }
 
-// Deliberately a fixed two-column grid rather than the shared control-grid: this is a dialog form
-// whose fields pair up by meaning, and one of them spans both columns. An auto-fit track list would
-// vary the column count and break that pairing.
+// layout.form-row, the fixed two-column grid, rather than the auto-fit control-grid: this is a
+// dialog form whose fields pair up by meaning, and one of them spans both columns. An auto-fit
+// track list would vary the column count and break that pairing.
 .warehouse-page__grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gl-space-3);
+  @include layout.form-row;
 
   .warehouse-page__field--span-2 {
     grid-column: 1 / -1;

@@ -389,9 +389,12 @@ public sealed class CancelDisposalRequestCommandHandler(IUnitOfWork unitOfWork, 
 
 // ---- Queries ---------------------------------------------------------------------------------
 
-public sealed record GetDisposalRequestByIdQuery(Guid Id) : IQuery<Result<DisposalRequestDto>>, IRequirePermission
+public sealed record GetDisposalRequestByIdQuery(Guid Id) : IQuery<Result<DisposalRequestDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:disposals:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetDisposalRequestByIdQueryHandler(IApplicationDbContext dbContext)
@@ -399,8 +402,9 @@ public sealed class GetDisposalRequestByIdQueryHandler(IApplicationDbContext dbC
 {
     public async Task<Result<DisposalRequestDto>> Handle(GetDisposalRequestByIdQuery request, CancellationToken cancellationToken)
     {
-        var dto = await DisposalProjection.Query(dbContext)
-            .Where(d => d.Id == request.Id)
+        var dto = await DisposalProjection.Project(dbContext, dbContext.DisposalRequests.AsNoTracking()
+                .Where(d => d.Id == request.Id)
+                .InFacility(dbContext, request.FacilityId, d => d.WarehouseId))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null
@@ -416,9 +420,14 @@ public sealed record ListDisposalRequestsQuery(
     DisposalRequestStatus? Status = null,
     DisposalReason? Reason = null,
     Guid? WarehouseId = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<DisposalRequestDto>>>, IRequirePermission
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<DisposalRequestDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:disposals:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListDisposalRequestsQueryHandler(IApplicationDbContext dbContext)
@@ -431,6 +440,7 @@ public sealed class ListDisposalRequestsQueryHandler(IApplicationDbContext dbCon
         // projected DTO makes the provider try to translate a comparison against a constructed
         // object, which it cannot do.
         var filtered = dbContext.DisposalRequests.AsNoTracking();
+        filtered = filtered.InFacility(dbContext, request.FacilityId, d => d.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

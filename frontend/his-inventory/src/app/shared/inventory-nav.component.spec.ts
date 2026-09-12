@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PermissionService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
-import { InventoryAlertsService } from './inventory-alerts.service';
 import { InventoryNavComponent } from './inventory-nav.component';
+import { NavBadgeService } from './nav-badge.service';
 
 /**
  * The nav shipped with all 45 links visible to everyone, which was survivable only because every
@@ -15,6 +15,13 @@ import { InventoryNavComponent } from './inventory-nav.component';
  * the section into the one above it, which reads as a layout bug rather than a permissions one.
  */
 describe('InventoryNavComponent', () => {
+  const badgeService = {
+    ensurePolling: () => undefined,
+    counts: () => counts,
+    badge: (key: string) => (counts as Record<string, number> | null)?.[key] || undefined,
+  };
+  let counts: Record<string, number> | null = null;
+
   function createWith(codes: string[]) {
     const permissions = new Set(codes);
 
@@ -24,7 +31,7 @@ describe('InventoryNavComponent', () => {
         provideRouter([]),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: PermissionService, useValue: { hasPermission: (c: string) => permissions.has(c) } },
-        { provide: InventoryAlertsService, useValue: { ensureLoaded: () => undefined, shortageCount: () => 0, expiringStockCount: () => 0 } },
+        { provide: NavBadgeService, useValue: badgeService },
       ],
     });
 
@@ -32,10 +39,13 @@ describe('InventoryNavComponent', () => {
     fixture.detectChanges();
 
     // `items` is protected; bracket access is the standard way to read it without widening the API.
-    return (fixture.componentInstance as unknown as { items: () => { routerLink: string; group?: string }[] })['items']();
+    return (fixture.componentInstance as unknown as { items: () => { routerLink: string; group?: string; badge?: number }[] })['items']();
   }
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    counts = null;
+    TestBed.resetTestingModule();
+  });
 
   it('shows nothing to a user holding no inventory permissions', () => {
     expect(createWith([])).toHaveLength(0);
@@ -81,5 +91,27 @@ describe('InventoryNavComponent', () => {
     // Master Data and Procurement — two sections, two headings, no repeats.
     expect(headings).toHaveLength(2);
     expect(new Set(headings).size).toBe(2);
+  });
+
+  it('badges a queue entry with its count and leaves non-queue entries unbadged', () => {
+    counts = { receiptsAwaitingInspection: 4, asnsAnnounced: 0 };
+
+    const items = createWith(['inventory:goods-receipts:read', 'inventory:asn:read', 'inventory:items:read']);
+
+    expect(items.find((i) => i.routerLink === '/goods-receipts')?.badge).toBe(4);
+    // Zero is no badge: gl-module-nav never renders "0".
+    expect(items.find((i) => i.routerLink === '/asns')?.badge).toBeUndefined();
+    expect(items.find((i) => i.routerLink === '/items')?.badge).toBeUndefined();
+  });
+
+  it('renders the eight workflow sections for a user who can see one entry in each', () => {
+    const items = createWith([
+      'inventory:dashboard:read', 'inventory:items:read', 'inventory:requisitions:read', 'inventory:goods-receipts:read',
+      'inventory:issues:read', 'inventory:cycle-counts:read', 'inventory:reports:read', 'inventory:analytics:read',
+    ]);
+
+    const headings = items.filter((i) => i.group).map((i) => i.group as string);
+
+    expect(new Set(headings).size).toBe(8);
   });
 });

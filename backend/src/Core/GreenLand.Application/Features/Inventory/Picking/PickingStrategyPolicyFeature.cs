@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -205,7 +206,7 @@ public sealed class DeactivatePickingStrategyPolicyCommandHandler(IUnitOfWork un
 }
 
 public sealed record ListPickingStrategyPoliciesQuery(bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<PickingStrategyPolicyDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PickingStrategyPolicyDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:picking-policies:read";
 }

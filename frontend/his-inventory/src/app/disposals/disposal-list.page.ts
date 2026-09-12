@@ -6,7 +6,6 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,8 +13,10 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { createStatusTotals } from '../shared/status-totals';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
@@ -55,11 +56,11 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryListPageComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -112,6 +113,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -231,14 +233,17 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
 
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'disposals.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'disposals.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="disposal-list__form">
+        <div [formGroup]="createForm" class="disposal-list__form">
           <label class="inventory-field" for="disposal-item">
             {{ 'common.item' | translate }}
             <p-select
@@ -319,33 +324,19 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'disposals.createHint' | translate }}
           </p-message>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'disposals.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="disposing() !== null"
         (visibleChange)="onDisposeDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'disposals.recordDestruction' | translate"
+        [saving]="submitting()"
+        [submitLabel]="'disposals.confirmDestruction' | translate"
+        (submitted)="submitDispose()"
+        (cancelled)="closeDisposeDialog()"
       >
-        <form [formGroup]="disposeForm" (ngSubmit)="submitDispose()" class="disposal-list__form">
+        <div [formGroup]="disposeForm" class="disposal-list__form">
           <p-message severity="warn" [closable]="false">
             {{ 'disposals.disposeWarning' | translate }}
           </p-message>
@@ -359,24 +350,8 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             {{ 'disposals.witness' | translate }}
             <input id="dispose-witness" pInputText formControlName="witnessedByUserId" />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeDisposeDialog()"
-            />
-            <p-button
-              type="submit"
-              severity="danger"
-              [loading]="submitting()"
-              [label]="'disposals.confirmDestruction' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './disposal-list.page.scss',
 })
@@ -507,6 +482,13 @@ export class DisposalListPage {
 
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/disposals',
+    name: 'disposals',
+    params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, reason: this.reasonFilter() ?? undefined },
+  }));
 
   constructor() {
     this.load(true);

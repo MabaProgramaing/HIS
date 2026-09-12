@@ -61,7 +61,7 @@ public class GetStockValuationQueryHandlerTests : IDisposable
 
     private async Task RecordReceiptCostAsync(Guid itemId, decimal quantity, decimal? unitCost, DateTimeOffset receivedAt)
     {
-        var po = PurchaseOrder.Create($"PO-{Guid.NewGuid():N}", _supplierId, _warehouseId);
+        var po = PurchaseOrder.Create($"PO-{Guid.NewGuid():N}"[..24], _supplierId, _warehouseId);
         po.AddLine(itemId, quantity);
         po.Submit();
         po.Approve();

@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetConsumptionTrend;
+using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts;
 using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetStockMovementByWarehouse;
 using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetTopConsumedItems;
 using MediatR;
@@ -57,6 +58,19 @@ public sealed class InventoryDashboardController(ISender sender) : ControllerBas
     {
         var query = new GetStockMovementByWarehouseQuery(monthsBack == 0 ? 3 : monthsBack);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// The counts behind the sidebar badges: how much is waiting in each queue. One cheap, cached
+    /// (30 s), facility-scoped read, polled by every page of the module, so it is deliberately not a
+    /// report -- each number is a status count that matches the corresponding list's queue filter.
+    /// </summary>
+    [HttpGet("nav-counts")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetNavCounts([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetNavCountsQuery { FacilityId = facilityId }, cancellationToken);
         return result.ToActionResult(this);
     }
 }

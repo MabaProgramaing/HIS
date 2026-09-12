@@ -22,10 +22,9 @@ public class SetItemActiveCommandHandlerTests : IDisposable
 
         _itemId = item.Id;
 
-        // GenericRepository.GetByIdAsync returns AsNoTracking() but Update() re-attaches -- that
-        // conflicts with this seeded `item` still being tracked from the Add/SaveChanges above.
-        // This is a real bug in the shared repository (tracked in doc.md), not something to fix
-        // here -- clearing the tracker keeps these tests representative of a fresh request scope.
+        // A fresh request scope starts with an empty tracker; clearing keeps these tests representative
+        // of one. (GetByIdAsync used to return a detached copy that Update() then collided with -- fixed
+        // in the repository, see GenericRepositoryTests -- so this is hygiene now, not a workaround.)
         _fixture.DbContext.ChangeTracker.Clear();
     }
 

@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Inventory.CycleCounts.Commands.CancelCycleC
 using GreenLand.Application.Features.Inventory.CycleCounts.Commands.CompleteCycleCount;
 using GreenLand.Application.Features.Inventory.CycleCounts.Commands.CreateCycleCount;
 using GreenLand.Application.Features.Inventory.CycleCounts.Commands.RecordCycleCountLines;
+using GreenLand.Application.Features.Inventory.CycleCounts.Commands.SeedCycleCountFromRfidReads;
 using GreenLand.Application.Features.Inventory.CycleCounts.Commands.StartCycleCount;
 using GreenLand.Application.Features.Inventory.CycleCounts.Queries.GetCycleCountById;
 using GreenLand.Application.Features.Inventory.CycleCounts.Queries.ListCycleCounts;
@@ -103,6 +104,24 @@ public sealed class CycleCountsController(ISender sender) : ControllerBase
     }
 
     /// <summary>
+    /// Seeds an in-progress cycle count from the RFID reads taken at a location (or anywhere in the
+    /// count's warehouse) inside a time window: every bound tag seen counts as one unit of what it is
+    /// bound to, recorded as the line's counted quantity, and tags that could not be counted come back
+    /// as exceptions. Idempotent for the same window.
+    /// </summary>
+    [HttpPost("{id:guid}/seed-from-rfid")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> SeedFromRfid(Guid id, [FromBody] SeedCycleCountFromRfidReadsBody body, CancellationToken cancellationToken)
+    {
+        var command = new SeedCycleCountFromRfidReadsCommand(id, body.LocationId, body.From, body.To);
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
     /// Completes an in-progress cycle count. Fails with 400 if any line still has no counted
     /// quantity. For every line whose counted quantity differs from its expected snapshot, posts a
     /// PositiveAdjustment/NegativeAdjustment ledger transaction tagged back to this cycle count.
@@ -134,3 +153,5 @@ public sealed class CycleCountsController(ISender sender) : ControllerBase
 public sealed record StartCycleCountRequest(bool ResnapshotExpectedQuantities);
 
 public sealed record RecordCycleCountLinesBody(IReadOnlyList<RecordCycleCountLineInput> Lines);
+
+public sealed record SeedCycleCountFromRfidReadsBody(Guid? LocationId, DateTimeOffset From, DateTimeOffset To);

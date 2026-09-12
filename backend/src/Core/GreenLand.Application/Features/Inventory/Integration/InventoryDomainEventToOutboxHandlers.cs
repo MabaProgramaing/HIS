@@ -164,6 +164,28 @@ public sealed class QualityInspectionCompletedToOutboxHandler(
     }
 }
 
+public sealed class QualityInspectionReversedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<QualityInspectionReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<QualityInspectionReversedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.QualityInspectionReversed, "QualityInspection", e.QualityInspectionId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
+                    ["goodsReceiptNumber"] = e.GoodsReceiptNumber,
+                    ["acceptedQuantityReversed"] = e.AcceptedQuantityReversed.ToString(CultureInfo.InvariantCulture),
+                    ["rejectedQuantityReversed"] = e.RejectedQuantityReversed.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
 public sealed class QualityAcceptedToOutboxHandler(
     IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
     : INotificationHandler<DomainEventNotification<QualityAcceptedDomainEvent>>
@@ -884,6 +906,7 @@ public sealed class InventoryCostPostedToOutboxHandler(
                     ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
                     ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
                     ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
+                    ["direction"] = e.Direction.ToString(),
                     ["currencyCode"] = e.CurrencyCode,
                 },
                 correlation, currentUser),
@@ -998,6 +1021,50 @@ public sealed class StockExpiredToOutboxHandler(
                     ["lotNumber"] = e.LotNumber ?? string.Empty,
                     ["expiryDate"] = e.ExpiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["quantityExpired"] = e.QuantityExpired.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class AdvanceShippingNoticeAnnouncedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<AdvanceShippingNoticeAnnouncedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<AdvanceShippingNoticeAnnouncedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.AdvanceShippingNoticeAnnounced, "AdvanceShippingNotice", e.AdvanceShippingNoticeId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["supplierId"] = e.SupplierId.ToString(),
+                    ["warehouseId"] = e.WarehouseId.ToString(),
+                    ["expectedArrivalDate"] = e.ExpectedArrivalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["lineCount"] = e.LineCount.ToString(CultureInfo.InvariantCulture),
+                    ["totalAnnouncedQuantity"] = e.TotalAnnouncedQuantity.ToString(CultureInfo.InvariantCulture),
+                },
+                correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+public sealed class AdvanceShippingNoticeReceivedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<AdvanceShippingNoticeReceivedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<AdvanceShippingNoticeReceivedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        return publisher.PublishAsync(
+            Envelope.Build(InventoryEventTypes.AdvanceShippingNoticeReceived, "AdvanceShippingNotice", e.AdvanceShippingNoticeId, e.OccurredOn,
+                new Dictionary<string, string>
+                {
+                    ["number"] = e.Number,
+                    ["purchaseOrderId"] = e.PurchaseOrderId.ToString(),
+                    ["goodsReceiptId"] = e.GoodsReceiptId.ToString(),
                 },
                 correlation, currentUser),
             cancellationToken);

@@ -12,6 +12,7 @@ import { InventoryFormDialogComponent } from './inventory-form-dialog.component'
       [size]="size()"
       [saving]="saving()"
       [error]="error()"
+      [readonly]="readonly()"
       (submitted)="submitCount = submitCount + 1"
       (cancelled)="cancelCount = cancelCount + 1"
     >
@@ -24,6 +25,7 @@ class HostComponent {
   readonly size = signal<'standard' | 'wide'>('standard');
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly readonly = signal(false);
   submitCount = 0;
   cancelCount = 0;
 }
@@ -82,6 +84,18 @@ describe('InventoryFormDialogComponent', () => {
     fixture.componentInstance.open.set(false);
     fixture.detectChanges();
     expect(fixture.componentInstance.cancelCount).toBe(0);
+  });
+
+  it('drops the primary button and says Close when readonly', () => {
+    // A view shares the frame with the form that edits the same record, so it must not offer a
+    // Save that does nothing -- and "Cancel" on a view implies an edit that never happened.
+    fixture.componentInstance.readonly.set(true);
+    fixture.detectChanges();
+
+    const buttons = document.querySelectorAll('.inventory-dialog-actions p-button button');
+    expect(buttons).toHaveLength(1);
+    // No catalogue is loaded here, so the pipe echoes the key; the key itself names the intent.
+    expect(buttons[0].textContent).toMatch(/close/i);
   });
 
   it('reports cancellation and closes itself', () => {

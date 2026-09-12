@@ -67,11 +67,10 @@ public sealed class GetStockAgingQueryHandler(IApplicationDbContext dbContext)
         if (request.WarehouseId is { } warehouseId)
             balanceQuery = balanceQuery.Where(b => b.WarehouseId == warehouseId);
 
-        var balances = (await balanceQuery
-                .Select(b => new { b.ItemId, b.WarehouseId, b.QuantityOnHand })
-                .ToListAsync(cancellationToken))
-            .GroupBy(b => (b.ItemId, b.WarehouseId))
-            .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityOnHand));
+        var balances = await balanceQuery
+            .GroupBy(b => new { b.ItemId, b.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, QuantityOnHand = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(b => (b.ItemId, b.WarehouseId), b => b.QuantityOnHand, cancellationToken);
 
         if (balances.Count == 0)
             return Result.Success(new StockAgingReportDto([], 0m, 0m));
@@ -80,16 +79,17 @@ public sealed class GetStockAgingQueryHandler(IApplicationDbContext dbContext)
         var warehouseIds = balances.Keys.Select(k => k.WarehouseId).Distinct().ToList();
 
         // Inbound movements, oldest first, so quantity can be aged against the receipts that
-        // actually brought it in rather than against a single arbitrary date.
+        // actually brought it in rather than against a single arbitrary date. The rows themselves are
+        // what the bucket walk below consumes, so they are fetched -- but only the inbound, non-status
+        // ones, already in order, rather than every movement of the scope.
         var receipts = (await dbContext.InventoryTransactions.AsNoTracking()
                 .Where(t => itemIds.Contains(t.ItemId) && warehouseIds.Contains(t.WarehouseId))
-                .Select(t => new { t.ItemId, t.WarehouseId, t.Type, t.Quantity, t.CreatedAt })
+                .Where(t => InventoryTransaction.InboundTypes.Contains(t.Type) && !InventoryTransaction.StatusMoveTypes.Contains(t.Type))
+                .OrderBy(t => t.CreatedAt)
+                .Select(t => new { t.ItemId, t.WarehouseId, t.Quantity, t.CreatedAt })
                 .ToListAsync(cancellationToken))
-            .Where(t => InventoryTransaction.IsInbound(t.Type) && !InventoryTransaction.IsStatusMove(t.Type))
             .GroupBy(t => (t.ItemId, t.WarehouseId))
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderBy(t => t.CreatedAt).Select(t => (t.Quantity, t.CreatedAt)).ToList());
+            .ToDictionary(g => g.Key, g => g.Select(t => (t.Quantity, t.CreatedAt)).ToList());
 
         var items = await dbContext.Items.AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
@@ -221,28 +221,23 @@ public sealed class GetInventoryTurnoverQueryHandler(IApplicationDbContext dbCon
         if (request.WarehouseId is { } warehouseId)
             transactionQuery = transactionQuery.Where(t => t.WarehouseId == warehouseId);
 
-        // Materialized before the date filter: SQLite cannot compare DateTimeOffset in a WHERE.
-        var transactions = (await transactionQuery
-                .Select(t => new { t.ItemId, t.Type, t.Quantity, t.CreatedAt })
-                .ToListAsync(cancellationToken))
-            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to)
-            .ToList();
-
-        var consumedByItem = transactions
-            .Where(t => t.Type == InventoryTransactionType.Issue)
+        // Filtered and totalled in the database. This used to read the whole InventoryTransactions
+        // table and then keep the period, and only issues within it were ever used.
+        var consumedByItem = await transactionQuery
+            .Where(t => t.Type == InventoryTransactionType.Issue && t.CreatedAt >= from && t.CreatedAt <= to)
             .GroupBy(t => t.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+            .Select(g => new { ItemId = g.Key, Total = g.Sum(t => t.Quantity) })
+            .ToDictionaryAsync(g => g.ItemId, g => g.Total, cancellationToken);
 
         var balanceQuery = dbContext.StockBalances.AsNoTracking().AsQueryable();
 
         if (request.WarehouseId is { } wid)
             balanceQuery = balanceQuery.Where(b => b.WarehouseId == wid);
 
-        var onHandByItem = (await balanceQuery
-                .Select(b => new { b.ItemId, b.QuantityOnHand })
-                .ToListAsync(cancellationToken))
+        var onHandByItem = await balanceQuery
             .GroupBy(b => b.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityOnHand));
+            .Select(g => new { ItemId = g.Key, OnHand = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(b => b.ItemId, b => b.OnHand, cancellationToken);
 
         var itemIds = consumedByItem.Keys.Union(onHandByItem.Keys).Distinct().ToList();
 
@@ -347,52 +342,63 @@ public sealed class GetPurchaseAnalysisQueryHandler(IApplicationDbContext dbCont
         if (request.SupplierId is { } supplierId)
             orderQuery = orderQuery.Where(o => o.SupplierId == supplierId);
 
-        var orders = (await orderQuery
-                .Select(o => new { o.Id, o.SupplierId, o.Status, o.CreatedAt })
-                .ToListAsync(cancellationToken))
-            .Where(o => o.CreatedAt >= from && o.CreatedAt <= to)
-            .ToList();
+        // The period is a WHERE, not a filter over every order ever raised; the per-supplier figures
+        // are grouped sums in the database. One row per order does come back -- its creation and
+        // first-receipt dates -- because the lead time is an average of per-order differences.
+        var ordersInPeriod = orderQuery.Where(o => o.CreatedAt >= from && o.CreatedAt <= to);
+
+        var orders = await ordersInPeriod
+            .Select(o => new
+            {
+                o.Id,
+                o.SupplierId,
+                o.CreatedAt,
+                FirstReceiptAt = dbContext.GoodsReceipts
+                    .Where(r => r.PurchaseOrderId == o.Id)
+                    .Min(r => (DateTimeOffset?)r.ReceivedAt),
+            })
+            .ToListAsync(cancellationToken);
 
         if (orders.Count == 0)
             return Result.Success(new PurchaseAnalysisReportDto(request.PeriodStart, request.PeriodEnd, [], 0m));
 
-        var orderIds = orders.Select(o => o.Id).ToList();
-
-        var lines = await dbContext.PurchaseOrderLines.AsNoTracking()
-            .Where(l => orderIds.Contains(l.PurchaseOrderId))
-            .Select(l => new
+        var totalsBySupplier = await dbContext.PurchaseOrderLines.AsNoTracking()
+            .Join(ordersInPeriod, l => l.PurchaseOrderId, o => o.Id, (l, o) => new
             {
-                l.PurchaseOrderId, l.ItemId, l.OrderedQuantity, l.ReceivedQuantity, l.UnitCost, l.HasPriceVariance,
+                o.SupplierId, l.OrderedQuantity, l.ReceivedQuantity, l.UnitCost, l.HasPriceVariance,
             })
-            .ToListAsync(cancellationToken);
+            .GroupBy(x => x.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                LineCount = g.Count(),
+                OrderedQuantity = g.Sum(x => x.OrderedQuantity),
+                ReceivedQuantity = g.Sum(x => x.ReceivedQuantity),
+                TotalValue = g.Sum(x => x.UnitCost > 0 ? x.OrderedQuantity * x.UnitCost.Value : 0m),
+                ValuedQuantity = g.Sum(x => x.UnitCost > 0 ? x.OrderedQuantity : 0m),
+                LinesWithPriceVariance = g.Count(x => x.HasPriceVariance),
+            })
+            .ToDictionaryAsync(t => t.SupplierId, cancellationToken);
 
-        // Measured lead time: order creation to the first receipt against it.
-        var firstReceiptByOrder = (await dbContext.GoodsReceipts.AsNoTracking()
-                .Where(r => orderIds.Contains(r.PurchaseOrderId))
-                .Select(r => new { r.PurchaseOrderId, r.ReceivedAt })
-                .ToListAsync(cancellationToken))
-            .GroupBy(r => r.PurchaseOrderId)
-            .ToDictionary(g => g.Key, g => g.Min(r => r.ReceivedAt));
+        var supplierIds = orders.Select(o => o.SupplierId).Distinct().ToList();
 
         var suppliers = await dbContext.Suppliers.AsNoTracking()
+            .Where(s => supplierIds.Contains(s.Id))
             .Select(s => new { s.Id, s.Name, s.ArabicName })
             .ToDictionaryAsync(s => s.Id, cancellationToken);
-
-        var linesByOrder = lines.GroupBy(l => l.PurchaseOrderId).ToDictionary(g => g.Key, g => g.ToList());
 
         var result = orders
             .GroupBy(o => o.SupplierId)
             .Select(g =>
             {
-                var supplierLines = g.SelectMany(o => linesByOrder.GetValueOrDefault(o.Id) ?? []).ToList();
+                var totals = totalsBySupplier.GetValueOrDefault(g.Key);
+                var totalValue = totals?.TotalValue ?? 0m;
+                var valuedQuantity = totals?.ValuedQuantity ?? 0m;
 
-                var valued = supplierLines.Where(l => l.UnitCost is > 0).ToList();
-                var totalValue = valued.Sum(l => l.OrderedQuantity * l.UnitCost!.Value);
-                var orderedQuantity = supplierLines.Sum(l => l.OrderedQuantity);
-
+                // Measured lead time: order creation to the first receipt against it.
                 var leadTimes = g
-                    .Where(o => firstReceiptByOrder.ContainsKey(o.Id))
-                    .Select(o => (firstReceiptByOrder[o.Id] - o.CreatedAt).TotalDays)
+                    .Where(o => o.FirstReceiptAt is not null)
+                    .Select(o => (o.FirstReceiptAt!.Value - o.CreatedAt).TotalDays)
                     .Where(d => d >= 0)
                     .ToList();
 
@@ -400,16 +406,14 @@ public sealed class GetPurchaseAnalysisQueryHandler(IApplicationDbContext dbCont
 
                 return new PurchaseAnalysisLineDto(
                     g.Key, supplier?.Name ?? "-", supplier?.ArabicName,
-                    g.Count(), supplierLines.Count,
-                    orderedQuantity, supplierLines.Sum(l => l.ReceivedQuantity),
+                    g.Count(), totals?.LineCount ?? 0,
+                    totals?.OrderedQuantity ?? 0m, totals?.ReceivedQuantity ?? 0m,
                     Math.Round(totalValue, 4),
                     // Weighted by quantity: a single large line should move the average more than a
                     // small one, which a mean of the unit prices would not do.
-                    valued.Sum(l => l.OrderedQuantity) > 0
-                        ? Math.Round(totalValue / valued.Sum(l => l.OrderedQuantity), 4)
-                        : null,
+                    valuedQuantity > 0 ? Math.Round(totalValue / valuedQuantity, 4) : null,
                     leadTimes.Count > 0 ? Math.Round(leadTimes.Average(), 1) : null,
-                    supplierLines.Count(l => l.HasPriceVariance));
+                    totals?.LinesWithPriceVariance ?? 0);
             })
             .OrderByDescending(l => l.TotalValue)
             .ToList();
@@ -477,49 +481,43 @@ public sealed class GetOpenCommitmentsQueryHandler(IApplicationDbContext dbConte
         if (request.SupplierId is { } supplierId)
             orderQuery = orderQuery.Where(o => o.SupplierId == supplierId);
 
-        var orders = await orderQuery
-            .Select(o => new { o.Id, o.Number, o.Status, o.SupplierId, o.CreatedAt })
-            .ToListAsync(cancellationToken);
-
-        var orderIds = orders.Select(o => o.Id).ToList();
-
-        var orderLines = await dbContext.PurchaseOrderLines.AsNoTracking()
-            .Where(l => orderIds.Contains(l.PurchaseOrderId))
-            .Select(l => new
+        // Only the lines still open come back, already joined to their order, item and supplier --
+        // rather than every line of every open order, filtered here, beside a copy of the whole
+        // supplier table.
+        var openLines = await dbContext.PurchaseOrderLines.AsNoTracking()
+            .Where(l => l.OrderedQuantity > l.ReceivedQuantity)
+            .Join(orderQuery, l => l.PurchaseOrderId, o => o.Id, (l, o) => new { Line = l, Order = o })
+            .Select(x => new
             {
-                l.PurchaseOrderId, l.ItemId, l.OrderedQuantity, l.ReceivedQuantity, l.UnitCost,
+                x.Order.Id,
+                x.Order.Number,
+                x.Order.Status,
+                x.Order.SupplierId,
+                SupplierName = dbContext.Suppliers.Where(s => s.Id == x.Order.SupplierId).Select(s => s.Name).FirstOrDefault(),
+                x.Line.ItemId,
+                ItemCode = dbContext.Items.Where(i => i.Id == x.Line.ItemId).Select(i => i.Code).FirstOrDefault(),
+                ItemName = dbContext.Items.Where(i => i.Id == x.Line.ItemId).Select(i => i.Name).FirstOrDefault(),
+                ItemArabicName = dbContext.Items.Where(i => i.Id == x.Line.ItemId).Select(i => i.ArabicName).FirstOrDefault(),
+                x.Line.OrderedQuantity,
+                x.Line.ReceivedQuantity,
+                x.Line.UnitCost,
+                x.Order.CreatedAt,
             })
             .ToListAsync(cancellationToken);
 
-        var itemIds = orderLines.Select(l => l.ItemId).Distinct().ToList();
-
-        var items = await dbContext.Items.AsNoTracking()
-            .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
-            .ToDictionaryAsync(i => i.Id, cancellationToken);
-
-        var suppliers = await dbContext.Suppliers.AsNoTracking()
-            .Select(s => new { s.Id, s.Name })
-            .ToDictionaryAsync(s => s.Id, cancellationToken);
-
-        var ordersById = orders.ToDictionary(o => o.Id);
-
-        var lines = orderLines
+        var lines = openLines
             .Select(l =>
             {
-                var order = ordersById[l.PurchaseOrderId];
-                var remaining = Math.Max(0m, l.OrderedQuantity - l.ReceivedQuantity);
-                var item = items.GetValueOrDefault(l.ItemId);
+                var remaining = l.OrderedQuantity - l.ReceivedQuantity;
 
                 return new OpenCommitmentDto(
-                    "PurchaseOrder", order.Id, order.Number, order.Status.ToString(),
-                    order.SupplierId, suppliers.GetValueOrDefault(order.SupplierId)?.Name,
-                    l.ItemId, item?.Code ?? "-", item?.Name ?? "-", item?.ArabicName,
+                    "PurchaseOrder", l.Id, l.Number, l.Status.ToString(),
+                    l.SupplierId, l.SupplierName,
+                    l.ItemId, l.ItemCode ?? "-", l.ItemName ?? "-", l.ItemArabicName,
                     l.OrderedQuantity, l.ReceivedQuantity, remaining,
                     l.UnitCost is { } cost ? Math.Round(remaining * cost, 4) : null,
-                    order.CreatedAt);
+                    l.CreatedAt);
             })
-            .Where(l => l.RemainingQuantity > 0)
             .ToList();
 
         // Requisitions are counted, not itemised: an approved requisition is a stated need rather

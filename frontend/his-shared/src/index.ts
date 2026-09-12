@@ -55,6 +55,10 @@ export * from './lib/layout/module-nav.component';
 // UI kit
 export * from './lib/ui/button/button.component';
 export * from './lib/ui/input/input.component';
+export * from './lib/ui/autocomplete/autocomplete.component';
+export * from './lib/ui/facility-context/facility-context.component';
+export * from './lib/services/facility-context/facility-context.service';
+export * from './lib/services/facility-context/facility-context.interceptor';
 export * from './lib/ui/select/select.component';
 export * from './lib/ui/skeleton/skeleton.component';
 export * from './lib/ui/toast/toast.service';

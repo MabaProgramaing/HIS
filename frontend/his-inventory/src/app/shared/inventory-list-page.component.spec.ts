@@ -1,6 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { InventoryListPageComponent } from './inventory-list-page.component';
+import { ListExportService } from './list-export.service';
 
 /**
  * The template exists to make three states impossible to get wrong across 22 pages, so those three
@@ -19,7 +21,11 @@ describe('InventoryListPageComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [InventoryListPageComponent],
-      providers: [provideTranslateService({ lang: 'en', fallbackLang: 'en' })],
+      providers: [
+        provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
+        // The frame injects the export service for its button; none of these tests export.
+        { provide: ListExportService, useValue: { exporting: signal(false), download: () => undefined } },
+      ],
     });
   });
 

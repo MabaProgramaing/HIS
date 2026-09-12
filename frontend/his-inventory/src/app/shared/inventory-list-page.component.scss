@@ -48,7 +48,7 @@
 // Quiet, because a filter chip describes state rather than demanding action. Saturated colour on
 // this page belongs to status alone.
 .inventory-list__chip {
-  padding: 0.125rem 0.5rem;
+  padding: var(--gl-space-1) var(--gl-space-2);
   border-radius: var(--gl-radius-full);
   background: var(--gl-color-surface);
   border: 1px solid var(--gl-color-border);

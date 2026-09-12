@@ -167,6 +167,26 @@ public interface IApplicationDbContext
 
     DbSet<ItemCostState> ItemCostStates { get; }
 
+    DbSet<InventoryPostingAccountMap> InventoryPostingAccountMaps { get; }
+
+    DbSet<DocumentNumberPolicy> DocumentNumberPolicies { get; }
+
+    DbSet<InventoryAlertRule> InventoryAlertRules { get; }
+
+    DbSet<InventoryCostLayer> InventoryCostLayers { get; }
+
+    DbSet<InventoryCostingPolicy> InventoryCostingPolicies { get; }
+
+    DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies { get; }
+
+    DbSet<RfidTag> RfidTags { get; }
+
+    DbSet<RfidRead> RfidReads { get; }
+
+    DbSet<AdvanceShippingNotice> AdvanceShippingNotices { get; }
+
+    DbSet<AdvanceShippingNoticeLine> AdvanceShippingNoticeLines { get; }
+
     DbSet<SupplierContract> SupplierContracts { get; }
 
     DbSet<SupplierContractLine> SupplierContractLines { get; }

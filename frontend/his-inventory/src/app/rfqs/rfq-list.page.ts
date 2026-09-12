@@ -10,6 +10,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { RfqStatus, RfqSummary } from './rfq.models';
 import { RfqService } from './rfq.service';
@@ -54,6 +55,7 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
         [resultCount]="rfqs().length"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
       >
@@ -139,6 +141,13 @@ export class RfqListPage {
       : [];
   });
 
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/rfqs',
+    name: 'rfqs',
+    params: { status: this.statusFilter() ?? undefined },
+  }));
 
   constructor() {
     this.load();

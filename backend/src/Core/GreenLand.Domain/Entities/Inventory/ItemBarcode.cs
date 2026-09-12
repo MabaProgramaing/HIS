@@ -114,9 +114,19 @@ public sealed record Gs1ParseResult(
     DateOnly? ProductionDate,
     string? SerialNumber,
     decimal? Quantity,
-    IReadOnlyList<string> UnrecognisedSegments)
+    IReadOnlyList<string> UnrecognisedSegments,
+    string? Sscc = null)
 {
-    public bool HasAnything => Gtin is not null || LotNumber is not null || ExpiryDate is not null || SerialNumber is not null;
+    public bool HasAnything =>
+        Gtin is not null || LotNumber is not null || ExpiryDate is not null
+        || SerialNumber is not null || Sscc is not null;
+
+    /// <summary>
+    /// A label that carries an SSCC and no GTIN is a <i>logistics</i> label — the pallet or shipment
+    /// wrapper, not a product. Scanning it should look up a shipment, not fail to find an item, which
+    /// is what it did while AI 00 was being discarded.
+    /// </summary>
+    public bool IsLogisticsUnit => Sscc is not null && Gtin is null;
 }
 
 /// <summary>
@@ -169,7 +179,7 @@ public static class Gs1Parser
         if (input.StartsWith(']') && input.Length > 3)
             input = input[3..];
 
-        string? gtin = null, lot = null, serial = null;
+        string? gtin = null, lot = null, serial = null, sscc = null;
         DateOnly? expiry = null, production = null;
         decimal? quantity = null;
 
@@ -206,6 +216,9 @@ public static class Gs1Parser
 
                 switch (ai)
                 {
+                    case "00":
+                        sscc = value;
+                        break;
                     case "01":
                         gtin = value;
                         break;
@@ -258,7 +271,7 @@ public static class Gs1Parser
             position = segmentEnd;
         }
 
-        return new Gs1ParseResult(gtin, lot, expiry, production, serial, quantity, unrecognised);
+        return new Gs1ParseResult(gtin, lot, expiry, production, serial, quantity, unrecognised, sscc);
     }
 
     /// <summary>

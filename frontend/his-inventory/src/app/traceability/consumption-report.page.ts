@@ -6,13 +6,13 @@ import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { PatientConsumption } from './traceability.models';
 import { TraceabilityService } from './traceability.service';
@@ -25,11 +25,11 @@ import { TraceabilityService } from './traceability.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -128,15 +128,18 @@ import { TraceabilityService } from './traceability.service';
         }
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!reversing()"
         (visibleChange)="onReverseDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'consumption.reverseDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="reverseForm.invalid"
+        [submitLabel]="'consumption.reverse' | translate"
+        (submitted)="submitReverse()"
+        (cancelled)="closeReverseDialog()"
       >
         @if (reversing(); as row) {
-          <form [formGroup]="reverseForm" (ngSubmit)="submitReverse(row)" class="consumption-report__form">
+          <div [formGroup]="reverseForm" class="consumption-report__form">
             <p class="consumption-report__target">
               {{ row.itemCode }} &times; {{ row.quantity | number: '1.0-4' }}
             </p>
@@ -154,25 +157,9 @@ import { TraceabilityService } from './traceability.service';
             <p-message severity="warn" [closable]="false">
               {{ 'consumption.returnToStockHint' | translate }}
             </p-message>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeReverseDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="submitting()"
-                [disabled]="reverseForm.invalid"
-                [label]="'consumption.reverse' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './consumption-report.page.scss',
 })
@@ -229,8 +216,10 @@ export class ConsumptionReportPage {
     }
   }
 
-  protected submitReverse(row: PatientConsumption): void {
-    if (this.reverseForm.invalid) {
+  protected submitReverse(): void {
+    const row = this.reversing();
+
+    if (!row || this.reverseForm.invalid) {
       return;
     }
 
