@@ -12,11 +12,26 @@ public sealed class GenericRepository<T>(ApplicationDbContext dbContext) : IGene
 {
     private readonly DbSet<T> _set = dbContext.Set<T>();
 
-    public Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _set.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+    /// <summary>
+    /// The aggregate to work on, tracked. If this unit of work already holds it -- a handler that read
+    /// it through the context, or a second command in the same scope -- that same instance comes back,
+    /// so a read-then-update never observes two copies of one row and <see cref="Update"/> never
+    /// collides with an instance the tracker already has. Read-only paths that want a detached copy
+    /// go through a specification with <c>AsNoTracking</c>, not through here.
+    /// </summary>
+    public async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Tracked(id, includeDeleted: false)
+        ?? await _set.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
-    public Task<T?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _set.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+    public async Task<T?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Tracked(id, includeDeleted: true)
+        ?? await _set.IgnoreQueryFilters().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    private T? Tracked(Guid id, bool includeDeleted) =>
+        dbContext.ChangeTracker.Entries<T>()
+            .Where(entry => entry.State != EntityState.Deleted && entry.State != EntityState.Detached)
+            .Select(entry => entry.Entity)
+            .FirstOrDefault(entity => entity.Id == id && (includeDeleted || !entity.IsDeleted));
 
     public Task<T?> FirstOrDefaultAsync(ISpecification<T> specification, CancellationToken cancellationToken = default) =>
         SpecificationEvaluator<T>.GetQuery(_set, specification).FirstOrDefaultAsync(cancellationToken);

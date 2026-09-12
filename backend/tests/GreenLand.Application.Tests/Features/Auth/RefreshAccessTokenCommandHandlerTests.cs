@@ -68,7 +68,10 @@ public class RefreshAccessTokenCommandHandlerTests : IDisposable
 
         Assert.True(result.IsSuccess);
 
-        var session = await _fixture.DbContext.Sessions.SingleAsync(s => s.Id == sessionId);
+        // Read the row, not the tracked instance: the handler touches the session with ExecuteUpdate,
+        // which writes the database and not the tracker, and the repository now hands the handler a
+        // tracked Session that this same context would otherwise return unchanged.
+        var session = await _fixture.DbContext.Sessions.AsNoTracking().SingleAsync(s => s.Id == sessionId);
         Assert.Equal("203.0.113.7", session.LastClientIp);
     }
 
