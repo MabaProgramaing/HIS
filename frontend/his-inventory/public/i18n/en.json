@@ -565,7 +565,8 @@
     "stockMovement": "Stock Movement",
     "stockControl": "Stock Control",
     "analysis": "Analysis",
-    "monitoring": "Monitoring"
+    "monitoring": "Monitoring",
+    "settings": "Settings"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -614,7 +615,8 @@
     "supplierContracts": "Supplier contracts",
     "specReports": "Analysis reports",
     "rfid": "RFID",
-    "asns": "Shipping Notices"
+    "asns": "Shipping Notices",
+    "alertRules": "Alert rules"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -2895,5 +2897,29 @@
       "recalled": "Batch is recalled",
       "expired": "Batch is expired"
     }
+  },
+  "alertRules": {
+    "title": "Alert rules",
+    "subtitle": "Who is told when stock runs low, a batch approaches expiry, a fridge drifts, a recall lands, a receipt disagrees or a kanban bin empties.",
+    "newButton": "New rule",
+    "create": "Create rule",
+    "event": "Event",
+    "role": "Notified role",
+    "facility": "Facility",
+    "groupWide": "Group-wide",
+    "facilityHint": "Leave the facility empty for a rule that applies wherever a facility has none of its own.",
+    "allEvents": "All events",
+    "activeToggle": "Rule active",
+    "duplicate": "That role is already notified about this event for this facility.",
+    "createdToast": "Alert rule created.",
+    "createError": "Could not create the alert rule.",
+    "updateError": "Could not update the alert rule.",
+    "deletedToast": "Alert rule deleted.",
+    "deleteError": "Could not delete the alert rule.",
+    "deleteTitle": "Delete alert rule",
+    "deleteMessage": "Stop notifying \"{{role}}\" about \"{{event}}\"? Nobody else will be told unless another rule names them.",
+    "loadError": "Could not load the alert rules.",
+    "emptyTitle": "No alert rules",
+    "emptySubtitle": "Until a rule names a role, every inventory alert is silent. Create one for each event that matters here."
   }
 }

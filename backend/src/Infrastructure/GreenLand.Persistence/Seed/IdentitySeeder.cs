@@ -445,6 +445,8 @@ public static class IdentitySeeder
         ("inventory:coldchain:review", "Assess whether stock survived a temperature excursion."),
         ("inventory:suppliers:scorecard", "View measured supplier delivery and quality performance."),
         ("inventory:analytics:read", "View inventory KPIs, write-off concentration, and slow-moving stock."),
+        ("inventory:alert-rules:read", "View which roles are notified about inventory alerts."),
+        ("inventory:alert-rules:manage", "Create, switch off and delete inventory alert rules."),
         ("inventory:patient-consumption:read", "View patient-level consumption and trace chains (clinical authorization required)."),
         ("inventory:integration:consume", "Accept inbound consumption messages from clinical systems (service-to-service)."),
         ("inventory:procedure-templates:read", "View procedure templates, kits, and material demand."),
@@ -785,7 +787,8 @@ public static class IdentitySeeder
              "inventory:picking-policies:read", "inventory:picking-policies:write",
              "inventory:consignment:read", "inventory:consignment:write",
              "inventory:consignment:consume", "inventory:consignment:settle",
-             "inventory:returns:read", "inventory:returns:post"])
+             "inventory:returns:read", "inventory:returns:post",
+             "inventory:alert-rules:read", "inventory:alert-rules:manage"])
     ];
 
     /// <summary>

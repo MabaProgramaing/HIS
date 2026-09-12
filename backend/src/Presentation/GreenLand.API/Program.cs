@@ -223,6 +223,10 @@ try
 
         await HrRequestTypeSeeder.SeedAsync(dbContext);
 
+        // Who is told about low stock, expiry, excursions and the rest: one group-wide rule per alertable
+        // event unless the hospital has already decided otherwise (HIS-041).
+        await InventoryAlertRuleSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())

@@ -199,6 +199,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'alert-rules',
+        loadChildren: () =>
+          import('./routes/alert-rules.routes').then(
+            (m) => m.ALERT_RULES_ROUTES,
+          ),
+      },
+      {
         path: 'adjustments',
         loadChildren: () =>
           import('./routes/adjustments.routes').then(

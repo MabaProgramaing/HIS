@@ -27,6 +27,10 @@ public static class InventoryAlertCatalog
 
     public static bool IsAlertable(string eventType) => Titles.ContainsKey(eventType);
 
+    /// <summary>The alertable events with their titles, in catalog order, for the rules page to offer.</summary>
+    public static IReadOnlyList<AlertEventTypeDto> EventTypes { get; } =
+        Titles.Select(t => new AlertEventTypeDto(t.Key, t.Value)).ToList();
+
     public static string TitleFor(string eventType) =>
         Titles.TryGetValue(eventType, out var title) ? title : "Inventory alert";
 
