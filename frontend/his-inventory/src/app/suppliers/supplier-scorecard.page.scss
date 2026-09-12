@@ -75,3 +75,15 @@
   font-size: var(--gl-font-size-sm);
   margin: var(--gl-space-2) 0 0;
 }
+
+.supplier-scorecard__problems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.supplier-scorecard__overall-value {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}

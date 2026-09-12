@@ -202,7 +202,8 @@ surfaced it.
   completes through the UI is still unproven.
 - **54 queries with no test references**, notably the reference-data list queries the whole UI
   depends on.
-- **Three supplier-scorecard endpoints, two DTOs, two calculation paths.** Pick one.
+- **Three supplier-scorecard endpoints, two DTOs, two calculation paths.** Pick one. *Closed 2026-09-12
+  (HIS-035): the period query survives; the other two routes answer 410 — `docs/backend/Inventory/SUPPLIER-SCORECARD.md`.*
 - **`POST /inventory/patient-consumption` bypasses MediatR**, skipping permission, validation and
   audit behaviours. *Closed 2026-09-12 (HIS-034): the endpoint sends `RecordClinicalConsumptionCommand`;
   the adapter sends the same command. The inner commands were already gated and audited -- what the

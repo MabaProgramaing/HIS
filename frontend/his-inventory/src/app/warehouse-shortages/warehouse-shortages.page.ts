@@ -14,8 +14,8 @@ import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
-import { SupplierScorecard } from '../suppliers/supplier.models';
-import { SupplierService } from '../suppliers/supplier.service';
+import { SupplierScorecard } from '../supplier-scorecards/scorecard.models';
+import { ScorecardService } from '../supplier-scorecards/scorecard.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 
@@ -141,11 +141,11 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
                       {{ line.suggestedSuppliers[0].supplierName | localizedName: line.suggestedSuppliers[0].supplierArabicName }}
                     </span>
                     @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
-                      @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
+                      @if (scorecard.fillRatePercent !== null) {
                         <p-tag
                           class="warehouse-shortages__supplier-score"
-                          [severity]="scorecard.fulfillmentCompleteness.fulfillmentPercent! >= 90 ? 'success' : 'warn'"
-                          [value]="fulfillmentLabel(scorecard.fulfillmentCompleteness.fulfillmentPercent)"
+                          [severity]="scorecard.fillRatePercent >= 90 ? 'success' : 'warn'"
+                          [value]="fulfillmentLabel(scorecard.fillRatePercent)"
                         />
                       }
                     }
@@ -192,7 +192,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
 export class WarehouseShortagesPage {
   private readonly ledgerService = inject(LedgerService);
   private readonly warehouseService = inject(WarehouseService);
-  private readonly supplierService = inject(SupplierService);
+  private readonly scorecardService = inject(ScorecardService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -227,12 +227,18 @@ export class WarehouseShortagesPage {
       ]);
     });
 
-    // Ranking scorecards are cheap to compute in one pass server-side (see SupplierScorecardCalculator);
-    // loading them once here lets each shortage row's suggested-supplier chip show a fulfillment badge
-    // without an extra round trip per row.
-    this.supplierService.listScorecards().subscribe((scorecards) => {
-      this.scorecardsById.set(new Map(scorecards.map((s) => [s.supplierId, s])));
-    });
+    // One scorecard report over the trailing year, loaded once, lets each shortage row's suggested-supplier
+    // chip show the fill rate without a round trip per row. The badge is a courtesy: a reader without the
+    // scorecard permission simply sees no badge.
+    const periodEnd = new Date().toISOString().slice(0, 10);
+    const start = new Date(periodEnd);
+    start.setFullYear(start.getFullYear() - 1);
+    this.scorecardService
+      .get({ periodStart: start.toISOString().slice(0, 10), periodEnd })
+      .subscribe({
+        next: (report) => this.scorecardsById.set(new Map(report.scorecards.map((s) => [s.supplierId, s]))),
+        error: () => undefined,
+      });
 
     this.load();
   }

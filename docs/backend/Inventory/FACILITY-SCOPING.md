@@ -51,7 +51,7 @@ FacilityId = @facility)` — never after materialisation.
 | `ListItemStockSerialsQuery` | serial's current warehouse (a serial with none is hidden) |
 | `ListReplenishmentSuggestionsQuery`, `ListStockParLevelsQuery`, `ListKanbanBinsQuery` | warehouse |
 | `ListPatientConsumptionQuery` | source warehouse |
-| `GetSupplierScorecardsQuery` (period), `ListSupplierScorecardsQuery` (all-time) | the purchase orders' warehouse — a facility-bound reader scores suppliers on their own site's orders |
+| `GetSupplierScorecardsQuery` (the one scorecard, see `SUPPLIER-SCORECARD.md`) | the purchase orders' warehouse — a facility-bound reader scores suppliers on their own site's orders |
 | `ListPickListsQuery` | supplying warehouse |
 | `ListInventoryAdjustmentsQuery`, `ListReturnsQuery`, `ListSupplierReturnsQuery`, `ListDisposalRequestsQuery` | warehouse |
 | `ListQuarantinedStockQuery` | stock balance warehouse |

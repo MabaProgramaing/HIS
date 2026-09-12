@@ -13,7 +13,6 @@ using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
-using GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSupplierScorecards;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -227,19 +226,17 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Ranks suppliers by their data-derived scorecard (delivery timeliness, order fulfillment
-    /// completeness, price consistency), sorted by overall score descending. Suppliers with no
-    /// completed order/receipt history sort last with a null overall score, not a fabricated zero.
+    /// Retired. The all-time ranking this answered was the second of two supplier calculations; the
+    /// one that remains is <c>GET /inventory/supplier-scorecards</c> over a period, already ordered
+    /// best first. Answers 410 for one release so a stale client learns where to go.
     /// </summary>
-    /// <param name="includeInactive">When true, includes deactivated suppliers in the ranking.</param>
     [HttpGet("supplier-scorecards")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetSupplierScorecards([FromQuery] bool includeInactive, CancellationToken cancellationToken)
-    {
-        var query = new ListSupplierScorecardsQuery(includeInactive);
-        var result = await sender.Send(query, cancellationToken);
-        return result.ToActionResult(this);
-    }
+    [ProducesResponseType(StatusCodes.Status410Gone, Type = typeof(ProblemDetails))]
+    public IActionResult GetSupplierScorecards() =>
+        Problem(
+            statusCode: StatusCodes.Status410Gone,
+            title: "Endpoint retired",
+            detail: "Use GET /api/v1/inventory/supplier-scorecards?periodStart=...&periodEnd=... (one scorecard, one calculation).");
 }
 
 public sealed record ReverseTransactionRequest(string ReasonCode);
