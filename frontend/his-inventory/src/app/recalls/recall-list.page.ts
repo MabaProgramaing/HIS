@@ -14,6 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
@@ -54,6 +55,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryListPageComponent,
     DatePipe,
     DecimalPipe,
@@ -218,14 +220,17 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
 
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'recalls.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'recalls.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="recall-list__form">
+        <div [formGroup]="createForm" class="recall-list__form">
           <label class="inventory-field" for="recall-item">
             {{ 'common.item' | translate }}
             <p-select
@@ -279,24 +284,8 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'recalls.createHint' | translate }}
           </p-message>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'recalls.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
       <p-dialog
         [visible]="impact() !== null"

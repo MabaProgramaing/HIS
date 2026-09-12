@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
@@ -61,6 +62,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -344,14 +346,17 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'consignment.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'consignment.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="consignment__form">
+        <div [formGroup]="createForm" class="consignment__form">
           <label class="inventory-field" for="csg-supplier">
             {{ 'common.supplier' | translate }}
             <p-select
@@ -410,24 +415,8 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'consignment.createHint' | translate }}
           </p-message>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'consignment.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
 
       <p-dialog

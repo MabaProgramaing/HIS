@@ -5,7 +5,6 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -47,11 +47,11 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
     DatePickerModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -238,14 +238,17 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'reservations.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'reservations.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="reservation-list__form">
+        <div [formGroup]="createForm" class="reservation-list__form">
           <label class="inventory-field" for="reservation-item">
             {{ 'common.item' | translate }}
             <p-select
@@ -310,34 +313,21 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             {{ 'common.notes' | translate }}
             <input id="reservation-notes" pInputText formControlName="notes" />
           </label>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'reservations.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!issuing()"
         (visibleChange)="onIssueDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '28rem' }"
         [header]="'reservations.issueDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="issueForm.invalid"
+        [submitLabel]="'reservations.issue' | translate"
+        (submitted)="submitIssue()"
+        (cancelled)="closeIssueDialog()"
       >
         @if (issuing(); as reservation) {
-          <form [formGroup]="issueForm" (ngSubmit)="submitIssue(reservation)" class="reservation-list__form">
+          <div [formGroup]="issueForm" class="reservation-list__form">
             <p class="reservation-list__issue-target">
               {{ reservation.itemCode }} ({{ 'reservations.remaining' | translate }}:
               {{ reservation.remainingQuantity | number: '1.0-4' }})
@@ -354,25 +344,9 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
                 formControlName="quantity"
               />
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeIssueDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="submitting()"
-                [disabled]="issueForm.invalid"
-                [label]="'reservations.issue' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './reservation-list.page.scss',
 })
@@ -558,8 +532,11 @@ export class ReservationListPage {
     }
   }
 
-  protected submitIssue(reservation: StockReservation): void {
-    if (this.issueForm.invalid) {
+  protected submitIssue(): void {
+    // The frame's submit sits outside the @if that names the reservation, so it is read from the signal.
+    const reservation = this.issuing();
+
+    if (!reservation || this.issueForm.invalid) {
       return;
     }
 
