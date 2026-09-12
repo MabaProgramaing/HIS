@@ -368,6 +368,36 @@ public class SupplierScorecardTests : IAsyncLifetime
         Assert.Null(result.Value.Scorecards[1].OverallScore);
     }
 
+    [RequiresPostgresFact]
+    public async Task AVoidedReceipt_ContributesNothing_EvenAfterItWasInspected()
+    {
+        // Received late, short, and with a rejection -- every count a scorecard keeps. Then voided,
+        // which (HIS-006) is allowed after inspection: the stock goes back out, the order's received
+        // quantity is restored, and the inspection is reversed. The scorecard must read as though
+        // the delivery never happened rather than keep blaming the supplier for a disowned document.
+        var poId = await OrderAsync(100m, new DateOnly(2026, 6, 10),
+            receivedOn: new DateOnly(2026, 6, 15), receivedQuantity: 80m,
+            acceptedQuantity: 70m, rejectedQuantity: 10m);
+
+        var receipt = await _fixture.DbContext.GoodsReceipts.SingleAsync(r => r.PurchaseOrderId == poId);
+        var inspection = await _fixture.DbContext.QualityInspections.Include(i => i.Lines)
+            .SingleAsync(i => i.GoodsReceiptId == receipt.Id);
+        inspection.Complete(allReceiptLinesInspected: true, poId);
+        inspection.Reverse(receipt.Number);
+        receipt.Void();
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var card = await ScoreAsync();
+
+        Assert.Equal(0, card.DeliveriesLate);
+        Assert.Null(card.OnTimeDeliveryPercent);
+        Assert.Equal(0m, card.QuantityReceived);
+        Assert.Equal(0m, card.QuantityInspected);
+        Assert.Equal(0m, card.QuantityRejected);
+        Assert.Null(card.QualityAcceptancePercent);
+    }
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();

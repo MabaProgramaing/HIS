@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Inventory.Suppliers.DTOs;
+using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Inventory.Suppliers;
@@ -45,8 +46,11 @@ public static class SupplierScorecardCalculator
             .Select(l => new { l.PurchaseOrderId, l.OrderedQuantity, l.ReceivedQuantity })
             .ToListAsync(cancellationToken);
 
+        // A voided receipt is a delivery that, for scoring purposes, never happened: its stock went
+        // back out and the PO's received quantity was restored, so counting it would credit the
+        // supplier with a delivery date and price points from a document the hospital has disowned.
         var receiptRows = await dbContext.GoodsReceipts.AsNoTracking()
-            .Where(r => poIds.Contains(r.PurchaseOrderId))
+            .Where(r => poIds.Contains(r.PurchaseOrderId) && r.Status != GoodsReceiptStatus.Voided)
             .Select(r => new { r.Id, r.PurchaseOrderId, r.ReceivedAt })
             .ToListAsync(cancellationToken);
 

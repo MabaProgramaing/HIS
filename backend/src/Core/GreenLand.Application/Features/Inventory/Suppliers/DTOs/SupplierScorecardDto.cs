@@ -7,6 +7,7 @@ namespace GreenLand.Application.Features.Inventory.Suppliers.DTOs;
 /// already makes when ranking supplier purchase history) and each linked GoodsReceipt's ReceivedAt,
 /// across every PO of this supplier's that received at least one GoodsReceipt. Scored 0-100 against a
 /// documented threshold, not a raw day count, so it's directly comparable/sortable across suppliers.
+/// Voided receipts are not deliveries and are excluded before any of this is computed.
 /// </summary>
 public sealed record DeliveryTimelinessDto(
     bool HasSufficientData,
@@ -32,8 +33,8 @@ public sealed record FulfillmentCompletenessDto(
 /// criterion's overall score is 100 minus the average of those per-item spread percentages (capped at
 /// 0), so a supplier who always charges the same price for a given item scores 100. Receipt-line cost is
 /// used (what was actually paid), not PurchaseOrderLine.UnitCost (only quoted), matching Phase 7's stock
-/// valuation report's choice. A supplier with no items having 2+ priced receipts is flagged
-/// HasSufficientData=false rather than shown a fabricated 0 or 100.
+/// valuation report's choice. Lines on voided receipts are not price points. A supplier with no items
+/// having 2+ priced receipts is flagged HasSufficientData=false rather than shown a fabricated 0 or 100.
 /// </summary>
 public sealed record PriceConsistencyDto(
     bool HasSufficientData,

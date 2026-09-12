@@ -141,6 +141,31 @@ public class SupplierScorecardHandlerTests : IAsyncLifetime
     }
 
     [RequiresPostgresFact]
+    public async Task Handle_DeliveryTimeliness_IgnoresAVoidedReceipt()
+    {
+        var supplierId = CreateSupplier("VOID1");
+        var itemId = CreateItem("ITM1");
+
+        var baseDate = DateTimeOffset.UtcNow.AddDays(-100);
+        CreatePoWithReceipt(supplierId, itemId, 10m, baseDate, baseDate.AddDays(5));
+        // A second delivery, very late -- then voided. It must not drag the average down: the hospital
+        // has disowned the document, so the supplier gets neither credit nor blame for it.
+        var (_, voidedReceiptId) = CreatePoWithReceipt(supplierId, itemId, 10m, baseDate.AddDays(20), baseDate.AddDays(60));
+        var voided = _fixture.DbContext.GoodsReceipts.Single(r => r.Id == voidedReceiptId);
+        voided.Void();
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateGetHandler().Handle(new GetSupplierScorecardQuery(supplierId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var delivery = result.Value.DeliveryTimeliness;
+
+        Assert.Equal(1, delivery.CompletedDeliveryCount);
+        Assert.Equal(5d, delivery.AverageDaysToDeliver);
+    }
+
+    [RequiresPostgresFact]
     public async Task Handle_FulfillmentCompleteness_ComputesPercentAcrossLines()
     {
         var supplierId = CreateSupplier("PART1");

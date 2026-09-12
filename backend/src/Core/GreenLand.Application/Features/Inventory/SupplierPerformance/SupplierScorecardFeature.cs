@@ -17,6 +17,11 @@ namespace GreenLand.Application.Features.Inventory.SupplierPerformance;
 /// drifts away from the ledger, and then two screens disagree about the same supplier with no way to
 /// tell which is right.
 ///
+/// Voided receipts and reversed inspections are left out entirely. Voiding a receipt takes its stock
+/// back out and restores the order's received quantity; the inspection that judged that stock is
+/// reversed with it. Neither document describes a delivery the supplier still gets credit or blame
+/// for, so they contribute nothing to on-time, fill-rate, quality or discrepancy counts.
+///
 /// Deliberately no longer called <c>SupplierScorecardDto</c>: that name also belongs to
 /// <c>Features.Inventory.Suppliers.DTOs</c>, the all-time view behind
 /// <c>SupplierScorecardCalculator</c>, which answers a different question — lifetime behaviour
@@ -154,8 +159,10 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             .Select(s => new { s.PurchaseOrderLineId, s.RequestedDate, s.ConfirmedDate })
             .ToListAsync(cancellationToken);
 
+        // Filtered at the query, not after: receipt lines, discrepancies and inspections below are
+        // all fetched by these receipt ids, so a voided receipt excluded here drops out of every count.
         var receipts = await dbContext.GoodsReceipts.AsNoTracking()
-            .Where(r => orderIds.Contains(r.PurchaseOrderId))
+            .Where(r => orderIds.Contains(r.PurchaseOrderId) && r.Status != GoodsReceiptStatus.Voided)
             .Select(r => new { r.Id, r.PurchaseOrderId, r.ReceivedAt, r.ColdChainIntact })
             .ToListAsync(cancellationToken);
 
@@ -171,8 +178,10 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             .Select(d => new { d.GoodsReceiptId })
             .ToListAsync(cancellationToken);
 
+        // Reversed inspections belong to receipts that were voided after inspection; the receipt
+        // filter above already drops them, and this keeps the rule explicit should that ever change.
         var inspections = await dbContext.QualityInspections.AsNoTracking()
-            .Where(i => receiptIds.Contains(i.GoodsReceiptId))
+            .Where(i => receiptIds.Contains(i.GoodsReceiptId) && i.Status != QualityInspectionStatus.Reversed)
             .Select(i => new { i.Id, i.GoodsReceiptId })
             .ToListAsync(cancellationToken);
 
