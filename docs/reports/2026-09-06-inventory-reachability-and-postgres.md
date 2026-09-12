@@ -204,7 +204,9 @@ surfaced it.
   depends on.
 - **Three supplier-scorecard endpoints, two DTOs, two calculation paths.** Pick one.
 - **`POST /inventory/patient-consumption` bypasses MediatR**, skipping permission, validation and
-  audit behaviours.
+  audit behaviours. *Closed 2026-09-12 (HIS-034): the endpoint sends `RecordClinicalConsumptionCommand`;
+  the adapter sends the same command. The inner commands were already gated and audited -- what the
+  endpoint lacked was message-level validation and the pipeline around it.*
 - **`GenericRepository.GetByIdAsync`/`Update` tracking bug** — now provable against a real database.
 
 ## Environment notes

@@ -1,8 +1,10 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.PatientConsumption;
+using GreenLand.Application.Features.Inventory.PatientConsumption.Commands.RecordClinicalConsumption;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GreenLand.Application.Tests.Features.Inventory.PatientConsumption;
 
@@ -51,6 +53,13 @@ public class PatientConsumptionTests : IDisposable
 
     private ReversePatientConsumptionCommandHandler ReverseHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _clock, _fixture.ConcurrencyLock, InboxGuard);
+
+    /// <summary>The endpoint's command: the inner handlers, invoked directly, inside the one pipeline transaction.</summary>
+    private RecordClinicalConsumptionCommandHandler EndpointHandler() =>
+        new(ClinicalHandler(), PharmacyHandler(), NullLogger<RecordClinicalConsumptionCommandHandler>.Instance);
+
+    private ClinicalConsumptionMessage Message(string messageId, string sourceSystem, Guid lotId, decimal quantity = 2m) =>
+        new(messageId, sourceSystem, _itemId, quantity, _wardWarehouseId, _clock.UtcNow, StockLotId: lotId, PatientId: PatientId);
 
     private async Task<StockLot> StockOnHandAsync(
         decimal quantity, string lotNumber = "LOT-A", DateOnly? expiryDate = null, bool recallBlocked = false)
@@ -341,6 +350,95 @@ public class PatientConsumptionTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("TraceChain.NotFound", result.FirstError.Code);
+    }
+
+    // ---- The endpoint's command --------------------------------------------------------------------
+
+    [Fact]
+    public async Task EndpointCommand_RoutesAnEmrMessage_ToTheClinicalPath()
+    {
+        var lot = await StockOnHandAsync(10m);
+
+        var result = await EndpointHandler().Handle(
+            new RecordClinicalConsumptionCommand(Message("msg-emr", "emr", lot.Id, 3m)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(7m, await AvailableAsync());
+
+        var consumption = await _fixture.DbContext.PatientConsumptions.AsNoTracking().SingleAsync();
+        Assert.Equal(ConsumptionSource.Emr, consumption.Source);
+        Assert.Equal("msg-emr", consumption.CorrelationId);
+        Assert.Equal(PatientId, consumption.PatientId);
+    }
+
+    [Fact]
+    public async Task EndpointCommand_RoutesAPharmacyMessage_ThroughTheControlledBatchGate()
+    {
+        var lot = await StockOnHandAsync(10m, recallBlocked: true);
+
+        var result = await EndpointHandler().Handle(
+            new RecordClinicalConsumptionCommand(Message("msg-rx", "Pharmacy", lot.Id)), CancellationToken.None);
+
+        // The stricter path refused it; the EMR path would have posted.
+        Assert.True(result.IsFailure);
+        Assert.Equal("PatientConsumption.LotRecallBlocked", result.FirstError.Code);
+        Assert.Equal(10m, await AvailableAsync());
+    }
+
+    [Fact]
+    public async Task EndpointCommand_IsIdempotentOnTheMessageId_LikeTheInnerCommands()
+    {
+        var lot = await StockOnHandAsync(10m);
+
+        var first = await EndpointHandler().Handle(
+            new RecordClinicalConsumptionCommand(Message("msg-again", "theatre", lot.Id, 4m)), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+        var second = await EndpointHandler().Handle(
+            new RecordClinicalConsumptionCommand(Message("msg-again", "theatre", lot.Id, 4m)), CancellationToken.None);
+
+        Assert.True(second.IsSuccess);
+        Assert.Equal(first.Value, second.Value);
+        Assert.Equal(6m, await AvailableAsync());
+        Assert.Equal(ConsumptionSource.OperatingRoom,
+            (await _fixture.DbContext.PatientConsumptions.AsNoTracking().SingleAsync()).Source);
+    }
+
+    [Theory]
+    [InlineData("or", ConsumptionSource.OperatingRoom)]
+    [InlineData("Theatre", ConsumptionSource.OperatingRoom)]
+    [InlineData("laboratory", ConsumptionSource.Laboratory)]
+    [InlineData("PHARMACY", ConsumptionSource.Pharmacy)]
+    [InlineData("emr", ConsumptionSource.Emr)]
+    [InlineData("something-new", ConsumptionSource.Emr)]
+    public void EndpointCommand_ReadsTheSourceSystem_CaseInsensitively(string sourceSystem, ConsumptionSource expected) =>
+        Assert.Equal(expected, RecordClinicalConsumptionCommandHandler.ResolveSource(sourceSystem));
+
+    /// <summary>
+    /// Gated and validated by the pipeline, not by hand: the permission is the one the inner commands
+    /// carry, and a message with no id, no quantity or nowhere to deduct from never reaches a handler.
+    /// </summary>
+    [Fact]
+    public void EndpointCommand_CarriesTheConsumePermission_AndIsAudited()
+    {
+        var command = new RecordClinicalConsumptionCommand(Message("msg-1", "emr", Guid.NewGuid()));
+
+        Assert.Equal("inventory:integration:consume", command.PermissionCode);
+        Assert.Equal("PatientConsumption", command.EntityName);
+    }
+
+    [Fact]
+    public void EndpointCommand_Validator_RefusesAMessageItCannotApply()
+    {
+        var validator = new RecordClinicalConsumptionCommandValidator();
+        var good = Message("msg-1", "emr", Guid.NewGuid(), 1m);
+
+        Assert.True(validator.Validate(new RecordClinicalConsumptionCommand(good)).IsValid);
+        Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { MessageId = "  " })).IsValid);
+        Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { SourceSystem = "" })).IsValid);
+        Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { Quantity = 0m })).IsValid);
+        Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { ItemId = Guid.Empty })).IsValid);
+        Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { SourceWarehouseId = Guid.Empty })).IsValid);
+        Assert.False(validator.Validate(new RecordClinicalConsumptionCommand(good with { PatientId = Guid.Empty })).IsValid);
     }
 
     public void Dispose() => _fixture.Dispose();

@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.PatientConsumption;
+using GreenLand.Application.Features.Inventory.PatientConsumption.Commands.RecordClinicalConsumption;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,7 @@ namespace GreenLand.API.Controllers.Inventory;
 [Route("api/v{version:apiVersion}/inventory/patient-consumption")]
 [Asp.Versioning.ApiVersion(1.0)]
 [Produces("application/json")]
-public sealed class PatientConsumptionController(ISender sender, IClinicalConsumptionAdapter adapter) : ControllerBase
+public sealed class PatientConsumptionController(ISender sender) : ControllerBase
 {
     /// <summary>
     /// The consumption report. Permission-gated separately from the rest of inventory: seeing what a
@@ -71,15 +72,19 @@ public sealed class PatientConsumptionController(ISender sender, IClinicalConsum
     /// message is acknowledged without deducting stock twice, because at-least-once delivery is the
     /// normal case rather than an error. A message whose source system is "pharmacy" takes the
     /// stricter path, checking the batch against recall and expiry before anything is deducted.
+    /// Sent through the pipeline like every other inventory command: the caller needs
+    /// <c>inventory:integration:consume</c>, an invalid payload gets the standard validation error,
+    /// and the posting is audited.
     /// </summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Record(ClinicalConsumptionMessage message, CancellationToken cancellationToken)
     {
-        var result = await adapter.HandleAsync(message, cancellationToken);
+        var result = await sender.Send(new RecordClinicalConsumptionCommand(message), cancellationToken);
         return result.ToActionResult(this);
     }
 
