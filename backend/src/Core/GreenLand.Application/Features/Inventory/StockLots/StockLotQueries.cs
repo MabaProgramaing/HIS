@@ -66,16 +66,19 @@ public sealed class ListItemStockLotsQueryHandler(IApplicationDbContext dbContex
 
         var lotIds = lots.Select(l => l.Id).ToList();
 
-        // Balance per lot — materialize before summing (SQLite/Npgsql gap).
-        var movements = await dbContext.InventoryTransactions.AsNoTracking()
+        // Balance per lot as one grouped SUM(CASE ...) in the database: a lot that has moved ten
+        // thousand times is one row back, not ten thousand. The membership test against
+        // InboundTypes is what makes the sign translatable; a call to IsInbound would not be.
+        var balanceByLot = await dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => t.StockLotId != null && lotIds.Contains(t.StockLotId.Value))
             .InFacility(dbContext, request.FacilityId, t => t.WarehouseId)
-            .Select(t => new { t.StockLotId, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        var balanceByLot = movements
-            .GroupBy(m => m.StockLotId!.Value)
-            .ToDictionary(g => g.Key, g => g.Sum(m => InventoryTransaction.IsInbound(m.Type) ? m.Quantity : -m.Quantity));
+            .GroupBy(t => t.StockLotId!.Value)
+            .Select(g => new
+            {
+                StockLotId = g.Key,
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity),
+            })
+            .ToDictionaryAsync(g => g.StockLotId, g => g.QuantityOnHand, cancellationToken);
 
         var dtos = lots
             .Select(l => new StockLotDto(
