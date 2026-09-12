@@ -63,8 +63,15 @@ Values moved onto the `--gl-space-*` scale (0.15rem → `--gl-space-1`, 0.1875/0
 `--gl-color-text-on-primary`, and the phantom `--gl-radius-md` → `--gl-radius`. BEM names unchanged;
 every card was already on `page.card`.
 
-## Still open (rows 9–14, and the *Other* list)
+## HIS-020 migrated rows 9–14 — list closed
 
-Six stylesheets, seven literals — the four distribution pages share one identical line
-(`padding-block: 0.375rem` on a movement line; `--gl-space-1`/`--gl-space-2` bracket it), plus
-warehouse-shortages and the shared list frame. One more task of the same shape closes the list.
+The four distribution pages' movement line (`padding-block: 0.375rem` → `--gl-space-2`),
+warehouse-shortages' supplier score (`margin: 0.25rem 0` → `--gl-space-1 0`) and the list frame's
+filter chip (`padding: 0.125rem 0.5rem` → `--gl-space-1 --gl-space-2`). The baseline grep across
+`his-inventory` now returns only `shared/inventory-page.scss:77 box-shadow: var(--gl-shadow-card)`,
+which is a token. **0 literals remain; report §6 item 5 is done.**
+
+## Still open (the *Other* list only)
+
+The phantom tokens and literal fallbacks under **Other** are outside the four counted categories.
+The one genuine his-shared gap is a monospace font-family token.
