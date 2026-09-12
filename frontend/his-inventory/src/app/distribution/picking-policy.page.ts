@@ -304,7 +304,7 @@ import { PickingPolicyService } from './picking-policy.service';
               <ng-template #body let-lot>
                 <tr>
                   <td>{{ lot.rank }}</td>
-                  <td>{{ lot.lotNumber || '&mdash;' }}</td>
+                  <td class="inventory-identifier">{{ lot.lotNumber || '&mdash;' }}</td>
                   <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
                   <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
                   <td class="inventory-numeric">
@@ -346,7 +346,7 @@ import { PickingPolicyService } from './picking-policy.service';
                 </ng-template>
                 <ng-template #body let-lot>
                   <tr>
-                    <td>{{ lot.lotNumber || '&mdash;' }}</td>
+                    <td class="inventory-identifier">{{ lot.lotNumber || '&mdash;' }}</td>
                     <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
                     <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
                     <td>{{ 'pickingPolicies.ineligibleReason.' + lot.reason | translate }}</td>

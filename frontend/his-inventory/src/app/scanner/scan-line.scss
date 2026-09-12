@@ -37,7 +37,7 @@
 .scan-line__meta {
   font-size: var(--gl-font-size-sm);
   color: var(--gl-color-text-muted);
-  font-family: var(--gl-font-family-mono, ui-monospace, monospace);
+  font-family: var(--gl-font-family-mono);
 }
 
 .scan-line__count {

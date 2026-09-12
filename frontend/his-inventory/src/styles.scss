@@ -179,6 +179,13 @@ gl-app-shell-layout .gl-shell__main {
 // did not import it -- or had no stylesheet at all, as requisitions and RFQs did not -- rendered
 // them as unstyled markup.
 
+// An identifier cell: lot numbers, serials, GRN/ASN codes. Monospace with lined-up digits, so two
+// batches that differ in one character look different at a glance.
+.inventory-identifier {
+  font-family: var(--gl-font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .inventory-empty {
   @include inventorypage.empty-state;
 }

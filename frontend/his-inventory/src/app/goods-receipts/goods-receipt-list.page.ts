@@ -131,7 +131,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             </ng-template>
             <ng-template #body let-receipt>
               <tr (click)="open(receipt)" hisInventoryClickableRow (rowActivate)="open(receipt)" class="goods-receipt-list__row">
-                <td>{{ receipt.number }}</td>
+                <td class="inventory-identifier">{{ receipt.number }}</td>
                 <td>{{ receipt.purchaseOrderNumber }}</td>
                 <td>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</td>
                 <td>{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</td>
@@ -220,7 +220,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                     <td>{{ line.quantity }}</td>
                     <td>{{ line.bonusQuantity ?? '—' }}</td>
                     <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
-                    <td>{{ line.lotNumber || '—' }}</td>
+                    <td class="inventory-identifier">{{ line.lotNumber || '—' }}</td>
                     <td>{{ line.expiryDate || '—' }}</td>
                   </tr>
                 }

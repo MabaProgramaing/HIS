@@ -32,7 +32,7 @@
   input {
     width: 100%;
     // EPCs are compared character by character by eye more often than anyone expects.
-    font-family: monospace;
+    font-family: var(--gl-font-family-mono);
     font-size: 1.05rem;
     letter-spacing: 0.04em;
   }
@@ -70,7 +70,7 @@
 }
 
 .rfid__epc {
-  font-family: monospace;
+  font-family: var(--gl-font-family-mono);
   letter-spacing: 0.04em;
 }
 

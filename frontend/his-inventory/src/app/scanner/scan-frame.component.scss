@@ -74,7 +74,7 @@
   width: 100%;
   min-height: 3.25rem;
   font-size: var(--gl-font-size-lg);
-  font-family: var(--gl-font-family-mono, ui-monospace, monospace);
+  font-family: var(--gl-font-family-mono);
 }
 
 .scan-frame__echo {
@@ -110,7 +110,7 @@
 }
 
 .scan-frame__echo-code {
-  font-family: var(--gl-font-family-mono, ui-monospace, monospace);
+  font-family: var(--gl-font-family-mono);
   font-size: var(--gl-font-size-sm);
   overflow: hidden;
   text-overflow: ellipsis;

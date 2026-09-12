@@ -66,7 +66,7 @@ import { QuarantineService } from './quality.service';
               <tr>
                 <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
                 <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                <td>{{ row.lotNumber || '—' }}</td>
+                <td class="inventory-identifier">{{ row.lotNumber || '—' }}</td>
                 <td>{{ row.expiryDate || '—' }}</td>
                 <td>
                   <p-tag

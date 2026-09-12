@@ -94,7 +94,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   <span class="expiring-stock__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-                <td>{{ line.lotNumber || '—' }}</td>
+                <td class="inventory-identifier">{{ line.lotNumber || '—' }}</td>
                 <td>{{ line.expiryDate | date: 'mediumDate' }}</td>
                 <td>
                   <p-tag [severity]="daysLeftSeverity(line)" [value]="daysLeftLabel(line)" />
