@@ -83,11 +83,13 @@ public sealed record CreateStockTransferCommand(
     Guid? DepartmentRequisitionId = null,
     string? ReferenceNumber = null,
     string? Notes = null,
-    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public IEnumerable<Guid?> WarehouseIds => [SourceWarehouseId, DestinationWarehouseId];
 }
 
 /// <summary>
@@ -183,11 +185,15 @@ internal static class LotNumberLookup
 // ---- Approve -------------------------------------------------------------------------------------
 
 public sealed record ApproveStockTransferCommand(Guid Id, bool Approved)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:approve";
 
     public string EntityName => "StockTransfer";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 public sealed class ApproveStockTransferCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -221,11 +227,15 @@ public sealed class ApproveStockTransferCommandHandler(IUnitOfWork unitOfWork, I
 public sealed record DispatchLineInput(Guid LineId, decimal Quantity);
 
 public sealed record DispatchStockTransferCommand(Guid Id, IReadOnlyList<DispatchLineInput> Lines)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 /// <summary>
@@ -358,11 +368,15 @@ public sealed class DispatchStockTransferCommandHandler(
 public sealed record ReceiveLineInput(Guid LineId, decimal Quantity);
 
 public sealed record ReceiveStockTransferCommand(Guid Id, IReadOnlyList<ReceiveLineInput> Lines)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:receive";
 
     public string EntityName => "StockTransfer";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 /// <summary>
@@ -462,11 +476,15 @@ public sealed class ReceiveStockTransferCommandHandler(
 
 public sealed record ResolveTransferDiscrepancyCommand(
     Guid Id, Guid LineId, TransferDiscrepancyResolution Resolution, string? Note)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransferLine";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 /// <summary>
@@ -546,11 +564,15 @@ public sealed class ResolveTransferDiscrepancyCommandHandler(
 
 // ---- Close ------------------------------------------------------------------------------------------
 
-public sealed record CloseStockTransferCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CloseStockTransferCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 public sealed class CloseStockTransferCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

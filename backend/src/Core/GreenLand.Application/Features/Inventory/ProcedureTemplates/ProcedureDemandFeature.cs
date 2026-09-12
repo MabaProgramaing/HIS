@@ -242,11 +242,13 @@ public sealed record ReserveProcedureMaterialsCommand(
     Guid? ProcedureReferenceId = null,
     DateTimeOffset? ExpiresAt = null,
     int Multiplier = 1,
-    bool MandatoryOnly = true) : ICommand<Result<int>>, IRequirePermission, IAuditableAction
+    bool MandatoryOnly = true) : ICommand<Result<int>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>

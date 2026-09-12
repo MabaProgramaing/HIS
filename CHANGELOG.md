@@ -3,6 +3,22 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-042 · Facility scoping on writes · 2026-09-12
+
+- A facility-bound user can no longer post, receive, transfer, order, count, reserve, return, adjust,
+  dispose, pick or configure against another facility's warehouse — or drive another facility's
+  document (approve its order, void its receipt, complete its count …) — by naming an id the nav
+  never showed them. The write is refused with the same `Warehouse.NotFound` / `<Kind>.NotFound` the
+  reads give; users with the cross-facility permission are untouched.
+- `WarehouseScopeBehavior` after authorization, two markers (`IWarehouseScopedCommand`,
+  `IDocumentScopedCommand` + `ScopedDocumentKind`), one `DocumentPlacementResolver` for 27 document
+  kinds; 120 inventory commands marked; a guard test with no exemption set.
+- Files: `Common/Behaviors/WarehouseScopeBehavior.cs`, `Features/Inventory/Common/WarehouseScope.cs`,
+  `DependencyInjection.cs`, 120 command records under `Features/Inventory/**`,
+  `tests/.../Reports/InventoryWriteFacilityScopeTests.cs`, `docs/backend/Inventory/FACILITY-SCOPING.md`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~FacilityScope|~WarehouseScope` 54/54.
+
 ## HIS-043 · Supplier scorecard: the per-supplier fold runs in SQL · 2026-09-12
 
 - The supplier scorecard no longer loads every order line, schedule, receipt, receipt line,

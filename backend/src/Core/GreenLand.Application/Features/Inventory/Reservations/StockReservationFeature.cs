@@ -95,11 +95,13 @@ public sealed record CreateStockReservationCommand(
     Guid? StockLotId = null,
     Guid? LocationId = null,
     DateTimeOffset? ExpiresAt = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -228,11 +230,15 @@ internal static class ReservationLedger
 
 // ---- Release -------------------------------------------------------------------------------------
 
-public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
 }
 
 public sealed class ReleaseStockReservationCommandHandler(
@@ -278,11 +284,17 @@ public sealed record ConvertReservationToIssueCommand(
     Guid Id,
     decimal Quantity,
     Guid? DestinationWarehouseId = null,
-    string? ReferenceNumber = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? ReferenceNumber = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [DestinationWarehouseId];
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
 }
 
 /// <summary>

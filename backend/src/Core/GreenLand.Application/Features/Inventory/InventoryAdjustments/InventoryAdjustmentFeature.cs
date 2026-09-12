@@ -47,9 +47,11 @@ public sealed record CreateInventoryAdjustmentLineInput(
 
 public sealed record CreateInventoryAdjustmentCommand(
     Guid WarehouseId, string? Note, IReadOnlyList<CreateInventoryAdjustmentLineInput> Lines, Guid? SourceCountId = null)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:adjustments:write";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 public sealed class CreateInventoryAdjustmentCommandHandler(
@@ -99,9 +101,13 @@ public sealed class CreateInventoryAdjustmentCommandHandler(
 
 // ---- Propose (may start a workflow) ------------------------------------------------------
 
-public sealed record ProposeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record ProposeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:adjustments:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
 }
 
 public sealed class ProposeInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -135,9 +141,13 @@ public sealed class ProposeInventoryAdjustmentCommandHandler(IUnitOfWork unitOfW
 
 // ---- Authorize (inline) -----------------------------------------------------------------
 
-public sealed record AuthorizeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record AuthorizeInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:adjustments:authorize";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
 }
 
 public sealed class AuthorizeInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -166,9 +176,13 @@ public sealed class AuthorizeInventoryAdjustmentCommandHandler(IUnitOfWork unitO
 
 // ---- Post (append ledger transactions) ------------------------------------------------
 
-public sealed record PostInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record PostInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:adjustments:authorize";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
 }
 
 public sealed class PostInventoryAdjustmentCommandHandler(
@@ -216,9 +230,13 @@ public sealed class PostInventoryAdjustmentCommandHandler(
 
 // ---- Cancel -----------------------------------------------------------------------------
 
-public sealed record CancelInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record CancelInventoryAdjustmentCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:adjustments:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAdjustment;
 }
 
 public sealed class CancelInventoryAdjustmentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

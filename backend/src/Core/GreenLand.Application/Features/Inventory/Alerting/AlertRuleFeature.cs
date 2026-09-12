@@ -102,13 +102,17 @@ public sealed class CreateAlertRuleCommandHandler(IUnitOfWork unitOfWork, IAppli
 // ---- Switch on / off -------------------------------------------------------------------------
 
 public sealed record SetAlertRuleActiveCommand(Guid Id, bool IsActive)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:alert-rules:manage";
 
     public string EntityName => "InventoryAlertRule";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAlertRule;
 }
 
 public sealed class SetAlertRuleActiveCommandHandler(IUnitOfWork unitOfWork)
@@ -130,13 +134,17 @@ public sealed class SetAlertRuleActiveCommandHandler(IUnitOfWork unitOfWork)
 
 // ---- Delete ----------------------------------------------------------------------------------
 
-public sealed record DeleteAlertRuleCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record DeleteAlertRuleCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:alert-rules:manage";
 
     public string EntityName => "InventoryAlertRule";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.InventoryAlertRule;
 }
 
 /// <summary>Soft: the save interceptor turns the removal into <c>IsDeleted</c>, so the audit trail keeps the row.</summary>

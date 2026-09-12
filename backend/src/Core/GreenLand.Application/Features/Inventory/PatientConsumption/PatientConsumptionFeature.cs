@@ -302,11 +302,15 @@ public sealed record ReversePatientConsumptionCommand(
     Guid PatientConsumptionId,
     string Reason,
     bool ReturnToStock,
-    string? MessageId = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? MessageId = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:integration:consume";
 
     public string EntityName => "PatientConsumption";
+
+    public Guid DocumentId => PatientConsumptionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PatientConsumption;
 }
 
 /// <summary>

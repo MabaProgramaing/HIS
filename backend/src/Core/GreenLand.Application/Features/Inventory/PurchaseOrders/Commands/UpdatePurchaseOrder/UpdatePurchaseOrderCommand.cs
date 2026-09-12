@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.UpdatePurchaseOrder;
 
@@ -9,11 +10,17 @@ namespace GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.Updat
 /// instead of reopening it.
 /// </summary>
 public sealed record UpdatePurchaseOrderCommand(
-    Guid Id, Guid SupplierId, Guid WarehouseId) : ICommand<Result>, IRequirePermission, IAuditableAction
+    Guid Id, Guid SupplierId, Guid WarehouseId) : ICommand<Result>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:purchase-orders:update";
 
     public string EntityName => "PurchaseOrder";
 
     public string? EntityId => Id.ToString();
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
 }

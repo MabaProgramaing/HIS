@@ -67,11 +67,13 @@ public sealed record CreateProcedureTemplateCommand(
     string? ArabicName = null,
     Guid? DepartmentWarehouseId = null,
     Guid? FacilityId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "ProcedureTemplate";
+
+    public IEnumerable<Guid?> WarehouseIds => [DepartmentWarehouseId];
 }
 
 public sealed class CreateProcedureTemplateCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

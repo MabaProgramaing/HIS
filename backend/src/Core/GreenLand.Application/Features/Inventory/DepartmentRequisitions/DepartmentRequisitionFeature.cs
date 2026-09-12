@@ -89,11 +89,13 @@ public sealed record CreateDepartmentRequisitionCommand(
     string? CostCenterReference = null,
     Guid? DestinationLocationId = null,
     string? Notes = null,
-    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public IEnumerable<Guid?> WarehouseIds => [RequestingWarehouseId, SupplyingWarehouseId];
 }
 
 public sealed class CreateDepartmentRequisitionCommandHandler(
@@ -161,11 +163,15 @@ public sealed class CreateDepartmentRequisitionCommandHandler(
 
 // ---- Lifecycle transitions ---------------------------------------------------------------------
 
-public sealed record SubmitDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record SubmitDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class SubmitDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -197,11 +203,15 @@ public sealed class SubmitDepartmentRequisitionCommandHandler(IUnitOfWork unitOf
 }
 
 public sealed record ApproveDepartmentRequisitionCommand(Guid Id, bool Approved)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:approve";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class ApproveDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -231,11 +241,15 @@ public sealed class ApproveDepartmentRequisitionCommandHandler(IUnitOfWork unitO
 }
 
 public sealed record RecordUnfulfilledQuantityCommand(Guid Id, Guid LineId, decimal Quantity, string Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 /// <summary>
@@ -276,11 +290,15 @@ public sealed class RecordUnfulfilledQuantityCommandHandler(IUnitOfWork unitOfWo
 }
 
 public sealed record CloseDepartmentRequisitionCommand(Guid Id, string? Explanation)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class CloseDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -311,11 +329,15 @@ public sealed class CloseDepartmentRequisitionCommandHandler(IUnitOfWork unitOfW
     }
 }
 
-public sealed record CancelDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class CancelDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

@@ -36,9 +36,11 @@ public sealed record PurchaseRequisitionLineInput(
 
 public sealed record CreatePurchaseRequisitionCommand(
     Guid FacilityId, Guid DepartmentWarehouseId, string? BusinessPurpose, PurchaseRequisitionPriority Priority,
-    IReadOnlyList<PurchaseRequisitionLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<PurchaseRequisitionLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:write";
+
+    public IEnumerable<Guid?> WarehouseIds => [DepartmentWarehouseId];
 }
 
 public sealed class CreatePurchaseRequisitionCommandValidator : AbstractValidator<CreatePurchaseRequisitionCommand>
@@ -123,9 +125,15 @@ public sealed class CreatePurchaseRequisitionCommandHandler(
 
 public sealed record UpdatePurchaseRequisitionDraftCommand(
     Guid Id, Guid DepartmentWarehouseId, string? BusinessPurpose, PurchaseRequisitionPriority Priority)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IWarehouseScopedCommand, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:write";
+
+    public IEnumerable<Guid?> WarehouseIds => [DepartmentWarehouseId];
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseRequisition;
 }
 
 public sealed class UpdatePurchaseRequisitionDraftCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -157,9 +165,13 @@ public sealed class UpdatePurchaseRequisitionDraftCommandHandler(IUnitOfWork uni
 
 // ---- Submit (may start a workflow) -------------------------------------------------------
 
-public sealed record SubmitPurchaseRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record SubmitPurchaseRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:submit";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseRequisition;
 }
 
 public sealed class SubmitPurchaseRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -200,9 +212,13 @@ public enum PurchaseRequisitionDecision
 }
 
 public sealed record RecordPurchaseRequisitionApprovalOutcomeCommand(
-    Guid Id, PurchaseRequisitionDecision Decision, string? Note) : ICommand<Result>, IRequirePermission
+    Guid Id, PurchaseRequisitionDecision Decision, string? Note) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:approve";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseRequisition;
 }
 
 public sealed class RecordPurchaseRequisitionApprovalOutcomeCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -240,9 +256,13 @@ public sealed class RecordPurchaseRequisitionApprovalOutcomeCommandHandler(IUnit
 
 // ---- Cancel -----------------------------------------------------------------------------
 
-public sealed record CancelPurchaseRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record CancelPurchaseRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseRequisition;
 }
 
 public sealed class CancelPurchaseRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -271,9 +291,13 @@ public sealed class CancelPurchaseRequisitionCommandHandler(IUnitOfWork unitOfWo
 
 // ---- Line operations ------------------------------------------------------------------
 
-public sealed record CancelPurchaseRequisitionLineCommand(Guid Id, Guid LineId) : ICommand<Result>, IRequirePermission
+public sealed record CancelPurchaseRequisitionLineCommand(Guid Id, Guid LineId) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseRequisition;
 }
 
 public sealed class CancelPurchaseRequisitionLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -303,9 +327,13 @@ public sealed class CancelPurchaseRequisitionLineCommandHandler(IUnitOfWork unit
 }
 
 public sealed record ReducePurchaseRequisitionLineCommand(Guid Id, Guid LineId, decimal NewQuantity)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:requisitions:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseRequisition;
 }
 
 public sealed class ReducePurchaseRequisitionLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

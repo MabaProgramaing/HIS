@@ -75,11 +75,13 @@ public sealed record RecordTemperatureReadingCommand(
     TemperatureReadingSource Source = TemperatureReadingSource.Manual,
     decimal? HumidityPercent = null,
     string? DeviceReference = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:coldchain:record";
 
     public string EntityName => "TemperatureReading";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -189,11 +191,15 @@ public sealed class RecordTemperatureReadingCommandHandler(
 // ---- Review an excursion ---------------------------------------------------------------------
 
 public sealed record ReviewTemperatureExcursionCommand(Guid Id, bool StockIsUsable, string ReviewNotes)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:coldchain:review";
 
     public string EntityName => "TemperatureExcursion";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.TemperatureExcursion;
 }
 
 /// <summary>
