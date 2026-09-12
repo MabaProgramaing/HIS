@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetTopConsumedItems;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
 using GreenLand.Application.Tests.TestDoubles;
@@ -127,4 +128,39 @@ public class GetTopConsumedItemsQueryHandlerTests : IAsyncLifetime
     public Task InitializeAsync() => Task.CompletedTask;
 
     public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
+    /// <summary>
+    /// HIS-040: the dashboard tile named a warehouse without any facility scope, so a facility-bound
+    /// user could ask for another site's consumption by id. Through the behaviour, as in production.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task RestrictedCaller_CountsOnlyTheirOwnFacilitysIssues()
+    {
+        var alpha = Guid.NewGuid();
+        var beta = Guid.NewGuid();
+        var alphaStore = Warehouse.Create("WH-A", "Alpha store", facilityId: alpha);
+        var betaStore = Warehouse.Create("WH-B", "Beta store", facilityId: beta);
+        _fixture.DbContext.Warehouses.AddRange(alphaStore, betaStore);
+        _fixture.DbContext.SaveChanges();
+
+        var item = CreateItem("ITEM-X", "Item X");
+        await PostAsync(InventoryTransactionType.Receipt, item.Id, alphaStore.Id, 10m);
+        await PostAsync(InventoryTransactionType.Receipt, item.Id, betaStore.Id, 10m);
+        await PostAsync(InventoryTransactionType.Issue, item.Id, alphaStore.Id, 2m);
+        await PostAsync(InventoryTransactionType.Issue, item.Id, betaStore.Id, 5m);
+
+        var scope = new FakeCurrentUserFacilityScopeResolver { RestrictedFacilityId = alpha };
+        var behavior = new FacilityScopeBehavior<GetTopConsumedItemsQuery, Application.Common.Models.Result<Application.Features.Inventory.Dashboard.DTOs.TopConsumedItemsReportDto>>(scope);
+        // The caller even asks for the other site's warehouse by id; the behaviour's facility wins.
+        var query = new GetTopConsumedItemsQuery(5, 1, betaStore.Id);
+
+        var result = await behavior.Handle(query, ct => CreateHandler().Handle(query, ct), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value.Items);
+
+        var own = new GetTopConsumedItemsQuery(5, 1, null);
+        var mine = await behavior.Handle(own, ct => CreateHandler().Handle(own, ct), CancellationToken.None);
+        var top = Assert.Single(mine.Value.Items);
+        Assert.Equal(2m, top.TotalQuantityIssued);
+    }
 }

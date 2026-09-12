@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -16,6 +17,9 @@ public sealed class GetStockBalanceQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<StockBalanceDto>> Handle(GetStockBalanceQuery request, CancellationToken cancellationToken)
     {
+        if (!await FacilityScope.ContainsWarehouseAsync(dbContext, request.FacilityId, request.WarehouseId, cancellationToken))
+            return Result.Failure<StockBalanceDto>(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.WarehouseId}' was not found."));
+
         var quantityOnHand = await ComputeBalanceAsync(dbContext, request.ItemId, request.WarehouseId, cancellationToken);
 
         return Result.Success(new StockBalanceDto(request.ItemId, request.WarehouseId, quantityOnHand));

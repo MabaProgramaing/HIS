@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Issues.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -19,7 +20,9 @@ public sealed class GetIssuesListQueryHandler(IApplicationDbContext dbContext)
         GetIssuesListQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.Type == InventoryTransactionType.Issue);
+            .Where(t => t.Type == InventoryTransactionType.Issue)
+            // Issues belong to the site that issued them; the destination may be anywhere.
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is not null)
             query = query.Where(t => t.WarehouseId == request.WarehouseId);

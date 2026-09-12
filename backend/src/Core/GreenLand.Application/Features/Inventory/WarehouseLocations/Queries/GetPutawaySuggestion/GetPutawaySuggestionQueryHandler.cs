@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,9 @@ public sealed class GetPutawaySuggestionQueryHandler(IApplicationDbContext dbCon
     public async Task<Result<IReadOnlyList<PutawaySuggestionDto>>> Handle(
         GetPutawaySuggestionQuery request, CancellationToken cancellationToken)
     {
+        if (!await FacilityScope.ContainsWarehouseAsync(dbContext, request.FacilityId, request.WarehouseId, cancellationToken))
+            return Result.Failure<IReadOnlyList<PutawaySuggestionDto>>(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.WarehouseId}' was not found."));
+
         var item = await dbContext.Items.AsNoTracking()
             .Where(i => i.Id == request.ItemId)
             .Select(i => new { i.Id, i.CategoryId })

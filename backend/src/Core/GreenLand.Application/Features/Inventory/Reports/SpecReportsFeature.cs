@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -43,9 +44,12 @@ public sealed record StockAgingReportDto(
 /// report a null value rather than zero, so the total is honest about what it excludes.
 /// </summary>
 public sealed record GetStockAgingQuery(Guid? WarehouseId)
-    : IQuery<Result<StockAgingReportDto>>, IRequirePermission
+    : IQuery<Result<StockAgingReportDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:cost:view";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetStockAgingQueryHandler(IApplicationDbContext dbContext)
@@ -62,7 +66,9 @@ public sealed class GetStockAgingQueryHandler(IApplicationDbContext dbContext)
 
     public async Task<Result<StockAgingReportDto>> Handle(GetStockAgingQuery request, CancellationToken cancellationToken)
     {
-        var balanceQuery = dbContext.StockBalances.AsNoTracking().Where(b => b.QuantityOnHand > 0);
+        var balanceQuery = dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.QuantityOnHand > 0)
+            .InFacility(dbContext, request.FacilityId, b => b.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             balanceQuery = balanceQuery.Where(b => b.WarehouseId == warehouseId);
@@ -196,9 +202,12 @@ public sealed record InventoryTurnoverReportDto(
 /// hospital simply does not carry.
 /// </summary>
 public sealed record GetInventoryTurnoverQuery(Guid? WarehouseId, DateOnly PeriodStart, DateOnly PeriodEnd)
-    : IQuery<Result<InventoryTurnoverReportDto>>, IRequirePermission
+    : IQuery<Result<InventoryTurnoverReportDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:reports:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetInventoryTurnoverQueryHandler(IApplicationDbContext dbContext)
@@ -216,7 +225,8 @@ public sealed class GetInventoryTurnoverQueryHandler(IApplicationDbContext dbCon
         var from = new DateTimeOffset(request.PeriodStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var to = new DateTimeOffset(request.PeriodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
-        var transactionQuery = dbContext.InventoryTransactions.AsNoTracking();
+        var transactionQuery = dbContext.InventoryTransactions.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             transactionQuery = transactionQuery.Where(t => t.WarehouseId == warehouseId);
@@ -229,7 +239,8 @@ public sealed class GetInventoryTurnoverQueryHandler(IApplicationDbContext dbCon
             .Select(g => new { ItemId = g.Key, Total = g.Sum(t => t.Quantity) })
             .ToDictionaryAsync(g => g.ItemId, g => g.Total, cancellationToken);
 
-        var balanceQuery = dbContext.StockBalances.AsNoTracking().AsQueryable();
+        var balanceQuery = dbContext.StockBalances.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, b => b.WarehouseId);
 
         if (request.WarehouseId is { } wid)
             balanceQuery = balanceQuery.Where(b => b.WarehouseId == wid);

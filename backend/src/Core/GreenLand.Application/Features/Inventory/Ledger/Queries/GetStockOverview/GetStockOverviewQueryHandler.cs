@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -18,7 +19,8 @@ public sealed class GetStockOverviewQueryHandler(IApplicationDbContext dbContext
     public async Task<Result<IReadOnlyList<StockOverviewLineDto>>> Handle(
         GetStockOverviewQuery request, CancellationToken cancellationToken)
     {
-        var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking();
+        var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is not null)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == request.WarehouseId);

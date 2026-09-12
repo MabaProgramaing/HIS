@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.WarehouseLocations.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,9 @@ public sealed class ListWarehouseLocationsQueryHandler(IApplicationDbContext dbC
 {
     public async Task<Result<IReadOnlyList<WarehouseLocationDto>>> Handle(ListWarehouseLocationsQuery request, CancellationToken cancellationToken)
     {
+        if (!await FacilityScope.ContainsWarehouseAsync(dbContext, request.FacilityId, request.WarehouseId, cancellationToken))
+            return Result.Failure<IReadOnlyList<WarehouseLocationDto>>(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.WarehouseId}' was not found."));
+
         var query = dbContext.WarehouseLocations.AsNoTracking().Where(l => l.WarehouseId == request.WarehouseId);
 
         if (!request.IncludeInactive)
