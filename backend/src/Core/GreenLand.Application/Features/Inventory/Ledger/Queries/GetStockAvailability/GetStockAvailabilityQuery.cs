@@ -27,14 +27,22 @@ public sealed class GetStockAvailabilityQueryHandler(IApplicationDbContext dbCon
 {
     public async Task<Result<StockAvailabilityDto>> Handle(GetStockAvailabilityQuery request, CancellationToken cancellationToken)
     {
-        var rows = await dbContext.StockBalances.AsNoTracking()
+        // Three conditional sums in one query; "unavailable" is every status but the two usable ones,
+        // spelled out so it translates (the IsUnavailable() helper is a method call, which would not).
+        var totals = await dbContext.StockBalances.AsNoTracking()
             .Where(b => b.ItemId == request.ItemId && b.WarehouseId == request.WarehouseId)
-            .Select(b => new { b.StockStatus, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                OnHand = g.Sum(b => b.QuantityOnHand),
+                Reserved = g.Sum(b => b.StockStatus == StockStatus.Reserved ? b.QuantityOnHand : 0m),
+                Unavailable = g.Sum(b => b.StockStatus != StockStatus.Available && b.StockStatus != StockStatus.Reserved ? b.QuantityOnHand : 0m),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var onHand = rows.Sum(r => r.QuantityOnHand);
-        var reserved = rows.Where(r => r.StockStatus == StockStatus.Reserved).Sum(r => r.QuantityOnHand);
-        var unavailable = rows.Where(r => r.StockStatus.IsUnavailable()).Sum(r => r.QuantityOnHand);
+        var onHand = totals?.OnHand ?? 0m;
+        var reserved = totals?.Reserved ?? 0m;
+        var unavailable = totals?.Unavailable ?? 0m;
 
         return Result.Success(new StockAvailabilityDto(
             request.ItemId, request.WarehouseId, onHand, reserved, unavailable, onHand - reserved - unavailable));

@@ -16,7 +16,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Replenishment;
 /// </summary>
 public class ReplenishmentTests : IDisposable
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    // Postgres, not SQLite: these drive the warehouse-shortage report, whose supplier history now takes
+    // MAX(CreatedAt) in SQL -- a DateTimeOffset aggregate the SQLite provider refuses (HIS-036).
+    private readonly PostgresFixture _fixture = new();
     private readonly FakeDateTimeProvider _clock = new();
 
     private readonly Guid _itemId;
@@ -88,7 +90,7 @@ public class ReplenishmentTests : IDisposable
         return result.Value;
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ParLevel_RefusesAParBelowItsOwnReorderPoint()
     {
         // Replenishing to a level under the reorder point never restores the buffer.
@@ -100,7 +102,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal("ParLevel.Invalid", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ParLevel_RefusesASecondLevelForTheSamePlace()
     {
         await ParLevelAsync(_wardWarehouseId, 10m, 30m);
@@ -112,7 +114,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal("ParLevel.Duplicate", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ParLevel_ReportsOnHandAndTheTopUpQuantity()
     {
         await ParLevelAsync(_wardWarehouseId, 10m, 30m);
@@ -128,7 +130,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal(22m, row.SuggestedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ParLevel_CountsOnlyAvailableStockAsCover()
     {
         await ParLevelAsync(_wardWarehouseId, 10m, 30m);
@@ -150,7 +152,7 @@ public class ReplenishmentTests : IDisposable
         Assert.True(row.IsBreached);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task BreachedOnly_HidesLevelsThatAreStillCovered()
     {
         await ParLevelAsync(_wardWarehouseId, 10m, 30m);
@@ -163,7 +165,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Empty(result.Value);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Update_RecordsTheChangeAsAReview()
     {
         var id = await ParLevelAsync(_wardWarehouseId, 10m, 30m);
@@ -179,7 +181,7 @@ public class ReplenishmentTests : IDisposable
         Assert.NotNull(parLevel.LastReviewedAt);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ShortageReport_UsesTheWarehousesOwnParLevelOverTheItemMinimum()
     {
         // The item's global minimum is 100. The ward keeps 12 and holds 20 -- comfortably stocked for
@@ -194,7 +196,7 @@ public class ReplenishmentTests : IDisposable
         Assert.DoesNotContain(result.Value.Lines, l => l.WarehouseId == _wardWarehouseId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ShortageReport_FallsBackToTheItemMinimumWhereNoParLevelIsSet()
     {
         // No par level for the main store, so the item's global minimum of 100 applies.
@@ -207,7 +209,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Contains(result.Value.Lines, l => l.WarehouseId == _mainWarehouseId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ShortageReport_StillFlagsAWardThatIsBelowItsOwnLevel()
     {
         await ParLevelAsync(_wardWarehouseId, 12m, 40m);
@@ -220,7 +222,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Contains(result.Value.Lines, l => l.WarehouseId == _wardWarehouseId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Kanban_RefusesBinsOnAParLevelLocation()
     {
         // Bins on a par-level location would never be looked at.
@@ -233,7 +235,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal("Kanban.NotKanban", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Kanban_RefusesADuplicateBinCodeInTheSameWarehouse()
     {
         var id = await ParLevelAsync(_wardWarehouseId, 10m, 30m, ReplenishmentMethod.TwoBinKanban);
@@ -246,7 +248,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal("Kanban.DuplicateBin", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Kanban_RunsEmptyThenReplenishingThenBackIntoUse()
     {
         var parId = await ParLevelAsync(_wardWarehouseId, 10m, 30m, ReplenishmentMethod.TwoBinKanban);
@@ -282,7 +284,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Null(refilled.ReplenishmentRequisitionId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Kanban_RefusesToEmptyABinThatIsAlreadyEmpty()
     {
         var parId = await ParLevelAsync(_wardWarehouseId, 10m, 30m, ReplenishmentMethod.TwoBinKanban);
@@ -298,7 +300,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal("Kanban.CannotEmpty", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Kanban_RefusesToRefillABinNobodyFlaggedEmpty()
     {
         var parId = await ParLevelAsync(_wardWarehouseId, 10m, 30m, ReplenishmentMethod.TwoBinKanban);
@@ -311,7 +313,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal("Kanban.CannotRefill", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Kanban_ListsBinsNeedingActionFirst()
     {
         var parId = await ParLevelAsync(_wardWarehouseId, 10m, 30m, ReplenishmentMethod.TwoBinKanban);
@@ -333,7 +335,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal(binA.Value, result.Value[1].Id);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Deactivate_FallsTheWarehouseBackToTheItemMinimum()
     {
         var id = await ParLevelAsync(_wardWarehouseId, 12m, 40m);
@@ -381,7 +383,7 @@ public class ReplenishmentTests : IDisposable
                 _fixture.UnitOfWork, _fixture.DbContext,
                 new FakeCurrentUserService { UserId = Guid.NewGuid() }, _fixture.DocumentNumberGenerator));
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Accept_RaisesTheRequisitionAndMarksTheSuggestion_InsideOneTransaction()
     {
         var facilityId = SeedFacility();
@@ -409,7 +411,7 @@ public class ReplenishmentTests : IDisposable
         Assert.Equal(requisition.Id, suggestion.ResultingRequisitionId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Accept_WhenTheRequisitionCannotBeRaised_LeavesTheSuggestionUntouched()
     {
         var suggestionId = SeedSuggestion();

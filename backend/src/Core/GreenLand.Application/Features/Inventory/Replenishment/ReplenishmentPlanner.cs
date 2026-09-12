@@ -105,22 +105,23 @@ public static class ReplenishmentPlanner
     }
 
     /// <summary>
-    /// On-hand available stock per (item, warehouse), derived from the ledger. Materialized before
-    /// grouping because the inbound/outbound conditional cannot be translated inside an aggregate.
+    /// On-hand available stock per (item, warehouse), summed from the balance projection in the
+    /// database -- one row per scope comes back.
     /// </summary>
-    private static async Task<Dictionary<(Guid, Guid), decimal>> AvailableStockAsync(
-        IApplicationDbContext dbContext, List<Guid> itemIds, List<Guid> warehouseIds, CancellationToken cancellationToken)
+    private static Task<Dictionary<(Guid, Guid), decimal>> AvailableStockAsync(
+        IApplicationDbContext dbContext, List<Guid> itemIds, List<Guid> warehouseIds, CancellationToken cancellationToken) =>
+        QuantityByScopeAsync(dbContext, itemIds, warehouseIds, StockStatus.Available, cancellationToken);
+
+    private static async Task<Dictionary<(Guid, Guid), decimal>> QuantityByScopeAsync(
+        IApplicationDbContext dbContext, List<Guid> itemIds, List<Guid> warehouseIds, StockStatus status, CancellationToken cancellationToken)
     {
-        var rows = await dbContext.StockBalances.AsNoTracking()
+        return await dbContext.StockBalances.AsNoTracking()
             .Where(b => itemIds.Contains(b.ItemId)
                         && warehouseIds.Contains(b.WarehouseId)
-                        && b.StockStatus == StockStatus.Available)
-            .Select(b => new { b.ItemId, b.WarehouseId, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(b => (b.ItemId, b.WarehouseId))
-            .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityOnHand));
+                        && b.StockStatus == status)
+            .GroupBy(b => new { b.ItemId, b.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, Quantity = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(b => (b.ItemId, b.WarehouseId), b => b.Quantity, cancellationToken);
     }
 
     /// <summary>
@@ -163,34 +164,26 @@ public static class ReplenishmentPlanner
             PurchaseOrderStatus.Approved, PurchaseOrderStatus.Sent, PurchaseOrderStatus.PartiallyReceived,
         };
 
-        var rows = await dbContext.PurchaseOrderLines.AsNoTracking()
+        // Over-received lines owe nothing more; the clamp is a CASE inside the SUM.
+        return await dbContext.PurchaseOrderLines.AsNoTracking()
             .Where(l => itemIds.Contains(l.ItemId))
             .Join(
                 dbContext.PurchaseOrders.AsNoTracking().Where(o => openStatuses.Contains(o.Status)),
                 l => l.PurchaseOrderId, o => o.Id,
                 (l, o) => new { l.ItemId, l.OrderedQuantity, l.ReceivedQuantity })
-            .ToListAsync(cancellationToken);
-
-        return rows
             .GroupBy(l => l.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(l => Math.Max(0m, l.OrderedQuantity - l.ReceivedQuantity)));
+            .Select(g => new
+            {
+                ItemId = g.Key,
+                Outstanding = g.Sum(l => l.OrderedQuantity > l.ReceivedQuantity ? l.OrderedQuantity - l.ReceivedQuantity : 0m),
+            })
+            .ToDictionaryAsync(x => x.ItemId, x => x.Outstanding, cancellationToken);
     }
 
     /// <summary>Quantity held in the Reserved status (spec §19.2, "existing reservations").</summary>
-    private static async Task<Dictionary<(Guid, Guid), decimal>> ReservedQuantityAsync(
-        IApplicationDbContext dbContext, List<Guid> itemIds, List<Guid> warehouseIds, CancellationToken cancellationToken)
-    {
-        var rows = await dbContext.StockBalances.AsNoTracking()
-            .Where(b => itemIds.Contains(b.ItemId)
-                        && warehouseIds.Contains(b.WarehouseId)
-                        && b.StockStatus == StockStatus.Reserved)
-            .Select(b => new { b.ItemId, b.WarehouseId, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(b => (b.ItemId, b.WarehouseId))
-            .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityOnHand));
-    }
+    private static Task<Dictionary<(Guid, Guid), decimal>> ReservedQuantityAsync(
+        IApplicationDbContext dbContext, List<Guid> itemIds, List<Guid> warehouseIds, CancellationToken cancellationToken) =>
+        QuantityByScopeAsync(dbContext, itemIds, warehouseIds, StockStatus.Reserved, cancellationToken);
 
     /// <summary>
     /// Supplier lead time (spec §19.2). Takes the preferred approved supplier's figure, falling back
@@ -203,17 +196,21 @@ public static class ReplenishmentPlanner
     private static async Task<Dictionary<Guid, int?>> LeadTimeAsync(
         IApplicationDbContext dbContext, List<Guid> itemIds, CancellationToken cancellationToken)
     {
-        var rows = await dbContext.SupplierItems.AsNoTracking()
-            .Where(si => itemIds.Contains(si.ItemId) && si.IsApproved && si.LeadTimeDays != null)
-            .Select(si => new { si.ItemId, si.LeadTimeDays, si.IsPreferred })
-            .ToListAsync(cancellationToken);
+        // The pick -- preferred first, then shortest -- is a correlated subquery, so one row per item
+        // comes back rather than the item's whole approved catalogue.
+        var approved = dbContext.SupplierItems.AsNoTracking()
+            .Where(si => si.IsApproved && si.LeadTimeDays != null);
 
-        return rows
-            .GroupBy(si => si.ItemId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderByDescending(si => si.IsPreferred)
-                      .ThenBy(si => si.LeadTimeDays)
-                      .First().LeadTimeDays);
+        return await approved
+            .Where(si => itemIds.Contains(si.ItemId))
+            .Where(si => si.Id == approved
+                .Where(x => x.ItemId == si.ItemId)
+                .OrderByDescending(x => x.IsPreferred)
+                .ThenBy(x => x.LeadTimeDays)
+                .ThenBy(x => x.Id)
+                .Select(x => x.Id)
+                .First())
+            .Select(si => new { si.ItemId, si.LeadTimeDays })
+            .ToDictionaryAsync(si => si.ItemId, si => si.LeadTimeDays, cancellationToken);
     }
 }
