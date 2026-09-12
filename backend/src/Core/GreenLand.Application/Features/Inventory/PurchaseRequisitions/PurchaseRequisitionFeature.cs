@@ -372,9 +372,12 @@ public sealed class ListPurchaseRequisitionsQueryHandler(IApplicationDbContext d
     }
 }
 
-public sealed record GetPurchaseRequisitionByIdQuery(Guid Id) : IQuery<Result<PurchaseRequisitionDto>>, IRequirePermission
+public sealed record GetPurchaseRequisitionByIdQuery(Guid Id) : IQuery<Result<PurchaseRequisitionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:requisitions:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetPurchaseRequisitionByIdQueryHandler(IApplicationDbContext dbContext)
@@ -383,6 +386,7 @@ public sealed class GetPurchaseRequisitionByIdQueryHandler(IApplicationDbContext
     public async Task<Result<PurchaseRequisitionDto>> Handle(GetPurchaseRequisitionByIdQuery request, CancellationToken cancellationToken)
     {
         var requisition = await dbContext.PurchaseRequisitions.AsNoTracking()
+            .InFacility(request.FacilityId, r => (Guid?)r.FacilityId)
             .Include(r => r.Lines)
             .FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
         if (requisition is null)

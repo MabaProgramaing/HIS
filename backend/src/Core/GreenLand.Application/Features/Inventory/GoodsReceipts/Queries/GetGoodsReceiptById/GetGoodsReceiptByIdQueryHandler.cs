@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -15,6 +16,7 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
         var goodsReceipt = await dbContext.GoodsReceipts
             .AsNoTracking()
             .Where(g => g.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, g => g.WarehouseId)
             .Select(g => new
             {
                 g.Id,

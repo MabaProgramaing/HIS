@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -274,9 +275,12 @@ internal static class PurchaseOrderMutation
 // ---- Queries ---------------------------------------------------------------------------
 
 public sealed record GetPurchaseOrderLifecycleQuery(Guid Id)
-    : IQuery<Result<PurchaseOrderLifecycleDto>>, IRequirePermission
+    : IQuery<Result<PurchaseOrderLifecycleDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:purchase-orders:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed record PurchaseOrderLifecycleDto(
@@ -301,6 +305,7 @@ public sealed class GetPurchaseOrderLifecycleQueryHandler(IApplicationDbContext 
     public async Task<Result<PurchaseOrderLifecycleDto>> Handle(GetPurchaseOrderLifecycleQuery request, CancellationToken cancellationToken)
     {
         var order = await dbContext.PurchaseOrders.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
             .Include(p => p.Lines)
             .Include(p => p.DeliverySchedules)
             .Include(p => p.Amendments)

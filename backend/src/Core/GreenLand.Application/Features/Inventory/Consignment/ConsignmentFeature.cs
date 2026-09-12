@@ -567,9 +567,12 @@ public sealed class DisputeConsignmentConsumptionCommandHandler(IUnitOfWork unit
 // ---- Queries ---------------------------------------------------------------------------------
 
 public sealed record GetConsignmentAgreementByIdQuery(Guid Id)
-    : IQuery<Result<ConsignmentAgreementDto>>, IRequirePermission
+    : IQuery<Result<ConsignmentAgreementDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:consignment:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetConsignmentAgreementByIdQueryHandler(IApplicationDbContext dbContext)
@@ -579,7 +582,7 @@ public sealed class GetConsignmentAgreementByIdQueryHandler(IApplicationDbContex
         GetConsignmentAgreementByIdQuery request, CancellationToken cancellationToken)
     {
         var dto = await ConsignmentProjection
-            .Project(dbContext, dbContext.ConsignmentAgreements.AsNoTracking().Where(a => a.Id == request.Id))
+            .Project(dbContext, dbContext.ConsignmentAgreements.AsNoTracking().Where(a => a.Id == request.Id).InFacility(dbContext, request.FacilityId, a => a.WarehouseId))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

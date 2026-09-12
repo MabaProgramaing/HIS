@@ -523,9 +523,12 @@ public sealed class ConfirmRequisitionReceiptCommandHandler(
 
 // ---- Queries -----------------------------------------------------------------------------------------
 
-public sealed record GetPickListByIdQuery(Guid Id) : IQuery<Result<PickListDto>>, IRequirePermission
+public sealed record GetPickListByIdQuery(Guid Id) : IQuery<Result<PickListDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:picking:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetPickListByIdQueryHandler(IApplicationDbContext dbContext)
@@ -535,6 +538,7 @@ public sealed class GetPickListByIdQueryHandler(IApplicationDbContext dbContext)
     {
         var pickList = await dbContext.PickLists.AsNoTracking()
             .Where(p => p.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, p => p.SupplyingWarehouseId)
             .Select(p => new
             {
                 p.Id,

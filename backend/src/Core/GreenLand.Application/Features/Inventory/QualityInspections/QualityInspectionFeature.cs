@@ -329,9 +329,12 @@ public sealed class SetRejectedDispositionCommandHandler(
 
 // ---- Queries -----------------------------------------------------------------------------------
 
-public sealed record GetQualityInspectionByIdQuery(Guid Id) : IQuery<Result<QualityInspectionDto>>, IRequirePermission
+public sealed record GetQualityInspectionByIdQuery(Guid Id) : IQuery<Result<QualityInspectionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext dbContext)
@@ -341,6 +344,7 @@ public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext d
     {
         var inspection = await dbContext.QualityInspections.AsNoTracking()
             .Where(q => q.Id == request.Id)
+            .Where(q => request.FacilityId == null || dbContext.GoodsReceipts.Any(g => g.Id == q.GoodsReceiptId && FacilityScope.WarehouseIds(dbContext, request.FacilityId.Value).Contains(g.WarehouseId)))
             .Select(q => new
             {
                 q.Id,

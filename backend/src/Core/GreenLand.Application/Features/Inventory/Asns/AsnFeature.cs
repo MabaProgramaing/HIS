@@ -532,9 +532,12 @@ public sealed class ListAsnsQueryHandler(IApplicationDbContext dbContext)
     }
 }
 
-public sealed record GetAsnQuery(Guid Id) : IQuery<Result<AsnDto>>, IRequirePermission
+public sealed record GetAsnQuery(Guid Id) : IQuery<Result<AsnDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:asn:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetAsnQueryHandler(IApplicationDbContext dbContext)
@@ -543,6 +546,7 @@ public sealed class GetAsnQueryHandler(IApplicationDbContext dbContext)
     public async Task<Result<AsnDto>> Handle(GetAsnQuery request, CancellationToken cancellationToken)
     {
         var asn = await dbContext.AdvanceShippingNotices.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, a => a.WarehouseId)
             .Include(a => a.Lines)
             .FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
 

@@ -245,9 +245,12 @@ public sealed class CancelReturnCommandHandler(IUnitOfWork unitOfWork, IApplicat
 
 // ---- Queries ---------------------------------------------------------------------------------
 
-public sealed record GetReturnByIdQuery(Guid Id) : IQuery<Result<ReturnTransactionDto>>, IRequirePermission
+public sealed record GetReturnByIdQuery(Guid Id) : IQuery<Result<ReturnTransactionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:returns:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetReturnByIdQueryHandler(IApplicationDbContext dbContext)
@@ -255,8 +258,9 @@ public sealed class GetReturnByIdQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<ReturnTransactionDto>> Handle(GetReturnByIdQuery request, CancellationToken cancellationToken)
     {
-        var dto = await ReturnProjection.Query(dbContext)
-            .Where(r => r.Id == request.Id)
+        var dto = await ReturnProjection.Query(dbContext, dbContext.ReturnTransactions.AsNoTracking()
+                .Where(r => r.Id == request.Id)
+                .InFacility(dbContext, request.FacilityId, r => r.WarehouseId))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

@@ -306,9 +306,12 @@ public sealed class CancelSupplierReturnCommandHandler(IUnitOfWork unitOfWork, I
 
 // ---- Queries ---------------------------------------------------------------------------------
 
-public sealed record GetSupplierReturnByIdQuery(Guid Id) : IQuery<Result<SupplierReturnDto>>, IRequirePermission
+public sealed record GetSupplierReturnByIdQuery(Guid Id) : IQuery<Result<SupplierReturnDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:supplier-returns:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetSupplierReturnByIdQueryHandler(IApplicationDbContext dbContext)
@@ -318,6 +321,7 @@ public sealed class GetSupplierReturnByIdQueryHandler(IApplicationDbContext dbCo
     {
         var supplierReturn = await dbContext.SupplierReturns.AsNoTracking()
             .Where(r => r.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, r => r.WarehouseId)
             .Select(r => new
             {
                 r.Id,

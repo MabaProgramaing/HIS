@@ -347,9 +347,12 @@ public sealed class CancelDepartmentRequisitionCommandHandler(IUnitOfWork unitOf
 // ---- Queries ---------------------------------------------------------------------------------
 
 public sealed record GetDepartmentRequisitionByIdQuery(Guid Id)
-    : IQuery<Result<DepartmentRequisitionDto>>, IRequirePermission
+    : IQuery<Result<DepartmentRequisitionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:department-requisitions:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetDepartmentRequisitionByIdQueryHandler(IApplicationDbContext dbContext)
@@ -360,6 +363,7 @@ public sealed class GetDepartmentRequisitionByIdQueryHandler(IApplicationDbConte
     {
         var requisition = await dbContext.DepartmentRequisitions.AsNoTracking()
             .Where(r => r.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, r => r.RequestingWarehouseId, r => r.SupplyingWarehouseId)
             .Select(r => new
             {
                 r.Id,

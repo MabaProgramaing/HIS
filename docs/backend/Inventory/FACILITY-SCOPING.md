@@ -71,4 +71,14 @@ and hiding it from a site would be the opposite of the point.
 
 `InventoryListFacilityScopeTests.EveryInventoryListQuery_HasDecidedItsFacilityScope` guards this with
 no exemption set: every list declares exactly one of the two markers, and a new list that declares
-neither is a failing test, which is the point. Get-by-id queries are not scoped (HIS-026).
+neither is a failing test, which is the point.
+
+## Get-by-id (2026-09-12, HIS-026)
+
+The URL must hide what the nav hides. Every `Get*ByIdQuery` (and `GetAsnQuery`,
+`GetPurchaseOrderLifecycleQuery`, `GetColdChainStatusQuery`) of a facility-scoped document family
+applies the same `InFacility` predicate before `FirstOrDefault`, so a caller bound to another facility
+gets the ordinary **NotFound** — indistinguishable from an id that does not exist, which is the point:
+a scoped caller cannot even learn the document is there. `GetByIdFacilityScopeTests` covers one per
+family and its guard `EveryGetByIdOfAScopedDocument_IsFacilityScoped` fails on any `Get*Query` with a
+`Guid Id` in a feature whose list is scoped but which is not scoped itself.

@@ -283,9 +283,12 @@ public sealed class ListInventoryAdjustmentsQueryHandler(IApplicationDbContext d
     }
 }
 
-public sealed record GetInventoryAdjustmentByIdQuery(Guid Id) : IQuery<Result<InventoryAdjustmentDto>>, IRequirePermission
+public sealed record GetInventoryAdjustmentByIdQuery(Guid Id) : IQuery<Result<InventoryAdjustmentDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:adjustments:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetInventoryAdjustmentByIdQueryHandler(IApplicationDbContext dbContext)
@@ -294,6 +297,7 @@ public sealed class GetInventoryAdjustmentByIdQueryHandler(IApplicationDbContext
     public async Task<Result<InventoryAdjustmentDto>> Handle(GetInventoryAdjustmentByIdQuery request, CancellationToken cancellationToken)
     {
         var adjustment = await dbContext.InventoryAdjustments.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, a => a.WarehouseId)
             .Include(a => a.Lines)
             .FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
 

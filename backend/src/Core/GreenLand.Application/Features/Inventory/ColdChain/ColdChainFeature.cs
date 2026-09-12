@@ -355,9 +355,12 @@ public sealed class ListTemperatureExcursionsQueryHandler(IApplicationDbContext 
 }
 
 public sealed record GetColdChainStatusQuery(Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<ColdChainStatusDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ColdChainStatusDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:coldchain:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -375,6 +378,7 @@ public sealed class GetColdChainStatusQueryHandler(IApplicationDbContext dbConte
     {
         var locationsQuery = dbContext.WarehouseLocations.AsNoTracking()
             .Where(l => l.IsActive && (l.MinTemperatureCelsius != null || l.MaxTemperatureCelsius != null));
+        locationsQuery = locationsQuery.InFacility(dbContext, request.FacilityId, l => l.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             locationsQuery = locationsQuery.Where(l => l.WarehouseId == warehouseId);
