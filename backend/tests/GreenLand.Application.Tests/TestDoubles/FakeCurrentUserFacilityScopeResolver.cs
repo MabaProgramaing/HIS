@@ -20,4 +20,9 @@ public sealed class FakeCurrentUserFacilityScopeResolver : ICurrentUserFacilityS
         LastCrossFacilityPermissionCode = crossFacilityPermissionCode;
         return Task.FromResult(RestrictedFacilityId);
     }
+
+    public Guid? HomeFacilityId { get; set; }
+
+    public Task<Guid?> ResolveHomeFacilityIdAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(HomeFacilityId ?? RestrictedFacilityId);
 }

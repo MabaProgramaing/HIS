@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -34,15 +35,13 @@ public sealed record NavCountsDto(
 /// queues of that facility's warehouses. <see cref="ExpiringWithinDays"/> matches the Expiring Stock
 /// screen's default window so the badge and the list agree.
 /// </summary>
-public sealed record GetNavCountsQuery : IQuery<Result<NavCountsDto>>, IRequirePermission, IFacilityScopedReportQuery
+public sealed record GetNavCountsQuery : IQuery<Result<NavCountsDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public const int ExpiringWithinDays = 90;
 
     public Guid? FacilityId { get; set; }
 
     public string PermissionCode => "inventory:dashboard:read";
-
-    public string CrossFacilityPermissionCode => "inventory:reports:cross-facility:read";
 }
 
 /// <summary>

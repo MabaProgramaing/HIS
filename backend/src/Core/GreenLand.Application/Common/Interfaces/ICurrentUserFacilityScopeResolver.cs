@@ -19,4 +19,11 @@ public interface ICurrentUserFacilityScopeResolver
     /// <summary>As above, but for a module that gates cross-facility reads on its own permission.</summary>
     Task<Guid?> ResolveRestrictedFacilityIdAsync(
         string crossFacilityPermissionCode, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The facility the caller belongs to through their current position, regardless of any
+    /// cross-facility permission -- what the shell shows as "your facility". Null for a caller with no
+    /// linked employee or whose position carries no facility.
+    /// </summary>
+    Task<Guid?> ResolveHomeFacilityIdAsync(CancellationToken cancellationToken);
 }

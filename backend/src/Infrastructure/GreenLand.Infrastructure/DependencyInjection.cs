@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IRequestedFacilityAccessor, RequestedFacilityAccessor>();
         services.AddScoped<ICorrelationContext, CorrelationContext>();
         services.AddScoped<IClientNetworkContextResolver, ClientNetworkContextResolver>();
         services.AddSingleton<ISessionSecurityPolicy, SessionSecurityPolicy>();

@@ -18,16 +18,19 @@ public sealed class CurrentUserFacilityScopeResolver(
         if (currentUser.HasPermission(crossFacilityPermissionCode))
             return null;
 
+        return await ResolveHomeFacilityIdAsync(cancellationToken);
+    }
+
+    public async Task<Guid?> ResolveHomeFacilityIdAsync(CancellationToken cancellationToken)
+    {
         var employeeResult = await employeeResolver.ResolveCurrentEmployeeAsync(cancellationToken);
 
         if (employeeResult.IsFailure)
             return null;
 
-        var facilityId = await dbContext.Positions.AsNoTracking()
+        return await dbContext.Positions.AsNoTracking()
             .Where(p => p.Id == employeeResult.Value.CurrentPositionId)
             .Select(p => (Guid?)p.FacilityId)
             .FirstOrDefaultAsync(cancellationToken);
-
-        return facilityId;
     }
 }
