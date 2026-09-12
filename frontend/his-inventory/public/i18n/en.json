@@ -116,6 +116,29 @@
       "cancelError": "Failed to cancel cycle count.",
       "loadErrorToast": "Failed to load cycle count.",
       "loadErrorDetail": "The cycle count could not be loaded. It may not exist, or there was a network problem."
+    },
+    "rfid": {
+      "seedAction": "Seed from RFID reads",
+      "seedTitle": "Seed count from RFID reads",
+      "seedHint": "Every bound tag the portal read in the window counts as one unit of what it is bound to. Lines the reader did not see stay uncounted for you to confirm.",
+      "seedSubmit": "Seed count",
+      "location": "Location",
+      "wholeWarehouse": "Whole warehouse",
+      "windowFrom": "Reads from",
+      "windowTo": "Reads until",
+      "windowOrderError": "The read window must end after it starts.",
+      "seededToast": "Seeded from {{tags}} tags; {{exceptions}} exceptions.",
+      "seedError": "The count could not be seeded from reads.",
+      "resultTitle": "RFID seed result",
+      "resultSummary": "{{reads}} reads in the window, {{tags}} tags counted, {{updated}} lines updated, {{added}} lines added, {{exceptions}} exceptions.",
+      "exceptionReason": "Why it was not counted",
+      "readCount": "Reads",
+      "lastReadAt": "Last read",
+      "reason": {
+        "UnknownTag": "Tag not registered",
+        "UnboundTag": "Tag not bound to an item",
+        "RetiredTag": "Tag retired"
+      }
     }
   },
   "stockValuation": {

@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .cycle-count-detail {
@@ -57,4 +58,16 @@
 .cycle-count-detail__print-blank {
   min-width: 6rem;
   height: 1.5rem;
+}
+
+.cycle-count-detail__seed-form {
+  @include layout.form-stack;
+}
+
+.cycle-count-detail__hint {
+  @include page.field-hint;
+}
+
+.cycle-count-detail__epc {
+  @include layout.code-cell;
 }

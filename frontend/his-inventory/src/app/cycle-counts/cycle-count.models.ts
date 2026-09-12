@@ -9,6 +9,12 @@ export interface CycleCountLine {
   expectedQuantity: number;
   countedQuantity: number | null;
   variance: number | null;
+  /** Where the line was counted; set on lines an RFID seed added, null on a warehouse-wide sheet. */
+  locationId: string | null;
+  stockLotId: string | null;
+  lotNumber: string | null;
+  stockSerialId: string | null;
+  serialNumber: string | null;
 }
 
 export interface CycleCount {
@@ -46,4 +52,27 @@ export interface CreateCycleCountRequest {
 export interface RecordCycleCountLineInput {
   lineId: string;
   countedQuantity: number;
+}
+
+export interface SeedCycleCountFromRfidReadsRequest {
+  locationId: string | null;
+  from: string;
+  to: string;
+}
+
+export type RfidSeedExceptionReason = 'UnknownTag' | 'UnboundTag' | 'RetiredTag';
+
+export interface RfidSeedException {
+  epc: string;
+  reason: RfidSeedExceptionReason;
+  readCount: number;
+  lastReadAt: string;
+}
+
+export interface RfidSeedResult {
+  readsInWindow: number;
+  tagsMatched: number;
+  linesUpdated: number;
+  linesAdded: number;
+  exceptions: RfidSeedException[];
 }

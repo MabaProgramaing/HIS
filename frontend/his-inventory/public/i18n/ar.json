@@ -116,6 +116,29 @@
       "cancelError": "فشل إلغاء الجرد الدوري.",
       "loadErrorToast": "فشل تحميل الجرد الدوري.",
       "loadErrorDetail": "تعذّر تحميل الجرد الدوري. قد يكون غير موجود، أو حدثت مشكلة في الشبكة."
+    },
+    "rfid": {
+      "seedAction": "تعبئة من قراءات RFID",
+      "seedTitle": "تعبئة الجرد من قراءات RFID",
+      "seedHint": "كل علامة مرتبطة قرأتها البوابة ضمن الفترة تُحسب وحدة واحدة مما هي مرتبطة به. البنود التي لم يرها القارئ تبقى دون عدّ لتأكيدها.",
+      "seedSubmit": "تعبئة الجرد",
+      "location": "الموقع",
+      "wholeWarehouse": "المستودع بالكامل",
+      "windowFrom": "القراءات من",
+      "windowTo": "القراءات حتى",
+      "windowOrderError": "يجب أن تنتهي فترة القراءة بعد بدايتها.",
+      "seededToast": "تمت التعبئة من {{tags}} علامة؛ {{exceptions}} استثناءات.",
+      "seedError": "تعذّرت تعبئة الجرد من القراءات.",
+      "resultTitle": "نتيجة تعبئة RFID",
+      "resultSummary": "{{reads}} قراءة ضمن الفترة، {{tags}} علامة محسوبة، {{updated}} بنود محدّثة، {{added}} بنود مضافة، {{exceptions}} استثناءات.",
+      "exceptionReason": "سبب عدم العدّ",
+      "readCount": "القراءات",
+      "lastReadAt": "آخر قراءة",
+      "reason": {
+        "UnknownTag": "العلامة غير مسجلة",
+        "UnboundTag": "العلامة غير مرتبطة بصنف",
+        "RetiredTag": "العلامة مسحوبة"
+      }
     }
   },
   "stockValuation": {
