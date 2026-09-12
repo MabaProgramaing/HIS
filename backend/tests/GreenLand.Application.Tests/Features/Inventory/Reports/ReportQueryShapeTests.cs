@@ -17,7 +17,7 @@ namespace GreenLand.Application.Tests.Features.Inventory.Reports;
 /// evaluation is visible in the output, not only in timing -- the same discipline as
 /// <c>BalanceQueryShapeTests</c>. The numbers are checked too, on a small ledger.
 /// </summary>
-public class ReportQueryShapeTests
+public class ReportQueryShapeTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly PostgresFixture _fixture = new();
@@ -213,4 +213,8 @@ public class ReportQueryShapeTests
         Assert.Contains("max(COALESCE(", sql);
         Assert.Contains("FILTER (WHERE", sql);
     }
+
+    // Without this the five databases this class clones were never dropped (HIS-047 found them in
+    // the leftovers of every run).
+    public void Dispose() => _fixture.Dispose();
 }

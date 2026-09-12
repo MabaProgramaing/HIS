@@ -48,6 +48,34 @@ migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untrac
   is the proof — URL in `.control/LOG.md`. GitHub Actions for the account is out of budget at the
   time of writing, so the first run may show the billing failure rather than the job.
 
+## HIS-047 · Postgres test fixture without the CREATE DATABASE timeouts · 2026-09-12
+
+- The `Npgsql TimeoutException` on `CREATE DATABASE … TEMPLATE` that every long `~Inventory` run
+  reported (17 in HIS-001, 4 in HIS-036, 1–2 in most tasks since) is gone, and the run is faster:
+  **907/907 in 17 m 47 s** with no timeouts and no leftover databases, against 29.5 min with 4
+  timeouts before.
+- How: test databases are cloned ahead of time by a warm pool (min(cores, 4) ready, at most two
+  clones in flight, refilled the moment one is taken) with `STRATEGY FILE_COPY`, so each clone syncs
+  its own files on the pool's thread and leaves nothing for a later checkpoint; used databases are
+  dropped one at a time in the background straight after their test. The server log of the five
+  measured runs is in `docs/backend/Inventory/TESTING-WITH-POSTGRES.md` — the WAL_LOG default plus
+  drops in batches produced a 385 s checkpoint and 780,000 file syncs; the final shape synced
+  9,735.
+- Timeouts that fit the disk: 180 s command timeout on the maintenance and test connections, 60 s
+  connection-open timeout on the test connections.
+- Leftovers cannot pile up: names carry their creation time, a startup sweep drops only databases older
+  than an hour (a concurrent run's pool is unconnected by design and must survive), drops use
+  `WITH (FORCE)` with a retry, and the queued drops, the pool and the template are dropped at the end
+  of the assembly's run by `PostgresAwareTestFramework` — `AppDomain.ProcessExit` and framework
+  disposal were both measured too late (cut off within 2 s). `ReportQueryShapeTests` never disposed
+  its fixture (five leaked databases per run, hidden by the old sweep) — fixed.
+- Files: `tests/GreenLand.Application.Tests/TestDoubles/PostgresFixture.cs`, new
+  `TestDoubles/PostgresAwareTestFramework.cs`, `Features/Inventory/Reports/ReportQueryShapeTests.cs`
+  (Dispose), `docs/backend/Inventory/TESTING-WITH-POSTGRES.md`, new `docs/backend/testing.md`. No
+  production code, no migration, no assertion changed; CI unchanged.
+- Verify: three consecutive detached `dotnet test … --filter ~Inventory` runs on the final code —
+  timings and counts in `.control/LOG.md`.
+
 ## HIS-046 · Manual ledger postings obey the lot rules · 2026-09-12
 
 - An outbound posting on the ledger page (issue, consumption, transfer out) that names a lot is now
