@@ -108,16 +108,21 @@ public sealed class RunAbcAnalysisCommandHandler(
 
         var itemIds = consumedByItem.Keys.ToList();
 
-        var costRows = await dbContext.GoodsReceiptLines.AsNoTracking()
-            .Where(l => itemIds.Contains(l.ItemId) && l.UnitCost != null)
-            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value, l.Id })
-            .ToListAsync(cancellationToken);
-
         // Most recent recorded cost per item. Receipt lines are not auditable entities and carry no
-        // CreatedAt, but their ids are time-ordered GUIDs, so ordering by id is ordering by time.
-        var costByItem = costRows
-            .GroupBy(r => r.ItemId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Id).First().UnitCost);
+        // CreatedAt, but their ids are time-ordered GUIDs, so ordering by id is ordering by time. The
+        // "latest per item" is a correlated subquery, so one row per item comes back rather than every
+        // priced receipt line the items ever had.
+        var pricedLines = dbContext.GoodsReceiptLines.AsNoTracking().Where(l => l.UnitCost != null);
+
+        var costByItem = await pricedLines
+            .Where(l => itemIds.Contains(l.ItemId))
+            .Where(l => l.Id == pricedLines
+                .Where(x => x.ItemId == l.ItemId)
+                .OrderByDescending(x => x.Id)
+                .Select(x => x.Id)
+                .First())
+            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value })
+            .ToDictionaryAsync(l => l.ItemId, l => l.UnitCost, cancellationToken);
 
         var ranked = consumedByItem
             .Select(kv => new
@@ -299,22 +304,21 @@ public sealed class GetUnclassifiedItemsQueryHandler(IApplicationDbContext dbCon
     public async Task<Result<IReadOnlyList<ItemClassificationDto>>> Handle(
         GetUnclassifiedItemsQuery request, CancellationToken cancellationToken)
     {
-        var classifiedItemIds = await dbContext.ItemClassifications.AsNoTracking()
-            .Where(c => c.Ved != null)
-            .Select(c => c.ItemId)
-            .ToListAsync(cancellationToken);
-
         var limit = request.Limit <= 0 ? 100 : request.Limit;
 
+        // "Not yet VED-classified" is a NOT EXISTS against the classifications, not a list of every
+        // classified item id shipped over and matched here.
         var items = await dbContext.Items.AsNoTracking()
-            .Where(i => i.IsActive && !classifiedItemIds.Contains(i.Id))
+            .Where(i => i.IsActive && !dbContext.ItemClassifications.Any(c => c.ItemId == i.Id && c.Ved != null))
             .OrderBy(i => i.Code)
             .Take(limit)
             .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToListAsync(cancellationToken);
 
+        var pageItemIds = items.Select(i => i.Id).ToList();
+
         var abcByItem = await dbContext.ItemClassifications.AsNoTracking()
-            .Where(c => c.Ved == null)
+            .Where(c => c.Ved == null && pageItemIds.Contains(c.ItemId))
             .ToDictionaryAsync(c => c.ItemId, cancellationToken);
 
         var result = items

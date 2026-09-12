@@ -91,22 +91,33 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
         var to = new DateTimeOffset(request.PeriodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
         var periodDays = Math.Max(1, request.PeriodEnd.DayNumber - request.PeriodStart.DayNumber + 1);
 
-        // The period is applied in the database. This used to read the entire InventoryTransactions
-        // table -- the hospital's whole ledger, every call -- and then keep the month that was
-        // wanted, because SQLite, which only the test fixture uses, cannot compare DateTimeOffset in
-        // a WHERE clause. This is the first screen most people open.
-        //
-        // The four aggregates below stay in memory deliberately: they run over one period's rows
-        // rather than all history, and one of them matches ReasonCode case-insensitively, which does
-        // not translate either. Four extra round trips would buy nothing here.
+        // The period is applied in the database, and so are the sums: one row per item for what was
+        // issued, one per item for what was disposed of (and how much of that was expiry), one per
+        // item for what is on hand. This is the first screen most people open, and it used to read
+        // the entire InventoryTransactions table -- the hospital's whole ledger, every call -- then
+        // later the whole period, and fold either here.
         var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => t.CreatedAt >= from && t.CreatedAt <= to);
 
         if (request.WarehouseId is { } warehouseId)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == warehouseId);
 
-        var inPeriod = await transactionsQuery
-            .Select(t => new { t.ItemId, t.Type, t.Quantity, t.CreatedAt, t.ReasonCode })
+        var issuedByItem = await transactionsQuery
+            .Where(t => t.Type == InventoryTransactionType.Issue)
+            .GroupBy(t => t.ItemId)
+            .Select(g => new { ItemId = g.Key, Quantity = g.Sum(t => t.Quantity) })
+            .ToDictionaryAsync(x => x.ItemId, x => x.Quantity, cancellationToken);
+
+        var disposedByItem = await transactionsQuery
+            .Where(t => t.Type == InventoryTransactionType.DisposalOut)
+            .GroupBy(t => t.ItemId)
+            .Select(g => new
+            {
+                ItemId = g.Key,
+                Quantity = g.Sum(t => t.Quantity),
+                // Expiry is a reason code convention, matched without regard to case.
+                Expired = g.Sum(t => t.ReasonCode != null && t.ReasonCode.ToUpper().Contains("EXPIRED") ? t.Quantity : 0m),
+            })
             .ToListAsync(cancellationToken);
 
         var balancesQuery = dbContext.StockBalances.AsNoTracking().Where(b => b.QuantityOnHand > 0);
@@ -114,12 +125,18 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
         if (request.WarehouseId is { } balanceWarehouseId)
             balancesQuery = balancesQuery.Where(b => b.WarehouseId == balanceWarehouseId);
 
-        var balances = await balancesQuery
-            .Select(b => new { b.ItemId, b.QuantityOnHand, b.StockStatus })
-            .ToListAsync(cancellationToken);
+        var onHandByItem = await balancesQuery
+            .GroupBy(b => b.ItemId)
+            .Select(g => new { ItemId = g.Key, Quantity = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(x => x.ItemId, x => x.Quantity, cancellationToken);
 
-        var itemIds = balances.Select(b => b.ItemId)
-            .Concat(inPeriod.Select(t => t.ItemId))
+        var unusableQuantity = await balancesQuery
+            .Where(b => b.StockStatus != StockStatus.Available)
+            .SumAsync(b => b.QuantityOnHand, cancellationToken);
+
+        var itemIds = onHandByItem.Keys
+            .Concat(issuedByItem.Keys)
+            .Concat(disposedByItem.Select(d => d.ItemId))
             .Distinct()
             .ToList();
 
@@ -131,15 +148,6 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         // ---- Consumption and holdings ----
-
-        var issuedByItem = inPeriod
-            .Where(t => t.Type == InventoryTransactionType.Issue)
-            .GroupBy(t => t.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
-
-        var onHandByItem = balances
-            .GroupBy(b => b.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityOnHand));
 
         var consumptionValue = issuedByItem.Sum(kv => kv.Value * costByItem.GetValueOrDefault(kv.Key, 0m));
         var holdingValue = onHandByItem.Sum(kv => kv.Value * costByItem.GetValueOrDefault(kv.Key, 0m));
@@ -156,25 +164,13 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
 
         // ---- Loss: what left the shelf without reaching a patient ----
 
-        var disposedQuantity = inPeriod
-            .Where(t => t.Type == InventoryTransactionType.DisposalOut)
-            .Sum(t => t.Quantity);
-
-        var expiredQuantity = inPeriod
-            .Where(t => t.Type == InventoryTransactionType.DisposalOut
-                        && t.ReasonCode != null
-                        && t.ReasonCode.Contains("EXPIRED", StringComparison.OrdinalIgnoreCase))
-            .Sum(t => t.Quantity);
-
+        var disposedQuantity = disposedByItem.Sum(d => d.Quantity);
+        var expiredQuantity = disposedByItem.Sum(d => d.Expired);
         var issuedQuantity = issuedByItem.Values.Sum();
 
         // ---- Non-available stock: present but not usable ----
 
-        var unusableQuantity = balances
-            .Where(b => b.StockStatus != StockStatus.Available)
-            .Sum(b => b.QuantityOnHand);
-
-        var totalOnHand = balances.Sum(b => b.QuantityOnHand);
+        var totalOnHand = onHandByItem.Values.Sum();
 
         var kpis = new List<InventoryKpiDto>
         {
@@ -204,14 +200,7 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
 
         // ---- Where the loss is concentrated ----
 
-        var writeOffsByItem = inPeriod
-            .Where(t => t.Type == InventoryTransactionType.DisposalOut)
-            .GroupBy(t => t.ItemId)
-            .Select(g => new
-            {
-                ItemId = g.Key,
-                Quantity = g.Sum(t => t.Quantity),
-            })
+        var writeOffsByItem = disposedByItem
             .OrderByDescending(x => x.Quantity * costByItem.GetValueOrDefault(x.ItemId, 0m))
             .ThenByDescending(x => x.Quantity)
             .Take(Math.Max(1, request.TopCount))
@@ -315,13 +304,17 @@ public sealed class GetInventoryKpisQueryHandler(IApplicationDbContext dbContext
         if (itemIds.Count == 0)
             return [];
 
-        var rows = await dbContext.GoodsReceiptLines.AsNoTracking()
-            .Where(l => itemIds.Contains(l.ItemId) && l.UnitCost != null)
-            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value, l.Id })
-            .ToListAsync(cancellationToken);
+        // The "latest per item" is a correlated subquery: one row per item, not every priced line.
+        var pricedLines = dbContext.GoodsReceiptLines.AsNoTracking().Where(l => l.UnitCost != null);
 
-        return rows
-            .GroupBy(r => r.ItemId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Id).First().UnitCost);
+        return await pricedLines
+            .Where(l => itemIds.Contains(l.ItemId))
+            .Where(l => l.Id == pricedLines
+                .Where(x => x.ItemId == l.ItemId)
+                .OrderByDescending(x => x.Id)
+                .Select(x => x.Id)
+                .First())
+            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value })
+            .ToDictionaryAsync(l => l.ItemId, l => l.UnitCost, cancellationToken);
     }
 }

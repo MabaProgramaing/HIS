@@ -21,15 +21,17 @@ public sealed class GetStockBalanceQueryHandler(IApplicationDbContext dbContext)
         return Result.Success(new StockBalanceDto(request.ItemId, request.WarehouseId, quantityOnHand));
     }
 
+    /// <summary>
+    /// One conditional SUM in the database rather than every ledger row of the scope pulled into
+    /// memory and added up here. <c>InboundTypes.Contains</c> is what makes the sign translate (see the
+    /// note on that field); a call to <c>IsInbound</c> would not.
+    /// </summary>
     internal static async Task<decimal> ComputeBalanceAsync(
         IApplicationDbContext dbContext, Guid itemId, Guid warehouseId, CancellationToken cancellationToken)
     {
-        var transactions = await dbContext.InventoryTransactions
+        return await dbContext.InventoryTransactions
             .AsNoTracking()
             .Where(t => t.ItemId == itemId && t.WarehouseId == warehouseId)
-            .Select(t => new { t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        return transactions.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity);
+            .SumAsync(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity, cancellationToken);
     }
 }

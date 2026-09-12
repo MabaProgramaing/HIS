@@ -14,6 +14,9 @@ public sealed class RequiresPostgresFactAttribute : FactAttribute
 {
     private static readonly Lazy<string?> Unavailable = new(Probe, isThreadSafe: true);
 
+    /// <summary>Why the server is unreachable, probed once per test run; null when it is there.</summary>
+    internal static string? UnavailableReason => Unavailable.Value;
+
     public RequiresPostgresFactAttribute()
     {
         if (Unavailable.Value is { } reason)

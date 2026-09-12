@@ -45,20 +45,18 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
             transactionsQuery = transactionsQuery.Where(t => facilityWarehouseIds.Contains(t.WarehouseId));
         }
 
-        var rawTransactions = await transactionsQuery
-            .Select(t => new { t.ItemId, t.WarehouseId, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        var balances = rawTransactions
+        // One row per (item, warehouse) from a grouped conditional SUM in the database; the ledger
+        // rows themselves never leave it.
+        var balances = await transactionsQuery
             .GroupBy(t => new { t.ItemId, t.WarehouseId })
             .Select(g => new
             {
                 g.Key.ItemId,
                 g.Key.WarehouseId,
-                QuantityOnHand = g.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity)
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity)
             })
             .Where(b => b.QuantityOnHand != 0)
-            .ToList();
+            .ToListAsync(cancellationToken);
 
         if (balances.Count == 0)
         {
@@ -87,23 +85,21 @@ public sealed class GetStockValuationQueryHandler(IApplicationDbContext dbContex
 
         var averageByPair = costStates.ToDictionary(c => (c.ItemId, c.WarehouseId), c => c.AverageUnitCost);
 
-        // Fallback for stock received before costing existed: most recent receipt (by ReceivedAt) with
-        // a recorded UnitCost, per item -- materialized first since the max-by-date pick per item
-        // happens in memory, same reasoning as above.
-        var costRows = await dbContext.GoodsReceiptLines.AsNoTracking()
-            .Where(l => itemIds.Contains(l.ItemId) && l.UnitCost != null)
-            .Join(dbContext.GoodsReceipts.AsNoTracking(), l => l.GoodsReceiptId, r => r.Id, (l, r) => new
-            {
-                l.ItemId,
-                r.ReceivedAt,
-                l.UnitCost
-            })
-            .ToListAsync(cancellationToken);
+        // Fallback for stock received before costing existed: the most recent priced receipt line per
+        // item. Receipt-line ids are time-ordered GUIDs, so "latest" is the greatest id -- a correlated
+        // subquery that returns one row per item instead of every priced line the item ever had.
+        // (Ordering by ReceivedAt would say the same thing but not translate on SQLite.)
+        var pricedLines = dbContext.GoodsReceiptLines.AsNoTracking().Where(l => l.UnitCost != null);
 
-        var latestCostByItem = costRows
-            .GroupBy(c => c.ItemId)
-            .Select(g => g.OrderByDescending(c => c.ReceivedAt).First())
-            .ToDictionary(c => c.ItemId, c => c.UnitCost!.Value);
+        var latestCostByItem = await pricedLines
+            .Where(l => itemIds.Contains(l.ItemId))
+            .Where(l => l.Id == pricedLines
+                .Where(x => x.ItemId == l.ItemId)
+                .OrderByDescending(x => x.Id)
+                .Select(x => x.Id)
+                .First())
+            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value })
+            .ToDictionaryAsync(l => l.ItemId, l => l.UnitCost, cancellationToken);
 
         var lines = balances
             .Where(b => items.ContainsKey(b.ItemId) && warehouses.ContainsKey(b.WarehouseId))

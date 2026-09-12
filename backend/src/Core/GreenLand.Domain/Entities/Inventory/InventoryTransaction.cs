@@ -202,9 +202,17 @@ public sealed class InventoryTransaction : AuditableEntity
     /// the per-status split. Disposal, return, and transfer legs are NOT status moves: they change
     /// total on-hand and are counted normally.
     /// </summary>
-    public static bool IsStatusMove(InventoryTransactionType type) =>
-        type is InventoryTransactionType.StatusChangeOut or InventoryTransactionType.StatusChangeIn
-            or InventoryTransactionType.ReservationHold or InventoryTransactionType.ReservationRelease
-            or InventoryTransactionType.QuarantineIn or InventoryTransactionType.QuarantineRelease
-            or InventoryTransactionType.RecallBlockOut or InventoryTransactionType.RecallReleaseIn;
+    public static bool IsStatusMove(InventoryTransactionType type) => StatusMoveTypes.Contains(type);
+
+    /// <summary>
+    /// The status-move types as an array, for the same reason as <see cref="InboundTypes"/>: a query
+    /// renders <c>StatusMoveTypes.Contains(t.Type)</c> as an <c>IN (...)</c>.
+    /// </summary>
+    public static readonly InventoryTransactionType[] StatusMoveTypes =
+    [
+        InventoryTransactionType.StatusChangeOut, InventoryTransactionType.StatusChangeIn,
+        InventoryTransactionType.ReservationHold, InventoryTransactionType.ReservationRelease,
+        InventoryTransactionType.QuarantineIn, InventoryTransactionType.QuarantineRelease,
+        InventoryTransactionType.RecallBlockOut, InventoryTransactionType.RecallReleaseIn,
+    ];
 }
