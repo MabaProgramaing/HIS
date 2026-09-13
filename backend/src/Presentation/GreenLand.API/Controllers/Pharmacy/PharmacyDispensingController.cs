@@ -202,7 +202,22 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// Reverses a finalized dispense as a correction (spec §28, HIS-056): inside the reversal
+    /// window, nothing administered, not a compounded preparation. Stock goes back through a paired
+    /// Inventory reversal on the same lot, Billing is credited per line, and controlled medication
+    /// needs a witness. The dispense is undone whole; a partial correction is a return.
+    /// </summary>
+    [HttpPost("{id:guid}/reverse")]
+    public async Task<IActionResult> Reverse(Guid id, ReverseDispenseRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ReverseDispenseCommand(id, request.Reason, request.WitnessUserId), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
+
+public sealed record ReverseDispenseRequest(string Reason, Guid? WitnessUserId = null);
 
 /// <summary>
 /// Unit-dose cycle fill (spec §25, §12): what a ward needs in the next N hours from the eMAR schedule,

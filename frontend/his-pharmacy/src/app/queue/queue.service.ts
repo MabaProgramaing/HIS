@@ -6,6 +6,7 @@ import {
   CycleFillProposal,
   Dispense,
   DispenseLabelSheet,
+  DispenseReversal,
   ExecuteCycleFillRequest,
   WardSummary,
   DispensableLot,
@@ -17,6 +18,7 @@ import {
   OrderFulfilmentReconciliation,
   PharmacyReturn,
   PharmacyStaffMember,
+  ReverseDispenseRequest,
   RecordReturnRequest,
   ReturnableLine,
   OrderPriority,
@@ -152,6 +154,11 @@ export class QueueService {
       receivedByUserId,
       notes,
     });
+  }
+
+  /** Reverse a finalized dispense as a correction (HIS-056): stock back on the same lot, charge credited, register entry witnessed. */
+  reverseDispense(dispenseId: string, request: ReverseDispenseRequest): Observable<DispenseReversal> {
+    return this.apiClient.post<DispenseReversal>(`/pharmacy/dispenses/${dispenseId}/reverse`, request);
   }
 
   returnableLines(dispenseId: string): Observable<ReturnableLine[]> {

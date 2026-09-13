@@ -42,6 +42,7 @@ import {
 } from './queue.models';
 import { QueueService } from './queue.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
+import { isDispenseReversible, isReversalReasonValid } from './dispense-reversal';
 
 const OUTCOMES: VerificationOutcome[] = [
   'Verified',
@@ -721,7 +722,19 @@ interface IssueRow {
                 <ng-template #body let-dispense>
                   <tr>
                     <td>{{ dispense.number }}</td>
-                    <td>{{ dispense.status }}</td>
+                    <td>
+                      @if (dispense.status === 'Reversed') {
+                        <p-tag severity="danger" [value]="'reversal.statusTag' | translate" />
+                        <div class="review__meta">
+                          {{ 'reversal.statusLine' | translate: { by: dispense.reversedByName ?? '', reason: dispense.reversalReason ?? '' } }}
+                          @if (dispense.reversalWitnessName) {
+                            · {{ 'reversal.witnessedBy' | translate: { witness: dispense.reversalWitnessName } }}
+                          }
+                        </div>
+                      } @else {
+                        {{ dispense.status }}
+                      }
+                    </td>
                     <td>{{ totalQuantity(dispense) }}</td>
                     <td>{{ lotSummary(dispense) }}</td>
                     <td>{{ dispense.dispensedByName }}</td>
@@ -738,6 +751,15 @@ interface IssueRow {
                       }
                       @if (canReturn()) {
                         <p-button [text]="true" [label]="'returns.record' | translate" (onClick)="openReturn(dispense)" />
+                      }
+                      @if (canReverse() && isReversible(dispense)) {
+                        <p-button
+                          [text]="true"
+                          severity="danger"
+                          icon="pi pi-undo"
+                          [label]="'reversal.action' | translate"
+                          (onClick)="openReversal(dispense)"
+                        />
                       }
                       @if (canPrintLabels()) {
                         <p-button
@@ -855,6 +877,62 @@ interface IssueRow {
             <div class="review__actions">
               <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="deliveryVisible.set(false)" />
               <p-button [disabled]="!receiver()" [label]="'common.save' | translate" (onClick)="markDelivered()" />
+            </div>
+          </div>
+        </p-dialog>
+
+        <p-dialog
+          [(visible)]="reversalVisible"
+          (onHide)="resetReversal()"
+          [modal]="true"
+          [style]="{ width: '36rem' }"
+          [header]="'reversal.title' | translate"
+        >
+          <div class="review__form">
+            <p-message severity="warn" [closable]="false">{{ 'reversal.hint' | translate }}</p-message>
+            @if (reversalError(); as error) {
+              <p-message severity="error" [closable]="false">{{ error }}</p-message>
+            }
+            <label class="review__field" for="reversal-reason">
+              {{ 'reversal.reason' | translate }} <span aria-hidden="true">*</span>
+              <textarea
+                id="reversal-reason"
+                pTextarea
+                rows="3"
+                maxlength="500"
+                [ngModel]="reversalReason()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="reversalReason.set($event)"
+              ></textarea>
+            </label>
+            @if (reversalNeedsWitness()) {
+              <label class="review__field" for="reversal-witness">
+                {{ 'reversal.witness' | translate }} <span aria-hidden="true">*</span>
+                <p-autocomplete
+                  inputId="reversal-witness"
+                  [ngModel]="reversalWitness()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onReversalWitnessChange($event)"
+                  [suggestions]="witnessSuggestions()"
+                  (completeMethod)="searchWitnesses($event)"
+                  [forceSelection]="true"
+                  [delay]="250"
+                  [showClear]="true"
+                  fluid
+                  optionLabel="name"
+                />
+                <span class="review__meta">{{ 'reversal.witnessHint' | translate }}</span>
+              </label>
+            }
+            <div class="review__actions">
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="reversalVisible.set(false)" />
+              <p-button
+                severity="danger"
+                [disabled]="!canSubmitReversal() || reversing()"
+                [loading]="reversing()"
+                [label]="'reversal.confirm' | translate"
+                (onClick)="reverseDispense()"
+              />
             </div>
           </div>
         </p-dialog>
@@ -1083,6 +1161,34 @@ export class OrderReviewPage {
   protected readonly receiver = signal<PharmacyStaffMember | null>(null);
 
   private readonly deliveringDispenseId = signal<string | null>(null);
+
+  // ---- Reverse as a correction (HIS-056) ------------------------------------------------------
+
+  protected readonly canReverse = computed(() => this.permissionService.hasPermission('pharmacy:dispense:reverse'));
+  protected readonly reversalVisible = signal(false);
+  protected readonly reversalReason = signal('');
+  protected readonly reversalWitness = signal<PharmacyStaffMember | null>(null);
+  protected readonly reversalError = signal<string | null>(null);
+  protected readonly reversing = signal(false);
+  private readonly reversingDispenseId = signal<string | null>(null);
+
+  /**
+   * The server requires a witness whenever a reversed line is controlled. The order's medication is
+   * what the dispense filled, so its flag is the one to mirror; the server is still the authority.
+   */
+  protected readonly reversalNeedsWitness = computed(() => this.context()?.isControlled ?? false);
+
+  protected readonly canSubmitReversal = computed(() => {
+    if (!isReversalReasonValid(this.reversalReason())) {
+      return false;
+    }
+
+    return !this.reversalNeedsWitness() || this.reversalWitness() !== null;
+  });
+
+  protected isReversible(dispense: Dispense): boolean {
+    return isDispenseReversible(dispense);
+  }
 
   protected readonly dispositionOptions = (line: ReturnableLine) => {
     this.translate.currentLang();
@@ -1319,6 +1425,53 @@ export class OrderReviewPage {
       error: (error: { message?: string }) =>
         this.toastService.error(error?.message || this.translate.instant('fulfilment.deliverError')),
     });
+  }
+
+  protected openReversal(dispense: Dispense): void {
+    this.resetReversal();
+    this.reversingDispenseId.set(dispense.id);
+    this.reversalVisible.set(true);
+  }
+
+  protected resetReversal(): void {
+    this.reversalReason.set('');
+    this.reversalWitness.set(null);
+    this.reversalError.set(null);
+    this.reversing.set(false);
+    this.reversingDispenseId.set(null);
+  }
+
+  protected onReversalWitnessChange(value: PharmacyStaffMember | string | null): void {
+    this.reversalWitness.set(typeof value === 'string' ? null : value);
+  }
+
+  protected reverseDispense(): void {
+    const dispenseId = this.reversingDispenseId();
+
+    if (!dispenseId || !this.canSubmitReversal()) {
+      return;
+    }
+
+    this.reversing.set(true);
+    this.reversalError.set(null);
+
+    this.queueService
+      .reverseDispense(dispenseId, {
+        reason: this.reversalReason().trim(),
+        witnessUserId: this.reversalNeedsWitness() ? (this.reversalWitness()?.id ?? null) : null,
+      })
+      .subscribe({
+        next: (reversal) => {
+          this.toastService.success(this.translate.instant('reversal.done', { quantity: reversal.restoredQuantity }));
+          this.reversalVisible.set(false);
+          this.resetReversal();
+          this.load();
+        },
+        error: (error: { error?: { detail?: string }; message?: string }) => {
+          this.reversing.set(false);
+          this.reversalError.set(error?.error?.detail || error?.message || this.translate.instant('reversal.error'));
+        },
+      });
   }
 
   protected searchWitnesses(event: AutoCompleteCompleteEvent): void {

@@ -456,6 +456,20 @@
     "deliveredToast": "Ward hand-off recorded.",
     "deliverError": "Could not record the hand-off."
   },
+  "reversal": {
+    "action": "Reverse",
+    "statusTag": "Reversed (correction)",
+    "statusLine": "Reversed (correction) by {{by}} · reason: {{reason}}",
+    "witnessedBy": "witnessed by {{witness}}",
+    "title": "Reverse dispense as a correction",
+    "hint": "The whole dispense is undone: stock goes back to the issuing pharmacy on the same lot, the charge is credited and the order reopens. Only within the reversal window and only when nothing was administered. To take back part of it, record a return instead.",
+    "reason": "Reason",
+    "witness": "Witness",
+    "witnessHint": "Controlled medication needs a second person to witness the reversal.",
+    "confirm": "Reverse dispense",
+    "done": "Dispense reversed; {{quantity}} restored to stock.",
+    "error": "The dispense could not be reversed."
+  },
   "returns": {
     "record": "Record return",
     "historyTitle": "Return history",

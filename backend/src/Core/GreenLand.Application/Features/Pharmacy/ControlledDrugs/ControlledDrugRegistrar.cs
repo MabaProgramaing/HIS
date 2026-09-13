@@ -36,6 +36,20 @@ public interface IControlledDrugRegistrar
         Guid? witnessUserId,
         DateTimeOffset occurredAt,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Posts the custody entries for a dispense reversed as a correction (HIS-056): quantity back
+    /// into the pharmacy's holding, each entry linked to the issue it undoes. Controlled lines only;
+    /// returns how many were posted.
+    /// </summary>
+    Task<int> RecordDispenseReversalAsync(
+        Guid pharmacyLocationId,
+        IReadOnlyList<DispenseLine> lines,
+        IReadOnlyDictionary<Guid, Guid> reversalTransactionsByLine,
+        Guid performedByUserId,
+        Guid witnessUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken);
 }
 
 public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : IControlledDrugRegistrar
@@ -116,6 +130,59 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
                 pharmacyReturnLineId: line.Id,
                 inventoryTransactionId: line.InventoryTransactionId,
                 reasonItemId: line.DispositionReasonItemId));
+
+            posted++;
+        }
+
+        return posted;
+    }
+
+    public async Task<int> RecordDispenseReversalAsync(
+        Guid pharmacyLocationId,
+        IReadOnlyList<DispenseLine> lines,
+        IReadOnlyDictionary<Guid, Guid> reversalTransactionsByLine,
+        Guid performedByUserId,
+        Guid witnessUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken)
+    {
+        var controlled = await ControlledConceptsAsync(lines.Select(l => l.MedicationConceptId), cancellationToken);
+        var controlledLines = lines.Where(l => controlled.Contains(l.MedicationConceptId)).ToList();
+
+        if (controlledLines.Count == 0)
+            return 0;
+
+        var lineIds = controlledLines.Select(l => l.Id).ToList();
+        var issueEntries = await dbContext.ControlledDrugRegisterEntries.AsNoTracking()
+            .Where(e => e.DispenseLineId != null && lineIds.Contains(e.DispenseLineId.Value)
+                        && e.EntryType == ControlledRegisterEntryType.IssueToPatient)
+            .Select(e => new { e.DispenseLineId, e.Id, e.PatientId, e.PharmacyOrderId })
+            .ToListAsync(cancellationToken);
+
+        var posted = 0;
+
+        foreach (var line in controlledLines)
+        {
+            var issue = issueEntries.FirstOrDefault(e => e.DispenseLineId == line.Id);
+
+            // The quantity comes back into custody, so the balance moves as a return would; the link
+            // to the issue entry is what says "correction" rather than "the patient handed it back".
+            dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
+                pharmacyLocationId,
+                line.MedicationConceptId,
+                line.MedicationProductId,
+                ControlledRegisterEntryType.ReturnReceived,
+                line.Quantity,
+                occurredAt,
+                performedByUserId,
+                line.StockLotId,
+                witnessUserId,
+                issue?.PatientId,
+                issue?.PharmacyOrderId,
+                line.Id,
+                inventoryTransactionId: reversalTransactionsByLine.TryGetValue(line.Id, out var reversal) ? reversal : null,
+                reversesEntryId: issue?.Id,
+                notes: "Dispense reversed as a correction"));
 
             posted++;
         }

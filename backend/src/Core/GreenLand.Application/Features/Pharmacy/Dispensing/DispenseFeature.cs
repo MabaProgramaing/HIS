@@ -48,6 +48,12 @@ public sealed record DispenseDto(
     string? Notes,
     string? StockCommitError,
     Guid? ReversalOfDispenseId,
+    DateTimeOffset? ReversedAt,
+    Guid? ReversedByUserId,
+    string? ReversedByName,
+    Guid? ReversalWitnessUserId,
+    string? ReversalWitnessName,
+    string? ReversalReason,
     IReadOnlyList<DispenseLineDto> Lines);
 
 /// <summary>A lot the pharmacy may draw from, with the FEFO suggestion already applied by Inventory.</summary>
@@ -145,6 +151,8 @@ internal static class DispenseReader
 
         var userIds = dispenses.Select(d => d.DispensedByUserId)
             .Concat(dispenses.Where(d => d.CheckedByUserId is not null).Select(d => d.CheckedByUserId!.Value))
+            .Concat(dispenses.Where(d => d.ReversedByUserId is not null).Select(d => d.ReversedByUserId!.Value))
+            .Concat(dispenses.Where(d => d.ReversalWitnessUserId is not null).Select(d => d.ReversalWitnessUserId!.Value))
             .Distinct().ToList();
         var users = await dbContext.AppUsers.AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
@@ -169,6 +177,12 @@ internal static class DispenseReader
             d.Notes,
             d.StockCommitError,
             d.ReversalOfDispenseId,
+            d.ReversedAt,
+            d.ReversedByUserId,
+            d.ReversedByUserId is { } reversedBy ? users.GetValueOrDefault(reversedBy) : null,
+            d.ReversalWitnessUserId,
+            d.ReversalWitnessUserId is { } reversalWitness ? users.GetValueOrDefault(reversalWitness) : null,
+            d.ReversalReason,
             lines.Where(l => l.Line.DispenseId == d.Id).Select(l => new DispenseLineDto(
                 l.Line.Id,
                 l.Line.MedicationConceptId,

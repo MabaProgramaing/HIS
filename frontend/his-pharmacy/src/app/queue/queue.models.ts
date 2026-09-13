@@ -311,7 +311,40 @@ export interface Dispense {
   notes: string | null;
   stockCommitError: string | null;
   reversalOfDispenseId: string | null;
+  reversedAt: string | null;
+  reversedByUserId: string | null;
+  reversedByName: string | null;
+  reversalWitnessUserId: string | null;
+  reversalWitnessName: string | null;
+  reversalReason: string | null;
   lines: DispenseLine[];
+}
+
+/** Reverse a finalized dispense as a correction (HIS-056): a reason always, a witness when any line is controlled. */
+export interface ReverseDispenseRequest {
+  reason: string;
+  witnessUserId: string | null;
+}
+
+export interface DispenseReversalLine {
+  dispenseLineId: string;
+  inventoryItemId: string;
+  quantity: number;
+  stockLotId: string | null;
+  issueInventoryTransactionId: string | null;
+  reversalInventoryTransactionId: string;
+}
+
+export interface DispenseReversal {
+  dispenseId: string;
+  number: string;
+  reversedAt: string;
+  reversedByUserId: string;
+  witnessUserId: string | null;
+  reason: string;
+  restoredQuantity: number;
+  controlledEntriesPosted: number;
+  lines: DispenseReversalLine[];
 }
 
 export type InterventionType =

@@ -140,6 +140,7 @@ public sealed class DispenseConfiguration : IEntityTypeConfiguration<Dispense>
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(2000);
         builder.Property(x => x.StockCommitError).HasMaxLength(1000);
+        builder.Property(x => x.ReversalReason).HasMaxLength(500);
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<PharmacyOrder>().WithMany().HasForeignKey(x => x.PharmacyOrderId).OnDelete(DeleteBehavior.Restrict);
@@ -149,6 +150,8 @@ public sealed class DispenseConfiguration : IEntityTypeConfiguration<Dispense>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.DispensedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CheckedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Dispense>().WithMany().HasForeignKey(x => x.ReversalOfDispenseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReversalWitnessUserId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(x => x.Lines).WithOne()
             .HasForeignKey(l => l.DispenseId).OnDelete(DeleteBehavior.Cascade);

@@ -221,3 +221,78 @@ public sealed class DispenseDeliveredDomainEvent(
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// Raised when a finalized dispense is reversed as a correction (spec §28, §49.2
+/// <c>Pharmacy.Dispense.Reversed</c>, HIS-056). Header-level; the credit Billing needs rides on
+/// <see cref="DispenseLineChargeReversedDomainEvent"/>, one per line, mirroring the charge.
+/// </summary>
+public sealed class DispenseReversedDomainEvent(
+    Guid dispenseId,
+    string number,
+    Guid pharmacyOrderId,
+    Guid patientId,
+    Guid encounterId,
+    Guid pharmacyLocationId,
+    Guid reversedByUserId,
+    Guid? witnessUserId,
+    string reason) : IDomainEvent
+{
+    public Guid DispenseId { get; } = dispenseId;
+
+    public string Number { get; } = number;
+
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public Guid PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public Guid ReversedByUserId { get; } = reversedByUserId;
+
+    /// <summary>Present when the dispense held controlled medication; the register entry names the same person.</summary>
+    public Guid? WitnessUserId { get; } = witnessUserId;
+
+    public string Reason { get; } = reason;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// The credit event Billing consumes (spec §41, HIS-056): one per reversed line, keyed by the same
+/// line id the charge carried, so Billing reverses exactly the charge it raised and nothing else.
+/// </summary>
+public sealed class DispenseLineChargeReversedDomainEvent(
+    Guid dispenseId,
+    Guid dispenseLineId,
+    Guid patientId,
+    Guid encounterId,
+    Guid medicationConceptId,
+    Guid medicationProductId,
+    Guid inventoryItemId,
+    decimal quantity,
+    Guid? reversalInventoryTransactionId) : IDomainEvent
+{
+    public Guid DispenseId { get; } = dispenseId;
+
+    public Guid DispenseLineId { get; } = dispenseLineId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid MedicationProductId { get; } = medicationProductId;
+
+    public Guid InventoryItemId { get; } = inventoryItemId;
+
+    public decimal Quantity { get; } = quantity;
+
+    /// <summary>The Inventory reversal that put the quantity back, paired with the issue it undoes.</summary>
+    public Guid? ReversalInventoryTransactionId { get; } = reversalInventoryTransactionId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}

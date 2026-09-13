@@ -38,6 +38,14 @@ public interface IInventoryStockGateway
     Task<Result<Guid>> ReturnAsync(StockReturnRequest request, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Undoes an issue as a correction (HIS-056): a paired inbound row linked to the issue through
+    /// <see cref="InventoryTransaction.ReversalOfTransactionId"/>, on the same lot at the cost the
+    /// issue carried. Not a receipt and not a patient return -- the ledger reads "this never
+    /// happened", and the lot keeps its place in the FEFO order.
+    /// </summary>
+    Task<Result<Guid>> ReverseIssueAsync(StockIssueReversalRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Days of cover per item and warehouse (HIS-052): on-hand against the recent rate of issue, and the
     /// supplier's measured lead time. The same reader the inventory replenishment page uses, so the
     /// pharmacy shortage board shows the figure Inventory would, not a second calculation of it.
@@ -65,6 +73,13 @@ public sealed record StockReturnRequest(
     string? ReasonCode = null,
     Guid? StockLotId = null,
     Guid? LocationId = null);
+
+/// <param name="IssueTransactionId">The <see cref="InventoryTransactionType.Issue"/> row being undone.</param>
+/// <param name="SourceKey">Stable per business line; the idempotency key for the reversal.</param>
+public sealed record StockIssueReversalRequest(
+    Guid IssueTransactionId,
+    string SourceKey,
+    string? ReasonCode = null);
 
 /// <param name="AvailableQuantity">Quantity in <see cref="StockStatus.Available"/> for this lot in this warehouse.</param>
 public sealed record EligibleLot(
@@ -230,6 +245,71 @@ public sealed class InventoryStockGateway(
         await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
 
         return Result.Success(transaction.Id);
+    }
+
+    public async Task<Result<Guid>> ReverseIssueAsync(StockIssueReversalRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.SourceKey))
+            return Result.Failure<Guid>(Error.Validation("Stock.MissingSourceKey", "A source key is required so the movement is replay-safe."));
+
+        var existing = await FindExistingAsync(request.SourceKey, InventoryTransactionType.PositiveAdjustment, cancellationToken);
+        if (existing is { } alreadyPosted)
+            return Result.Success(alreadyPosted);
+
+        var original = await dbContext.InventoryTransactions.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == request.IssueTransactionId, cancellationToken);
+
+        if (original is null)
+            return Result.Failure<Guid>(Error.NotFound("Stock.IssueNotFound", "The issue being reversed does not exist."));
+
+        if (original.Type != InventoryTransactionType.Issue)
+            return Result.Failure<Guid>(Error.Conflict("Stock.NotAnIssue", "Only an issue can be reversed through this path."));
+
+        var alreadyReversed = await dbContext.InventoryTransactions.AsNoTracking()
+            .AnyAsync(t => t.ReversalOfTransactionId == original.Id, cancellationToken);
+
+        if (alreadyReversed)
+            return Result.Failure<Guid>(Error.Conflict("Stock.AlreadyReversed", "This issue has already been reversed."));
+
+        await concurrencyLock.AcquireAsync(original.ItemId, original.WarehouseId, cancellationToken);
+
+        // The same shape the ledger's own reversal command posts -- an adjustment of the opposite
+        // direction linked to the original -- but carrying the lot, so the quantity lands back on
+        // the balance it left and FEFO sees it again.
+        var reversal = InventoryTransaction.Create(
+            InventoryTransactionType.PositiveAdjustment,
+            original.ItemId,
+            original.WarehouseId,
+            original.Quantity,
+            original.LocationId,
+            request.SourceKey,
+            request.ReasonCode,
+            reversalOfTransactionId: original.Id,
+            lotNumber: original.LotNumber,
+            expiryDate: original.ExpiryDate,
+            stockLotId: original.StockLotId);
+
+        dbContext.InventoryTransactions.Add(reversal);
+        await StockBalanceProjector.ApplyAsync(dbContext, reversal, cancellationToken);
+
+        // Undoing an issue restores the value the issue took out, not whatever the average has
+        // drifted to since; only when the issue was never costed is there nothing better than the
+        // current average.
+        if (original.UnitCost is { } unitCost && unitCost > 0)
+        {
+            var currency = await dbContext.ItemCostStates.AsNoTracking()
+                .Where(c => c.ItemId == original.ItemId && c.WarehouseId == original.WarehouseId)
+                .Select(c => c.CurrencyCode)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            await InventoryCostProjector.AbsorbAsync(dbContext, reversal, unitCost, currency ?? "JOD", cancellationToken);
+        }
+        else
+        {
+            await InventoryCostProjector.ApplyAsync(dbContext, reversal, cancellationToken);
+        }
+
+        return Result.Success(reversal.Id);
     }
 
     private async Task<Guid?> FindExistingAsync(string sourceKey, InventoryTransactionType type, CancellationToken cancellationToken)

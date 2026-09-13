@@ -3,6 +3,44 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-056 · Reverse a dispense as a correction · 2026-09-13
+
+- A pharmacist with `pharmacy:dispense:reverse` can **reverse a finalized dispense** from the
+  order review page inside a configurable window (`Pharmacy:DispenseReversalWindowHours`, default
+  24 h) when nothing was administered: a reason is mandatory, controlled medication needs a witness,
+  and the dispense then reads "Reversed (correction) by … reason …" in its history.
+- The whole dispense is undone, never part of it (that is a return): stock goes back to the issuing
+  pharmacy through a **paired Inventory reversal on the same lot** — a positive adjustment linked to
+  the issue by `ReversalOfTransactionId`, valued at the cost the issue carried, so FEFO and the
+  valuation both read "this never left"; the order reopens for the reversed quantity; Billing gets
+  `Pharmacy.DispenseLine.ChargeReversed.v1` per line keyed by the same line id as the charge, plus
+  the header `Pharmacy.Dispense.Reversed.v1`; the controlled-drug register gets a witnessed
+  `ReturnReceived` entry linked to the issue entry it undoes.
+- Refused with a specific code when: the window has passed (`Dispense.ReversalWindowExpired`), a
+  dose was given from it (`Dispense.Administered`), the order was compounded
+  (`Dispense.CompoundedNotReversible`), part of it was already returned, a controlled line has no
+  witness or the pharmacist names themselves (`Dispense.WitnessRequired`), or it was reversed
+  already (`Dispense.AlreadyReversed` — and the ledger side is replay-safe by source key).
+- Files: `Domain/Entities/Pharmacy/Dispense.cs` (`ReversedAt/ReversedByUserId/ReversalWitnessUserId/ReversalReason`,
+  `MarkReversed(by, reason, at, witness)`, `RaiseLineChargeReversed`), `Domain/Events/Pharmacy/PharmacyDomainEvents.cs`
+  (two events), `Features/Pharmacy/Dispensing/DispenseReversalFeature.cs` (command, validator,
+  handler, DTOs), `Features/Pharmacy/Integration/PharmacyIntegrationEvents.cs` (types + outbox
+  handlers), `Features/Inventory/Common/InventoryStockGateway.cs` (`ReverseIssueAsync`),
+  `Features/Pharmacy/ControlledDrugs/ControlledDrugRegistrar.cs` (`RecordDispenseReversalAsync`),
+  `PharmacyOptions.DispenseReversalWindowHours`, `DispenseDto` reversal fields, `IdentitySeeder`
+  permission, `PharmacyDispensesController` `POST pharmacy/dispenses/{id}/reverse`; frontend
+  `his-pharmacy` `order-review.page.ts` (Reverse action, status line, reason + witness dialog),
+  `dispense-reversal.ts`, `queue.models.ts`, `queue.service.ts`, i18n en/ar `reversal.*`.
+- Migration: `20260913114535_AddDispenseReversalCorrection` (four nullable columns on
+  `pharmacy.Dispenses`, two FKs to `shared.AppUsers`).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test tests/GreenLand.Application.Tests
+  --filter "FullyQualifiedName~Dispens|FullyQualifiedName~ControlledDrug"` 63/63 (7 new in
+  `DispenseReversalTests`: happy path restores stock on the lot and reopens the order, events keyed
+  like the charge, idempotent second call, administered refused, window expired + configurable,
+  controlled without witness refused / with witness posts the register entry, compounded refused);
+  `GreenLand.Domain.Tests` DispenseTests 12/12; `npx nx run-many -t lint test -p his-pharmacy`
+  (27 specs, 4 new in `order-review-reversal.spec.ts`).
+
 ## HIS-054 · Unit-dose cycle fill: the doses a ward needs in the next N hours, filled as one batch · 2026-09-13
 
 - A new **Cycle fill** page in pharmacy: pick a ward, a pharmacy and a window (default 24 h) and the

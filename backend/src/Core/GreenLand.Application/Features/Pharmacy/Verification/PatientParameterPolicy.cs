@@ -21,6 +21,13 @@ public sealed class PharmacyOptions
     public const string SectionName = "Pharmacy";
 
     public ParameterMaxAgeOptions ParameterMaxAge { get; set; } = new();
+
+    /// <summary>
+    /// How long after finalization a dispense may still be reversed as a correction (HIS-056).
+    /// Past this a mistake is handled as a return, which records what actually came back rather
+    /// than pretending the dispense never happened.
+    /// </summary>
+    public int DispenseReversalWindowHours { get; set; } = 24;
 }
 
 /// <summary>

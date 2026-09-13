@@ -20,6 +20,8 @@ public static class PharmacyEventTypes
     public const string DispenseFinalized = "Pharmacy.Dispense.Finalized.v1";
     public const string DispenseLineCharged = "Pharmacy.DispenseLine.Charged.v1";
     public const string DispenseDelivered = "Pharmacy.Dispense.Delivered.v1";
+    public const string DispenseReversed = "Pharmacy.Dispense.Reversed.v1";
+    public const string DispenseLineChargeReversed = "Pharmacy.DispenseLine.ChargeReversed.v1";
     public const string MedicationReturned = "Pharmacy.Medication.Returned.v1";
     public const string MedicationWasted = "Pharmacy.Medication.Wasted.v1";
 
@@ -244,6 +246,69 @@ public sealed class MedicationWastedToOutboxHandler(
                     ["witnessUserId"] = e.WitnessUserId?.ToString() ?? string.Empty,
                 },
                 correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+/// <summary>
+/// The correction reversal (spec §28, HIS-056). Header-level, like the finalization it undoes;
+/// the witness rides along because the controlled-drug register entry names the same person.
+/// </summary>
+public sealed class DispenseReversedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<DispenseReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<DispenseReversedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        var payload = new Dictionary<string, string>
+        {
+            ["number"] = e.Number,
+            ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
+            ["patientId"] = e.PatientId.ToString(),
+            ["encounterId"] = e.EncounterId.ToString(),
+            ["pharmacyLocationId"] = e.PharmacyLocationId.ToString(),
+            ["reversedByUserId"] = e.ReversedByUserId.ToString(),
+            ["reason"] = e.Reason,
+        };
+
+        if (e.WitnessUserId is { } witness)
+            payload["witnessUserId"] = witness.ToString();
+
+        return publisher.PublishAsync(
+            PharmacyEnvelope.Build(PharmacyEventTypes.DispenseReversed, "Dispense", e.DispenseId, e.OccurredOn, payload, correlation, currentUser),
+            cancellationToken);
+    }
+}
+
+/// <summary>
+/// The credit Billing consumes (spec §41, HIS-056): one per reversed line, aggregate id = the line
+/// id, exactly as the charge was keyed, so Billing credits by identity rather than by matching.
+/// </summary>
+public sealed class DispenseLineChargeReversedToOutboxHandler(
+    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+    : INotificationHandler<DomainEventNotification<DispenseLineChargeReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<DispenseLineChargeReversedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var e = notification.DomainEvent;
+        var payload = new Dictionary<string, string>
+        {
+            ["dispenseId"] = e.DispenseId.ToString(),
+            ["dispenseLineId"] = e.DispenseLineId.ToString(),
+            ["patientId"] = e.PatientId.ToString(),
+            ["encounterId"] = e.EncounterId.ToString(),
+            ["medicationConceptId"] = e.MedicationConceptId.ToString(),
+            ["medicationProductId"] = e.MedicationProductId.ToString(),
+            ["inventoryItemId"] = e.InventoryItemId.ToString(),
+            ["quantity"] = PharmacyEnvelope.Number(e.Quantity),
+        };
+
+        if (e.ReversalInventoryTransactionId is { } reversal)
+            payload["reversalInventoryTransactionId"] = reversal.ToString();
+
+        return publisher.PublishAsync(
+            PharmacyEnvelope.Build(PharmacyEventTypes.DispenseLineChargeReversed, "DispenseLine", e.DispenseLineId, e.OccurredOn, payload, correlation, currentUser),
             cancellationToken);
     }
 }
