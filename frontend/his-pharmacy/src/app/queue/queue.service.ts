@@ -2,8 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  CycleFillManifest,
+  CycleFillProposal,
   Dispense,
   DispenseLabelSheet,
+  ExecuteCycleFillRequest,
+  WardSummary,
   DispensableLot,
   FinalizeDispenseRequest,
   Intervention,
@@ -122,6 +126,21 @@ export class QueueService {
       lines: lineIds.length > 0 ? [...lineIds] : undefined,
       templateId: templateId ?? undefined,
     });
+  }
+
+  /** The wards a cycle fill can be proposed for (the ADT ward list). */
+  wards(): Observable<WardSummary[]> {
+    return this.apiClient.get<WardSummary[]>('/emr/adt/wards', { includeInactive: false });
+  }
+
+  /** Doses due on a ward in the window, less what the ward holds (HIS-054). */
+  cycleFillProposal(wardId: string, pharmacyLocationId: string, windowHours: number): Observable<CycleFillProposal> {
+    return this.apiClient.get<CycleFillProposal>('/pharmacy/cycle-fill/proposal', { wardId, pharmacyLocationId, windowHours });
+  }
+
+  /** Fills the accepted lines as one batch; the same proposal executed again returns its existing fills. */
+  executeCycleFill(request: ExecuteCycleFillRequest, idempotencyKey: string): Observable<CycleFillManifest> {
+    return this.apiClient.post<CycleFillManifest>('/pharmacy/cycle-fill', request, idempotencyKey);
   }
 
   finalizeDispense(request: FinalizeDispenseRequest, idempotencyKey: string): Observable<{ id: string }> {

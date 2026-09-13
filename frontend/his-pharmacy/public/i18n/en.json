@@ -39,7 +39,8 @@
     "shortages": "Shortage board",
     "recalls": "Recalls",
     "analytics": "Analytics",
-    "patientMedications": "Patient medications"
+    "patientMedications": "Patient medications",
+    "cycleFill": "Cycle fill"
   },
   "navGroup": {
     "overview": "Overview",
@@ -991,5 +992,36 @@
     "overrideReason": "Reason (10–500 characters)",
     "overrideArmed": "Override armed — will be recorded on verification",
     "noOverridePermission": "Update the chart before verifying; you do not hold the override permission."
+  },
+  "cycleFill": {
+    "title": "Unit-dose cycle fill",
+    "subtitle": "What a ward needs in the next hours from the eMAR schedule, less what it already holds, filled as one batch under one delivery manifest.",
+    "ward": "Ward",
+    "pickWard": "Pick a ward",
+    "location": "Pharmacy",
+    "pickLocation": "Pick a pharmacy",
+    "window": "Window",
+    "propose": "Propose",
+    "summary": "{{fillable}} line(s) to fill · {{excluded}} excluded",
+    "bed": "Bed",
+    "patient": "Patient",
+    "dosesDue": "Doses due",
+    "onWard": "On ward",
+    "send": "Send",
+    "firstDue": "first",
+    "available": "available",
+    "nothingDue": "Nothing is due on this ward in the window.",
+    "receivedBy": "Received by (ward)",
+    "receivedByHint": "Pick the nurse taking the batch to mark every fill delivered; leave empty to deliver later.",
+    "fill": "Fill cycle ({{count}})",
+    "manifestTitle": "Delivery manifest",
+    "replayed": "Already filled",
+    "delivered": "Delivered to ward",
+    "newProposal": "New proposal",
+    "quantity": "Quantity",
+    "filledToast": "{{count}} fill(s) created.",
+    "replayedToast": "This cycle was already filled; showing its {{count}} fill(s).",
+    "loadError": "The cycle fill could not be loaded.",
+    "fillError": "The cycle fill was not applied."
   }
 }

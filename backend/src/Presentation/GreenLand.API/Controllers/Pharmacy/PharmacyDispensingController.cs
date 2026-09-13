@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Orders;
 using GreenLand.Application.Features.Pharmacy.Verification;
@@ -199,6 +200,36 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
     {
         var query = new GetDispenseLabelsQuery(id, lines is { Length: > 0 } ? lines : null, templateId);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+/// <summary>
+/// Unit-dose cycle fill (spec §25, §12): what a ward needs in the next N hours from the eMAR schedule,
+/// and the one action that fills it as a batch of partial fills under a ward delivery manifest.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/cycle-fill")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class CycleFillController(ISender sender) : ControllerBase
+{
+    /// <summary>The doses due on the ward in the window, less what the ward holds, with the lines the cycle will not fill and why.</summary>
+    [HttpGet("proposal")]
+    public async Task<IActionResult> Proposal(
+        [FromQuery] Guid wardId, [FromQuery] Guid pharmacyLocationId, [FromQuery] int windowHours = 24, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new GetCycleFillProposalQuery(wardId, pharmacyLocationId, windowHours), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Fills the accepted lines as partial fills in one transaction and returns the delivery manifest; the same proposal executed again returns the fills it already made.</summary>
+    [HttpPost]
+    [Idempotent]
+    public async Task<IActionResult> Execute(ExecuteCycleFillCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
 }

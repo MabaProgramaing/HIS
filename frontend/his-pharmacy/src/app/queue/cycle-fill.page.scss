@@ -1,0 +1,71 @@
+// Unit-dose cycle fill (spec §25, §12; HIS-054).
+
+.cycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-5);
+
+  &__header h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+
+  &__subtitle,
+  &__meta {
+    color: var(--gl-color-text-muted);
+  }
+
+  &__subtitle {
+    margin: var(--gl-space-1) 0 0;
+  }
+
+  &__filters,
+  &__confirm,
+  &__actions {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--gl-space-3);
+    flex-wrap: wrap;
+  }
+
+  &__confirm {
+    margin-top: var(--gl-space-3);
+    justify-content: space-between;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gl-space-1);
+    min-width: 16rem;
+
+    &--narrow {
+      min-width: 8rem;
+    }
+  }
+
+  &__row--excluded {
+    opacity: 0.7;
+  }
+
+  &__empty {
+    text-align: center;
+    color: var(--gl-color-text-muted);
+    padding: var(--gl-space-4);
+  }
+
+  &__manifest h2 {
+    margin: 0 0 var(--gl-space-2);
+    font-size: var(--gl-font-size-lg);
+  }
+}
+
+@media print {
+  :host ::ng-deep [gl-sidebar-nav],
+  .cycle__header,
+  .cycle__filters,
+  .cycle__actions {
+    display: none !important;
+  }
+}

@@ -3,6 +3,31 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-054 · Unit-dose cycle fill: the doses a ward needs in the next N hours, filled as one batch · 2026-09-13
+
+- A new **Cycle fill** page in pharmacy: pick a ward, a pharmacy and a window (default 24 h) and the
+  proposal lists every dispensable inpatient order on the ward with the doses scheduled in the window
+  on the eMAR, what the ward already holds (delivered fills less doses given less returns) and the
+  difference to send, with the FEFO lot and the available stock. Controlled and high-alert
+  medications are listed with the reason they are not filled by the cycle (they keep the
+  double-check path), as are orders with no product or no stock.
+- One **Fill cycle** action creates a partial fill per accepted line through the existing
+  `FinalizeDispense` path (stock issue, lot rules, controlled register and the order's dispensed
+  quantity unchanged) inside one transaction — a refused line fails the batch — under one manifest
+  named by ward and window start (`CF-<ward>-<yyyyMMddHHmm>`), and, when a receiving nurse is picked,
+  marks every fill delivered. The manifest (§12) comes back and prints. Executing the same proposal
+  again returns the fills it already made and issues nothing more; the endpoint is also `[Idempotent]`.
+- API: `GET /api/pharmacy/cycle-fill/proposal?wardId&pharmacyLocationId&windowHours`,
+  `POST /api/pharmacy/cycle-fill`. Permissions: the existing `pharmacy:dispensing:read` / `:dispense`.
+- Tests (6): planner maths (on-ward, proposed, manifest key), proposal with a dose already delivered,
+  controlled exclusion, execution creates N fills + one delivery and the next proposal sees the ward
+  supplied, idempotent replay, controlled line refused before any fill; page spec (4).
+- Files: `Features/Pharmacy/Dispensing/CycleFillFeature.cs` (new), `Controllers/Pharmacy/PharmacyDispensingController.cs`
+  (`CycleFillController`), `tests/Pharmacy/CycleFillTests.cs`; frontend `queue/cycle-fill.page.{ts,scss,spec.ts}`,
+  `queue.{models,service}.ts`, `app.routes.ts`, `pharmacy-nav.component.ts`, i18n en/ar. No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~CycleFill|~Dispensing` 32/32;
+  `nx run-many -t lint test -p his-pharmacy` 23/23; production build OK.
+
 ## HIS-055 · Verification sees the patient: weight, renal and hepatic function with a staleness policy · 2026-09-13
 
 - The order-review screen has a **Patient parameters** card: age (paediatric flagged), sex, weight,

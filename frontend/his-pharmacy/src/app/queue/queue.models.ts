@@ -586,3 +586,89 @@ export interface DispenseLabelSheet {
   templates: DispenseLabelTemplate[];
   labels: DispenseLabel[];
 }
+
+// ---- Unit-dose cycle fill (spec §25, §12; HIS-054) ----------------------------------------------
+
+export interface CycleFillLine {
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  bedCode: string | null;
+  medicationDisplay: string;
+  medicationConceptId: string;
+  medicationProductId: string | null;
+  productName: string | null;
+  stockLotId: string | null;
+  lotNumber: string | null;
+  availableQuantity: number | null;
+  dosesDue: number;
+  firstDueAt: string | null;
+  onWard: number;
+  proposedQuantity: number;
+  isExcluded: boolean;
+  exclusionReason: string | null;
+}
+
+export interface CycleFillProposal {
+  wardId: string;
+  wardName: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowEnd: string;
+  manifestKey: string;
+  lines: CycleFillLine[];
+}
+
+export interface CycleFillLineInput {
+  pharmacyOrderId: string;
+  medicationProductId: string;
+  quantity: number;
+  stockLotId: string | null;
+}
+
+export interface ExecuteCycleFillRequest {
+  wardId: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowHours: number;
+  lines: CycleFillLineInput[];
+  receivedByUserId: string | null;
+  checkedByUserId: string | null;
+}
+
+export interface CycleFillManifestLine {
+  dispenseId: string;
+  dispenseNumber: string;
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  bedCode: string | null;
+  medicationDisplay: string;
+  productName: string;
+  quantity: number;
+  lotNumber: string | null;
+}
+
+export interface CycleFillManifest {
+  manifestKey: string;
+  wardId: string;
+  wardName: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowEnd: string;
+  filledAt: string;
+  filledByUserId: string;
+  delivered: boolean;
+  replayed: boolean;
+  lines: CycleFillManifestLine[];
+}
+
+export interface WardSummary {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameAr: string | null;
+  isActive: boolean;
+}
