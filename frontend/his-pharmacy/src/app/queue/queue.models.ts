@@ -477,3 +477,61 @@ export interface PharmacyStaffMember {
   name: string;
   username: string;
 }
+
+// ---- Dispense labels (spec §26, HIS-053) -------------------------------------------------------
+
+export type LabelSymbology = 'Ean13' | 'Code128' | 'Gs1DataMatrix' | 'QrCode';
+
+export interface DispenseLabelTemplate {
+  id: string;
+  code: string;
+  name: string;
+  arabicName: string | null;
+  widthMm: number;
+  heightMm: number;
+  symbology: LabelSymbology;
+  isDefault: boolean;
+}
+
+/** One render-ready label: the fields, plus the GS1 element string the DataMatrix encodes. */
+export interface DispenseLabel {
+  dispenseId: string;
+  dispenseNumber: string;
+  dispenseLineId: string;
+  lineOrdinal: number;
+  labelSerial: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationGenericName: string;
+  medicationGenericNameAr: string | null;
+  strengthDisplay: string | null;
+  doseFormName: string | null;
+  doseFormNameAr: string | null;
+  brandName: string;
+  brandNameAr: string | null;
+  doseInstruction: string | null;
+  frequencyInstruction: string | null;
+  routeDisplay: string | null;
+  instructions: string | null;
+  quantity: number;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  beyondUseDate: string | null;
+  isHighAlert: boolean;
+  isLookAlikeSoundAlike: boolean;
+  isControlled: boolean;
+  requiresRefrigeration: boolean;
+  isSubstitution: boolean;
+  pharmacyLocationName: string;
+  dispensedAt: string | null;
+  gtin: string | null;
+  gs1ElementString: string;
+  gs1Payload: string;
+}
+
+export interface DispenseLabelSheet {
+  template: DispenseLabelTemplate;
+  templates: DispenseLabelTemplate[];
+  labels: DispenseLabel[];
+}

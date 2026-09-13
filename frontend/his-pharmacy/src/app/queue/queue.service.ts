@@ -3,6 +3,7 @@ import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
   Dispense,
+  DispenseLabelSheet,
   DispensableLot,
   FinalizeDispenseRequest,
   Intervention,
@@ -112,6 +113,14 @@ export class QueueService {
       pharmacyOrderId: options.pharmacyOrderId ?? undefined,
       patientId: options.patientId ?? undefined,
       limit: options.limit ?? 100,
+    });
+  }
+
+  /** Render-ready labels for a dispense (HIS-053): every line, or only `lineIds`; the default template, or `templateId`. */
+  dispenseLabels(dispenseId: string, lineIds: readonly string[] = [], templateId: string | null = null): Observable<DispenseLabelSheet> {
+    return this.apiClient.get<DispenseLabelSheet>(`/pharmacy/dispenses/${dispenseId}/labels`, {
+      lines: lineIds.length > 0 ? [...lineIds] : undefined,
+      templateId: templateId ?? undefined,
     });
   }
 

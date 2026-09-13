@@ -661,6 +661,14 @@ interface IssueRow {
                       @if (canReturn()) {
                         <p-button [text]="true" [label]="'returns.record' | translate" (onClick)="openReturn(dispense)" />
                       }
+                      @if (canPrintLabels()) {
+                        <p-button
+                          [text]="true"
+                          icon="pi pi-print"
+                          [label]="'labels.print' | translate"
+                          [routerLink]="['/dispenses', dispense.id, 'labels']"
+                        />
+                      }
                     </td>
                   </tr>
                 </ng-template>
@@ -925,6 +933,7 @@ export class OrderReviewPage {
 
   protected readonly canVerify = computed(() => this.permissionService.hasPermission('pharmacy:verification:perform'));
   protected readonly canDispense = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:dispense'));
+  protected readonly canPrintLabels = computed(() => this.permissionService.hasPermission('pharmacy:dispense:label'));
   protected readonly canReturn = computed(() => this.permissionService.hasPermission('pharmacy:returns:record'));
   protected readonly canDeliver = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:deliver'));
 

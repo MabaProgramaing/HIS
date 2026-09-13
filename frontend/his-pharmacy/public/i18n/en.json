@@ -945,5 +945,25 @@
     "noOrders": "No requests for this patient.",
     "noDispenses": "Nothing has been dispensed to this patient yet.",
     "loadError": "The patient medication list could not be loaded."
+  },
+  "labels": {
+    "title": "Dispense labels",
+    "subtitle": "One label per dispense line, with a GS1 DataMatrix the ward can scan.",
+    "print": "Print labels",
+    "backToReview": "Back to the order",
+    "dispense": "Dispense",
+    "template": "Label template",
+    "qty": "Qty",
+    "lot": "Lot",
+    "exp": "Exp",
+    "bud": "Use by",
+    "highAlert": "High alert",
+    "lasa": "LASA",
+    "controlled": "Controlled",
+    "refrigerate": "Refrigerate",
+    "substitution": "Substituted",
+    "noDispense": "This order has no dispense to print labels for.",
+    "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
+    "loadError": "The labels could not be loaded."
   }
 }

@@ -227,6 +227,9 @@ try
         // event unless the hospital has already decided otherwise (HIS-041).
         await InventoryAlertRuleSeeder.SeedAsync(dbContext);
 
+        // Two dispense label sizes so the first print on a fresh install has a template (HIS-053).
+        await PharmacyLabelTemplateSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())

@@ -580,6 +580,7 @@ public static class IdentitySeeder
         ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
         ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
         ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),
+        ("pharmacy:dispense:label", "Render dispense labels (one per line, GS1 DataMatrix) and resolve a scanned label to its dispense line."),
         ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
         ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
         ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),

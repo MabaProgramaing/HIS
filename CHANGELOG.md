@@ -3,6 +3,37 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-053 · Dispense labels with a GS1 DataMatrix the ward can scan · 2026-09-13
+
+- From the pharmacy queue (dispensed orders) and the order review's dispense history, **Print labels**
+  opens a print view with one label per dispense line: patient name + MRN, generic name (en/ar),
+  strength, dose form, brand, dose / frequency / route, the prescriber's instruction, quantity, lot,
+  expiry, beyond-use date for a compounded preparation, and the HIGH ALERT / LASA / CONTROLLED /
+  refrigerate / substituted markers — at the template's size (62 × 29 mm default, 100 × 50 mm),
+  RTL-aware, browser print with `@media print` keeping only the labels.
+- The label's GS1 DataMatrix encodes `(01)GTIN (17)expiry (10)lot (21)serial`. The serial is
+  `DISP-2026-000123/02` — dispense number + line ordinal — because AI 21 allows 20 characters and a
+  GUID does not fit; a product or item without a valid GTIN gets `(91)serial` alone (GS1 lets 10/17/21
+  exist only beside 01, and the encoder enforces it). `POST /api/pharmacy/scan` resolves the payload,
+  the element string or the bare serial to the dispense line and warns when the scanned lot or expiry
+  disagrees with the record or the lot has expired.
+- `GET /api/pharmacy/dispenses/{id}/labels?lines=&templateId=` returns render-ready JSON; permission
+  `pharmacy:dispense:label` (catalogued, granted to no baseline role like the rest of pharmacy).
+  `LabelTemplate` needed no new column: the dispense kind is the existing `PatientLabel` purpose,
+  seeded on every boot with the two sizes when none exists (`PharmacyLabelTemplateSeeder`).
+- `Gs1Parser` learned AI 91 (`InternalReference`); `bwip-js` added to the frontend for the encoder.
+- Tests: GS1 compose ⇄ parse round-trip, no-GTIN case, label JSON for a fixture dispense (every field),
+  line/template narrowing, scan resolution (payload, element string, serial, `]d2` prefix), mismatch
+  warnings, seeder idempotence (7 backend); print page spec (5: default lines, template switch, queue
+  entry picks the latest live dispense, no-template message, DataMatrix SVG).
+- Files: `Features/Pharmacy/Dispensing/DispenseLabelFeature.cs` (new), `Domain/.../ItemBarcode.cs`
+  (AI 91), `Persistence/Seed/PharmacyLabelTemplateSeeder.cs` (new), `IdentitySeeder.cs`, `Program.cs`,
+  `Controllers/Pharmacy/PharmacyDispensingController.cs`; frontend `queue/dispense-labels.page.{ts,scss,spec.ts}`,
+  `dispense-label-code.ts`, `queue.{models,service}.ts`, `queue.page.ts`, `order-review.page.ts`,
+  `app.routes.ts`, i18n en/ar, `package.json`. No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~Label|~Gs1|~Dispens` 55/55 (+ Domain GS1 41/41);
+  `nx run-many -t lint test build -p his-pharmacy --configuration=production` 15/15, build OK.
+
 ## HIS-052 · Days of cover on the shortage board and the replenishment page · 2026-09-13
 
 - Every medication on the pharmacy shortage board and every par level / suggestion on the inventory

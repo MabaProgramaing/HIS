@@ -185,4 +185,39 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// Render-ready labels, one per dispense line (spec §26): patient, medication, instruction,
+    /// quantity, lot, expiry, beyond-use date, the safety markers and the GS1 DataMatrix payload,
+    /// in the chosen dispense template's size. The browser prints them; no print server.
+    /// </summary>
+    /// <param name="lines">Only these lines; every line when empty.</param>
+    /// <param name="templateId">A specific dispense template; the default one when empty.</param>
+    [HttpGet("{id:guid}/labels")]
+    public async Task<IActionResult> Labels(
+        Guid id, [FromQuery] Guid[]? lines, [FromQuery] Guid? templateId, CancellationToken cancellationToken)
+    {
+        var query = new GetDispenseLabelsQuery(id, lines is { Length: > 0 } ? lines : null, templateId);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+/// <summary>What a scanned dispense label resolves to (spec §26): the dispense line, its patient and medication.</summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/scan")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PharmacyScanController(ISender sender) : ControllerBase
+{
+    public sealed record ScanRequest(string Code);
+
+    /// <summary>Resolves a GS1 payload, its element string, or a bare label serial to a dispense line, with any lot or expiry mismatch as a warning.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Resolve(ScanRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ResolveDispenseScanQuery(request.Code), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }

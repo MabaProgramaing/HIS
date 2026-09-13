@@ -21,6 +21,14 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/order-review.page').then((m) => m.OrderReviewPage),
       },
       {
+        path: 'queue/:orderId/labels',
+        loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
+      },
+      {
+        path: 'dispenses/:id/labels',
+        loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
+      },
+      {
         path: 'patient-medications',
         loadComponent: () =>
           import('./patient-medications/patient-medications.page').then((m) => m.PatientMedicationsPage),
