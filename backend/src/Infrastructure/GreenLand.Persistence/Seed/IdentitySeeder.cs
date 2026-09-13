@@ -599,7 +599,8 @@ public static class IdentitySeeder
         ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
         ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
         ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact."),
-        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics.")
+        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics."),
+        ("pharmacy:alerts:read", "See which roles an alertable pharmacy event (recall follow-up, restricted antimicrobial, shortage, controlled-drug discrepancy) is routed to.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -792,7 +793,33 @@ public static class IdentitySeeder
              "inventory:consignment:read", "inventory:consignment:write",
              "inventory:consignment:consume", "inventory:consignment:settle",
              "inventory:returns:read", "inventory:returns:post",
-             "inventory:alert-rules:read", "inventory:alert-rules:manage"])
+             "inventory:alert-rules:read", "inventory:alert-rules:manage"]),
+
+        // The two pharmacy roles the alert routing needs to exist (HIS-057): the default recipients
+        // of a recall follow-up, a restricted antimicrobial, a shortage and a controlled-drug
+        // discrepancy. Reads plus the governance the alert asks them to act on; the full pharmacy
+        // role model (pharmacist, technician, ...) is HIS-058's. The manager also holds the alert
+        // rules, which live on the inventory settings page, hence the module:inventory entry.
+        ("Pharmacy Manager", "Owns pharmacy governance: shortages, recalls, controlled-drug investigations and who is alerted about them.",
+            ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:locations:read",
+             "pharmacy:medications:read", "pharmacy:products:read", "pharmacy:formulary:read",
+             "pharmacy:alternatives:read", "pharmacy:orders:read", "pharmacy:verification:read",
+             "pharmacy:dispensing:read", "pharmacy:returns:read", "pharmacy:interventions:read",
+             "pharmacy:controlled:read", "pharmacy:controlled:investigate",
+             "pharmacy:compounding:read", "pharmacy:analytics:read",
+             "pharmacy:shortages:read", "pharmacy:shortages:manage",
+             "pharmacy:recalls:read", "pharmacy:recalls:manage",
+             "pharmacy:alerts:read",
+             "module:inventory", "inventory:dashboard:read",
+             "inventory:alert-rules:read", "inventory:alert-rules:manage"]),
+
+        // Antimicrobial stewardship and outbreak follow-up: sees the queue and the recall trace, acts
+        // on neither directly -- the authorization is recorded by the verifying pharmacist.
+        ("Infection Control", "Antimicrobial stewardship and recall follow-up oversight.",
+            ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:medications:read",
+             "pharmacy:orders:read", "pharmacy:verification:read",
+             "pharmacy:recalls:read", "pharmacy:shortages:read", "pharmacy:analytics:read",
+             "pharmacy:alerts:read"])
     ];
 
     /// <summary>

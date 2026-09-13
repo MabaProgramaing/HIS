@@ -296,3 +296,117 @@ public sealed class DispenseLineChargeReversedDomainEvent(
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }
+
+// ---- Alertable pharmacy events (spec §23, §39, HIS-057) ------------------------------------------
+//
+// These four exist so a person can be told, through the shared alert rules, rather than to carry a
+// fact to another system. Each is raised by the aggregate at the moment the thing a person must act
+// on comes into being.
+
+/// <summary>A recall reached a patient: a follow-up row now waits for retrieval, destruction or contact (spec §39).</summary>
+public sealed class RecallFollowUpCreatedDomainEvent(
+    Guid recallFollowUpId,
+    Guid productRecallId,
+    Guid stockLotId,
+    Guid? patientId,
+    Guid? dispenseLineId,
+    Guid? compoundedPreparationId,
+    decimal quantity) : IDomainEvent
+{
+    public Guid RecallFollowUpId { get; } = recallFollowUpId;
+
+    public Guid ProductRecallId { get; } = productRecallId;
+
+    public Guid StockLotId { get; } = stockLotId;
+
+    public Guid? PatientId { get; } = patientId;
+
+    public Guid? DispenseLineId { get; } = dispenseLineId;
+
+    public Guid? CompoundedPreparationId { get; } = compoundedPreparationId;
+
+    public decimal Quantity { get; } = quantity;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// An order for a restricted or approval-required antimicrobial entered the pharmacy queue
+/// (spec §23): stewardship has to authorize it before it is verified.
+/// </summary>
+public sealed class RestrictedAntimicrobialRequestedDomainEvent(
+    Guid pharmacyOrderId,
+    Guid patientId,
+    Guid encounterId,
+    Guid medicationConceptId,
+    string restrictionLevel,
+    Guid? pharmacyLocationId) : IDomainEvent
+{
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public string RestrictionLevel { get; } = restrictionLevel;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A medication shortage was declared (spec §33): wards and prescribers need the guidance now.</summary>
+public sealed class MedicationShortageDeclaredDomainEvent(
+    Guid medicationShortageId,
+    Guid medicationConceptId,
+    Guid? medicationProductId,
+    Guid? pharmacyLocationId,
+    string severity,
+    DateOnly startDate,
+    DateOnly? expectedResolutionDate) : IDomainEvent
+{
+    public Guid MedicationShortageId { get; } = medicationShortageId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid? MedicationProductId { get; } = medicationProductId;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public string Severity { get; } = severity;
+
+    public DateOnly StartDate { get; } = startDate;
+
+    public DateOnly? ExpectedResolutionDate { get; } = expectedResolutionDate;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A controlled-drug count did not balance and a discrepancy is open (spec §22): someone has to own it.</summary>
+public sealed class ControlledDrugDiscrepancyOpenedDomainEvent(
+    Guid discrepancyId,
+    string number,
+    Guid controlledDrugReconciliationId,
+    Guid pharmacyLocationId,
+    Guid medicationConceptId,
+    decimal variance,
+    Guid raisedByUserId) : IDomainEvent
+{
+    public Guid DiscrepancyId { get; } = discrepancyId;
+
+    public string Number { get; } = number;
+
+    public Guid ControlledDrugReconciliationId { get; } = controlledDrugReconciliationId;
+
+    public Guid PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public decimal Variance { get; } = variance;
+
+    public Guid RaisedByUserId { get; } = raisedByUserId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}

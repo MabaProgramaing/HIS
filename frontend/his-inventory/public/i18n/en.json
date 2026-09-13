@@ -2999,6 +2999,9 @@
     "deleteMessage": "Stop notifying \"{{role}}\" about \"{{event}}\"? Nobody else will be told unless another rule names them.",
     "loadError": "Could not load the alert rules.",
     "emptyTitle": "No alert rules",
-    "emptySubtitle": "Until a rule names a role, every inventory alert is silent. Create one for each event that matters here."
+    "emptySubtitle": "Until a rule names a role, every inventory alert is silent. Create one for each event that matters here.",
+    "module": "Module",
+    "moduleInventory": "Inventory",
+    "modulePharmacy": "Pharmacy"
   }
 }

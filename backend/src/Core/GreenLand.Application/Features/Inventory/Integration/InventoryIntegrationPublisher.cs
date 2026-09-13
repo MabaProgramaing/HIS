@@ -69,7 +69,7 @@ public interface IInventoryIntegrationPublisher
 ///   does after staging: publishes the <see cref="IntegrationEventNotification"/> in-process, marks the
 ///   row Published, and saves that mark. The save is nested inside the aggregate's
 ///   <c>SavedChangesAsync</c>, which the in-process subscribers already do
-///   (<c>InventoryEventToNotificationHandler</c>); without it the row stays Pending and
+///   (<c>AlertEventToNotificationHandler</c>); without it the row stays Pending and
 ///   <c>OutboxDispatcher</c> would deliver it a second time.</item>
 ///   <item><b>Not staged</b> -- the event was raised outside a tracked aggregate, or the context
 ///   runs without the interceptor (tests that build their own). The old path: build the envelope

@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -70,7 +71,7 @@ public sealed class ControlledDrugDiscrepancy : AuditableEntity
         if (raisedByUserId == Guid.Empty)
             throw new ArgumentException("A raising user is required.", nameof(raisedByUserId));
 
-        return new ControlledDrugDiscrepancy
+        var discrepancy = new ControlledDrugDiscrepancy
         {
             Number = number.Trim(),
             ControlledDrugReconciliationId = controlledDrugReconciliationId,
@@ -81,6 +82,11 @@ public sealed class ControlledDrugDiscrepancy : AuditableEntity
             RaisedAt = raisedAt,
             Status = ControlledDiscrepancyStatus.Open,
         };
+
+        discrepancy.AddDomainEvent(new ControlledDrugDiscrepancyOpenedDomainEvent(
+            discrepancy.Id, discrepancy.Number, controlledDrugReconciliationId, pharmacyLocationId, medicationConceptId, variance, raisedByUserId));
+
+        return discrepancy;
     }
 
     public void AssignOwner(Guid ownerUserId)

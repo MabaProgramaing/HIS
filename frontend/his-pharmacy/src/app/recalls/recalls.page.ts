@@ -11,6 +11,8 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
+import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   PharmacyRecall,
@@ -37,6 +39,7 @@ import { RecallService } from './recall.service';
     DatePipe,
     FormsModule,
     PharmacyNavComponent,
+    NotifyIndicatorComponent,
     ButtonModule,
     DialogModule,
     InputTextModule,
@@ -120,6 +123,10 @@ import { RecallService } from './recall.service';
 
         @if (selectedRecall(); as recall) {
           <h2 class="recalls__section">{{ 'recalls.affected' | translate }} · {{ recall.number }}</h2>
+          <!-- Who the follow-ups were routed to, by the shared alert rules (HIS-057). -->
+          <p class="recalls__notify">
+            <his-pharmacy-notify-indicator [eventType]="recallFollowUpEvent" />
+          </p>
 
           @if (reconciliation(); as summary) {
             <div class="pharmacy-kpi-grid">
@@ -268,6 +275,8 @@ import { RecallService } from './recall.service';
   styleUrl: './recalls.page.scss',
 })
 export class RecallsPage {
+  protected readonly recallFollowUpEvent = PHARMACY_ALERT_EVENTS.recallFollowUpCreated;
+
   private readonly recallService = inject(RecallService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);

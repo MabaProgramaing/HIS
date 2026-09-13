@@ -1,5 +1,6 @@
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -175,6 +176,23 @@ public sealed class PharmacyOrder : AuditableEntity
     }
 
     public void AssignToLocation(Guid pharmacyLocationId) => PharmacyLocationId = pharmacyLocationId;
+
+    /// <summary>
+    /// Says that this order needs stewardship authorization (spec §23, HIS-057). Called by the
+    /// application layer, which knows the concept's restriction tier; the order holds only the
+    /// concept id, and a tier below Restricted raises nothing.
+    /// </summary>
+    public void RaiseRestrictedAntimicrobialRequested(AntimicrobialRestrictionLevel level)
+    {
+        if (MedicationConceptId is not { } concept)
+            throw new InvalidOperationException("An unresolved order cannot be a restricted antimicrobial.");
+
+        if (level is not (AntimicrobialRestrictionLevel.Restricted or AntimicrobialRestrictionLevel.ApprovalRequired))
+            return;
+
+        AddDomainEvent(new RestrictedAntimicrobialRequestedDomainEvent(
+            Id, PatientId, EncounterId, concept, level.ToString(), PharmacyLocationId));
+    }
 
     /// <summary>
     /// Re-grades urgency. Needed because the clinical medication order carries no priority of its

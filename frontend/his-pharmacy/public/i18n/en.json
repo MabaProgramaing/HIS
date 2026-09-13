@@ -470,6 +470,13 @@
     "done": "Dispense reversed; {{quantity}} restored to stock.",
     "error": "The dispense could not be reversed."
   },
+  "notify": {
+    "label": "Notifies:",
+    "nobody": "Nobody notified",
+    "nobodyHint": "No active alert rule routes this event to a role with members. A pharmacy manager sets one on the Alert rules page.",
+    "groupRule": "Routed by the group-wide alert rule.",
+    "facilityRule": "Routed by this facility’s own alert rule, which replaces the group-wide one."
+  },
   "returns": {
     "record": "Record return",
     "historyTitle": "Return history",

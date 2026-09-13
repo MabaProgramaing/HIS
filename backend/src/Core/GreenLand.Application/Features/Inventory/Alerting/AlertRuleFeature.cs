@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Alerting;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -16,6 +17,7 @@ public sealed record InventoryAlertRuleDto(
     Guid Id,
     string EventType,
     string EventTitle,
+    string Module,
     Guid? FacilityId,
     string? FacilityName,
     string? FacilityArabicName,
@@ -24,7 +26,7 @@ public sealed record InventoryAlertRuleDto(
     bool IsActive,
     DateTimeOffset CreatedAt);
 
-public sealed record AlertEventTypeDto(string EventType, string Title);
+public sealed record AlertEventTypeDto(string EventType, string Title, string Module);
 
 public sealed record AlertRoleOptionDto(Guid Id, string Name);
 
@@ -55,7 +57,7 @@ public sealed class CreateAlertRuleCommandValidator : AbstractValidator<CreateAl
     public CreateAlertRuleCommandValidator()
     {
         RuleFor(x => x.EventType).NotEmpty().MaximumLength(200)
-            .Must(InventoryAlertCatalog.IsAlertable)
+            .Must(AlertCatalog.IsAlertable)
             .WithMessage("Only an alertable inventory event can have a rule; see the catalog.");
         RuleFor(x => x.RecipientRoleId).NotEmpty();
         RuleFor(x => x.FacilityId).NotEqual(Guid.Empty).When(x => x.FacilityId.HasValue);
@@ -219,7 +221,7 @@ public sealed class ListAlertRulesQueryHandler(IApplicationDbContext dbContext)
 
         var result = rows
             .Select(r => new InventoryAlertRuleDto(
-                r.Id, r.EventType, InventoryAlertCatalog.TitleFor(r.EventType),
+                r.Id, r.EventType, AlertCatalog.TitleFor(r.EventType), AlertCatalog.ModuleFor(r.EventType)?.ToString() ?? "Inventory",
                 r.FacilityId, r.FacilityName, r.FacilityArabicName,
                 r.RecipientRoleId, r.RoleName ?? "-", r.IsActive, r.CreatedAt))
             .ToList();
@@ -251,6 +253,6 @@ public sealed class GetAlertRuleCatalogQueryHandler(IApplicationDbContext dbCont
             .Select(f => new AlertFacilityOptionDto(f.Id, f.Code, f.Name, f.ArabicName))
             .ToListAsync(cancellationToken);
 
-        return Result.Success(new AlertRuleCatalogDto(InventoryAlertCatalog.EventTypes, roles, facilities));
+        return Result.Success(new AlertRuleCatalogDto(AlertCatalog.EventTypes, roles, facilities));
     }
 }

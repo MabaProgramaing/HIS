@@ -3,6 +3,49 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-057 · Pharmacy alerts reach the responsible people through the shared alert rules · 2026-09-13
+
+- When a **recall follow-up** is created, a **restricted or approval-required antimicrobial** enters
+  the queue (on intake, or when a pharmacist maps an unresolved order onto one), a **shortage is
+  declared** or a **controlled-drug discrepancy opens**, the role the alert rules name at that
+  facility receives a Workflow notification with a deep link — the same routing inventory alerts
+  got in HIS-041, now one catalogue and one handler for both modules.
+- `InventoryAlertCatalog` became the shared `Features/Alerting/AlertCatalog` (events tagged
+  `Inventory` or `Pharmacy`, titles, deep links) and `InventoryEventToNotificationHandler` became
+  `AlertEventToNotificationHandler` (catalogue-driven; inventory keeps its inbox source and
+  `inventory-alert` category, pharmacy gets `pharmacy-alert`). Rules stay `InventoryAlertRule`
+  rows keyed by event type + facility + role; a facility rule replaces the group-wide one. Pharmacy
+  envelopes now carry `FacilityId`, resolved from the pharmacy location's warehouse, so the
+  override is real for pharmacy.
+- Four new domain events raised by the aggregates and enveloped to the outbox:
+  `Pharmacy.Recall.FollowUpCreated.v1`, `Pharmacy.Order.RestrictedAntimicrobialRequested.v1`,
+  `Pharmacy.Shortage.Declared.v1`, `Pharmacy.ControlledDrug.DiscrepancyOpened.v1`.
+- Defaults: two new baseline roles, **Pharmacy Manager** (pharmacy governance reads/manage, plus the
+  shared alert-rules page) and **Infection Control** (stewardship oversight); the rule seeder gives
+  every pharmacy event a group-wide rule for the manager and adds Infection Control for the recall
+  and antimicrobial ones. New permission `pharmacy:alerts:read`.
+- Frontend: the his-inventory **Alert rules** page offers both catalogues grouped by module (create
+  picker and filter) and shows a module column; his-pharmacy gets a **Notify** indicator
+  (`his-pharmacy-notify-indicator`) on the recall follow-ups section and beside a restricted
+  antimicrobial on the order review page, reading `GET pharmacy/alerts/recipients` — the roles the
+  rules route to and how many active people that reaches, or "Nobody notified". i18n en/ar.
+- Files: `Features/Alerting/{AlertCatalog,AlertEventToNotificationHandler}.cs`,
+  `Features/Inventory/Alerting/AlertRuleFeature.cs` (module on DTOs),
+  `Features/Pharmacy/Integration/PharmacyAlertIntegrationEvents.cs` (+ types in
+  `PharmacyIntegrationEvents.cs`), `Features/Pharmacy/Alerting/PharmacyAlertRecipientsFeature.cs`,
+  `Domain/Events/Pharmacy/PharmacyDomainEvents.cs`, `RecallFollowUp`, `MedicationShortage`,
+  `ControlledDrugDiscrepancy`, `PharmacyOrder.RaiseRestrictedAntimicrobialRequested`,
+  `PharmacyOrderIntake`, `ResolveOrderMedicationCommandHandler`, `IdentitySeeder`,
+  `InventoryAlertRuleSeeder`, `PharmacyAlertsController`; frontend `his-inventory/alert-rules/*`,
+  `his-pharmacy/shared/{pharmacy-alerts.service,notify-indicator.component}.ts`, recalls and
+  order-review pages. No migration.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Alert|FullyQualifiedName~Recall|FullyQualifiedName~Antimicrobial"` 96/96
+  (7 new in `PharmacyAlertRoutingTests`: rule match → notification with the recall deep link, no
+  rule → silence, facility override, the four aggregates raise, envelope carries the facility, seeder
+  defaults, recipients query mirrors the handler); role-model guards 32/32;
+  `npx nx run-many -t lint test -p his-inventory his-pharmacy` (83 + 30 specs).
+
 ## HIS-056 · Reverse a dispense as a correction · 2026-09-13
 
 - A pharmacist with `pharmacy:dispense:reverse` can **reverse a finalized dispense** from the

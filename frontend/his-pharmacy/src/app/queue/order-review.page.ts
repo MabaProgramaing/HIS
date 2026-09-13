@@ -22,6 +22,8 @@ import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
+import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
+import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   Dispense,
@@ -105,6 +107,7 @@ interface IssueRow {
     ReactiveFormsModule,
     RouterLink,
     PharmacyNavComponent,
+    NotifyIndicatorComponent,
     PharmacyLookupComponent,
     AutoCompleteModule,
     ButtonModule,
@@ -178,6 +181,10 @@ interface IssueRow {
                   severity="warn"
                   [value]="'medications.antimicrobialLevels.' + ctx.antimicrobialLevel | translate"
                 />
+                @if (isRestrictedAntimicrobial(ctx.antimicrobialLevel)) {
+                  <!-- Stewardship was told when the order arrived; this is who (HIS-057). -->
+                  <his-pharmacy-notify-indicator [eventType]="restrictedAntimicrobialEvent" [pharmacyLocationId]="order()?.pharmacyLocationId ?? null" />
+                }
               }
             </div>
 
@@ -1065,6 +1072,12 @@ export class OrderReviewPage {
   private readonly orderId = this.route.snapshot.paramMap.get('id') ?? '';
 
   protected readonly order = signal<PharmacyQueueItem | null>(null);
+  protected readonly restrictedAntimicrobialEvent = PHARMACY_ALERT_EVENTS.restrictedAntimicrobialRequested;
+
+  protected isRestrictedAntimicrobial(level: string): boolean {
+    return level === 'Restricted' || level === 'ApprovalRequired';
+  }
+
   protected readonly context = signal<VerificationContext | null>(null);
   protected readonly issues = signal<IssueRow[]>([]);
   protected readonly products = signal<MedicationProduct[]>([]);

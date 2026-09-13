@@ -10,7 +10,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { AlertRuleCatalog, InventoryAlertRule } from './alert-rule.models';
+import { AlertRuleCatalog, InventoryAlertRule, AlertModule, groupEventTypes } from './alert-rule.models';
 import { AlertRuleService } from './alert-rule.service';
 
 /**
@@ -57,7 +57,10 @@ import { AlertRuleService } from './alert-rule.service';
             <p-select
               inputId="ar-event"
               formControlName="eventType"
-              [options]="catalog()?.eventTypes ?? []"
+              [options]="eventGroups()"
+              [group]="true"
+              optionGroupLabel="label"
+              optionGroupChildren="items"
               optionLabel="title"
               optionValue="eventType"
               [placeholder]="'alertRules.event' | translate"
@@ -104,7 +107,10 @@ import { AlertRuleService } from './alert-rule.service';
       >
         <ng-container filters>
           <p-select
-            [options]="eventFilterOptions()"
+            [options]="eventGroups()"
+            [group]="true"
+            optionGroupLabel="label"
+            optionGroupChildren="items"
             optionLabel="title"
             optionValue="eventType"
             [ngModel]="eventFilter()"
@@ -120,6 +126,7 @@ import { AlertRuleService } from './alert-rule.service';
           <ng-template #header>
             <tr>
               <th>{{ 'alertRules.event' | translate }}</th>
+              <th>{{ 'alertRules.module' | translate }}</th>
               <th>{{ 'alertRules.facility' | translate }}</th>
               <th>{{ 'alertRules.role' | translate }}</th>
               <th>{{ 'common.status' | translate }}</th>
@@ -133,6 +140,9 @@ import { AlertRuleService } from './alert-rule.service';
                   <span class="inventory-identity__primary">{{ rule.eventTitle }}</span>
                   <span class="inventory-identity__secondary inventory-identifier">{{ rule.eventType }}</span>
                 </div>
+              </td>
+              <td>
+                <p-tag [severity]="rule.module === 'Pharmacy' ? 'warn' : 'info'" [value]="moduleLabel(rule.module)" />
               </td>
               <td>
                 @if (rule.facilityId) {
@@ -214,7 +224,16 @@ export class AlertRuleListPage {
     facilityId: [null as string | null],
   });
 
-  protected readonly eventFilterOptions = computed(() => this.catalog()?.eventTypes ?? []);
+  // One picker for both modules, grouped, so a pharmacy manager and a storekeeper read the same
+  // list and neither has to know the event-type string (HIS-057).
+  protected readonly eventGroups = computed(() => {
+    this.translate.currentLang();
+    return groupEventTypes(this.catalog()?.eventTypes ?? [], (module) => this.moduleLabel(module));
+  });
+
+  protected moduleLabel(module: AlertModule): string {
+    return this.translate.instant(module === 'Pharmacy' ? 'alertRules.modulePharmacy' : 'alertRules.moduleInventory');
+  }
 
   protected readonly facilityOptions = computed(() =>
     (this.catalog()?.facilities ?? []).map((f) => ({ value: f.id, label: `${f.code} — ${f.name}` })),

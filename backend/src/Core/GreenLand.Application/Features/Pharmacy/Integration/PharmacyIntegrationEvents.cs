@@ -25,6 +25,12 @@ public static class PharmacyEventTypes
     public const string MedicationReturned = "Pharmacy.Medication.Returned.v1";
     public const string MedicationWasted = "Pharmacy.Medication.Wasted.v1";
 
+    // Alertable events (HIS-057): routed to people through the shared alert rules, not to systems.
+    public const string RecallFollowUpCreated = "Pharmacy.Recall.FollowUpCreated.v1";
+    public const string RestrictedAntimicrobialRequested = "Pharmacy.Order.RestrictedAntimicrobialRequested.v1";
+    public const string ShortageDeclared = "Pharmacy.Shortage.Declared.v1";
+    public const string ControlledDrugDiscrepancyOpened = "Pharmacy.ControlledDrug.DiscrepancyOpened.v1";
+
     public const int SchemaVersion = 1;
 }
 
@@ -46,7 +52,8 @@ internal static class PharmacyEnvelope
         DateTimeOffset occurredAt,
         IReadOnlyDictionary<string, string> payload,
         ICorrelationContext correlation,
-        ICurrentUserService currentUser) =>
+        ICurrentUserService currentUser,
+        Guid? facilityId = null) =>
         new(
             EventId: Guid.CreateVersion7(),
             EventType: eventType,
@@ -56,6 +63,7 @@ internal static class PharmacyEnvelope
             AggregateId: aggregateId,
             CorrelationId: correlation.CorrelationId,
             Payload: payload,
+            FacilityId: facilityId,
             CausationId: correlation.CausationId,
             ActorId: currentUser.UserId);
 

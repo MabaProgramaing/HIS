@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Integration;
+using GreenLand.Application.Features.Alerting;
 using GreenLand.Application.Features.Inventory.Alerting;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Application.Tests.TestDoubles;
@@ -18,7 +19,7 @@ namespace GreenLand.Application.Tests.Features.Inventory.Alerting;
 /// being raised, enveloped and written to the outbox before any of this, and not one of them reached
 /// a person. "The event fired" was true throughout and proved nothing.
 /// </summary>
-public class InventoryEventToNotificationHandlerTests : IDisposable
+public class AlertEventToNotificationHandlerTests : IDisposable
 {
     private readonly SqliteInMemoryFixture _fixture = new();
 
@@ -26,7 +27,7 @@ public class InventoryEventToNotificationHandlerTests : IDisposable
     private readonly Guid _activeUserId;
     private readonly Guid _facility = Guid.NewGuid();
 
-    public InventoryEventToNotificationHandlerTests()
+    public AlertEventToNotificationHandlerTests()
     {
         var role = Role.Create("Storekeeper", "Runs a store.");
         _fixture.DbContext.Roles.Add(role);
@@ -49,10 +50,10 @@ public class InventoryEventToNotificationHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private InventoryEventToNotificationHandler CreateHandler() =>
+    private AlertEventToNotificationHandler CreateHandler() =>
         new(_fixture.DbContext,
             new GreenLand.Persistence.Integration.InboxGuard(_fixture.DbContext, new FakeDateTimeProvider()),
-            NullLogger<InventoryEventToNotificationHandler>.Instance);
+            NullLogger<AlertEventToNotificationHandler>.Instance);
 
     private void Rule(string eventType, Guid? facilityId = null, Guid? roleId = null)
     {
@@ -85,7 +86,7 @@ public class InventoryEventToNotificationHandlerTests : IDisposable
 
         Assert.Equal(_activeUserId, notification.RecipientId);
         Assert.Equal("Stock below its reorder point", notification.Title);
-        Assert.Equal(InventoryEventToNotificationHandler.Category, notification.Category);
+        Assert.Equal(AlertEventToNotificationHandler.InventoryCategory, notification.Category);
         Assert.Equal("/inventory/warehouse-shortages", notification.DeepLink);
     }
 

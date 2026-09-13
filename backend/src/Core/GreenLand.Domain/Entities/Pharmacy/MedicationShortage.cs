@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -80,7 +81,7 @@ public sealed class MedicationShortage : AuditableEntity
         if (expectedResolutionDate is { } expected && expected < startDate)
             throw new ArgumentException("A shortage cannot be expected to resolve before it starts.", nameof(expectedResolutionDate));
 
-        return new MedicationShortage
+        var shortage = new MedicationShortage
         {
             MedicationConceptId = medicationConceptId,
             MedicationProductId = medicationProductId,
@@ -94,6 +95,11 @@ public sealed class MedicationShortage : AuditableEntity
             DeclaredByUserId = declaredByUserId,
             DeclaredAt = declaredAt,
         };
+
+        shortage.AddDomainEvent(new MedicationShortageDeclaredDomainEvent(
+            shortage.Id, medicationConceptId, medicationProductId, pharmacyLocationId, severity.ToString(), startDate, expectedResolutionDate));
+
+        return shortage;
     }
 
     /// <summary>Revises a live shortage. A resolved one is history and is not edited.</summary>

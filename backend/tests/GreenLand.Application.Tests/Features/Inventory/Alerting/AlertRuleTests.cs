@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Alerting;
 using GreenLand.Application.Features.Inventory.Alerting;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Application.Tests.TestDoubles;
@@ -161,7 +162,7 @@ public class AlertRuleTests : IDisposable
 
         var rules = await _fixture.DbContext.InventoryAlertRules.AsNoTracking().ToListAsync();
 
-        Assert.Equal(InventoryAlertCatalog.EventTypes.Count, rules.Count);
+        Assert.Equal(AlertCatalog.EventTypesFor(AlertModule.Inventory).Count, rules.Count);
         Assert.Single(rules, r => r.EventType == InventoryEventTypes.StockLowDetected);
         Assert.All(rules.Where(r => r.EventType != InventoryEventTypes.StockLowDetected), r =>
         {
@@ -177,7 +178,10 @@ public class AlertRuleTests : IDisposable
         var catalog = await new GetAlertRuleCatalogQueryHandler(_fixture.DbContext).Handle(new GetAlertRuleCatalogQuery(), CancellationToken.None);
 
         Assert.True(catalog.IsSuccess);
-        Assert.Equal(7, catalog.Value.EventTypes.Count);
+        // Both modules since HIS-057: seven inventory events and four pharmacy ones, each tagged with its module.
+        Assert.Equal(11, catalog.Value.EventTypes.Count);
+        Assert.Equal(7, catalog.Value.EventTypes.Count(e => e.Module == "Inventory"));
+        Assert.Equal(4, catalog.Value.EventTypes.Count(e => e.Module == "Pharmacy"));
         Assert.Contains(catalog.Value.EventTypes, e => e.EventType == InventoryEventTypes.TemperatureExcursionDetected && e.Title == "Cold-chain temperature excursion");
         Assert.Equal(["Inventory Controller", "Storekeeper"], catalog.Value.Roles.Select(r => r.Name));
         Assert.Equal(["ALPHA", "BETA"], catalog.Value.Facilities.Select(f => f.Code));

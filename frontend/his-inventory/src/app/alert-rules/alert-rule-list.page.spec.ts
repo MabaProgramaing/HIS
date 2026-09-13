@@ -10,6 +10,7 @@ const RULE: InventoryAlertRule = {
   id: 'rule-1',
   eventType: 'Inventory.Stock.LowDetected.v1',
   eventTitle: 'Stock below its reorder point',
+  module: 'Inventory',
   facilityId: null,
   facilityName: null,
   facilityArabicName: null,
@@ -57,7 +58,10 @@ describe('AlertRuleListPage', () => {
     service.list.mockReturnValue(of([RULE]));
     service.catalog.mockReturnValue(
       of({
-        eventTypes: [{ eventType: RULE.eventType, title: RULE.eventTitle }],
+        eventTypes: [
+          { eventType: RULE.eventType, title: RULE.eventTitle, module: 'Inventory' },
+          { eventType: 'Pharmacy.Shortage.Declared.v1', title: 'Medication shortage declared', module: 'Pharmacy' },
+        ],
         roles: [{ id: 'role-1', name: 'Inventory Controller' }],
         facilities: [{ id: 'fac-1', code: 'ALPHA', name: 'Alpha Hospital', arabicName: null }],
       }),
@@ -69,6 +73,15 @@ describe('AlertRuleListPage', () => {
 
     expect(page['rules']()).toEqual([RULE]);
     expect(page['facilityOptions']()).toEqual([{ value: 'fac-1', label: 'ALPHA — Alpha Hospital' }]);
+  });
+
+  it('offers the catalogue grouped by module, inventory first, so both modules share one picker (HIS-057)', () => {
+    const page = create();
+
+    const groups = page['eventGroups']();
+    expect(groups.map((g) => g.module)).toEqual(['Inventory', 'Pharmacy']);
+    expect(groups[0].items.map((e) => e.eventType)).toEqual([RULE.eventType]);
+    expect(groups[1].items.map((e) => e.eventType)).toEqual(['Pharmacy.Shortage.Declared.v1']);
   });
 
   it('tells the person a 409 means that role already hears about this, and keeps the dialog open', () => {
