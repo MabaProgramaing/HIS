@@ -965,5 +965,31 @@
     "noDispense": "This order has no dispense to print labels for.",
     "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
     "loadError": "The labels could not be loaded."
+  },
+  "parameters": {
+    "title": "Patient parameters",
+    "age": "{{years}} years",
+    "paediatric": "Paediatric",
+    "bsa": "BSA",
+    "crcl": "Est. CrCl",
+    "crclEstimate": "Cockcroft–Gault estimate, not a dose",
+    "kind": {
+      "Weight": "Weight",
+      "Height": "Height",
+      "Creatinine": "Renal function",
+      "HepaticFunction": "Hepatic function"
+    },
+    "notOnChart": "Not on the chart",
+    "missing": "Missing",
+    "ageFresh": "{{days}} d old",
+    "ageStale": "{{days}} d old — too old",
+    "requiredWithin": "Needed within {{days}} d for this order",
+    "abnormal": "Abnormal",
+    "blocked": "Verification is blocked: a parameter this order needs is missing or too old.",
+    "override": "Override with a reason",
+    "overrideHint": "Verification will proceed against the stale or missing values. The reason is recorded on the verification as an overridden finding under your name.",
+    "overrideReason": "Reason (10–500 characters)",
+    "overrideArmed": "Override armed — will be recorded on verification",
+    "noOverridePermission": "Update the chart before verifying; you do not hold the override permission."
   }
 }

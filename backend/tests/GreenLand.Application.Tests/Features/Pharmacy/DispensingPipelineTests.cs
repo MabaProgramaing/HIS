@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -32,7 +33,7 @@ public class DispensingPipelineTests : IDisposable
             _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));
 
     [Fact]
     public async Task Finalize_VerifiedOrder_IssuesStockAndRecordsTheTransactionOnTheLine()

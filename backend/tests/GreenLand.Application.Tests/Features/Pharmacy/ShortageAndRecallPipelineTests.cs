@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Features.Pharmacy.Shortages;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -44,7 +45,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
             _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));
 
     private GenerateRecallFollowUpsCommandHandler GenerateFollowUps() =>
         new(_fixture.UnitOfWork, _fixture.DbContext);

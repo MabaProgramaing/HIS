@@ -67,6 +67,10 @@ try
     });
 
     builder.Services.AddApplication();
+    // Pharmacy policy numbers (spec §35): how old a weight or a lab may be before verification refuses
+    // to lean on it. Defaults live on the options class; a hospital overrides them under "Pharmacy".
+    builder.Services.Configure<GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions>(
+        builder.Configuration.GetSection(GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions.SectionName));
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);

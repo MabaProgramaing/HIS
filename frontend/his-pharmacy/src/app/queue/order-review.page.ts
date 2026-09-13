@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -37,8 +38,10 @@ import {
   VerificationIssueSeverity,
   VerificationIssueType,
   VerificationOutcome,
+  PatientParameter,
 } from './queue.models';
 import { QueueService } from './queue.service';
+import { ageInDays, freshnessTone } from './patient-parameters';
 
 const OUTCOMES: VerificationOutcome[] = [
   'Verified',
@@ -95,6 +98,7 @@ interface IssueRow {
   selector: 'his-pharmacy-order-review-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DatePipe,
     AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
@@ -199,6 +203,80 @@ interface IssueRow {
                   }
                 </ul>
               </div>
+            }
+          </section>
+
+          <section class="review__section review__parameters">
+            <h2>{{ 'parameters.title' | translate }}</h2>
+            @let params = ctx.patientParameters;
+            <p class="review__meta">
+              @if (params.ageYears !== null) {
+                {{ 'parameters.age' | translate: { years: params.ageYears } }}
+                @if (params.isPaediatric) {
+                  · <strong>{{ 'parameters.paediatric' | translate }}</strong>
+                }
+              }
+              @if (params.biologicalSex) {
+                · {{ params.biologicalSex }}
+              }
+              @if (params.bodySurfaceAreaM2 !== null) {
+                · {{ 'parameters.bsa' | translate }} {{ params.bodySurfaceAreaM2 }} m²
+              }
+              @if (params.estimatedCreatinineClearanceMlMin !== null) {
+                · {{ 'parameters.crcl' | translate }} {{ params.estimatedCreatinineClearanceMlMin }} mL/min
+                <span class="review__meta">({{ 'parameters.crclEstimate' | translate }})</span>
+              }
+            </p>
+            <div class="review__parameter-grid">
+              @for (parameter of params.parameters; track parameter.kind) {
+                <div class="review__parameter" [class.review__parameter--required]="parameter.required">
+                  <span class="review__label">{{ 'parameters.kind.' + parameter.kind | translate }}</span>
+                  <strong>
+                    @if (parameter.value !== null) {
+                      {{ parameter.value }} {{ parameter.unit }}
+                    } @else {
+                      {{ 'parameters.notOnChart' | translate }}
+                    }
+                  </strong>
+                  <p-tag [severity]="freshnessTone(parameter)" [value]="parameterAgeLabel(parameter)" />
+                  @if (parameter.source) {
+                    <span class="review__meta">{{ parameter.source }}</span>
+                  }
+                  @if (parameter.required) {
+                    <span class="review__meta">{{ 'parameters.requiredWithin' | translate: { days: parameter.maxAgeDays } }}</span>
+                  }
+                </div>
+              }
+            </div>
+            @if (params.hepaticFlags.length) {
+              <ul class="review__list">
+                @for (flag of params.hepaticFlags; track flag.testName) {
+                  <li>
+                    {{ flag.testName }}: {{ flag.value }} {{ flag.unit }}
+                    @if (flag.isAbnormal) {
+                      <p-tag severity="warn" [value]="'parameters.abnormal' | translate" />
+                    }
+                    <span class="review__meta">{{ flag.resultedAt | date: 'yyyy-MM-dd' }}</span>
+                  </li>
+                }
+              </ul>
+            }
+            @if (params.verificationBlocked) {
+              <p-message severity="error" [closable]="false">
+                <strong>{{ 'parameters.blocked' | translate }}</strong>
+                <ul class="review__list">
+                  @for (reason of params.blockingReasons; track reason) {
+                    <li>{{ reason }}</li>
+                  }
+                </ul>
+                @if (staleOverrideReason(); as reason) {
+                  <div>{{ 'parameters.overrideArmed' | translate }}: {{ reason }}</div>
+                } @else if (canOverrideStale()) {
+                  <p-button [text]="true" [label]="'parameters.override' | translate" (onClick)="openStaleOverride()" />
+                } @else {
+                  <div>{{ 'parameters.noOverridePermission' | translate }}</div>
+                }
+              </p-message>
             }
           </section>
 
@@ -728,6 +806,29 @@ interface IssueRow {
         </p-dialog>
 
         <p-dialog
+          [(visible)]="staleOverrideVisible"
+          [modal]="true"
+          [style]="{ width: '32rem' }"
+          [header]="'parameters.override' | translate"
+        >
+          <p class="review__hint">{{ 'parameters.overrideHint' | translate }}</p>
+          <label class="review__field" for="stale-override-reason">
+            {{ 'parameters.overrideReason' | translate }} <span aria-hidden="true">*</span>
+            <textarea
+              pTextarea
+              id="stale-override-reason"
+              rows="3"
+              [ngModel]="staleOverrideDraft()"
+              (ngModelChange)="staleOverrideDraft.set($event)"
+            ></textarea>
+          </label>
+          <ng-template #footer>
+            <p-button [text]="true" [label]="'common.cancel' | translate" (onClick)="staleOverrideVisible.set(false)" />
+            <p-button [disabled]="staleOverrideDraft().trim().length < 10" [label]="'common.confirm' | translate" (onClick)="armStaleOverride()" />
+          </ng-template>
+        </p-dialog>
+
+        <p-dialog
           [(visible)]="deliveryVisible"
           (onHide)="resetDelivery()"
           [modal]="true"
@@ -934,6 +1035,36 @@ export class OrderReviewPage {
   protected readonly canVerify = computed(() => this.permissionService.hasPermission('pharmacy:verification:perform'));
   protected readonly canDispense = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:dispense'));
   protected readonly canPrintLabels = computed(() => this.permissionService.hasPermission('pharmacy:dispense:label'));
+  protected readonly canOverrideStale = computed(() => this.permissionService.hasPermission('pharmacy:verify:override-stale-parameters'));
+
+  /** The reason armed for a stale-parameter override; sent with the next verification and cleared after it. */
+  protected readonly staleOverrideReason = signal<string | null>(null);
+  protected readonly staleOverrideVisible = signal(false);
+  protected readonly staleOverrideDraft = signal('');
+
+  protected readonly freshnessTone = freshnessTone;
+
+  protected parameterAgeLabel(parameter: PatientParameter): string {
+    if (parameter.freshness === 'Missing') {
+      return this.translate.instant('parameters.missing');
+    }
+    const days = ageInDays(parameter.measuredAt) ?? 0;
+    return this.translate.instant(parameter.freshness === 'Fresh' ? 'parameters.ageFresh' : 'parameters.ageStale', { days });
+  }
+
+  protected openStaleOverride(): void {
+    this.staleOverrideDraft.set(this.staleOverrideReason() ?? '');
+    this.staleOverrideVisible.set(true);
+  }
+
+  protected armStaleOverride(): void {
+    const reason = this.staleOverrideDraft().trim();
+    if (reason.length < 10) {
+      return;
+    }
+    this.staleOverrideReason.set(reason);
+    this.staleOverrideVisible.set(false);
+  }
   protected readonly canReturn = computed(() => this.permissionService.hasPermission('pharmacy:returns:record'));
   protected readonly canDeliver = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:deliver'));
 
@@ -1307,6 +1438,8 @@ export class OrderReviewPage {
           notes: value.notes || null,
           decisionSupportDegraded: value.decisionSupportDegraded,
           issues,
+          overrideStaleParameters: this.staleOverrideReason() !== null,
+          staleParameterOverrideReason: this.staleOverrideReason(),
         },
         crypto.randomUUID(),
       )
@@ -1315,10 +1448,15 @@ export class OrderReviewPage {
           this.toastService.success(this.translate.instant('review.verifiedToast'));
           this.verifying.set(false);
           this.issues.set([]);
+          this.staleOverrideReason.set(null);
           this.load();
         },
-        error: (error: { message?: string }) => {
-          this.verifyError.set(error?.message || this.translate.instant('review.verifyError'));
+        error: (error: { message?: string; error?: { title?: string; detail?: string } }) => {
+          this.verifyError.set(
+            error?.error?.title === 'PharmacyVerification.ParametersStale'
+              ? (error.error.detail ?? this.translate.instant('parameters.blocked'))
+              : (error?.message || this.translate.instant('review.verifyError')),
+          );
           this.verifying.set(false);
         },
       });

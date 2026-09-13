@@ -184,6 +184,54 @@ export interface VerificationContext {
   decisionSupportUnavailable: boolean;
   latestVerification: PharmacyVerification | null;
   openClarifications: PrescriberClarification[];
+  /** Weight, renal and hepatic function with their ages, and whether any the order needs is missing or stale (HIS-055). */
+  patientParameters: PatientParameters;
+}
+
+export type ParameterKind = 'Weight' | 'Height' | 'Creatinine' | 'HepaticFunction';
+
+export type ParameterFreshness = 'Fresh' | 'Stale' | 'Missing';
+
+export interface PatientParameter {
+  kind: ParameterKind;
+  value: number | null;
+  unit: string | null;
+  source: string | null;
+  measuredAt: string | null;
+  maxAgeDays: number;
+  freshness: ParameterFreshness;
+  required: boolean;
+}
+
+export interface HepaticFlag {
+  testName: string;
+  value: number | null;
+  unit: string | null;
+  resultedAt: string | null;
+  isAbnormal: boolean;
+}
+
+export interface ParameterMaxAgePolicy {
+  weightAdultDays: number;
+  weightPaediatricDays: number;
+  creatinineDays: number;
+  hepaticDays: number;
+  paediatricUnderYears: number;
+}
+
+export interface PatientParameters {
+  ageYears: number | null;
+  isPaediatric: boolean;
+  biologicalSex: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  bodySurfaceAreaM2: number | null;
+  estimatedCreatinineClearanceMlMin: number | null;
+  parameters: PatientParameter[];
+  hepaticFlags: HepaticFlag[];
+  verificationBlocked: boolean;
+  blockingReasons: string[];
+  policy: ParameterMaxAgePolicy;
 }
 
 export interface VerificationIssueInput {
@@ -203,6 +251,9 @@ export interface VerifyOrderRequest {
   notes: string | null;
   decisionSupportDegraded: boolean;
   issues: VerificationIssueInput[];
+  /** Verify although a required patient parameter is missing or stale: needs the override permission and a reason. */
+  overrideStaleParameters?: boolean;
+  staleParameterOverrideReason?: string | null;
 }
 
 export type DispenseStatus =

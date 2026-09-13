@@ -3,6 +3,39 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-055 · Verification sees the patient: weight, renal and hepatic function with a staleness policy · 2026-09-13
+
+- The order-review screen has a **Patient parameters** card: age (paediatric flagged), sex, weight,
+  height, BSA, serum creatinine or reported clearance, an estimated creatinine clearance
+  (Cockcroft–Gault, labelled as an estimate — the system still calculates no dose), and the latest
+  hepatic results (ALT, AST, bilirubin, ALP, GGT) with abnormal flags — each with its age and a
+  green / amber / red badge, and the ones this order needs outlined.
+- A configured **staleness policy** (`Pharmacy:ParameterMaxAge` — weight 7 d adult / 1 d paediatric,
+  creatinine 3 d, hepatic 30 d, paediatric under 18; defaults on `PharmacyOptions`, exposed to the
+  UI) decides what verification may lean on: a medication flagged `RequiresRenalAdjustment` needs a
+  fresh weight and creatinine, `RequiresHepaticAdjustment` a fresh liver result, and any child a
+  weight from the last day. A missing or older value blocks a Verified outcome with
+  `PharmacyVerification.ParametersStale` (clarifications, holds and rejections are not gated).
+- The documented override: `pharmacy:verify:override-stale-parameters` (catalogued, granted to no
+  role) plus a reason of 10–500 characters; the override is recorded as an overridden
+  `MonitoringRequired` finding on the verification (what was stale, who accepted it, why) and in the
+  audit summary. The UI shows the block banner with the reasons and, for a holder of the permission,
+  the override dialog that arms the reason for the next verification.
+- `PreparationClinicalContext.IsFreshAt` now delegates to a static `IsFresh` so the chart's own
+  values are judged by the same rule; the chart is read the way the compounding reader reads it.
+- Tests: policy (6: unflagged adult, renal fresh + CrCl, stale/missing block, paediatric day-old
+  weight, hepatic, hospital's own limits); gate (4: fresh verifies and the context shows the card,
+  stale blocks but not a clarification, override needs permission + reason and records both, the
+  validator); page spec (4) with the helper module.
+- Files: `Features/Pharmacy/Verification/PatientParameterPolicy.cs` (new), `VerificationFeature.cs`
+  (context + command + handler), `Domain/.../PreparationClinicalContext.cs`, `Program.cs` (options
+  binding), `IdentitySeeder.cs`, `GreenLand.Application.csproj` (Microsoft.Extensions.Options);
+  frontend `queue/order-review.page.{ts,scss}`, `patient-parameters.ts`, `queue.models.ts`,
+  `order-review-parameters.spec.ts`, i18n en/ar. No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~Verif|~ChartParameters|~PharmacyQueue` (+ the
+  pipelines that verify orders) 62/62; `nx run-many -t lint test -p his-pharmacy` 19/19; production
+  build OK.
+
 ## HIS-053 · Dispense labels with a GS1 DataMatrix the ward can scan · 2026-09-13
 
 - From the pharmacy queue (dispensed orders) and the order review's dispense history, **Print labels**

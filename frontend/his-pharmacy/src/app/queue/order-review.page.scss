@@ -135,3 +135,25 @@
   justify-content: flex-end;
   gap: var(--gl-space-2);
 }
+
+// Patient parameters at verification (spec §20, §35; HIS-055): one cell per parameter, the ones
+// this order needs outlined so a stale weight on a renal drug is not one grey box among four.
+.review__parameter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+  margin: var(--gl-space-3) 0;
+}
+
+.review__parameter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+
+  &--required {
+    border-color: var(--gl-color-primary);
+  }
+}

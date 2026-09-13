@@ -577,6 +577,7 @@ public static class IdentitySeeder
         ("pharmacy:orders:manage", "Map an order to a catalog medication, route it to a pharmacy location, and re-grade its priority."),
         ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
         ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
+        ("pharmacy:verify:override-stale-parameters", "Verify an order although a required patient parameter (weight, renal or hepatic function) is missing or older than the configured limit -- with a reason, per person, never by job title."),
         ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
         ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
         ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),

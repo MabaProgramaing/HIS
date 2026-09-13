@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -95,7 +96,7 @@ public class HighAlertDispensingTests : IDisposable
         // A LASA warning that does not say what it could be confused with is just an icon (spec §21).
         var world = await BuildAsync(isHighAlert: false, lasaGroup: true);
 
-        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
         var result = await handler.Handle(new GetVerificationContextQuery(world.OrderId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -108,7 +109,7 @@ public class HighAlertDispensingTests : IDisposable
         // "No findings" and "nothing could be checked" are different answers (spec §17).
         var world = await BuildAsync(isHighAlert: false);
 
-        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
         var result = await handler.Handle(new GetVerificationContextQuery(world.OrderId), CancellationToken.None);
 
         Assert.True(result.Value.DecisionSupportUnavailable);
@@ -131,7 +132,7 @@ public class HighAlertDispensingTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
         var result = await handler.Handle(new GetVerificationContextQuery(world.OrderId), CancellationToken.None);
 
         var finding = Assert.Single(result.Value.DecisionSupportFindings);
