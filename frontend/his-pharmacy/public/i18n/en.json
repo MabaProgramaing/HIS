@@ -825,6 +825,18 @@
       "Limited": "Limited",
       "Critical": "Critical",
       "Unavailable": "Unavailable"
+    },
+    "cover": "Cover",
+    "coverDays": "{{days}} d",
+    "coverNoUse": "Nothing issued in the last 30 days — the shelf is not running out",
+    "leadTime": "Lead time",
+    "leadTimeDays": "{{days}} d",
+    "noLeadTime": "Not measured",
+    "coverStatus": {
+      "Covered": "Covered",
+      "Tight": "Tight — order now",
+      "Short": "Runs out before a delivery",
+      "Unknown": "No lead time known"
     }
   },
   "recalls": {

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,14 @@ public interface IInventoryStockGateway
 
     /// <summary>Puts previously issued quantity back, referencing the movement it reverses.</summary>
     Task<Result<Guid>> ReturnAsync(StockReturnRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Days of cover per item and warehouse (HIS-052): on-hand against the recent rate of issue, and the
+    /// supplier's measured lead time. The same reader the inventory replenishment page uses, so the
+    /// pharmacy shortage board shows the figure Inventory would, not a second calculation of it.
+    /// </summary>
+    Task<IReadOnlyList<StockCoverDto>> GetStockCoverAsync(
+        IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> warehouseIds, CancellationToken cancellationToken);
 }
 
 /// <param name="SourceKey">Stable per business line; the idempotency key for the movement.</param>
@@ -86,6 +95,10 @@ public sealed class InventoryStockGateway(
 
         return await query.SumAsync(b => b.QuantityOnHand, cancellationToken);
     }
+
+    public Task<IReadOnlyList<StockCoverDto>> GetStockCoverAsync(
+        IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> warehouseIds, CancellationToken cancellationToken) =>
+        StockCoverReader.ReadAsync(dbContext, warehouseIds, itemIds, StockCoverReader.DefaultWindowDays, clock.UtcNow, cancellationToken);
 
     public async Task<IReadOnlyList<EligibleLot>> GetEligibleLotsAsync(
         Guid itemId, Guid warehouseId, DateOnly asOf, CancellationToken cancellationToken)

@@ -2482,6 +2482,16 @@
       "Accepted": "مقبولة",
       "Overridden": "معدّلة",
       "Dismissed": "متجاهَلة"
+    },
+    "cover": "التغطية",
+    "coverDays": "{{days}} يوم",
+    "coverNoUse": "لم يُصرف شيء خلال آخر 30 يومًا — الرف لا ينفد",
+    "measuredLeadTime": "مهلة التوريد المقاسة",
+    "coverStatus": {
+      "Covered": "مغطّى",
+      "Tight": "ضيّق",
+      "Short": "ناقص",
+      "Unknown": "لا مهلة معروفة"
     }
   },
   "classification": {

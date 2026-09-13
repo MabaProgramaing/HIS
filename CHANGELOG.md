@@ -3,6 +3,37 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-052 · Days of cover on the shortage board and the replenishment page · 2026-09-13
+
+- Every medication on the pharmacy shortage board and every par level / suggestion on the inventory
+  replenishment page now shows **days of cover** (available stock over the last 30 days' daily
+  issues) and the supplier's **measured lead time** (median order-to-receipt days over 180 days),
+  with a traffic light: red when the shelf empties before an order placed today could arrive, amber
+  when it arrives with less than one more lead time to spare, green otherwise; a dash when nothing was
+  issued (stock that is not moving is not running out).
+- One reader, `StockCoverReader`, behind both: three grouped SQL queries (balances, windowed issues,
+  order-to-receipt days with the date arithmetic in the database) and the arithmetic in
+  `StockCoverMath`. `GET /inventory/replenishment/stock-cover?warehouseId&itemIds&windowDays`
+  (`GetStockCoverQuery`, facility-scoped, `inventory:parlevels:read`); the pharmacy board reads it
+  through `IInventoryStockGateway.GetStockCoverAsync` and sums over the medication's products and
+  locations — no second calculation.
+- Patient consumption (HIS-034) is already an `Issue` ledger row, so it is counted once; returns and
+  transfers out are not consumption and are excluded.
+- Shortage board: "Cover" and "Lead time" columns, sortable, rows without a figure last either way.
+  Replenishment page: the same two columns on par levels, cover on suggestions. i18n en/ar in both apps.
+- Tests: `StockCoverMathTests` (cover, thresholds, median), `StockCoverQueryTests` (Postgres: window,
+  returns/transfers excluded, median lead time, status, gateway parity), a `ReportQueryShapeTests`
+  case printing the grouped SQL, two shortage-board cases (with issues + a receipt; with nothing
+  issued), a board page spec (sorting) and a helper spec. `ShortageAndRecallPipelineTests` moved to
+  Postgres (the cover window is a DateTimeOffset comparison SQLite cannot translate).
+- Files: `Features/Inventory/Replenishment/Queries/GetStockCover/GetStockCoverQuery.cs` (new),
+  `Inventory/Common/InventoryStockGateway.cs`, `Pharmacy/Shortages/MedicationShortageFeature.cs`,
+  `Controllers/Inventory/ReplenishmentController.cs`; frontend `replenishment.{models,service,page}.ts`
+  + `stock-cover.ts`, `shortages/shortage-board.page.ts` + `shortage.models.ts` + `stock-cover.ts`.
+  No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~StockCover|~Shortage|~ReportQueryShape` 51/51;
+  `nx run-many -t lint test -p his-inventory his-pharmacy` 82/82 + 10/10; both production builds OK.
+
 ## HIS-049 · Inventory outbox rows are written with the aggregate · 2026-09-12
 
 - A committed inventory write can no longer lose its integration event. `InventoryOutboxSavingChangesInterceptor`

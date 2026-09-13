@@ -38,12 +38,20 @@ export interface MedicationShortage {
   alternatives: ShortageAlternative[];
 }
 
+/** How the days of cover compare with how long a delivery takes (Inventory's judgement, HIS-052). */
+export type StockCoverStatus = 'Unknown' | 'Covered' | 'Tight' | 'Short';
+
 export interface ShortageBoardRow {
   shortage: MedicationShortage;
   onHandQuantity: number;
   openOrderCount: number;
   affectedPatientCount: number;
   hasUsableAlternative: boolean;
+  /** On-hand over the recent daily rate of issue; null when nothing was issued — the shelf is not running out. */
+  coverDays: number | null;
+  /** The shortest measured order-to-receipt time among the medication's products; null when none was received lately. */
+  supplierLeadTimeDays: number | null;
+  coverStatus: StockCoverStatus;
 }
 
 export interface DeclareShortageRequest {

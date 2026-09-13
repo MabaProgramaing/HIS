@@ -825,6 +825,18 @@
       "Limited": "محدود",
       "Critical": "حرج",
       "Unavailable": "غير متوفر"
+    },
+    "cover": "التغطية",
+    "coverDays": "{{days}} يوم",
+    "coverNoUse": "لم يُصرف شيء خلال آخر 30 يومًا — الرف لا ينفد",
+    "leadTime": "مهلة التوريد",
+    "leadTimeDays": "{{days}} يوم",
+    "noLeadTime": "غير مقاسة",
+    "coverStatus": {
+      "Covered": "مغطّى",
+      "Tight": "ضيّق — اطلب الآن",
+      "Short": "ينفد قبل وصول التوريد",
+      "Unknown": "لا مهلة معروفة"
     }
   },
   "recalls": {

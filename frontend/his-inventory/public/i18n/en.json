@@ -2482,6 +2482,16 @@
       "Accepted": "Accepted",
       "Overridden": "Overridden",
       "Dismissed": "Dismissed"
+    },
+    "cover": "Cover",
+    "coverDays": "{{days}} d",
+    "coverNoUse": "Nothing issued in the last 30 days — the shelf is not running out",
+    "measuredLeadTime": "Measured lead time",
+    "coverStatus": {
+      "Covered": "Covered",
+      "Tight": "Tight",
+      "Short": "Short",
+      "Unknown": "No lead time"
     }
   },
   "classification": {
