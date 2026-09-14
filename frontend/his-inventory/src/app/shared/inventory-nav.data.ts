@@ -103,6 +103,7 @@ export const INVENTORY_NAV_SECTIONS: readonly InventoryNavSection[] = [
       { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain', permission: 'inventory:coldchain:read' },
       { key: 'nav.stockValuation', icon: 'pi-wallet', routerLink: '/stock-valuation', permission: 'inventory:cost:view' },
       { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports', permission: 'module:inventory' },
+      { key: 'nav.procurementWizard', icon: 'pi-compass', routerLink: '/procurement/wizard', permission: 'inventory:rfqs:write' },
       { key: 'nav.specReports', icon: 'pi-chart-bar', routerLink: '/spec-reports', permission: 'inventory:reports:read' },
       { key: 'nav.ledger', icon: 'pi-book', routerLink: '/ledger', permission: 'inventory:ledger:read' },
     ],

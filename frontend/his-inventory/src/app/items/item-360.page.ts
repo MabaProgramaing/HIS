@@ -138,6 +138,9 @@ export function parseTab(value: string | null): Item360Tab {
               @if (can('inventory:purchase-orders:write')) {
                 <p-button size="small" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" [routerLink]="['/purchase-orders/new']" [queryParams]="prefill()" />
               }
+              @if (can('inventory:rfqs:write')) {
+                <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" [routerLink]="['/procurement/wizard']" [queryParams]="prefill()" />
+              }
               @if (can('inventory:ledger:write')) {
                 <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" [routerLink]="['/adjustments/new']" [queryParams]="prefill()" />
                 <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" [routerLink]="['/warehouse-transfers/new']" [queryParams]="prefill()" />

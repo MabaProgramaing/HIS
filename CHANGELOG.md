@@ -3,6 +3,40 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-068 · Procurement wizard: lines → suppliers → RFQ → quote comparison → award → purchase orders · 2026-09-14
+
+- `/procurement/wizard` is one guided flow for a buyer. **Lines** come from a requisition
+  (`?requisitionId=`), an item (`?itemId=&warehouseId=&quantity=` — Item 360's new "Source via
+  RFQ" button, the dashboard's "Start procurement" link, the palette) or by hand. **Suppliers** are
+  chosen with their six-month scorecard (on-time, fill rate, grade) and what their catalogue lists
+  for these items (lead time, last price, MOQ, preferred) beside each name; preferred suppliers
+  start ticked. **Send** creates and sends the RFQ — the RFQ id in the URL is the draft, and
+  reopening it lands on the step its status implies. **Compare** is a matrix (`gl-compare-table`)
+  with one column per quotation carrying lead time and scorecard badges, one row per line, the
+  best price starred and pre-picked, last price and change under each cell, and expired, stale,
+  unavailable or below-MOQ offers written as warnings; picking a cell awards elsewhere, and
+  **Award** sends one call per winning quotation for the lines not yet awarded. **Order** creates
+  one purchase order per winning supplier priced from the award, its terms pointing back at the
+  quotation and the requisition, submits it, and approves and sends it where the caller may —
+  each order's state is reported.
+- Backend: `GetQuoteComparisonQuery` (`GET inventory/rfqs/{id}/quote-comparison`) folds the
+  spec §6.4 grid, the supplier catalogue and the scorecard into columns and cells with the best
+  price and a per-row recommendation on price alone (available, unexpired, current version); the
+  scorecard is optional — a caller who may not read it gets null hints, not zeros.
+  `GetProcurementSupplierHintsQuery` (`GET inventory/rfqs/supplier-hints?itemIds=`) is the
+  supplier step's read. No new tables.
+- Files: `Features/Inventory/Procurement/ProcurementWizardFeature.cs` (new), `RfqsController`
+  (+2 endpoints), tests `QuoteComparisonTests` (3); his-shared
+  `ui/compare-table/compare-table.component.{ts,scss,spec.ts}` (new, exported); his-inventory
+  `procurement/{procurement.models,procurement.service,procurement-wizard.page(+scss,spec)}.ts`
+  (new), route, `item-360.page.ts` (Source via RFQ), `dashboard.page.{ts,scss}` (Start
+  procurement), `inventory-commands.ts` (palette), nav entry, `purchase-order.models.ts`
+  (`unitCost` on a create line), i18n en/ar `procurement.*` and the entry-point labels.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Rfq|FullyQualifiedName~Quotation|FullyQualifiedName~PurchaseOrder"` 83/83;
+  `npx nx run-many -t lint test build -p his-inventory --configuration=production` lint clean, 102/102,
+  664.04 kB; his-shared lint clean, 87/87.
+
 ## HIS-069 · Reports hub with saved filters, localised CSV (closes HIS-051) and print · 2026-09-14
 
 - `/reports` in inventory and pharmacy (shared `gl-reports-hub`) lists every report the caller may

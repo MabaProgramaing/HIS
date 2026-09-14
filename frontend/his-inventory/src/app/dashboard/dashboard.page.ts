@@ -108,7 +108,10 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         <!-- What needs me today: every tile is the way into the filtered list behind its number, and
              a tile shows a skeleton rather than a zero until its count has arrived. -->
         <section class="dashboard__tiles" aria-labelledby="dashboard-tiles-title">
-          <h2 class="inventory-section-title" id="dashboard-tiles-title">{{ 'dashboard.triage.needsAttention' | translate }}</h2>
+          <div class="dashboard__tiles-head">
+            <h2 class="inventory-section-title" id="dashboard-tiles-title">{{ 'dashboard.triage.needsAttention' | translate }}</h2>
+            <a class="dashboard__wizard-link" routerLink="/procurement/wizard"><i class="pi pi-compass" aria-hidden="true"></i> {{ 'dashboard.startProcurement' | translate }}</a>
+          </div>
           <div class="dashboard__tile-grid">
             @for (tile of tiles(); track tile.key) {
               <gl-stat-tile

@@ -1,0 +1,161 @@
+.gl-compare {
+  overflow-x: auto;
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.gl-compare__table {
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: var(--gl-space-1);
+}
+
+.gl-compare__corner,
+.gl-compare__column,
+.gl-compare__row-label {
+  padding: var(--gl-space-2) var(--gl-space-3);
+  text-align: start;
+  vertical-align: top;
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-compare__column {
+  min-width: 11rem;
+}
+
+.gl-compare__column-label {
+  display: block;
+}
+
+.gl-compare__row-label {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: 12rem;
+  background: var(--gl-color-bg);
+}
+
+.gl-compare__sub {
+  display: block;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-normal);
+}
+
+.gl-compare__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+  margin-top: var(--gl-space-1);
+}
+
+.gl-compare__badge {
+  padding: 0 var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-normal);
+  background: var(--gl-color-surface);
+
+  &--success {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+    border-color: var(--gl-color-success-border);
+  }
+
+  &--warning {
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
+    border-color: var(--gl-color-warning-border);
+  }
+
+  &--danger {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
+    border-color: var(--gl-color-danger-border);
+  }
+}
+
+.gl-compare__cell {
+  padding: 0;
+  vertical-align: top;
+}
+
+.gl-compare__none {
+  display: block;
+  padding: var(--gl-space-3);
+  color: var(--gl-color-text-subtle);
+  text-align: center;
+}
+
+// A choice is a full-cell button: selected gets the primary edge and fill so the pick reads at a
+// glance, best gets the star, a warning is written out rather than merely tinted.
+.gl-compare__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-surface-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    color: var(--gl-color-text-muted);
+  }
+
+  &--warning {
+    border-color: var(--gl-color-warning-border);
+  }
+
+  &--danger {
+    border-color: var(--gl-color-danger-border);
+    background: var(--gl-color-danger-bg);
+  }
+
+  &--best {
+    border-color: var(--gl-color-success-border);
+  }
+
+  &--selected {
+    background: var(--gl-color-primary-soft);
+    border-color: var(--gl-color-primary);
+    box-shadow: inset 3px 0 0 var(--gl-color-primary);
+  }
+}
+
+[dir='rtl'] .gl-compare__choice--selected {
+  box-shadow: inset -3px 0 0 var(--gl-color-primary);
+}
+
+.gl-compare__value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  font-weight: var(--gl-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-compare__star {
+  color: var(--gl-color-success-fg);
+  font-size: var(--gl-font-size-xs);
+}
+
+.gl-compare__warning {
+  color: var(--gl-color-warning-fg);
+  font-size: var(--gl-font-size-xs);
+}

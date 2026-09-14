@@ -682,7 +682,8 @@
     "rfid": "RFID",
     "asns": "Shipping Notices",
     "alertRules": "Alert rules",
-    "reportsHub": "Reports"
+    "reportsHub": "Reports",
+    "procurementWizard": "Procurement wizard"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -981,7 +982,8 @@
       "empty": "No alerts for you",
       "emptyHint": "Inventory alerts routed to your roles will appear here as they happen.",
       "manageRules": "Manage alert rules"
-    }
+    },
+    "startProcurement": "Start procurement"
   },
   "warehouses": {
     "list": {
@@ -3070,7 +3072,8 @@
       "goExpiring": "Go to expiring stock",
       "goRecalls": "Go to recalls",
       "goReplenishment": "Go to replenishment",
-      "goScan": "Scan a barcode"
+      "goScan": "Scan a barcode",
+      "procurementWizard": "Procurement wizard"
     }
   },
   "notifications": {
@@ -3111,7 +3114,8 @@
       "adjust": "Adjust",
       "transfer": "Transfer",
       "printLabel": "Print label",
-      "edit": "Edit item"
+      "edit": "Edit item",
+      "source": "Source via RFQ"
     },
     "tiles": {
       "onHand": "On hand",
@@ -3220,6 +3224,92 @@
       "control": "Control",
       "analytics": "Analytics",
       "clinical": "Clinical"
+    }
+  },
+  "procurement": {
+    "title": "Procurement wizard",
+    "subtitle": "From lines to a sent purchase order in one flow: pick, invite, compare, award, order.",
+    "next": "Next",
+    "back": "Back",
+    "days": "d",
+    "resumed": "Resumed from",
+    "resumeFailed": "The draft could not be loaded.",
+    "steps": {
+      "label": "Procurement steps",
+      "lines": "Lines",
+      "suppliers": "Suppliers",
+      "send": "Send RFQ",
+      "compare": "Compare quotes",
+      "order": "Purchase order"
+    },
+    "lines": {
+      "title": "What to buy",
+      "hint": "Add the items and quantities, or start from a requisition, an item page or a shortage tile.",
+      "pickItem": "Pick an item",
+      "quantity": "Quantity",
+      "add": "Add line",
+      "item": "Item",
+      "remove": "Remove line",
+      "empty": "No lines yet.",
+      "warehouse": "Deliver to",
+      "pickWarehouse": "Pick a warehouse"
+    },
+    "suppliers": {
+      "title": "Who to ask",
+      "hint": "Preferred suppliers of your items start ticked. The scorecard covers the last six months; the catalogue says what each supplier listed for these items.",
+      "onTime": "on time",
+      "fill": "fill",
+      "unrated": "no deliveries in the window",
+      "preferred": "preferred",
+      "loadError": "Suppliers could not be loaded."
+    },
+    "send": {
+      "title": "Send the request for quotation",
+      "summary": "{{lines}} line(s) to {{suppliers}} supplier(s). Sending creates the RFQ and invites them; you can resume from it any time.",
+      "draftReady": "{{number}} is drafted and not yet sent.",
+      "createAndSend": "Create and send",
+      "send": "Send",
+      "sent": "{{number}} sent.",
+      "failed": "The RFQ could not be sent.",
+      "rfqNote": "Raised from the procurement wizard."
+    },
+    "compare": {
+      "title": "Compare quotes",
+      "hint": "One column per quotation, one row per line. The best price is starred and pre-picked; pick a different cell to award elsewhere.",
+      "line": "Line",
+      "best": "best price",
+      "leadTime": "lead",
+      "expired": "expired",
+      "stale": "older RFQ version",
+      "belowMoq": "below MOQ",
+      "unavailable": "not offered",
+      "lastPrice": "last",
+      "noQuotes": "No quotation has been captured for this RFQ yet.",
+      "captureQuote": "Capture a quotation",
+      "noScorecard": "Supplier scorecards are not visible to you; the comparison judges on price and catalogue alone.",
+      "picked": "{{picked}} of {{total}} lines picked",
+      "total": "award total",
+      "award": "Award the picked lines",
+      "awarded": "Lines awarded.",
+      "awardFailed": "The award could not be recorded.",
+      "bestPriceRationale": "Best price in the comparison.",
+      "loadError": "The comparison could not be loaded."
+    },
+    "order": {
+      "title": "Purchase orders",
+      "hint": "One purchase order per winning supplier, priced from the award, pointing back at the quotation and the requisition. Each is submitted; approved and sent where you may.",
+      "create": "Create the purchase orders",
+      "created": "{{count}} purchase order(s) created.",
+      "failed": "The purchase orders could not be created.",
+      "awaitingApproval": "awaiting approval",
+      "openList": "Open purchase orders",
+      "state": {
+        "created": "Created",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "sent": "Sent",
+        "failed": "Failed"
+      }
     }
   }
 }
