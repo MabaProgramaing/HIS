@@ -41,7 +41,8 @@
     "recalls": "الاستدعاءات",
     "analytics": "التحليلات",
     "patientMedications": "أدوية المريض",
-    "cycleFill": "تعبئة الدورة"
+    "cycleFill": "تعبئة الدورة",
+    "reportsHub": "التقارير"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1194,6 +1195,34 @@
       "reversal": "عكس",
       "return": "إرجاع",
       "intervention": "تدخل"
+    }
+  },
+  "reports": {
+    "title": "التقارير",
+    "subtitle": "كل التقارير في مكان واحد: شغّلها، واحتفظ بمرشحاتك، وصدّرها بأي من اللغتين، أو اطبعها.",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل فهرس التقارير.",
+    "empty": "لا تقارير متاحة لك.",
+    "savedFilters": "المرشحات المحفوظة",
+    "run": "تشغيل",
+    "print": "طباعة",
+    "toolbar": "إجراءات التقرير",
+    "saveFilters": "حفظ المرشحات",
+    "saveFiltersHint": "تُحفظ المرشحات الموجودة حالياً في شريط العنوان تحت هذا الاسم.",
+    "filterName": "الاسم",
+    "filtersSaved": "تم حفظ المرشحات.",
+    "saveFailed": "تعذّر حفظ المرشحات.",
+    "deleteFilter": "حذف المرشح المحفوظ",
+    "deleteFailed": "تعذّر حذف المرشح المحفوظ.",
+    "exportReady": "التصدير جاهز.",
+    "exportFailed": "تعذّر إنتاج التصدير.",
+    "areas": {
+      "stock": "المخزون",
+      "master-data": "البيانات الرئيسية",
+      "procurement": "المشتريات",
+      "control": "الرقابة",
+      "analytics": "التحليلات",
+      "clinical": "سريري"
     }
   }
 }

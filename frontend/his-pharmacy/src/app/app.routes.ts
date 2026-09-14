@@ -106,6 +106,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
       },
       {
+        path: 'reports',
+        loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
         path: 'notification-settings',
         loadComponent: () =>
           import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),

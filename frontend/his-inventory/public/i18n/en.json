@@ -681,7 +681,8 @@
     "specReports": "Analysis reports",
     "rfid": "RFID",
     "asns": "Shipping Notices",
-    "alertRules": "Alert rules"
+    "alertRules": "Alert rules",
+    "reportsHub": "Reports"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -3191,6 +3192,34 @@
         "purchase-order": "Purchase order",
         "asn": "Shipment notice"
       }
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every report in one place: run it, keep your filters, export it in either language, or print it.",
+    "loading": "Loading…",
+    "loadError": "The report catalogue could not be loaded.",
+    "empty": "No reports are available to you.",
+    "savedFilters": "Saved filters",
+    "run": "Run",
+    "print": "Print",
+    "toolbar": "Report actions",
+    "saveFilters": "Save filters",
+    "saveFiltersHint": "The filters currently in the address bar are kept under this name.",
+    "filterName": "Name",
+    "filtersSaved": "Filters saved.",
+    "saveFailed": "The filters could not be saved.",
+    "deleteFilter": "Delete saved filter",
+    "deleteFailed": "The saved filter could not be deleted.",
+    "exportReady": "The export is ready.",
+    "exportFailed": "The export could not be produced.",
+    "areas": {
+      "stock": "Stock",
+      "master-data": "Master data",
+      "procurement": "Procurement",
+      "control": "Control",
+      "analytics": "Analytics",
+      "clinical": "Clinical"
     }
   }
 }

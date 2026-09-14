@@ -3,6 +3,40 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-069 · Reports hub with saved filters, localised CSV (closes HIS-051) and print · 2026-09-14
+
+- `/reports` in inventory and pharmacy (shared `gl-reports-hub`) lists every report the caller may
+  open — 18 inventory reports and the pharmacy analytics, controlled-drug register, interventions,
+  shortages and recall traces beside them — grouped by area with a description in the UI language,
+  the caller's saved filter sets under each, and **Run**, **CSV · EN / CSV · AR** (where a list
+  stands behind the report) and **Print**. A report page shows a toolbar in the shell header
+  (`gl-report-toolbar`) with **Save filters** (the page's current query string under a name),
+  the same CSV buttons with the page's filters, and Print; the hub's Print opens the report with
+  `?print=1` and the shell prints it once it has loaded.
+- CSV exports now carry headers and enum cells in the requested language (HIS-051): every list
+  the UI exports (19 of them) has a column map reflected from its DTO with every header labelled
+  in `ExportLabels` (ar/en), enum values by label, dates `dd/MM/yyyy` for Arabic and ISO for
+  English, yes/no localised, RFC 4180 quoting, UTF-8 BOM. `Accept-Language` decides, sent by every
+  request from the new `languageInterceptor` (the UI's language) or explicitly by the hub's two
+  buttons. Pharmacy lists answer `?format=csv` too. A list without a map still exports as before.
+- Backend: `Common/Export/{ExportColumnMap,ExportLabels}.cs` (map, values, writer, registry),
+  `Features/Inventory/Exports/InventoryExportMaps.cs` (19 maps + the exported-endpoint list),
+  `Features/Reports/ReportsHub.cs` (`ReportCatalog`, `ListReportsQuery` permission-filtered,
+  saved filters list/save/delete — per user, a name saved again replaces), `SavedReportFilter`
+  entity + migration `AddSavedReportFilters` (`shared.SavedReportFilters`), `ReportsController`
+  (`GET api/v1/reports?module=`, `GET/POST/DELETE …/saved-filters`), `CsvExportResultFilter`
+  (registry + language). Tests: `ExportColumnMapGuardTests` (4: every exported list mapped with
+  every scalar column, every header in Arabic, every exporting report mapped, writer/quoting/
+  languages), `ReportsHubTests` (3), `CsvExportResultFilterTests` (+2).
+- Frontend: his-shared `ui/reports/{reports.service,reports-hub.component(+scss,spec),report-toolbar.component}.ts`,
+  `http/language.interceptor.ts` (registered in `provideGreenLandShared`), shell layout toolbar +
+  `?print=1`; his-inventory / his-pharmacy `reports/reports-hub.page.ts` + `/reports` routes + nav
+  entries; i18n en/ar `reports.*`, `nav.reportsHub`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Export|FullyQualifiedName~Report"` 243/243; API `~CsvExport` 7/7; `npx nx run-many -t
+  lint test -p his-shared his-inventory his-pharmacy` 85 / 97 / 42, lint clean; production builds
+  his-inventory 663.59 kB, his-pharmacy 643.50 kB.
+
 ## HIS-065 · Patient medication profile v2: flags, parameters card, pending orders and a timeline · 2026-09-14
 
 - `/patients/:id/profile` in pharmacy is one page per patient. Pinned at the top, before anything

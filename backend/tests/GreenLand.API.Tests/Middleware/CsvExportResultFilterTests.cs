@@ -1,6 +1,7 @@
 using System.Text;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Common.Constants;
+using GreenLand.Application.Common.Export;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +20,10 @@ namespace GreenLand.API.Tests.Middleware;
 public class CsvExportResultFilterTests
 {
     private sealed record RowDto(Guid Id, string Number, string? SupplierArabicName, decimal Quantity, DateOnly DueDate, IReadOnlyList<string> Lines);
+
+    private enum MappedStatus { Draft = 1, Approved = 2 }
+
+    private sealed record MappedRowDto(string Number, MappedStatus Status, DateOnly ReceivedAt, bool IsActive);
 
     private sealed class RecordingAudit : IAuditService
     {
@@ -43,11 +48,13 @@ public class CsvExportResultFilterTests
         public IReadOnlyCollection<string> Permissions => [];
     }
 
-    private static (ResultExecutingContext Context, RecordingAudit Audit) Arrange(string path, string queryString, object value)
+    private static (ResultExecutingContext Context, RecordingAudit Audit) Arrange(string path, string queryString, object value, string? acceptLanguage = null)
     {
         var http = new DefaultHttpContext();
         http.Request.Path = path;
         http.Request.QueryString = new QueryString(queryString);
+        if (acceptLanguage is not null)
+            http.Request.Headers.AcceptLanguage = acceptLanguage;
 
         var action = new ActionContext(http, new RouteData(), new ActionDescriptor());
         var context = new ResultExecutingContext(action, [], new ObjectResult(value), controller: new object());
@@ -55,9 +62,9 @@ public class CsvExportResultFilterTests
         return (context, new RecordingAudit());
     }
 
-    private static async Task<IActionResult> Run(ResultExecutingContext context, RecordingAudit audit)
+    private static async Task<IActionResult> Run(ResultExecutingContext context, RecordingAudit audit, IExportColumnMap? map = null)
     {
-        var filter = new CsvExportResultFilter(audit, new Nobody());
+        var filter = new CsvExportResultFilter(audit, new Nobody(), new ExportColumnMapRegistry(map is null ? [] : [map]));
         await filter.OnResultExecutionAsync(context, () => Task.FromResult(new ResultExecutedContext(context, [], context.Result, new object())));
         return context.Result;
     }
@@ -89,6 +96,34 @@ public class CsvExportResultFilterTests
         Assert.Equal(AuditEventTypes.InventoryExport, eventType);
         Assert.Contains("\"rows\":2", metadata);
         Assert.Contains("status=Draft", metadata);
+    }
+
+    [Fact]
+    public async Task AMappedRow_IsWrittenInTheReadersLanguage_WithLocalisedEnumsAndDates()
+    {
+        var rows = new List<MappedRowDto> { new("PO-7", MappedStatus.Approved, new DateOnly(2026, 9, 12), true) };
+        var map = ExportColumnMap<MappedRowDto>.Reflect();
+
+        var (arabic, audit) = Arrange("/api/v1/inventory/purchase-orders", "?format=csv", rows, acceptLanguage: "ar-SA,ar;q=0.9");
+        var file = Assert.IsType<FileContentResult>(await Run(arabic, audit, map));
+        var text = Encoding.UTF8.GetString(file.FileContents);
+        Assert.StartsWith("﻿", text);
+        Assert.Contains("الرقم,الحالة,تاريخ الاستلام,نشط", text);
+        Assert.Contains("PO-7,معتمد,12/09/2026,نعم", text);
+
+        var (english, audit2) = Arrange("/api/v1/inventory/purchase-orders", "?format=csv", rows, acceptLanguage: "en-GB");
+        var text2 = Encoding.UTF8.GetString(Assert.IsType<FileContentResult>(await Run(english, audit2, map)).FileContents);
+        Assert.Contains("Number,Status,Received at,Active", text2);
+        Assert.Contains("PO-7,Approved,2026-09-12,Yes", text2);
+    }
+
+    [Fact]
+    public async Task APharmacyList_IsExportedToo()
+    {
+        var (context, audit) = Arrange("/api/v1/pharmacy/orders", "?format=csv", new List<RowDto> { new(Guid.NewGuid(), "RX-1", null, 1m, new DateOnly(2026, 9, 12), []) });
+
+        var file = Assert.IsType<FileContentResult>(await Run(context, audit));
+        Assert.StartsWith("orders-", file.FileDownloadName);
     }
 
     [Fact]

@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, Input, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { UpperCasePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
@@ -12,11 +15,12 @@ import { ThemeService } from '../services/theme/theme.service';
 import { CommandPaletteComponent } from '../ui/command-palette/command-palette.component';
 import { CommandPaletteService } from '../ui/command-palette/command-palette.service';
 import { NotificationBellComponent } from '../ui/notifications/notification-bell.component';
+import { ReportToolbarComponent } from '../ui/reports/report-toolbar.component';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent, CommandPaletteComponent, NotificationBellComponent],
+  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent, CommandPaletteComponent, NotificationBellComponent, ReportToolbarComponent],
   template: `
     <div class="gl-shell">
       <header class="gl-shell__header">
@@ -38,6 +42,7 @@ import { NotificationBellComponent } from '../ui/notifications/notification-bell
             />
           }
           @if (authService.currentUser()) {
+            <gl-report-toolbar />
             <gl-notification-bell [settingsRoute]="notificationSettingsRoute" />
           }
           @if (showThemeToggle) {
@@ -108,6 +113,20 @@ export class AppShellLayoutComponent {
   protected readonly themeService = inject(ThemeService);
   // The palette (HIS-063) is drawn only for an app that registered provideCommandPalette.
   protected readonly palette = inject(CommandPaletteService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    // The reports hub's "print" (HIS-069) opens a report with ?print=1: once the navigation has
+    // landed, give the page a moment to load its data and open the print dialog on it.
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
+      .subscribe((e) => {
+        if (/[?&]print=1(&|$)/.test(e.urlAfterRedirects)) {
+          setTimeout(() => window.print(), 1200);
+        }
+      });
+  }
   private readonly translate = inject(TranslateService);
 
   // Falls back to the previous hardcoded string when the host app's own i18n catalog

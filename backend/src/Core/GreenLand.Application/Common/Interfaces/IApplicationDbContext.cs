@@ -730,6 +730,9 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences { get; }
 
+    /// <summary>Per-user saved filter sets for the reports hub (HIS-069).</summary>
+    DbSet<SavedReportFilter> SavedReportFilters { get; }
+
     DbSet<WorkflowEntityType> WorkflowEntityTypes { get; }
 
     DbSet<ClinicalCatalog> ClinicalCatalogs { get; }
