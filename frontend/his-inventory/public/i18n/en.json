@@ -3010,6 +3010,13 @@
       "complete": "Nothing left to scan for this item",
       "recalled": "Batch is recalled",
       "expired": "Batch is expired"
+    },
+    "terminator": {
+      "label": "Wedge ends a code with",
+      "enter": "Enter",
+      "tab": "Tab",
+      "both": "Enter or Tab",
+      "timeout": "Silence (no suffix)"
     }
   },
   "alertRules": {

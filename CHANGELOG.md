@@ -3,6 +3,33 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-050 · Scanner mode takes Tab-terminated wedges and keeps focus across dialogs · 2026-09-14
+
+- A wedge that ends a code with **Tab** (the Zebra DataWedge / Honeywell default) now submits the
+  scan instead of moving focus and leaving the code sitting in the field. `glScanInput` has a
+  `terminator` input — `enter | tab | both | timeout`, default `both` — and Enter always ends a
+  code whatever the setting (a person typing one by hand has nothing else to press). An empty Tab
+  still moves focus, so a keyboard user can leave the field. `timeout` is for a wedge with no
+  suffix at all: the code is taken `terminatorTimeoutMs` (50 ms) after the last key.
+- When a PrimeNG dialog or confirm opens over a scanner page, the scan field no longer fights it
+  for focus: `ScanFocusService` watches the document for `[role=dialog]` / `[role=alertdialog]`
+  panels, pauses refocus while one is open, and gives the field focus back when it closes. A
+  hardware scan fired while the dialog is open is recognised by its speed (four or more keys under
+  35 ms apart): it is routed to a scan field inside the dialog if there is one, otherwise struck
+  out of whatever input it landed in and answered with a beep — never left in an unrelated field.
+- his-inventory: the receiving, picking and counting frame passes the device's terminator; under
+  the sidebar's scanner-mode toggle a **"Wedge ends a code with"** row (Enter / Tab / either /
+  silence) keeps the choice beside the flag, for the session, on the device. Also carried here:
+  the HIS-070 follow-up that replaces his-inventory's own density service with the shared one.
+- Files: his-shared `ui/scan-input/scan-focus.service.ts` (new, exported),
+  `scan-input.directive.ts` (terminator, timeout, accept(), focus registration),
+  `scan-input.directive.spec.ts` (+4: Tab / enter-only, timeout, dialog pause and restore, burst
+  strike / route / beep); his-inventory `scanner/scanner-mode.service.ts` (terminator),
+  `scanner-mode.spec.ts` (+1), `scan-frame.component.ts`, `shared/inventory-page.component.{ts,scss}`
+  (settings row), i18n en/ar `scanner.terminator.*`.
+- Verified: `npx nx run-many -t lint test -p his-shared his-inventory && npx nx build
+  his-inventory --configuration=production` (figures in LOG).
+
 ## HIS-070 · Dark mode, density and per-user screen preferences · 2026-09-14
 
 - The shell's theme control now walks **system → light → dark**: `system` follows
@@ -26,6 +53,10 @@ migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untrac
   outside `index.html`'s `theme-color`. The sweep took his-pharmacy's 14 badge colours and 8
   print-label colours and his-inventory's 4 chart fallbacks (now re-read on theme change) to zero;
   his-inventory's own dark-primary override moved into the shared tokens.
+- Follow-up (same task): his-inventory had its own `DensityService` (key `gl-inventory-density`)
+  writing the same `data-density` attribute as the shared one — two writers, two keys. The local
+  service and its spec are removed; the page-header toggle drives the shared service, which reads
+  the old key once so nobody's choice is lost.
 - Files: backend `Domain/Entities/Shared/UserUiPreference.cs`, its configuration, DbSets,
   `Features/Shared/UiPreferences/UserUiPreferencesFeature.cs`, `Controllers/Shared/UserPreferencesController.cs`,
   migration `AddUserUiPreferences`, tests `UserUiPreferencesTests` (2); his-shared

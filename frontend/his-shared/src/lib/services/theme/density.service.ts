@@ -6,6 +6,8 @@ export type AppDensity = 'comfortable' | 'compact';
 export const APP_DENSITIES: readonly AppDensity[] = ['comfortable', 'compact'];
 
 const STORAGE_KEY = 'gl-density';
+/** his-inventory kept its own density under this key before HIS-070; honoured once so nobody's choice is lost. */
+const LEGACY_STORAGE_KEY = 'gl-inventory-density';
 
 /**
  * Layout density (HIS-070), applied to the document root as `data-density` -- the attribute
@@ -45,7 +47,7 @@ export function isAppDensity(value: unknown): value is AppDensity {
 
 function readStoredDensity(): AppDensity {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     return isAppDensity(stored) ? stored : 'comfortable';
   } catch {
     return 'comfortable';

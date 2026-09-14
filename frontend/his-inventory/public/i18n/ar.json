@@ -3010,6 +3010,13 @@
       "complete": "لا شيء متبقٍ لمسحه لهذا الصنف",
       "recalled": "الدفعة مسحوبة",
       "expired": "الدفعة منتهية الصلاحية"
+    },
+    "terminator": {
+      "label": "ينهي الماسح الرمز بـ",
+      "enter": "مفتاح Enter",
+      "tab": "مفتاح Tab",
+      "both": "Enter أو Tab",
+      "timeout": "توقف الإدخال (بدون لاحقة)"
     }
   },
   "alertRules": {
