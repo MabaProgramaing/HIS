@@ -56,6 +56,16 @@ public static class DependencyInjection
         services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
             GreenLand.Application.Features.Pharmacy.Integration.PharmacyEnvelopeSource>();
         services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();
+        // Global search (HIS-063): one provider per searchable kind; the handler runs those of the
+        // requested module the caller may read. A new module adds providers here and nothing else.
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.ItemSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.StockLotSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PurchaseOrderSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.GoodsReceiptSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.SupplierSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.MedicationSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PharmacyOrderSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PatientMedicationProfileSearchProvider>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();

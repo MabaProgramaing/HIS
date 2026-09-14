@@ -3,6 +3,38 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-063 · Global search and a command palette in the shell · 2026-09-14
+
+- `Ctrl/⌘+K` anywhere in the inventory or pharmacy shell (or the search button in the header)
+  opens one box that finds records across the module and runs commands. Typed text searches
+  items (code, name, barcode, GTIN), lots, purchase orders, goods receipts and suppliers in
+  inventory; medications, open pharmacy orders and patients by MRN in pharmacy — ranked exact
+  code first, then prefix, then contains, top 8 per kind. Enter opens the record: a router link
+  inside the app, a plain navigation into the other module (marked with an external-link icon).
+  Recent hits are remembered per module in the browser. One tab stop, `aria-activedescendant`
+  drives the list, arrows/Home/End move, Escape closes; RTL through logical properties.
+- Commands per app ("New purchase order", "Post an issue", "Start a cycle count", "Scan a
+  barcode", "Dispensing board", "Controlled-drug register", …) match on label, id or keyword and
+  are hidden from anyone lacking the permission to act on them.
+- Backend: `GET /api/v1/search?q=&module=&perType=` (`GlobalSearchQuery`) runs every
+  `ISearchProvider` of the module the caller may read — a kind the caller cannot list is never
+  queried, so nothing leaks through a search box. Providers are an escaped LIKE on lower-cased
+  columns (translates on Postgres and on the SQLite the tests use); facility scoping reaches
+  through a document's warehouse or an order's pharmacy location via the module's own
+  cross-facility permission. A new module adds providers in DI and nothing else.
+- Files: `Features/Search/{GlobalSearch,InventorySearchProviders,PharmacySearchProviders}.cs`
+  (new), `Controllers/SearchController.cs` (new), `DependencyInjection.cs` (8 providers), tests
+  `Features/Shared/GlobalSearchTests` (5: permission filter, ranking + routes, case/escape/lot,
+  facility narrowing, pharmacy MRN). Frontend: his-shared
+  `ui/command-palette/{command-palette.models,command-palette.service,command-palette.component}.ts`
+  + scss + spec (5), `provideCommandPalette()`, shell layout search button + palette;
+  his-inventory `shared/inventory-commands.ts` + `app.config.ts`; his-pharmacy
+  `shared/pharmacy-commands.ts` + `app.config.ts`, `patient-medications.page.ts` reads
+  `?patientId=`; i18n en/ar `palette.*` in both apps. No migration.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Search"` 24/24; `npx nx run-many -t lint test -p his-shared his-inventory
+  his-pharmacy` (72 / 92 / 38 specs, lint clean); production builds his-inventory 661.75 kB, his-pharmacy 641.81 kB.
+
 ## HIS-062 · Pharmacy queue board: the dispensing pipeline as columns with SLA timers, drag and bulk actions · 2026-09-14
 
 - Pharmacists can run the day from a board (`/queue/board`, toggled from the queue table and

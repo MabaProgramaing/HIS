@@ -1091,5 +1091,43 @@
       "printLabels": "طباعة الملصقات",
       "clear": "مسح"
     }
+  },
+  "palette": {
+    "title": "البحث والأوامر",
+    "placeholder": "ابحث عن أصناف أو دفعات أو طلبات أو مرضى… أو اكتب أمراً",
+    "results": "النتائج",
+    "commands": "الأوامر",
+    "recent": "الأخيرة",
+    "noResults": "لم يُعثر على شيء",
+    "hint": "اكتب للبحث أو اختر أمراً",
+    "navigate": "تنقّل",
+    "open": "فتح",
+    "toggle": "إظهار/إخفاء",
+    "openAria": "البحث والأوامر (Ctrl+K)",
+    "openTooltip": "بحث (Ctrl+K)",
+    "types": {
+      "item": "الأصناف",
+      "lot": "الدفعات",
+      "purchase-order": "أوامر الشراء",
+      "goods-receipt": "استلامات البضائع",
+      "supplier": "الموردون",
+      "medication": "الأدوية",
+      "pharmacy-order": "طلبات الصيدلية",
+      "patient": "المرضى"
+    },
+    "cmd": {
+      "goBoard": "لوحة الصرف",
+      "goQueue": "قائمة الانتظار (جدول)",
+      "goCycleFill": "التعبئة الدورية",
+      "goPatientMedications": "أدوية المرضى",
+      "goControlled": "سجل الأدوية المراقبة",
+      "goInterventions": "التدخلات",
+      "goCompounding": "التركيب الدوائي",
+      "goShortages": "النواقص",
+      "goRecalls": "الاستدعاءات",
+      "newMedication": "دواء جديد",
+      "goFormulary": "قائمة الأدوية المعتمدة",
+      "goAnalytics": "التحليلات"
+    }
   }
 }

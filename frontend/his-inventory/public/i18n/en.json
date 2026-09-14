@@ -3030,5 +3030,45 @@
     "module": "Module",
     "moduleInventory": "Inventory",
     "modulePharmacy": "Pharmacy"
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search items, lots, orders, patients… or type a command",
+    "results": "Results",
+    "commands": "Commands",
+    "recent": "Recent",
+    "noResults": "Nothing found",
+    "hint": "Type to search, or pick a command",
+    "navigate": "navigate",
+    "open": "open",
+    "toggle": "toggle",
+    "openAria": "Search and commands (Ctrl+K)",
+    "openTooltip": "Search (Ctrl+K)",
+    "types": {
+      "item": "Items",
+      "lot": "Lots",
+      "purchase-order": "Purchase orders",
+      "goods-receipt": "Goods receipts",
+      "supplier": "Suppliers",
+      "medication": "Medications",
+      "pharmacy-order": "Pharmacy orders",
+      "patient": "Patients"
+    },
+    "cmd": {
+      "newPurchaseOrder": "New purchase order",
+      "newItem": "New item",
+      "postIssue": "Post an issue",
+      "newAdjustment": "New stock adjustment",
+      "startCycleCount": "Start a cycle count",
+      "newTransfer": "New warehouse transfer",
+      "newRequisition": "New requisition",
+      "receiveGoods": "Receive goods",
+      "goDashboard": "Go to dashboard",
+      "goShortages": "Go to warehouse shortages",
+      "goExpiring": "Go to expiring stock",
+      "goRecalls": "Go to recalls",
+      "goReplenishment": "Go to replenishment",
+      "goScan": "Scan a barcode"
+    }
   }
 }

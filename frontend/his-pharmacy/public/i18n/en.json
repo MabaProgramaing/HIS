@@ -1091,5 +1091,43 @@
       "printLabels": "Print labels",
       "clear": "Clear"
     }
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search items, lots, orders, patients… or type a command",
+    "results": "Results",
+    "commands": "Commands",
+    "recent": "Recent",
+    "noResults": "Nothing found",
+    "hint": "Type to search, or pick a command",
+    "navigate": "navigate",
+    "open": "open",
+    "toggle": "toggle",
+    "openAria": "Search and commands (Ctrl+K)",
+    "openTooltip": "Search (Ctrl+K)",
+    "types": {
+      "item": "Items",
+      "lot": "Lots",
+      "purchase-order": "Purchase orders",
+      "goods-receipt": "Goods receipts",
+      "supplier": "Suppliers",
+      "medication": "Medications",
+      "pharmacy-order": "Pharmacy orders",
+      "patient": "Patients"
+    },
+    "cmd": {
+      "goBoard": "Dispensing board",
+      "goQueue": "Queue (table)",
+      "goCycleFill": "Cycle fill",
+      "goPatientMedications": "Patient medications",
+      "goControlled": "Controlled-drug register",
+      "goInterventions": "Interventions",
+      "goCompounding": "Compounding",
+      "goShortages": "Shortages",
+      "goRecalls": "Recalls",
+      "newMedication": "New medication",
+      "goFormulary": "Formulary",
+      "goAnalytics": "Analytics"
+    }
   }
 }

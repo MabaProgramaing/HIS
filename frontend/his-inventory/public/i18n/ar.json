@@ -3030,5 +3030,45 @@
     "module": "الوحدة",
     "moduleInventory": "المخزون",
     "modulePharmacy": "الصيدلية"
+  },
+  "palette": {
+    "title": "البحث والأوامر",
+    "placeholder": "ابحث عن أصناف أو دفعات أو طلبات أو مرضى… أو اكتب أمراً",
+    "results": "النتائج",
+    "commands": "الأوامر",
+    "recent": "الأخيرة",
+    "noResults": "لم يُعثر على شيء",
+    "hint": "اكتب للبحث أو اختر أمراً",
+    "navigate": "تنقّل",
+    "open": "فتح",
+    "toggle": "إظهار/إخفاء",
+    "openAria": "البحث والأوامر (Ctrl+K)",
+    "openTooltip": "بحث (Ctrl+K)",
+    "types": {
+      "item": "الأصناف",
+      "lot": "الدفعات",
+      "purchase-order": "أوامر الشراء",
+      "goods-receipt": "استلامات البضائع",
+      "supplier": "الموردون",
+      "medication": "الأدوية",
+      "pharmacy-order": "طلبات الصيدلية",
+      "patient": "المرضى"
+    },
+    "cmd": {
+      "newPurchaseOrder": "أمر شراء جديد",
+      "newItem": "صنف جديد",
+      "postIssue": "تسجيل صرف",
+      "newAdjustment": "تسوية مخزون جديدة",
+      "startCycleCount": "بدء جرد دوري",
+      "newTransfer": "تحويل جديد بين المستودعات",
+      "newRequisition": "طلب صرف جديد",
+      "receiveGoods": "استلام بضائع",
+      "goDashboard": "الانتقال إلى لوحة المعلومات",
+      "goShortages": "الانتقال إلى نقص المستودعات",
+      "goExpiring": "الانتقال إلى المخزون قريب الانتهاء",
+      "goRecalls": "الانتقال إلى الاستدعاءات",
+      "goReplenishment": "الانتقال إلى إعادة التزويد",
+      "goScan": "مسح باركود"
+    }
   }
 }
