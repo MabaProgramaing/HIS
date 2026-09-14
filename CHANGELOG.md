@@ -3,6 +3,34 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-058 · A pharmacy role model, an orphaned-permission guard and GTIN check-digit validation · 2026-09-14
+
+- A fresh install now seeds four pharmacy roles cut along the plan's separation of duties:
+  **Pharmacy Technician** (prepares, delivers, prints labels, counts controlled drugs, compounds),
+  **Pharmacist** (verifies, finalizes dispenses, records returns and interventions, counts, and is
+  the independent release check on a preparation), **Pharmacy Manager** (catalogue, products,
+  locations, formulary, substitution rules, formula authoring/publication, shortages, recalls,
+  controlled-drug investigations, alert routing) and **Infection Control** (reads only). The full
+  matrix is in `docs/backend/Pharmacy/roles.md`.
+- Every `pharmacy:*` permission is now on a role or explicitly listed in
+  `IdentitySeeder.IntentionallyUnassignedPharmacyPermissions` with its reason — the HIS-055
+  stale-parameter override and the HIS-056 dispense reversal stay per-person grants. A guard,
+  `PharmacyRoleModelTests`, mirrors the inventory one: orphaned codes fail the build; no role
+  holds both halves of prepare/release, count/investigate or author/release; only the Pharmacist
+  verifies and finalizes; pharmacy roles carry nothing outside the module except the shared
+  alert-rules page; seeding twice is idempotent and leaves a site-defined role alone.
+- `SaveMedicationProductCommand` refuses a GTIN whose GS1 check digit is wrong (8/12/13/14
+  digits via `Gs1CheckDigit.NormaliseGtin`); an invalid one used to be stored and made the
+  dispense label drop AI (01) silently.
+- Files: `Persistence/Seed/IdentitySeeder.cs` (roles, unassigned list, cross-module allowance;
+  `PharmacyPermissions` made internal for the guard), `Features/Pharmacy/MedicationCatalog/MedicationProductFeature.cs`
+  (validator rule), tests `Features/Pharmacy/PharmacyRoleModelTests.cs` (10 cases) and
+  `MedicationConceptHandlerTests.cs` (+10 GTIN cases), `docs/backend/Pharmacy/roles.md`. No
+  migration; no frontend change (the permission gates already exist).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test tests/GreenLand.Application.Tests
+  -c Release --no-build --filter "FullyQualifiedName~RoleModel|FullyQualifiedName~Seeder|FullyQualifiedName~MedicationProduct"`
+  47/47.
+
 ## HIS-057 · Pharmacy alerts reach the responsible people through the shared alert rules · 2026-09-13
 
 - When a **recall follow-up** is created, a **restricted or approval-required antimicrobial** enters
