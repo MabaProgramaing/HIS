@@ -3,8 +3,9 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Workflow;
 
 /// <summary>
-/// A user's email opt-out for one notification category (spec §35). In-app persistence is never
-/// suppressible, and escalation/critical categories override preferences by policy in the notifier.
+/// A user's channel choices for one notification category (spec §35; HIS-066 adds the in-app
+/// switch for the alert categories). A workflow notification is always persisted in-app; the alert
+/// handlers (HIS-041/057) honour <see cref="InAppEnabled"/>, and escalation stays locked on by policy.
 /// </summary>
 public sealed class WorkflowNotificationPreference : AuditableEntity
 {
@@ -13,6 +14,9 @@ public sealed class WorkflowNotificationPreference : AuditableEntity
     public string Category { get; private set; } = null!;
 
     public bool EmailEnabled { get; private set; }
+
+    /// <summary>Whether the category reaches this person's in-app inbox at all (HIS-066). Default on.</summary>
+    public bool InAppEnabled { get; private set; } = true;
 
     private WorkflowNotificationPreference()
     {
@@ -35,4 +39,6 @@ public sealed class WorkflowNotificationPreference : AuditableEntity
     }
 
     public void SetEmailEnabled(bool enabled) => EmailEnabled = enabled;
+
+    public void SetInAppEnabled(bool enabled) => InAppEnabled = enabled;
 }

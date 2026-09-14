@@ -1129,5 +1129,34 @@
       "goFormulary": "قائمة الأدوية المعتمدة",
       "goAnalytics": "التحليلات"
     }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unread": "غير مقروء",
+    "markAllRead": "تعليم الكل كمقروء",
+    "markGroupRead": "تعليم كمقروء",
+    "settings": "إعدادات الإشعارات",
+    "settingsTitle": "إعدادات الإشعارات",
+    "settingsSubtitle": "أنواع الإشعارات التي تصل إلى صندوقك وبريدك الإلكتروني.",
+    "preferencesIntro": "اختر أنواع الإشعارات التي تصلك. التصعيدات تصل دائماً.",
+    "category": "الفئة",
+    "inApp": "داخل التطبيق",
+    "email": "البريد الإلكتروني",
+    "locked": "مفعّل دائماً",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل الإشعارات.",
+    "empty": "لا شيء لك الآن.",
+    "saved": "تم حفظ تفضيلات الإشعارات.",
+    "saveError": "تعذّر حفظ التفضيلات.",
+    "categories": {
+      "inventory-alert": "تنبيهات المخزون",
+      "pharmacy-alert": "تنبيهات الصيدلية",
+      "task-assigned": "المهام",
+      "workflow-outcome": "نتائج سير العمل",
+      "workflow-step": "خطوات سير العمل",
+      "sla-reminder": "تذكيرات اتفاقية الخدمة",
+      "escalation": "التصعيدات",
+      "system": "النظام"
+    }
   }
 }

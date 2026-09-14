@@ -1129,5 +1129,34 @@
       "goFormulary": "Formulary",
       "goAnalytics": "Analytics"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "unread",
+    "markAllRead": "Mark all read",
+    "markGroupRead": "Mark read",
+    "settings": "Notification settings",
+    "settingsTitle": "Notification settings",
+    "settingsSubtitle": "Which kinds of notification reach your inbox and your e-mail.",
+    "preferencesIntro": "Choose which kinds of notification reach you. Escalations always do.",
+    "category": "Category",
+    "inApp": "In app",
+    "email": "E-mail",
+    "locked": "always on",
+    "loading": "Loading…",
+    "loadError": "Notifications could not be loaded.",
+    "empty": "Nothing for you right now.",
+    "saved": "Notification preferences saved.",
+    "saveError": "The preferences could not be saved.",
+    "categories": {
+      "inventory-alert": "Inventory alerts",
+      "pharmacy-alert": "Pharmacy alerts",
+      "task-assigned": "Tasks",
+      "workflow-outcome": "Workflow outcomes",
+      "workflow-step": "Workflow steps",
+      "sla-reminder": "SLA reminders",
+      "escalation": "Escalations",
+      "system": "System"
+    }
   }
 }

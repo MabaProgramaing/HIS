@@ -3,6 +3,42 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-066 · Notification centre in the shell: bell, grouped inbox, mark-read, deep links, per-category preferences · 2026-09-14
+
+- Every app shell now has a bell (`gl-notification-bell`) with the unread count, polled every 60 s
+  while the tab is visible (the API has no push hub, so polling is the wire). Its panel is the
+  caller's inbox grouped by category — inventory alerts, pharmacy alerts, tasks, workflow outcomes
+  and steps, SLA reminders, escalations, system — newest first, with per-group and whole-inbox
+  "mark read"; opening a row marks it read and follows its deep link, as a router link inside the
+  app or a plain navigation into the other module (marked external).
+- Settings → Notifications (`/notification-settings` in inventory and pharmacy, hosting the shared
+  `gl-notification-preferences`) is a per-category matrix of in-app and e-mail switches saved as
+  one write. The in-app switch is what the HIS-041/057 alert handler now honours: a person who
+  switched a category off is not written to, everyone else who holds the role still is. Escalation
+  is locked on (spec §35) and the server refuses to mute it.
+- Backend: `Features/Notifications/NotificationCentre.cs` (new) — `NotificationCategories`
+  (the engine's five + `inventory-alert`, `pharmacy-alert`, `system`), `ListMyNotificationsQuery`
+  (paged, category/unread filters), `GetMyNotificationBadgeQuery` (grouped unread counts),
+  `MarkNotificationReadCommand` (someone else's is not-found), `MarkAllNotificationsReadCommand`
+  (optionally one category), `GetMyNotificationPreferencesQuery`, `SetMyNotificationPreferencesCommand`,
+  `NotificationPreferencePolicy.FilterRecipientsAsync`; all authenticated-only, since it is one's
+  own inbox. `WorkflowNotificationPreference.InAppEnabled` (migration
+  `20260914171739_AddNotificationPreferenceInAppEnabled`, default true).
+  `Controllers/NotificationsController.cs`: `GET api/v1/notifications`, `GET …/badge`,
+  `POST …/{id}/read`, `POST …/read-all?category=`, `GET/PUT …/preferences`.
+  `AlertEventToNotificationHandler` filters recipients through the policy.
+- Files: the above, tests `Features/Shared/NotificationCentreTests` (4: preferences honoured by the
+  alert handler — the acceptance test — defaults + locked escalation, inbox/badge/mark-all by
+  category, mark-read ownership); his-shared `ui/notifications/{notification.models,
+  notification.service,notification-bell.component(+scss),notification-preferences.component}.ts`
+  + bell spec (6), shell layout bell + `notificationSettingsRoute` input, `index.ts`;
+  his-inventory / his-pharmacy `notification-settings/notification-settings.page.ts` + routes; i18n
+  en/ar `notifications.*` in both apps.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Notification|FullyQualifiedName~Alert"` 69/69; `npx nx run-many -t lint test -p
+  his-shared his-inventory his-pharmacy` 78 / 92 / 38, lint clean; production builds his-inventory
+  661.94 kB, his-pharmacy 642.16 kB.
+
 ## HIS-063 · Global search and a command palette in the shell · 2026-09-14
 
 - `Ctrl/⌘+K` anywhere in the inventory or pharmacy shell (or the search button in the header)

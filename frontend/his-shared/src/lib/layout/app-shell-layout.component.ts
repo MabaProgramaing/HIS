@@ -11,11 +11,12 @@ import { LanguageService } from '../services/language/language.service';
 import { ThemeService } from '../services/theme/theme.service';
 import { CommandPaletteComponent } from '../ui/command-palette/command-palette.component';
 import { CommandPaletteService } from '../ui/command-palette/command-palette.service';
+import { NotificationBellComponent } from '../ui/notifications/notification-bell.component';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent, CommandPaletteComponent],
+  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent, CommandPaletteComponent, NotificationBellComponent],
   template: `
     <div class="gl-shell">
       <header class="gl-shell__header">
@@ -35,6 +36,9 @@ import { CommandPaletteService } from '../ui/command-palette/command-palette.ser
               [pTooltip]="searchTooltip()"
               (onClick)="palette.open()"
             />
+          }
+          @if (authService.currentUser()) {
+            <gl-notification-bell [settingsRoute]="notificationSettingsRoute" />
           }
           @if (showThemeToggle) {
             <p-button
@@ -94,6 +98,9 @@ export class AppShellLayoutComponent {
   // Off by default so this shared shell doesn't grow a toggle for every module app at once --
   // set it per app as that app's own dark-mode rollout is ready.
   @Input() showThemeToggle = false;
+
+  /** Where the bell's gear goes (HIS-066); every app mounts the shared preferences page here by default. */
+  @Input() notificationSettingsRoute = '/notification-settings';
 
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
