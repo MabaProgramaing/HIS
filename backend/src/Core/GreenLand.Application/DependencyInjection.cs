@@ -47,10 +47,14 @@ public static class DependencyInjection
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
-        services.AddScoped<GreenLand.Application.Features.Inventory.Integration.IInventoryOutboxStaging,
-            GreenLand.Application.Features.Inventory.Integration.InventoryOutboxStaging>();
-        services.AddScoped<GreenLand.Application.Features.Inventory.Integration.IInventoryIntegrationPublisher,
-            GreenLand.Application.Features.Inventory.Integration.InventoryIntegrationPublisher>();
+        // The transactional outbox seam (HIS-049 inventory, HIS-059 pharmacy): one staging store per
+        // request, one publisher, one envelope source per module.
+        services.AddScoped<Common.Integration.IOutboxStaging, Common.Integration.OutboxStaging>();
+        services.AddScoped<Common.Integration.IDomainEventOutboxPublisher, Common.Integration.DomainEventOutboxPublisher>();
+        services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
+            GreenLand.Application.Features.Inventory.Integration.InventoryEnvelopeSource>();
+        services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
+            GreenLand.Application.Features.Pharmacy.Integration.PharmacyEnvelopeSource>();
         services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();

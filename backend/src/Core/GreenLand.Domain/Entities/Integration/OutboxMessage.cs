@@ -101,6 +101,17 @@ public sealed class OutboxMessage : AuditableEntity
         };
     }
 
+    /// <summary>
+    /// Sets the facility once it is known (HIS-059): a row staged in the aggregate's own save may
+    /// carry no facility yet because finding it needs a lookup the interceptor must not run; the
+    /// post-commit handler resolves it and writes it here before marking the row published.
+    /// </summary>
+    public void AssignFacility(Guid? facilityId)
+    {
+        if (facilityId is not null)
+            FacilityId = facilityId;
+    }
+
     public void MarkPublished(DateTimeOffset publishedAt)
     {
         Status = OutboxMessageStatus.Published;

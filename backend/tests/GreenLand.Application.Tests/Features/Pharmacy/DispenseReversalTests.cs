@@ -1,5 +1,6 @@
 using System.Globalization;
 using GreenLand.Application.Common.Events;
+using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
@@ -106,11 +107,15 @@ public class DispenseReversalTests : IDisposable
         Assert.Equal(result.Value.Lines[0].ReversalInventoryTransactionId, credit.ReversalInventoryTransactionId);
 
         // And on the integration boundary the credit is keyed by the line, exactly as the charge was.
+        // Nothing is staged in this fixture, so the publisher takes the fallback path and hands the
+        // envelope from the shared table to IIntegrationEventPublisher (HIS-059).
         var publisher = new RecordingIntegrationEventPublisher();
-        var correlation = new FakeCorrelationContext();
-        await new DispenseReversedToOutboxHandler(publisher, correlation, _currentUser)
+        var outbox = new DomainEventOutboxPublisher(
+            publisher, new OutboxStaging(), [new PharmacyEnvelopeSource()], new NoOpPublisher(), _fixture.DbContext,
+            new FakeDateTimeProvider(), new FakeCorrelationContext(), _currentUser);
+        await new DispenseReversedToOutboxHandler(outbox)
             .Handle(new DomainEventNotification<DispenseReversedDomainEvent>(header), CancellationToken.None);
-        await new DispenseLineChargeReversedToOutboxHandler(publisher, correlation, _currentUser)
+        await new DispenseLineChargeReversedToOutboxHandler(outbox)
             .Handle(new DomainEventNotification<DispenseLineChargeReversedDomainEvent>(credit), CancellationToken.None);
 
         var headerEvent = Assert.Single(publisher.Published, e => e.EventType == PharmacyEventTypes.DispenseReversed);

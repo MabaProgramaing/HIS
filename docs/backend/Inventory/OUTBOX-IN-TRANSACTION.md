@@ -24,15 +24,15 @@ crash.
 
 ## What is true now
 
-`InventoryOutboxSavingChangesInterceptor` (Persistence, registered before
+`OutboxSavingChangesInterceptor` (Persistence — named `InventoryOutboxSavingChangesInterceptor` until HIS-059 made it module-agnostic; registered before
 `DispatchDomainEventsInterceptor`) runs in `SavingChanges`. For every pending domain event on a
 tracked aggregate that `InventoryIntegrationEnvelopes` knows, it builds the envelope, adds the
 `OutboxMessage` row to the change tracker — so the row is in **that** save's statement batch and
 commits or rolls back with the business change — and records the (event, envelope, row) triple in
-the request-scoped `IInventoryOutboxStaging`.
+the request-scoped `IOutboxStaging` (`IInventoryOutboxStaging` before HIS-059).
 
 After the save, the dispatch interceptor publishes the domain event as before and the
-`*ToOutboxHandler` hands it to `IInventoryIntegrationPublisher`:
+`*ToOutboxHandler` hands it to `IDomainEventOutboxPublisher` (`IInventoryIntegrationPublisher` before HIS-059):
 
 - **staged** (the normal case): publish the `IntegrationEventNotification` in-process, mark the row
   `Published`, and save that mark (a nested save inside `SavedChangesAsync`, which the in-process

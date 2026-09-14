@@ -1,7 +1,6 @@
 using System.Text.Json;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
-using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Integration;
 using Microsoft.EntityFrameworkCore;
@@ -10,26 +9,37 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace GreenLand.Persistence.Interceptors;
 
 /// <summary>
-/// Writes the outbox row for every inventory integration event in the same SaveChanges as the
-/// aggregate that raised it (HIS-049).
+/// Writes the outbox row for every catalogued integration event in the same SaveChanges as the
+/// aggregate that raised it (HIS-049 for inventory; HIS-059 generalised it to every module that
+/// registers an <see cref="IIntegrationEnvelopeSource"/> -- inventory and pharmacy today).
 ///
 /// Runs in <c>SavingChanges</c>, before the statements go to the database: for each pending domain
-/// event on a tracked aggregate that <see cref="InventoryIntegrationEnvelopes"/> knows, it builds
-/// the envelope, adds the <see cref="OutboxMessage"/> row to the change tracker -- so the row is in
-/// this save's batch and commits or rolls back with the business change -- and records the pair in
-/// <see cref="IInventoryOutboxStaging"/> for the post-commit handler, which delivers in-process and
-/// marks the row instead of writing a second one.
+/// event on a tracked aggregate that a source knows, it builds the envelope, adds the
+/// <see cref="OutboxMessage"/> row to the change tracker -- so the row is in this save's batch and
+/// commits or rolls back with the business change -- and records the pair in
+/// <see cref="IOutboxStaging"/> for the post-commit handler, which delivers in-process and marks
+/// the row instead of writing a second one.
+///
+/// Nothing is queried here. An envelope whose facility needs a lookup (a pharmacy location's
+/// warehouse) is staged without it and carries a <see cref="FacilityResolver"/>; the post-commit
+/// publisher runs that on the same context and writes the answer onto the row. A save that never
+/// reaches its handler therefore leaves a row with no facility -- delivered group-wide by the
+/// dispatcher, never lost.
 ///
 /// Must be registered before <see cref="DispatchDomainEventsInterceptor"/>: that one clears the
 /// aggregates' events in <c>SavedChanges</c>, and this one needs to see them first. A domain event
-/// with no envelope (an intra-module event, or another module's) is left alone.
+/// with no envelope in any source (an intra-module event, or a module not yet on this path) is
+/// left alone.
 /// </summary>
-public sealed class InventoryOutboxSavingChangesInterceptor(
-    IInventoryOutboxStaging staging,
+public sealed class OutboxSavingChangesInterceptor(
+    IOutboxStaging staging,
+    IEnumerable<IIntegrationEnvelopeSource> sources,
     ICorrelationContext correlation,
     ICurrentUserService currentUser)
     : SaveChangesInterceptor
 {
+    private readonly IIntegrationEnvelopeSource[] _sources = sources.ToArray();
+
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         Stage(eventData.Context);
@@ -61,8 +71,12 @@ public sealed class InventoryOutboxSavingChangesInterceptor(
             if (staging.IsStaged(domainEvent))
                 continue;
 
-            if (!InventoryIntegrationEnvelopes.TryBuild(domainEvent, correlation, currentUser, out var envelope))
+            var staged = TryBuild(domainEvent);
+
+            if (staged is null)
                 continue;
+
+            var envelope = staged.Envelope;
 
             var row = OutboxMessage.Create(
                 envelope.EventId,
@@ -78,7 +92,18 @@ public sealed class InventoryOutboxSavingChangesInterceptor(
                 envelope.ActorId);
 
             context.Set<OutboxMessage>().Add(row);
-            staging.Stage(domainEvent, envelope, row);
+            staging.Stage(domainEvent, staged, row);
         }
+    }
+
+    private StagedIntegrationEvent? TryBuild(IDomainEvent domainEvent)
+    {
+        foreach (var source in _sources)
+        {
+            if (source.TryBuild(domainEvent, correlation, currentUser, out var staged))
+                return staged;
+        }
+
+        return null;
     }
 }

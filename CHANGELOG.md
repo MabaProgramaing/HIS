@@ -3,6 +3,35 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-059 · Pharmacy integration events enveloped into the outbox inside the transaction · 2026-09-14
+
+- Every `Pharmacy.*` integration event — the dispense charge Billing invoices, the HIS-056
+  reversal credit, the HIS-057 alerts and the rest — now has its `OutboxMessage` row written in the
+  **same `SaveChanges` as the aggregate** that raised it, the guarantee inventory has had since
+  HIS-049. A crash between commit and handler can no longer lose it; a rollback leaves no row.
+- The HIS-049 seam became module-agnostic: `InventoryOutboxSavingChangesInterceptor` →
+  `OutboxSavingChangesInterceptor`, driven by `IIntegrationEnvelopeSource` registrations
+  (`InventoryEnvelopeSource`, `PharmacyEnvelopeSource`); `IInventoryOutboxStaging` /
+  `IInventoryIntegrationPublisher` → `IOutboxStaging` / `IDomainEventOutboxPublisher` in
+  `Application/Common/Integration/OutboxStaging.cs`. All 60 `*ToOutboxHandler`s (46 inventory,
+  14 pharmacy) are one-liners; the pharmacy envelope shapes moved to
+  `PharmacyIntegrationEnvelopes` so the interceptor and the fallback path cannot drift.
+- The four alertable pharmacy events resolve their facility (location → warehouse) **after** the
+  commit via a `FacilityResolver` on the staged envelope; the publisher writes it onto the row
+  (`OutboxMessage.AssignFacility`) and into the in-process notification, so facility-specific
+  alert rules keep working. A row that never reaches its handler is delivered group-wide by the
+  dispatcher rather than lost.
+- Files: `Common/Integration/OutboxStaging.cs` (new), `Persistence/Interceptors/OutboxSavingChangesInterceptor.cs`
+  (renamed), `Domain/Entities/Integration/OutboxMessage.cs` (`AssignFacility`),
+  `Features/Inventory/Integration/{InventoryIntegrationEnvelopes,InventoryDomainEventToOutboxHandlers}.cs`
+  (`InventoryIntegrationPublisher.cs` removed), `Features/Pharmacy/Integration/{PharmacyIntegrationEnvelopes (new),PharmacyIntegrationEvents,PharmacyAlertIntegrationEvents}.cs`,
+  both `DependencyInjection.cs`, tests `PharmacyOutboxInSameTransactionTests` (5) + the HIS-049/056/057
+  tests repointed, `docs/backend/Pharmacy/OUTBOX-IN-TRANSACTION.md`. No migration. Billing/EMR/HR
+  stay on the post-commit path (out of scope).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test tests/GreenLand.Application.Tests
+  -c Release --no-build --filter "FullyQualifiedName~Integration|FullyQualifiedName~Outbox|FullyQualifiedName~Pharmacy"`
+  271/271.
+
 ## HIS-058 · A pharmacy role model, an orphaned-permission guard and GTIN check-digit validation · 2026-09-14
 
 - A fresh install now seeds four pharmacy roles cut along the plan's separation of duties:

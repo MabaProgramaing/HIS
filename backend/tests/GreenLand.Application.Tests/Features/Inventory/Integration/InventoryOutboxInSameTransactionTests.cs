@@ -46,17 +46,18 @@ public sealed class InventoryOutboxInSameTransactionTests : IDisposable
         services.AddSingleton<IDateTimeProvider>(new FakeDateTimeProvider());
         services.AddSingleton<ICorrelationContext>(new FakeCorrelationContext());
         services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(NullLogger<>));
-        services.AddScoped<IInventoryOutboxStaging, InventoryOutboxStaging>();
-        services.AddScoped<IInventoryIntegrationPublisher, InventoryIntegrationPublisher>();
+        services.AddScoped<IOutboxStaging, OutboxStaging>();
+        services.AddScoped<IDomainEventOutboxPublisher, DomainEventOutboxPublisher>();
+        services.AddSingleton<IIntegrationEnvelopeSource, InventoryEnvelopeSource>();
         services.AddScoped<IIntegrationEventPublisher, InProcessIntegrationEventPublisher>();
-        services.AddScoped<InventoryOutboxSavingChangesInterceptor>();
+        services.AddScoped<OutboxSavingChangesInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseSqlite(_connection)
             // The counter sits after the outbox interceptor: it records what that one staged.
             .AddInterceptors(
-                sp.GetRequiredService<InventoryOutboxSavingChangesInterceptor>(),
+                sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
                 _saves,
                 sp.GetRequiredService<DispatchDomainEventsInterceptor>()));
         AddOutboxHandlers(services);
@@ -180,8 +181,9 @@ public sealed class InventoryOutboxInSameTransactionTests : IDisposable
         services.AddSingleton<IDateTimeProvider>(new FakeDateTimeProvider());
         services.AddSingleton<ICorrelationContext>(new FakeCorrelationContext());
         services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(NullLogger<>));
-        services.AddScoped<IInventoryOutboxStaging, InventoryOutboxStaging>();
-        services.AddScoped<IInventoryIntegrationPublisher, InventoryIntegrationPublisher>();
+        services.AddScoped<IOutboxStaging, OutboxStaging>();
+        services.AddScoped<IDomainEventOutboxPublisher, DomainEventOutboxPublisher>();
+        services.AddSingleton<IIntegrationEnvelopeSource, InventoryEnvelopeSource>();
         services.AddScoped<IIntegrationEventPublisher, InProcessIntegrationEventPublisher>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
