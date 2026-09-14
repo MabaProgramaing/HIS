@@ -257,5 +257,38 @@ public class SaveMedicationProductCommandHandlerTests : IDisposable
         Assert.False(incumbent!.IsPreferred);
     }
 
+    /// <summary>
+    /// A GTIN is refused on input when its GS1 check digit is wrong (HIS-058). Before this an invalid
+    /// one was stored and the dispense label silently dropped AI (01) for it.
+    /// </summary>
+    [Theory]
+    [InlineData("12345670", true)]          // GTIN-8, check digit 0
+    [InlineData("012345678905", true)]      // GTIN-12 (UPC-A)
+    [InlineData("4006381333931", true)]     // GTIN-13 (EAN-13)
+    [InlineData("00012345678905", true)]    // GTIN-14
+    [InlineData("12345678", false)]         // GTIN-8 with the wrong check digit
+    [InlineData("4006381333932", false)]    // EAN-13 off by one
+    [InlineData("1234567", false)]          // not a GS1 length
+    [InlineData("123456789012345678", false)] // 18 digits is an SSCC, not a GTIN
+    [InlineData("ABCDEFGH", false)]         // not digits
+    public void Validator_AcceptsOnlyAGtinWithAValidCheckDigit(string gtin, bool expectedValid)
+    {
+        var command = Command(Guid.NewGuid(), Guid.NewGuid()) with { GlobalTradeItemNumber = gtin };
+
+        var result = new SaveMedicationProductCommandValidator().Validate(command);
+
+        Assert.Equal(expectedValid, result.IsValid);
+        if (!expectedValid)
+            Assert.Contains(result.Errors, e => e.PropertyName == nameof(SaveMedicationProductCommand.GlobalTradeItemNumber));
+    }
+
+    [Fact]
+    public void Validator_LeavesAnEmptyGtinAlone()
+    {
+        Assert.True(new SaveMedicationProductCommandValidator().Validate(Command(Guid.NewGuid(), Guid.NewGuid())).IsValid);
+        Assert.True(new SaveMedicationProductCommandValidator().Validate(
+            Command(Guid.NewGuid(), Guid.NewGuid()) with { GlobalTradeItemNumber = "  " }).IsValid);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

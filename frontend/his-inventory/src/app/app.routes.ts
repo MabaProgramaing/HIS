@@ -199,6 +199,11 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'notification-settings',
+        loadComponent: () =>
+          import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
+      },
+      {
         path: 'alert-rules',
         loadChildren: () =>
           import('./routes/alert-rules.routes').then(

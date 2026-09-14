@@ -455,7 +455,7 @@ public sealed class RecordPharmacyReturnCommandHandler(
             {
                 try
                 {
-                    order.ReverseDispensed(restockedTotal);
+                    order.ReverseDispensed(restockedTotal, now);
                 }
                 catch (InvalidOperationException ex)
                 {

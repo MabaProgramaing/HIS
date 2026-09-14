@@ -19,7 +19,8 @@
     "no": "No",
     "english": "English",
     "arabic": "Arabic",
-    "readOnlyNotice": "You have read-only access to this screen."
+    "readOnlyNotice": "You have read-only access to this screen.",
+    "retry": "Retry"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -334,7 +335,10 @@
       "Rejected": "Rejected",
       "OnHold": "On hold",
       "Cancelled": "Cancelled"
-    }
+    },
+    "view": "Queue view",
+    "viewBoard": "Board",
+    "viewTable": "Table"
   },
   "review": {
     "title": "Order review",
@@ -986,7 +990,8 @@
     "substitution": "Substituted",
     "noDispense": "This order has no dispense to print labels for.",
     "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
-    "loadError": "The labels could not be loaded."
+    "loadError": "The labels could not be loaded.",
+    "nextOrder": "Next order"
   },
   "parameters": {
     "title": "Patient parameters",
@@ -1044,5 +1049,114 @@
     "replayedToast": "This cycle was already filled; showing its {{count}} fill(s).",
     "loadError": "The cycle fill could not be loaded.",
     "fillError": "The cycle fill was not applied."
+  },
+  "board": {
+    "title": "Dispensing board",
+    "subtitle": "The pipeline as columns: drag a card to move it, select cards to act on several at once. Refreshes every 30 seconds.",
+    "updatedAt": "updated",
+    "searchPlaceholder": "Search medication, MRN or surname",
+    "inStage": "in this stage",
+    "emptyColumn": "Nothing here",
+    "minutesShort": "min",
+    "hoursShort": "h",
+    "select": "Select",
+    "loadError": "The board could not be loaded.",
+    "moveError": "The move could not be sent.",
+    "verifyError": "The verification could not be sent.",
+    "moved": "moved",
+    "verified": "verified",
+    "refused": "Refused by the state machine.",
+    "refusedCount": "refused",
+    "legend": {
+      "late": "Late",
+      "onTime": "Within SLA"
+    },
+    "stages": {
+      "New": "New",
+      "Verifying": "Verifying",
+      "Preparing": "Preparing",
+      "Ready": "Ready",
+      "Delivered": "Delivered"
+    },
+    "actions": {
+      "startReview": "Start review",
+      "markPrepared": "Prepared",
+      "readyForPickup": "Ready for pickup"
+    },
+    "bulk": {
+      "title": "Selection actions",
+      "selected": "selected",
+      "verify": "Verify",
+      "markReady": "Mark ready",
+      "printLabels": "Print labels",
+      "clear": "Clear"
+    }
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search items, lots, orders, patients… or type a command",
+    "results": "Results",
+    "commands": "Commands",
+    "recent": "Recent",
+    "noResults": "Nothing found",
+    "hint": "Type to search, or pick a command",
+    "navigate": "navigate",
+    "open": "open",
+    "toggle": "toggle",
+    "openAria": "Search and commands (Ctrl+K)",
+    "openTooltip": "Search (Ctrl+K)",
+    "types": {
+      "item": "Items",
+      "lot": "Lots",
+      "purchase-order": "Purchase orders",
+      "goods-receipt": "Goods receipts",
+      "supplier": "Suppliers",
+      "medication": "Medications",
+      "pharmacy-order": "Pharmacy orders",
+      "patient": "Patients"
+    },
+    "cmd": {
+      "goBoard": "Dispensing board",
+      "goQueue": "Queue (table)",
+      "goCycleFill": "Cycle fill",
+      "goPatientMedications": "Patient medications",
+      "goControlled": "Controlled-drug register",
+      "goInterventions": "Interventions",
+      "goCompounding": "Compounding",
+      "goShortages": "Shortages",
+      "goRecalls": "Recalls",
+      "newMedication": "New medication",
+      "goFormulary": "Formulary",
+      "goAnalytics": "Analytics"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "unread",
+    "markAllRead": "Mark all read",
+    "markGroupRead": "Mark read",
+    "settings": "Notification settings",
+    "settingsTitle": "Notification settings",
+    "settingsSubtitle": "Which kinds of notification reach your inbox and your e-mail.",
+    "preferencesIntro": "Choose which kinds of notification reach you. Escalations always do.",
+    "category": "Category",
+    "inApp": "In app",
+    "email": "E-mail",
+    "locked": "always on",
+    "loading": "Loading…",
+    "loadError": "Notifications could not be loaded.",
+    "empty": "Nothing for you right now.",
+    "saved": "Notification preferences saved.",
+    "saveError": "The preferences could not be saved.",
+    "categories": {
+      "inventory-alert": "Inventory alerts",
+      "pharmacy-alert": "Pharmacy alerts",
+      "task-assigned": "Tasks",
+      "workflow-outcome": "Workflow outcomes",
+      "workflow-step": "Workflow steps",
+      "sla-reminder": "SLA reminders",
+      "escalation": "Escalations",
+      "system": "System"
+    }
   }
 }

@@ -1,0 +1,281 @@
+@use '../shared/pharmacy-page' as page;
+
+.board {
+  @include page.shell;
+  max-width: none;
+}
+
+.board__header {
+  @include page.page-header;
+}
+
+.board__subtitle {
+  @include page.page-subtitle;
+}
+
+.board__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.board__view {
+  display: inline-flex;
+  gap: var(--gl-space-1);
+}
+
+.board__filters {
+  @include page.filter-bar;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.board__search {
+  display: block;
+  min-width: 20rem;
+}
+
+.board__legend {
+  display: flex;
+  gap: var(--gl-space-2);
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.board__legend-item {
+  padding: 0 var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  &--breached {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
+    border-color: var(--gl-color-danger-border);
+  }
+}
+
+// The bulk bar: the selection count and what can be done with it, at one distance from every card.
+.board__bulk {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  padding: var(--gl-space-2) var(--gl-space-4);
+  background: var(--gl-color-primary-soft);
+  border: 1px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius-lg);
+}
+
+.board__bulk-count {
+  font-weight: var(--gl-font-weight-semibold);
+  margin-inline-end: var(--gl-space-2);
+}
+
+.board__error {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border: 1px solid var(--gl-color-danger-border);
+  border-radius: var(--gl-radius-lg);
+}
+
+// Five equal columns that scroll sideways when the window is narrower than the pipeline.
+.board__columns {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(15rem, 1fr));
+  gap: var(--gl-space-3);
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: var(--gl-space-2);
+}
+
+.board__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  min-height: 12rem;
+  padding: var(--gl-space-2);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  transition: border-color var(--gl-duration-fast) var(--gl-ease-standard);
+
+  // A column the dragged card may land in: said with the border, so the refusal is visible before the drop.
+  &--drop-target {
+    border-color: var(--gl-color-primary);
+    border-style: dashed;
+  }
+}
+
+.board__column-header {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-1) var(--gl-space-2);
+}
+
+.board__column-title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.board__column-count {
+  min-width: 1.75rem;
+  padding: 0 var(--gl-space-2);
+  text-align: center;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.board__column-late {
+  min-width: 1.75rem;
+  padding: 0 var(--gl-space-2);
+  text-align: center;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border: 1px solid var(--gl-color-danger-border);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.board__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  min-height: 6rem;
+}
+
+.board__column-empty {
+  margin: 0;
+  padding: var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-subtle);
+  font-size: var(--gl-font-size-sm);
+}
+
+// A card: priority on its leading edge, red all round when its stage SLA is breached.
+.board__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start-width: 4px;
+  border-radius: var(--gl-radius);
+  box-shadow: var(--gl-shadow-sm);
+  cursor: grab;
+
+  &--stat {
+    border-inline-start-color: var(--gl-color-danger-fg);
+  }
+
+  &--urgent {
+    border-inline-start-color: var(--gl-color-warning-fg);
+  }
+
+  &--routine {
+    border-inline-start-color: var(--gl-color-neutral-fg);
+  }
+
+  &--breached {
+    border-color: var(--gl-color-danger-border);
+    background: var(--gl-color-danger-bg);
+  }
+
+  &--selected {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 1px;
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+
+  &.cdk-drag-disabled {
+    cursor: default;
+  }
+}
+
+.board__card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.board__card-timer {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+
+  &--breached {
+    color: var(--gl-color-danger-fg);
+    font-weight: var(--gl-font-weight-semibold);
+  }
+}
+
+.board__card-sla {
+  color: var(--gl-color-text-subtle);
+  font-weight: var(--gl-font-weight-normal);
+}
+
+.board__card-patient {
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.board__card-medication {
+  font-size: var(--gl-font-size-sm);
+}
+
+.board__card-meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.board__card-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.board__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+  margin-top: var(--gl-space-1);
+}
+
+// cdk's drag preview and placeholder, drawn in the same tokens as the card they stand in for.
+.cdk-drag-preview.board__card {
+  box-shadow: var(--gl-shadow-lg);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drop-list-dragging .board__card:not(.cdk-drag-placeholder) {
+  transition: transform var(--gl-duration-fast) var(--gl-ease-standard);
+}

@@ -897,7 +897,7 @@
       "dismiss": "Dismiss"
     },
     "loadErrorTitle": "Some dashboard data couldn't be loaded",
-    "partialDataError": "One or more KPI tiles may be showing stale or partial data.",
+    "partialDataError": "The overview could not be loaded. The tiles and alerts may be stale.",
     "kpi": {
       "activeItems": "Active Items",
       "openShortages": "Open Shortages",
@@ -952,6 +952,33 @@
       "allClearHint": "Shortages, expiring stock and pending approvals will appear here.",
       "needsAttention": "Needs attention",
       "review": "Review"
+    },
+    "tiles": {
+      "stockOuts": "Stock-outs",
+      "belowMin": "Below minimum",
+      "expiring": "Expiring within {{days}} days",
+      "quarantined": "Quarantined",
+      "openRecalls": "Open recalls",
+      "overduePurchaseOrders": "Overdue purchase orders",
+      "pendingReceipts": "Pending receipts"
+    },
+    "heatmap": {
+      "title": "Days of cover",
+      "caption": "Days of stock per warehouse and category at the last {{days}} days' consumption rate. Select a cell to open its replenishment view.",
+      "corner": "Warehouse / Category",
+      "dayUnit": "d",
+      "noConsumption": "—",
+      "short": "Short",
+      "tight": "Tight",
+      "covered": "Covered",
+      "unknown": "No consumption",
+      "empty": "No cover figures yet: no warehouses or categories have stock and consumption in the window."
+    },
+    "alerts": {
+      "title": "Your alerts",
+      "empty": "No alerts for you",
+      "emptyHint": "Inventory alerts routed to your roles will appear here as they happen.",
+      "manageRules": "Manage alert rules"
     }
   },
   "warehouses": {
@@ -3003,5 +3030,74 @@
     "module": "Module",
     "moduleInventory": "Inventory",
     "modulePharmacy": "Pharmacy"
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search items, lots, orders, patients… or type a command",
+    "results": "Results",
+    "commands": "Commands",
+    "recent": "Recent",
+    "noResults": "Nothing found",
+    "hint": "Type to search, or pick a command",
+    "navigate": "navigate",
+    "open": "open",
+    "toggle": "toggle",
+    "openAria": "Search and commands (Ctrl+K)",
+    "openTooltip": "Search (Ctrl+K)",
+    "types": {
+      "item": "Items",
+      "lot": "Lots",
+      "purchase-order": "Purchase orders",
+      "goods-receipt": "Goods receipts",
+      "supplier": "Suppliers",
+      "medication": "Medications",
+      "pharmacy-order": "Pharmacy orders",
+      "patient": "Patients"
+    },
+    "cmd": {
+      "newPurchaseOrder": "New purchase order",
+      "newItem": "New item",
+      "postIssue": "Post an issue",
+      "newAdjustment": "New stock adjustment",
+      "startCycleCount": "Start a cycle count",
+      "newTransfer": "New warehouse transfer",
+      "newRequisition": "New requisition",
+      "receiveGoods": "Receive goods",
+      "goDashboard": "Go to dashboard",
+      "goShortages": "Go to warehouse shortages",
+      "goExpiring": "Go to expiring stock",
+      "goRecalls": "Go to recalls",
+      "goReplenishment": "Go to replenishment",
+      "goScan": "Scan a barcode"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "unread",
+    "markAllRead": "Mark all read",
+    "markGroupRead": "Mark read",
+    "settings": "Notification settings",
+    "settingsTitle": "Notification settings",
+    "settingsSubtitle": "Which kinds of notification reach your inbox and your e-mail.",
+    "preferencesIntro": "Choose which kinds of notification reach you. Escalations always do.",
+    "category": "Category",
+    "inApp": "In app",
+    "email": "E-mail",
+    "locked": "always on",
+    "loading": "Loading…",
+    "loadError": "Notifications could not be loaded.",
+    "empty": "Nothing for you right now.",
+    "saved": "Notification preferences saved.",
+    "saveError": "The preferences could not be saved.",
+    "categories": {
+      "inventory-alert": "Inventory alerts",
+      "pharmacy-alert": "Pharmacy alerts",
+      "task-assigned": "Tasks",
+      "workflow-outcome": "Workflow outcomes",
+      "workflow-step": "Workflow steps",
+      "sla-reminder": "SLA reminders",
+      "escalation": "Escalations",
+      "system": "System"
+    }
   }
 }

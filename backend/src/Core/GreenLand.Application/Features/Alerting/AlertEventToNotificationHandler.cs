@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Notifications;
 using GreenLand.Domain.Entities.Workflow;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -33,10 +34,10 @@ public sealed class AlertEventToNotificationHandler(
     : INotificationHandler<IntegrationEventNotification>
 {
     /// <summary>The category inventory alerts are filed under, for per-user notification preferences.</summary>
-    public const string InventoryCategory = "inventory-alert";
+    public const string InventoryCategory = NotificationCategories.InventoryAlert;
 
     /// <summary>The category pharmacy alerts are filed under.</summary>
-    public const string PharmacyCategory = "pharmacy-alert";
+    public const string PharmacyCategory = NotificationCategories.PharmacyAlert;
 
     public static string CategoryFor(AlertModule module) => module switch
     {
@@ -102,7 +103,11 @@ public sealed class AlertEventToNotificationHandler(
         var category = CategoryFor(module);
         var deepLink = AlertCatalog.DeepLinkFor(message);
 
-        foreach (var recipientId in recipientIds)
+        // Someone who switched this category off in Settings → Notifications (HIS-066) is not
+        // written to; the rule still stands for everyone else who holds the role.
+        var wanted = await NotificationPreferencePolicy.FilterRecipientsAsync(dbContext, recipientIds, category, cancellationToken);
+
+        foreach (var recipientId in wanted)
         {
             dbContext.WorkflowNotifications.Add(
                 WorkflowNotification.Create(recipientId, title, body, category, deepLink: deepLink));

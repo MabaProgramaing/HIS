@@ -66,6 +66,32 @@ public sealed class PharmacyOrdersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>The dispensing pipeline as five columns with true counts, cards and SLA state (HIS-062).</summary>
+    [HttpGet("board")]
+    public async Task<IActionResult> Board(
+        [FromQuery] Guid? pharmacyLocationId, [FromQuery] string? search, [FromQuery] int cardsPerStage, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetQueueBoardQuery(pharmacyLocationId, search, cardsPerStage == 0 ? 50 : cardsPerStage), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>A card (or a selection) dropped in another column: the domain transition, or a per-order refusal.</summary>
+    [HttpPost("board/move")]
+    public async Task<IActionResult> Move([FromBody] MoveQueueOrdersRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new MoveQueueOrdersCommand(request.PharmacyOrderIds, request.TargetStage), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Verify a selection: only orders with nothing in their safety context to read; the rest are refused to the review screen.</summary>
+    [HttpPost("board/verify")]
+    public async Task<IActionResult> BulkVerify([FromBody] BulkVerifyQueueOrdersRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new BulkVerifyQueueOrdersCommand(request.PharmacyOrderIds), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPut("{id:guid}/priority")]
     public async Task<IActionResult> SetPriority(
         Guid id, [FromBody] SetPriorityRequest request, CancellationToken cancellationToken)
@@ -78,6 +104,10 @@ public sealed class PharmacyOrdersController(ISender sender) : ControllerBase
 public sealed record ResolveMedicationRequest(Guid MedicationConceptId);
 
 public sealed record AssignLocationRequest(Guid PharmacyLocationId);
+
+public sealed record MoveQueueOrdersRequest(IReadOnlyList<Guid> PharmacyOrderIds, QueueStage TargetStage);
+
+public sealed record BulkVerifyQueueOrdersRequest(IReadOnlyList<Guid> PharmacyOrderIds);
 
 public sealed record SetPriorityRequest(OrderPriority Priority);
 

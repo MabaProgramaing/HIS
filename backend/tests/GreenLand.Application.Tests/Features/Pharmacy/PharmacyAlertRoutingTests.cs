@@ -169,7 +169,10 @@ public class PharmacyAlertRoutingTests : IDisposable
         var e = new RestrictedAntimicrobialRequestedDomainEvent(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Restricted", _alphaLocationId);
 
-        await new RestrictedAntimicrobialRequestedToOutboxHandler(publisher, _fixture.DbContext, new FakeCorrelationContext(), _currentUser)
+        var outbox = new DomainEventOutboxPublisher(
+            publisher, new OutboxStaging(), [new PharmacyEnvelopeSource()], new NoOpPublisher(), _fixture.DbContext,
+            new FakeDateTimeProvider(), new FakeCorrelationContext(), _currentUser);
+        await new RestrictedAntimicrobialRequestedToOutboxHandler(outbox)
             .Handle(new DomainEventNotification<RestrictedAntimicrobialRequestedDomainEvent>(e), CancellationToken.None);
 
         var envelope = Assert.Single(publisher.Published);

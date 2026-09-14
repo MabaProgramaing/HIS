@@ -73,6 +73,15 @@ export * from './lib/ui/data-table/data-table-cell.directive';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';
+export * from './lib/ui/stat-tile/stat-tile.component';
+export * from './lib/ui/heatmap/heatmap.component';
+export * from './lib/ui/command-palette/command-palette.models';
+export * from './lib/ui/command-palette/command-palette.service';
+export * from './lib/ui/command-palette/command-palette.component';
+export * from './lib/ui/notifications/notification.models';
+export * from './lib/ui/notifications/notification.service';
+export * from './lib/ui/notifications/notification-bell.component';
+export * from './lib/ui/notifications/notification-preferences.component';
 export * from './lib/ui/printable-document/printable-document.component';
 export * from './lib/ui/status-badge.util';
 

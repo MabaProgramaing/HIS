@@ -9,11 +9,14 @@ import { ToastContainerComponent } from '../ui/toast/toast-container.component';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.component';
 import { LanguageService } from '../services/language/language.service';
 import { ThemeService } from '../services/theme/theme.service';
+import { CommandPaletteComponent } from '../ui/command-palette/command-palette.component';
+import { CommandPaletteService } from '../ui/command-palette/command-palette.service';
+import { NotificationBellComponent } from '../ui/notifications/notification-bell.component';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent],
+  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent, CommandPaletteComponent, NotificationBellComponent],
   template: `
     <div class="gl-shell">
       <header class="gl-shell__header">
@@ -23,6 +26,20 @@ import { ThemeService } from '../services/theme/theme.service';
         </a>
         <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
         <div class="gl-shell__user">
+          @if (palette.enabled()) {
+            <p-button
+              icon="pi pi-search"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              [attr.aria-label]="searchAriaLabel()"
+              [pTooltip]="searchTooltip()"
+              (onClick)="palette.open()"
+            />
+          }
+          @if (authService.currentUser()) {
+            <gl-notification-bell [settingsRoute]="notificationSettingsRoute" />
+          }
           @if (showThemeToggle) {
             <p-button
               icon="pi {{ themeService.theme() === 'dark' ? 'pi-sun' : 'pi-moon' }}"
@@ -71,6 +88,9 @@ import { ThemeService } from '../services/theme/theme.service';
 
     <gl-toast-container />
     <gl-confirm-dialog />
+    @if (palette.enabled()) {
+      <gl-command-palette />
+    }
   `,
   styleUrl: './app-shell-layout.component.scss',
 })
@@ -79,10 +99,15 @@ export class AppShellLayoutComponent {
   // set it per app as that app's own dark-mode rollout is ready.
   @Input() showThemeToggle = false;
 
+  /** Where the bell's gear goes (HIS-066); every app mounts the shared preferences page here by default. */
+  @Input() notificationSettingsRoute = '/notification-settings';
+
   protected readonly authService = inject(AuthService);
   protected readonly apiConfig = inject(ApiConfigService);
   protected readonly languageService = inject(LanguageService);
   protected readonly themeService = inject(ThemeService);
+  // The palette (HIS-063) is drawn only for an app that registered provideCommandPalette.
+  protected readonly palette = inject(CommandPaletteService);
   private readonly translate = inject(TranslateService);
 
   // Falls back to the previous hardcoded string when the host app's own i18n catalog
@@ -104,6 +129,8 @@ export class AppShellLayoutComponent {
       ? this.translateOrFallback('common.switchToEnglish', 'Switch to English (LTR)')
       : this.translateOrFallback('common.switchToArabic', 'التبديل إلى العربية (RTL)');
   });
+  protected readonly searchAriaLabel = computed(() => this.translateOrFallback('palette.openAria', 'Search and commands (Ctrl+K)'));
+  protected readonly searchTooltip = computed(() => this.translateOrFallback('palette.openTooltip', 'Search (Ctrl+K)'));
   protected readonly switchThemeAriaLabel = computed(() =>
     this.translateOrFallback('common.switchTheme', 'Switch theme'),
   );

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -15,13 +15,15 @@ import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { OrderPriority, PharmacyQueueItem } from './queue.models';
 import { QueueService } from './queue.service';
+import { queueViewRoute, readQueueView, writeQueueView } from './queue-view';
 
 const PRIORITIES: OrderPriority[] = ['Stat', 'Urgent', 'Routine'];
 
 /**
  * The pharmacy worklist (spec §12, §13, §46.1). Sorted STAT-first by the server; the columns are
  * chosen so a pharmacist can triage without opening anything -- what it is, who it is for, whether
- * it is verified, and what would stop it being dispensed.
+ * it is verified, and what would stop it being dispensed. The same queue is also a board
+ * (HIS-062, `/queue/board`); the toggle here remembers which face this person prefers.
  */
 @Component({
   selector: 'his-pharmacy-queue-page',
@@ -53,7 +55,26 @@ const PRIORITIES: OrderPriority[] = ['Stat', 'Urgent', 'Routine'];
             <h1>{{ 'queue.title' | translate }}</h1>
             <p class="queue__subtitle">{{ 'queue.subtitle' | translate }}</p>
           </div>
-          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <div class="queue__header-actions">
+            <div class="queue__view" role="group" [attr.aria-label]="'queue.view' | translate">
+              <p-button
+                icon="pi pi-th-large"
+                [label]="'queue.viewBoard' | translate"
+                size="small"
+                [outlined]="true"
+                severity="secondary"
+                (onClick)="switchToBoard()"
+              />
+              <p-button
+                icon="pi pi-list"
+                [label]="'queue.viewTable' | translate"
+                size="small"
+                severity="secondary"
+                [attr.aria-pressed]="true"
+              />
+            </div>
+            <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          </div>
         </header>
 
         <div class="queue__filters">
@@ -195,6 +216,7 @@ export class QueuePage {
   private readonly queueService = inject(QueueService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
   protected readonly permissionService = inject(PermissionService);
   protected readonly canPrintLabels = computed(() => this.permissionService.hasPermission('pharmacy:dispense:label'));
 
@@ -216,6 +238,12 @@ export class QueuePage {
   });
 
   constructor() {
+    // Someone who last chose the board lands on the board; the toggle there brings them back.
+    if (readQueueView() === 'board') {
+      void this.router.navigateByUrl(queueViewRoute('board'), { replaceUrl: true });
+      return;
+    }
+
     this.load();
     this.searchChanged.pipe(debounceTime(300)).subscribe((term) => {
       this.search.set(term);
@@ -225,6 +253,11 @@ export class QueuePage {
 
   protected onSearchChange(value: string): void {
     this.searchChanged.next(value);
+  }
+
+  protected switchToBoard(): void {
+    writeQueueView('board');
+    void this.router.navigateByUrl(queueViewRoute('board'));
   }
 
   protected onPriorityChange(value: OrderPriority | null): void {

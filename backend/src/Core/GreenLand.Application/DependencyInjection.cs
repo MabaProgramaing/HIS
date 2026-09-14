@@ -47,11 +47,25 @@ public static class DependencyInjection
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
-        services.AddScoped<GreenLand.Application.Features.Inventory.Integration.IInventoryOutboxStaging,
-            GreenLand.Application.Features.Inventory.Integration.InventoryOutboxStaging>();
-        services.AddScoped<GreenLand.Application.Features.Inventory.Integration.IInventoryIntegrationPublisher,
-            GreenLand.Application.Features.Inventory.Integration.InventoryIntegrationPublisher>();
+        // The transactional outbox seam (HIS-049 inventory, HIS-059 pharmacy): one staging store per
+        // request, one publisher, one envelope source per module.
+        services.AddScoped<Common.Integration.IOutboxStaging, Common.Integration.OutboxStaging>();
+        services.AddScoped<Common.Integration.IDomainEventOutboxPublisher, Common.Integration.DomainEventOutboxPublisher>();
+        services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
+            GreenLand.Application.Features.Inventory.Integration.InventoryEnvelopeSource>();
+        services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
+            GreenLand.Application.Features.Pharmacy.Integration.PharmacyEnvelopeSource>();
         services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();
+        // Global search (HIS-063): one provider per searchable kind; the handler runs those of the
+        // requested module the caller may read. A new module adds providers here and nothing else.
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.ItemSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.StockLotSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PurchaseOrderSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.GoodsReceiptSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.SupplierSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.MedicationSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PharmacyOrderSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PatientMedicationProfileSearchProvider>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();

@@ -16,7 +16,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'Database' is not configured.");
 
         services.AddScoped<AuditableEntitySaveChangesInterceptor>();
-        services.AddScoped<InventoryOutboxSavingChangesInterceptor>();
+        services.AddScoped<OutboxSavingChangesInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
 
         services.AddDbContext<ApplicationDbContext>((sp, options) =>
@@ -31,7 +31,7 @@ public static class DependencyInjection
             // dispatch interceptor clears in SavedChanges (HIS-049).
             options.AddInterceptors(
                 sp.GetRequiredService<AuditableEntitySaveChangesInterceptor>(),
-                sp.GetRequiredService<InventoryOutboxSavingChangesInterceptor>(),
+                sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
                 sp.GetRequiredService<DispatchDomainEventsInterceptor>());
         });
 

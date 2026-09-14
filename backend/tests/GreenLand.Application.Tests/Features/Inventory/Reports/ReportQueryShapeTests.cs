@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetDashboardOverview;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
@@ -243,6 +244,59 @@ public class ReportQueryShapeTests : IDisposable
         // 5 issued in the window over 30 days.
         Assert.Equal(0.1667m, row.AverageDailyConsumption);
         Assert.Equal(0m, row.CoverDays);
+    }
+
+    /// <summary>
+    /// The dashboard tiles (HIS-061) come from grouped reads: balances folded per item and status
+    /// in one GROUP BY, expiring lots as a DISTINCT join, overdue orders as an EXISTS over the
+    /// supplier confirmations -- never a row per balance pulled into memory to count.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task DashboardOverview_FoldsBalancesLotsAndOverdueOrders_InSql()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var stockSql = DashboardOverviewReader.StockByItemAndStatusQuery(_fixture.DbContext, [_warehouseId]).ToQueryString();
+        _output.WriteLine(stockSql);
+        Assert.Contains("GROUP BY", stockSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SUM(", stockSql, StringComparison.OrdinalIgnoreCase);
+
+        var expiringSql = DashboardOverviewReader.ExpiringLotsQuery(_fixture.DbContext, [_warehouseId], today.AddDays(30)).ToQueryString();
+        _output.WriteLine(expiringSql);
+        Assert.Contains("DISTINCT", expiringSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"ExpiryDate\" <= ", expiringSql);
+
+        var overdueSql = DashboardOverviewReader.OverduePurchaseOrdersQuery(_fixture.DbContext, [_warehouseId], today).ToQueryString();
+        _output.WriteLine(overdueSql);
+        Assert.Contains("EXISTS", overdueSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"ExpectedDeliveryDate\" < ", overdueSql);
+
+        // A balance in the expiring lot, and one on an item below its minimum, so the counts are real.
+        var lot = StockLot.Create(_itemId, "LOT-1", today.AddDays(10));
+        _fixture.DbContext.StockLots.Add(lot);
+        _fixture.DbContext.StockBalances.Add(StockBalance.Create(_itemId, _warehouseId, null, lot.Id, StockStatus.Available, 15m));
+        _fixture.DbContext.StockBalances.Add(StockBalance.Create(_itemId, _warehouseId, null, null, StockStatus.Quarantine, 3m));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await new GetDashboardOverviewQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeDateTimeProvider())
+            .Handle(new GetDashboardOverviewQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var tiles = result.Value.Tiles.ToDictionary(t => t.Key, t => t);
+        Assert.Equal(
+            ["stockOuts", "belowMin", "expiring", "quarantined", "openRecalls", "overduePurchaseOrders", "pendingReceipts"],
+            result.Value.Tiles.Select(t => t.Key));
+        // 15 available against a minimum of 100: below minimum, not out.
+        Assert.Equal(0, tiles["stockOuts"].Count);
+        Assert.Equal(1, tiles["belowMin"].Count);
+        Assert.Equal(1, tiles["expiring"].Count);
+        Assert.Equal(1, tiles["quarantined"].Count);
+        Assert.Equal(0, tiles["openRecalls"].Count);
+        Assert.Equal(0, tiles["overduePurchaseOrders"].Count);
+        Assert.Equal("/inventory/warehouse-shortages", tiles["belowMin"].Route);
+        Assert.Equal("30", tiles["expiring"].QueryParams["days"]);
+        Assert.Empty(result.Value.Alerts);
     }
 
     // Without this the five databases this class clones were never dropped (HIS-047 found them in

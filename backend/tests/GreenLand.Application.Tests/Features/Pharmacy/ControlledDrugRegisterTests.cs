@@ -377,7 +377,7 @@ public class ControlledDrugRegisterTests : IDisposable
             medicationOrder.Id, patient.Id, encounter.Id, "Morphine 10 mg", MedicationRoute.IV,
             new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id);
         order.AssignToLocation(location.Id);
-        order.MarkReadyForPreparation();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         _fixture.DbContext.PharmacyOrders.Add(order);
 
         _fixture.DbContext.PharmacyVerifications.Add(PharmacyVerification.Create(

@@ -560,7 +560,7 @@ public static class IdentitySeeder
     /// separate from reading the catalog, so segregation of duties can be expressed by role rather
     /// than assumed.
     /// </summary>
-    private static readonly (string Code, string Description)[] PharmacyPermissions =
+    internal static readonly (string Code, string Description)[] PharmacyPermissions =
     [
         ("pharmacy:reference-data:read", "Use pharmacy reference lookups (dose form, storage condition, controlled category) in pharmacy forms."),
         ("pharmacy:locations:read", "View pharmacy service locations and their Inventory warehouse links."),
@@ -575,6 +575,8 @@ public static class IdentitySeeder
         ("pharmacy:alternatives:write", "Maintain therapeutic and generic substitution relationships."),
         ("pharmacy:orders:read", "View the pharmacy order queue and order detail."),
         ("pharmacy:orders:manage", "Map an order to a catalog medication, route it to a pharmacy location, and re-grade its priority."),
+        ("pharmacy:orders:progress", "Move an order along the queue board (HIS-062): start its review, mark it prepared, mark it ready for pickup. Verifying and dispensing stay their own grants -- the board refuses those moves."),
+        ("pharmacy:orders:cross-facility:read", "See the pharmacy queue board across every facility rather than only the orders at your own site's locations. Without it the board is narrowed to the caller's facility, which is the safe default."),
         ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
         ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
         ("pharmacy:verify:override-stale-parameters", "Verify an order although a required patient parameter (weight, renal or hepatic function) is missing or older than the configured limit -- with a reason, per person, never by job title."),
@@ -795,18 +797,66 @@ public static class IdentitySeeder
              "inventory:returns:read", "inventory:returns:post",
              "inventory:alert-rules:read", "inventory:alert-rules:manage"]),
 
-        // The two pharmacy roles the alert routing needs to exist (HIS-057): the default recipients
-        // of a recall follow-up, a restricted antimicrobial, a shortage and a controlled-drug
-        // discrepancy. Reads plus the governance the alert asks them to act on; the full pharmacy
-        // role model (pharmacist, technician, ...) is HIS-058's. The manager also holds the alert
-        // rules, which live on the inventory settings page, hence the module:inventory entry.
-        ("Pharmacy Manager", "Owns pharmacy governance: shortages, recalls, controlled-drug investigations and who is alerted about them.",
+        // ---- Pharmacy (HIS-058; the first two roles began as HIS-057's alert recipients) ----------
+        //
+        // Four roles, cut along the plan's separation of duties: a technician prepares, a pharmacist
+        // verifies and finalizes, a manager governs the catalogue and the registers, infection
+        // control watches stewardship. PharmacyRoleModelTests holds the line: every pharmacy:* code
+        // is on a role below or listed in IntentionallyUnassignedPharmacyPermissions, and no role may
+        // both perform and check the same act (compounding prepare/release, controlled-drug
+        // count/investigation) -- "nobody checks their own work".
+
+        // Verifies orders, finalizes dispenses, records returns and interventions, does the
+        // controlled-drug counts, and is the independent final check on a compounded preparation.
+        // Does not prepare compounds (that would make the check a self-check) and does not
+        // investigate count variances (the counter cannot close their own variance).
+        ("Pharmacist", "Verifies orders, finalizes dispenses, records returns and interventions, counts controlled drugs and releases compounded preparations.",
             ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:locations:read",
              "pharmacy:medications:read", "pharmacy:products:read", "pharmacy:formulary:read",
-             "pharmacy:alternatives:read", "pharmacy:orders:read", "pharmacy:verification:read",
+             "pharmacy:alternatives:read",
+             "pharmacy:orders:read", "pharmacy:orders:manage", "pharmacy:orders:progress",
+             "pharmacy:verification:read", "pharmacy:verification:perform",
+             "pharmacy:dispensing:read", "pharmacy:dispensing:dispense", "pharmacy:dispensing:deliver",
+             "pharmacy:dispense:label",
+             "pharmacy:returns:read", "pharmacy:returns:record",
+             "pharmacy:interventions:read", "pharmacy:interventions:record",
+             "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
+             "pharmacy:compounding:read", "pharmacy:compounding:release",
+             "pharmacy:shortages:read", "pharmacy:recalls:read", "pharmacy:analytics:read",
+             "pharmacy:alerts:read"]),
+
+        // Prepares: fills under a pharmacist's verification, hands dispenses to the ward, prints
+        // labels, does the shift counts, compounds what a formula says. Never verifies, never
+        // finalizes a dispense, never releases a preparation -- those are the pharmacist's checks on
+        // the technician's work.
+        ("Pharmacy Technician", "Prepares and delivers dispenses, prints labels, counts controlled drugs and compounds preparations under a pharmacist's check.",
+            ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:locations:read",
+             "pharmacy:medications:read", "pharmacy:products:read",
+             "pharmacy:orders:read", "pharmacy:orders:progress",
+             "pharmacy:dispensing:read", "pharmacy:dispensing:deliver",
+             "pharmacy:dispense:label",
+             "pharmacy:returns:read",
+             "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
+             "pharmacy:compounding:read", "pharmacy:compounding:prepare",
+             "pharmacy:shortages:read", "pharmacy:recalls:read"]),
+
+        // Governs: the medication catalogue, products, locations, formulary and substitution rules,
+        // formula authoring and publication, shortages, recalls, controlled-drug investigations and
+        // who is alerted about what. Reads the operational screens; does not count (would collide
+        // with investigating) and does not verify or dispense. The alert rules live on the inventory
+        // settings page, hence the module:inventory entry.
+        ("Pharmacy Manager", "Governs the medication catalogue, formulary, compounding formulas, shortages, recalls, controlled-drug investigations and alert routing.",
+            ["module:pharmacy", "pharmacy:reference-data:read",
+             "pharmacy:locations:read", "pharmacy:locations:write",
+             "pharmacy:medications:read", "pharmacy:medications:write",
+             "pharmacy:products:read", "pharmacy:products:write",
+             "pharmacy:formulary:read", "pharmacy:formulary:govern",
+             "pharmacy:alternatives:read", "pharmacy:alternatives:write",
+             "pharmacy:orders:read", "pharmacy:orders:cross-facility:read", "pharmacy:verification:read",
              "pharmacy:dispensing:read", "pharmacy:returns:read", "pharmacy:interventions:read",
              "pharmacy:controlled:read", "pharmacy:controlled:investigate",
-             "pharmacy:compounding:read", "pharmacy:analytics:read",
+             "pharmacy:compounding:read", "pharmacy:compounding:author", "pharmacy:compounding:publish",
+             "pharmacy:analytics:read",
              "pharmacy:shortages:read", "pharmacy:shortages:manage",
              "pharmacy:recalls:read", "pharmacy:recalls:manage",
              "pharmacy:alerts:read",
@@ -820,6 +870,34 @@ public static class IdentitySeeder
              "pharmacy:orders:read", "pharmacy:verification:read",
              "pharmacy:recalls:read", "pharmacy:shortages:read", "pharmacy:analytics:read",
              "pharmacy:alerts:read"])
+    ];
+
+    /// <summary>
+    /// Pharmacy codes deliberately held by no baseline role (HIS-058). Each is an authorized
+    /// exception granted per person and audited, never bundled into a job title.
+    /// PharmacyRoleModelTests asserts every pharmacy code is either reachable from a baseline role
+    /// or listed here.
+    /// </summary>
+    internal static readonly string[] IntentionallyUnassignedPharmacyPermissions =
+    [
+        // Verifying an order although a required patient parameter is stale (HIS-055): a documented
+        // clinical override per verification, not something a job title carries.
+        "pharmacy:verify:override-stale-parameters",
+        // Reversing a finalized dispense as a correction (HIS-056): undoes stock, charge and register
+        // in one act, so it is granted per person to a named senior pharmacist.
+        "pharmacy:dispense:reverse",
+    ];
+
+    /// <summary>
+    /// Non-pharmacy codes a pharmacy role may carry, with the reason. PharmacyRoleModelTests refuses
+    /// anything else, so a copy-paste from an inventory role cannot quietly give a pharmacist stock
+    /// authority.
+    /// </summary>
+    internal static readonly string[] PharmacyRoleCrossModuleAllowance =
+    [
+        // The shared alert rules (HIS-041/057) are managed on the inventory settings page.
+        "module:inventory", "inventory:dashboard:read",
+        "inventory:alert-rules:read", "inventory:alert-rules:manage",
     ];
 
     /// <summary>

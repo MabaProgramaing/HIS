@@ -767,3 +767,21 @@ public static class InventoryIntegrationEnvelopes
                 ActorId: currentUser.UserId);
     }
 }
+
+/// <summary>The inventory table, as the shared outbox interceptor and publisher see it (HIS-059).</summary>
+public sealed class InventoryEnvelopeSource : IIntegrationEnvelopeSource
+{
+    public IReadOnlyCollection<Type> MappedEventTypes => InventoryIntegrationEnvelopes.MappedEventTypes;
+
+    public bool TryBuild(IDomainEvent domainEvent, ICorrelationContext correlation, ICurrentUserService currentUser, out StagedIntegrationEvent? staged)
+    {
+        if (InventoryIntegrationEnvelopes.TryBuild(domainEvent, correlation, currentUser, out var envelope))
+        {
+            staged = new StagedIntegrationEvent(envelope);
+            return true;
+        }
+
+        staged = null;
+        return false;
+    }
+}

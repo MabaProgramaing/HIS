@@ -87,9 +87,10 @@ public class DispensingPipelineTests : IDisposable
 
         var order = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.OrderId);
         order.ApplyAmendment(
+            DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             order.MedicationConceptId, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
-        order.MarkReadyForPreparation();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 

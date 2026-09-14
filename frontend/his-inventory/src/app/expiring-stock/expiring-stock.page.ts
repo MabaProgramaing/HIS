@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
@@ -146,6 +147,12 @@ export class ExpiringStockPage {
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // A dashboard tile (HIS-061) arrives with the window it promised in the URL.
+    const days = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('days'));
+    if (Number.isInteger(days) && days > 0) {
+      this.withinDays.set(days);
+    }
+
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
       this.warehouseOptions.set([
         { label: this.translate.instant('stockOverview.allWarehouses'), value: null },

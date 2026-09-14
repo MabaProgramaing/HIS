@@ -9,7 +9,7 @@ namespace GreenLand.Application.Tests.Features.Inventory.Integration;
 /// <summary>
 /// Each Inventory domain event is bridged onto a stable, versioned integration event carrying the
 /// correlation id and a minimal payload (spec §4.1, §36). Through the handler and the fallback path
-/// of <see cref="InventoryIntegrationPublisher"/> (nothing staged), so the envelope lands on
+/// of <see cref="DomainEventOutboxPublisher"/> (nothing staged), so the envelope lands on
 /// <see cref="IIntegrationEventPublisher"/> as it did before HIS-049.
 /// </summary>
 public class InventoryDomainEventToOutboxTests : IDisposable
@@ -19,8 +19,8 @@ public class InventoryDomainEventToOutboxTests : IDisposable
     private readonly FakeCorrelationContext _correlation = new();
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.CreateVersion7() };
 
-    private InventoryIntegrationPublisher Publisher() =>
-        new(_publisher, new InventoryOutboxStaging(), new NoOpPublisher(), _fixture.DbContext, new FakeDateTimeProvider(), _correlation, _currentUser);
+    private DomainEventOutboxPublisher Publisher() =>
+        new(_publisher, new OutboxStaging(), [new InventoryEnvelopeSource()], new NoOpPublisher(), _fixture.DbContext, new FakeDateTimeProvider(), _correlation, _currentUser);
 
     [Fact]
     public async Task PurchaseOrderSubmitted_ProducesAVersionedEnvelope()

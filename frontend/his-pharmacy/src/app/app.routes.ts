@@ -17,6 +17,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/queue.page').then((m) => m.QueuePage),
       },
       {
+        path: 'queue/board',
+        loadComponent: () => import('./queue/queue-board.page').then((m) => m.QueueBoardPage),
+      },
+      {
         path: 'queue/:id',
         loadComponent: () => import('./queue/order-review.page').then((m) => m.OrderReviewPage),
       },
@@ -96,6 +100,11 @@ export const appRoutes: Route[] = [
       {
         path: 'alternatives',
         loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
+      },
+      {
+        path: 'notification-settings',
+        loadComponent: () =>
+          import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
       },
       {
         path: 'locations',

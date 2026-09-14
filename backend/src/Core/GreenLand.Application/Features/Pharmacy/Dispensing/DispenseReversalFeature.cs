@@ -218,7 +218,7 @@ public sealed class ReverseDispenseCommandHandler(
 
         try
         {
-            order.ReverseDispensed(restored);
+            order.ReverseDispensed(restored, now);
         }
         catch (InvalidOperationException ex)
         {

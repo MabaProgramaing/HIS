@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -190,6 +191,12 @@ public sealed class SaveMedicationProductCommandValidator : AbstractValidator<Sa
         RuleFor(x => x.UnitsPerPackage).GreaterThan(0);
         RuleFor(x => x.Barcode).MaximumLength(64);
         RuleFor(x => x.GlobalTradeItemNumber).MaximumLength(64);
+        // A GTIN that fails its GS1 check digit is a keying error, and the label composer would
+        // silently drop AI (01) for it (HIS-053) -- refuse it here, where the person can fix it.
+        RuleFor(x => x.GlobalTradeItemNumber)
+            .Must(g => Gs1CheckDigit.NormaliseGtin(g) != null)
+            .When(x => !string.IsNullOrWhiteSpace(x.GlobalTradeItemNumber))
+            .WithMessage("The GTIN must be 8, 12, 13 or 14 digits with a valid GS1 check digit.");
         RuleFor(x => x.ManufacturerProductCode).MaximumLength(64);
         RuleFor(x => x.SubstitutionGroupCode).MaximumLength(64);
         RuleFor(x => x.MarketAuthorizationNumber).MaximumLength(64);

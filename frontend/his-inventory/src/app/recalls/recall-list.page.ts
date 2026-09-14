@@ -1,4 +1,4 @@
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -457,6 +457,11 @@ export class RecallListPage {
   }));
 
   constructor() {
+    // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.
+    const status = inject(ActivatedRoute).snapshot.queryParamMap.get('status') as ProductRecallStatus | null;
+    if (status && RECALL_STATUSES.includes(status)) {
+      this.statusFilter.set(status);
+    }
     this.load(true);
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
   }

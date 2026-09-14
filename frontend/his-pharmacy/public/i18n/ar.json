@@ -19,7 +19,8 @@
     "no": "لا",
     "english": "الإنجليزية",
     "arabic": "العربية",
-    "readOnlyNotice": "صلاحيتك على هذه الشاشة للاطلاع فقط."
+    "readOnlyNotice": "صلاحيتك على هذه الشاشة للاطلاع فقط.",
+    "retry": "إعادة المحاولة"
   },
   "nav": {
     "dashboard": "لوحة المعلومات",
@@ -334,7 +335,10 @@
       "Rejected": "مرفوض",
       "OnHold": "معلّق",
       "Cancelled": "ملغى"
-    }
+    },
+    "view": "عرض قائمة الانتظار",
+    "viewBoard": "لوحة",
+    "viewTable": "جدول"
   },
   "review": {
     "title": "مراجعة الطلب",
@@ -986,7 +990,8 @@
     "substitution": "بديل",
     "noDispense": "لا يوجد صرف لهذا الطلب لطباعة ملصقاته.",
     "noTemplate": "لا يوجد قالب ملصق صرف مُعدّ. أنشئ واحدًا من المخزون › الباركود والملصقات.",
-    "loadError": "تعذّر تحميل الملصقات."
+    "loadError": "تعذّر تحميل الملصقات.",
+    "nextOrder": "الطلب التالي"
   },
   "parameters": {
     "title": "معطيات المريض",
@@ -1044,5 +1049,114 @@
     "replayedToast": "هذه الدورة عُبّئت مسبقًا؛ يُعرض ما فيها من تعبئات ({{count}}).",
     "loadError": "تعذّر تحميل تعبئة الدورة.",
     "fillError": "لم تُطبَّق تعبئة الدورة."
+  },
+  "board": {
+    "title": "لوحة الصرف",
+    "subtitle": "خط الصرف على شكل أعمدة: اسحب بطاقة لنقلها، وحدّد بطاقات للتصرّف في عدة طلبات دفعة واحدة. تُحدَّث كل 30 ثانية.",
+    "updatedAt": "آخر تحديث",
+    "searchPlaceholder": "ابحث بالدواء أو رقم الملف أو اسم العائلة",
+    "inStage": "في هذه المرحلة",
+    "emptyColumn": "لا شيء هنا",
+    "minutesShort": "د",
+    "hoursShort": "س",
+    "select": "تحديد",
+    "loadError": "تعذّر تحميل اللوحة.",
+    "moveError": "تعذّر إرسال النقل.",
+    "verifyError": "تعذّر إرسال التحقق.",
+    "moved": "تم نقلها",
+    "verified": "تم التحقق منها",
+    "refused": "رُفض من قِبل آلة الحالة.",
+    "refusedCount": "مرفوضة",
+    "legend": {
+      "late": "متأخر",
+      "onTime": "ضمن اتفاقية الخدمة"
+    },
+    "stages": {
+      "New": "جديد",
+      "Verifying": "قيد التحقق",
+      "Preparing": "قيد التحضير",
+      "Ready": "جاهز",
+      "Delivered": "تم التسليم"
+    },
+    "actions": {
+      "startReview": "بدء المراجعة",
+      "markPrepared": "تم التحضير",
+      "readyForPickup": "جاهز للاستلام"
+    },
+    "bulk": {
+      "title": "إجراءات التحديد",
+      "selected": "محدّدة",
+      "verify": "تحقق",
+      "markReady": "وضع كجاهز",
+      "printLabels": "طباعة الملصقات",
+      "clear": "مسح"
+    }
+  },
+  "palette": {
+    "title": "البحث والأوامر",
+    "placeholder": "ابحث عن أصناف أو دفعات أو طلبات أو مرضى… أو اكتب أمراً",
+    "results": "النتائج",
+    "commands": "الأوامر",
+    "recent": "الأخيرة",
+    "noResults": "لم يُعثر على شيء",
+    "hint": "اكتب للبحث أو اختر أمراً",
+    "navigate": "تنقّل",
+    "open": "فتح",
+    "toggle": "إظهار/إخفاء",
+    "openAria": "البحث والأوامر (Ctrl+K)",
+    "openTooltip": "بحث (Ctrl+K)",
+    "types": {
+      "item": "الأصناف",
+      "lot": "الدفعات",
+      "purchase-order": "أوامر الشراء",
+      "goods-receipt": "استلامات البضائع",
+      "supplier": "الموردون",
+      "medication": "الأدوية",
+      "pharmacy-order": "طلبات الصيدلية",
+      "patient": "المرضى"
+    },
+    "cmd": {
+      "goBoard": "لوحة الصرف",
+      "goQueue": "قائمة الانتظار (جدول)",
+      "goCycleFill": "التعبئة الدورية",
+      "goPatientMedications": "أدوية المرضى",
+      "goControlled": "سجل الأدوية المراقبة",
+      "goInterventions": "التدخلات",
+      "goCompounding": "التركيب الدوائي",
+      "goShortages": "النواقص",
+      "goRecalls": "الاستدعاءات",
+      "newMedication": "دواء جديد",
+      "goFormulary": "قائمة الأدوية المعتمدة",
+      "goAnalytics": "التحليلات"
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unread": "غير مقروء",
+    "markAllRead": "تعليم الكل كمقروء",
+    "markGroupRead": "تعليم كمقروء",
+    "settings": "إعدادات الإشعارات",
+    "settingsTitle": "إعدادات الإشعارات",
+    "settingsSubtitle": "أنواع الإشعارات التي تصل إلى صندوقك وبريدك الإلكتروني.",
+    "preferencesIntro": "اختر أنواع الإشعارات التي تصلك. التصعيدات تصل دائماً.",
+    "category": "الفئة",
+    "inApp": "داخل التطبيق",
+    "email": "البريد الإلكتروني",
+    "locked": "مفعّل دائماً",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل الإشعارات.",
+    "empty": "لا شيء لك الآن.",
+    "saved": "تم حفظ تفضيلات الإشعارات.",
+    "saveError": "تعذّر حفظ التفضيلات.",
+    "categories": {
+      "inventory-alert": "تنبيهات المخزون",
+      "pharmacy-alert": "تنبيهات الصيدلية",
+      "task-assigned": "المهام",
+      "workflow-outcome": "نتائج سير العمل",
+      "workflow-step": "خطوات سير العمل",
+      "sla-reminder": "تذكيرات اتفاقية الخدمة",
+      "escalation": "التصعيدات",
+      "system": "النظام"
+    }
   }
 }
