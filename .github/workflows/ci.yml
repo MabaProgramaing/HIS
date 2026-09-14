@@ -32,7 +32,7 @@ env:
 jobs:
   backend:
     name: Backend · Release build, Domain + Inventory tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 60
     services:
       postgres:
@@ -105,7 +105,7 @@ jobs:
 
   frontend:
     name: Frontend · his-shared + his-inventory lint, test, build
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 30
     defaults:
       run:
@@ -135,7 +135,7 @@ jobs:
   # packaging error on a feature branch first surfaced at the eventual merge to main, in the deploy.
   images:
     name: Images · api + frontend build as the deploy does
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs: [backend, frontend]
     timeout-minutes: 45
     steps:
