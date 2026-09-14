@@ -13,6 +13,42 @@
       ],
       "cwd": "frontend",
       "port": 4230
+    },
+    {
+      "name": "billing",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "nx",
+        "serve",
+        "his-billing",
+        "--port",
+        "4202"
+      ],
+      "cwd": "frontend",
+      "port": 4202
+    },
+    {
+      "name": "shell",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "nx",
+        "serve",
+        "his-shell",
+        "--port",
+        "4200"
+      ],
+      "cwd": "frontend",
+      "port": 4200
+    },
+    {
+      "name": "dev-proxy",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:proxy"
+      ],
+      "cwd": "frontend",
+      "port": 8090
     }
   ]
 }

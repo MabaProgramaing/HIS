@@ -38,7 +38,9 @@ proxy.on('error', (err, _req, res) => {
   res.end('Bad gateway (is the target dev server / API running?)');
 });
 
-const server = http.createServer((req, res) => {
+// A seeded admin account with broad module/permission access produces a JWT well past Node's
+// 16KB default header-size limit; without this, every authenticated request 431s.
+const server = http.createServer({ maxHeaderSize: 65536 }, (req, res) => {
   const route = routes.find((r) => req.url === r.prefix || req.url.startsWith(`${r.prefix}/`) || r.prefix === '/');
 
   if (route.stripPrefix) {

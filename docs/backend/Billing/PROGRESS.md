@@ -4682,6 +4682,21 @@ own documented "Inventory doesn't own posting state" design).
   against it, and confirmed the resulting Dr GRNI/Cr Payable entry -- net balance on the GRNI account
   across both entries: exactly $0.00. Also confirmed live: double-linking the same reference 409s,
   and a claimed reference drops off the unlinked-list endpoint.
+- Verified in a real browser session end to end (`his-shell` + `his-billing` + `tools/dev-proxy.mjs`
+  all started fresh for this): found and fixed two more small gaps surfaced only by driving the actual
+  UI. First, `ListPurchaseInvoicesQueryHandler`'s own `PurchaseInvoiceDto` projection had never been
+  updated to include the new `PurchaseInvoiceReferenceId` field this slice added to the entity --
+  confirmed via the API's own JSON response, which never carried it -- so the frontend's "Linked" tag
+  could never render for any invoice; added the field to the DTO and the handler's projection. Second,
+  the seeded admin account's own JWT (~19KB, from its broad module/permission set) exceeds
+  `dev-proxy.mjs`'s Node HTTP server's default 16KB header-size limit, 431-ing every authenticated
+  request through the proxy; added an explicit `maxHeaderSize` to its `http.createServer` call
+  (dev-only tooling, no production code path). After both fixes: logged in through the real login
+  page, opened Purchase Invoices, confirmed the already-linked invoice's row renders "Linked" instead
+  of "—"; for a fresh Draft invoice, used the actual goods-receipt picker and "Link" button, watched
+  the row flip to "Linked", clicked "Post", watched status flip straight to Posted, and confirmed via
+  the database that this second real UI-driven cycle also posted the correct Dr GRNI/Cr Payable entry
+  and left the GRNI account's net balance at exactly $0.00 across all entries.
 - Next: no specific slice chosen yet. Step 19 Integrations remains flagged for the user (see prior
   entry); Step 10 Inventory's accounting integration now has real GRNI clearing but still no
   Inventory Valuation (§129-131 FIFO/Weighted-Average selection, Landed Cost, Cycle Count variance
