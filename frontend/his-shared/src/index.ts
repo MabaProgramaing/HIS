@@ -82,6 +82,7 @@ export * from './lib/ui/notifications/notification.models';
 export * from './lib/ui/notifications/notification.service';
 export * from './lib/ui/notifications/notification-bell.component';
 export * from './lib/ui/notifications/notification-preferences.component';
+export * from './lib/ui/timeline/timeline.component';
 export * from './lib/ui/printable-document/printable-document.component';
 export * from './lib/ui/status-badge.util';
 

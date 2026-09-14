@@ -1,0 +1,120 @@
+.gl-timeline {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+
+  // The rail: behind the markers, down the start edge.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    inset-inline-start: 0.875rem;
+    border-inline-start: 2px solid var(--gl-color-border);
+  }
+}
+
+.gl-timeline__entry {
+  position: relative;
+  display: flex;
+  gap: var(--gl-space-3);
+}
+
+.gl-timeline__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+  font-size: var(--gl-font-size-xs);
+  z-index: 1;
+
+  .gl-timeline__entry--primary & {
+    background: var(--gl-color-primary-soft);
+    color: var(--gl-color-primary);
+  }
+
+  .gl-timeline__entry--success & {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+  }
+
+  .gl-timeline__entry--warning & {
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
+  }
+
+  .gl-timeline__entry--danger & {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
+  }
+}
+
+.gl-timeline__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 0.2rem;
+}
+
+.gl-timeline__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.gl-timeline__kind {
+  padding: 0 var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.gl-timeline__title {
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text);
+
+  &--link {
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.gl-timeline__status {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-timeline__detail {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-timeline__time {
+  color: var(--gl-color-text-subtle);
+  font-size: var(--gl-font-size-xs);
+}
+
+.gl-timeline__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

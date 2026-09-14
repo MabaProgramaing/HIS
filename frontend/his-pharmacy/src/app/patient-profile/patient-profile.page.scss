@@ -1,0 +1,180 @@
+@use '../shared/pharmacy-page' as page;
+
+.profile {
+  @include page.shell;
+}
+
+.profile__header {
+  @include page.page-header;
+}
+
+.profile__subtitle {
+  @include page.page-subtitle;
+}
+
+.profile__breadcrumb {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+
+  a {
+    color: inherit;
+  }
+}
+
+.profile__section-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.profile__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+// Pinned flags: three cards; one with something in it gets the red edge.
+.profile__flags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.profile__flag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.profile__flag {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border-inline-start: 4px solid var(--gl-color-border);
+
+  &--hot {
+    border-inline-start-color: var(--gl-color-danger-fg);
+  }
+}
+
+.profile__flag-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.profile__flag-list {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.profile__flag-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.profile__two-up {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.profile__panel {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  min-width: 0;
+  padding: var(--gl-space-4);
+}
+
+.profile__parameter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--gl-space-2);
+}
+
+.profile__parameter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  &--required {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+.profile__pending {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.profile__pending-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.profile__pending-med {
+  flex: 1;
+  min-width: 8rem;
+  font-weight: var(--gl-font-weight-medium);
+}
+
+.profile__timeline-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.profile__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+// Kind chips: pressed state by fill, so it reads without colour too (aria-pressed says it as well).
+.profile__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-1) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+
+  &--on {
+    background: var(--gl-color-primary);
+    border-color: var(--gl-color-primary);
+    color: var(--gl-color-bg);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+}
+
+.pharmacy-empty {
+  @include page.empty-state;
+}

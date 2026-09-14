@@ -113,7 +113,7 @@ public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext
 
         return rows.Select(p => new SearchHitDto(
             Type, p.Id, $"{p.FirstName} {p.LastName}", p.Mrn,
-            $"/pharmacy/patient-medications?patientId={p.Id}",
+            $"/pharmacy/patients/{p.Id}/profile",
             SearchScoring.Score(term, p.Mrn, p.LastName))).ToList();
     }
 }

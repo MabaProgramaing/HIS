@@ -1,0 +1,424 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AppShellLayoutComponent, SkeletonComponent, TimelineComponent, TimelineEntry, TimelineTone } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
+import { MessageModule } from 'primeng/message';
+import { TagModule } from 'primeng/tag';
+import { PatientParameter } from '../queue/queue.models';
+import { ageInDays, freshnessTone } from '../queue/patient-parameters';
+import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { PROFILE_EVENT_KINDS, PatientMedicationProfile, ProfileEvent, ProfileEventKind } from './patient-profile.models';
+import { PatientProfileService } from './patient-profile.service';
+
+/** How each kind of event is drawn on the timeline: an icon and a tone that say what happened before the text does. */
+export const PROFILE_KIND_PRESENTATION: Record<ProfileEventKind, { icon: string; tone: TimelineTone }> = {
+  order: { icon: 'pi-file', tone: 'primary' },
+  verification: { icon: 'pi-check-circle', tone: 'success' },
+  clarification: { icon: 'pi-question-circle', tone: 'warning' },
+  dispense: { icon: 'pi-box', tone: 'success' },
+  delivery: { icon: 'pi-send', tone: 'success' },
+  reversal: { icon: 'pi-undo', tone: 'danger' },
+  return: { icon: 'pi-replay', tone: 'warning' },
+  intervention: { icon: 'pi-comments', tone: 'warning' },
+};
+
+/** Server routes are absolute (`/pharmacy/...`); the app's router is rooted at `/pharmacy/`. */
+export function toAppRoute(route: string): string {
+  return route.startsWith('/pharmacy/') ? route.slice('/pharmacy'.length) : route;
+}
+
+/** A `yyyy-MM-dd` for the API, or null when the picker is empty. */
+export function toIsoDate(value: Date | null): string | null {
+  if (!value) {
+    return null;
+  }
+  const y = value.getFullYear();
+  const m = String(value.getMonth() + 1).padStart(2, '0');
+  const d = String(value.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * The patient medication profile (HIS-065): one page per patient. The flags a pharmacist must not
+ * miss are pinned at the top -- allergies, active CDS alerts, high-alert, controlled and restricted
+ * medications among the open orders, and whether decision support was even available -- then the
+ * HIS-055 parameters card, the orders still in the pipeline with "open in queue", and a timeline of
+ * everything pharmacy did for the patient, filtered by kind and date.
+ */
+@Component({
+  selector: 'his-pharmacy-patient-profile-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    AppShellLayoutComponent,
+    PharmacyNavComponent,
+    SkeletonComponent,
+    TimelineComponent,
+    ButtonModule,
+    DatePickerModule,
+    MessageModule,
+    TagModule,
+    TranslatePipe,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-pharmacy-nav />
+      </div>
+
+      <div class="profile">
+        @if (loading() && !profile()) {
+          <gl-skeleton height="6rem" />
+          <gl-skeleton height="12rem" />
+        } @else if (loadError()) {
+          <div class="pharmacy-empty">
+            <span class="pharmacy-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
+            <p class="pharmacy-empty__title">{{ 'profile.loadError' | translate }}</p>
+            <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="load()" />
+          </div>
+        } @else if (profile(); as p) {
+          <header class="profile__header">
+            <div>
+              <p class="profile__breadcrumb">
+                <a routerLink="/patient-medications">{{ 'nav.patientMedications' | translate }}</a>
+                <span aria-hidden="true"> / </span>
+                <span>{{ p.patientMrn }}</span>
+              </p>
+              <h1>{{ p.patientName }}</h1>
+              <p class="profile__subtitle">
+                {{ p.patientMrn }} · {{ 'profile.dob' | translate }} {{ p.dateOfBirth | date: 'mediumDate' }}
+                @if (p.parameters.ageYears !== null) {
+                  · {{ 'parameters.age' | translate: { years: p.parameters.ageYears } }}
+                }
+              </p>
+            </div>
+            <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" [loading]="loading()" (onClick)="load()" />
+          </header>
+
+          <!-- Pinned: what must be read before anything is touched. Absent flags say so rather than vanish. -->
+          <section class="profile__flags" aria-labelledby="profile-flags-title">
+            <h2 class="profile__section-title" id="profile-flags-title">{{ 'profile.flags.title' | translate }}</h2>
+            @if (p.flags.decisionSupportUnavailable) {
+              <p-message severity="warn" [closable]="false">{{ 'profile.flags.cdsUnavailable' | translate }}</p-message>
+            }
+            <div class="profile__flag-grid">
+              <div class="profile__flag" [class.profile__flag--hot]="p.flags.activeAllergies.length">
+                <span class="profile__flag-label"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ 'profile.flags.allergies' | translate }}</span>
+                @if (p.flags.activeAllergies.length) {
+                  <ul class="profile__flag-list">
+                    @for (a of p.flags.activeAllergies; track a) {
+                      <li>{{ a }}</li>
+                    }
+                  </ul>
+                } @else {
+                  <span class="profile__muted">{{ 'profile.flags.none' | translate }}</span>
+                }
+              </div>
+              <div class="profile__flag" [class.profile__flag--hot]="p.flags.activeAlerts.length">
+                <span class="profile__flag-label"><i class="pi pi-bolt" aria-hidden="true"></i> {{ 'profile.flags.alerts' | translate }}</span>
+                @if (p.flags.activeAlerts.length) {
+                  <ul class="profile__flag-list">
+                    @for (a of p.flags.activeAlerts; track a.id) {
+                      <li>
+                        <p-tag [severity]="alertSeverity(a.severity)" [value]="a.severity" />
+                        {{ a.message }}
+                        @if (a.recommendation) {
+                          <span class="profile__muted">— {{ a.recommendation }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <span class="profile__muted">{{ 'profile.flags.none' | translate }}</span>
+                }
+              </div>
+              <div class="profile__flag" [class.profile__flag--hot]="p.flags.highAlertMedications.length || p.flags.controlledMedications.length || p.flags.restrictedAntimicrobials.length">
+                <span class="profile__flag-label"><i class="pi pi-shield" aria-hidden="true"></i> {{ 'profile.flags.medications' | translate }}</span>
+                <div class="profile__flag-tags">
+                  @for (m of p.flags.highAlertMedications; track m) {
+                    <p-tag severity="warn" [value]="('medications.flags.highAlert' | translate) + ': ' + m" />
+                  }
+                  @for (m of p.flags.controlledMedications; track m) {
+                    <p-tag severity="danger" [value]="('medications.flags.controlled' | translate) + ': ' + m" />
+                  }
+                  @for (m of p.flags.restrictedAntimicrobials; track m) {
+                    <p-tag severity="info" [value]="('profile.flags.restricted' | translate) + ': ' + m" />
+                  }
+                  @if (!p.flags.highAlertMedications.length && !p.flags.controlledMedications.length && !p.flags.restrictedAntimicrobials.length) {
+                    <span class="profile__muted">{{ 'profile.flags.none' | translate }}</span>
+                  }
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="profile__two-up">
+            <!-- The HIS-055 parameters card, the review page's own reading. -->
+            <section class="profile__panel" aria-labelledby="profile-parameters-title">
+              <h2 class="profile__section-title" id="profile-parameters-title">{{ 'parameters.title' | translate }}</h2>
+              @let params = p.parameters;
+              <p class="profile__muted">
+                @if (params.biologicalSex) {
+                  {{ params.biologicalSex }}
+                }
+                @if (params.isPaediatric) {
+                  · <strong>{{ 'parameters.paediatric' | translate }}</strong>
+                }
+                @if (params.bodySurfaceAreaM2 !== null) {
+                  · {{ 'parameters.bsa' | translate }} {{ params.bodySurfaceAreaM2 }} m²
+                }
+                @if (params.estimatedCreatinineClearanceMlMin !== null) {
+                  · {{ 'parameters.crcl' | translate }} {{ params.estimatedCreatinineClearanceMlMin }} mL/min
+                }
+              </p>
+              <div class="profile__parameter-grid">
+                @for (parameter of params.parameters; track parameter.kind) {
+                  <div class="profile__parameter" [class.profile__parameter--required]="parameter.required">
+                    <span class="profile__muted">{{ 'parameters.kind.' + parameter.kind | translate }}</span>
+                    <strong>
+                      @if (parameter.value !== null) {
+                        {{ parameter.value }} {{ parameter.unit }}
+                      } @else {
+                        {{ 'parameters.notOnChart' | translate }}
+                      }
+                    </strong>
+                    <p-tag [severity]="freshnessTone(parameter)" [value]="parameterAgeLabel(parameter)" />
+                  </div>
+                }
+              </div>
+              @if (params.verificationBlocked) {
+                <p-message severity="error" [closable]="false">
+                  <strong>{{ 'parameters.blocked' | translate }}</strong>
+                  <ul class="profile__flag-list">
+                    @for (reason of params.blockingReasons; track reason) {
+                      <li>{{ reason }}</li>
+                    }
+                  </ul>
+                </p-message>
+              }
+            </section>
+
+            <!-- Still in the pipeline: each opens the review, which is where the work is. -->
+            <section class="profile__panel" aria-labelledby="profile-pending-title">
+              <h2 class="profile__section-title" id="profile-pending-title">{{ 'profile.pending.title' | translate }} ({{ p.pendingOrders.length }})</h2>
+              @if (p.pendingOrders.length) {
+                <ul class="profile__pending">
+                  @for (o of p.pendingOrders; track o.id) {
+                    <li class="profile__pending-row">
+                      <p-tag [severity]="prioritySeverity(o.priority)" [value]="'queue.priorities.' + o.priority | translate" />
+                      <span class="profile__pending-med">{{ o.medicationDisplay }}</span>
+                      <p-tag severity="secondary" [value]="'queue.statuses.' + o.status | translate" />
+                      @if (o.openClarificationCount > 0) {
+                        <p-tag severity="info" [value]="('queue.clarifications' | translate) + ' ' + o.openClarificationCount" />
+                      }
+                      @if (o.isVerifiedForCurrentVersion) {
+                        <p-tag severity="success" [value]="'queue.verified' | translate" />
+                      }
+                      <p-button size="small" [text]="true" icon="pi pi-external-link" [label]="'profile.pending.openInQueue' | translate" [routerLink]="['/queue', o.id]" />
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="profile__muted">{{ 'profile.pending.empty' | translate }}</p>
+              }
+            </section>
+          </div>
+
+          <section class="profile__panel" aria-labelledby="profile-timeline-title">
+            <div class="profile__timeline-head">
+              <h2 class="profile__section-title" id="profile-timeline-title">
+                {{ 'profile.timeline.title' | translate }} <span class="profile__muted">({{ p.timeline.totalCount }})</span>
+              </h2>
+              <div class="profile__filters" role="group" [attr.aria-label]="'profile.timeline.filters' | translate">
+                @for (kind of kinds; track kind) {
+                  <button
+                    type="button"
+                    class="profile__chip"
+                    [class.profile__chip--on]="isKindOn(kind)"
+                    [attr.aria-pressed]="isKindOn(kind)"
+                    (click)="toggleKind(kind)"
+                  >
+                    <i class="pi {{ presentation[kind].icon }}" aria-hidden="true"></i>
+                    {{ 'profile.kinds.' + kind | translate }}
+                  </button>
+                }
+                <p-datepicker [ngModel]="fromDate()" (ngModelChange)="setDates($event, toDate())" dateFormat="yy-mm-dd" [showIcon]="true" [placeholder]="'profile.timeline.from' | translate" [showClear]="true" appendTo="body" inputId="profile-from" />
+                <p-datepicker [ngModel]="toDate()" (ngModelChange)="setDates(fromDate(), $event)" dateFormat="yy-mm-dd" [showIcon]="true" [placeholder]="'profile.timeline.to' | translate" [showClear]="true" appendTo="body" inputId="profile-to" />
+                @if (selectedKinds().size || fromDate() || toDate()) {
+                  <p-button size="small" [text]="true" icon="pi pi-times" [label]="'common.clearFilters' | translate" (onClick)="clearFilters()" />
+                }
+              </div>
+            </div>
+
+            <gl-timeline [entries]="entries()" [ariaLabel]="'profile.timeline.title' | translate" [emptyText]="'profile.timeline.empty' | translate" />
+
+            @if (p.timeline.totalCount > p.timeline.pageNumber * p.timeline.pageSize) {
+              <p-button severity="secondary" [outlined]="true" [label]="'profile.timeline.loadMore' | translate" [loading]="loading()" (onClick)="loadMore()" />
+            }
+          </section>
+        }
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './patient-profile.page.scss',
+})
+export class PatientProfilePage {
+  private readonly route = inject(ActivatedRoute);
+  private readonly service = inject(PatientProfileService);
+  private readonly translate = inject(TranslateService);
+
+  protected readonly kinds = PROFILE_EVENT_KINDS;
+  protected readonly presentation = PROFILE_KIND_PRESENTATION;
+  protected readonly freshnessTone = freshnessTone;
+
+  protected readonly profile = signal<PatientMedicationProfile | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal(false);
+  protected readonly selectedKinds = signal<ReadonlySet<ProfileEventKind>>(new Set());
+  protected readonly fromDate = signal<Date | null>(null);
+  protected readonly toDate = signal<Date | null>(null);
+  /** Pages already fetched, appended by "load more". */
+  protected readonly events = signal<ProfileEvent[]>([]);
+
+  private readonly patientId = signal('');
+  private pageNumber = 1;
+
+  protected readonly entries = computed<TimelineEntry[]>(() =>
+    this.events().map((e) => {
+      const kind = e.kind as ProfileEventKind;
+      const look = PROFILE_KIND_PRESENTATION[kind] ?? { icon: 'pi-circle-fill', tone: 'neutral' as TimelineTone };
+      return {
+        id: e.id,
+        kind: e.kind,
+        kindLabel: this.translate.instant(`profile.kinds.${e.kind}`),
+        icon: look.icon,
+        tone: look.tone,
+        title: e.title,
+        detail: e.detail,
+        status: e.status ? this.statusLabel(e.kind, e.status) : null,
+        at: e.occurredAt,
+        route: toAppRoute(e.route),
+      };
+    }),
+  );
+
+  constructor() {
+    this.route.paramMap.subscribe((params) => {
+      this.patientId.set(params.get('id') ?? '');
+      this.load();
+    });
+  }
+
+  protected isKindOn(kind: ProfileEventKind): boolean {
+    return this.selectedKinds().has(kind);
+  }
+
+  protected toggleKind(kind: ProfileEventKind): void {
+    const next = new Set(this.selectedKinds());
+    if (next.has(kind)) {
+      next.delete(kind);
+    } else {
+      next.add(kind);
+    }
+    this.selectedKinds.set(next);
+    this.load();
+  }
+
+  protected setDates(from: Date | null, to: Date | null): void {
+    this.fromDate.set(from);
+    this.toDate.set(to);
+    this.load();
+  }
+
+  protected clearFilters(): void {
+    this.selectedKinds.set(new Set());
+    this.fromDate.set(null);
+    this.toDate.set(null);
+    this.load();
+  }
+
+  protected loadMore(): void {
+    this.pageNumber += 1;
+    this.fetch(true);
+  }
+
+  protected load(): void {
+    this.pageNumber = 1;
+    this.fetch(false);
+  }
+
+  protected parameterAgeLabel(parameter: PatientParameter): string {
+    if (parameter.freshness === 'Missing') {
+      return this.translate.instant('parameters.missing');
+    }
+    const days = ageInDays(parameter.measuredAt) ?? 0;
+    return this.translate.instant(parameter.freshness === 'Fresh' ? 'parameters.ageFresh' : 'parameters.ageStale', { days });
+  }
+
+  protected alertSeverity(severity: string): 'danger' | 'warn' | 'info' {
+    switch (severity) {
+      case 'Critical':
+      case 'High':
+        return 'danger';
+      case 'Moderate':
+      case 'Medium':
+        return 'warn';
+      default:
+        return 'info';
+    }
+  }
+
+  protected prioritySeverity(priority: string): 'danger' | 'warn' | 'secondary' {
+    switch (priority) {
+      case 'Stat':
+        return 'danger';
+      case 'Urgent':
+        return 'warn';
+      default:
+        return 'secondary';
+    }
+  }
+
+  /** The queue's own status words where the status is an order status; the raw word otherwise. */
+  private statusLabel(kind: string, status: string): string {
+    if (kind === 'order') {
+      const key = `queue.statuses.${status}`;
+      const translated = this.translate.instant(key);
+      return translated === key ? status : translated;
+    }
+    return status;
+  }
+
+  private fetch(append: boolean): void {
+    const id = this.patientId();
+    if (!id) {
+      return;
+    }
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.service
+      .profile(id, {
+        kinds: [...this.selectedKinds()],
+        fromDate: toIsoDate(this.fromDate()),
+        toDate: toIsoDate(this.toDate()),
+        pageNumber: this.pageNumber,
+      })
+      .subscribe({
+        next: (profile) => {
+          this.profile.set(profile);
+          this.events.set(append ? [...this.events(), ...profile.timeline.items] : profile.timeline.items);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.loadError.set(true);
+          this.loading.set(false);
+        },
+      });
+  }
+}

@@ -1,14 +1,22 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { LocalizedNamePipe, PermissionService, SkeletonComponent, StatTileComponent, StatTileTone } from '@greenland/his-shared';
+import {
+  LocalizedNamePipe,
+  PermissionService,
+  SkeletonComponent,
+  StatTileComponent,
+  StatTileTone,
+  TimelineComponent,
+  TimelineEntry,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { Item360, Item360Cover, Item360Lot, StockCoverStatus } from './item.models';
+import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
 
 export type Item360Tab = 'overview' | 'lots' | 'movements' | 'suppliers' | 'documents';
@@ -75,6 +83,7 @@ export function parseTab(value: string | null): Item360Tab {
     LocalizedNamePipe,
     SkeletonComponent,
     StatTileComponent,
+    TimelineComponent,
     ButtonModule,
     TableModule,
     TabsModule,
@@ -271,28 +280,7 @@ export function parseTab(value: string | null): Item360Tab {
 
               <p-tabpanel value="movements">
                 @if (data.movements.length) {
-                  <ol class="item-360__timeline">
-                    @for (m of data.movements; track m.id) {
-                      <li class="item-360__movement" [class.item-360__movement--in]="m.isInbound" [class.item-360__movement--out]="!m.isInbound">
-                        <span class="item-360__movement-marker" aria-hidden="true">
-                          <i class="pi" [class.pi-arrow-down-left]="m.isInbound" [class.pi-arrow-up-right]="!m.isInbound"></i>
-                        </span>
-                        <span class="item-360__movement-body">
-                          <span class="item-360__movement-head">
-                            <strong>{{ movementLabel(m.type) | translate }}</strong>
-                            <span class="item-360__num">{{ m.isInbound ? '+' : '−' }}{{ m.quantity | number: '1.0-4' }}</span>
-                            <span class="item-360__muted">{{ m.warehouseCode }}</span>
-                          </span>
-                          <span class="item-360__muted">
-                            {{ m.occurredAt | date: 'short' }}
-                            @if (m.lotNumber) { · {{ 'item360.lots.number' | translate }} {{ m.lotNumber }} }
-                            @if (m.referenceNumber) { · {{ m.referenceNumber }} }
-                            @if (m.reasonCode) { · {{ m.reasonCode }} }
-                          </span>
-                        </span>
-                      </li>
-                    }
-                  </ol>
+                  <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.tabs.movements' | translate" />
                   <a class="item-360__link" [routerLink]="['/items', data.item.id, 'movement-analysis']">{{ 'item360.movements.analysis' | translate }}</a>
                 } @else {
                   <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
@@ -407,6 +395,11 @@ export class Item360Page {
 
   private readonly itemId = signal<string>('');
 
+  /** The movements as timeline entries: in green, out amber, the ledger's own label for the type. */
+  protected readonly movementEntries = computed<TimelineEntry[]>(() =>
+    (this.data()?.movements ?? []).map((m) => this.toEntry(m)),
+  );
+
   /** The query params every "act on this item" button carries: the item, and the first warehouse it has stock in. */
   protected readonly prefill = computed<Record<string, string>>(() => {
     const data = this.data();
@@ -461,6 +454,22 @@ export class Item360Page {
 
   protected movementLabel(type: string): string {
     return movementLabelKey(type);
+  }
+
+  private toEntry(m: Item360Movement): TimelineEntry {
+    const detail = [m.lotNumber ? `${this.translate.instant('item360.lots.number')} ${m.lotNumber}` : null, m.referenceNumber, m.reasonCode]
+      .filter((x): x is string => !!x)
+      .join(' · ');
+    return {
+      id: m.id,
+      kind: m.type,
+      kindLabel: m.warehouseCode,
+      icon: m.isInbound ? 'pi-arrow-down-left' : 'pi-arrow-up-right',
+      tone: m.isInbound ? 'success' : 'warning',
+      title: `${this.translate.instant(movementLabelKey(m.type))} ${m.isInbound ? '+' : '−'}${m.quantity}`,
+      detail: detail || null,
+      at: m.occurredAt,
+    };
   }
 
   protected lotTone(lot: Item360Lot): 'danger' | 'warn' | 'secondary' {

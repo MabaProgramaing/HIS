@@ -107,7 +107,7 @@ public class GlobalSearchTests : IDisposable
         Assert.Equal($"/pharmacy/queue/{world.OrderId}", order.Route);
         Assert.Contains("Amoxicillin", order.Title);
         var patient = Assert.Single(result.Value.Groups.Single(g => g.Type == "patient").Hits);
-        Assert.Equal($"/pharmacy/patient-medications?patientId={world.PatientId}", patient.Route);
+        Assert.Equal($"/pharmacy/patients/{world.PatientId}/profile", patient.Route);
 
         // Inventory kinds are not consulted for a pharmacy search, whatever the caller may read.
         Assert.DoesNotContain(result.Value.Groups, g => g.Type == "item");

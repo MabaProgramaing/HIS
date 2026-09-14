@@ -3,6 +3,38 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-065 · Patient medication profile v2: flags, parameters card, pending orders and a timeline · 2026-09-14
+
+- `/patients/:id/profile` in pharmacy is one page per patient. Pinned at the top, before anything
+  else: active allergies from the EMR record, active decision-support alerts, and the high-alert,
+  controlled and restricted-antimicrobial medications among the open orders — with an explicit
+  notice when decision support has no active rules at all. Then the HIS-055 parameters card (the
+  review page's own reading, with the renal/hepatic needs of every open order applied), the
+  orders still in the pipeline each with "Open in queue", and a timeline of everything pharmacy
+  did for the patient — orders, verifications, clarifications, dispenses, deliveries, reversals,
+  returns, interventions — newest first, filtered by kind chips and a date window, paged with
+  "load more", each entry a link into the order review. Reached from the patient-medications page
+  ("Open full profile") and from palette patient hits.
+- The timeline is the new shared `gl-timeline` (tokens only, RTL through logical properties, a
+  link only where there is somewhere to go); Item 360's movements now use it too.
+- Backend: `GetPatientMedicationProfileQuery` (`GET pharmacy/patients/{id}/profile?kinds=&fromDate=
+  &toDate=&pageNumber=&pageSize=`; `pharmacy:orders:read`) unions the existing read models —
+  each bounded to the latest 200 — and filters, sorts and pages in memory; flags and alerts are
+  read, never re-derived (spec §17/§19). No new tables.
+- Files: `Features/Pharmacy/PatientProfile/PatientMedicationProfileFeature.cs` (new),
+  `Controllers/Pharmacy/PatientMedicationProfileController.cs` (new), `PharmacySearchProviders`
+  (patient hit → profile), tests `PatientMedicationProfileTests` (3: union + flags + pending,
+  filters + paging, not-found) + GlobalSearchTests route; his-shared
+  `ui/timeline/timeline.component.{ts,scss,spec.ts}` (new, exported); his-pharmacy
+  `patient-profile/{patient-profile.models,patient-profile.service,patient-profile.page(+scss,spec)}.ts`
+  (new), `app.routes.ts`, `patient-medications.page.ts` (profile button), i18n en/ar
+  `profile.*`, `patientMeds.openProfile`; his-inventory `item-360.page.{ts,scss}` (movements on
+  `gl-timeline`).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~PatientMedication|FullyQualifiedName~Pharmacy"` 208/208; `npx nx run-many -t lint test
+  -p his-shared his-pharmacy` 80 / 42 (+ his-inventory 97 for the timeline reuse), lint clean; production
+  builds his-pharmacy 642.03 kB, his-inventory 661.94 kB.
+
 ## HIS-064 · Item 360: one page per item with balances, lots, movements, suppliers, cover, documents and recalls · 2026-09-14
 
 - `/items/:id/360` shows everything about an item on one page: a sticky header with the identity,
