@@ -75,7 +75,7 @@ public class GlobalSearchTests : IDisposable
             .Groups.Single(g => g.Type == "lot");
         var hit = Assert.Single(lots.Hits);
         Assert.StartsWith("LOT-4471 — ITEM-1", hit.Title);
-        Assert.Equal($"/inventory/items/{world.ItemId}?lot=LOT-4471", hit.Route);
+        Assert.Equal($"/inventory/items/{world.ItemId}/360?lot=LOT-4471", hit.Route);
 
         // A literal percent sign is a character, not "anything".
         var none = await Handler().Handle(new GlobalSearchQuery("%%"), CancellationToken.None);

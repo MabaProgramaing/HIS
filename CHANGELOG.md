@@ -3,6 +3,38 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-064 · Item 360: one page per item with balances, lots, movements, suppliers, cover, documents and recalls · 2026-09-14
+
+- `/items/:id/360` shows everything about an item on one page: a sticky header with the identity,
+  the key figures (on hand, available, quarantined, lots expiring within 90 days, open documents,
+  open recalls) and the actions that pre-fill the forms behind them — **Order** (purchase order
+  with the item, its warehouse and, from a supplier row, that supplier), **Adjust**, **Transfer**,
+  **Print label** (the barcodes page on its labels tab with the item chosen) — plus a link to the
+  master-data form; then tabs: Overview (stock by warehouse / location / status, days of cover
+  against reorder point, par and lead time per warehouse, recalls), Lots (expiry, days left,
+  stock, blocked/expired/expiring-soon), Movements (a timeline of the last 50, in/out), Suppliers
+  (catalogue price, last receipt cost, lead time, preferred), Documents (open purchase-order lines
+  and announced shipments with outstanding quantities). Item list rows now open the 360 (editing
+  is its own button), and palette hits for items and lots land here (`?lot=` opens the lots tab
+  with the row marked).
+- Backend: `GetItem360Query` (`GET inventory/items/{id}/360`; `inventory:items:read`,
+  facility-scoped through the warehouse — recalls stay estate-wide) reads grouped sub-queries:
+  balances as one GROUP BY, lots with a correlated SUM and warehouse COUNT, the last receipts per
+  supplier from a bounded read, StockCoverReader per warehouse with par levels, open PO lines and
+  announced ASN lines as joins. The response carries a weak ETag over the parts that change; the
+  controller answers 304 to a matching If-None-Match. No new tables.
+- Files: `Features/Inventory/Items/Queries/GetItem360/GetItem360Query.cs` (new; DTOs, handler,
+  `Item360Reader`), `ItemsController` (`/360` with ETag), `InventorySearchProviders` (item and lot
+  routes → 360), tests `Features/Inventory/Items/Item360Tests` (5, Postgres: shape, figures,
+  facility narrowing, ETag stability, not-found) + GlobalSearchTests route; his-inventory
+  `items/item-360.page.{ts,scss,spec.ts}` (new), `item.models.ts`, `item.service.ts`
+  (`get360`), `routes/items.routes.ts`, `item-list.page.ts` (row → 360, Edit button),
+  `adjustment-form` / `warehouse-transfer-form` (`?itemId=&warehouseId=` prefill),
+  `barcode.page.ts` (`?tab=&itemId=`), i18n en/ar `item360.*`, `items.list.edit`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Item360|FullyQualifiedName~Items"` 74/74 (with ~GlobalSearch); `npx nx run-many -t lint test build -p
+  his-inventory --configuration=production` lint clean, 97/97, 661.94 kB.
+
 ## HIS-066 · Notification centre in the shell: bell, grouped inbox, mark-read, deep links, per-category preferences · 2026-09-14
 
 - Every app shell now has a bell (`gl-notification-bell`) with the unread count, polled every 60 s

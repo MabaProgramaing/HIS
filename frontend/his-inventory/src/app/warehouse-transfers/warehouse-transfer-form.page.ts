@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
@@ -172,6 +172,7 @@ export class WarehouseTransferFormPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
@@ -203,6 +204,20 @@ export class WarehouseTransferFormPage {
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    this.applyPrefill();
+  }
+
+  /** Item 360's "Transfer" (HIS-064) arrives with the item and its warehouse (the source) in the URL. */
+  private applyPrefill(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    const warehouseId = params.get('warehouseId');
+    if (warehouseId) {
+      this.form.patchValue({ sourceWarehouseId: warehouseId });
+    }
+    if (itemId) {
+      this.lines.at(0).patchValue({ itemId });
+    }
   }
 
   protected itemLabel(item: Item | undefined): string {

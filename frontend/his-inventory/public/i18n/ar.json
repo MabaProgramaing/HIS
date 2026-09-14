@@ -545,7 +545,8 @@
       "loadMore": "تحميل المزيد",
       "emptyTitle": "لا توجد أصناف",
       "emptySubtitle": "جرّب بحثًا مختلفًا، أو أنشئ صنفًا جديدًا للبدء.",
-      "loadError": "فشل تحميل الأصناف."
+      "loadError": "فشل تحميل الأصناف.",
+      "edit": "تعديل"
     },
     "form": {
       "backToItems": "العودة إلى الأصناف",
@@ -3098,6 +3099,98 @@
       "sla-reminder": "تذكيرات اتفاقية الخدمة",
       "escalation": "التصعيدات",
       "system": "النظام"
+    }
+  },
+  "item360": {
+    "loadError": "تعذّر تحميل الصنف.",
+    "lotTracked": "يتتبّع الدفعات",
+    "lastMovement": "آخر حركة",
+    "actions": {
+      "order": "طلب شراء",
+      "adjust": "تسوية",
+      "transfer": "تحويل",
+      "printLabel": "طباعة ملصق",
+      "edit": "تعديل الصنف"
+    },
+    "tiles": {
+      "onHand": "المتوفر",
+      "warehouses": "مستودعات",
+      "available": "المتاح",
+      "quarantined": "في الحجر",
+      "expiringLots": "دفعات تنتهي خلال {{days}} يوماً",
+      "openDocuments": "مستندات مفتوحة",
+      "openRecalls": "استدعاءات مفتوحة"
+    },
+    "tabs": {
+      "overview": "نظرة عامة",
+      "lots": "الدفعات",
+      "movements": "الحركات",
+      "suppliers": "الموردون",
+      "documents": "المستندات"
+    },
+    "balances": {
+      "title": "المخزون حسب المستودع",
+      "warehouse": "المستودع",
+      "location": "الموقع",
+      "quantity": "الكمية",
+      "empty": "لا مخزون ضمن نطاقك."
+    },
+    "cover": {
+      "title": "أيام التغطية",
+      "rate": "المعدل",
+      "day": "يوم",
+      "days": "يوماً",
+      "reorderPoint": "إعادة الطلب عند",
+      "par": "الحد المعياري",
+      "leadTime": "مدة التوريد",
+      "openReplenishment": "فتح إعادة التزويد",
+      "empty": "لا يحتفظ أي مستودع بهذا الصنف.",
+      "status": {
+        "Unknown": "لا استهلاك",
+        "Covered": "مغطّى",
+        "Tight": "محدود",
+        "Short": "نقص"
+      }
+    },
+    "recalls": {
+      "title": "الاستدعاءات",
+      "blockedLots": "دفعات محظورة"
+    },
+    "lots": {
+      "number": "الدفعة",
+      "expiry": "الانتهاء",
+      "onHand": "المتوفر",
+      "warehouses": "المستودعات",
+      "empty": "لا دفعات مسجّلة لهذا الصنف.",
+      "blocked": "محظورة (استدعاء)",
+      "expired": "منتهية",
+      "expiringSoon": "قريبة الانتهاء",
+      "ok": "سليمة"
+    },
+    "movements": {
+      "analysis": "فتح تحليل الحركات",
+      "empty": "لا حركات ضمن نطاقك."
+    },
+    "suppliers": {
+      "supplier": "المورد",
+      "leadTime": "مدة التوريد",
+      "catalogPrice": "سعر الكتالوج",
+      "lastReceiptCost": "تكلفة آخر استلام",
+      "preferred": "مفضّل",
+      "catalog": "الكتالوج",
+      "empty": "لا يدرج أي مورد هذا الصنف."
+    },
+    "documents": {
+      "kind": "النوع",
+      "number": "الرقم",
+      "quantity": "الكمية",
+      "outstanding": "المتبقي",
+      "expected": "المتوقع",
+      "empty": "لا شيء مطلوب أو معلن عنه.",
+      "kinds": {
+        "purchase-order": "أمر شراء",
+        "asn": "إشعار شحنة"
+      }
     }
   }
 }

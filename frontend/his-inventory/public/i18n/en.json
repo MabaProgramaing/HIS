@@ -545,7 +545,8 @@
       "loadMore": "Load more",
       "emptyTitle": "No items found",
       "emptySubtitle": "Try a different search, or create a new item to get started.",
-      "loadError": "Failed to load items."
+      "loadError": "Failed to load items.",
+      "edit": "Edit"
     },
     "form": {
       "backToItems": "Back to Items",
@@ -3098,6 +3099,98 @@
       "sla-reminder": "SLA reminders",
       "escalation": "Escalations",
       "system": "System"
+    }
+  },
+  "item360": {
+    "loadError": "The item could not be loaded.",
+    "lotTracked": "lot-tracked",
+    "lastMovement": "last movement",
+    "actions": {
+      "order": "Order",
+      "adjust": "Adjust",
+      "transfer": "Transfer",
+      "printLabel": "Print label",
+      "edit": "Edit item"
+    },
+    "tiles": {
+      "onHand": "On hand",
+      "warehouses": "warehouses",
+      "available": "Available",
+      "quarantined": "Quarantined",
+      "expiringLots": "Lots expiring in {{days}} d",
+      "openDocuments": "Open documents",
+      "openRecalls": "Open recalls"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "lots": "Lots",
+      "movements": "Movements",
+      "suppliers": "Suppliers",
+      "documents": "Documents"
+    },
+    "balances": {
+      "title": "Stock by warehouse",
+      "warehouse": "Warehouse",
+      "location": "Location",
+      "quantity": "Quantity",
+      "empty": "No stock anywhere in your scope."
+    },
+    "cover": {
+      "title": "Days of cover",
+      "rate": "rate",
+      "day": "day",
+      "days": "days",
+      "reorderPoint": "reorder at",
+      "par": "par",
+      "leadTime": "lead time",
+      "openReplenishment": "Open replenishment",
+      "empty": "No warehouse holds this item.",
+      "status": {
+        "Unknown": "No consumption",
+        "Covered": "Covered",
+        "Tight": "Tight",
+        "Short": "Short"
+      }
+    },
+    "recalls": {
+      "title": "Recalls",
+      "blockedLots": "lots blocked"
+    },
+    "lots": {
+      "number": "Lot",
+      "expiry": "Expiry",
+      "onHand": "On hand",
+      "warehouses": "Warehouses",
+      "empty": "No lots recorded for this item.",
+      "blocked": "Blocked (recall)",
+      "expired": "Expired",
+      "expiringSoon": "Expiring soon",
+      "ok": "OK"
+    },
+    "movements": {
+      "analysis": "Open movement analysis",
+      "empty": "No movements in your scope."
+    },
+    "suppliers": {
+      "supplier": "Supplier",
+      "leadTime": "Lead time",
+      "catalogPrice": "Catalogue price",
+      "lastReceiptCost": "Last receipt cost",
+      "preferred": "Preferred",
+      "catalog": "Catalogue",
+      "empty": "No supplier lists this item."
+    },
+    "documents": {
+      "kind": "Kind",
+      "number": "Number",
+      "quantity": "Quantity",
+      "outstanding": "Outstanding",
+      "expected": "Expected",
+      "empty": "Nothing on order or announced.",
+      "kinds": {
+        "purchase-order": "Purchase order",
+        "asn": "Shipment notice"
+      }
     }
   }
 }
