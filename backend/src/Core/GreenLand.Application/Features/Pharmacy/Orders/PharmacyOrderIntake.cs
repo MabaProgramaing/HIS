@@ -77,7 +77,7 @@ internal static class PharmacyOrderIntake
         // has already been dispensed intact (spec §15).
         if (order.Status is MedicationOrderStatus.Discontinued or MedicationOrderStatus.Cancelled)
         {
-            existing.Cancel();
+            existing.Cancel(receivedAt);
             return;
         }
 
@@ -88,6 +88,7 @@ internal static class PharmacyOrderIntake
             return;
 
         existing.ApplyAmendment(
+            receivedAt,
             display,
             order.Route,
             order.StartDate,

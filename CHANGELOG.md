@@ -3,6 +3,52 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-062 · Pharmacy queue board: the dispensing pipeline as columns with SLA timers, drag and bulk actions · 2026-09-14
+
+- Pharmacists can run the day from a board (`/queue/board`, toggled from the queue table and
+  remembered per browser): one column per stage — New → Verifying → Preparing → Ready →
+  Delivered — read off the order status, not a second state machine. A card shows patient,
+  medication, priority, how long it has sat in its stage and the stage SLA for its priority; it
+  turns red when the SLA is breached, the column header counts the late ones, and the board
+  refreshes every 30 s while the tab is visible.
+- Drag is the corresponding domain transition (`MoveQueueOrdersCommand`): New → Verifying starts
+  the review, Preparing → Ready marks it prepared, a second drop on Ready marks it for pickup. A
+  column that needs a decision the board cannot make is refused per order with the state
+  machine's own words in a toast — Preparing needs a pharmacist's verification of the current
+  order version, Delivered a finalized dispense, and nothing returns to New but an amendment. The
+  same moves are buttons on each card, so the board is keyboard-operable without dragging.
+- Multi-select → **Verify** (`BulkVerifyQueueOrdersCommand`: signs only orders with nothing in
+  their safety context to read — mapped medication, no decision-support finding, no allergy on
+  file, not controlled / high-alert / hazardous, no formulary approval or antimicrobial
+  restriction, no open clarification, no LASA sibling, no stale parameter, and decision support
+  available — everything else is refused to the review screen), **Mark ready**, and **Print
+  labels** (the labels page walks the selected delivered orders with `?next=`).
+- The stage clock is a new `PharmacyOrder.StatusChangedAt`, written in the one place a status
+  changes and untouched by a priority re-grade or routing; every transition now takes its
+  timestamp explicitly. Stage SLAs per priority live in `Pharmacy:QueueSla` (defaults: STAT
+  5/10/15/15 min, urgent 15/30/45/60, routine 60/120/240/480; null = never late). The board is
+  facility-scoped through the location's warehouse (unrouted orders stay visible everywhere;
+  `pharmacy:orders:cross-facility:read` lifts it, seeded to Pharmacy Manager); moving cards is
+  `pharmacy:orders:progress` (Pharmacist, Pharmacy Technician).
+- Files: `Domain/Entities/Pharmacy/PharmacyOrder.cs` (StatusChangedAt, `at` on every transition),
+  migration `20260914161131_AddPharmacyOrderStatusChangedAt` (backfilled from UpdatedAt/ReceivedAt),
+  `Features/Pharmacy/Orders/PharmacyQueueBoardFeature.cs` (new: QueueStage/QueueStages,
+  GetQueueBoardQuery, MoveQueueOrdersCommand, BulkVerifyQueueOrdersCommand, IPharmacyFacilityScopedQuery),
+  `PatientParameterPolicy.cs` (QueueSlaOptions), `PharmacyDispensingController`
+  (`GET pharmacy/orders/board`, `POST …/board/move`, `POST …/board/verify`), `IdentitySeeder`,
+  callers in Dispense/Reversal/Return/Intake/Verification features; tests
+  `PharmacyQueueBoardReadTests` (4, Postgres incl. the GROUP BY shape), `PharmacyQueueBoardTests` (4:
+  drag refusal, transitions + stage clock, verified-then-preparing, bulk verify), Domain
+  `PharmacyOrderTests` (+1); `docs/backend/Pharmacy/roles.md`. Frontend his-pharmacy:
+  `queue/queue-board.page.{ts,scss,spec.ts}` (new; cdk drag-drop), `queue-view.{ts,spec.ts}` (new),
+  `queue.page.ts` (view toggle + remembered redirect), `dispense-labels.page.ts` (`?next=` queue,
+  route-reuse safe), `queue.models.ts`, `queue.service.ts`, `app.routes.ts`, i18n en/ar `board.*`,
+  `queue.view*`, `labels.nextOrder`, `common.retry`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Queue|FullyQualifiedName~Dispens"` 70/70; Domain
+  `~PharmacyOrder` 21/21; `npx nx run-many -t lint test build -p his-pharmacy
+  --configuration=production` — 38/38 specs, lint clean, 639.07 kB initial.
+
 ## HIS-061 · Inventory dashboard v2: tiles that drill down, a days-of-cover heatmap and the alert feed · 2026-09-14
 
 - The inventory dashboard now answers "what needs me today". Seven tiles — stock-outs, below

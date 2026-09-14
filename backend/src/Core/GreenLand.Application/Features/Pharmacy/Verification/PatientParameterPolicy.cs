@@ -28,6 +28,35 @@ public sealed class PharmacyOptions
     /// than pretending the dispense never happened.
     /// </summary>
     public int DispenseReversalWindowHours { get; set; } = 24;
+
+    /// <summary>How long an order may sit in each board stage before it is late, per priority (HIS-062).</summary>
+    public QueueSlaOptions QueueSla { get; set; } = new();
+}
+
+/// <summary>
+/// The queue board's stage SLAs (HIS-062): minutes an order may spend in a stage before its card
+/// turns red, per priority. STAT is minutes, routine is hours; a hospital sets its own in
+/// configuration. A stage with no figure is never late.
+/// </summary>
+public sealed class QueueSlaOptions
+{
+    public StageSlaMinutes Stat { get; set; } = new() { New = 5, Verifying = 10, Preparing = 15, Ready = 15 };
+
+    public StageSlaMinutes Urgent { get; set; } = new() { New = 15, Verifying = 30, Preparing = 45, Ready = 60 };
+
+    public StageSlaMinutes Routine { get; set; } = new() { New = 60, Verifying = 120, Preparing = 240, Ready = 480 };
+}
+
+/// <summary>Minutes allowed per board stage; null means no limit.</summary>
+public sealed class StageSlaMinutes
+{
+    public int? New { get; set; }
+
+    public int? Verifying { get; set; }
+
+    public int? Preparing { get; set; }
+
+    public int? Ready { get; set; }
 }
 
 /// <summary>

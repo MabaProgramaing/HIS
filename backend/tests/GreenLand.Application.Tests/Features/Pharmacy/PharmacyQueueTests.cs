@@ -55,7 +55,7 @@ public class PharmacyQueueTests : IDisposable
         var cancelled = await AddOrderAsync(context, "Cancelled", OrderPriority.Routine, _clock.UtcNow);
 
         var order = await _fixture.DbContext.PharmacyOrders.FindAsync(cancelled);
-        order!.Cancel();
+        order!.Cancel(DateTimeOffset.UtcNow);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
@@ -99,6 +99,7 @@ public class PharmacyQueueTests : IDisposable
 
         var order = await _fixture.DbContext.PharmacyOrders.FindAsync(orderId);
         order!.ApplyAmendment(
+            DateTimeOffset.UtcNow,
             "Amended 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1), order.MedicationConceptId,
             "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
         await _fixture.DbContext.SaveChangesAsync();

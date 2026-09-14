@@ -321,8 +321,8 @@ public class ReturnPipelineTests : IDisposable
             medicationOrder.Id, patient.Id, encounter.Id, "Amoxicillin 500 mg", MedicationRoute.Oral,
             new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id, requestedQuantity: requestedQuantity);
         order.AssignToLocation(location.Id);
-        order.MarkReadyForPreparation();
-        order.RecordDispensed(dispensedQuantity);
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
+        order.RecordDispensed(dispensedQuantity, DateTimeOffset.UtcNow);
         _fixture.DbContext.PharmacyOrders.Add(order);
 
         var dispense = Dispense.Create(

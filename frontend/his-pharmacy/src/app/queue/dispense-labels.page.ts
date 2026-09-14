@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -16,6 +16,13 @@ import { renderGs1DataMatrixSvg } from './dispense-label-code';
 import { Dispense, DispenseLabel, DispenseLabelSheet } from './queue.models';
 import { QueueService } from './queue.service';
 
+function parseNext(raw: string | null): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+}
+
 /**
  * Printable dispense labels (spec §26, HIS-053): one label per dispense line, sized by the chosen
  * template, with a GS1 DataMatrix the ward can scan back to the line.
@@ -23,7 +30,8 @@ import { QueueService } from './queue.service';
  * The browser prints. `@media print` keeps only the sheet, so what comes out of the printer is the
  * labels at their template size and nothing else. Reached from the review page's dispense history
  * (`/dispenses/:id/labels`) or from a queue row (`/queue/:orderId/labels`, which takes the order's
- * latest dispense and lets the user pick another).
+ * latest dispense and lets the user pick another). The board's bulk print (HIS-062) arrives with
+ * `?next=<order ids>`: the orders still to print, stepped through with "Next order".
  */
 @Component({
   selector: 'his-pharmacy-dispense-labels-page',
@@ -66,6 +74,15 @@ import { QueueService } from './queue.service';
               <p-button [text]="true" icon="pi pi-arrow-left" [label]="'labels.backToReview' | translate" [routerLink]="['/queue', orderId]" />
             }
             <p-button icon="pi pi-print" [label]="'labels.print' | translate" [disabled]="!printable().length" (onClick)="print()" />
+            @if (nextOrders().length > 0) {
+              <p-button
+                icon="pi pi-arrow-right"
+                iconPos="right"
+                severity="secondary"
+                [label]="('labels.nextOrder' | translate) + ' (' + nextOrders().length + ')'"
+                (onClick)="nextOrder()"
+              />
+            }
           </div>
         </header>
 
@@ -204,6 +221,7 @@ import { QueueService } from './queue.service';
 })
 export class DispenseLabelsPage {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly queueService = inject(QueueService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
@@ -212,6 +230,8 @@ export class DispenseLabelsPage {
   /** Set when the page was reached from a queue row: the order whose dispenses are offered. */
   protected readonly orderId = signal<string | null>(null);
   protected readonly dispenseId = signal<string | null>(null);
+  /** Orders queued behind this one by the board's bulk print. */
+  protected readonly nextOrders = signal<string[]>([]);
   protected readonly dispenses = signal<Dispense[]>([]);
   protected readonly templateId = signal<string | null>(null);
   protected readonly sheet = signal<DispenseLabelSheet | null>(null);
@@ -231,16 +251,23 @@ export class DispenseLabelsPage {
   private readonly codes = new Map<string, SafeHtml>();
 
   constructor() {
-    const orderId = this.route.snapshot.paramMap.get('orderId');
-    const dispenseId = this.route.snapshot.paramMap.get('id');
+    // Read on every navigation, not once: "Next order" lands on this same route and the component
+    // is reused, so a snapshot taken in the constructor would print the first order forever.
+    this.route.paramMap.subscribe((params) => {
+      const orderId = params.get('orderId');
+      const dispenseId = params.get('id');
+      this.nextOrders.set(parseNext(this.route.snapshot.queryParamMap.get('next')));
+      this.sheet.set(null);
+      this.excluded.set(new Set());
 
-    if (orderId) {
-      this.orderId.set(orderId);
-      this.loadOrderDispenses(orderId);
-    } else if (dispenseId) {
-      this.dispenseId.set(dispenseId);
-      this.load();
-    }
+      if (orderId) {
+        this.orderId.set(orderId);
+        this.loadOrderDispenses(orderId);
+      } else if (dispenseId) {
+        this.dispenseId.set(dispenseId);
+        this.load();
+      }
+    });
 
     // Re-render the codes' text direction-independent content only once per label.
     toObservable(this.sheet).subscribe(() => this.codes.clear());
@@ -286,6 +313,15 @@ export class DispenseLabelsPage {
 
   protected print(): void {
     window.print();
+  }
+
+  /** The next order of the bulk print, with the rest still queued behind it. */
+  protected nextOrder(): void {
+    const [next, ...rest] = this.nextOrders();
+    if (!next) {
+      return;
+    }
+    void this.router.navigate(['/queue', next, 'labels'], { queryParams: rest.length ? { next: rest.join(',') } : {} });
   }
 
   private loadOrderDispenses(orderId: string): void {

@@ -308,7 +308,7 @@ public class HighAlertDispensingTests : IDisposable
             medicationOrder.Id, patient.Id, encounter.Id, "Amoxicillin 500 mg", MedicationRoute.Oral,
             new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id);
         order.AssignToLocation(location.Id);
-        order.MarkReadyForPreparation();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         _fixture.DbContext.PharmacyOrders.Add(order);
 
         _fixture.DbContext.PharmacyVerifications.Add(PharmacyVerification.Create(

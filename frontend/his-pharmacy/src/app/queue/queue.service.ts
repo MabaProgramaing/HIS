@@ -24,6 +24,9 @@ import {
   OrderPriority,
   PharmacyOrderStatus,
   PharmacyQueueItem,
+  QueueBoard,
+  QueueBoardActionResult,
+  QueueStage,
   PharmacyVerification,
   PrescriberClarification,
   VerificationContext,
@@ -57,6 +60,25 @@ export class QueueService {
       search: options.search ?? undefined,
       limit: options.limit ?? 200,
     });
+  }
+
+  /** The dispensing pipeline as five columns with true counts and SLA state (HIS-062). */
+  board(options: { pharmacyLocationId?: string | null; search?: string | null; cardsPerStage?: number } = {}): Observable<QueueBoard> {
+    return this.apiClient.get<QueueBoard>('/pharmacy/orders/board', {
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      search: options.search || undefined,
+      cardsPerStage: options.cardsPerStage ?? 50,
+    });
+  }
+
+  /** A card (or a selection) dropped in another column; refused per order where the state machine or a decision says no. */
+  moveOrders(pharmacyOrderIds: string[], targetStage: QueueStage): Observable<QueueBoardActionResult> {
+    return this.apiClient.post<QueueBoardActionResult>('/pharmacy/orders/board/move', { pharmacyOrderIds, targetStage });
+  }
+
+  /** Verify a selection: only what has nothing in its safety context to read; the rest go to the review screen. */
+  bulkVerify(pharmacyOrderIds: string[]): Observable<QueueBoardActionResult> {
+    return this.apiClient.post<QueueBoardActionResult>('/pharmacy/orders/board/verify', { pharmacyOrderIds });
   }
 
   get(id: string): Observable<PharmacyQueueItem> {

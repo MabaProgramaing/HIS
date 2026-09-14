@@ -429,7 +429,7 @@ public sealed class FinalizeDispenseCommandHandler(
         dbContext.DispenseLines.AddRange(lines);
 
         var totalQuantity = lines.Sum(l => l.Quantity);
-        order.RecordDispensed(totalQuantity);
+        order.RecordDispensed(totalQuantity, clock.UtcNow);
 
         dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
 

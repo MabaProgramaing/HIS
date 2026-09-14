@@ -19,7 +19,8 @@
     "no": "No",
     "english": "English",
     "arabic": "Arabic",
-    "readOnlyNotice": "You have read-only access to this screen."
+    "readOnlyNotice": "You have read-only access to this screen.",
+    "retry": "Retry"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -334,7 +335,10 @@
       "Rejected": "Rejected",
       "OnHold": "On hold",
       "Cancelled": "Cancelled"
-    }
+    },
+    "view": "Queue view",
+    "viewBoard": "Board",
+    "viewTable": "Table"
   },
   "review": {
     "title": "Order review",
@@ -986,7 +990,8 @@
     "substitution": "Substituted",
     "noDispense": "This order has no dispense to print labels for.",
     "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
-    "loadError": "The labels could not be loaded."
+    "loadError": "The labels could not be loaded.",
+    "nextOrder": "Next order"
   },
   "parameters": {
     "title": "Patient parameters",
@@ -1044,5 +1049,47 @@
     "replayedToast": "This cycle was already filled; showing its {{count}} fill(s).",
     "loadError": "The cycle fill could not be loaded.",
     "fillError": "The cycle fill was not applied."
+  },
+  "board": {
+    "title": "Dispensing board",
+    "subtitle": "The pipeline as columns: drag a card to move it, select cards to act on several at once. Refreshes every 30 seconds.",
+    "updatedAt": "updated",
+    "searchPlaceholder": "Search medication, MRN or surname",
+    "inStage": "in this stage",
+    "emptyColumn": "Nothing here",
+    "minutesShort": "min",
+    "hoursShort": "h",
+    "select": "Select",
+    "loadError": "The board could not be loaded.",
+    "moveError": "The move could not be sent.",
+    "verifyError": "The verification could not be sent.",
+    "moved": "moved",
+    "verified": "verified",
+    "refused": "Refused by the state machine.",
+    "refusedCount": "refused",
+    "legend": {
+      "late": "Late",
+      "onTime": "Within SLA"
+    },
+    "stages": {
+      "New": "New",
+      "Verifying": "Verifying",
+      "Preparing": "Preparing",
+      "Ready": "Ready",
+      "Delivered": "Delivered"
+    },
+    "actions": {
+      "startReview": "Start review",
+      "markPrepared": "Prepared",
+      "readyForPickup": "Ready for pickup"
+    },
+    "bulk": {
+      "title": "Selection actions",
+      "selected": "selected",
+      "verify": "Verify",
+      "markReady": "Mark ready",
+      "printLabels": "Print labels",
+      "clear": "Clear"
+    }
   }
 }

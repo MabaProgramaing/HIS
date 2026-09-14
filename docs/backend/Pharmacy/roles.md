@@ -14,6 +14,8 @@ the implementation plan's separation of duties — **nobody checks their own wor
 | `pharmacy:formulary:read` / `:govern` | – | ✓ / – | ✓ / ✓ | – |
 | `pharmacy:alternatives:read` / `:write` | – | ✓ / – | ✓ / ✓ | – |
 | `pharmacy:orders:read` / `:manage` | ✓ / – | ✓ / ✓ | ✓ / – | ✓ / – |
+| `pharmacy:orders:progress` (board moves, HIS-062) | ✓ | ✓ | – | – |
+| `pharmacy:orders:cross-facility:read` (board across sites, HIS-062) | – | – | ✓ | – |
 | `pharmacy:verification:read` / `:perform` | – | ✓ / ✓ | ✓ / – | ✓ / – |
 | `pharmacy:dispensing:read` | ✓ | ✓ | ✓ | – |
 | `pharmacy:dispensing:dispense` (finalize) | – | ✓ | – | – |

@@ -705,3 +705,70 @@ export interface WardSummary {
   nameAr: string | null;
   isActive: boolean;
 }
+
+// ---- Queue board (HIS-062) ------------------------------------------------------------------
+
+/** The five columns of the board: a reading of the order status, not a second state machine. */
+export type QueueStage = 'New' | 'Verifying' | 'Preparing' | 'Ready' | 'Delivered';
+
+export const QUEUE_STAGES: readonly QueueStage[] = ['New', 'Verifying', 'Preparing', 'Ready', 'Delivered'];
+
+export interface QueueBoardCard {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationDisplay: string;
+  doseDisplay: string | null;
+  frequencyDisplay: string | null;
+  priority: OrderPriority;
+  status: PharmacyOrderStatus;
+  stage: QueueStage;
+  orderVersion: number;
+  receivedAt: string;
+  statusChangedAt: string;
+  ageMinutes: number;
+  stageMinutes: number;
+  slaMinutes: number | null;
+  isSlaBreached: boolean;
+  pharmacyLocationId: string | null;
+  pharmacyLocationName: string | null;
+  medicationConceptId: string | null;
+  isControlled: boolean;
+  isHighAlert: boolean;
+  isVerifiedForCurrentVersion: boolean;
+  openClarificationCount: number;
+  remainingQuantity: number | null;
+}
+
+export interface QueueBoardStage {
+  stage: QueueStage;
+  count: number;
+  breachedCount: number;
+  cards: QueueBoardCard[];
+}
+
+export interface QueueBoardSla {
+  priority: OrderPriority;
+  stage: QueueStage;
+  minutes: number | null;
+}
+
+export interface QueueBoard {
+  stages: QueueBoardStage[];
+  sla: QueueBoardSla[];
+  generatedAt: string;
+}
+
+export interface QueueBoardActionOutcome {
+  pharmacyOrderId: string;
+  succeeded: boolean;
+  code: string | null;
+  message: string | null;
+}
+
+export interface QueueBoardActionResult {
+  outcomes: QueueBoardActionOutcome[];
+  succeededCount: number;
+  refusedCount: number;
+}

@@ -105,7 +105,13 @@ describe('DispenseLabelsPage (HIS-053)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap(params)),
+            snapshot: { paramMap: convertToParamMap(params), queryParamMap: convertToParamMap({}) },
+          },
+        },
         { provide: QueueService, useValue: { dispenseLabels, dispenses } },
         { provide: ToastService, useValue: { error: jest.fn() } },
         {

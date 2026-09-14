@@ -591,7 +591,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         await unitOfWork.Repository<PharmacyVerification>().AddAsync(verification, cancellationToken);
         dbContext.VerificationIssues.AddRange(issues);
 
-        ApplyOutcomeToOrder(order, request.Outcome);
+        ApplyOutcomeToOrder(order, request.Outcome, now);
         verification.RaiseVerified(order.PatientId);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -603,22 +603,22 @@ public sealed class VerifyPharmacyOrderCommandHandler(
     /// Moves the fulfilment queue in step with the clinical decision. The decision itself lives on the
     /// verification record; this is only where the order goes next (spec §16, §24).
     /// </summary>
-    private static void ApplyOutcomeToOrder(PharmacyOrder order, VerificationOutcome outcome)
+    private static void ApplyOutcomeToOrder(PharmacyOrder order, VerificationOutcome outcome, DateTimeOffset at)
     {
         switch (outcome)
         {
             case VerificationOutcome.Verified:
             case VerificationOutcome.VerifiedWithIntervention:
-                order.MarkReadyForPreparation();
+                order.MarkReadyForPreparation(at);
                 break;
             case VerificationOutcome.ClarificationRequired:
-                order.MarkAwaitingClarification();
+                order.MarkAwaitingClarification(at);
                 break;
             case VerificationOutcome.NotVerified:
-                order.MarkRejected();
+                order.MarkRejected(at);
                 break;
             case VerificationOutcome.OnHold:
-                order.MarkOnHold();
+                order.MarkOnHold(at);
                 break;
         }
     }
@@ -721,7 +721,7 @@ public sealed class RaiseClarificationCommandHandler(
         clarification.RaiseRaised(order.PatientId);
 
         // An order waiting on the prescriber is not dispensable, and the queue has to say so.
-        order.MarkAwaitingClarification();
+        order.MarkAwaitingClarification(clock.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -786,7 +786,7 @@ public sealed class AnswerClarificationCommandHandler(
             clarification.RaiseResolved(order.PatientId);
 
         if (!stillOpen && order is { Status: PharmacyOrderStatus.WaitingForClarification })
-            order.MarkUnderReview();
+            order.MarkUnderReview(clock.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
