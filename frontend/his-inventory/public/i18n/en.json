@@ -61,11 +61,15 @@
     "pageNotFoundTitle": "That page does not exist",
     "pageNotFoundHint": "The link may be out of date, or the address mistyped.",
     "switchTheme": "Switch theme",
-    "switchToLightMode": "Switch to light mode",
+    "switchToLightMode": "Following the system — switch to light mode",
     "switchToDarkMode": "Switch to dark mode",
     "exportReady": "Export downloaded.",
     "exportTooLarge": "The export would exceed 50,000 rows; narrow the filters.",
-    "exportFailed": "The export could not be produced."
+    "exportFailed": "The export could not be produced.",
+    "switchToSystemTheme": "Follow the system theme",
+    "switchDensity": "Switch density",
+    "switchToCompact": "Switch to compact spacing",
+    "switchToComfortable": "Switch to comfortable spacing"
   },
   "cycleCounts": {
     "form": {

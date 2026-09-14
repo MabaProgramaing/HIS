@@ -44,6 +44,8 @@ export * from './lib/services/language/language.service';
 export * from './lib/services/language/localized-name.pipe';
 export * from './lib/services/permission/permission.service';
 export * from './lib/services/theme/theme.service';
+export * from './lib/services/theme/density.service';
+export * from './lib/services/theme/user-preferences.service';
 
 // Layout
 export * from './lib/layout/app-shell-layout.component';

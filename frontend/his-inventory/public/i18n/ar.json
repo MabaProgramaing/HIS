@@ -61,11 +61,15 @@
     "pageNotFoundTitle": "هذه الصفحة غير موجودة",
     "pageNotFoundHint": "قد يكون الرابط قديمًا أو العنوان مكتوبًا بشكل خاطئ.",
     "switchTheme": "تبديل السمة",
-    "switchToLightMode": "التبديل إلى الوضع الفاتح",
+    "switchToLightMode": "يتبع النظام — التبديل إلى الوضع الفاتح",
     "switchToDarkMode": "التبديل إلى الوضع الداكن",
     "exportReady": "تم تنزيل الملف.",
     "exportTooLarge": "سيتجاوز التصدير 50,000 صف؛ ضيّق عوامل التصفية.",
-    "exportFailed": "تعذّر إنشاء ملف التصدير."
+    "exportFailed": "تعذّر إنشاء ملف التصدير.",
+    "switchToSystemTheme": "اتباع سمة النظام",
+    "switchDensity": "تبديل الكثافة",
+    "switchToCompact": "التبديل إلى التباعد المضغوط",
+    "switchToComfortable": "التبديل إلى التباعد المريح"
   },
   "cycleCounts": {
     "form": {

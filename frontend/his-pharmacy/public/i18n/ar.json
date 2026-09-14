@@ -20,7 +20,14 @@
     "english": "الإنجليزية",
     "arabic": "العربية",
     "readOnlyNotice": "صلاحيتك على هذه الشاشة للاطلاع فقط.",
-    "retry": "إعادة المحاولة"
+    "retry": "إعادة المحاولة",
+    "switchTheme": "تبديل السمة",
+    "switchToLightMode": "يتبع النظام — التبديل إلى الوضع الفاتح",
+    "switchToDarkMode": "التبديل إلى الوضع الداكن",
+    "switchToSystemTheme": "اتباع سمة النظام",
+    "switchDensity": "تبديل الكثافة",
+    "switchToCompact": "التبديل إلى التباعد المضغوط",
+    "switchToComfortable": "التبديل إلى التباعد المريح"
   },
   "nav": {
     "dashboard": "لوحة المعلومات",

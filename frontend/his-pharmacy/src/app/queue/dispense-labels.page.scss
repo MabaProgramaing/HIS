@@ -70,8 +70,8 @@
   flex-direction: column;
   padding: 1.5mm;
   border: 1px dashed var(--gl-color-border);
-  background: #fff;
-  color: #000;
+  background: var(--gl-print-paper);
+  color: var(--gl-print-ink);
   font-family: var(--gl-font-family-base, sans-serif);
   font-size: 7pt;
   line-height: 1.2;
@@ -87,7 +87,7 @@
     display: flex;
     justify-content: space-between;
     gap: 2mm;
-    border-bottom: 0.3mm solid #000;
+    border-bottom: 0.3mm solid var(--gl-print-ink);
     padding-bottom: 0.5mm;
     margin-bottom: 0.5mm;
   }
@@ -112,7 +112,7 @@
   }
 
   &__muted {
-    color: #333;
+    color: var(--gl-print-ink-muted);
   }
 
   &__instruction {
@@ -137,15 +137,15 @@
   }
 
   &__marker {
-    border: 0.3mm solid #000;
+    border: 0.3mm solid var(--gl-print-ink);
     padding: 0 1mm;
     font-weight: 700;
     text-transform: uppercase;
     font-size: 0.9em;
 
     &--alert {
-      background: #000;
-      color: #fff;
+      background: var(--gl-print-ink);
+      color: var(--gl-print-paper);
     }
   }
 
@@ -170,7 +170,7 @@
     display: flex;
     justify-content: space-between;
     gap: 2mm;
-    border-top: 0.3mm solid #000;
+    border-top: 0.3mm solid var(--gl-print-ink);
     padding-top: 0.5mm;
     margin-top: 0.5mm;
     font-size: 0.9em;

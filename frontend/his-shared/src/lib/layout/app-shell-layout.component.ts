@@ -12,6 +12,8 @@ import { ToastContainerComponent } from '../ui/toast/toast-container.component';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog/confirm-dialog.component';
 import { LanguageService } from '../services/language/language.service';
 import { ThemeService } from '../services/theme/theme.service';
+import { DensityService } from '../services/theme/density.service';
+import { UserPreferencesService } from '../services/theme/user-preferences.service';
 import { CommandPaletteComponent } from '../ui/command-palette/command-palette.component';
 import { CommandPaletteService } from '../ui/command-palette/command-palette.service';
 import { NotificationBellComponent } from '../ui/notifications/notification-bell.component';
@@ -47,13 +49,23 @@ import { ReportToolbarComponent } from '../ui/reports/report-toolbar.component';
           }
           @if (showThemeToggle) {
             <p-button
-              icon="pi {{ themeService.theme() === 'dark' ? 'pi-sun' : 'pi-moon' }}"
+              icon="pi {{ themeIcon() }}"
               severity="secondary"
               [text]="true"
               size="small"
               [attr.aria-label]="switchThemeAriaLabel()"
               [pTooltip]="themeTooltip()"
               (onClick)="themeService.toggle()"
+            />
+            <p-button
+              icon="pi {{ densityService.density() === 'compact' ? 'pi-align-justify' : 'pi-bars' }}"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              [attr.aria-label]="switchDensityAriaLabel()"
+              [attr.aria-pressed]="densityService.density() === 'compact'"
+              [pTooltip]="densityTooltip()"
+              (onClick)="densityService.toggle()"
             />
           }
           <p-button
@@ -100,9 +112,10 @@ import { ReportToolbarComponent } from '../ui/reports/report-toolbar.component';
   styleUrl: './app-shell-layout.component.scss',
 })
 export class AppShellLayoutComponent {
-  // Off by default so this shared shell doesn't grow a toggle for every module app at once --
-  // set it per app as that app's own dark-mode rollout is ready.
-  @Input() showThemeToggle = false;
+  // On by default since HIS-070: every module app shares the token set, the dark overrides and the
+  // density tokens, so the theme and density controls belong to the shell rather than to an app's
+  // own rollout. An app can still hide them.
+  @Input() showThemeToggle = true;
 
   /** Where the bell's gear goes (HIS-066); every app mounts the shared preferences page here by default. */
   @Input() notificationSettingsRoute = '/notification-settings';
@@ -111,12 +124,17 @@ export class AppShellLayoutComponent {
   protected readonly apiConfig = inject(ApiConfigService);
   protected readonly languageService = inject(LanguageService);
   protected readonly themeService = inject(ThemeService);
+  protected readonly densityService = inject(DensityService);
   // The palette (HIS-063) is drawn only for an app that registered provideCommandPalette.
   protected readonly palette = inject(CommandPaletteService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    // Theme and density follow the signed-in user (HIS-070); the service is idempotent, so every
+    // shell instance may say so.
+    inject(UserPreferencesService).start();
+
     // The reports hub's "print" (HIS-069) opens a report with ?print=1: once the navigation has
     // landed, give the page a moment to load its data and open the print dialog on it.
     this.router.events
@@ -153,10 +171,29 @@ export class AppShellLayoutComponent {
   protected readonly switchThemeAriaLabel = computed(() =>
     this.translateOrFallback('common.switchTheme', 'Switch theme'),
   );
-  protected readonly themeTooltip = computed(() =>
-    this.themeService.theme() === 'dark'
-      ? this.translateOrFallback('common.switchToLightMode', 'Switch to light mode')
-      : this.translateOrFallback('common.switchToDarkMode', 'Switch to dark mode'),
+  // The button shows the *preference* (a monitor for "follow the system"), and its tooltip names
+  // the next stop of the cycle so a click is never a surprise.
+  protected readonly themeIcon = computed(() => {
+    switch (this.themeService.preference()) {
+      case 'system': return 'pi-desktop';
+      case 'light': return 'pi-sun';
+      default: return 'pi-moon';
+    }
+  });
+  protected readonly themeTooltip = computed(() => {
+    switch (this.themeService.preference()) {
+      case 'system': return this.translateOrFallback('common.switchToLightMode', 'Following the system — switch to light mode');
+      case 'light': return this.translateOrFallback('common.switchToDarkMode', 'Switch to dark mode');
+      default: return this.translateOrFallback('common.switchToSystemTheme', 'Follow the system theme');
+    }
+  });
+  protected readonly switchDensityAriaLabel = computed(() =>
+    this.translateOrFallback('common.switchDensity', 'Switch density'),
+  );
+  protected readonly densityTooltip = computed(() =>
+    this.densityService.density() === 'compact'
+      ? this.translateOrFallback('common.switchToComfortable', 'Switch to comfortable spacing')
+      : this.translateOrFallback('common.switchToCompact', 'Switch to compact spacing'),
   );
 
   protected logout(): void {

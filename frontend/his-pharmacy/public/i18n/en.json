@@ -20,7 +20,14 @@
     "english": "English",
     "arabic": "Arabic",
     "readOnlyNotice": "You have read-only access to this screen.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "switchTheme": "Switch theme",
+    "switchToLightMode": "Following the system — switch to light mode",
+    "switchToDarkMode": "Switch to dark mode",
+    "switchToSystemTheme": "Follow the system theme",
+    "switchDensity": "Switch density",
+    "switchToCompact": "Switch to compact spacing",
+    "switchToComfortable": "Switch to comfortable spacing"
   },
   "nav": {
     "dashboard": "Dashboard",

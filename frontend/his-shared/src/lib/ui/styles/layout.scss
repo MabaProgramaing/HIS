@@ -13,7 +13,7 @@
 @mixin page {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-6);
+  gap: var(--gl-stack-gap);
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
@@ -50,7 +50,7 @@
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
-  padding: var(--gl-space-6);
+  padding: var(--gl-card-padding);
   box-shadow: var(--gl-shadow-sm);
   transition: box-shadow var(--gl-transition), border-color var(--gl-transition);
 }
@@ -264,7 +264,7 @@
   th,
   td {
     text-align: left;
-    padding: var(--gl-space-3) var(--gl-space-4);
+    padding: var(--gl-table-cell-padding-y) var(--gl-space-4);
     border-bottom: 1px solid var(--gl-color-border);
     vertical-align: middle;
   }

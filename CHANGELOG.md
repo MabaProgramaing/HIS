@@ -3,6 +3,41 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-070 · Dark mode, density and per-user screen preferences · 2026-09-14
+
+- The shell's theme control now walks **system → light → dark**: `system` follows
+  `prefers-color-scheme` and changes with it, and the resolved theme is written as `data-theme` (the
+  attribute the tokens and PrimeNG's `darkModeSelector` key on) and as `color-scheme`, so native
+  scrollbars and form controls follow too. Beside it, a **density** control switches comfortable /
+  compact (`data-density`): tables, cards, page stacks and controls tighten through tokens; type
+  size does not change. Both controls are on in every module app (`showThemeToggle` defaults on).
+- **Per user:** `GET/PUT api/v1/users/me/preferences` (`{ theme, density }`) — one row per user
+  in `shared.UserUiPreferences`, defaults when none. localStorage still gives the first paint; once
+  signed in, the server copy wins and every later change is written back, debounced to one write.
+- **Tokens:** dark mode gets its own primary (`#2dd4bf`, hover/active steps, near-black text on it)
+  instead of the light teal on near-black at 3.1:1; `--gl-color-text-subtle` (3.08:1 on white) and
+  `--gl-color-success-fg` (4.45:1 on its chip) are corrected; density tokens
+  `--gl-card-padding` / `--gl-control-padding-y` / `--gl-stack-gap` join the table pair; print
+  tokens `--gl-print-ink` / `--gl-print-ink-muted` / `--gl-print-paper` name the only black and
+  white a print stylesheet may use. The PrimeNG preset's light and dark surface scales are the token
+  palette, and its table, input and button paddings read the density tokens.
+- **Guards:** `tokens.spec.ts` measures 36 text/background pairs in both themes at ≥ 4.5:1 from
+  tokens.scss itself; `design-tokens.spec.ts` in each app fails on any hex / rgb() / hsl() literal
+  outside `index.html`'s `theme-color`. The sweep took his-pharmacy's 14 badge colours and 8
+  print-label colours and his-inventory's 4 chart fallbacks (now re-read on theme change) to zero;
+  his-inventory's own dark-primary override moved into the shared tokens.
+- Files: backend `Domain/Entities/Shared/UserUiPreference.cs`, its configuration, DbSets,
+  `Features/Shared/UiPreferences/UserUiPreferencesFeature.cs`, `Controllers/Shared/UserPreferencesController.cs`,
+  migration `AddUserUiPreferences`, tests `UserUiPreferencesTests` (2); his-shared
+  `services/theme/{theme,density,user-preferences}.service.ts` (+specs 7), `tokens.scss`,
+  `layout.scss`, `greenland-preset.ts`, `app-shell-layout.component.ts`, `tokens.spec.ts`;
+  his-inventory `styles.scss`, `dashboard.page.ts`, `design-tokens.spec.ts`; his-pharmacy
+  `pharmacy-page.scss`, `dispense-labels.page.scss`, `design-tokens.spec.ts`; i18n en/ar
+  `common.*` in both apps.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "~UserUiPreferences|~NotificationCentre|~ReportsHub"`; `npx nx run-many -t lint test -p
+  his-shared his-inventory his-pharmacy`; production builds of both apps (figures in LOG).
+
 ## HIS-068 · Procurement wizard: lines → suppliers → RFQ → quote comparison → award → purchase orders · 2026-09-14
 
 - `/procurement/wizard` is one guided flow for a buyer. **Lines** come from a requisition
