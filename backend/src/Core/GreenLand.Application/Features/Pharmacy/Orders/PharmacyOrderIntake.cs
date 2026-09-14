@@ -33,12 +33,13 @@ internal static class PharmacyOrderIntake
         if (order is null)
             return;
 
-        var conceptId = order.MedicationDefinitionId is { } definitionId
+        var concept = order.MedicationDefinitionId is { } definitionId
             ? await dbContext.MedicationConcepts.AsNoTracking()
                 .Where(c => c.MedicationDefinitionId == definitionId && c.IsActive)
-                .Select(c => (Guid?)c.Id)
+                .Select(c => new { c.Id, c.AntimicrobialLevel })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
+        var conceptId = concept?.Id;
 
         var display = BuildDisplay(order);
 
@@ -47,7 +48,7 @@ internal static class PharmacyOrderIntake
 
         if (existing is null)
         {
-            dbContext.PharmacyOrders.Add(PharmacyOrder.Create(
+            var created = PharmacyOrder.Create(
                 order.Id,
                 order.PatientId,
                 order.EncounterId,
@@ -61,7 +62,13 @@ internal static class PharmacyOrderIntake
                 order.DoseUnitItemId,
                 order.Frequency,
                 order.EndDate,
-                instructions: order.Instructions));
+                instructions: order.Instructions);
+
+            // Stewardship hears about a restricted antimicrobial the moment it enters the queue (spec §23).
+            if (concept is not null)
+                created.RaiseRestrictedAntimicrobialRequested(concept.AntimicrobialLevel);
+
+            dbContext.PharmacyOrders.Add(created);
 
             return;
         }

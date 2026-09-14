@@ -88,11 +88,13 @@ public sealed record CreateConsignmentAgreementCommand(
     DateOnly? EffectiveTo = null,
     string? ExternalReference = null,
     int? SettlementDays = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 public sealed class CreateConsignmentAgreementCommandHandler(
@@ -140,11 +142,15 @@ public sealed record AddConsignmentLineCommand(
     decimal UnitPrice,
     string CurrencyCode,
     decimal? TargetQuantity = null,
-    decimal? ReorderPoint = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    decimal? ReorderPoint = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public Guid DocumentId => AgreementId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
 }
 
 public sealed class AddConsignmentLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -188,11 +194,15 @@ public sealed class AddConsignmentLineCommandHandler(IUnitOfWork unitOfWork, IAp
 }
 
 public sealed record RemoveConsignmentLineCommand(Guid AgreementId, Guid LineId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public Guid DocumentId => AgreementId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
 }
 
 public sealed class RemoveConsignmentLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -230,11 +240,15 @@ public sealed class RemoveConsignmentLineCommandHandler(IUnitOfWork unitOfWork, 
 // ---- Lifecycle -------------------------------------------------------------------------------
 
 public sealed record ActivateConsignmentAgreementCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
 }
 
 public sealed class ActivateConsignmentAgreementCommandHandler(
@@ -265,11 +279,15 @@ public sealed class ActivateConsignmentAgreementCommandHandler(
 }
 
 public sealed record SuspendConsignmentAgreementCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
 }
 
 public sealed class SuspendConsignmentAgreementCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -297,11 +315,15 @@ public sealed class SuspendConsignmentAgreementCommandHandler(IUnitOfWork unitOf
 }
 
 public sealed record TerminateConsignmentAgreementCommand(Guid Id, string? Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
 }
 
 /// <summary>
@@ -345,11 +367,15 @@ public sealed class TerminateConsignmentAgreementCommandHandler(
 // ---- Receiving consigned stock ---------------------------------------------------------------
 
 public sealed record MarkLotConsignedCommand(Guid StockLotId, Guid AgreementId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "StockLot";
+
+    public Guid DocumentId => AgreementId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
 }
 
 /// <summary>
@@ -394,11 +420,13 @@ public sealed record RecordConsignmentConsumptionCommand(
     decimal Quantity,
     Guid WarehouseId,
     Guid? SourceTransactionId = null,
-    bool TakeOwnershipOfLot = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool TakeOwnershipOfLot = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:consignment:consume";
 
     public string EntityName => "ConsignmentConsumption";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -460,11 +488,15 @@ public sealed class RecordConsignmentConsumptionCommandHandler(
 // ---- Settlement ------------------------------------------------------------------------------
 
 public sealed record InvoiceConsignmentConsumptionCommand(Guid Id, string SupplierInvoiceReference)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:settle";
 
     public string EntityName => "ConsignmentConsumption";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
 }
 
 public sealed class InvoiceConsignmentConsumptionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -496,11 +528,15 @@ public sealed class InvoiceConsignmentConsumptionCommandHandler(IUnitOfWork unit
 }
 
 public sealed record SettleConsignmentConsumptionCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:settle";
 
     public string EntityName => "ConsignmentConsumption";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
 }
 
 public sealed class SettleConsignmentConsumptionCommandHandler(
@@ -529,11 +565,15 @@ public sealed class SettleConsignmentConsumptionCommandHandler(
 }
 
 public sealed record DisputeConsignmentConsumptionCommand(Guid Id, string Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:consignment:settle";
 
     public string EntityName => "ConsignmentConsumption";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
 }
 
 public sealed class DisputeConsignmentConsumptionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

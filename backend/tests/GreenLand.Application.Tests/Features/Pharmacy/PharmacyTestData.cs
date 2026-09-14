@@ -2,6 +2,7 @@ using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
+using GreenLand.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Tests.Features.Pharmacy;
@@ -15,7 +16,11 @@ internal static class PharmacyTestData
 {
     internal sealed record Catalogs(Guid DoseFormId, Guid RouteId, Guid DoseUnitId, Guid ControlledCategoryId, Guid IngredientId);
 
-    internal static async Task<Catalogs> SeedCatalogsAsync(SqliteInMemoryFixture fixture)
+    internal static Task<Catalogs> SeedCatalogsAsync(SqliteInMemoryFixture fixture) => SeedCatalogsAsync(fixture.DbContext);
+
+    internal static Task<Catalogs> SeedCatalogsAsync(PostgresFixture fixture) => SeedCatalogsAsync(fixture.DbContext);
+
+    internal static async Task<Catalogs> SeedCatalogsAsync(ApplicationDbContext db)
     {
         var doseForm = ClinicalCatalog.Create("dose-form", "Dose Forms", null, null, isSystem: true);
         var route = ClinicalCatalog.Create("route", "Routes", null, null, isSystem: true);
@@ -23,7 +28,7 @@ internal static class PharmacyTestData
         var controlled = ClinicalCatalog.Create("controlled-category", "Controlled Categories", null, null, isSystem: true);
         var ingredient = ClinicalCatalog.Create("medication-ingredient", "Ingredients", null, null, isSystem: true);
 
-        fixture.DbContext.ClinicalCatalogs.AddRange(doseForm, route, doseUnit, controlled, ingredient);
+        db.ClinicalCatalogs.AddRange(doseForm, route, doseUnit, controlled, ingredient);
 
         var tablet = ClinicalCatalogItem.Create(doseForm.Id, "TABLET", "Tablet");
         var oral = ClinicalCatalogItem.Create(route.Id, "PO", "Oral");
@@ -31,22 +36,24 @@ internal static class PharmacyTestData
         var narcotic = ClinicalCatalogItem.Create(controlled.Id, "NARCOTIC", "Narcotic");
         var amoxicillin = ClinicalCatalogItem.Create(ingredient.Id, "AMOXICILLIN", "Amoxicillin");
 
-        fixture.DbContext.ClinicalCatalogItems.AddRange(tablet, oral, mg, narcotic, amoxicillin);
+        db.ClinicalCatalogItems.AddRange(tablet, oral, mg, narcotic, amoxicillin);
 
-        await fixture.DbContext.SaveChangesAsync();
-        fixture.DbContext.ChangeTracker.Clear();
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
 
         return new Catalogs(tablet.Id, oral.Id, mg.Id, narcotic.Id, amoxicillin.Id);
     }
 
-    internal static async Task<MedicationConcept> SeedConceptAsync(
-        SqliteInMemoryFixture fixture, Catalogs catalogs, string code = "AMOX-500")
+    internal static Task<MedicationConcept> SeedConceptAsync(SqliteInMemoryFixture fixture, Catalogs catalogs, string code = "AMOX-500") =>
+        SeedConceptAsync(fixture.DbContext, catalogs, code);
+
+    internal static async Task<MedicationConcept> SeedConceptAsync(ApplicationDbContext db, Catalogs catalogs, string code = "AMOX-500")
     {
         var concept = MedicationConcept.Create(code, "Amoxicillin 500 mg", catalogs.DoseFormId, catalogs.RouteId);
 
-        fixture.DbContext.MedicationConcepts.Add(concept);
-        await fixture.DbContext.SaveChangesAsync();
-        fixture.DbContext.ChangeTracker.Clear();
+        db.MedicationConcepts.Add(concept);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
 
         return concept;
     }
@@ -55,29 +62,33 @@ internal static class PharmacyTestData
     /// A drug-type Inventory item, which is the only kind a pharmaceutical product may point at.
     /// The category and unit are shared across calls so a test can seed several items.
     /// </summary>
-    internal static async Task<Item> SeedDrugItemAsync(SqliteInMemoryFixture fixture, string code = "DRUG-1")
+    internal static Task<Item> SeedDrugItemAsync(SqliteInMemoryFixture fixture, string code = "DRUG-1") => SeedDrugItemAsync(fixture.DbContext, code);
+
+    internal static Task<Item> SeedDrugItemAsync(PostgresFixture fixture, string code = "DRUG-1") => SeedDrugItemAsync(fixture.DbContext, code);
+
+    internal static async Task<Item> SeedDrugItemAsync(ApplicationDbContext db, string code = "DRUG-1")
     {
-        var category = await fixture.DbContext.ItemCategories.FirstOrDefaultAsync(c => c.Code == "PHARM");
+        var category = await db.ItemCategories.FirstOrDefaultAsync(c => c.Code == "PHARM");
         if (category is null)
         {
             category = ItemCategory.Create("PHARM", "Pharmaceuticals");
-            fixture.DbContext.ItemCategories.Add(category);
+            db.ItemCategories.Add(category);
         }
 
-        var uom = await fixture.DbContext.UnitsOfMeasure.FirstOrDefaultAsync(u => u.Code == "EA");
+        var uom = await db.UnitsOfMeasure.FirstOrDefaultAsync(u => u.Code == "EA");
         if (uom is null)
         {
             uom = UnitOfMeasure.Create("EA", "Each");
-            fixture.DbContext.UnitsOfMeasure.Add(uom);
+            db.UnitsOfMeasure.Add(uom);
         }
 
-        await fixture.DbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         var item = Item.Create(code, "Amoxicillin 500 mg capsule", category.Id, uom.Id, type: ItemType.Drug);
 
-        fixture.DbContext.Items.Add(item);
-        await fixture.DbContext.SaveChangesAsync();
-        fixture.DbContext.ChangeTracker.Clear();
+        db.Items.Add(item);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
 
         return item;
     }

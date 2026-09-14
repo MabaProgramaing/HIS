@@ -59,11 +59,13 @@ public sealed record CreateDisposalRequestCommand(
     Guid? StockSerialId = null,
     decimal? EstimatedValue = null,
     string? Notes = null,
-    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:disposals:write";
 
     public string EntityName => "DisposalRequest";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -140,11 +142,15 @@ public sealed class CreateDisposalRequestCommandHandler(
 
 // ---- Submit ----------------------------------------------------------------------------------
 
-public sealed record SubmitDisposalRequestCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record SubmitDisposalRequestCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:disposals:write";
 
     public string EntityName => "DisposalRequest";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
 }
 
 public sealed class SubmitDisposalRequestCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -175,11 +181,15 @@ public sealed class SubmitDisposalRequestCommandHandler(IUnitOfWork unitOfWork, 
 
 // ---- Approve / Reject ------------------------------------------------------------------------
 
-public sealed record ApproveDisposalRequestCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record ApproveDisposalRequestCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:disposals:approve";
 
     public string EntityName => "DisposalRequest";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
 }
 
 /// <summary>
@@ -218,11 +228,15 @@ public sealed class ApproveDisposalRequestCommandHandler(
 }
 
 public sealed record RejectDisposalRequestCommand(Guid Id, string? Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:disposals:approve";
 
     public string EntityName => "DisposalRequest";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
 }
 
 public sealed class RejectDisposalRequestCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -257,11 +271,15 @@ public sealed record RecordDisposalCommand(
     Guid Id,
     Guid? WitnessedByUserId = null,
     string? DestructionCertificateReference = null)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:disposals:dispose";
 
     public string EntityName => "DisposalRequest";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
 }
 
 /// <summary>
@@ -354,11 +372,15 @@ public sealed class RecordDisposalCommandHandler(
 
 // ---- Cancel ----------------------------------------------------------------------------------
 
-public sealed record CancelDisposalRequestCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelDisposalRequestCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:disposals:write";
 
     public string EntityName => "DisposalRequest";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
 }
 
 public sealed class CancelDisposalRequestCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

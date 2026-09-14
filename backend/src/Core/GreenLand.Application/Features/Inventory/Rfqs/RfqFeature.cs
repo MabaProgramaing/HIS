@@ -33,9 +33,13 @@ public sealed record RfqLineInput(Guid ItemId, decimal Quantity, Guid UomId, str
 public sealed record CreateRfqCommand(
     Guid? SourceRequisitionId, DateOnly? ResponseDueDate, string? Notes,
     IReadOnlyList<RfqLineInput> Lines, IReadOnlyList<Guid> SupplierIds)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:rfqs:write";
+
+    public string EntityName => "RequestForQuotation";
+
+    public string? Summary => "RFQ created";
 }
 
 public sealed class CreateRfqCommandValidator : AbstractValidator<CreateRfqCommand>
@@ -107,9 +111,15 @@ public sealed class CreateRfqCommandHandler(
 
 // ---- Send / Amend / Close / Cancel -------------------------------------------------------
 
-public sealed record SendRfqCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record SendRfqCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:rfqs:write";
+
+    public string EntityName => "RequestForQuotation";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"RFQ {Id} sent to suppliers";
 }
 
 public sealed class SendRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -119,9 +129,15 @@ public sealed class SendRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationDb
         await RfqMutation.ApplyAsync(unitOfWork, dbContext, request.Id, rfq => rfq.Send(), cancellationToken);
 }
 
-public sealed record AmendRfqCommand(Guid Id, DateOnly? ResponseDueDate, string? Notes) : ICommand<Result>, IRequirePermission
+public sealed record AmendRfqCommand(Guid Id, DateOnly? ResponseDueDate, string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:rfqs:write";
+
+    public string EntityName => "RequestForQuotation";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"RFQ {Id} amended";
 }
 
 public sealed class AmendRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -132,9 +148,15 @@ public sealed class AmendRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationD
             rfq => rfq.Amend(request.ResponseDueDate, request.Notes), cancellationToken);
 }
 
-public sealed record CloseRfqCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record CloseRfqCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:rfqs:write";
+
+    public string EntityName => "RequestForQuotation";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"RFQ {Id} closed";
 }
 
 public sealed class CloseRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -144,9 +166,15 @@ public sealed class CloseRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationD
         await RfqMutation.ApplyAsync(unitOfWork, dbContext, request.Id, rfq => rfq.Close(), cancellationToken);
 }
 
-public sealed record CancelRfqCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record CancelRfqCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:rfqs:write";
+
+    public string EntityName => "RequestForQuotation";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"RFQ {Id} cancelled";
 }
 
 public sealed class CancelRfqCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -157,9 +185,15 @@ public sealed class CancelRfqCommandHandler(IUnitOfWork unitOfWork, IApplication
 }
 
 public sealed record RecordRfqInvitationResponseCommand(Guid Id, Guid SupplierId, RfqInvitationResponse Response)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:rfqs:write";
+
+    public string EntityName => "RequestForQuotation";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Supplier {SupplierId} responded to RFQ {Id}";
 }
 
 public sealed class RecordRfqInvitationResponseCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

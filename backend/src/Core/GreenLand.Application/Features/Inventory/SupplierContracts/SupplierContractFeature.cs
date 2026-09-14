@@ -81,11 +81,13 @@ public sealed record CreateSupplierContractCommand(
     string? PaymentTerms = null,
     string? DeliveryTerms = null,
     Guid? FacilityWarehouseId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:contracts:write";
 
     public string EntityName => "SupplierContract";
+
+    public IEnumerable<Guid?> WarehouseIds => [FacilityWarehouseId];
 }
 
 public sealed class CreateSupplierContractCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

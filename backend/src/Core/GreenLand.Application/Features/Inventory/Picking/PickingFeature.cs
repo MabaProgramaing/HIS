@@ -61,11 +61,15 @@ public sealed record PickListSummaryDto(
 // ---- Generate pick list ---------------------------------------------------------------------------
 
 public sealed record GeneratePickListCommand(Guid DepartmentRequisitionId, Guid? AssignedPickerUserId = null)
-    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:write";
 
     public string EntityName => "PickList";
+
+    public Guid DocumentId => DepartmentRequisitionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 /// <summary>
@@ -137,11 +141,15 @@ public sealed record ConfirmPickCommand(
     string? PickedLotNumber = null,
     DateOnly? PickedExpiryDate = null,
     Guid? PickedLocationId = null,
-    string? OverrideReason = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? OverrideReason = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:write";
 
     public string EntityName => "PickLine";
+
+    public Guid DocumentId => PickListId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
 }
 
 /// <summary>
@@ -234,11 +242,15 @@ public sealed class ConfirmPickCommandHandler(
 }
 
 public sealed record MarkPickLineUnavailableCommand(Guid PickListId, Guid LineId, string Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:write";
 
     public string EntityName => "PickLine";
+
+    public Guid DocumentId => PickListId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
 }
 
 public sealed class MarkPickLineUnavailableCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -276,11 +288,15 @@ public sealed class MarkPickLineUnavailableCommandHandler(IUnitOfWork unitOfWork
 // ---- Complete pick and issue ---------------------------------------------------------------------
 
 public sealed record CompletePickAndIssueCommand(Guid PickListId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:issue";
 
     public string EntityName => "PickList";
+
+    public Guid DocumentId => PickListId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
 }
 
 /// <summary>
@@ -411,11 +427,15 @@ public sealed class CompletePickAndIssueCommandHandler(
 // ---- Confirm receipt at the department -------------------------------------------------------------
 
 public sealed record ConfirmRequisitionReceiptCommand(Guid DepartmentRequisitionId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:receive";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => DepartmentRequisitionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 /// <summary>

@@ -12,7 +12,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.ColdChain;
 /// </summary>
 public class ColdChainTests : IDisposable
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    // Postgres, not SQLite: the status board orders readings by ReadingAt in SQL, a DateTimeOffset the
+    // SQLite provider refuses to order by (HIS-036 / HIS-044).
+    private readonly PostgresFixture _fixture = new();
     private readonly FakeDateTimeProvider _clock = new();
 
     private readonly Guid _warehouseId;
@@ -62,7 +64,7 @@ public class ColdChainTests : IDisposable
 
     private static DateTimeOffset At(int hour) => new(2026, 8, 28, hour, 0, 0, TimeSpan.Zero);
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task AnInRangeReading_OpensNoExcursion()
     {
         await ReadAsync(5m, At(9));
@@ -74,7 +76,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(0m, reading.DeviationCelsius);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task AnOutOfRangeReading_OpensAnExcursion()
     {
         await ReadAsync(12m, At(9));
@@ -85,7 +87,7 @@ public class ColdChainTests : IDisposable
         Assert.True(excursion.IsOngoing);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task FurtherOutOfRangeReadings_ExtendTheSameExcursionRatherThanOpeningMore()
     {
         // A six-hour fridge failure is one event, not four.
@@ -100,7 +102,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(360, excursion.DurationMinutes);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ThePeakIsTheWorstReadingNotTheLatest()
     {
         await ReadAsync(14m, At(9));
@@ -110,7 +112,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(14m, excursion.PeakTemperatureCelsius);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ForATooColdExcursion_ThePeakIsTheLowestReading()
     {
         await ReadAsync(1m, At(9));
@@ -121,7 +123,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(-3m, excursion.PeakTemperatureCelsius);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task AnInRangeReading_EndsTheExcursionButLeavesItToBeReviewed()
     {
         await ReadAsync(12m, At(9));
@@ -133,7 +135,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(180, excursion.DurationMinutes);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task AfterRecovery_AFurtherFailureOpensANewExcursion()
     {
         await ReadAsync(12m, At(9));
@@ -144,7 +146,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(2, excursions.Count);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ExcursionsAreTrackedPerLocation()
     {
         var secondFridge = WarehouseLocation.Create(
@@ -160,7 +162,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(2, excursions.Count);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ALocationWithNoDeclaredRange_NeverRaisesAnExcursion()
     {
         // A dry shelf has no temperature requirement; a hot day is not an incident.
@@ -169,7 +171,7 @@ public class ColdChainTests : IDisposable
         Assert.Empty(await _fixture.DbContext.TemperatureExcursions.AsNoTracking().ToListAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task TheAllowedRangeIsFrozenOntoTheReading()
     {
         await ReadAsync(12m, At(9));
@@ -180,7 +182,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(4m, reading.DeviationCelsius);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task WideningTheRangeAfterwards_DoesNotRewriteHistory()
     {
         await ReadAsync(12m, At(9));
@@ -198,7 +200,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal(8m, reading.MaxAllowedCelsius);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Review_IsRefusedWhileTheLocationIsStillOutOfRange()
     {
         await ReadAsync(12m, At(9));
@@ -212,7 +214,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal("ColdChain.StillOutOfRange", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Review_RequiresItsReasoning()
     {
         await ReadAsync(12m, At(9));
@@ -227,7 +229,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal("ColdChain.InvalidReview", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Review_RecordsTheVerdictWhoMadeItAndWhy()
     {
         await ReadAsync(12m, At(9));
@@ -249,7 +251,7 @@ public class ColdChainTests : IDisposable
         Assert.Contains("manufacturer", reviewed.ReviewNotes);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Review_CannotBeDoneTwice()
     {
         await ReadAsync(12m, At(9));
@@ -268,7 +270,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal("ColdChain.CannotReview", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Record_RefusesAReadingOutsideAnyPlausibleRange()
     {
         var result = await RecordHandler().Handle(
@@ -278,7 +280,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal("ColdChain.InvalidReading", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Record_RefusesALocationBelongingToAnotherWarehouse()
     {
         var otherWarehouse = Warehouse.Create("WH2", "Warehouse Two");
@@ -293,7 +295,7 @@ public class ColdChainTests : IDisposable
         Assert.Equal("ColdChain.LocationMismatch", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Status_FlagsALocationNobodyHasEverRead()
     {
         // Silence looks identical to health unless it is called out.
@@ -306,7 +308,7 @@ public class ColdChainTests : IDisposable
         Assert.Null(fridge.LatestTemperatureCelsius);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Status_ReportsTheLatestReadingAndWhetherItIsOutOfRange()
     {
         await ReadAsync(5m, At(9));
@@ -322,7 +324,7 @@ public class ColdChainTests : IDisposable
         Assert.False(fridge.HasNeverBeenRead);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Status_ExcludesLocationsWithNoTemperatureRequirement()
     {
         // The dry shelf declares no range, so it is not a cold-chain location at all.
@@ -332,7 +334,7 @@ public class ColdChainTests : IDisposable
         Assert.DoesNotContain(result.Value, s => s.LocationId == _unmonitoredShelfId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ListExcursions_PutsOngoingOnesFirst()
     {
         // An older failure that has been resolved, then a current one.
@@ -347,7 +349,7 @@ public class ColdChainTests : IDisposable
         Assert.True(result.Value[0].IsOngoing);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ListReadings_CanBeNarrowedToExcursionsOnly()
     {
         await ReadAsync(5m, At(9));

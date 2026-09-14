@@ -30867,6 +30867,19 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("ReversalOfDispenseId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("ReversalWitnessUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReversedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -30902,6 +30915,10 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("PharmacyLocationId");
 
                     b.HasIndex("ReversalOfDispenseId");
+
+                    b.HasIndex("ReversalWitnessUserId");
+
+                    b.HasIndex("ReversedByUserId");
 
                     b.HasIndex("Status");
 
@@ -41029,6 +41046,16 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.Dispense", null)
                         .WithMany()
                         .HasForeignKey("ReversalOfDispenseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversalWitnessUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

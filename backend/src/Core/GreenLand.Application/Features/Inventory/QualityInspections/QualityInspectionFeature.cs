@@ -86,11 +86,15 @@ public sealed record RecordInspectionLineInput(
 public sealed record RecordQualityInspectionCommand(
     Guid GoodsReceiptId,
     IReadOnlyList<RecordInspectionLineInput> Lines,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:inspect:write";
 
     public string EntityName => "QualityInspection";
+
+    public Guid DocumentId => GoodsReceiptId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.GoodsReceipt;
 }
 
 /// <summary>
@@ -277,11 +281,15 @@ public sealed class RecordQualityInspectionCommandHandler(
 public sealed record SetRejectedDispositionCommand(
     Guid QualityInspectionId,
     Guid LineId,
-    RejectedMaterialDisposition Disposition) : ICommand<Result>, IRequirePermission, IAuditableAction
+    RejectedMaterialDisposition Disposition) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:inspect:write";
 
     public string EntityName => "QualityInspectionLine";
+
+    public Guid DocumentId => QualityInspectionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.QualityInspection;
 }
 
 /// <summary>

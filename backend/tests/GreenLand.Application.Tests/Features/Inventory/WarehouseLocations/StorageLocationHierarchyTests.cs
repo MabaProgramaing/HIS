@@ -77,8 +77,7 @@ public class StorageLocationHierarchyTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var post = new PostInventoryTransactionCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var post = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
         Assert.True((await post.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.OpeningBalance, _itemId, _warehouseId, 10m, location.Value, null, null),
             CancellationToken.None)).IsSuccess);

@@ -1,6 +1,7 @@
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
@@ -17,7 +18,7 @@ namespace GreenLand.Application.Tests.Features.Inventory.Reports;
 /// evaluation is visible in the output, not only in timing -- the same discipline as
 /// <c>BalanceQueryShapeTests</c>. The numbers are checked too, on a small ledger.
 /// </summary>
-public class ReportQueryShapeTests
+public class ReportQueryShapeTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly PostgresFixture _fixture = new();
@@ -175,4 +176,76 @@ public class ReportQueryShapeTests
         Assert.Equal(15m, warehouse.QuantityOnHand);
         Assert.Equal(20m, warehouse.PeriodReceived);
     }
+    [RequiresPostgresFact]
+    public void SupplierScorecardDeliveries_AreOneGroupedQuery_WithTheDateArithmeticInSql()
+    {
+        // HIS-043: the on-time / late / delay fold. Each receipt's UTC calendar day is compared with
+        // the latest due date of its order, and the lateness is a date difference -- in SQL, per
+        // supplier, one row each. This used to load every receipt, line, schedule and inspection of
+        // the period and fold them here.
+        var db = _fixture.DbContext;
+        var supplierIds = new List<Guid> { _supplierId };
+        var ordersInPeriod = db.PurchaseOrders.AsNoTracking().Where(p => supplierIds.Contains(p.SupplierId));
+
+        var sql = db.GoodsReceipts.AsNoTracking()
+            .Where(r => r.Status != GoodsReceiptStatus.Voided)
+            .Join(ordersInPeriod, r => r.PurchaseOrderId, p => p.Id, (r, p) => new { Receipt = r, p.SupplierId })
+            .Select(x => new
+            {
+                x.SupplierId,
+                ReceivedOn = DateOnly.FromDateTime(x.Receipt.ReceivedAt.UtcDateTime),
+                Due = db.PurchaseOrderDeliverySchedules
+                    .Where(s => db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == x.Receipt.PurchaseOrderId).Select(l => l.Id).Contains(s.PurchaseOrderLineId))
+                    .Max(s => (DateOnly?)(s.ConfirmedDate ?? s.RequestedDate)),
+            })
+            .GroupBy(x => x.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                OnTime = g.Count(x => x.Due != null && x.ReceivedOn <= x.Due),
+                Late = g.Count(x => x.Due != null && x.ReceivedOn > x.Due),
+                DelayDays = g.Sum(x => x.Due != null && x.ReceivedOn > x.Due ? x.ReceivedOn.DayNumber - x.Due.Value.DayNumber : 0),
+            })
+            .ToQueryString();
+        _output.WriteLine(sql);
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(sql, "GROUP BY"));
+        Assert.Contains("AT TIME ZONE 'UTC' AS date", sql);
+        Assert.Contains("max(COALESCE(", sql);
+        Assert.Contains("FILTER (WHERE", sql);
+    }
+
+    [RequiresPostgresFact]
+    public async Task StockCover_SumsTheWindowedIssuesPerItemAndWarehouse_InOneGroupedQuery()
+    {
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var sql = StockCoverReader.ConsumptionQuery(_fixture.DbContext, [_warehouseId], null, since).ToQueryString();
+        _output.WriteLine(sql);
+
+        Assert.Contains("GROUP BY", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SUM(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"Type\" = 'Issue'", sql);
+        Assert.Contains("\"CreatedAt\" >= ", sql);
+
+        // The lead-time sample does its date arithmetic in the database too: a day count, not two timestamps.
+        var leadTimeSql = StockCoverReader.LeadTimeQuery(_fixture.DbContext, [_itemId], since).ToQueryString();
+        _output.WriteLine(leadTimeSql);
+        Assert.Contains("AT TIME ZONE 'UTC' AS date", leadTimeSql);
+        Assert.Contains(" - ", leadTimeSql);
+
+        var result = await new GetStockCoverQueryHandler(_fixture.DbContext, new FakeDateTimeProvider())
+            .Handle(new GetStockCoverQuery(_warehouseId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var row = Assert.Single(result.Value);
+        // This fixture keeps a ledger but no balance projection, so on-hand reads as nothing.
+        Assert.Equal(0m, row.OnHand);
+        // 5 issued in the window over 30 days.
+        Assert.Equal(0.1667m, row.AverageDailyConsumption);
+        Assert.Equal(0m, row.CoverDays);
+    }
+
+    // Without this the five databases this class clones were never dropped (HIS-047 found them in
+    // the leftovers of every run).
+    public void Dispose() => _fixture.Dispose();
 }

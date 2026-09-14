@@ -117,4 +117,10 @@ export const INVENTORY_NAV_SECTIONS: readonly InventoryNavSection[] = [
       { key: 'nav.integration', icon: 'pi-sync', routerLink: '/integration', permission: 'inventory:integration:read' },
     ],
   },
+  {
+    groupKey: 'navGroup.settings',
+    items: [
+      { key: 'nav.alertRules', icon: 'pi-bell', routerLink: '/alert-rules', permission: 'inventory:alert-rules:read' },
+    ],
+  },
 ];

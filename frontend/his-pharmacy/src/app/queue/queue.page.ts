@@ -169,6 +169,14 @@ const PRIORITIES: OrderPriority[] = ['Stat', 'Urgent', 'Routine'];
                   [routerLink]="['/queue', order.id]"
                   [label]="'queue.review' | translate"
                 />
+                @if (canPrintLabels() && (order.status === 'Dispensed' || order.status === 'PartiallyDispensed')) {
+                  <p-button
+                    icon="pi pi-print"
+                    [text]="true"
+                    [routerLink]="['/queue', order.id, 'labels']"
+                    [label]="'labels.print' | translate"
+                  />
+                }
               </td>
             </tr>
           </ng-template>
@@ -188,6 +196,7 @@ export class QueuePage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
+  protected readonly canPrintLabels = computed(() => this.permissionService.hasPermission('pharmacy:dispense:label'));
 
   protected readonly orders = signal<PharmacyQueueItem[]>([]);
   protected readonly search = signal('');

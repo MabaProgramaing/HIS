@@ -202,7 +202,71 @@
     "emptySubtitle": "ستظهر هنا الإجراءات المهمة في المخزون (إنشاء المستودعات، ترحيل المخزون، إتمام الجرد الدوري، إلخ).",
     "loadMore": "تحميل المزيد",
     "loadError": "فشل تحميل سجل النشاط.",
-    "loadMoreError": "فشل تحميل المزيد من النشاط."
+    "loadMoreError": "فشل تحميل المزيد من النشاط.",
+    "actions": {
+      "AddItemTagCommand": "إضافة وسم إلى صنف",
+      "AddPurchaseOrderDeliveryScheduleCommand": "إضافة جدول تسليم",
+      "AmendPurchaseOrderCommand": "تعديل أمر شراء",
+      "AmendRfqCommand": "تعديل طلب عرض أسعار",
+      "ApprovePurchaseOrderCommand": "اعتماد أمر شراء",
+      "AuthorizeInventoryAdjustmentCommand": "تفويض تسوية",
+      "AwardQuotationLinesCommand": "ترسية بنود عرض أسعار",
+      "CancelCycleCountCommand": "إلغاء جرد دوري",
+      "CancelInventoryAdjustmentCommand": "إلغاء تسوية",
+      "CancelPurchaseOrderCommand": "إلغاء أمر شراء",
+      "CancelPurchaseRequisitionCommand": "إلغاء طلب شراء",
+      "CancelPurchaseRequisitionLineCommand": "إلغاء بند طلب شراء",
+      "CancelRfqCommand": "إلغاء طلب عرض أسعار",
+      "CaptureSupplierQuotationCommand": "تسجيل عرض أسعار مورد",
+      "ClosePurchaseOrderCommand": "إغلاق أمر شراء",
+      "CloseRfqCommand": "إغلاق طلب عرض أسعار",
+      "CreateInventoryAdjustmentCommand": "إنشاء تسوية",
+      "CreateItemCategoryCommand": "إنشاء فئة صنف",
+      "CreateItemCommand": "إنشاء صنف",
+      "CreateItemTagCommand": "إنشاء وسم صنف",
+      "CreateItemUnitConversionCommand": "إنشاء تحويل وحدة",
+      "CreateManufacturerCommand": "إنشاء مصنّع",
+      "CreatePurchaseOrderCommand": "إنشاء أمر شراء",
+      "CreatePurchaseRequisitionCommand": "إنشاء طلب شراء",
+      "CreateRfqCommand": "إنشاء طلب عرض أسعار",
+      "CreateSupplierCommand": "إنشاء مورد",
+      "CreateSupplierItemCommand": "إنشاء صنف مورد",
+      "CreateUnitOfMeasureCommand": "إنشاء وحدة قياس",
+      "CreateWarehouseLocationCommand": "إنشاء موقع مستودع",
+      "DeactivateItemUnitConversionCommand": "إيقاف تحويل وحدة",
+      "PostInventoryAdjustmentCommand": "ترحيل تسوية",
+      "ProposeInventoryAdjustmentCommand": "اقتراح تسوية",
+      "RebuildStockBalanceCommand": "إعادة بناء أرصدة المخزون",
+      "RecordCycleCountLinesCommand": "تسجيل بنود الجرد",
+      "RecordPurchaseRequisitionApprovalOutcomeCommand": "تسجيل نتيجة اعتماد طلب شراء",
+      "RecordRfqInvitationResponseCommand": "تسجيل رد على طلب عرض أسعار",
+      "RecordSupplierConfirmationCommand": "تسجيل تأكيد المورد",
+      "ReducePurchaseRequisitionLineCommand": "تخفيض بند طلب شراء",
+      "RemoveItemTagCommand": "إزالة وسم من صنف",
+      "RemoveSupplierItemCommand": "إزالة صنف مورد",
+      "SendPurchaseOrderCommand": "إرسال أمر شراء",
+      "SendRfqCommand": "إرسال طلب عرض أسعار",
+      "SetItemActiveCommand": "تفعيل / إيقاف صنف",
+      "SetItemCategoryActiveCommand": "تفعيل / إيقاف فئة صنف",
+      "SetItemTagActiveCommand": "تفعيل / إيقاف وسم صنف",
+      "SetManufacturerActiveCommand": "تفعيل / إيقاف مصنّع",
+      "SetPurchaseOrderTermsCommand": "تحديد شروط أمر شراء",
+      "SetSupplierActiveCommand": "تفعيل / إيقاف مورد",
+      "SetUnitOfMeasureActiveCommand": "تفعيل / إيقاف وحدة قياس",
+      "SetWarehouseLocationActiveCommand": "تفعيل / إيقاف موقع مستودع",
+      "StartCycleCountCommand": "بدء جرد دوري",
+      "SubmitPurchaseOrderCommand": "تقديم أمر شراء",
+      "SubmitPurchaseRequisitionCommand": "تقديم طلب شراء",
+      "UpdateItemCategoryCommand": "تحديث فئة صنف",
+      "UpdateItemCommand": "تحديث صنف",
+      "UpdateItemTagCommand": "تحديث وسم صنف",
+      "UpdateManufacturerCommand": "تحديث مصنّع",
+      "UpdatePurchaseRequisitionDraftCommand": "تحديث مسودة طلب شراء",
+      "UpdateSupplierCommand": "تحديث مورد",
+      "UpdateSupplierItemCommand": "تحديث صنف مورد",
+      "UpdateUnitOfMeasureCommand": "تحديث وحدة قياس",
+      "UpdateWarehouseLocationCommand": "تحديث موقع مستودع"
+    }
   },
   "purchaseOrders": {
     "list": {
@@ -565,7 +629,8 @@
     "stockMovement": "حركة المخزون",
     "stockControl": "ضبط المخزون",
     "analysis": "التحليل",
-    "monitoring": "المراقبة"
+    "monitoring": "المراقبة",
+    "settings": "الإعدادات"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
@@ -614,7 +679,8 @@
     "supplierContracts": "عقود المورّدين",
     "specReports": "تقارير التحليل",
     "rfid": "التعريف اللاسلكي",
-    "asns": "إشعارات الشحن"
+    "asns": "إشعارات الشحن",
+    "alertRules": "قواعد التنبيه"
   },
   "navSearch": {
     "placeholder": "ابحث في القائمة…",
@@ -1012,7 +1078,12 @@
     },
     "available": "متاح",
     "reserved": "محجوز",
-    "unavailable": "غير متاح"
+    "unavailable": "غير متاح",
+    "errors": {
+      "InventoryTransaction.LotNotFound": "هذه الدفعة غير موجودة لهذا الصنف. لا يمكن لحركة صادرة إنشاء دفعة — تحقق من رقم الدفعة.",
+      "InventoryTransaction.LotNotAvailable": "هذه الدفعة غير متاحة للصرف من هذا المستودع (محجورة أو محجوبة باستدعاء أو ليست في حالة \"متاح\").",
+      "InventoryTransaction.LotExpired": "انتهت صلاحية هذه الدفعة. يتطلب الصرف منها صلاحية \"صرف المنتهي\" وسببًا مكتوبًا."
+    }
   },
   "itemMasterData": {
     "title": "بيانات الأصناف الرئيسية",
@@ -2411,6 +2482,16 @@
       "Accepted": "مقبولة",
       "Overridden": "معدّلة",
       "Dismissed": "متجاهَلة"
+    },
+    "cover": "التغطية",
+    "coverDays": "{{days}} يوم",
+    "coverNoUse": "لم يُصرف شيء خلال آخر 30 يومًا — الرف لا ينفد",
+    "measuredLeadTime": "مهلة التوريد المقاسة",
+    "coverStatus": {
+      "Covered": "مغطّى",
+      "Tight": "ضيّق",
+      "Short": "ناقص",
+      "Unknown": "لا مهلة معروفة"
     }
   },
   "classification": {
@@ -2895,5 +2976,32 @@
       "recalled": "الدفعة مسحوبة",
       "expired": "الدفعة منتهية الصلاحية"
     }
+  },
+  "alertRules": {
+    "title": "قواعد التنبيه",
+    "subtitle": "مَن يُبلَّغ عندما ينخفض المخزون، أو تقترب دفعة من انتهاء الصلاحية، أو تنحرف حرارة الثلاجة، أو يصل استدعاء، أو يختلف إيصال، أو يفرغ صندوق كانبان.",
+    "newButton": "قاعدة جديدة",
+    "create": "إنشاء القاعدة",
+    "event": "الحدث",
+    "role": "الدور المُبلَّغ",
+    "facility": "المنشأة",
+    "groupWide": "على مستوى المجموعة",
+    "facilityHint": "اترك المنشأة فارغة لقاعدة تنطبق حيثما لا توجد للمنشأة قاعدة خاصة بها.",
+    "allEvents": "كل الأحداث",
+    "activeToggle": "القاعدة مفعّلة",
+    "duplicate": "هذا الدور مُبلَّغ بالفعل عن هذا الحدث لهذه المنشأة.",
+    "createdToast": "تم إنشاء قاعدة التنبيه.",
+    "createError": "تعذر إنشاء قاعدة التنبيه.",
+    "updateError": "تعذر تحديث قاعدة التنبيه.",
+    "deletedToast": "تم حذف قاعدة التنبيه.",
+    "deleteError": "تعذر حذف قاعدة التنبيه.",
+    "deleteTitle": "حذف قاعدة التنبيه",
+    "deleteMessage": "إيقاف إبلاغ \"{{role}}\" عن \"{{event}}\"؟ لن يُبلَّغ أحد آخر ما لم تُسمِّه قاعدة أخرى.",
+    "loadError": "تعذر تحميل قواعد التنبيه.",
+    "emptyTitle": "لا توجد قواعد تنبيه",
+    "emptySubtitle": "حتى تُسمِّي قاعدةٌ دورًا، تبقى كل تنبيهات المخزون صامتة. أنشئ قاعدة لكل حدث يهم هنا.",
+    "module": "الوحدة",
+    "moduleInventory": "المخزون",
+    "modulePharmacy": "الصيدلية"
   }
 }

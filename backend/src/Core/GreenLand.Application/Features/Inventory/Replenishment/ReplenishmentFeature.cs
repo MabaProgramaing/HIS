@@ -59,11 +59,13 @@ public sealed record CreateStockParLevelCommand(
     ReplenishmentMethod Method = ReplenishmentMethod.ParLevel,
     Guid? LocationId = null,
     decimal? SafetyStock = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -118,11 +120,15 @@ public sealed record UpdateStockParLevelCommand(
     decimal ReorderPoint,
     decimal ParQuantity,
     decimal? SafetyStock = null,
-    string? Notes = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
 }
 
 public sealed class UpdateStockParLevelCommandHandler(
@@ -153,11 +159,15 @@ public sealed class UpdateStockParLevelCommandHandler(
     }
 }
 
-public sealed record DeactivateStockParLevelCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record DeactivateStockParLevelCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
 }
 
 public sealed class DeactivateStockParLevelCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -256,11 +266,15 @@ public sealed class ListStockParLevelsQueryHandler(IApplicationDbContext dbConte
 public sealed record CreateKanbanBinCommand(
     Guid StockParLevelId,
     string BinCode,
-    decimal BinQuantity) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    decimal BinQuantity) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => StockParLevelId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
 }
 
 /// <summary>
@@ -311,11 +325,15 @@ public sealed class CreateKanbanBinCommandHandler(IUnitOfWork unitOfWork, IAppli
     }
 }
 
-public sealed record EmptyKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record EmptyKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
 }
 
 /// <summary>
@@ -355,11 +373,15 @@ public sealed class EmptyKanbanBinCommandHandler(
 }
 
 public sealed record MarkKanbanBinReplenishingCommand(Guid Id, Guid? RequisitionId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
 }
 
 public sealed class MarkKanbanBinReplenishingCommandHandler(
@@ -387,11 +409,15 @@ public sealed class MarkKanbanBinReplenishingCommandHandler(
     }
 }
 
-public sealed record RefillKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record RefillKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
 }
 
 public sealed class RefillKanbanBinCommandHandler(

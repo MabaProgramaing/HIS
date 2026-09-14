@@ -139,13 +139,17 @@ public sealed record BindRfidTagCommand(
     Guid Id,
     Guid? ItemId,
     Guid? StockLotId,
-    Guid? StockSerialId) : ICommand<Result>, IRequirePermission, IAuditableAction
+    Guid? StockSerialId) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:rfid:write";
 
     public string EntityName => "RfidTag";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.RfidTag;
 }
 
 public sealed class BindRfidTagCommandHandler(IUnitOfWork unitOfWork)
@@ -170,13 +174,17 @@ public sealed class BindRfidTagCommandHandler(IUnitOfWork unitOfWork)
 
 // ---- Retire a tag ------------------------------------------------------------------------------
 
-public sealed record RetireRfidTagCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record RetireRfidTagCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:rfid:write";
 
     public string EntityName => "RfidTag";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.RfidTag;
 }
 
 public sealed class RetireRfidTagCommandHandler(IUnitOfWork unitOfWork)
@@ -210,9 +218,11 @@ public sealed record IngestRfidReadsCommand(
     string ReaderCode,
     IReadOnlyList<RfidReadInput> Reads,
     Guid? WarehouseId = null,
-    Guid? LocationId = null) : ICommand<Result<RfidIngestSummaryDto>>, IRequirePermission
+    Guid? LocationId = null) : ICommand<Result<RfidIngestSummaryDto>>, IRequirePermission, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:rfid:ingest";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>

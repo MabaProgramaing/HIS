@@ -83,11 +83,13 @@ public sealed record CreatePickingStrategyPolicyCommand(
     Guid? FacilityId = null,
     int? MinimumShelfLifeDays = null,
     bool BlockBelowMinimumShelfLife = false,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 public sealed class CreatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -147,11 +149,15 @@ public sealed record UpdatePickingStrategyPolicyCommand(
     PickingStrategy Strategy,
     int? MinimumShelfLifeDays,
     bool BlockBelowMinimumShelfLife,
-    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
 }
 
 public sealed class UpdatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -181,11 +187,15 @@ public sealed class UpdatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOf
 }
 
 public sealed record DeactivatePickingStrategyPolicyCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
 }
 
 /// <summary>

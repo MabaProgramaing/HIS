@@ -121,11 +121,13 @@ public sealed record ReleaseQuarantinedStockCommand(
     Guid? StockLotId = null,
     Guid? LocationId = null,
     StockStatus FromStatus = StockStatus.Quarantine,
-    string? Reason = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? Reason = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:quarantine:release";
 
     public string EntityName => "QuarantineRelease";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>

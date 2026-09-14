@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.WarehouseTransfers.Commands.VoidWarehouseTransfer;
 
@@ -11,11 +12,15 @@ namespace GreenLand.Application.Features.Inventory.WarehouseTransfers.Commands.V
 /// transfer (there's no separate transfers:void code), matching how CancelPurchaseOrder reuses
 /// purchase-orders:write rather than minting a new code for a lifecycle-ending action.
 /// </summary>
-public sealed record VoidWarehouseTransferCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record VoidWarehouseTransferCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "WarehouseTransfer";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.WarehouseTransfer;
 }

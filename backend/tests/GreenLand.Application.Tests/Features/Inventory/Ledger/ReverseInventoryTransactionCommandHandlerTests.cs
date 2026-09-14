@@ -30,7 +30,7 @@ public class ReverseInventoryTransactionCommandHandlerTests : IDisposable
     }
 
     private PostInventoryTransactionCommandHandler CreatePostHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
     private ReverseInventoryTransactionCommandHandler CreateReverseHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);

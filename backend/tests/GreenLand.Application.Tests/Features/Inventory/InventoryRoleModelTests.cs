@@ -12,9 +12,13 @@ namespace GreenLand.Application.Tests.Features.Inventory;
 /// </summary>
 public class InventoryRoleModelTests
 {
+    // An inventory role is one whose home is the inventory module. A role from another module that
+    // reaches into inventory on purpose -- the Pharmacy Manager holds the shared alert rules
+    // (HIS-057) -- is not one, and is checked by its own module's tests.
     private static IEnumerable<(string Name, string[] Codes)> InventoryRoles =>
         IdentitySeeder.BaselineRoles
-            .Where(r => r.PermissionCodes.Any(c => c.StartsWith("inventory:", StringComparison.Ordinal)))
+            .Where(r => r.PermissionCodes.Any(c => c.StartsWith("inventory:", StringComparison.Ordinal))
+                        && !r.PermissionCodes.Any(c => c.StartsWith("module:", StringComparison.Ordinal) && c != "module:inventory"))
             .Select(r => (r.Name, r.PermissionCodes));
 
     [Fact]

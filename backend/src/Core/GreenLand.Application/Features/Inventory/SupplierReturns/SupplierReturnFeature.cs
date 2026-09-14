@@ -83,11 +83,13 @@ public sealed record CreateSupplierReturnCommand(
     Guid? PurchaseOrderId = null,
     Guid? QualityInspectionId = null,
     string? ReferenceNumber = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:supplier-returns:write";
 
     public string EntityName => "SupplierReturn";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -171,11 +173,15 @@ public sealed class CreateSupplierReturnCommandHandler(
 
 // ---- Complete ------------------------------------------------------------------------------
 
-public sealed record CompleteSupplierReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CompleteSupplierReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:supplier-returns:write";
 
     public string EntityName => "SupplierReturn";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.SupplierReturn;
 }
 
 /// <summary>
@@ -271,11 +277,15 @@ public sealed class CompleteSupplierReturnCommandHandler(
 
 // ---- Cancel --------------------------------------------------------------------------------
 
-public sealed record CancelSupplierReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelSupplierReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:supplier-returns:write";
 
     public string EntityName => "SupplierReturn";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.SupplierReturn;
 }
 
 public sealed class CancelSupplierReturnCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

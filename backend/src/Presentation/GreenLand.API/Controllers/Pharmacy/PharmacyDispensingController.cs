@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Orders;
 using GreenLand.Application.Features.Pharmacy.Verification;
@@ -183,6 +184,86 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
     public async Task<IActionResult> Finalize(FinalizeDispenseCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Render-ready labels, one per dispense line (spec §26): patient, medication, instruction,
+    /// quantity, lot, expiry, beyond-use date, the safety markers and the GS1 DataMatrix payload,
+    /// in the chosen dispense template's size. The browser prints them; no print server.
+    /// </summary>
+    /// <param name="lines">Only these lines; every line when empty.</param>
+    /// <param name="templateId">A specific dispense template; the default one when empty.</param>
+    [HttpGet("{id:guid}/labels")]
+    public async Task<IActionResult> Labels(
+        Guid id, [FromQuery] Guid[]? lines, [FromQuery] Guid? templateId, CancellationToken cancellationToken)
+    {
+        var query = new GetDispenseLabelsQuery(id, lines is { Length: > 0 } ? lines : null, templateId);
+        var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Reverses a finalized dispense as a correction (spec §28, HIS-056): inside the reversal
+    /// window, nothing administered, not a compounded preparation. Stock goes back through a paired
+    /// Inventory reversal on the same lot, Billing is credited per line, and controlled medication
+    /// needs a witness. The dispense is undone whole; a partial correction is a return.
+    /// </summary>
+    [HttpPost("{id:guid}/reverse")]
+    public async Task<IActionResult> Reverse(Guid id, ReverseDispenseRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ReverseDispenseCommand(id, request.Reason, request.WitnessUserId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+public sealed record ReverseDispenseRequest(string Reason, Guid? WitnessUserId = null);
+
+/// <summary>
+/// Unit-dose cycle fill (spec §25, §12): what a ward needs in the next N hours from the eMAR schedule,
+/// and the one action that fills it as a batch of partial fills under a ward delivery manifest.
+/// </summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/cycle-fill")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class CycleFillController(ISender sender) : ControllerBase
+{
+    /// <summary>The doses due on the ward in the window, less what the ward holds, with the lines the cycle will not fill and why.</summary>
+    [HttpGet("proposal")]
+    public async Task<IActionResult> Proposal(
+        [FromQuery] Guid wardId, [FromQuery] Guid pharmacyLocationId, [FromQuery] int windowHours = 24, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new GetCycleFillProposalQuery(wardId, pharmacyLocationId, windowHours), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Fills the accepted lines as partial fills in one transaction and returns the delivery manifest; the same proposal executed again returns the fills it already made.</summary>
+    [HttpPost]
+    [Idempotent]
+    public async Task<IActionResult> Execute(ExecuteCycleFillCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+}
+
+/// <summary>What a scanned dispense label resolves to (spec §26): the dispense line, its patient and medication.</summary>
+[Authorize]
+[ApiController]
+[Route("api/v{version:apiVersion}/pharmacy/scan")]
+[Asp.Versioning.ApiVersion(1.0)]
+[Produces("application/json")]
+public sealed class PharmacyScanController(ISender sender) : ControllerBase
+{
+    public sealed record ScanRequest(string Code);
+
+    /// <summary>Resolves a GS1 payload, its element string, or a bare label serial to a dispense line, with any lot or expiry mismatch as a warning.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Resolve(ScanRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ResolveDispenseScanQuery(request.Code), cancellationToken);
         return result.ToActionResult(this);
     }
 }

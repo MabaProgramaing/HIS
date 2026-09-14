@@ -67,6 +67,10 @@ try
     });
 
     builder.Services.AddApplication();
+    // Pharmacy policy numbers (spec §35): how old a weight or a lab may be before verification refuses
+    // to lean on it. Defaults live on the options class; a hospital overrides them under "Pharmacy".
+    builder.Services.Configure<GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions>(
+        builder.Configuration.GetSection(GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions.SectionName));
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
@@ -222,6 +226,13 @@ try
         await PharmacyReferenceSeeder.SeedAsync(dbContext);
 
         await HrRequestTypeSeeder.SeedAsync(dbContext);
+
+        // Who is told about low stock, expiry, excursions and the rest: one group-wide rule per alertable
+        // event unless the hospital has already decided otherwise (HIS-041).
+        await InventoryAlertRuleSeeder.SeedAsync(dbContext);
+
+        // Two dispense label sizes so the first print on a fresh install has a template (HIS-053).
+        await PharmacyLabelTemplateSeeder.SeedAsync(dbContext);
 
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.

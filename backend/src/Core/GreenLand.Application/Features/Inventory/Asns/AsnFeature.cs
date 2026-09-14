@@ -78,11 +78,15 @@ public sealed record CreateAsnCommand(
     string? CarrierReference = null,
     string? SupplierReference = null,
     string? Notes = null,
-    IReadOnlyList<CreateAsnLineInput>? Lines = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    IReadOnlyList<CreateAsnLineInput>? Lines = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:asn:write";
 
     public string EntityName => "AdvanceShippingNotice";
+
+    public Guid DocumentId => PurchaseOrderId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
 }
 
 public sealed class CreateAsnCommandValidator : AbstractValidator<CreateAsnCommand>
@@ -177,13 +181,17 @@ public sealed record AddAsnLineCommand(
     decimal AnnouncedQuantity,
     string? Sscc = null,
     string? LotNumber = null,
-    DateOnly? ExpiryDate = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    DateOnly? ExpiryDate = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:asn:write";
 
     public string EntityName => "AdvanceShippingNotice";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.AdvanceShippingNotice;
 }
 
 public sealed class AddAsnLineCommandValidator : AbstractValidator<AddAsnLineCommand>
@@ -232,13 +240,17 @@ public sealed class AddAsnLineCommandHandler(IUnitOfWork unitOfWork, IApplicatio
 
 // ---- Remove a line -----------------------------------------------------------------------------
 
-public sealed record RemoveAsnLineCommand(Guid Id, Guid LineId) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record RemoveAsnLineCommand(Guid Id, Guid LineId) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:asn:write";
 
     public string EntityName => "AdvanceShippingNotice";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.AdvanceShippingNotice;
 }
 
 public sealed class RemoveAsnLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -275,13 +287,17 @@ public sealed class RemoveAsnLineCommandHandler(IUnitOfWork unitOfWork, IApplica
 
 // ---- Announce ----------------------------------------------------------------------------------
 
-public sealed record AnnounceAsnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record AnnounceAsnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:asn:write";
 
     public string EntityName => "AdvanceShippingNotice";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.AdvanceShippingNotice;
 }
 
 /// <summary>
@@ -337,13 +353,17 @@ public sealed class AnnounceAsnCommandHandler(
 
 // ---- Cancel ------------------------------------------------------------------------------------
 
-public sealed record CancelAsnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelAsnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:asn:write";
 
     public string EntityName => "AdvanceShippingNotice";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.AdvanceShippingNotice;
 }
 
 /// <summary>Marks the shipment as not coming. Nothing on the purchase order changes — a notice never committed anything there.</summary>
@@ -384,13 +404,17 @@ public sealed record CreateGoodsReceiptFromAsnCommand(
     string? PackageConditionNote = null,
     decimal? RecordedTemperatureCelsius = null,
     bool? ColdChainIntact = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:asn:receive";
 
     public string EntityName => "AdvanceShippingNotice";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.AdvanceShippingNotice;
 }
 
 /// <summary>

@@ -184,6 +184,54 @@ export interface VerificationContext {
   decisionSupportUnavailable: boolean;
   latestVerification: PharmacyVerification | null;
   openClarifications: PrescriberClarification[];
+  /** Weight, renal and hepatic function with their ages, and whether any the order needs is missing or stale (HIS-055). */
+  patientParameters: PatientParameters;
+}
+
+export type ParameterKind = 'Weight' | 'Height' | 'Creatinine' | 'HepaticFunction';
+
+export type ParameterFreshness = 'Fresh' | 'Stale' | 'Missing';
+
+export interface PatientParameter {
+  kind: ParameterKind;
+  value: number | null;
+  unit: string | null;
+  source: string | null;
+  measuredAt: string | null;
+  maxAgeDays: number;
+  freshness: ParameterFreshness;
+  required: boolean;
+}
+
+export interface HepaticFlag {
+  testName: string;
+  value: number | null;
+  unit: string | null;
+  resultedAt: string | null;
+  isAbnormal: boolean;
+}
+
+export interface ParameterMaxAgePolicy {
+  weightAdultDays: number;
+  weightPaediatricDays: number;
+  creatinineDays: number;
+  hepaticDays: number;
+  paediatricUnderYears: number;
+}
+
+export interface PatientParameters {
+  ageYears: number | null;
+  isPaediatric: boolean;
+  biologicalSex: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  bodySurfaceAreaM2: number | null;
+  estimatedCreatinineClearanceMlMin: number | null;
+  parameters: PatientParameter[];
+  hepaticFlags: HepaticFlag[];
+  verificationBlocked: boolean;
+  blockingReasons: string[];
+  policy: ParameterMaxAgePolicy;
 }
 
 export interface VerificationIssueInput {
@@ -203,6 +251,9 @@ export interface VerifyOrderRequest {
   notes: string | null;
   decisionSupportDegraded: boolean;
   issues: VerificationIssueInput[];
+  /** Verify although a required patient parameter is missing or stale: needs the override permission and a reason. */
+  overrideStaleParameters?: boolean;
+  staleParameterOverrideReason?: string | null;
 }
 
 export type DispenseStatus =
@@ -260,7 +311,40 @@ export interface Dispense {
   notes: string | null;
   stockCommitError: string | null;
   reversalOfDispenseId: string | null;
+  reversedAt: string | null;
+  reversedByUserId: string | null;
+  reversedByName: string | null;
+  reversalWitnessUserId: string | null;
+  reversalWitnessName: string | null;
+  reversalReason: string | null;
   lines: DispenseLine[];
+}
+
+/** Reverse a finalized dispense as a correction (HIS-056): a reason always, a witness when any line is controlled. */
+export interface ReverseDispenseRequest {
+  reason: string;
+  witnessUserId: string | null;
+}
+
+export interface DispenseReversalLine {
+  dispenseLineId: string;
+  inventoryItemId: string;
+  quantity: number;
+  stockLotId: string | null;
+  issueInventoryTransactionId: string | null;
+  reversalInventoryTransactionId: string;
+}
+
+export interface DispenseReversal {
+  dispenseId: string;
+  number: string;
+  reversedAt: string;
+  reversedByUserId: string;
+  witnessUserId: string | null;
+  reason: string;
+  restoredQuantity: number;
+  controlledEntriesPosted: number;
+  lines: DispenseReversalLine[];
 }
 
 export type InterventionType =
@@ -476,4 +560,148 @@ export interface PharmacyStaffMember {
   id: string;
   name: string;
   username: string;
+}
+
+// ---- Dispense labels (spec §26, HIS-053) -------------------------------------------------------
+
+export type LabelSymbology = 'Ean13' | 'Code128' | 'Gs1DataMatrix' | 'QrCode';
+
+export interface DispenseLabelTemplate {
+  id: string;
+  code: string;
+  name: string;
+  arabicName: string | null;
+  widthMm: number;
+  heightMm: number;
+  symbology: LabelSymbology;
+  isDefault: boolean;
+}
+
+/** One render-ready label: the fields, plus the GS1 element string the DataMatrix encodes. */
+export interface DispenseLabel {
+  dispenseId: string;
+  dispenseNumber: string;
+  dispenseLineId: string;
+  lineOrdinal: number;
+  labelSerial: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationGenericName: string;
+  medicationGenericNameAr: string | null;
+  strengthDisplay: string | null;
+  doseFormName: string | null;
+  doseFormNameAr: string | null;
+  brandName: string;
+  brandNameAr: string | null;
+  doseInstruction: string | null;
+  frequencyInstruction: string | null;
+  routeDisplay: string | null;
+  instructions: string | null;
+  quantity: number;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  beyondUseDate: string | null;
+  isHighAlert: boolean;
+  isLookAlikeSoundAlike: boolean;
+  isControlled: boolean;
+  requiresRefrigeration: boolean;
+  isSubstitution: boolean;
+  pharmacyLocationName: string;
+  dispensedAt: string | null;
+  gtin: string | null;
+  gs1ElementString: string;
+  gs1Payload: string;
+}
+
+export interface DispenseLabelSheet {
+  template: DispenseLabelTemplate;
+  templates: DispenseLabelTemplate[];
+  labels: DispenseLabel[];
+}
+
+// ---- Unit-dose cycle fill (spec §25, §12; HIS-054) ----------------------------------------------
+
+export interface CycleFillLine {
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  bedCode: string | null;
+  medicationDisplay: string;
+  medicationConceptId: string;
+  medicationProductId: string | null;
+  productName: string | null;
+  stockLotId: string | null;
+  lotNumber: string | null;
+  availableQuantity: number | null;
+  dosesDue: number;
+  firstDueAt: string | null;
+  onWard: number;
+  proposedQuantity: number;
+  isExcluded: boolean;
+  exclusionReason: string | null;
+}
+
+export interface CycleFillProposal {
+  wardId: string;
+  wardName: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowEnd: string;
+  manifestKey: string;
+  lines: CycleFillLine[];
+}
+
+export interface CycleFillLineInput {
+  pharmacyOrderId: string;
+  medicationProductId: string;
+  quantity: number;
+  stockLotId: string | null;
+}
+
+export interface ExecuteCycleFillRequest {
+  wardId: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowHours: number;
+  lines: CycleFillLineInput[];
+  receivedByUserId: string | null;
+  checkedByUserId: string | null;
+}
+
+export interface CycleFillManifestLine {
+  dispenseId: string;
+  dispenseNumber: string;
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  bedCode: string | null;
+  medicationDisplay: string;
+  productName: string;
+  quantity: number;
+  lotNumber: string | null;
+}
+
+export interface CycleFillManifest {
+  manifestKey: string;
+  wardId: string;
+  wardName: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowEnd: string;
+  filledAt: string;
+  filledByUserId: string;
+  delivered: boolean;
+  replayed: boolean;
+  lines: CycleFillManifestLine[];
+}
+
+export interface WardSummary {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameAr: string | null;
+  isActive: boolean;
 }

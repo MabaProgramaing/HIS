@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -43,15 +44,21 @@ public sealed record MedicationShortageDto(
     IReadOnlyList<ShortageAlternativeDto> Alternatives);
 
 /// <summary>
-/// One row of the shortage board (spec §40): the declared shortage, what is physically left, the open
+/// One row of the shortage board (spec §40): the declared shortage, what is physically left, how long
+/// that lasts at the recent rate of use against how long a delivery takes (§46.3, HIS-052), the open
 /// orders it will bite, and whether there is anywhere to send them.
 /// </summary>
+/// <param name="CoverDays">On-hand across the shortage's locations over their combined daily issues; null when nothing was issued in the window.</param>
+/// <param name="SupplierLeadTimeDays">The shortest measured lead time among the medication's products; null when none has been received lately.</param>
 public sealed record ShortageBoardRowDto(
     MedicationShortageDto Shortage,
     decimal OnHandQuantity,
     int OpenOrderCount,
     int AffectedPatientCount,
-    bool HasUsableAlternative);
+    bool HasUsableAlternative,
+    decimal? CoverDays,
+    int? SupplierLeadTimeDays,
+    StockCoverStatus CoverStatus);
 
 // ---- Reading -----------------------------------------------------------------------------------
 
@@ -246,23 +253,34 @@ public sealed class GetShortageBoardQueryHandler(IApplicationDbContext dbContext
 
         foreach (var shortage in shortages)
         {
-            var onHand = await OnHandAsync(shortage, request.PharmacyLocationId, cancellationToken);
+            var cover = await CoverAsync(shortage, request.PharmacyLocationId, cancellationToken);
 
             var orders = openOrders.Where(o => o.ConceptId == shortage.MedicationConceptId).ToList();
 
             rows.Add(new ShortageBoardRowDto(
                 shortage,
-                onHand,
+                cover.OnHand,
                 orders.Count,
                 orders.Select(o => o.PatientId).Distinct().Count(),
-                shortage.Alternatives.Any(a => !a.IsAlsoShort)));
+                shortage.Alternatives.Any(a => !a.IsAlsoShort),
+                cover.CoverDays,
+                cover.LeadTimeDays,
+                cover.Status));
         }
 
         return Result.Success<IReadOnlyList<ShortageBoardRowDto>>(
             rows.OrderByDescending(r => r.Shortage.Severity).ThenBy(r => r.Shortage.MedicationName).ToList());
     }
 
-    private async Task<decimal> OnHandAsync(
+    private sealed record ConceptCover(decimal OnHand, decimal? CoverDays, int? LeadTimeDays, StockCoverStatus Status);
+
+    /// <summary>
+    /// The shortage's stock position through Inventory's own cover reader: on-hand and daily issues
+    /// summed over every product of the medication at every location the shortage covers, the cover
+    /// taken on the sums (a shortage is one medication, not one shelf), and the shortest lead time
+    /// among its products -- the medication can in principle be had that fast.
+    /// </summary>
+    private async Task<ConceptCover> CoverAsync(
         MedicationShortageDto shortage, Guid? filterLocationId, CancellationToken cancellationToken)
     {
         var itemIds = await dbContext.MedicationProducts.AsNoTracking()
@@ -274,7 +292,7 @@ public sealed class GetShortageBoardQueryHandler(IApplicationDbContext dbContext
             .ToListAsync(cancellationToken);
 
         if (itemIds.Count == 0)
-            return 0m;
+            return new ConceptCover(0m, null, null, StockCoverStatus.Unknown);
 
         var warehouseIds = await dbContext.PharmacyLocations.AsNoTracking()
             .Where(l => l.IsActive
@@ -284,15 +302,17 @@ public sealed class GetShortageBoardQueryHandler(IApplicationDbContext dbContext
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var total = 0m;
+        if (warehouseIds.Count == 0)
+            return new ConceptCover(0m, null, null, StockCoverStatus.Unknown);
 
-        foreach (var itemId in itemIds)
-        {
-            foreach (var warehouseId in warehouseIds)
-                total += await stockGateway.GetAvailableQuantityAsync(itemId, warehouseId, null, cancellationToken);
-        }
+        var rows = await stockGateway.GetStockCoverAsync(itemIds, warehouseIds, cancellationToken);
 
-        return total;
+        var onHand = rows.Sum(r => r.OnHand);
+        var daily = rows.Sum(r => r.AverageDailyConsumption);
+        var leadTime = rows.Where(r => r.SupplierLeadTimeDays != null).Select(r => r.SupplierLeadTimeDays).Min();
+        var cover = StockCoverMath.CoverDays(onHand, daily);
+
+        return new ConceptCover(onHand, cover, leadTime, StockCoverMath.Status(cover, leadTime));
     }
 }
 

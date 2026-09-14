@@ -33,7 +33,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IAsyncLifetime
 
     private async Task PostAsync(InventoryTransactionType type, Guid itemId, Guid warehouseId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, itemId, warehouseId, quantity, null, null, null),

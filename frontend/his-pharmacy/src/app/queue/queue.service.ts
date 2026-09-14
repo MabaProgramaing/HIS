@@ -2,7 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  CycleFillManifest,
+  CycleFillProposal,
   Dispense,
+  DispenseLabelSheet,
+  DispenseReversal,
+  ExecuteCycleFillRequest,
+  WardSummary,
   DispensableLot,
   FinalizeDispenseRequest,
   Intervention,
@@ -12,6 +18,7 @@ import {
   OrderFulfilmentReconciliation,
   PharmacyReturn,
   PharmacyStaffMember,
+  ReverseDispenseRequest,
   RecordReturnRequest,
   ReturnableLine,
   OrderPriority,
@@ -115,6 +122,29 @@ export class QueueService {
     });
   }
 
+  /** Render-ready labels for a dispense (HIS-053): every line, or only `lineIds`; the default template, or `templateId`. */
+  dispenseLabels(dispenseId: string, lineIds: readonly string[] = [], templateId: string | null = null): Observable<DispenseLabelSheet> {
+    return this.apiClient.get<DispenseLabelSheet>(`/pharmacy/dispenses/${dispenseId}/labels`, {
+      lines: lineIds.length > 0 ? [...lineIds] : undefined,
+      templateId: templateId ?? undefined,
+    });
+  }
+
+  /** The wards a cycle fill can be proposed for (the ADT ward list). */
+  wards(): Observable<WardSummary[]> {
+    return this.apiClient.get<WardSummary[]>('/emr/adt/wards', { includeInactive: false });
+  }
+
+  /** Doses due on a ward in the window, less what the ward holds (HIS-054). */
+  cycleFillProposal(wardId: string, pharmacyLocationId: string, windowHours: number): Observable<CycleFillProposal> {
+    return this.apiClient.get<CycleFillProposal>('/pharmacy/cycle-fill/proposal', { wardId, pharmacyLocationId, windowHours });
+  }
+
+  /** Fills the accepted lines as one batch; the same proposal executed again returns its existing fills. */
+  executeCycleFill(request: ExecuteCycleFillRequest, idempotencyKey: string): Observable<CycleFillManifest> {
+    return this.apiClient.post<CycleFillManifest>('/pharmacy/cycle-fill', request, idempotencyKey);
+  }
+
   finalizeDispense(request: FinalizeDispenseRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/dispenses', request, idempotencyKey);
   }
@@ -124,6 +154,11 @@ export class QueueService {
       receivedByUserId,
       notes,
     });
+  }
+
+  /** Reverse a finalized dispense as a correction (HIS-056): stock back on the same lot, charge credited, register entry witnessed. */
+  reverseDispense(dispenseId: string, request: ReverseDispenseRequest): Observable<DispenseReversal> {
+    return this.apiClient.post<DispenseReversal>(`/pharmacy/dispenses/${dispenseId}/reverse`, request);
   }
 
   returnableLines(dispenseId: string): Observable<ReturnableLine[]> {
