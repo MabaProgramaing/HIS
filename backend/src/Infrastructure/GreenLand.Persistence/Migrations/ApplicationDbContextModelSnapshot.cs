@@ -2271,6 +2271,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid>("PayableAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PurchaseInvoiceReferenceId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2303,6 +2306,10 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PayableAccountId");
+
+                    b.HasIndex("PurchaseInvoiceReferenceId")
+                        .IsUnique()
+                        .HasFilter("\"PurchaseInvoiceReferenceId\" IS NOT NULL");
 
                     b.HasIndex("SupplierId");
 
@@ -35357,6 +35364,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("PayableAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Inventory.PurchaseInvoiceReference", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseInvoiceReferenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.Supplier", null)
                         .WithMany()

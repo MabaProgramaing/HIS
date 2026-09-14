@@ -4,10 +4,12 @@ using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelPur
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelSupplierDebitNote;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.IssueSupplierDebitNote;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.LinkPurchaseInvoiceToGoodsReceipt;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.PostPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.VoidPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListPurchaseInvoices;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListSupplierDebitNotes;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListUnlinkedPurchaseInvoiceReferences;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -45,6 +47,32 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
+
+    /// <summary>Lists Inventory's own three-way-match records that no purchase invoice has linked
+    /// yet -- what to pick from before calling <see cref="LinkGoodsReceipt"/>.</summary>
+    [HttpGet("unlinked-goods-receipts")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListUnlinkedGoodsReceipts(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListUnlinkedPurchaseInvoiceReferencesQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Links a Draft invoice to the Inventory-side three-way-match record for the goods
+    /// receipt it invoices -- repoints the invoice's debit side at the Goods-Received-Not-Invoiced
+    /// account instead of a plain expense account, so posting clears that receipt's accrual.</summary>
+    [HttpPut("{id:guid}/link-goods-receipt")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> LinkGoodsReceipt(Guid id, [FromBody] LinkGoodsReceiptRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new LinkPurchaseInvoiceToGoodsReceiptCommand(id, request.PurchaseInvoiceReferenceId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record LinkGoodsReceiptRequest(Guid PurchaseInvoiceReferenceId);
 
     /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Expense, Cr Payable).</summary>
     [HttpPut("{id:guid}/post")]

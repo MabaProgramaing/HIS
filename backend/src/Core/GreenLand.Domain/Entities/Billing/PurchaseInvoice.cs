@@ -7,7 +7,12 @@ namespace GreenLand.Domain.Entities.Billing;
 /// orchestration -- this aggregate doesn't build its own <see cref="JournalEntry"/> (that would blur
 /// the aggregate boundary); it only records the resulting entry's id once the application layer has
 /// created and posted it. Only a single payable/expense line pair is supported so far -- no line
-/// items, no tax, no multi-currency.</summary>
+/// items, no tax, no multi-currency.
+///
+/// <see cref="ExpenseAccountId"/> is debited regardless of what it actually is -- normally a real
+/// Expense account, but <see cref="LinkToGoodsReceipt"/> can repoint it at the Goods-Received-Not-
+/// Invoiced liability instead, so this same field also carries the debit side for an invoice that
+/// clears a prior inventory receipt's accrual rather than booking a fresh expense.</summary>
 public sealed class PurchaseInvoice : AuditableEntity
 {
     public string Number { get; private set; } = null!;
@@ -23,6 +28,12 @@ public sealed class PurchaseInvoice : AuditableEntity
     public Guid PayableAccountId { get; private set; }
 
     public Guid ExpenseAccountId { get; private set; }
+
+    /// <summary>Set by <see cref="LinkToGoodsReceipt"/> -- the Inventory-side three-way-match record
+    /// (spec §6.10/§25.2) this invoice clears the accrued Goods-Received-Not-Invoiced liability for.
+    /// Null for an invoice that isn't inventory-sourced (the common case today, since Billing has no
+    /// line items yet -- see the class doc on why per-line matching itself is out of scope).</summary>
+    public Guid? PurchaseInvoiceReferenceId { get; private set; }
 
     public decimal Amount { get; private set; }
 
@@ -86,6 +97,28 @@ public sealed class PurchaseInvoice : AuditableEntity
         invoice.Number = number.Trim();
 
         return invoice;
+    }
+
+    /// <summary>Repoints <see cref="ExpenseAccountId"/> at the Goods-Received-Not-Invoiced account
+    /// and records which Inventory-side three-way-match record this invoice clears (spec §6.10) --
+    /// only before posting, since posting is what actually fixes the debit account into a real
+    /// <see cref="JournalEntry"/> line. There is deliberately no check here that <see cref="Amount"/>
+    /// matches the reference's own invoiced amount: a real price variance is exactly what that
+    /// record's own <c>MatchStatus</c> already exists to flag for review, not something Billing
+    /// should refuse to link over.</summary>
+    public void LinkToGoodsReceipt(Guid purchaseInvoiceReferenceId, Guid goodsReceivedNotInvoicedAccountId)
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot link an invoice in {Status} status -- it must still be Draft.");
+
+        if (purchaseInvoiceReferenceId == Guid.Empty)
+            throw new ArgumentException("Purchase invoice reference is required.", nameof(purchaseInvoiceReferenceId));
+
+        if (goodsReceivedNotInvoicedAccountId == Guid.Empty)
+            throw new ArgumentException("Goods-received-not-invoiced account is required.", nameof(goodsReceivedNotInvoicedAccountId));
+
+        PurchaseInvoiceReferenceId = purchaseInvoiceReferenceId;
+        ExpenseAccountId = goodsReceivedNotInvoicedAccountId;
     }
 
     public void MarkPosted(Guid journalEntryId)
