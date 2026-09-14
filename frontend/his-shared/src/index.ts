@@ -73,6 +73,8 @@ export * from './lib/ui/data-table/data-table-cell.directive';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';
+export * from './lib/ui/stat-tile/stat-tile.component';
+export * from './lib/ui/heatmap/heatmap.component';
 export * from './lib/ui/printable-document/printable-document.component';
 export * from './lib/ui/status-badge.util';
 

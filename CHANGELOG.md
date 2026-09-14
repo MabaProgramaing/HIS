@@ -3,6 +3,41 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-061 · Inventory dashboard v2: tiles that drill down, a days-of-cover heatmap and the alert feed · 2026-09-14
+
+- The inventory dashboard now answers "what needs me today". Seven tiles — stock-outs, below
+  minimum, expiring within 30 days, quarantined, open recalls, overdue purchase orders, pending
+  receipts — each open the filtered list behind their number (`/warehouse-shortages`,
+  `/expiring-stock?days=30`, `/quarantine`, `/recalls?status=Active`,
+  `/purchase-orders?status=Approved&overdue=true`, `/asns?status=Announced`), and the recalls,
+  ASN, purchase-order and expiring-stock lists honour those query parameters on arrival. A tile
+  shows a skeleton until its count is known; at all-zero the page says so instead of drawing a row
+  of zeros.
+- A warehouse × category heatmap of days of cover (the HIS-052 figure grouped) sits beside the
+  caller's last 20 inventory alerts (HIS-041), each with its deep link; a cell opens replenishment
+  for that warehouse. Both respect facility context (HIS-031) because the queries are facility-scoped.
+- Backend: `GetDashboardOverviewQuery` (`GET inventory/dashboard/overview`; three grouped reads —
+  balances by item and status, expiring lots as one `DISTINCT`, overdue orders as one `EXISTS` —
+  and the user's unread inventory alerts) and `GetCoverHeatmapQuery`
+  (`GET inventory/dashboard/cover-heatmap`; `StockCoverReader` folded by warehouse × category, status
+  judged against the longest lead time in the group). Shape test asserts the SQL groups rather than
+  streams. The old five list-based counts (one page each, undercounting past a page) are gone.
+- his-shared gains `gl-stat-tile` (label, count-or-skeleton, tone, route + queryParams, alert
+  border only when a warning/danger tile has something in it) and `gl-heatmap` (CSS grid and
+  tokens only, one tab stop, arrows/Home/End walk it, Enter/Space or click selects, "no data" hatched
+  rather than zero, colour never the only signal). No chart library on this path.
+- Files: `Features/Inventory/Dashboard/Queries/{GetDashboardOverview,GetCoverHeatmap}/*.cs`,
+  `InventoryDashboardController.cs`, tests `StockCoverTests` (+2) and `ReportQueryShapeTests` (+1);
+  `his-shared/src/lib/ui/{stat-tile,heatmap}/*` (+ index export),
+  `his-inventory/src/app/dashboard/{dashboard.page.ts,dashboard.page.scss,dashboard-overview.ts (new),dashboard.models.ts,dashboard.service.ts}`
+  + specs `dashboard.page.spec.ts`, `dashboard-overview.spec.ts`; `recall-list`, `asn-list`,
+  `purchase-order-list`, `expiring-stock` pages read their tile query params; i18n en/ar
+  `dashboard.tiles.*`, `dashboard.heatmap.*`, `dashboard.alerts.*`. No migration.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Dashboard|FullyQualifiedName~StockCover|FullyQualifiedName~ReportQueryShape"`
+  45/45; `npx nx run-many -t lint test -p his-shared his-inventory`; `npx nx build his-inventory
+  --configuration=production` (see LOG for the bundle figure).
+
 ## HIS-059 · Pharmacy integration events enveloped into the outbox inside the transaction · 2026-09-14
 
 - Every `Pharmacy.*` integration event — the dispense charge Billing invoices, the HIS-056

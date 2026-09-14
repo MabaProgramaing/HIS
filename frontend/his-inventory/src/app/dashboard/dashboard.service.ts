@@ -1,7 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { ConsumptionTrendReport, StockMovementByWarehouseReport, TopConsumedItemsReport } from './dashboard.models';
+import {
+  ConsumptionTrendReport,
+  CoverHeatmap,
+  DashboardOverview,
+  StockMovementByWarehouseReport,
+  TopConsumedItemsReport,
+} from './dashboard.models';
 
 /**
  * Thin client for the Phase 20 InventoryDashboardController analytics endpoints. Mirrors the
@@ -36,5 +42,19 @@ export class DashboardService {
     return this.apiClient.get<StockMovementByWarehouseReport>('/inventory/dashboard/stock-movement-by-warehouse', {
       monthsBack,
     });
+  }
+
+  /** The seven "what needs me today" tiles and the caller's newest alerts, in one request (HIS-061). */
+  getOverview(expiringWithinDays = 30, alertLimit = 20, warehouseId: string | null = null): Observable<DashboardOverview> {
+    return this.apiClient.get<DashboardOverview>('/inventory/dashboard/overview', {
+      expiringWithinDays,
+      alertLimit,
+      warehouseId: warehouseId ?? undefined,
+    });
+  }
+
+  /** Days of cover per warehouse and item category (HIS-052 grouped for the heatmap). */
+  getCoverHeatmap(windowDays = 30): Observable<CoverHeatmap> {
+    return this.apiClient.get<CoverHeatmap>('/inventory/dashboard/cover-heatmap', { windowDays });
   }
 }

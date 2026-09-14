@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetCoverHeatmap;
 using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Inventory;
@@ -40,6 +41,39 @@ public class StockCoverMathTests
         Assert.Equal(9, StockCoverMath.Median([20, 5, 9]));
         Assert.Equal(7, StockCoverMath.Median([5, 9]));
         Assert.Equal(8, StockCoverMath.Median([5, 10]));
+    }
+
+    /// <summary>
+    /// The heatmap cell (HIS-061) is the group's shelf over the group's rate, judged against the
+    /// slowest supplier in the cell -- not an average of per-item figures, which would let one slow
+    /// item hide a fast one that is about to run out.
+    /// </summary>
+    [Fact]
+    public void HeatmapCell_IsTheGroupShelfOverTheGroupRate_JudgedAgainstTheLongestLeadTime()
+    {
+        var warehouse = Guid.NewGuid();
+        var category = Guid.NewGuid();
+
+        var cell = GetCoverHeatmapQueryHandler.Cell(warehouse, category,
+        [
+            // 100 on hand, 1/day, lead time 5: alone it would be Covered.
+            new StockCoverDto(Guid.NewGuid(), warehouse, 100m, 1m, 100m, 5, StockCoverStatus.Covered),
+            // 4 on hand, 4/day, lead time 12: alone it is Short.
+            new StockCoverDto(Guid.NewGuid(), warehouse, 4m, 4m, 1m, 12, StockCoverStatus.Short),
+        ]);
+
+        Assert.Equal(104m, cell.OnHand);
+        Assert.Equal(5m, cell.AverageDailyConsumption);
+        Assert.Equal(20.8m, cell.CoverDays);
+        Assert.Equal(2, cell.ItemCount);
+        // 20.8 days against a 12-day lead time: more than one, less than two -> Tight.
+        Assert.Equal(StockCoverStatus.Tight, cell.Status);
+
+        var idle = GetCoverHeatmapQueryHandler.Cell(warehouse, category,
+            [new StockCoverDto(Guid.NewGuid(), warehouse, 10m, 0m, null, null, StockCoverStatus.Covered)]);
+
+        Assert.Null(idle.CoverDays);
+        Assert.Equal(StockCoverStatus.Covered, idle.Status);
     }
 }
 
@@ -162,6 +196,28 @@ public class StockCoverQueryTests : IDisposable
         var row = Assert.Single(rows);
         Assert.Equal(15m, row.CoverDays);
         Assert.Equal(9, row.SupplierLeadTimeDays);
+    }
+
+    /// <summary>The dashboard heatmap (HIS-061) is the same reader folded to warehouse × category.</summary>
+    [RequiresPostgresFact]
+    public async Task TheHeatmap_FoldsTheSameFigureByWarehouseAndCategory()
+    {
+        var result = await new GetCoverHeatmapQueryHandler(_fixture.DbContext, _clock)
+            .Handle(new GetCoverHeatmapQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var warehouse = Assert.Single(result.Value.Warehouses);
+        var category = Assert.Single(result.Value.Categories);
+        Assert.Equal("WH1", warehouse.Code);
+        Assert.Equal("CAT1", category.Code);
+
+        var cell = Assert.Single(result.Value.Cells);
+        Assert.Equal(warehouse.Id, cell.WarehouseId);
+        Assert.Equal(category.Id, cell.CategoryId);
+        Assert.Equal(15m, cell.OnHand);
+        Assert.Equal(15m, cell.CoverDays);
+        Assert.Equal(1, cell.ItemCount);
+        Assert.Equal(StockCoverStatus.Tight, cell.Status);
     }
 
     public void Dispose() => _fixture.Dispose();

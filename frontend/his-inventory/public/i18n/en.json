@@ -897,7 +897,7 @@
       "dismiss": "Dismiss"
     },
     "loadErrorTitle": "Some dashboard data couldn't be loaded",
-    "partialDataError": "One or more KPI tiles may be showing stale or partial data.",
+    "partialDataError": "The overview could not be loaded. The tiles and alerts may be stale.",
     "kpi": {
       "activeItems": "Active Items",
       "openShortages": "Open Shortages",
@@ -952,6 +952,33 @@
       "allClearHint": "Shortages, expiring stock and pending approvals will appear here.",
       "needsAttention": "Needs attention",
       "review": "Review"
+    },
+    "tiles": {
+      "stockOuts": "Stock-outs",
+      "belowMin": "Below minimum",
+      "expiring": "Expiring within {{days}} days",
+      "quarantined": "Quarantined",
+      "openRecalls": "Open recalls",
+      "overduePurchaseOrders": "Overdue purchase orders",
+      "pendingReceipts": "Pending receipts"
+    },
+    "heatmap": {
+      "title": "Days of cover",
+      "caption": "Days of stock per warehouse and category at the last {{days}} days' consumption rate. Select a cell to open its replenishment view.",
+      "corner": "Warehouse / Category",
+      "dayUnit": "d",
+      "noConsumption": "—",
+      "short": "Short",
+      "tight": "Tight",
+      "covered": "Covered",
+      "unknown": "No consumption",
+      "empty": "No cover figures yet: no warehouses or categories have stock and consumption in the window."
+    },
+    "alerts": {
+      "title": "Your alerts",
+      "empty": "No alerts for you",
+      "emptyHint": "Inventory alerts routed to your roles will appear here as they happen.",
+      "manageRules": "Manage alert rules"
     }
   },
   "warehouses": {

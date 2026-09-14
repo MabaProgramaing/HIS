@@ -1,15 +1,29 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import {AuthService, SimpleChartComponent, SimpleChartDatum, SkeletonComponent} from '@greenland/his-shared';
+import { Router, RouterLink } from '@angular/router';
+import {
+  AuthService,
+  HeatmapCell,
+  HeatmapComponent,
+  SimpleChartComponent,
+  SimpleChartDatum,
+  SkeletonComponent,
+  StatTileComponent,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { ItemService } from '../items/item.service';
-import { LedgerService } from '../ledger/ledger.service';
-import { CycleCountService } from '../cycle-counts/cycle-count.service';
-import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
 import { DashboardService } from './dashboard.service';
-import { ConsumptionTrendReport, StockMovementByWarehouseReport, TopConsumedItemsReport } from './dashboard.models';
+import {
+  ConsumptionTrendReport,
+  CoverHeatmap,
+  DashboardAlert,
+  DashboardOverview,
+  DashboardTile,
+  StockMovementByWarehouseReport,
+  TopConsumedItemsReport,
+} from './dashboard.models';
+import { HeatmapView, TILE_PRESENTATION, orderTiles, toAppRoute, toHeatmapView } from './dashboard-overview';
 
 /**
  * Resolves the brand tokens to concrete colours for chart.js. Falls back to the token's own value
@@ -35,12 +49,13 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  * explicit sizing note that a full role-scoped dashboard system would be over-scoping. Gated only by
  * the existing route-level `module:inventory` permission guard, same as every other page here.
  *
- * KPI tiles are non-financial counts only (no cost/value figures) per the plan. Each tile is computed
- * from one page of its underlying cursor-paginated list endpoint (pageSize capped high enough to be
- * accurate at current data volumes) -- there is no dedicated aggregate-count endpoint for any of these
- * resources, the same documented limitation already called out for the Purchase Orders KPI bar in
- * doc.md's Known Gaps. If the catalog grows past a single page, these undercount until a real
- * aggregate endpoint is built.
+ * HIS-061 rebuilt the top of the page around one question -- "what needs me today": seven
+ * gl-stat-tiles from GetDashboardOverviewQuery (three grouped reads, one request), each opening the
+ * filtered list behind its number; a warehouse × category heatmap of days of cover from
+ * GetCoverHeatmapQuery (the HIS-052 figure, grouped); and the caller's last inventory alerts
+ * (HIS-041) with their deep links. The counts used to be one page of each list endpoint, which
+ * undercounted past a page and cost five requests; they are real aggregates now, and facility
+ * context (HIS-031) applies to all of them because the queries are facility-scoped.
  *
  * Phase 21 adds three real chart widgets backed by Phase 20's dedicated dashboard analytics
  * endpoints (GetTopConsumedItemsQuery / GetConsumptionTrendQuery / GetStockMovementByWarehouseQuery),
@@ -54,7 +69,17 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, InventoryPageComponent, ButtonModule, SimpleChartComponent, SkeletonComponent, TranslatePipe],
+  imports: [
+    DatePipe,
+    RouterLink,
+    InventoryPageComponent,
+    ButtonModule,
+    SimpleChartComponent,
+    SkeletonComponent,
+    StatTileComponent,
+    HeatmapComponent,
+    TranslatePipe,
+  ],
   template: `
     <his-inventory-page bare>
       <div class="dashboard">
@@ -71,57 +96,6 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </header>
 
-        <!-- The first thing a shift sees. One row per alert so a critical shortage and a
-             90-day expiry warning do not look alike, and each row is a way into the filtered
-             list rather than a notice to acknowledge. -->
-        @if (!loading()) {
-          <section class="dashboard__triage" aria-labelledby="dashboard-triage-title">
-            <h2 class="inventory-section-title" id="dashboard-triage-title">
-              {{ 'dashboard.triage.needsAttention' | translate }}
-            </h2>
-
-            @if (shortageCount() > 0) {
-              <a class="dashboard__alert dashboard__alert--danger" [routerLink]="['/warehouse-shortages']">
-                <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-                <span class="dashboard__alert-text">
-                  {{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}
-                </span>
-                <span class="dashboard__alert-cue">{{ 'dashboard.triage.review' | translate }}</span>
-              </a>
-            }
-
-            @if (expiringStockCount() > 0) {
-              <a class="dashboard__alert dashboard__alert--warning" [routerLink]="['/expiring-stock']">
-                <i class="pi pi-clock" aria-hidden="true"></i>
-                <span class="dashboard__alert-text">
-                  {{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}
-                </span>
-                <span class="dashboard__alert-cue">{{ 'dashboard.triage.review' | translate }}</span>
-              </a>
-            }
-
-            @if (posAwaitingApprovalCount() > 0) {
-              <a class="dashboard__alert dashboard__alert--info" [routerLink]="['/purchase-orders']">
-                <i class="pi pi-shopping-cart" aria-hidden="true"></i>
-                <span class="dashboard__alert-text">
-                  {{ posAwaitingApprovalCount() }} {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
-                </span>
-                <span class="dashboard__alert-cue">{{ 'dashboard.triage.review' | translate }}</span>
-              </a>
-            }
-
-            @if (shortageCount() === 0 && expiringStockCount() === 0 && posAwaitingApprovalCount() === 0) {
-              <p class="dashboard__all-clear">
-                <i class="pi pi-check-circle" aria-hidden="true"></i>
-                <span>
-                  <strong>{{ 'dashboard.triage.allClear' | translate }}</strong>
-                  <span class="dashboard__all-clear-hint">{{ 'dashboard.triage.allClearHint' | translate }}</span>
-                </span>
-              </p>
-            }
-          </section>
-        }
-
         @if (loadError()) {
           <div class="inventory-empty">
             <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -131,27 +105,98 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         }
 
-        <div class="inventory-kpi-grid">
-          <a class="inventory-kpi-card inventory-kpi-card--link" routerLink="/items"><span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.activeItems' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ activeItemCount() }}}</span></a>
-          <a class="inventory-kpi-card inventory-kpi-card--danger inventory-kpi-card--link" routerLink="/warehouse-shortages"><span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.openShortages' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ shortageCount() }}}</span></a>
-          <a class="inventory-kpi-card inventory-kpi-card--warning inventory-kpi-card--link" routerLink="/cycle-counts"><span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.pendingCycleCounts' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ pendingCycleCountCount() }}}</span></a>
-          <a class="inventory-kpi-card inventory-kpi-card--link" routerLink="/purchase-orders"><span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">@if (loading()) {<gl-skeleton width="3.5rem" height="2rem" />} @else {{{ posAwaitingApprovalCount() }}}</span></a>
+        <!-- What needs me today: every tile is the way into the filtered list behind its number, and
+             a tile shows a skeleton rather than a zero until its count has arrived. -->
+        <section class="dashboard__tiles" aria-labelledby="dashboard-tiles-title">
+          <h2 class="inventory-section-title" id="dashboard-tiles-title">{{ 'dashboard.triage.needsAttention' | translate }}</h2>
+          <div class="dashboard__tile-grid">
+            @for (tile of tiles(); track tile.key) {
+              <gl-stat-tile
+                [label]="tileLabel(tile) | translate: { days: expiringWithinDays() }"
+                [count]="tile.count"
+                [icon]="tilePresentation(tile).icon"
+                [tone]="tilePresentation(tile).tone"
+                [route]="tileRoute(tile)"
+                [queryParams]="tile.queryParams"
+              />
+            }
+          </div>
+          @if (allClear()) {
+            <p class="dashboard__all-clear">
+              <i class="pi pi-check-circle" aria-hidden="true"></i>
+              <span>
+                <strong>{{ 'dashboard.triage.allClear' | translate }}</strong>
+                <span class="dashboard__all-clear-hint">{{ 'dashboard.triage.allClearHint' | translate }}</span>
+              </span>
+            </p>
+          }
+        </section>
+
+        <div class="dashboard__two-up">
+          <!-- Days of cover per warehouse and category: the HIS-052 figure folded so a site can see
+               which shelf runs out first without opening the replenishment page. -->
+          <section class="dashboard__panel" aria-labelledby="dashboard-heatmap-title">
+            <h2 class="inventory-section-title" id="dashboard-heatmap-title">{{ 'dashboard.heatmap.title' | translate }}</h2>
+            <p class="dashboard__chart-caption">{{ 'dashboard.heatmap.caption' | translate: { days: heatmapWindowDays() } }}</p>
+            @if (heatmapLoading()) {
+              <gl-skeleton height="8rem" />
+            } @else if (heatmapView(); as view) {
+              @if (view.rows.length && view.columns.length) {
+                <gl-heatmap
+                  [rows]="view.rows"
+                  [columns]="view.columns"
+                  [cells]="view.cells"
+                  [cornerLabel]="'dashboard.heatmap.corner' | translate"
+                  [ariaLabel]="'dashboard.heatmap.title' | translate"
+                  [emptyText]="'dashboard.heatmap.noConsumption' | translate"
+                  (cellSelected)="openCoverCell($event)"
+                />
+                <p class="dashboard__legend" aria-hidden="true">
+                  <span class="dashboard__legend-item dashboard__legend-item--danger">{{ 'dashboard.heatmap.short' | translate }}</span>
+                  <span class="dashboard__legend-item dashboard__legend-item--warning">{{ 'dashboard.heatmap.tight' | translate }}</span>
+                  <span class="dashboard__legend-item dashboard__legend-item--success">{{ 'dashboard.heatmap.covered' | translate }}</span>
+                  <span class="dashboard__legend-item dashboard__legend-item--neutral">{{ 'dashboard.heatmap.unknown' | translate }}</span>
+                </p>
+              } @else {
+                <div class="inventory-empty inventory-empty--compact">
+                  <span class="inventory-empty__icon"><i class="pi pi-th-large" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'dashboard.heatmap.empty' | translate }}</p>
+                </div>
+              }
+            }
+          </section>
+
+          <!-- The last inventory alerts addressed to this person (HIS-041), newest first, each a way
+               to the screen the alert is about. -->
+          <section class="dashboard__panel" aria-labelledby="dashboard-alerts-title">
+            <h2 class="inventory-section-title" id="dashboard-alerts-title">{{ 'dashboard.alerts.title' | translate }}</h2>
+            @if (loading()) {
+              <gl-skeleton height="8rem" />
+            } @else if (alerts().length) {
+              <ul class="dashboard__alert-feed">
+                @for (alert of alerts(); track alert.id) {
+                  <li class="dashboard__alert-item" [class.dashboard__alert-item--unread]="!alert.readAt">
+                    @if (alertRoute(alert); as route) {
+                      <a class="dashboard__alert-link" [routerLink]="route">{{ alert.title }}</a>
+                    } @else if (alert.deepLink) {
+                      <a class="dashboard__alert-link" [href]="alert.deepLink">{{ alert.title }}</a>
+                    } @else {
+                      <span class="dashboard__alert-link">{{ alert.title }}</span>
+                    }
+                    <span class="dashboard__alert-body">{{ alert.body }}</span>
+                    <time class="dashboard__alert-time" [attr.datetime]="alert.createdAt">{{ alert.createdAt | date: 'medium' }}</time>
+                  </li>
+                }
+              </ul>
+              <a class="dashboard__alert-rules" routerLink="/alert-rules">{{ 'dashboard.alerts.manageRules' | translate }}</a>
+            } @else {
+              <div class="inventory-empty inventory-empty--compact">
+                <span class="inventory-empty__icon"><i class="pi pi-bell" aria-hidden="true"></i></span>
+                <p class="inventory-empty__title">{{ 'dashboard.alerts.empty' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.alerts.emptyHint' | translate }}</p>
+              </div>
+            }
+          </section>
         </div>
 
         <h2 class="inventory-section-title">{{ 'dashboard.analytics' | translate }}</h2>
@@ -254,10 +299,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 })
 export class DashboardPage {
   private readonly authService = inject(AuthService);
-  private readonly itemService = inject(ItemService);
-  private readonly ledgerService = inject(LedgerService);
-  private readonly cycleCountService = inject(CycleCountService);
-  private readonly purchaseOrderService = inject(PurchaseOrderService);
+  private readonly router = inject(Router);
   private readonly dashboardService = inject(DashboardService);
   private readonly translate = inject(TranslateService);
 
@@ -270,11 +312,32 @@ export class DashboardPage {
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly activeItemCount = signal(0);
-  protected readonly shortageCount = signal(0);
-  protected readonly expiringStockCount = signal(0);
-  protected readonly pendingCycleCountCount = signal(0);
-  protected readonly posAwaitingApprovalCount = signal(0);
+  protected readonly overview = signal<DashboardOverview | null>(null);
+  protected readonly heatmapLoading = signal(true);
+  protected readonly heatmap = signal<CoverHeatmap | null>(null);
+
+  protected readonly tiles = computed<DashboardTile[]>(() => orderTiles(this.overview()?.tiles ?? []));
+  protected readonly alerts = computed<DashboardAlert[]>(() => this.overview()?.alerts ?? []);
+  protected readonly expiringWithinDays = computed(() => this.overview()?.expiringWithinDays ?? 30);
+  protected readonly heatmapWindowDays = computed(() => this.heatmap()?.windowDays ?? 30);
+  /** Everything loaded and every tile at zero: the calm state, said out loud rather than left as a row of zeros. */
+  protected readonly allClear = computed(() => {
+    const overview = this.overview();
+    return !!overview && !this.loadError() && overview.tiles.every((t) => t.count === 0);
+  });
+
+  protected readonly heatmapView = computed<HeatmapView | null>(() => {
+    const heatmap = this.heatmap();
+    if (!heatmap) {
+      return null;
+    }
+    const arabic = this.translate.currentLang() === 'ar';
+    return toHeatmapView(
+      heatmap,
+      (code, name, arabicName) => `${code} — ${arabic && arabicName ? arabicName : name}`,
+      this.translate.instant('dashboard.heatmap.dayUnit'),
+    );
+  });
 
   protected readonly topConsumedItemsLoading = signal(true);
   protected readonly consumptionTrendLoading = signal(true);
@@ -321,85 +384,47 @@ export class DashboardPage {
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(null);
+    this.heatmapLoading.set(true);
 
-    let failures = 0;
-    const finish = () => {
-      this.loading.set(false);
-      if (failures > 0) {
+    this.dashboardService.getOverview().subscribe({
+      next: (overview) => {
+        this.overview.set(overview);
+        this.loading.set(false);
+      },
+      error: () => {
         this.loadError.set(this.translate.instant('dashboard.partialDataError'));
-      }
-    };
-
-    let remaining = 5;
-    const done = () => {
-      remaining -= 1;
-      if (remaining === 0) {
-        finish();
-      }
-    };
-
-    this.itemService.list(null, null, 200).subscribe({
-      next: (page) => {
-        this.activeItemCount.set(page.items.filter((item) => item.isActive).length);
-        done();
-      },
-      error: () => {
-        failures += 1;
-        done();
+        this.loading.set(false);
       },
     });
 
-    this.ledgerService.getWarehouseShortages(null, null).subscribe({
-      next: (report) => {
-        this.shortageCount.set(report.summary.totalRows);
-        done();
+    this.dashboardService.getCoverHeatmap().subscribe({
+      next: (heatmap) => {
+        this.heatmap.set(heatmap);
+        this.heatmapLoading.set(false);
       },
-      error: () => {
-        failures += 1;
-        done();
-      },
+      error: () => this.heatmapLoading.set(false),
     });
+  }
 
-    this.ledgerService.getExpiringStock(null, 90, null).subscribe({
-      next: (report) => {
-        this.expiringStockCount.set(report.totalRows);
-        done();
-      },
-      error: () => {
-        failures += 1;
-        done();
-      },
-    });
+  protected tilePresentation(tile: DashboardTile) {
+    return TILE_PRESENTATION[tile.key];
+  }
 
-    this.cycleCountService.list(null, 'Planned', null, null).subscribe({
-      next: (planned) => {
-        this.cycleCountService.list(null, 'InProgress', null, null).subscribe({
-          next: (inProgress) => {
-            this.pendingCycleCountCount.set(planned.items.length + inProgress.items.length);
-            done();
-          },
-          error: () => {
-            failures += 1;
-            done();
-          },
-        });
-      },
-      error: () => {
-        failures += 1;
-        done();
-      },
-    });
+  protected tileLabel(tile: DashboardTile): string {
+    return TILE_PRESENTATION[tile.key].labelKey;
+  }
 
-    this.purchaseOrderService.list('Submitted', null).subscribe({
-      next: (page) => {
-        this.posAwaitingApprovalCount.set(page.items.length);
-        done();
-      },
-      error: () => {
-        failures += 1;
-        done();
-      },
-    });
+  protected tileRoute(tile: DashboardTile): string | null {
+    return toAppRoute(tile.route);
+  }
+
+  protected alertRoute(alert: DashboardAlert): string | null {
+    return alert.deepLink ? toAppRoute(alert.deepLink) : null;
+  }
+
+  /** A heatmap cell opens the replenishment page for that warehouse: the list behind the colour. */
+  protected openCoverCell(cell: HeatmapCell): void {
+    void this.router.navigate(['/replenishment'], { queryParams: { warehouseId: cell.rowId, categoryId: cell.columnId } });
   }
 
   protected loadCharts(): void {
