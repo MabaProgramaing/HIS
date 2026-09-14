@@ -1,0 +1,54 @@
+// The count form sits above the product list, one column, its controls as tall as a row.
+.count__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  border: 1px solid var(--gl-color-primary);
+  background: var(--gl-color-primary-lighter);
+}
+
+.count__product {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+}
+
+.count__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+
+  ::ng-deep .p-inputnumber-input,
+  ::ng-deep .p-autocomplete-input {
+    min-height: 3.25rem;
+    font-size: var(--gl-font-size-lg);
+  }
+}
+
+.count__variance {
+  margin: 0;
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-success-fg);
+}
+
+.count__variance--off {
+  color: var(--gl-color-danger-fg);
+}
+
+.count__warning {
+  color: var(--gl-color-warning-fg);
+}
+
+.count__form-actions {
+  display: flex;
+  gap: var(--gl-space-2);
+
+  ::ng-deep .p-button {
+    min-height: 3.25rem;
+    flex: 1;
+    justify-content: center;
+  }
+}

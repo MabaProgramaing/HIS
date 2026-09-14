@@ -49,7 +49,8 @@
     "analytics": "Analytics",
     "patientMedications": "Patient medications",
     "cycleFill": "Cycle fill",
-    "reportsHub": "Reports"
+    "reportsHub": "Reports",
+    "handheld": "Handheld"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1000,7 +1001,8 @@
     "noDispense": "This order has no dispense to print labels for.",
     "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
     "loadError": "The labels could not be loaded.",
-    "nextOrder": "Next order"
+    "nextOrder": "Next order",
+    "pickByScan": "Pick by scan"
   },
   "parameters": {
     "title": "Patient parameters",
@@ -1136,7 +1138,8 @@
       "goRecalls": "Recalls",
       "newMedication": "New medication",
       "goFormulary": "Formulary",
-      "goAnalytics": "Analytics"
+      "goAnalytics": "Analytics",
+      "goHandheld": "Go to handheld"
     }
   },
   "notifications": {
@@ -1230,6 +1233,74 @@
       "control": "Control",
       "analytics": "Analytics",
       "clinical": "Clinical"
+    }
+  },
+  "handheld": {
+    "title": "Handheld",
+    "hubSubtitle": "Scan to begin",
+    "hubPrompt": "Scan a dispense label, a manifest or a register location",
+    "scanPrompt": "Scan",
+    "scanPlaceholder": "Waiting for a scan…",
+    "back": "Back",
+    "progress": "Progress",
+    "nextExpected": "Next",
+    "allDone": "All done",
+    "done": "Done",
+    "unknownCode": "That code is not a dispense label, a manifest or a register location.",
+    "modeToggle": "Scanner mode",
+    "modeOn": "On",
+    "modeOff": "Off",
+    "terminator": {
+      "label": "Wedge ends a code with",
+      "enter": "Enter",
+      "tab": "Tab",
+      "both": "Enter or Tab",
+      "timeout": "Silence (no suffix)"
+    },
+    "pick": {
+      "title": "Pick a dispense",
+      "hubHint": "Scan any label of the dispense, or open it from the queue",
+      "prompt": "Scan each line's label",
+      "noLines": "This dispense has no lines.",
+      "otherDispense": "That label belongs to dispense {{number}}.",
+      "labels": "Labels"
+    },
+    "delivery": {
+      "title": "Ward delivery",
+      "hubHint": "Scan the manifest, then each dispense on the ward",
+      "promptManifest": "Scan the manifest",
+      "promptLine": "Scan each dispense label",
+      "empty": "Scan a manifest to begin.",
+      "delivered": "{{count}} of {{total}} delivered",
+      "opened": "Manifest opened: {{count}} dispense(s)",
+      "manifestFirst": "Scan the manifest first.",
+      "notInManifest": "That dispense is not on this manifest.",
+      "alreadyDelivered": "Already delivered",
+      "receivedBy": "Received by (nurse)",
+      "confirm": "Confirm delivery ({{count}})",
+      "confirmed": "{{count}} dispense(s) marked delivered.",
+      "failed": "Delivery could not be confirmed. The manifest was re-read.",
+      "note": "Handheld delivery {{key}}"
+    },
+    "count": {
+      "title": "Controlled-drug count",
+      "hubHint": "Scan the register location on the cupboard",
+      "prompt": "Scan the register location",
+      "empty": "Scan a register location to begin.",
+      "notALocation": "That code is not a register location.",
+      "notControlled": "This location is not set up for controlled drugs.",
+      "noProducts": "The register holds nothing at this location.",
+      "expected": "Expected {{balance}}",
+      "counted": "Counted",
+      "countedAs": "counted {{counted}} ({{variance}})",
+      "witness": "Witness",
+      "variance": "Variance {{value}}",
+      "save": "Record count",
+      "balanced": "Count recorded: balanced.",
+      "discrepant": "Count recorded with a variance of {{value}}; a discrepancy has been opened.",
+      "failed": "The count could not be recorded.",
+      "note": "Handheld count at {{code}}",
+      "register": "Register"
     }
   }
 }

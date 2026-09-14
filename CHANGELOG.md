@@ -3,6 +3,46 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-067 · Handheld pharmacy: pick, ward delivery and controlled-drug count by scan · 2026-09-14
+
+- A pharmacy technician on a ≤ 480 px device now works one-handed from **/handheld**: a hub whose
+  one scan field goes wherever the code points — a dispense label opens that dispense's **pick**
+  with the line already confirmed, a cycle-fill manifest key opens the **ward delivery** for it,
+  a register location code opens the **controlled-drug count** there — plus three thumb-sized
+  targets for the same. Every page is the shared `his-pharmacy-scan-frame`: one scan field that
+  keeps focus and takes the device's terminator (HIS-050), the last scan echoed green or red with a
+  tone and a buzz, and what to reach for next.
+- **Pick** (`/handheld/pick/:dispenseId`): each line's HIS-053 label confirms that line; a label
+  from another dispense, or one whose lot or expiry does not match, is refused with a beep; a row
+  can be tapped when a label will not read. **Ward delivery** (`/handheld/delivery`): the manifest
+  key opens the batch, each dispense label scanned on the ward ticks its line (already delivered is
+  acknowledged, not refused), the nurse taking the batch is named, and confirming marks the ticked
+  dispenses delivered to them. **Count** (`/handheld/count`): the register location opens what the
+  register holds there with the balance it expects; one tap picks a product, a number pad takes
+  the count, the witness is named, and a reconciliation is recorded for the period since that
+  product's last count at the location (or since the start of today), with the variance shown at
+  once.
+- The sidebar gains the **scanner-mode** toggle (the HIS-038 one, for pharmacy) with the wedge
+  terminator row under it; the nav and the palette gain "Handheld"; the labels page offers "Pick by
+  scan". `ScanFeedbackService` (the inventory tones) moves to his-shared.
+- Backend: `POST api/v1/pharmacy/scan` now returns `{ kind, dispenseLine, manifest,
+  registerLocation }` — `ResolvePharmacyScanQuery` routes by the code's shape to
+  `ResolveManifestScanQuery` (`pharmacy:dispensing:read`; fills by the cycle-fill note, ward from
+  the key, delivery state per line), `ResolveRegisterLocationScanQuery` (`pharmacy:controlled:read`;
+  register balances per product and lot, last count), or the existing dispense-label resolution.
+  No migration.
+- Files: backend `Features/Pharmacy/Dispensing/PharmacyScanFeature.cs` (new),
+  `PharmacyDispensingController.cs` (scan endpoint), tests `PharmacyScanTests` (3); his-shared
+  `ui/scan-input/scan-feedback.service.ts` (new, exported); his-pharmacy `handheld/{handheld.models,
+  handheld.service,scanner-mode.service,scan-frame.component(+scss),scan-line.scss,handheld-hub.page(+scss),
+  dispense-pick.page,ward-delivery.page(+scss),controlled-count.page(+scss),handheld.spec}.ts` (new;
+  spec 5), routes, `shared/pharmacy-nav.component.{ts,scss}`, `shared/pharmacy-commands.ts`,
+  `queue/queue.service.ts` (`dispense(id)`), `queue/dispense-labels.page.ts`, i18n en/ar
+  `handheld.*`, `nav.handheld`, `palette.cmd.goHandheld`, `labels.pickByScan`.
+- Verified: `npx nx run-many -t lint test build -p his-shared his-pharmacy --configuration=production`;
+  `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter "~PharmacyScan|~DispenseLabel"`
+  (figures in LOG).
+
 ## HIS-050 · Scanner mode takes Tab-terminated wedges and keeps focus across dialogs · 2026-09-14
 
 - A wedge that ends a code with **Tab** (the Zebra DataWedge / Honeywell default) now submits the

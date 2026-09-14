@@ -60,6 +60,7 @@ export * from './lib/ui/input/input.component';
 export * from './lib/ui/autocomplete/autocomplete.component';
 export * from './lib/ui/scan-input/scan-input.directive';
 export * from './lib/ui/scan-input/scan-focus.service';
+export * from './lib/ui/scan-input/scan-feedback.service';
 export * from './lib/ui/facility-context/facility-context.component';
 export * from './lib/services/facility-context/facility-context.service';
 export * from './lib/services/facility-context/facility-context.interceptor';

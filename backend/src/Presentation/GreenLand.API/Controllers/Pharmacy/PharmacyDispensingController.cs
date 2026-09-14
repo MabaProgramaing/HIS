@@ -279,7 +279,11 @@ public sealed class CycleFillController(ISender sender) : ControllerBase
     }
 }
 
-/// <summary>What a scanned dispense label resolves to (spec §26): the dispense line, its patient and medication.</summary>
+/// <summary>
+/// What a pharmacy handheld scan resolves to (spec §26; HIS-067): a dispense label to its line, a
+/// cycle-fill manifest key to the fills it made and their delivery state, a register location code
+/// to the controlled products the register holds there. The code's shape decides which.
+/// </summary>
 [Authorize]
 [ApiController]
 [Route("api/v{version:apiVersion}/pharmacy/scan")]
@@ -289,11 +293,11 @@ public sealed class PharmacyScanController(ISender sender) : ControllerBase
 {
     public sealed record ScanRequest(string Code);
 
-    /// <summary>Resolves a GS1 payload, its element string, or a bare label serial to a dispense line, with any lot or expiry mismatch as a warning.</summary>
+    /// <summary>Resolves a manifest key, a register location code, or a GS1 payload / element string / bare label serial (with any lot or expiry mismatch as a warning); <c>kind</c> says which came back.</summary>
     [HttpPost]
     public async Task<IActionResult> Resolve(ScanRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ResolveDispenseScanQuery(request.Code), cancellationToken);
+        var result = await sender.Send(new ResolvePharmacyScanQuery(request.Code), cancellationToken);
         return result.ToActionResult(this);
     }
 }

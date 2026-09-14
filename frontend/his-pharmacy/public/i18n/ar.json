@@ -49,7 +49,8 @@
     "analytics": "التحليلات",
     "patientMedications": "أدوية المريض",
     "cycleFill": "تعبئة الدورة",
-    "reportsHub": "التقارير"
+    "reportsHub": "التقارير",
+    "handheld": "الجهاز المحمول"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1000,7 +1001,8 @@
     "noDispense": "لا يوجد صرف لهذا الطلب لطباعة ملصقاته.",
     "noTemplate": "لا يوجد قالب ملصق صرف مُعدّ. أنشئ واحدًا من المخزون › الباركود والملصقات.",
     "loadError": "تعذّر تحميل الملصقات.",
-    "nextOrder": "الطلب التالي"
+    "nextOrder": "الطلب التالي",
+    "pickByScan": "تجهيز بالمسح"
   },
   "parameters": {
     "title": "معطيات المريض",
@@ -1136,7 +1138,8 @@
       "goRecalls": "الاستدعاءات",
       "newMedication": "دواء جديد",
       "goFormulary": "قائمة الأدوية المعتمدة",
-      "goAnalytics": "التحليلات"
+      "goAnalytics": "التحليلات",
+      "goHandheld": "الانتقال إلى الجهاز المحمول"
     }
   },
   "notifications": {
@@ -1230,6 +1233,74 @@
       "control": "الرقابة",
       "analytics": "التحليلات",
       "clinical": "سريري"
+    }
+  },
+  "handheld": {
+    "title": "الجهاز المحمول",
+    "hubSubtitle": "امسح للبدء",
+    "hubPrompt": "امسح ملصق صرف أو بيان تسليم أو موقع سجل",
+    "scanPrompt": "مسح",
+    "scanPlaceholder": "بانتظار المسح…",
+    "back": "رجوع",
+    "progress": "التقدم",
+    "nextExpected": "التالي",
+    "allDone": "اكتمل الكل",
+    "done": "تم",
+    "unknownCode": "هذا الرمز ليس ملصق صرف ولا بيان تسليم ولا موقع سجل.",
+    "modeToggle": "وضع الماسح",
+    "modeOn": "مفعّل",
+    "modeOff": "متوقف",
+    "terminator": {
+      "label": "ينهي الماسح الرمز بـ",
+      "enter": "مفتاح Enter",
+      "tab": "مفتاح Tab",
+      "both": "Enter أو Tab",
+      "timeout": "توقف الإدخال (بدون لاحقة)"
+    },
+    "pick": {
+      "title": "تجهيز صرف",
+      "hubHint": "امسح أي ملصق من الصرف أو افتحه من قائمة الانتظار",
+      "prompt": "امسح ملصق كل سطر",
+      "noLines": "لا توجد أسطر في هذا الصرف.",
+      "otherDispense": "هذا الملصق يخص الصرف {{number}}.",
+      "labels": "الملصقات"
+    },
+    "delivery": {
+      "title": "تسليم للجناح",
+      "hubHint": "امسح بيان التسليم ثم كل صرف في الجناح",
+      "promptManifest": "امسح بيان التسليم",
+      "promptLine": "امسح ملصق كل صرف",
+      "empty": "امسح بيان تسليم للبدء.",
+      "delivered": "تم تسليم {{count}} من {{total}}",
+      "opened": "فُتح البيان: {{count}} صرف",
+      "manifestFirst": "امسح بيان التسليم أولاً.",
+      "notInManifest": "هذا الصرف ليس ضمن هذا البيان.",
+      "alreadyDelivered": "تم تسليمه مسبقاً",
+      "receivedBy": "استلمه (الممرض)",
+      "confirm": "تأكيد التسليم ({{count}})",
+      "confirmed": "تم تعليم {{count}} صرف كمُسلَّم.",
+      "failed": "تعذر تأكيد التسليم. أُعيدت قراءة البيان.",
+      "note": "تسليم بالجهاز المحمول {{key}}"
+    },
+    "count": {
+      "title": "جرد الأدوية المراقبة",
+      "hubHint": "امسح موقع السجل على الخزانة",
+      "prompt": "امسح موقع السجل",
+      "empty": "امسح موقع سجل للبدء.",
+      "notALocation": "هذا الرمز ليس موقع سجل.",
+      "notControlled": "هذا الموقع غير مهيأ للأدوية المراقبة.",
+      "noProducts": "لا يحتفظ السجل بشيء في هذا الموقع.",
+      "expected": "المتوقع {{balance}}",
+      "counted": "المعدود",
+      "countedAs": "عُدّ {{counted}} ({{variance}})",
+      "witness": "الشاهد",
+      "variance": "الفرق {{value}}",
+      "save": "تسجيل الجرد",
+      "balanced": "سُجّل الجرد: متطابق.",
+      "discrepant": "سُجّل الجرد بفرق {{value}}؛ فُتح تباين.",
+      "failed": "تعذر تسجيل الجرد.",
+      "note": "جرد بالجهاز المحمول في {{code}}",
+      "register": "السجل"
     }
   }
 }

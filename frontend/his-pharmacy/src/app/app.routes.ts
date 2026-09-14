@@ -118,6 +118,23 @@ export const appRoutes: Route[] = [
         path: 'locations',
         loadComponent: () => import('./locations/location-list.page').then((m) => m.LocationListPage),
       },
+      // The handheld (HIS-067): a hub that goes wherever a scan points, and the three scanner pages.
+      {
+        path: 'handheld',
+        loadComponent: () => import('./handheld/handheld-hub.page').then((m) => m.HandheldHubPage),
+      },
+      {
+        path: 'handheld/pick/:dispenseId',
+        loadComponent: () => import('./handheld/dispense-pick.page').then((m) => m.DispensePickPage),
+      },
+      {
+        path: 'handheld/delivery',
+        loadComponent: () => import('./handheld/ward-delivery.page').then((m) => m.WardDeliveryPage),
+      },
+      {
+        path: 'handheld/count',
+        loadComponent: () => import('./handheld/controlled-count.page').then((m) => m.ControlledCountPage),
+      },
       { path: '**', redirectTo: 'dashboard' },
     ],
   },
