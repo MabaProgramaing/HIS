@@ -254,4 +254,42 @@ public class PurchaseInvoiceTests
         Assert.Equal(PurchaseInvoiceStatus.PartiallyPaid, invoice.Status);
         Assert.Equal(70m, invoice.Balance);
     }
+
+    [Fact]
+    public void LinkToGoodsReceipt_DraftInvoice_RepointsExpenseAccountAndSetsReference()
+    {
+        var invoice = CreateDraft();
+        var referenceId = Guid.NewGuid();
+        var grniAccountId = Guid.NewGuid();
+
+        invoice.LinkToGoodsReceipt(referenceId, grniAccountId);
+
+        Assert.Equal(referenceId, invoice.PurchaseInvoiceReferenceId);
+        Assert.Equal(grniAccountId, invoice.ExpenseAccountId);
+    }
+
+    [Fact]
+    public void LinkToGoodsReceipt_AlreadyPostedInvoice_Throws()
+    {
+        var invoice = CreateDraft();
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() => invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void LinkToGoodsReceipt_EmptyReferenceId_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<ArgumentException>(() => invoice.LinkToGoodsReceipt(Guid.Empty, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void LinkToGoodsReceipt_EmptyAccountId_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<ArgumentException>(() => invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.Empty));
+    }
 }

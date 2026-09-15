@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Billing;
+using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -24,12 +25,17 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.Property(i => i.CreatedAt).IsRequired();
         builder.Property(i => i.RowVersion).IsConcurrencyToken();
 
-        builder.HasOne<Supplier>().WithMany().HasForeignKey(i => i.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GreenLand.Domain.Entities.Billing.Supplier>().WithMany().HasForeignKey(i => i.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PurchaseInvoiceReference>().WithMany().HasForeignKey(i => i.PurchaseInvoiceReferenceId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(i => i.Number).IsUnique();
         builder.HasIndex(i => i.SupplierId);
         builder.HasIndex(i => i.FiscalPeriodId);
+
+        // One Billing invoice per Inventory-side three-way-match record -- otherwise two invoices
+        // could each independently clear the same receipt's GRNI accrual.
+        builder.HasIndex(i => i.PurchaseInvoiceReferenceId).IsUnique().HasFilter("\"PurchaseInvoiceReferenceId\" IS NOT NULL");
     }
 }

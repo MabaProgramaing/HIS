@@ -104,6 +104,15 @@ public sealed class InventoryCostToJournalHandler(
             return;
         }
 
+        // Many purchase orders never have a currency set explicitly (it is optional deal terms, not
+        // required to receive against them), so the movement's own currency is frequently blank. Fall
+        // back to whichever currency finance has marked as the base one rather than a hardcoded code
+        // that may not even exist in this deployment's chart of currencies.
+        var currencyCode = movement.CurrencyCode ?? await dbContext.Currencies.AsNoTracking()
+            .Where(c => c.IsBaseCurrency)
+            .Select(c => c.Code)
+            .FirstOrDefaultAsync(cancellationToken) ?? "USD";
+
         var description = $"Inventory {movement.Direction.ToString().ToLowerInvariant()}: item {movement.ItemId}";
 
         var result = await sender.Send(
@@ -113,9 +122,9 @@ public sealed class InventoryCostToJournalHandler(
                 description,
                 [
                     new CreateJournalEntryLineInput(
-                        accounts.Value.DebitAccountId, amount, 0m, movement.CurrencyCode, description),
+                        accounts.Value.DebitAccountId, amount, 0m, currencyCode, description),
                     new CreateJournalEntryLineInput(
-                        accounts.Value.CreditAccountId, 0m, amount, movement.CurrencyCode, description),
+                        accounts.Value.CreditAccountId, 0m, amount, currencyCode, description),
                 ]),
             cancellationToken);
 
@@ -226,7 +235,7 @@ public sealed class InventoryCostToJournalHandler(
             Guid.TryParse(warehouseText, out var warehouseId) ? warehouseId : Guid.Empty,
             quantity,
             unitCost,
-            string.IsNullOrWhiteSpace(currency) ? "JOD" : currency,
+            string.IsNullOrWhiteSpace(currency) ? null : currency,
             direction);
 
         return true;
@@ -245,6 +254,6 @@ public sealed class InventoryCostToJournalHandler(
         Guid WarehouseId,
         decimal Quantity,
         decimal UnitCost,
-        string CurrencyCode,
+        string? CurrencyCode,
         InventoryCostDirection Direction);
 }

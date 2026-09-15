@@ -5,8 +5,10 @@ import {
   CancelSupplierDebitNoteRequest,
   CreatePurchaseInvoiceRequest,
   IssueSupplierDebitNoteRequest,
+  LinkGoodsReceiptRequest,
   PurchaseInvoice,
   SupplierDebitNote,
+  UnlinkedPurchaseInvoiceReference,
 } from './purchase-invoice.models';
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +21,14 @@ export class PurchaseInvoiceService {
 
   create(request: CreatePurchaseInvoiceRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/billing/purchase-invoices', request, idempotencyKey);
+  }
+
+  listUnlinkedGoodsReceipts(): Observable<UnlinkedPurchaseInvoiceReference[]> {
+    return this.apiClient.get<UnlinkedPurchaseInvoiceReference[]>('/billing/purchase-invoices/unlinked-goods-receipts');
+  }
+
+  linkGoodsReceipt(id: string, request: LinkGoodsReceiptRequest): Observable<void> {
+    return this.apiClient.put<void>(`/billing/purchase-invoices/${id}/link-goods-receipt`, request);
   }
 
   post(id: string): Observable<void> {
