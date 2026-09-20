@@ -170,6 +170,7 @@ public sealed class DispenseLineConfiguration : IEntityTypeConfiguration<Dispens
     {
         builder.ToTable("DispenseLines", "pharmacy");
         builder.Property(x => x.StockQuantity).HasPrecision(18, 4);
+        builder.Property(x => x.LotOverrideComment).HasMaxLength(500);
 
         builder.HasKey(x => x.Id);
 

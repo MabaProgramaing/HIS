@@ -841,6 +841,8 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyStockWorklistItem> PharmacyStockWorklistItems { get; }
 
+    DbSet<LotSelectionPolicy> LotSelectionPolicies { get; }
+
 
     DbSet<FormularyEntry> FormularyEntries { get; }
 

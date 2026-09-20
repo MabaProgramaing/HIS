@@ -3,6 +3,44 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-073 · FEFO lot selection with policy: suggestion, shelf-life block by treatment duration, per-medication rule, pharmacist override with a coded reason · 2026-09-20
+
+- **The lot is a policy decision, enforced where the stock moves.** `LotSelectionService` evaluates
+  the candidate lots for a product at a location (only available, un-recalled, un-expired stock is a
+  candidate — quarantined, damaged and expired lots are not offered at all), orders them by the
+  medication's `LotSelectionRule` (FEFO default; FIFO; SpecificLotRequired = nothing suggested),
+  names one suggestion, and blocks any lot whose remaining shelf life is under the order's
+  treatment duration + the facility's margin. `GET /pharmacy/dispenses/lots/suggest` shows exactly
+  that; `FinalizeDispenseCommand` runs the same evaluation and refuses what the screen would not
+  offer.
+- **Finalize rules**: no lot named → the suggestion is issued *lot-explicitly* (or
+  `Dispense.LotRequired` under SpecificLotRequired, `Dispense.NoEligibleLot` when nothing fits);
+  a non-candidate lot → `Dispense.LotNotEligible` (the two pipeline tests that used to rely on
+  Inventory's `Stock.LotExpired`/`Stock.LotRecallBlocked` now see the pharmacy's earlier
+  refusal); a shelf-life-blocked lot → `Dispense.LotShelfLifeTooShort` unless the policy allows
+  the short-shelf-life override; a non-suggested eligible lot → `Dispense.LotOverrideNotAllowed`
+  unless the policy allows lot overrides; every override needs a coded reason
+  (`Dispense.LotOverrideNeedsReason`, `reason-lot-override` catalogue, seeded with seven reasons)
+  and is recorded on the `DispenseLine` (`IsLotOverride`, `LotOverrideReasonItemId`, new
+  `LotOverrideComment`) under the command's audit.
+- **`LotSelectionPolicy`** per facility with an enterprise default row and built-in fallback
+  (7-day margin, lot override allowed, short-shelf-life override not): `GET|PUT
+  /pharmacy/dispenses/lot-selection-policy` (`pharmacy:locations:write` to change).
+  `MedicationConcept.LotSelectionRule` on the medication form (select; existing concepts backfilled
+  to FEFO by the migration `20260920200845_AddLotSelectionPolicy`).
+- Frontend: the order review's lot table is now the suggestion — rank, suggested tag, blocked tag
+  with the days left, manufacturer, quantity in both units, the rule and shelf-life requirement in
+  words; choosing a non-suggested or blocked lot opens the override dialog (coded reason + comment)
+  and the reason travels with the dispense line; a lot picked on the availability panel goes
+  through the same gate. The handheld pick line shows the lot's expiry beside its number.
+- Tests: `LotSelectionTests` (8): FEFO ordering and exclusion of recalled/expired stock; the
+  shelf-life block; FIFO and specific-lot rules; facility policy over enterprise default; implicit
+  lot issued explicitly; short lot refused then recorded with the override; non-suggested lot needs
+  policy + reason and a recalled lot is never accepted; specific-lot naming is not an override.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~LotSelection|~SuggestLots|~FinalizeDispense` 8/8; whole `~Pharmacy` set 238/238 after the two
+  assertion updates; his-pharmacy lint clean, 54/54, 645.43 kB.
+
 ## HIS-072 · Pharmacy stock availability by location, straight from Inventory, and the three stock worklists · 2026-09-20
 
 - **Availability panel** (`GET /pharmacy/locations/{id}/availability?conceptId=|productId=`): for

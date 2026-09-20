@@ -102,6 +102,14 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Stock.IPharmacyStockWorklistEvaluator,
             GreenLand.Application.Features.Pharmacy.Stock.PharmacyStockWorklistEvaluator>();
 
+        // Lot selection (HIS-073): one evaluation for the suggestion screen and the dispense.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionService,
+            GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionService>();
+
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its

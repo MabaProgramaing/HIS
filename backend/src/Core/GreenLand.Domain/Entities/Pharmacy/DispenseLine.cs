@@ -60,6 +60,9 @@ public sealed class DispenseLine : AuditableEntity
 
     public Guid? LotOverrideReasonItemId { get; private set; }
 
+    /// <summary>The pharmacist's own words on why the suggested lot was not used -- narrative, beside the coded reason (spec §10).</summary>
+    public string? LotOverrideComment { get; private set; }
+
     /// <summary>
     /// The medication that was actually ordered, when this line dispensed a different one (spec §40:
     /// "preserve original ordered medication and dispensed/substituted medication relationship").
@@ -94,7 +97,8 @@ public sealed class DispenseLine : AuditableEntity
         Guid? substitutedForMedicationConceptId = null,
         MedicationAlternativeType? substitutionType = null,
         Guid? substitutionReasonItemId = null,
-        Guid? substitutionApprovedByUserId = null)
+        Guid? substitutionApprovedByUserId = null,
+        string? lotOverrideComment = null)
     {
         if (dispenseId == Guid.Empty)
             throw new ArgumentException("A dispense is required.", nameof(dispenseId));
@@ -117,6 +121,10 @@ public sealed class DispenseLine : AuditableEntity
                 "A substitution must record its type and a coded reason.", nameof(substitutionType));
         }
 
+        // Departing from the suggested lot is a decision, and a decision has a coded reason (spec §10).
+        if (isLotOverride && lotOverrideReasonItemId is null)
+            throw new ArgumentException("A lot override must record a coded reason.", nameof(lotOverrideReasonItemId));
+
         if (substitutedForMedicationConceptId == medicationConceptId)
         {
             throw new ArgumentException(
@@ -136,6 +144,7 @@ public sealed class DispenseLine : AuditableEntity
             ExpiryDate = expiryDate,
             IsLotOverride = isLotOverride,
             LotOverrideReasonItemId = lotOverrideReasonItemId,
+            LotOverrideComment = string.IsNullOrWhiteSpace(lotOverrideComment) ? null : lotOverrideComment.Trim(),
             SubstitutedForMedicationConceptId = substitutedForMedicationConceptId,
             SubstitutionType = substitutionType,
             SubstitutionReasonItemId = substitutionReasonItemId,

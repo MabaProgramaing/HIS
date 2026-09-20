@@ -36,7 +36,8 @@ export type PharmacyLookupCatalog =
   | 'bsa-formula'
   | 'nutrition-component-type'
   | 'reason-medication-shortage'
-  | 'reason-medication-substitution';
+  | 'reason-medication-substitution'
+  | 'reason-lot-override';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {

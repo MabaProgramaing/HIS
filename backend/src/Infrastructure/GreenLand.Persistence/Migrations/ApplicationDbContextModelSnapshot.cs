@@ -30970,6 +30970,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("LotOverrideComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<Guid?>("LotOverrideReasonItemId")
                         .HasColumnType("uuid");
 
@@ -31223,6 +31227,62 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("FormularyRestrictions", "pharmacy");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.LotSelectionPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowLotOverride")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowShortShelfLifeOverride")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("ShelfLifeMarginDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"FacilityId\" IS NOT NULL");
+
+                    b.ToTable("LotSelectionPolicies", "pharmacy");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.MedicationAlternative", b =>
                 {
                     b.Property<Guid>("Id")
@@ -31378,6 +31438,11 @@ namespace GreenLand.Persistence.Migrations
 
                     b.Property<Guid?>("LasaGroupItemId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("LotSelectionRule")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
 
                     b.Property<Guid?>("MedicationDefinitionId")
                         .HasColumnType("uuid");
@@ -41515,6 +41580,14 @@ namespace GreenLand.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SpecialtyItemId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.LotSelectionPolicy", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.MedicationAlternative", b =>

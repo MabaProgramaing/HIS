@@ -26,10 +26,14 @@ public class CycleFillTests : IDisposable
 
     private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler Finalize() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext));
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection());
 
     private MarkDispenseDeliveredCommandHandler Deliver() => new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 

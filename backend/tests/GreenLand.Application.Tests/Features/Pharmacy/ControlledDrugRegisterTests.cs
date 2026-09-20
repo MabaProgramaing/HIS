@@ -30,11 +30,15 @@ public class ControlledDrugRegisterTests : IDisposable
 
     private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext));
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection());
 
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
         new(

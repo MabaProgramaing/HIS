@@ -49,6 +49,7 @@ public sealed class MedicationConceptConfiguration : IEntityTypeConfiguration<Me
 
         builder.Property(x => x.Code).HasMaxLength(64).IsRequired();
         builder.Property(x => x.GenericNameEn).HasMaxLength(300).IsRequired();
+        builder.Property(x => x.LotSelectionRule).HasConversion<string>().HasMaxLength(24).IsRequired();
         builder.Property(x => x.GenericNameAr).HasMaxLength(300);
         builder.Property(x => x.StrengthDisplay).HasMaxLength(120);
         builder.Property(x => x.AntimicrobialLevel).HasConversion<string>().HasMaxLength(24).IsRequired();

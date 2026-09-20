@@ -166,6 +166,13 @@
       "Monitored": "تحت المراقبة",
       "Restricted": "مقيد",
       "ApprovalRequired": "يتطلب موافقة"
+    },
+    "lotSelectionRule": "قاعدة اختيار الدفعة",
+    "lotSelectionRuleHint": "الأقرب انتهاءً أولاً ما لم يحتج هذا الدواء إلى قاعدة أخرى.",
+    "lotSelectionRules": {
+      "Fefo": "الأقرب انتهاءً أولاً (الافتراضي)",
+      "Fifo": "الأقدم وروداً أولاً",
+      "SpecificLotRequired": "دفعة محددة مطلوبة — يحدد الصيدلي الدفعة ولا يُقترح شيء"
     }
   },
   "products": {
@@ -474,7 +481,28 @@
     "substitutionApprover": "الطبيب الموافق",
     "substitutionApprovalHint": "هذا البديل ينتقل إلى دواء مختلف، لذا يجب موافقة الطبيب قبل صرفه.",
     "substitutionReasonRequired": "الاستبدال يتطلب سبباً مُرمّزاً.",
-    "substitutionApprovalRequired": "هذا الاستبدال يتطلب موافقة الطبيب."
+    "substitutionApprovalRequired": "هذا الاستبدال يتطلب موافقة الطبيب.",
+    "manufacturer": "الشركة المصنّعة",
+    "suggested": "مقترح",
+    "chooseInstead": "اختيار بدلاً منه",
+    "daysLeft": "متبقٍّ {{days}} يوم",
+    "lotRule": {
+      "Fefo": "تُقترح الدفعات بحسب الأقرب انتهاءً أولاً",
+      "Fifo": "تُقترح الدفعات بحسب الأقدم وروداً أولاً لهذا الدواء",
+      "SpecificLotRequired": "يتطلب هذا الدواء أن يحدد الصيدلي الدفعة؛ لا يُقترح شيء"
+    },
+    "lotShelfLife": "يجب أن تحتفظ الدفعة بصلاحية {{required}} يوماً (هامش {{margin}} يوماً)",
+    "lotTreatment": "مدة العلاج {{days}} يوماً",
+    "lotBlocked": {
+      "RemainingShelfLifeTooShort": "صلاحية {{days}} يوماً فقط"
+    },
+    "lotRequired": "اختر الدفعة التي سيُصرف منها؛ لا يُصرف هذا الدواء من دفعة ضمنية.",
+    "lotOverrideTitle": "الصرف من دفعة غير المقترحة",
+    "lotOverrideHint": "الدفعة {{lot}} مؤهلة لكنها ليست مقترح السياسة. سجّل سبب اختيارها؛ يبقى السبب على سطر الصرف وفي سجل التدقيق.",
+    "lotOverrideShortHint": "تحتفظ الدفعة {{lot}} بصلاحية {{days}} يوماً فقط، أقل مما يحتاجه هذا الطلب. تسمح السياسة للصيدلي بتجاوز ذلك مع سبب؛ سجّله.",
+    "lotOverrideReason": "السبب",
+    "lotOverrideComment": "تعليق (اختياري)",
+    "confirmLotOverride": "استخدام هذه الدفعة"
   },
   "fulfilment": {
     "title": "الإنجاز",

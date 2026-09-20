@@ -30,6 +30,8 @@ import { EligibleLotAvailability } from '../stock/stock.models';
 import {
   Dispense,
   DispensableLot,
+  LotSuggestion,
+  LotSuggestions,
   OrderFulfilmentReconciliation,
   PharmacyQueueItem,
   PharmacyReturn,
@@ -642,38 +644,70 @@ interface IssueRow {
                 <p class="review__hint">{{ 'review.doubleCheckHint' | translate }}</p>
               }
 
-              @if (lots().length) {
-                <p-table [value]="lots()" dataKey="stockLotId" styleClass="pharmacy-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'review.lot' | translate }}</th>
-                      <th>{{ 'review.expiry' | translate }}</th>
-                      <th>{{ 'review.available' | translate }}</th>
-                      <th>{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-lot>
-                    <tr>
-                      <td>
-                        {{ lot.lotNumber }}
-                        @if (lot.isFefoSuggestion) {
-                          <p-tag severity="success" [value]="'review.fefo' | translate" />
-                        }
-                      </td>
-                      <td>{{ lot.expiryDate || '—' }}</td>
-                      <td>{{ lot.availableQuantity }}</td>
-                      <td>
-                        <p-button
-                          [text]="true"
-                          [label]="(selectedLotId() === lot.stockLotId ? 'review.selected' : 'review.select') | translate"
-                          (onClick)="selectedLotId.set(lot.stockLotId)"
-                        />
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              } @else if (selectedProductId()) {
-                <p-message severity="warn" [closable]="false">{{ 'review.noStock' | translate }}</p-message>
+              @if (suggestions(); as suggestions) {
+                <p class="review__hint">
+                  {{ 'review.lotRule.' + suggestions.rule | translate }}
+                  · {{ 'review.lotShelfLife' | translate: { required: suggestions.requiredShelfLifeDays, margin: suggestions.shelfLifeMarginDays } }}
+                  @if (suggestions.treatmentDurationDays !== null) {
+                    · {{ 'review.lotTreatment' | translate: { days: suggestions.treatmentDurationDays } }}
+                  }
+                </p>
+                @if (suggestions.lots.length) {
+                  <p-table [value]="suggestions.lots" dataKey="stockLotId" styleClass="pharmacy-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>#</th>
+                        <th>{{ 'review.lot' | translate }}</th>
+                        <th>{{ 'review.expiry' | translate }}</th>
+                        <th>{{ 'review.manufacturer' | translate }}</th>
+                        <th>{{ 'review.available' | translate }}</th>
+                        <th>{{ 'common.actions' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-lot>
+                      <tr [class.review__lot--blocked]="!lot.isEligible" [class.review__lot--selected]="selectedLotId() === lot.stockLotId">
+                        <td>{{ lot.rank }}</td>
+                        <td>
+                          {{ lot.lotNumber }}
+                          @if (lot.isSuggested) {
+                            <p-tag severity="success" [value]="'review.suggested' | translate" />
+                          }
+                          @if (!lot.isEligible) {
+                            <p-tag severity="danger" [value]="'review.lotBlocked.' + lot.blockReason | translate: { days: lot.remainingShelfLifeDays }" />
+                          }
+                        </td>
+                        <td>
+                          {{ lot.expiryDate || '—' }}
+                          @if (lot.remainingShelfLifeDays !== null) {
+                            <span class="review__meta">({{ 'review.daysLeft' | translate: { days: lot.remainingShelfLifeDays } }})</span>
+                          }
+                        </td>
+                        <td>{{ lot.manufacturerName || '—' }}</td>
+                        <td>{{ lot.availableQuantity }} <span class="review__meta">= {{ lot.availableDispensingUnits }}</span></td>
+                        <td>
+                          @if (selectedLotId() === lot.stockLotId) {
+                            <p-tag severity="info" [value]="'review.selected' | translate" />
+                            @if (lotOverride(); as override) {
+                              <span class="review__meta">{{ override.reason.nameEn }}</span>
+                            }
+                          } @else {
+                            <p-button
+                              [text]="true"
+                              [disabled]="!canChooseLot(lot)"
+                              [label]="(lot.isSuggested ? 'review.select' : 'review.chooseInstead') | translate"
+                              (onClick)="chooseLot(lot)"
+                            />
+                          }
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                } @else if (selectedProductId()) {
+                  <p-message severity="warn" [closable]="false">{{ 'review.noStock' | translate }}</p-message>
+                }
+                @if (suggestions.rule === 'SpecificLotRequired' && !selectedLotId()) {
+                  <p-message severity="info" [closable]="false">{{ 'review.lotRequired' | translate }}</p-message>
+                }
               }
 
               @if (dispenseError(); as message) {
@@ -688,6 +722,37 @@ interface IssueRow {
                   (onClick)="finalizeDispense()"
                 />
               </div>
+
+              <p-dialog
+                [visible]="overrideDialogVisible()"
+                (visibleChange)="overrideDialogVisible.set($event)"
+                [modal]="true"
+                [style]="{ width: '32rem' }"
+                [header]="'review.lotOverrideTitle' | translate"
+              >
+                @if (pendingLot(); as lot) {
+                  <div class="review__form">
+                    <p class="review__hint">
+                      {{ (lot.isEligible ? 'review.lotOverrideHint' : 'review.lotOverrideShortHint') | translate: { lot: lot.lotNumber, days: lot.remainingShelfLifeDays } }}
+                    </p>
+                    <his-pharmacy-lookup
+                      catalog="reason-lot-override"
+                      [label]="'review.lotOverrideReason' | translate"
+                      [required]="true"
+                      [selected]="overrideReason()"
+                      (selectedChange)="overrideReason.set($event)"
+                    />
+                    <label class="review__field" for="lot-override-comment">
+                      {{ 'review.lotOverrideComment' | translate }}
+                      <textarea id="lot-override-comment" pTextarea rows="2" [ngModel]="overrideComment()" (ngModelChange)="overrideComment.set($event)" [ngModelOptions]="{ standalone: true }"></textarea>
+                    </label>
+                    <div class="review__actions">
+                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="overrideDialogVisible.set(false)" />
+                      <p-button [disabled]="!overrideReason()" [label]="'review.confirmLotOverride' | translate" (onClick)="confirmLotOverride()" />
+                    </div>
+                  </div>
+                }
+              </p-dialog>
             </section>
           }
 
@@ -1111,6 +1176,14 @@ export class OrderReviewPage {
   );
   protected readonly locations = signal<PharmacyLocation[]>([]);
   protected readonly lots = signal<DispensableLot[]>([]);
+  /** The policy-applied candidate lots (spec §10; HIS-073). */
+  protected readonly suggestions = signal<LotSuggestions | null>(null);
+  protected readonly pendingLot = signal<LotSuggestion | null>(null);
+  protected readonly overrideDialogVisible = signal(false);
+  protected readonly overrideReason = signal<PharmacyLookupItem | null>(null);
+  protected readonly overrideComment = signal('');
+  /** Set when the selected lot departs from the suggestion: the reason travels with the dispense line. */
+  protected readonly lotOverride = signal<{ lotId: string; reason: PharmacyLookupItem; comment: string } | null>(null);
   protected readonly dispenses = signal<Dispense[]>([]);
 
   protected readonly selectedLocationId = signal<string | null>(null);
@@ -1384,7 +1457,12 @@ export class OrderReviewPage {
 
   /** A lot picked on the availability panel is the lot to dispense from -- the same choice the lot table offers. */
   protected onAvailabilityLotSelected(lot: EligibleLotAvailability): void {
-    this.selectedLotId.set(lot.stockLotId);
+    const candidate = this.suggestions()?.lots.find((l) => l.stockLotId === lot.stockLotId);
+    if (candidate) {
+      this.chooseLot(candidate);
+    } else {
+      this.selectedLotId.set(lot.stockLotId);
+    }
   }
 
   protected onProductChange(productId: string | null): void {
@@ -1780,7 +1858,8 @@ export class OrderReviewPage {
               medicationProductId: productId,
               quantity,
               stockLotId: this.selectedLotId(),
-              lotOverrideReasonItemId: null,
+              lotOverrideReasonItemId: this.lotOverride()?.lotId === this.selectedLotId() ? (this.lotOverride()?.reason.id ?? null) : null,
+              lotOverrideComment: this.lotOverride()?.lotId === this.selectedLotId() ? (this.lotOverride()?.comment || null) : null,
               substitutionReasonItemId: this.substituting() ? (this.substitutionReason()?.id ?? null) : null,
               substitutionApprovedByUserId: this.substituting() ? (this.approver()?.id ?? null) : null,
             },
@@ -1875,17 +1954,68 @@ export class OrderReviewPage {
       return;
     }
 
-    this.queueService.dispensableLots(productId, locationId).subscribe({
-      next: (rows) => {
-        this.lots.set(rows);
-        // Pre-select the FEFO suggestion so the default action is the safe one; the pharmacist can
-        // still pick another lot deliberately (spec §10).
-        const suggestion = rows.find((row) => row.isFefoSuggestion);
-        if (suggestion && !this.selectedLotId()) {
-          this.selectedLotId.set(suggestion.stockLotId);
+    this.lotOverride.set(null);
+    this.queueService.suggestLots(productId, locationId, this.orderId).subscribe({
+      next: (suggestions) => {
+        this.suggestions.set(suggestions);
+        this.lots.set(suggestions.lots.map((lot) => ({
+          stockLotId: lot.stockLotId,
+          lotNumber: lot.lotNumber,
+          expiryDate: lot.expiryDate,
+          availableQuantity: lot.availableQuantity,
+          isFefoSuggestion: lot.isSuggested,
+        })));
+        // Pre-select the suggestion so the default action is the policy's one; another lot is a
+        // deliberate choice with a reason (spec §10). A specific-lot rule pre-selects nothing.
+        if (suggestions.suggestedStockLotId && !this.selectedLotId()) {
+          this.selectedLotId.set(suggestions.suggestedStockLotId);
         }
       },
-      error: () => this.lots.set([]),
+      error: () => {
+        this.suggestions.set(null);
+        this.lots.set([]);
+      },
     });
+  }
+
+  /** A blocked lot can be chosen only when policy allows the short-shelf-life override; a non-suggested eligible lot only when lot overrides are allowed. */
+  protected canChooseLot(lot: LotSuggestion): boolean {
+    const s = this.suggestions();
+    if (!s) {
+      return false;
+    }
+    if (!lot.isEligible) {
+      return s.allowShortShelfLifeOverride;
+    }
+    return lot.isSuggested || s.rule === 'SpecificLotRequired' || s.allowLotOverride;
+  }
+
+  protected chooseLot(lot: LotSuggestion): void {
+    const s = this.suggestions();
+    const isOverride = !!s && s.suggestedStockLotId !== null && (lot.stockLotId !== s.suggestedStockLotId || !lot.isEligible);
+
+    if (!isOverride) {
+      this.lotOverride.set(null);
+      this.selectedLotId.set(lot.stockLotId);
+      return;
+    }
+
+    this.pendingLot.set(lot);
+    this.overrideReason.set(null);
+    this.overrideComment.set('');
+    this.overrideDialogVisible.set(true);
+  }
+
+  protected confirmLotOverride(): void {
+    const lot = this.pendingLot();
+    const reason = this.overrideReason();
+    if (!lot || !reason) {
+      return;
+    }
+
+    this.lotOverride.set({ lotId: lot.stockLotId, reason, comment: this.overrideComment().trim() });
+    this.selectedLotId.set(lot.stockLotId);
+    this.overrideDialogVisible.set(false);
+    this.pendingLot.set(null);
   }
 }

@@ -76,6 +76,7 @@ public sealed record MedicationConceptDto(
     DateOnly? EffectiveFrom,
     DateOnly? EffectiveTo,
     bool IsActive,
+    LotSelectionRule LotSelectionRule,
     IReadOnlyList<MedicationConceptIngredientDto> Ingredients,
     IReadOnlyList<Guid> RouteItemIds,
     IReadOnlyList<MedicationSynonymDto> Synonyms,
@@ -285,6 +286,7 @@ public sealed class GetMedicationConceptQueryHandler(IApplicationDbContext dbCon
             concept.EffectiveFrom,
             concept.EffectiveTo,
             concept.IsActive,
+            concept.LotSelectionRule,
             concept.Ingredients
                 .Select(i => new MedicationConceptIngredientDto(
                     i.IngredientItemId, NameOf(i.IngredientItemId) ?? string.Empty,
@@ -343,7 +345,8 @@ public sealed record SaveMedicationConceptCommand(
     DateOnly? EffectiveTo,
     IReadOnlyList<MedicationIngredientInput>? Ingredients,
     IReadOnlyList<Guid>? RouteItemIds,
-    IReadOnlyList<MedicationSynonymInput>? Synonyms) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    IReadOnlyList<MedicationSynonymInput>? Synonyms,
+    LotSelectionRule? LotSelectionRule = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:medications:write";
 
@@ -444,6 +447,10 @@ public sealed class SaveMedicationConceptCommandHandler(IUnitOfWork unitOfWork, 
 
                 await unitOfWork.Repository<MedicationConcept>().AddAsync(concept, cancellationToken);
             }
+
+            // Spec §10: FEFO unless a medication-specific rule says otherwise; a null leaves it as is.
+            if (request.LotSelectionRule is { } rule)
+                concept.SetLotSelectionRule(rule);
 
             await ReplaceChildrenAsync(concept.Id, request, cancellationToken);
 

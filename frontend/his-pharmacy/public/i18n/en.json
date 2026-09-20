@@ -166,6 +166,13 @@
       "Monitored": "Monitored",
       "Restricted": "Restricted",
       "ApprovalRequired": "Approval required"
+    },
+    "lotSelectionRule": "Lot selection rule",
+    "lotSelectionRuleHint": "FEFO unless this medication needs another rule (spec §10).",
+    "lotSelectionRules": {
+      "Fefo": "FEFO — first expiry, first out (default)",
+      "Fifo": "FIFO — first in, first out",
+      "SpecificLotRequired": "Specific lot required — the pharmacist names the lot, nothing is suggested"
     }
   },
   "products": {
@@ -474,7 +481,28 @@
     "substitutionApprover": "Prescriber who agreed",
     "substitutionApprovalHint": "This alternative crosses to a different medication, so the prescriber has to agree before it can be dispensed.",
     "substitutionReasonRequired": "A substitution requires a coded reason.",
-    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement."
+    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement.",
+    "manufacturer": "Manufacturer",
+    "suggested": "Suggested",
+    "chooseInstead": "Choose instead",
+    "daysLeft": "{{days}} d left",
+    "lotRule": {
+      "Fefo": "Lots are suggested first-expiry-first-out (FEFO)",
+      "Fifo": "Lots are suggested first-in-first-out (FIFO) for this medication",
+      "SpecificLotRequired": "This medication requires the pharmacist to name the lot; nothing is suggested"
+    },
+    "lotShelfLife": "a lot must keep {{required}} days of shelf life ({{margin}} days margin)",
+    "lotTreatment": "treatment {{days}} days",
+    "lotBlocked": {
+      "RemainingShelfLifeTooShort": "Only {{days}} d shelf life"
+    },
+    "lotRequired": "Choose the lot to dispense from; this medication is not dispensed from an implicit lot.",
+    "lotOverrideTitle": "Dispense from a lot other than the suggested one",
+    "lotOverrideHint": "Lot {{lot}} is eligible but not the policy's suggestion. Record why you are choosing it; the reason stays on the dispense line and in the audit.",
+    "lotOverrideShortHint": "Lot {{lot}} keeps only {{days}} days of shelf life, short of what this order needs. Policy lets a pharmacist override that with a reason; record it.",
+    "lotOverrideReason": "Reason",
+    "lotOverrideComment": "Comment (optional)",
+    "confirmLotOverride": "Use this lot"
   },
   "fulfilment": {
     "title": "Fulfilment",

@@ -1,3 +1,4 @@
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using Microsoft.EntityFrameworkCore;
@@ -38,5 +39,27 @@ public sealed class PharmacyStockWorklistItemConfiguration : IEntityTypeConfigur
         builder.HasIndex(x => x.WarehouseId);
         builder.HasIndex(x => x.MedicationProductId);
         builder.HasIndex(x => x.MedicationConceptId);
+    }
+}
+
+public sealed class LotSelectionPolicyConfiguration : IEntityTypeConfiguration<LotSelectionPolicy>
+{
+    public void Configure(EntityTypeBuilder<LotSelectionPolicy> builder)
+    {
+        builder.ToTable("LotSelectionPolicies", "pharmacy");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.ShelfLifeMarginDays).IsRequired();
+        builder.Property(x => x.AllowLotOverride).IsRequired();
+        builder.Property(x => x.AllowShortShelfLifeOverride).IsRequired();
+        builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<Facility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Cascade);
+
+        // One row per facility; the enterprise default is the row with no facility (NULLs are distinct
+        // in a unique index, so that one is kept single by the save handler, not the database).
+        builder.HasIndex(x => x.FacilityId).IsUnique().HasFilter("\"IsDeleted\" = false AND \"FacilityId\" IS NOT NULL");
     }
 }

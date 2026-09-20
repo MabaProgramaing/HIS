@@ -273,6 +273,49 @@ export interface DispensableLot {
   isFefoSuggestion: boolean;
 }
 
+export type LotSelectionRule = 'Fefo' | 'Fifo' | 'SpecificLotRequired';
+
+export type LotBlockReason = 'None' | 'RemainingShelfLifeTooShort';
+
+/** One candidate lot with the policy applied (spec §10; HIS-073). */
+export interface LotSuggestion {
+  stockLotId: string;
+  lotNumber: string;
+  expiryDate: string | null;
+  receivedAt: string;
+  manufacturerId: string | null;
+  manufacturerName: string | null;
+  availableQuantity: number;
+  availableDispensingUnits: number;
+  rank: number;
+  isSuggested: boolean;
+  isEligible: boolean;
+  blockReason: LotBlockReason;
+  remainingShelfLifeDays: number | null;
+}
+
+export interface LotSuggestions {
+  medicationProductId: string;
+  pharmacyLocationId: string;
+  rule: LotSelectionRule;
+  treatmentDurationDays: number | null;
+  shelfLifeMarginDays: number;
+  requiredShelfLifeDays: number;
+  allowLotOverride: boolean;
+  allowShortShelfLifeOverride: boolean;
+  suggestedStockLotId: string | null;
+  lots: LotSuggestion[];
+}
+
+export interface LotSelectionPolicy {
+  id: string | null;
+  facilityId: string | null;
+  shelfLifeMarginDays: number;
+  allowLotOverride: boolean;
+  allowShortShelfLifeOverride: boolean;
+  source: 'Facility' | 'Enterprise' | 'BuiltIn';
+}
+
 export interface DispenseLine {
   id: string;
   medicationConceptId: string;
@@ -433,6 +476,7 @@ export interface FinalizeDispenseRequest {
     quantity: number;
     stockLotId: string | null;
     lotOverrideReasonItemId: string | null;
+    lotOverrideComment?: string | null;
     substitutionReasonItemId?: string | null;
     substitutionApprovedByUserId?: string | null;
   }[];

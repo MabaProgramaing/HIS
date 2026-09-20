@@ -28,11 +28,15 @@ public class DispensingPipelineTests : IDisposable
 
     private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext));
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection());
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));
@@ -147,8 +151,10 @@ public class DispensingPipelineTests : IDisposable
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
+        // Since HIS-073 the pharmacy refuses the lot itself, before Inventory would (Stock.LotExpired):
+        // an expired lot is not a candidate at all.
         Assert.True(result.IsFailure);
-        Assert.Equal("Stock.LotExpired", result.FirstError.Code);
+        Assert.Equal("Dispense.LotNotEligible", result.FirstError.Code);
     }
 
     [Fact]
@@ -166,8 +172,9 @@ public class DispensingPipelineTests : IDisposable
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
+        // Since HIS-073 the pharmacy refuses the lot itself, before Inventory would (Stock.LotRecallBlocked).
         Assert.True(result.IsFailure);
-        Assert.Equal("Stock.LotRecallBlocked", result.FirstError.Code);
+        Assert.Equal("Dispense.LotNotEligible", result.FirstError.Code);
     }
 
     [Fact]

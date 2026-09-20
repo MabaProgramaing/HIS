@@ -138,6 +138,16 @@ public static class PharmacyReferenceSeeder
                 ("RECALL", "Withdrawn by a recall", "سُحب بموجب استدعاء"),
                 ("IMPORT-DELAY", "Import or customs delay", "تأخير الاستيراد أو الجمارك"),
             }),
+            ("reason-lot-override", "Lot Override Reasons", "أسباب تجاوز الدفعة المقترحة", new (string, string, string?)[]
+            {
+                ("PATIENT-CONTINUITY", "Same lot as the patient's previous supply", "نفس دفعة الإمداد السابق للمريض"),
+                ("SHORT-COURSE", "Short course; shelf life is sufficient", "علاج قصير؛ الصلاحية كافية"),
+                ("SUGGESTED-LOT-DAMAGED", "Suggested lot's pack is damaged", "عبوة الدفعة المقترحة تالفة"),
+                ("SUGGESTED-LOT-RESERVED", "Suggested lot is held for another patient", "الدفعة المقترحة محجوزة لمريض آخر"),
+                ("MANUFACTURER-REQUESTED", "Specific manufacturer requested", "طُلبت شركة مصنّعة محددة"),
+                ("CLINICAL-TRIAL", "Trial or study batch required", "مطلوب دفعة تجربة أو دراسة"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-medication-substitution", "Substitution Reasons", "أسباب الاستبدال", new (string, string, string?)[]
             {
                 ("SHORTAGE", "Ordered medication is short", "الدواء المطلوب غير متوفر"),

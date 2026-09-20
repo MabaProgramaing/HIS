@@ -293,7 +293,8 @@ public sealed record DispenseLineInput(
     Guid? LotOverrideReasonItemId = null,
     Guid? SubstitutionReasonItemId = null,
     Guid? SubstitutionApprovedByUserId = null,
-    Guid? UnitOfMeasureId = null);
+    Guid? UnitOfMeasureId = null,
+    string? LotOverrideComment = null);
 
 /// <summary>
 /// The single write that moves medication from the shelf to the patient (spec §24). One command
@@ -330,6 +331,7 @@ public sealed class FinalizeDispenseCommandValidator : AbstractValidator<Finaliz
         {
             line.RuleFor(l => l.MedicationProductId).NotEmpty();
             line.RuleFor(l => l.Quantity).GreaterThan(0);
+            line.RuleFor(l => l.LotOverrideComment).MaximumLength(500);
         });
     }
 }
@@ -342,7 +344,8 @@ public sealed class FinalizeDispenseCommandHandler(
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
     IDateTimeProvider clock,
-    IPharmacyUnitConversionService unitConversions) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IPharmacyUnitConversionService unitConversions,
+    ILotSelectionService lotSelection) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -425,15 +428,24 @@ public sealed class FinalizeDispenseCommandHandler(
             if (stockQuantity.IsFailure)
                 return Result.Failure<Guid>(stockQuantity.FirstError);
 
+            // The lot is decided here, against the same evaluation the screen showed (spec §10;
+            // HIS-073): the suggestion unless the pharmacist named another eligible lot with a
+            // reason; a lot the shelf-life rule blocks only when policy allows it; quarantined,
+            // recalled and expired lots never. The Inventory issue is then lot-explicit.
+            var lotDecision = await DecideLotAsync(product.Id, request.PharmacyLocationId, order.Id, input, cancellationToken);
+            if (lotDecision.IsFailure)
+                return Result.Failure<Guid>(lotDecision.FirstError);
+
             var line = DispenseLine.Create(
                 dispense.Id,
                 product.MedicationConceptId,
                 product.Id,
                 product.InventoryItemId,
                 dispensingQuantity.Value,
-                input.StockLotId,
-                isLotOverride: input.LotOverrideReasonItemId is not null,
-                lotOverrideReasonItemId: input.LotOverrideReasonItemId,
+                lotDecision.Value.StockLotId,
+                isLotOverride: lotDecision.Value.IsOverride,
+                lotOverrideReasonItemId: lotDecision.Value.IsOverride ? input.LotOverrideReasonItemId : null,
+                lotOverrideComment: lotDecision.Value.IsOverride ? input.LotOverrideComment : null,
                 substitutedForMedicationConceptId: isSubstitution ? order.MedicationConceptId : null,
                 substitutionType: isSubstitution ? alternativeTypes.GetValueOrDefault(product.MedicationConceptId) : null,
                 substitutionReasonItemId: isSubstitution ? input.SubstitutionReasonItemId : null,
@@ -539,6 +551,86 @@ public sealed class FinalizeDispenseCommandHandler(
         }
 
         return null;
+    }
+
+    private sealed record LotDecision(Guid StockLotId, bool IsOverride);
+
+    /// <summary>
+    /// Turns the pharmacist's lot input into the lot that will be issued (spec §10). No lot named:
+    /// the suggestion, or a refusal when the medication requires an explicit lot or nothing is
+    /// eligible. A lot named: it must be a candidate (available, not recalled, not expired); if the
+    /// shelf-life rule blocks it the policy must allow that override; if it is not the suggestion the
+    /// policy must allow lot overrides; either way a coded reason is required.
+    /// </summary>
+    private async Task<Result<LotDecision>> DecideLotAsync(
+        Guid productId, Guid locationId, Guid orderId, DispenseLineInput input, CancellationToken cancellationToken)
+    {
+        var evaluation = await lotSelection.EvaluateAsync(productId, locationId, orderId, cancellationToken);
+        if (evaluation.IsFailure)
+            return Result.Failure<LotDecision>(evaluation.FirstError);
+
+        var suggestions = evaluation.Value;
+
+        if (input.StockLotId is null)
+        {
+            if (suggestions.Rule == LotSelectionRule.SpecificLotRequired)
+            {
+                return Result.Failure<LotDecision>(Error.Validation(
+                    "Dispense.LotRequired", "This medication requires the pharmacist to name the lot; no lot is suggested for it."));
+            }
+
+            return suggestions.SuggestedStockLotId is { } suggested
+                ? Result.Success(new LotDecision(suggested, IsOverride: false))
+                : Result.Failure<LotDecision>(Error.Validation(
+                    "Dispense.NoEligibleLot",
+                    $"No lot at this location keeps {suggestions.RequiredShelfLifeDays} days of shelf life for this order; choose a lot with a reason if policy allows, or transfer stock."));
+        }
+
+        var chosen = suggestions.Lots.FirstOrDefault(l => l.StockLotId == input.StockLotId);
+
+        if (chosen is null)
+        {
+            return Result.Failure<LotDecision>(Error.Validation(
+                "Dispense.LotNotEligible", "That lot is not dispensable here: it is quarantined, recalled, expired, damaged or not in stock at this location."));
+        }
+
+        // Under a specific-lot rule nothing is suggested, so naming a lot is the rule being followed,
+        // not departed from; only a rule with a suggestion can be overridden.
+        var isOverride = suggestions.SuggestedStockLotId is not null && chosen.StockLotId != suggestions.SuggestedStockLotId;
+
+        if (!chosen.IsEligible)
+        {
+            if (!suggestions.AllowShortShelfLifeOverride)
+            {
+                return Result.Failure<LotDecision>(Error.Validation(
+                    "Dispense.LotShelfLifeTooShort",
+                    $"Lot {chosen.LotNumber} keeps {chosen.RemainingShelfLifeDays} days of shelf life; this order needs {suggestions.RequiredShelfLifeDays}, and policy does not allow overriding that."));
+            }
+
+            isOverride = true;
+        }
+        else if (isOverride && !suggestions.AllowLotOverride)
+        {
+            return Result.Failure<LotDecision>(Error.Validation(
+                "Dispense.LotOverrideNotAllowed", "Policy does not allow dispensing a lot other than the suggested one."));
+        }
+
+        if (isOverride && input.LotOverrideReasonItemId is null)
+        {
+            return Result.Failure<LotDecision>(Error.Validation(
+                "Dispense.LotOverrideNeedsReason", "Dispensing a lot other than the suggested one needs a coded reason."));
+        }
+
+        if (isOverride)
+        {
+            var reasonExists = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .AnyAsync(i => i.Id == input.LotOverrideReasonItemId && i.IsActive, cancellationToken);
+
+            if (!reasonExists)
+                return Result.Failure<LotDecision>(Error.Validation("Dispense.InvalidLotOverrideReason", "The lot override reason does not exist."));
+        }
+
+        return Result.Success(new LotDecision(chosen.StockLotId, isOverride));
     }
 
     /// <summary>
