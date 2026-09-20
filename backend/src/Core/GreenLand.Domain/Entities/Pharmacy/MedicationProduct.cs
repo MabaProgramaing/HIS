@@ -33,6 +33,15 @@ public sealed class MedicationProduct : AuditableEntity
     /// <summary>Inventory unit of measure the pharmacy dispenses in; conversion to packs uses <see cref="UnitsPerPackage"/>.</summary>
     public Guid? DispensingUnitOfMeasureId { get; private set; }
 
+    /// <summary>
+    /// The unit a dose is administered in -- mg for a tablet, mL for a vial -- when it differs from the
+    /// dispensing unit (spec §5.2, HIS-071). Null means doses are counted in dispensing units.
+    /// </summary>
+    public Guid? AdministrationUnitOfMeasureId { get; private set; }
+
+    /// <summary>How many administration units one dispensing unit holds, e.g. 500 (mg) per tablet. Required with <see cref="AdministrationUnitOfMeasureId"/>.</summary>
+    public decimal? AdministrationUnitsPerDispensingUnit { get; private set; }
+
     public string? Barcode { get; private set; }
 
     /// <summary>External trade identifier (GTIN/NDC-like) where the hospital maintains one (spec §5.2).</summary>
@@ -43,8 +52,8 @@ public sealed class MedicationProduct : AuditableEntity
     /// <summary>The product dispensed by default for its concept when nothing else constrains the choice.</summary>
     public bool IsPreferred { get; private set; }
 
-    /// <summary>Products sharing a group code are interchangeable without a therapeutic decision (spec §5.2, §40).</summary>
-    public string? SubstitutionGroupCode { get; private set; }
+    /// <summary>Products in the same <see cref="MedicationSubstitutionGroup"/> are interchangeable without a therapeutic decision (spec §5.2, §40).</summary>
+    public Guid? SubstitutionGroupId { get; private set; }
 
     public string? MarketAuthorizationNumber { get; private set; }
 
@@ -70,9 +79,11 @@ public sealed class MedicationProduct : AuditableEntity
         string? globalTradeItemNumber = null,
         string? manufacturerProductCode = null,
         bool isPreferred = false,
-        string? substitutionGroupCode = null,
+        Guid? substitutionGroupId = null,
         string? marketAuthorizationNumber = null,
-        DateOnly? marketAuthorizationExpiry = null)
+        DateOnly? marketAuthorizationExpiry = null,
+        Guid? administrationUnitOfMeasureId = null,
+        decimal? administrationUnitsPerDispensingUnit = null)
     {
         if (medicationConceptId == Guid.Empty)
             throw new ArgumentException("A medication concept is required.", nameof(medicationConceptId));
@@ -90,8 +101,9 @@ public sealed class MedicationProduct : AuditableEntity
         product.Apply(
             brandNameEn, brandNameAr, inventoryItemId, unitsPerPackage, manufacturerId,
             packageUnitOfMeasureId, dispensingUnitOfMeasureId, barcode, globalTradeItemNumber,
-            manufacturerProductCode, isPreferred, substitutionGroupCode,
-            marketAuthorizationNumber, marketAuthorizationExpiry);
+            manufacturerProductCode, isPreferred, substitutionGroupId,
+            marketAuthorizationNumber, marketAuthorizationExpiry,
+            administrationUnitOfMeasureId, administrationUnitsPerDispensingUnit);
 
         return product;
     }
@@ -108,14 +120,20 @@ public sealed class MedicationProduct : AuditableEntity
         string? globalTradeItemNumber,
         string? manufacturerProductCode,
         bool isPreferred,
-        string? substitutionGroupCode,
+        Guid? substitutionGroupId,
         string? marketAuthorizationNumber,
-        DateOnly? marketAuthorizationExpiry) =>
+        DateOnly? marketAuthorizationExpiry,
+        Guid? administrationUnitOfMeasureId = null,
+        decimal? administrationUnitsPerDispensingUnit = null) =>
         Apply(
             brandNameEn, brandNameAr, inventoryItemId, unitsPerPackage, manufacturerId,
             packageUnitOfMeasureId, dispensingUnitOfMeasureId, barcode, globalTradeItemNumber,
-            manufacturerProductCode, isPreferred, substitutionGroupCode,
-            marketAuthorizationNumber, marketAuthorizationExpiry);
+            manufacturerProductCode, isPreferred, substitutionGroupId,
+            marketAuthorizationNumber, marketAuthorizationExpiry,
+            administrationUnitOfMeasureId, administrationUnitsPerDispensingUnit);
+
+    /// <summary>Enterprise default for the concept, set or cleared without touching the rest of the product.</summary>
+    public void SetPreferred(bool isPreferred) => IsPreferred = isPreferred;
 
     public void Deactivate() => IsActive = false;
 
@@ -125,12 +143,37 @@ public sealed class MedicationProduct : AuditableEntity
     public decimal PackagesFor(decimal dispensingUnits) =>
         UnitsPerPackage <= 0 ? dispensingUnits : dispensingUnits / UnitsPerPackage;
 
+    /// <summary>Converts a quantity expressed in dispensing units into administration units (doses), when the product defines them.</summary>
+    public decimal? AdministrationUnitsFor(decimal dispensingUnits) =>
+        AdministrationUnitsPerDispensingUnit is { } perUnit ? dispensingUnits * perUnit : null;
+
+    /// <summary>
+    /// The conversions this product declares, as directed edges "1 from = factor to" (spec §5.2
+    /// "conversion between package, dispensing and administration units"). The application layer
+    /// merges them with the Inventory item's own <c>ItemUnitConversions</c>, which win when both
+    /// define the same edge -- the stock unit is Inventory's to define, not the pharmacy's.
+    /// </summary>
+    public IEnumerable<(Guid FromUomId, Guid ToUomId, decimal Factor)> DeclaredConversions()
+    {
+        if (PackageUnitOfMeasureId is { } package && DispensingUnitOfMeasureId is { } dispensing && package != dispensing)
+            yield return (package, dispensing, UnitsPerPackage);
+
+        if (DispensingUnitOfMeasureId is { } dispensingUnit
+            && AdministrationUnitOfMeasureId is { } administration
+            && AdministrationUnitsPerDispensingUnit is { } perUnit
+            && dispensingUnit != administration)
+        {
+            yield return (dispensingUnit, administration, perUnit);
+        }
+    }
+
     private void Apply(
         string brandNameEn, string? brandNameAr, Guid inventoryItemId, decimal unitsPerPackage,
         Guid? manufacturerId, Guid? packageUnitOfMeasureId, Guid? dispensingUnitOfMeasureId,
         string? barcode, string? globalTradeItemNumber, string? manufacturerProductCode,
-        bool isPreferred, string? substitutionGroupCode, string? marketAuthorizationNumber,
-        DateOnly? marketAuthorizationExpiry)
+        bool isPreferred, Guid? substitutionGroupId, string? marketAuthorizationNumber,
+        DateOnly? marketAuthorizationExpiry, Guid? administrationUnitOfMeasureId,
+        decimal? administrationUnitsPerDispensingUnit)
     {
         if (string.IsNullOrWhiteSpace(brandNameEn))
             throw new ArgumentException("Brand name is required.", nameof(brandNameEn));
@@ -140,6 +183,20 @@ public sealed class MedicationProduct : AuditableEntity
 
         if (unitsPerPackage <= 0)
             throw new ArgumentException("Units per package must be greater than zero.", nameof(unitsPerPackage));
+
+        if (packageUnitOfMeasureId is not null && packageUnitOfMeasureId == dispensingUnitOfMeasureId && unitsPerPackage != 1)
+            throw new ArgumentException("When the package and dispensing units are the same, units per package must be 1.", nameof(unitsPerPackage));
+
+        // An administration unit without its factor (or the other way round) is half a conversion:
+        // a dose could be named but never computed, so the pair is required together (spec §5.2).
+        if (administrationUnitOfMeasureId is null != administrationUnitsPerDispensingUnit is null)
+            throw new ArgumentException("An administration unit and its units-per-dispensing-unit factor are set together.", nameof(administrationUnitOfMeasureId));
+
+        if (administrationUnitsPerDispensingUnit is <= 0)
+            throw new ArgumentException("Administration units per dispensing unit must be greater than zero.", nameof(administrationUnitsPerDispensingUnit));
+
+        if (administrationUnitOfMeasureId is not null && administrationUnitOfMeasureId == dispensingUnitOfMeasureId && administrationUnitsPerDispensingUnit != 1)
+            throw new ArgumentException("When the administration and dispensing units are the same, the factor must be 1.", nameof(administrationUnitsPerDispensingUnit));
 
         BrandNameEn = brandNameEn.Trim();
         BrandNameAr = Trimmed(brandNameAr);
@@ -151,8 +208,10 @@ public sealed class MedicationProduct : AuditableEntity
         Barcode = Trimmed(barcode);
         GlobalTradeItemNumber = Trimmed(globalTradeItemNumber);
         ManufacturerProductCode = Trimmed(manufacturerProductCode);
+        AdministrationUnitOfMeasureId = administrationUnitOfMeasureId;
+        AdministrationUnitsPerDispensingUnit = administrationUnitsPerDispensingUnit;
         IsPreferred = isPreferred;
-        SubstitutionGroupCode = Trimmed(substitutionGroupCode)?.ToUpperInvariant();
+        SubstitutionGroupId = substitutionGroupId;
         MarketAuthorizationNumber = Trimmed(marketAuthorizationNumber);
         MarketAuthorizationExpiry = marketAuthorizationExpiry;
     }

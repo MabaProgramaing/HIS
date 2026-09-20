@@ -1,3 +1,4 @@
+using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -151,7 +152,7 @@ public sealed class MedicationProductConfiguration : IEntityTypeConfiguration<Me
         builder.Property(x => x.Barcode).HasMaxLength(64);
         builder.Property(x => x.GlobalTradeItemNumber).HasMaxLength(64);
         builder.Property(x => x.ManufacturerProductCode).HasMaxLength(64);
-        builder.Property(x => x.SubstitutionGroupCode).HasMaxLength(64);
+        builder.Property(x => x.AdministrationUnitsPerDispensingUnit).HasPrecision(18, 6);
         builder.Property(x => x.MarketAuthorizationNumber).HasMaxLength(64);
         builder.Property(x => x.IsActive).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
@@ -162,12 +163,55 @@ public sealed class MedicationProductConfiguration : IEntityTypeConfiguration<Me
         builder.HasOne<Manufacturer>().WithMany().HasForeignKey(x => x.ManufacturerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.PackageUnitOfMeasureId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.DispensingUnitOfMeasureId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.AdministrationUnitOfMeasureId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MedicationSubstitutionGroup>().WithMany().HasForeignKey(x => x.SubstitutionGroupId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasIndex(x => x.MedicationConceptId);
         builder.HasIndex(x => x.InventoryItemId);
         builder.HasIndex(x => x.Barcode);
-        builder.HasIndex(x => x.SubstitutionGroupCode);
+        builder.HasIndex(x => x.SubstitutionGroupId);
+    }
+}
+
+public sealed class MedicationSubstitutionGroupConfiguration : IEntityTypeConfiguration<MedicationSubstitutionGroup>
+{
+    public void Configure(EntityTypeBuilder<MedicationSubstitutionGroup> builder)
+    {
+        builder.ToTable("MedicationSubstitutionGroups", "pharmacy");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Code).HasMaxLength(64).IsRequired();
+        builder.Property(x => x.NameEn).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.NameAr).HasMaxLength(200);
+        builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class MedicationProductFacilityPreferenceConfiguration : IEntityTypeConfiguration<MedicationProductFacilityPreference>
+{
+    public void Configure(EntityTypeBuilder<MedicationProductFacilityPreference> builder)
+    {
+        builder.ToTable("MedicationProductFacilityPreferences", "pharmacy");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<MedicationConcept>().WithMany()
+            .HasForeignKey(x => x.MedicationConceptId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<MedicationProduct>().WithMany()
+            .HasForeignKey(x => x.MedicationProductId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Facility>().WithMany()
+            .HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Cascade);
+
+        // The rule itself: one preferred product per concept per facility (spec §5.2, HIS-071).
+        builder.HasIndex(x => new { x.MedicationConceptId, x.FacilityId }).IsUnique().HasFilter("\"IsDeleted\" = false");
+        builder.HasIndex(x => x.MedicationProductId);
     }
 }
 

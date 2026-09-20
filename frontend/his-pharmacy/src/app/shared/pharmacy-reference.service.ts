@@ -46,12 +46,27 @@ export interface PharmacyUnitOfMeasure {
   nameAr: string | null;
 }
 
+/** An active facility, for "preferred product at this facility" on the product form (spec §5.2). */
+export interface PharmacyFacility {
+  id: string;
+  code: string;
+  name: string;
+  nameAr: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PharmacyReferenceService {
   private readonly apiClient = inject(ApiClient);
 
   lookup(catalog: PharmacyLookupCatalog, search: string | null = null, limit = 20): Observable<PharmacyLookupItem[]> {
     return this.apiClient.get<PharmacyLookupItem[]>(`/pharmacy/reference/lookup/${catalog}`, {
+      search: search ?? undefined,
+      limit,
+    });
+  }
+
+  facilities(search: string | null = null, limit = 20): Observable<PharmacyFacility[]> {
+    return this.apiClient.get<PharmacyFacility[]>('/pharmacy/reference/facilities', {
       search: search ?? undefined,
       limit,
     });

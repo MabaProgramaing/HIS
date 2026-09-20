@@ -87,6 +87,12 @@ public static class DependencyInjection
         // scoped collaborator rather than a background projector.
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();
 
+        // Pharmacy quantities reach the ledger in the item's stock unit; the conversion is one scoped
+        // service so a dispense, a return and the form's preview all do the same arithmetic (HIS-071).
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.MedicationCatalog.IPharmacyUnitConversionService,
+            GreenLand.Application.Features.Pharmacy.MedicationCatalog.PharmacyUnitConversionService>();
+
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its

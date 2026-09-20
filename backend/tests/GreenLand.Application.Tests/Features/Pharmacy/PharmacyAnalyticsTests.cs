@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.Analytics;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
@@ -39,7 +40,8 @@ public class PharmacyAnalyticsTests : IDisposable
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext));
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));

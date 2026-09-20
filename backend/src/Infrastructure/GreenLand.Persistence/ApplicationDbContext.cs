@@ -832,6 +832,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<MedicationSynonym> MedicationSynonyms => Set<MedicationSynonym>();
 
     public DbSet<MedicationProduct> MedicationProducts => Set<MedicationProduct>();
+    public DbSet<MedicationSubstitutionGroup> MedicationSubstitutionGroups => Set<MedicationSubstitutionGroup>();
+
+    public DbSet<MedicationProductFacilityPreference> MedicationProductFacilityPreferences => Set<MedicationProductFacilityPreference>();
+
 
     public DbSet<FormularyEntry> FormularyEntries => Set<FormularyEntry>();
 
@@ -890,6 +894,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        // Trigram matching for the medication pickers (HIS-071): the ILIKE searches over generic and
+        // brand names use GIN gin_trgm_ops indexes, which need this extension on the database.
+        modelBuilder.HasPostgresExtension("pg_trgm");
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {

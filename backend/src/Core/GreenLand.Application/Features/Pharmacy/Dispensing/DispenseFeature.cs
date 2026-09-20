@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -20,6 +21,8 @@ public sealed record DispenseLineDto(
     string ProductBrandName,
     Guid InventoryItemId,
     decimal Quantity,
+    Guid? QuantityUnitOfMeasureId,
+    decimal? StockQuantity,
     Guid? StockLotId,
     string? LotNumber,
     DateOnly? ExpiryDate,
@@ -57,12 +60,20 @@ public sealed record DispenseDto(
     IReadOnlyList<DispenseLineDto> Lines);
 
 /// <summary>A lot the pharmacy may draw from, with the FEFO suggestion already applied by Inventory.</summary>
+/// <summary>
+/// <see cref="AvailableQuantity"/> is in the Inventory item's stock unit, as the ledger holds it;
+/// <see cref="AvailableDispensingUnits"/> is the same stock counted the way the pharmacist will
+/// dispense it (HIS-071) -- 3 boxes of 10 shows as 30 tablets.
+/// </summary>
 public sealed record DispensableLotDto(
     Guid StockLotId,
     string LotNumber,
     DateOnly? ExpiryDate,
     decimal AvailableQuantity,
-    bool IsFefoSuggestion);
+    bool IsFefoSuggestion,
+    decimal AvailableDispensingUnits,
+    Guid StockUnitOfMeasureId,
+    Guid DispensingUnitOfMeasureId);
 
 // ---- Stock availability ----------------------------------------------------------------------
 
@@ -78,7 +89,8 @@ public sealed record GetDispensableLotsQuery(Guid MedicationProductId, Guid Phar
 }
 
 public sealed class GetDispensableLotsQueryHandler(
-    IApplicationDbContext dbContext, IInventoryStockGateway stockGateway, IDateTimeProvider clock)
+    IApplicationDbContext dbContext, IInventoryStockGateway stockGateway, IDateTimeProvider clock,
+    IPharmacyUnitConversionService unitConversions)
     : IRequestHandler<GetDispensableLotsQuery, Result<IReadOnlyList<DispensableLotDto>>>
 {
     public async Task<Result<IReadOnlyList<DispensableLotDto>>> Handle(
@@ -103,10 +115,23 @@ public sealed class GetDispensableLotsQueryHandler(
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
         var lots = await stockGateway.GetEligibleLotsAsync(product.InventoryItemId, warehouseId.Value, today, cancellationToken);
 
-        var items = lots
-            .Select((lot, index) => new DispensableLotDto(
-                lot.StockLotId, lot.LotNumber, lot.ExpiryDate, lot.AvailableQuantity, index == 0))
-            .ToList();
+        var profile = await unitConversions.GetProfileAsync(request.MedicationProductId, cancellationToken);
+        if (profile.IsFailure)
+            return Result.Failure<IReadOnlyList<DispensableLotDto>>(profile.FirstError);
+
+        var units = profile.Value;
+        var items = new List<DispensableLotDto>(lots.Count);
+
+        foreach (var (lot, index) in lots.Select((lot, index) => (lot, index)))
+        {
+            var dispensing = unitConversions.Convert(units, lot.AvailableQuantity, units.StockUnitOfMeasureId, units.DefaultUnitOfMeasureId);
+            if (dispensing.IsFailure)
+                return Result.Failure<IReadOnlyList<DispensableLotDto>>(dispensing.FirstError);
+
+            items.Add(new DispensableLotDto(
+                lot.StockLotId, lot.LotNumber, lot.ExpiryDate, lot.AvailableQuantity, index == 0,
+                dispensing.Value, units.StockUnitOfMeasureId, units.DefaultUnitOfMeasureId));
+        }
 
         return Result.Success<IReadOnlyList<DispensableLotDto>>(items);
     }
@@ -191,6 +216,8 @@ internal static class DispenseReader
                 l.ProductName ?? string.Empty,
                 l.Line.InventoryItemId,
                 l.Line.Quantity,
+                l.Line.QuantityUnitOfMeasureId,
+                l.Line.StockQuantity,
                 l.Line.StockLotId,
                 l.Line.LotNumber,
                 l.Line.ExpiryDate,
@@ -265,7 +292,8 @@ public sealed record DispenseLineInput(
     Guid? StockLotId = null,
     Guid? LotOverrideReasonItemId = null,
     Guid? SubstitutionReasonItemId = null,
-    Guid? SubstitutionApprovedByUserId = null);
+    Guid? SubstitutionApprovedByUserId = null,
+    Guid? UnitOfMeasureId = null);
 
 /// <summary>
 /// The single write that moves medication from the shelf to the patient (spec §24). One command
@@ -313,7 +341,8 @@ public sealed class FinalizeDispenseCommandHandler(
     IControlledDrugRegistrar controlledDrugRegistrar,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IDateTimeProvider clock,
+    IPharmacyUnitConversionService unitConversions) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -382,12 +411,26 @@ public sealed class FinalizeDispenseCommandHandler(
             var product = products[input.MedicationProductId];
             var isSubstitution = product.MedicationConceptId != order.MedicationConceptId;
 
+            // Every quantity is kept in the product's dispensing unit and issued in the item's stock
+            // unit (HIS-071): 20 tablets of a 10-tablet box is a line of 20 and a ledger row of 2.
+            var profile = await unitConversions.GetProfileAsync(product.Id, cancellationToken);
+            if (profile.IsFailure)
+                return Result.Failure<Guid>(profile.FirstError);
+
+            var dispensingQuantity = unitConversions.ToDispensingUnits(profile.Value, input.Quantity, input.UnitOfMeasureId);
+            if (dispensingQuantity.IsFailure)
+                return Result.Failure<Guid>(dispensingQuantity.FirstError);
+
+            var stockQuantity = unitConversions.ToStockUnits(profile.Value, input.Quantity, input.UnitOfMeasureId);
+            if (stockQuantity.IsFailure)
+                return Result.Failure<Guid>(stockQuantity.FirstError);
+
             var line = DispenseLine.Create(
                 dispense.Id,
                 product.MedicationConceptId,
                 product.Id,
                 product.InventoryItemId,
-                input.Quantity,
+                dispensingQuantity.Value,
                 input.StockLotId,
                 isLotOverride: input.LotOverrideReasonItemId is not null,
                 lotOverrideReasonItemId: input.LotOverrideReasonItemId,
@@ -396,6 +439,7 @@ public sealed class FinalizeDispenseCommandHandler(
                 substitutionReasonItemId: isSubstitution ? input.SubstitutionReasonItemId : null,
                 substitutionApprovedByUserId: isSubstitution ? input.SubstitutionApprovedByUserId : null);
 
+            line.SetUnits(profile.Value.DefaultUnitOfMeasureId, stockQuantity.Value);
             lines.Add(line);
         }
 
@@ -407,7 +451,7 @@ public sealed class FinalizeDispenseCommandHandler(
                 new StockIssueRequest(
                     line.InventoryItemId,
                     location.WarehouseId,
-                    line.Quantity,
+                    line.StockQuantity ?? line.Quantity,
                     line.StockSourceKey,
                     ReasonCode: "PHARMACY-DISPENSE",
                     StockLotId: line.StockLotId,

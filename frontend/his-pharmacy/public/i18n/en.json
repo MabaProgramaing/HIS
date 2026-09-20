@@ -194,7 +194,29 @@
     "statusUpdatedToast": "Product status updated.",
     "statusUpdateError": "Could not update the product status.",
     "deactivateConfirmTitle": "Deactivate product",
-    "deactivateConfirmMessage": "Deactivate"
+    "deactivateConfirmMessage": "Deactivate",
+    "units": "Units",
+    "unitsHint": "Stock is counted in the Inventory item's unit; the pack, dispensing and dose units convert to it exactly.",
+    "stockUnit": "Stock unit (Inventory)",
+    "packageUnit": "Package unit",
+    "dispensingUnit": "Dispensing unit",
+    "administrationUnit": "Administration unit",
+    "administrationUnitsPerDispensingUnit": "Administration units per dispensing unit",
+    "administrationUnitsHint": "e.g. 500 when one tablet is 500 mg; leave both empty when doses are counted in dispensing units.",
+    "unitsPerPackageFromInventory": "Taken from the Inventory item's unit conversion; edit it there.",
+    "conversionPreview": "{{quantity}} {{unit}} = {{stock}} {{stockUnit}}",
+    "substitutionGroupHint": "Products in one group are interchangeable without a therapeutic decision.",
+    "substitutionGroupPlaceholder": "Search groups by code or name",
+    "newSubstitutionGroup": "New group",
+    "substitutionGroupCode": "Group code",
+    "substitutionGroupNameEn": "Group name (English)",
+    "substitutionGroupNameAr": "Group name (Arabic)",
+    "substitutionGroupCreatedToast": "Substitution group created.",
+    "substitutionGroupSaveError": "Could not create the substitution group.",
+    "preferredFacilities": "Preferred at these facilities",
+    "preferredFacilitiesHint": "Where listed, this product is the one dispensed for the medication by default, ahead of the enterprise default.",
+    "preferredFacilitiesPlaceholder": "Add a facility",
+    "preferredAtCount": "Preferred at {{count}} facilities"
   },
   "formulary": {
     "title": "Formulary",
@@ -1302,5 +1324,13 @@
       "note": "Handheld count at {{code}}",
       "register": "Register"
     }
+  },
+  "medicationPicker": {
+    "placeholder": "Search by code, name, brand, synonym or class",
+    "controlled": "Controlled",
+    "highAlert": "High alert",
+    "hazardous": "Hazardous",
+    "lasa": "LASA",
+    "nonFormulary": "Non-formulary"
   }
 }

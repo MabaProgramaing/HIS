@@ -169,6 +169,7 @@ public sealed class DispenseLineConfiguration : IEntityTypeConfiguration<Dispens
     public void Configure(EntityTypeBuilder<DispenseLine> builder)
     {
         builder.ToTable("DispenseLines", "pharmacy");
+        builder.Property(x => x.StockQuantity).HasPrecision(18, 4);
 
         builder.HasKey(x => x.Id);
 

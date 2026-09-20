@@ -84,9 +84,11 @@ public sealed record MedicationConceptDto(
 // ---- Search ----------------------------------------------------------------------------------
 
 /// <summary>
-/// Server-side medication autocomplete over code, both names and synonyms (spec §5, §52.1). Never
-/// materializes the catalog client-side, and by default excludes concepts that are inactive or
-/// outside their effective window (spec §7).
+/// Server-side medication autocomplete over code, both generic names, brand names, synonyms and the
+/// therapeutic class (spec §5, §7, §52.1; HIS-071) -- the one picker every pharmacy screen uses.
+/// Never materializes the catalog client-side, ranks an exact code and a name that starts with the
+/// term above a mere substring, and by default excludes concepts that are inactive or outside their
+/// effective window. The substring matches are served by pg_trgm GIN indexes on lower(name).
 /// </summary>
 public sealed record SearchMedicationConceptsQuery(
     string? Search,
@@ -130,18 +132,32 @@ public sealed class SearchMedicationConceptsQueryHandler(IApplicationDbContext d
         if (request.TherapeuticClassItemId is { } classId)
             query = query.Where(c => c.TherapeuticClassItemId == classId);
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
+        var term = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
+
+        if (term is not null)
         {
-            var term = request.Search.Trim().ToLowerInvariant();
             query = query.Where(c =>
                 c.Code.ToLower().Contains(term)
                 || c.GenericNameEn.ToLower().Contains(term)
                 || (c.GenericNameAr != null && c.GenericNameAr.ToLower().Contains(term))
-                || dbContext.MedicationSynonyms.Any(s => s.MedicationConceptId == c.Id && s.Term.ToLower().Contains(term)));
+                || dbContext.MedicationSynonyms.Any(s => s.MedicationConceptId == c.Id && s.Term.ToLower().Contains(term))
+                || dbContext.MedicationProducts.Any(p => p.MedicationConceptId == c.Id && p.IsActive
+                    && (p.BrandNameEn.ToLower().Contains(term) || (p.BrandNameAr != null && p.BrandNameAr.ToLower().Contains(term))))
+                || dbContext.ClinicalCatalogItems.Any(i => i.Id == c.TherapeuticClassItemId
+                    && (i.NameEn.ToLower().Contains(term) || (i.NameAr != null && i.NameAr.ToLower().Contains(term)))));
         }
 
-        var rows = await query
-            .OrderBy(c => c.GenericNameEn)
+        // Exact code, then a name that begins with the term, then everything else: the pharmacist who
+        // typed "amox" wants amoxicillin before co-amoxiclav, and a code is always meant literally.
+        var ordered = term is null
+            ? query.OrderBy(c => c.GenericNameEn)
+            : query
+                .OrderBy(c => c.Code.ToLower() == term ? 0
+                    : c.GenericNameEn.ToLower().StartsWith(term) || (c.GenericNameAr != null && c.GenericNameAr.StartsWith(term)) ? 1
+                    : 2)
+                .ThenBy(c => c.GenericNameEn);
+
+        var rows = await ordered
             .Take(request.Limit)
             .Select(c => new
             {

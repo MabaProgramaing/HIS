@@ -3,6 +3,44 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-071 · Dispensing unit conversions, preferred product per facility, substitution groups as reference data, one medication picker · 2026-09-20
+
+- A product now declares its whole unit ladder: package unit, dispensing unit and **administration
+  unit** with exact factors (`UnitsPerPackage`, `AdministrationUnitsPerDispensingUnit`), on top of
+  the Inventory item's stock-keeping unit. `PharmacyUnitConversionService` converts between any two
+  of them, reusing the item's own `ItemUnitConversions` where the item defines a pair (saving a
+  product adopts that factor rather than carrying a second number); the arithmetic keeps numerator
+  and denominator apart so 24 tablets of a 12-pack is exactly 2.
+- **A dispense reaches the ledger in stock units**: 20 tablets against a box of 10 issues 2 boxes.
+  `DispenseLine` stores the quantity *with its unit id* and the `StockQuantity` that moved;
+  `DispenseLineInput.UnitOfMeasureId` lets a quantity be entered in boxes and still be kept in
+  dispensing units on the line and the order balance. Returns restock through the same conversion;
+  the eligible-lot list shows availability in dispensing units next to the stock figure.
+- **Preferred product per facility**: `MedicationProductFacilityPreference` (unique per concept and
+  facility) with `GET /pharmacy/products/preferred?medicationConceptId=&facilityId=` — the
+  facility's choice, else the enterprise default (`IsPreferred`), else nothing. The product form
+  lists the facilities where the product is preferred; saving takes the slot from the incumbent.
+- **Substitution groups are reference data** (`MedicationSubstitutionGroup`: code, en/ar name,
+  retirable) instead of a code typed on each product; the migration turns every distinct legacy code
+  into a group and points the products at it. Picker + inline "new group" on the product form.
+- **One medication picker everywhere** (`his-pharmacy-medication-picker` on `gl-autocomplete`,
+  20 rows, server-side): products, formulary decisions, alternatives (subject and alternative),
+  shortage declarations and compounding formula ingredients — the last of these was a `p-select`
+  loading fifty concepts. Rows carry controlled / high-alert / hazardous / LASA / non-formulary
+  marks and `data-lasa-group` for HIS-086. The search now matches brand names and the therapeutic
+  class too, ranks an exact code and a name that starts with the term first, and pg_trgm GIN indexes
+  on `lower(name)` (concepts, synonyms, brands) keep the substring match indexed.
+- Endpoints: `GET /pharmacy/products/{id}/units`, `GET /pharmacy/products/{id}/convert`,
+  `GET|POST|PUT /pharmacy/products/substitution-groups`, `GET /pharmacy/reference/facilities`;
+  `ListMedicationProductsQuery` gained `substitutionGroupId`. No new permission: all under
+  `pharmacy:products:*`.
+- Migration `20260920184623_AddMedicationProductUnitsAndPreferences` (Migrations folder 159,591
+  lines, under the 200 k guard). Fixes a latent bug: filtering the product projection after its
+  constructor (`Get`/`Preferred`) never translated on EF; filters now go on the entity first.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~MedicationProduct|~UnitConversion|~SearchMedications` 30/30 and the whole `~Pharmacy` set
+  221/221; Domain `FormularyEntryTests` 9/9; his-pharmacy lint/test/production build green.
+
 ## HIS-060 · Squash the migration history to one baseline, with a safe adoption path for existing databases · 2026-09-20
 
 - `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` now holds **one** migration,

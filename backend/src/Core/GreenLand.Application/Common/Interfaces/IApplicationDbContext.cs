@@ -835,6 +835,10 @@ public interface IApplicationDbContext
     DbSet<MedicationSynonym> MedicationSynonyms { get; }
 
     DbSet<MedicationProduct> MedicationProducts { get; }
+    DbSet<MedicationSubstitutionGroup> MedicationSubstitutionGroups { get; }
+
+    DbSet<MedicationProductFacilityPreference> MedicationProductFacilityPreferences { get; }
+
 
     DbSet<FormularyEntry> FormularyEntries { get; }
 

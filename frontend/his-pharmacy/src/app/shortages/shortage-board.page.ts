@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
@@ -14,9 +13,9 @@ import { SortIcon, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationConceptLookup } from '../medications/medication.models';
-import { MedicationService } from '../medications/medication.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
+import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { SHORTAGE_SEVERITIES, ShortageBoardRow, ShortageSeverity } from './shortage.models';
 import { coverSortValue, coverTone } from './stock-cover';
@@ -37,9 +36,9 @@ import { ShortageService } from './shortage.service';
     AppShellLayoutComponent,
     DecimalPipe,
     FormsModule,
+    MedicationPickerComponent,
     PharmacyNavComponent,
     PharmacyLookupComponent,
-    AutoCompleteModule,
     ButtonModule,
     DatePickerModule,
     DialogModule,
@@ -188,21 +187,12 @@ import { ShortageService } from './shortage.service';
           [header]="'shortages.declare' | translate"
         >
           <div class="shortages__form">
-            <label class="shortages__field" for="shortage-medication">
-              {{ 'products.medication' | translate }} <span aria-hidden="true">*</span>
-              <p-autocomplete
-                inputId="shortage-medication"
-                [ngModel]="medication()"
-                (ngModelChange)="onMedicationChange($event)"
-                [suggestions]="medicationSuggestions()"
-                (completeMethod)="searchMedications($event)"
-                [forceSelection]="true"
-                [delay]="250"
-                [showClear]="true"
-                optionLabel="genericNameEn"
-                fluid
-              />
-            </label>
+            <his-pharmacy-medication-picker
+              [label]="'products.medication' | translate"
+              [required]="true"
+              [ngModel]="medication()"
+              (ngModelChange)="medication.set($event)"
+            />
 
             <div class="shortages__grid">
               <label class="shortages__field" for="shortage-severity">
@@ -289,7 +279,6 @@ import { ShortageService } from './shortage.service';
 })
 export class ShortageBoardPage {
   private readonly shortageService = inject(ShortageService);
-  private readonly medicationService = inject(MedicationService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
@@ -300,7 +289,6 @@ export class ShortageBoardPage {
 
   protected readonly declareVisible = signal(false);
   protected readonly medication = signal<MedicationConceptLookup | null>(null);
-  protected readonly medicationSuggestions = signal<MedicationConceptLookup[]>([]);
   protected readonly severity = signal<ShortageSeverity>('Critical');
   protected readonly startDate = signal<Date | null>(null);
   protected readonly expectedResolution = signal<Date | null>(null);
@@ -364,17 +352,6 @@ export class ShortageBoardPage {
       default:
         return 'info';
     }
-  }
-
-  protected searchMedications(event: AutoCompleteCompleteEvent): void {
-    this.medicationService.search(event.query, { limit: 20 }).subscribe({
-      next: (rows) => this.medicationSuggestions.set(rows),
-      error: () => this.medicationSuggestions.set([]),
-    });
-  }
-
-  protected onMedicationChange(value: MedicationConceptLookup | string | null): void {
-    this.medication.set(typeof value === 'string' ? null : value);
   }
 
   protected openDeclare(): void {

@@ -21,7 +21,11 @@ public sealed class PharmacyReturnLine : AuditableEntity
 
     public Guid InventoryItemId { get; private set; }
 
+    /// <summary>Quantity in the dispense line's unit (dispensing units).</summary>
     public decimal Quantity { get; private set; }
+
+    /// <summary>The same quantity in the Inventory item's stock-keeping unit -- what a restock puts back (HIS-071).</summary>
+    public decimal? StockQuantity { get; private set; }
 
     public Guid? StockLotId { get; private set; }
 
@@ -94,6 +98,18 @@ public sealed class PharmacyReturnLine : AuditableEntity
             throw new InvalidOperationException("This return line is already reconciled to a different Inventory transaction.");
 
         InventoryTransactionId = inventoryTransactionId;
+    }
+
+    /// <summary>What <see cref="Quantity"/> comes to in stock units; set once, before the movement is posted.</summary>
+    public void SetStockQuantity(decimal stockQuantity)
+    {
+        if (stockQuantity <= 0)
+            throw new ArgumentException("Stock quantity must be greater than zero.", nameof(stockQuantity));
+
+        if (InventoryTransactionId is not null)
+            throw new InvalidOperationException("The stock quantity of a line cannot change after its stock movement was posted.");
+
+        StockQuantity = stockQuantity;
     }
 
     /// <summary>Only a restock puts quantity back into available stock; waste and quarantine do not.</summary>

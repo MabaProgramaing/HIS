@@ -194,7 +194,29 @@
     "statusUpdatedToast": "تم تحديث حالة المنتج.",
     "statusUpdateError": "تعذّر تحديث حالة المنتج.",
     "deactivateConfirmTitle": "إلغاء تفعيل المنتج",
-    "deactivateConfirmMessage": "إلغاء تفعيل"
+    "deactivateConfirmMessage": "إلغاء تفعيل",
+    "units": "الوحدات",
+    "unitsHint": "يُحصى المخزون بوحدة صنف المخزون؛ وتُحوَّل وحدات العبوة والصرف والجرعة إليها بدقة.",
+    "stockUnit": "وحدة المخزون (المستودع)",
+    "packageUnit": "وحدة العبوة",
+    "dispensingUnit": "وحدة الصرف",
+    "administrationUnit": "وحدة الإعطاء",
+    "administrationUnitsPerDispensingUnit": "وحدات الإعطاء لكل وحدة صرف",
+    "administrationUnitsHint": "مثلاً 500 عندما يكون القرص 500 ملغ؛ اترك الحقلين فارغين عندما تُحصى الجرعات بوحدات الصرف.",
+    "unitsPerPackageFromInventory": "مأخوذ من تحويل الوحدات في صنف المخزون؛ عدّله هناك.",
+    "conversionPreview": "{{quantity}} {{unit}} تساوي {{stock}} {{stockUnit}} في المخزون",
+    "substitutionGroupHint": "المنتجات في المجموعة الواحدة قابلة للاستبدال دون قرار علاجي.",
+    "substitutionGroupPlaceholder": "ابحث في المجموعات بالرمز أو الاسم",
+    "newSubstitutionGroup": "مجموعة جديدة",
+    "substitutionGroupCode": "رمز المجموعة",
+    "substitutionGroupNameEn": "اسم المجموعة (إنجليزي)",
+    "substitutionGroupNameAr": "اسم المجموعة (عربي)",
+    "substitutionGroupCreatedToast": "تم إنشاء مجموعة الاستبدال.",
+    "substitutionGroupSaveError": "تعذّر إنشاء مجموعة الاستبدال.",
+    "preferredFacilities": "مفضّل في هذه المنشآت",
+    "preferredFacilitiesHint": "حيث يُدرج، يكون هذا المنتج هو المصروف افتراضياً لهذا الدواء، قبل الافتراضي المؤسسي.",
+    "preferredFacilitiesPlaceholder": "أضف منشأة",
+    "preferredAtCount": "مفضّل في {{count}} منشآت"
   },
   "formulary": {
     "title": "الدليل الدوائي المعتمد",
@@ -1302,5 +1324,13 @@
       "note": "جرد بالجهاز المحمول في {{code}}",
       "register": "السجل"
     }
+  },
+  "medicationPicker": {
+    "placeholder": "ابحث بالرمز أو الاسم أو العلامة التجارية أو المرادف أو الفئة",
+    "controlled": "مراقَب",
+    "highAlert": "عالي الخطورة",
+    "hazardous": "خطِر",
+    "lasa": "متشابه",
+    "nonFormulary": "خارج القائمة الدوائية"
   }
 }

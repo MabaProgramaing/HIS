@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ClinicalPharmacy;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
@@ -29,7 +30,8 @@ public class HighAlertDispensingTests : IDisposable
             _fixture.UnitOfWork, _fixture.DbContext,
             new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock),
             new ControlledDrugRegistrar(_fixture.DbContext),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext));
 
     [Fact]
     public async Task HighAlertMedication_WithoutAnIndependentCheck_IsRefused()
