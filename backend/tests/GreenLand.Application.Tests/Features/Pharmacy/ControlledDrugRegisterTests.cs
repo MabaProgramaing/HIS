@@ -38,7 +38,7 @@ public class ControlledDrugRegisterTests : IDisposable
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection());
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
         new(

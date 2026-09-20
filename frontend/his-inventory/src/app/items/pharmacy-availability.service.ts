@@ -94,6 +94,7 @@ export class PharmacyAvailabilityService {
       alternatives: t('alternatives'),
       noAlternatives: t('noAlternatives'),
       asOf: t('asOf'),
+      reservedFor: t('reservedFor'),
     };
   }
 }

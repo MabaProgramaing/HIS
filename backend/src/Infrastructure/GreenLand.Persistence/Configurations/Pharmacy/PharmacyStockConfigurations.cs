@@ -63,3 +63,22 @@ public sealed class LotSelectionPolicyConfiguration : IEntityTypeConfiguration<L
         builder.HasIndex(x => x.FacilityId).IsUnique().HasFilter("\"IsDeleted\" = false AND \"FacilityId\" IS NOT NULL");
     }
 }
+
+public sealed class PharmacyReservationPolicyConfiguration : IEntityTypeConfiguration<PharmacyReservationPolicy>
+{
+    public void Configure(EntityTypeBuilder<PharmacyReservationPolicy> builder)
+    {
+        builder.ToTable("PharmacyReservationPolicies", "pharmacy");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.HighCostUnitThreshold).HasPrecision(18, 4);
+        builder.Property(x => x.ReservationTtlHours).IsRequired();
+        builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<Facility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(x => x.FacilityId).IsUnique().HasFilter("\"IsDeleted\" = false AND \"FacilityId\" IS NOT NULL");
+    }
+}

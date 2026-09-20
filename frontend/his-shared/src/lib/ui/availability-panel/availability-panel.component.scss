@@ -181,6 +181,15 @@
   }
 }
 
+.gl-availability__link {
+  color: var(--gl-color-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .gl-availability__empty,
 .gl-availability__as-of {
   margin: 0;

@@ -110,6 +110,15 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionService,
             GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionService>();
 
+        // Patient-specific stock reservation (HIS-074): pharmacy decides, Inventory holds.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationService,
+            GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationService>();
+        services.AddScoped<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>();
+
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its

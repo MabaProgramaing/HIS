@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SkeletonModule } from 'primeng/skeleton';
 
 /** The six figures spec §8.1/§9 name, in one unit (the caller says which). */
@@ -22,6 +23,15 @@ export interface AvailabilityLot {
   dispensingQuantity?: number | null;
   isFefoSuggestion: boolean;
   isNearExpiry: boolean;
+}
+
+/** Who a reserved quantity is held for; the host decides what it may say (a patient, or just an order reference). */
+export interface AvailabilityReservation {
+  id: string;
+  label: string;
+  quantity: number;
+  detail?: string | null;
+  route?: string | null;
 }
 
 export interface AvailabilityAlternative {
@@ -50,6 +60,7 @@ export interface AvailabilityPanelLabels {
   alternatives: string;
   noAlternatives: string;
   asOf: string;
+  reservedFor?: string;
 }
 
 /**
@@ -63,7 +74,7 @@ export interface AvailabilityPanelLabels {
 @Component({
   selector: 'gl-availability-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, SkeletonModule],
+  imports: [DecimalPipe, RouterLink, SkeletonModule],
   template: `
     <section class="gl-availability" [class.gl-availability--compact]="compact()">
       @if (title(); as title) {
@@ -145,6 +156,32 @@ export interface AvailabilityPanelLabels {
           </div>
         }
 
+        @if (reservations().length > 0) {
+          <h4 class="gl-availability__subtitle">{{ labels().reservedFor }}</h4>
+          <ul class="gl-availability__alternatives gl-availability__reservations">
+            @for (reservation of reservations(); track reservation.id) {
+              <li>
+                <span>
+                  @if (reservation.route) {
+                    <a class="gl-availability__link" [routerLink]="reservation.route">{{ reservation.label }}</a>
+                  } @else {
+                    {{ reservation.label }}
+                  }
+                  @if (reservation.detail) {
+                    <span class="gl-availability__unit">{{ reservation.detail }}</span>
+                  }
+                </span>
+                <span class="gl-availability__num">
+                  {{ reservation.quantity | number: '1.0-4' }}
+                  @if (unit(); as unit) {
+                    <span class="gl-availability__unit">{{ unit }}</span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        }
+
         <h4 class="gl-availability__subtitle">{{ labels().alternatives }}</h4>
         @if (quantities() === null) {
           <p-skeleton width="60%" height="1.25rem" />
@@ -184,6 +221,8 @@ export class AvailabilityPanelComponent {
   readonly dispensingUnit = input<string | null>(null);
   readonly lots = input<AvailabilityLot[]>([]);
   readonly alternatives = input<AvailabilityAlternative[]>([]);
+  /** Holds behind the Reserved figure, with a link each when the host can route to the document. */
+  readonly reservations = input<AvailabilityReservation[]>([]);
   readonly labels = input.required<AvailabilityPanelLabels>();
   /** A one-line rendering (figures only) for a board card or a table cell. */
   readonly compact = input(false);

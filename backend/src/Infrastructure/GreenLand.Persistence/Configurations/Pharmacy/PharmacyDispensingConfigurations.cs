@@ -17,6 +17,8 @@ public sealed class PharmacyOrderConfiguration : IEntityTypeConfiguration<Pharma
     public void Configure(EntityTypeBuilder<PharmacyOrder> builder)
     {
         builder.ToTable("PharmacyOrders", "pharmacy");
+        builder.Property(x => x.ReservedStockQuantity).HasPrecision(18, 4);
+        builder.HasIndex(x => x.StockReservationId);
 
         builder.HasKey(x => x.Id);
 

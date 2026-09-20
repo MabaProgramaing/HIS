@@ -12,6 +12,7 @@ import {
   DispensableLot,
   LotSelectionPolicy,
   LotSuggestions,
+  ReservationPolicy,
   FinalizeDispenseRequest,
   Intervention,
   InterventionOutcome,
@@ -153,6 +154,14 @@ export class QueueService {
 
   saveLotSelectionPolicy(policy: Omit<LotSelectionPolicy, 'id' | 'source'>): Observable<{ id: string }> {
     return this.apiClient.put<{ id: string }>('/pharmacy/dispenses/lot-selection-policy', policy);
+  }
+
+  reservationPolicy(facilityId: string | null = null): Observable<ReservationPolicy> {
+    return this.apiClient.get<ReservationPolicy>('/pharmacy/dispenses/reservation-policy', { facilityId: facilityId ?? undefined });
+  }
+
+  saveReservationPolicy(policy: Omit<ReservationPolicy, 'id' | 'source'>): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/dispenses/reservation-policy', policy);
   }
 
   dispenses(options: { pharmacyOrderId?: string; patientId?: string; limit?: number } = {}): Observable<Dispense[]> {

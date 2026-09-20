@@ -117,7 +117,7 @@ public class VerificationParameterGateTests : IDisposable
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero));
 
     private VerifyPharmacyOrderCommandHandler Handler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
 
     private GetVerificationContextQueryHandler Context() =>
         new(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));

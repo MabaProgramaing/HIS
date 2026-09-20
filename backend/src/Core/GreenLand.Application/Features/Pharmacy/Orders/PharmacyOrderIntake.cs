@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Events;
@@ -25,7 +26,8 @@ internal static class PharmacyOrderIntake
         IApplicationDbContext dbContext,
         Guid medicationOrderId,
         DateTimeOffset receivedAt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IPharmacyReservationService? reservations = null)
     {
         var order = await dbContext.MedicationOrders.AsNoTracking()
             .FirstOrDefaultAsync(o => o.Id == medicationOrderId, cancellationToken);
@@ -78,6 +80,11 @@ internal static class PharmacyOrderIntake
         if (order.Status is MedicationOrderStatus.Discontinued or MedicationOrderStatus.Cancelled)
         {
             existing.Cancel(receivedAt);
+
+            // Stock held for an order nobody will dispense goes back to the shelf (spec §8.1; HIS-074).
+            if (reservations is not null)
+                await reservations.ReleaseForOrderAsync(existing, expired: false, cancellationToken);
+
             return;
         }
 
@@ -144,14 +151,14 @@ public sealed class MedicationOrderPrescribedPharmacyIntakeHandler(
 /// (spec §15). Amendments to dose/route/frequency reach pharmacy through the same path.
 /// </summary>
 public sealed class MedicationOrderStatusChangedPharmacyIntakeHandler(
-    IApplicationDbContext dbContext, IDateTimeProvider clock)
+    IApplicationDbContext dbContext, IDateTimeProvider clock, IPharmacyReservationService reservations)
     : INotificationHandler<DomainEventNotification<MedicationOrderStatusChangedDomainEvent>>
 {
     public async Task Handle(
         DomainEventNotification<MedicationOrderStatusChangedDomainEvent> notification, CancellationToken cancellationToken)
     {
         await PharmacyOrderIntake.SyncAsync(
-            dbContext, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken);
+            dbContext, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken, reservations);
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }

@@ -4,6 +4,7 @@ import {
   AvailabilityLot,
   AvailabilityPanelComponent,
   AvailabilityQuantities,
+  AvailabilityReservation,
   LocalizedNamePipe,
 } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -55,6 +56,7 @@ import { PharmacyStockService } from './stock.service';
         [dispensingUnit]="active()?.dispensingUnitName ?? null"
         [lots]="lots()"
         [alternatives]="alternatives()"
+        [reservations]="reservations()"
         [labels]="labels"
         [compact]="compact()"
         [selectable]="selectable()"
@@ -152,6 +154,17 @@ export class PharmacyAvailabilityComponent {
       name: this.translate.currentLang() === 'ar' && a.locationNameAr ? a.locationNameAr : a.locationNameEn,
       quantity: a.availableQuantity,
       dispensingQuantity: a.availableDispensingUnits,
+    })),
+  );
+  protected readonly reservations = computed<AvailabilityReservation[]>(() =>
+    (this.active()?.reservedForOrders ?? []).map((r) => ({
+      id: r.reservationId,
+      label: r.patientName ?? r.reservationNumber,
+      detail: [r.medicationDisplay, r.lotNumber, r.expiresAt ? this.translate.instant('stock.panel.holdUntil', { time: new Date(r.expiresAt).toLocaleString() }) : null]
+        .filter(Boolean)
+        .join(' · '),
+      quantity: r.remainingQuantity,
+      route: `/queue/${r.pharmacyOrderId}`,
     })),
   );
   protected readonly asOf = computed(() => {

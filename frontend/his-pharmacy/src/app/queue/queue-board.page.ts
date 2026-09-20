@@ -251,6 +251,9 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
                       @if (card.isControlled) {
                         <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
                       }
+                      @if (card.stockReservationId) {
+                        <p-tag severity="info" [value]="'queue.reserved' | translate" />
+                      }
                       @if (card.isHighAlert) {
                         <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
                       }

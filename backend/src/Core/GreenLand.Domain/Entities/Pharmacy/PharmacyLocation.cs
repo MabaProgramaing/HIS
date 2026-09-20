@@ -116,6 +116,15 @@ public sealed class PharmacyLocation : AuditableEntity
             opensAt, closesAt, allowsControlledDrugs, allowsHazardous, allowsCompounding, fulfillmentPriority);
     }
 
+    /// <summary>
+    /// The location's own default (spec §8.1 "per-location default"; HIS-074): hold the stock of
+    /// every verified order here, whatever its class -- a satellite that dispenses from a small,
+    /// contested shelf wants that; a main store usually does not.
+    /// </summary>
+    public bool ReservesAllVerifiedOrders { get; private set; }
+
+    public void SetReservesAllVerifiedOrders(bool value) => ReservesAllVerifiedOrders = value;
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;

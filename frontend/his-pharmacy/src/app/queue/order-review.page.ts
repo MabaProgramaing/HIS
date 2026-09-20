@@ -525,7 +525,12 @@ interface IssueRow {
 
           @if (order()?.isVerifiedForCurrentVersion && canDispense()) {
             <section class="review__section">
-              <h2>{{ 'review.dispense' | translate }}</h2>
+              <h2>
+                {{ 'review.dispense' | translate }}
+                @if (order()?.stockReservationId) {
+                  <p-tag severity="info" [value]="'review.reserved' | translate: { quantity: order()?.reservedStockQuantity }" />
+                }
+              </h2>
 
               <div class="review__grid">
                 <label class="review__field" for="dispense-location">

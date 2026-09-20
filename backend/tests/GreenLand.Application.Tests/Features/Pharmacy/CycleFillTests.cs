@@ -33,7 +33,7 @@ public class CycleFillTests : IDisposable
         new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection());
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     private MarkDispenseDeliveredCommandHandler Deliver() => new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
@@ -304,7 +304,7 @@ public class CycleFillTests : IDisposable
         await db.SaveChangesAsync();
 
         // Verified, so it may be dispensed against.
-        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()))
+        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock))
             .Handle(new VerifyPharmacyOrderCommand(order.Id, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);
         Assert.True(verify.IsSuccess, verify.IsFailure ? verify.FirstError.Message : null);
 

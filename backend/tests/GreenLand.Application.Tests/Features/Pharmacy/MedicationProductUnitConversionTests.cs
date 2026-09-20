@@ -41,7 +41,7 @@ public class MedicationProductUnitConversionTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock, Conversions(),
-            LotSelection());
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     private SaveMedicationProductCommandHandler SaveHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
@@ -331,7 +331,7 @@ public class MedicationProductUnitConversionTests : IDisposable
     private async Task VerifyAsync(World world)
     {
         var handler = new VerifyPharmacyOrderCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));
+            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
         var result = await handler.Handle(
             new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null),
             CancellationToken.None);

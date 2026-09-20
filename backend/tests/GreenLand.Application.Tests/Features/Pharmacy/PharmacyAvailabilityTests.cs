@@ -28,7 +28,7 @@ public class PharmacyAvailabilityTests : IDisposable
     private PharmacyAvailabilityQueryHandler Handler(IPharmacyAvailabilityCache? cache = null) =>
         new(
             _fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext),
-            cache ?? new PharmacyAvailabilityCache(_clock), _clock, Options.Create(new PharmacyOptions()));
+            cache ?? new PharmacyAvailabilityCache(_clock), _clock, Options.Create(new PharmacyOptions()), new FakeCurrentUserService { UserId = Guid.NewGuid() });
 
     [Fact]
     public async Task Availability_SplitsTheSixFigures_AndKeepsQuarantinedAndExpiredOutOfAvailable()

@@ -3,6 +3,46 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-074 · Patient-specific stock reservation: hold at verification, convert at dispense, release on cancel/expiry, reserved-for-whom on the panel · 2026-09-20
+
+- **A verified order claims its stock.** `PharmacyReservationService` decides *whether* from the
+  `PharmacyReservationPolicy` in force (controlled / high-alert / high-cost above a unit-cost
+  threshold / everything; per facility with an enterprise default and built-in fallback: controlled +
+  high-alert, 24 h) or the location's own default (`PharmacyLocation.ReservesAllVerifiedOrders`),
+  *what* (the preferred product's Inventory item, the FEFO-suggested lot, the requested quantity
+  in stock units) and *for whom* (the order is the business reference:
+  `SourceReferenceType = "PharmacyOrder"`, patient and encounter in the notes, number
+  `RSV-PHARM-ORD-<order>`). Inventory owns the hold: `IInventoryStockGateway` gained
+  `ReserveAsync` / `ConvertReservationToIssueAsync` / `ReleaseReservationAsync` /
+  `GetReservationAsync` — the same Available→Reserved legs the Inventory reservation command posts,
+  under the same advisory lock, through the port the pharmacy already dispenses through, so the
+  pharmacist acts under a pharmacy permission. Verification never fails for want of stock: a hold
+  that cannot be placed is logged and skipped. `PharmacyOrder.StockReservationId` /
+  `ReservedStockQuantity` keep the reference.
+- **Dispense converts the hold**: a line on the held item draws straight out of the Reserved bucket
+  (lot = the hold's lot, no lot-override), idempotent on the line's source key — a retried finalize
+  reconciles to the issue already posted; the order releases any remainder when it closes.
+  **Cancel/discontinue** (clinical intake) releases; the hourly
+  `ReleaseExpiredPharmacyReservationsJob` releases holds past the policy TTL (marked Expired) and
+  holds of orders that closed without a dispense.
+- **Reserved-for-whom** on the availability panel: `ReservedForOrders` per product (order link,
+  remaining quantity, lot, expiry; the patient's name only to a caller with `pharmacy:orders:read`),
+  rendered by `gl-availability-panel`'s new `reservations` input with a link to the order. "Stock
+  held" tags on the queue board card and the order review's dispense section.
+- **Settings → Dispensing policies** (`/settings/dispensing`, nav under Configuration): one page,
+  per facility or enterprise default, for the lot-selection policy (HIS-073) and the reservation
+  policy, each labelled with where its values come from. Endpoints
+  `GET|PUT /pharmacy/dispenses/reservation-policy`; `SavePharmacyLocationCommand.ReservesAllVerifiedOrders`.
+- Migration `20260920204102_AddPharmacyReservationPolicy`. Tests: `PharmacyReservationTests` (7): reserve at
+  verification under the built-in policy (lot, TTL, number, Available→Reserved); policy says no /
+  short stock does not fail verification / location default holds; convert at finalize + duplicate
+  convert is a no-op; discontinue releases; the sweep releases past TTL and leaves live holds; the
+  panel names the patient only with the orders permission; facility policy overrides built-in.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~Reservation|~VerifyPharmacyOrder` 23/23; whole `~Pharmacy` set 245/245; board/queue/role
+  24/24; his-pharmacy 54/54, his-inventory 101/101, his-shared 107/107, lint clean, 645.54 kB /
+  664.82 kB.
+
 ## HIS-073 · FEFO lot selection with policy: suggestion, shelf-life block by treatment duration, per-medication rule, pharmacist override with a coded reason · 2026-09-20
 
 - **The lot is a policy decision, enforced where the stock moves.** `LotSelectionService` evaluates

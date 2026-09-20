@@ -35,6 +35,20 @@ public sealed record EligibleLotAvailabilityDto(
     bool IsFefoSuggestion,
     bool IsNearExpiry);
 
+/// <summary>
+/// A hold placed for a pharmacy order (HIS-074): who the Reserved figure is for. The patient is
+/// named only to a caller who may read orders; everyone else sees the order reference alone.
+/// </summary>
+public sealed record ReservedForOrderDto(
+    Guid ReservationId,
+    string ReservationNumber,
+    Guid PharmacyOrderId,
+    string? PatientName,
+    string? MedicationDisplay,
+    decimal RemainingQuantity,
+    string? LotNumber,
+    DateTimeOffset? ExpiresAt);
+
 /// <summary>Another pharmacy location that holds eligible stock of the same product, within what the caller may see.</summary>
 public sealed record AlternativeLocationAvailabilityDto(
     Guid PharmacyLocationId,
@@ -63,7 +77,8 @@ public sealed record ProductAvailabilityDto(
     decimal AvailableDispensingUnits,
     bool IsPreferred,
     IReadOnlyList<EligibleLotAvailabilityDto> EligibleLots,
-    IReadOnlyList<AlternativeLocationAvailabilityDto> AlternativeLocations);
+    IReadOnlyList<AlternativeLocationAvailabilityDto> AlternativeLocations,
+    IReadOnlyList<ReservedForOrderDto> ReservedForOrders);
 
 public sealed record PharmacyAvailabilityDto(
     Guid PharmacyLocationId,
@@ -160,7 +175,8 @@ public sealed class PharmacyAvailabilityQueryHandler(
     IPharmacyUnitConversionService unitConversions,
     IPharmacyAvailabilityCache cache,
     IDateTimeProvider clock,
-    IOptions<PharmacyOptions> options) : IRequestHandler<PharmacyAvailabilityQuery, Result<PharmacyAvailabilityDto>>
+    IOptions<PharmacyOptions> options,
+    ICurrentUserService currentUser) : IRequestHandler<PharmacyAvailabilityQuery, Result<PharmacyAvailabilityDto>>
 {
     /// <summary>Statuses that count as "quarantined" for the pharmacy: held, not yet inspected, or blocked by a recall.</summary>
     private static readonly StockStatus[] QuarantineStatuses = [StockStatus.Quarantine, StockStatus.PendingInspection, StockStatus.RecallHold];
@@ -171,7 +187,8 @@ public sealed class PharmacyAvailabilityQueryHandler(
 
     public async Task<Result<PharmacyAvailabilityDto>> Handle(PharmacyAvailabilityQuery request, CancellationToken cancellationToken)
     {
-        var key = $"{request.PharmacyLocationId:N}|{request.MedicationConceptId:N}|{request.MedicationProductId:N}|{request.FacilityId:N}";
+        var canReadOrders = currentUser.HasPermission("pharmacy:orders:read");
+        var key = $"{request.PharmacyLocationId:N}|{request.MedicationConceptId:N}|{request.MedicationProductId:N}|{request.FacilityId:N}|{canReadOrders}";
 
         if (cache.TryGet(key, out var cached))
             return Result.Success(cached);
@@ -226,13 +243,14 @@ public sealed class PharmacyAvailabilityQueryHandler(
             var quantities = await ReadQuantitiesAsync(product.InventoryItemId, location.WarehouseId, today, cancellationToken);
             var lots = await ReadEligibleLotsAsync(product.InventoryItemId, location.WarehouseId, today, nearExpiryCutoff, profile.Value, cancellationToken);
             var alternatives = await ReadAlternativeLocationsAsync(product.InventoryItemId, location.Id, request.FacilityId, today, profile.Value, cancellationToken);
+            var reservedFor = await ReadReservedForOrdersAsync(product.InventoryItemId, location.WarehouseId, canReadOrders, cancellationToken);
 
             rows.Add(new ProductAvailabilityDto(
                 product.Id, product.Code, product.BrandNameEn, product.BrandNameAr,
                 product.MedicationConceptId, product.MedicationCode, product.GenericNameEn,
                 product.InventoryItemId, product.ItemCode, product.BaseUomId, product.StockUnitName,
                 product.DispensingUnitOfMeasureId, product.DispensingUnitName,
-                quantities, ToDispensing(profile.Value, quantities.Available), product.IsPreferred, lots, alternatives));
+                quantities, ToDispensing(profile.Value, quantities.Available), product.IsPreferred, lots, alternatives, reservedFor));
         }
 
         var dto = new PharmacyAvailabilityDto(location.Id, location.Code, location.NameEn, location.WarehouseId, clock.UtcNow, rows);
@@ -367,6 +385,47 @@ public sealed class PharmacyAvailabilityQueryHandler(
                 l.Id, l.Code, l.NameEn, l.NameAr, l.WarehouseId, byWarehouse[l.WarehouseId], ToDispensing(profile, byWarehouse[l.WarehouseId])))
             .OrderByDescending(a => a.AvailableQuantity)
             .ThenBy(a => a.LocationNameEn)
+            .ToList();
+    }
+
+    /// <summary>The live pharmacy holds on this item at this warehouse -- what the Reserved figure is made of (HIS-074).</summary>
+    private async Task<IReadOnlyList<ReservedForOrderDto>> ReadReservedForOrdersAsync(
+        Guid itemId, Guid warehouseId, bool canReadOrders, CancellationToken cancellationToken)
+    {
+        var holds = await dbContext.StockReservations.AsNoTracking()
+            .Where(r => r.ItemId == itemId && r.WarehouseId == warehouseId && r.Status == ReservationStatus.Active
+                        && r.SourceReferenceType == "PharmacyOrder" && r.SourceReferenceId != null)
+            .Select(r => new { r.Id, r.Number, OrderId = r.SourceReferenceId!.Value, Remaining = r.Quantity - r.ConsumedQuantity, r.StockLotId, r.ExpiresAt })
+            .ToListAsync(cancellationToken);
+
+        if (holds.Count == 0)
+            return [];
+
+        var orderIds = holds.Select(h => h.OrderId).ToList();
+        var lotIds = holds.Where(h => h.StockLotId != null).Select(h => h.StockLotId!.Value).Distinct().ToList();
+
+        var lots = lotIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await dbContext.StockLots.AsNoTracking().Where(l => lotIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.LotNumber, cancellationToken);
+
+        var orders = canReadOrders
+            ? await (
+                from order in dbContext.PharmacyOrders.AsNoTracking()
+                join patient in dbContext.Patients.AsNoTracking() on order.PatientId equals patient.Id
+                where orderIds.Contains(order.Id)
+                select new { order.Id, order.MedicationDisplay, PatientName = patient.Name.FirstName + " " + patient.Name.LastName })
+                .ToDictionaryAsync(o => o.Id, cancellationToken)
+            : null;
+
+        return holds
+            .OrderBy(h => h.ExpiresAt ?? DateTimeOffset.MaxValue)
+            .Select(h =>
+            {
+                var order = orders?.GetValueOrDefault(h.OrderId);
+                return new ReservedForOrderDto(
+                    h.Id, h.Number, h.OrderId, order?.PatientName, order?.MedicationDisplay, h.Remaining,
+                    h.StockLotId is { } lot ? lots.GetValueOrDefault(lot) : null, h.ExpiresAt);
+            })
             .ToList();
     }
 

@@ -50,6 +50,9 @@ export interface PharmacyQueueItem {
   requestedQuantity: number | null;
   dispensedQuantity: number;
   remainingQuantity: number | null;
+  /** The Inventory hold placed at verification (HIS-074), while it lives. */
+  stockReservationId: string | null;
+  reservedStockQuantity: number | null;
   pharmacyLocationId: string | null;
   pharmacyLocationName: string | null;
   isControlled: boolean;
@@ -305,6 +308,19 @@ export interface LotSuggestions {
   allowShortShelfLifeOverride: boolean;
   suggestedStockLotId: string | null;
   lots: LotSuggestion[];
+}
+
+/** When a verified order holds its stock (spec §8.1; HIS-074). */
+export interface ReservationPolicy {
+  id: string | null;
+  facilityId: string | null;
+  reserveControlled: boolean;
+  reserveHighAlert: boolean;
+  reserveHighCost: boolean;
+  highCostUnitThreshold: number | null;
+  reserveAllByDefault: boolean;
+  reservationTtlHours: number;
+  source: 'Facility' | 'Enterprise' | 'BuiltIn';
 }
 
 export interface LotSelectionPolicy {
@@ -783,6 +799,8 @@ export interface QueueBoardCard {
   isVerifiedForCurrentVersion: boolean;
   openClarificationCount: number;
   remainingQuantity: number | null;
+  /** The Inventory hold placed at verification (HIS-074), while it lives. */
+  stockReservationId: string | null;
 }
 
 export interface QueueBoardStage {

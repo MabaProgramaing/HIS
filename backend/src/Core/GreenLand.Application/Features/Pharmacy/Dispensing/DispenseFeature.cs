@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -345,7 +346,8 @@ public sealed class FinalizeDispenseCommandHandler(
     ICurrentUserService currentUser,
     IDateTimeProvider clock,
     IPharmacyUnitConversionService unitConversions,
-    ILotSelectionService lotSelection) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    ILotSelectionService lotSelection,
+    IPharmacyReservationService reservations) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -406,8 +408,18 @@ public sealed class FinalizeDispenseCommandHandler(
         await unitOfWork.Repository<Dispense>().AddAsync(dispense, cancellationToken);
 
         var lines = new List<DispenseLine>();
+        var heldLineIds = new HashSet<Guid>();
 
         var alternativeTypes = await LoadAlternativeTypesAsync(order, products.Values, cancellationToken);
+
+        // The hold placed at verification (HIS-074), if it is still Inventory's live one: a line on
+        // the same item at this warehouse draws from it rather than from the shelf.
+        var hold = order.StockReservationId is { } reservationId
+            ? await stockGateway.GetReservationAsync(reservationId, cancellationToken)
+            : null;
+
+        if (hold is not null && (hold.Status != ReservationStatus.Active || hold.WarehouseId != location.WarehouseId))
+            hold = null;
 
         foreach (var input in request.Lines)
         {
@@ -432,7 +444,15 @@ public sealed class FinalizeDispenseCommandHandler(
             // HIS-073): the suggestion unless the pharmacist named another eligible lot with a
             // reason; a lot the shelf-life rule blocks only when policy allows it; quarantined,
             // recalled and expired lots never. The Inventory issue is then lot-explicit.
-            var lotDecision = await DecideLotAsync(product.Id, request.PharmacyLocationId, order.Id, input, cancellationToken);
+            // A held line's lot is the hold's lot -- the decision was made at verification under the
+            // same rule, and the held quantity is in Reserved, where the suggestion does not look.
+            var drawsOnHold = hold is not null && hold.ItemId == product.InventoryItemId
+                              && (input.StockLotId is null || input.StockLotId == hold.StockLotId)
+                              && stockQuantity.Value <= hold.RemainingQuantity;
+
+            var lotDecision = drawsOnHold
+                ? Result.Success(new LotDecision(hold!.StockLotId ?? Guid.Empty, IsOverride: false))
+                : await DecideLotAsync(product.Id, request.PharmacyLocationId, order.Id, input, cancellationToken);
             if (lotDecision.IsFailure)
                 return Result.Failure<Guid>(lotDecision.FirstError);
 
@@ -442,7 +462,7 @@ public sealed class FinalizeDispenseCommandHandler(
                 product.Id,
                 product.InventoryItemId,
                 dispensingQuantity.Value,
-                lotDecision.Value.StockLotId,
+                lotDecision.Value.StockLotId == Guid.Empty ? null : lotDecision.Value.StockLotId,
                 isLotOverride: lotDecision.Value.IsOverride,
                 lotOverrideReasonItemId: lotDecision.Value.IsOverride ? input.LotOverrideReasonItemId : null,
                 lotOverrideComment: lotDecision.Value.IsOverride ? input.LotOverrideComment : null,
@@ -453,22 +473,32 @@ public sealed class FinalizeDispenseCommandHandler(
 
             line.SetUnits(profile.Value.DefaultUnitOfMeasureId, stockQuantity.Value);
             lines.Add(line);
+
+            if (drawsOnHold)
+                heldLineIds.Add(line.Id);
         }
 
         dispense.BeginStockCommit();
 
         foreach (var line in lines)
         {
-            var issue = await stockGateway.IssueAsync(
-                new StockIssueRequest(
-                    line.InventoryItemId,
-                    location.WarehouseId,
-                    line.StockQuantity ?? line.Quantity,
-                    line.StockSourceKey,
-                    ReasonCode: "PHARMACY-DISPENSE",
-                    StockLotId: line.StockLotId,
-                    LocationId: location.WarehouseLocationId),
-                cancellationToken);
+            // Held stock is converted straight out of the Reserved bucket (idempotent on the line's
+            // source key, so a retried finalize reconciles to the issue already posted); anything
+            // else is an ordinary issue from the shelf.
+            var issue = heldLineIds.Contains(line.Id) && hold is not null
+                ? await stockGateway.ConvertReservationToIssueAsync(
+                    new ReservationIssueRequest(hold.Id, line.StockQuantity ?? line.Quantity, line.StockSourceKey, ReasonCode: "PHARMACY-DISPENSE"),
+                    cancellationToken)
+                : await stockGateway.IssueAsync(
+                    new StockIssueRequest(
+                        line.InventoryItemId,
+                        location.WarehouseId,
+                        line.StockQuantity ?? line.Quantity,
+                        line.StockSourceKey,
+                        ReasonCode: "PHARMACY-DISPENSE",
+                        StockLotId: line.StockLotId,
+                        LocationId: location.WarehouseLocationId),
+                    cancellationToken);
 
             // Failing the whole command rolls the transaction back, so no line, no partial issue and
             // no order-quantity change survives a stock refusal (spec §24, §51).
@@ -486,6 +516,17 @@ public sealed class FinalizeDispenseCommandHandler(
 
         var totalQuantity = lines.Sum(l => l.Quantity);
         order.RecordDispensed(totalQuantity, clock.UtcNow);
+
+        // Whatever the hold still has after this dispense goes back to the shelf once the order is
+        // complete; a partial dispense keeps the remainder held for the next one.
+        if (hold is not null && order.IsClosed)
+            await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
+        else if (hold is not null && heldLineIds.Count > 0)
+        {
+            var remaining = await stockGateway.GetReservationAsync(hold.Id, cancellationToken);
+            if (remaining is null || remaining.Status != ReservationStatus.Active)
+                order.ClearReservation();
+        }
 
         dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
 

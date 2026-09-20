@@ -33,7 +33,7 @@ public class LotSelectionTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext, new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock),
             new ControlledDrugRegistrar(_fixture.DbContext), _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext), LotSelection());
+            new PharmacyUnitConversionService(_fixture.DbContext), LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     // ---- Suggestion --------------------------------------------------------------------------
 
@@ -273,7 +273,7 @@ public class LotSelectionTests : IDisposable
     private async Task VerifyAsync(World world)
     {
         var handler = new VerifyPharmacyOrderCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()));
+            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
         var result = await handler.Handle(
             new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);

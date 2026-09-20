@@ -3229,7 +3229,8 @@
         "noLots": "No eligible lot at this location.",
         "alternatives": "Also held at",
         "noAlternatives": "No other pharmacy location holds eligible stock.",
-        "asOf": "As of"
+        "asOf": "As of",
+        "reservedFor": "Held for"
       }
     }
   },

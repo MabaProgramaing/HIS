@@ -29,6 +29,18 @@ export interface AlternativeLocationAvailability {
   availableDispensingUnits: number;
 }
 
+/** A hold placed for a pharmacy order (HIS-074): who the Reserved figure is for. */
+export interface ReservedForOrder {
+  reservationId: string;
+  reservationNumber: string;
+  pharmacyOrderId: string;
+  patientName: string | null;
+  medicationDisplay: string | null;
+  remainingQuantity: number;
+  lotNumber: string | null;
+  expiresAt: string | null;
+}
+
 export interface ProductAvailability {
   medicationProductId: string;
   productCode: string;
@@ -48,6 +60,7 @@ export interface ProductAvailability {
   isPreferred: boolean;
   eligibleLots: EligibleLotAvailability[];
   alternativeLocations: AlternativeLocationAvailability[];
+  reservedForOrders: ReservedForOrder[];
 }
 
 /** Availability of a medication at one pharmacy location, straight from Inventory (spec §8.1). */

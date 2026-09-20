@@ -843,6 +843,8 @@ public interface IApplicationDbContext
 
     DbSet<LotSelectionPolicy> LotSelectionPolicies { get; }
 
+    DbSet<PharmacyReservationPolicy> PharmacyReservationPolicies { get; }
+
 
     DbSet<FormularyEntry> FormularyEntries { get; }
 

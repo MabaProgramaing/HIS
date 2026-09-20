@@ -239,6 +239,21 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>When a verified order holds its stock (spec §8.1; HIS-074), for a facility or the enterprise default.</summary>
+    [HttpGet("reservation-policy")]
+    public async Task<IActionResult> ReservationPolicy([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPharmacyReservationPolicyQuery(facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("reservation-policy")]
+    public async Task<IActionResult> SaveReservationPolicy(SavePharmacyReservationPolicyCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Finalize(FinalizeDispenseCommand command, CancellationToken cancellationToken)
     {

@@ -125,6 +125,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
       },
       {
+        path: 'settings/dispensing',
+        loadComponent: () => import('./settings/dispensing-policies.page').then((m) => m.DispensingPoliciesPage),
+      },
+      {
         path: 'notification-settings',
         loadComponent: () =>
           import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
