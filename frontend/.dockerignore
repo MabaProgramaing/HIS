@@ -1,0 +1,14 @@
+# Build context for frontend/Dockerfile is this directory. `npm ci` and the Nx build recreate
+# everything below inside the image; sending a local node_modules (hundreds of MB) or a stale
+# dist/ only slows the context upload and can shadow a clean install (HIS-060).
+node_modules/
+dist/
+.angular/
+.nx/
+coverage/
+tmp/
+**/*.log
+.git
+.gitignore
+Dockerfile
+*.md

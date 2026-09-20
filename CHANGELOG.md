@@ -3,6 +3,44 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-060 · Squash the migration history to one baseline, with a safe adoption path for existing databases · 2026-09-20
+
+- `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` now holds **one** migration,
+  `20260920173243_Baseline` (plus its Designer and the snapshot): 116,574 lines where the 188
+  legacy migrations were 4,062,926. `GreenLand.Persistence` compiles in 1.09 GB of working set
+  instead of the > 3 GB that OOM-killed `csc` on every deploy. A guard test fails the suite if the
+  folder grows past 200 k lines again.
+- A brand-new database gets its schema from the baseline alone; the application's boot-time
+  `Migrate()` is unchanged. `dotnet ef migrations has-pending-model-changes` reports none.
+- An existing database is carried over without re-running a single legacy migration:
+  `backend/deploy/migrate-legacy-idempotent.sql` (the idempotent script generated over the 188
+  before they were deleted; one hand edit adds the semicolon a raw `UPDATE` in
+  `AddPharmacyOrderStatusChangedAt` lacked, which psql needs inside a `DO` block) catches up any
+  database that is behind, then `backend/deploy/adopt-baseline.sql` swaps the 188 history rows for
+  the one baseline row — only when the last legacy id is present, never on a half-migrated
+  database, and as a no-op when the table is missing or the baseline is already there.
+  `backend/deploy/legacy-migration-ids.txt` is the ordered record of what was retired.
+- `.github/workflows/deploy.yml` uploads the two scripts, starts only Postgres, runs them with
+  `psql -v ON_ERROR_STOP=1` in that order, and only then starts the API. README "Deploying" and the
+  new `docs/backend/Shared/migrations.md` explain the three kinds of database, the order, how to
+  add a migration from now on, and why the Designer files must never be re-bloated.
+- The stashed deploy work from the first HIS-060 attempt is in: build/deploy job split with the
+  optional `BUILD_ON_HOSTED` fallback, `backend/.dockerignore` and `frontend/.dockerignore`, and
+  the frugal API Dockerfile — `-p:TieredPGO=false` dropped, `DOTNET_GCConserveMemory=9` added
+  because `GreenLand.Application` (the largest project, 1.37 GB unconstrained) only fits a 1 GB
+  heap cap with it.
+- Tests (`MigrationBaselineTests`, 9): a fresh database from the baseline has the same schema as
+  one built by the legacy script (`information_schema`/`pg_catalog` dumps compared as sets;
+  column order and the constant backfill DEFAULT an `AddColumn` leaves behind are the documented
+  exceptions); adopt-baseline on a database at the last legacy id leaves one history row and
+  nothing pending, does nothing on one two migrations behind until the legacy script catches it
+  up, and does nothing on an empty one; the id list, the script's inserts and the adopt script's
+  constants agree with the assembly. Postgres-backed facts skip without a server.
+- Verified: `dotnet build GreenLand.slnx -c Release` clean; has-pending-model-changes none;
+  9/9 tests green against PostgreSQL 18; `dotnet publish` with the HIS-060 flags under
+  `DOTNET_GCHeapHardLimit=0x40000000` + `DOTNET_GCConserveMemory=9`: peak compiler working set
+  1,173 MB (GC heap capped at 1 GB), 265 s; the workflow parses.
+
 ## HIS-067 · Handheld pharmacy: pick, ward delivery and controlled-drug count by scan · 2026-09-14
 
 - A pharmacy technician on a ≤ 480 px device now works one-handed from **/handheld**: a hub whose
