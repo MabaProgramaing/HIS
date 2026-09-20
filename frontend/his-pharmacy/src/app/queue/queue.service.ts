@@ -144,6 +144,10 @@ export class QueueService {
     });
   }
 
+  dispense(id: string): Observable<Dispense> {
+    return this.apiClient.get<Dispense>(`/pharmacy/dispenses/${id}`);
+  }
+
   /** Render-ready labels for a dispense (HIS-053): every line, or only `lineIds`; the default template, or `templateId`. */
   dispenseLabels(dispenseId: string, lineIds: readonly string[] = [], templateId: string | null = null): Observable<DispenseLabelSheet> {
     return this.apiClient.get<DispenseLabelSheet>(`/pharmacy/dispenses/${dispenseId}/labels`, {

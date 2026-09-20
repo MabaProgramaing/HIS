@@ -74,6 +74,9 @@ function parseNext(raw: string | null): string[] {
               <p-button [text]="true" icon="pi pi-arrow-left" [label]="'labels.backToReview' | translate" [routerLink]="['/queue', orderId]" />
             }
             <p-button icon="pi pi-print" [label]="'labels.print' | translate" [disabled]="!printable().length" (onClick)="print()" />
+            @if (dispenseId(); as pickId) {
+              <p-button [text]="true" icon="pi pi-mobile" [label]="'labels.pickByScan' | translate" [routerLink]="['/handheld/pick', pickId]" />
+            }
             @if (nextOrders().length > 0) {
               <p-button
                 icon="pi pi-arrow-right"

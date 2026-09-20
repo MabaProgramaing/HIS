@@ -43,7 +43,7 @@ public sealed class ItemSearchProvider(IApplicationDbContext dbContext) : ISearc
         return rows.Select(i => new SearchHitDto(
             Type, i.Id, $"{i.Code} — {i.Name}",
             i.IsActive ? i.Gtin ?? i.Barcode : "Inactive",
-            $"/inventory/items/{i.Id}",
+            $"/inventory/items/{i.Id}/360",
             SearchScoring.Score(term, i.Code, i.Gtin, i.Barcode, i.Name, i.ArabicName) - (i.IsActive ? 0 : 5))).ToList();
     }
 }
@@ -85,7 +85,7 @@ public sealed class StockLotSearchProvider(IApplicationDbContext dbContext) : IS
         return rows.Select(l => new SearchHitDto(
             Type, l.Id, $"{l.LotNumber} — {l.Item?.Code} {l.Item?.Name}".Trim(),
             l.ExpiryDate is { } expiry ? $"Expires {expiry:yyyy-MM-dd}" : null,
-            $"/inventory/items/{l.ItemId}?lot={Uri.EscapeDataString(l.LotNumber)}",
+            $"/inventory/items/{l.ItemId}/360?lot={Uri.EscapeDataString(l.LotNumber)}",
             SearchScoring.Score(term, l.LotNumber))).ToList();
     }
 }

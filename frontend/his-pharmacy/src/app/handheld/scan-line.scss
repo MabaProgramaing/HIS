@@ -1,0 +1,91 @@
+// One document line as a tappable row (shared by the three pharmacy scan pages, which project these
+// rows into the frame): what it is, its state, and a button big enough for a thumb when a code will
+// not read.
+.scan-line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--gl-space-2);
+  align-items: center;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-bg);
+}
+
+.scan-line--current {
+  border-color: var(--gl-color-primary);
+  box-shadow: inset 3px 0 0 var(--gl-color-primary);
+}
+
+.scan-line--done {
+  opacity: 0.6;
+}
+
+.scan-line__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.scan-line__item {
+  font-weight: var(--gl-font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-line__meta {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  font-family: var(--gl-font-family-mono);
+}
+
+.scan-line__count {
+  font-size: var(--gl-font-size-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gl-font-weight-bold);
+}
+
+.scan-line__adjust {
+  display: flex;
+  gap: var(--gl-space-2);
+  align-items: center;
+
+  ::ng-deep .p-button {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+// A whole row as the tap target: the pick and count pages let the operator choose a line by touch
+// when its label will not read, so the row itself is the button.
+.scan-line--button {
+  width: 100%;
+  min-height: 3.5rem;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.scan-line__state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-lg);
+
+  .scan-line--done & {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+  }
+}

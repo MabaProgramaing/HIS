@@ -1,0 +1,156 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { PermissionService } from '@greenland/his-shared';
+import { provideTranslateService } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
+import { Item360Page, coverTone, lotTone, movementLabelKey, parseTab } from './item-360.page';
+import { Item360, Item360Lot } from './item.models';
+import { ItemService } from './item.service';
+
+function lot(overrides: Partial<Item360Lot>): Item360Lot {
+  return { lotId: 'l', lotNumber: 'LOT', expiryDate: null, daysUntilExpiry: null, isRecallBlocked: false, quantityOnHand: 1, warehouseCount: 1, ...overrides };
+}
+
+const DATA: Item360 = {
+  item: {
+    id: 'item-1',
+    code: 'ITEM-1',
+    name: 'Acme gloves',
+    arabicName: null,
+    description: null,
+    barcode: null,
+    gtin: '01234567890128',
+    udiDeviceIdentifier: null,
+    udiIssuingAgency: null,
+    categoryId: 'c',
+    categoryName: 'Consumables',
+    categoryArabicName: null,
+    baseUomId: 'u',
+    baseUomCode: 'EA',
+    lotTrackingRequired: true,
+    expiryTrackingRequired: true,
+    serialTrackingRequired: false,
+    manufacturerId: null,
+    type: 'Consumable',
+    minQuantity: 10,
+    unitsPerCarton: null,
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    tags: [],
+  } as unknown as Item360['item'],
+  summary: { totalOnHand: 70, availableOnHand: 65, quarantinedOnHand: 5, warehouseCount: 2, lotCount: 2, expiringSoonLotCount: 1, openRecallCount: 1, openDocumentCount: 1, lastMovementAt: null },
+  balances: [
+    { warehouseId: 'wh-b', warehouseCode: 'WH-B', warehouseName: 'B', locationId: null, locationCode: null, stockStatus: 'Quarantine', quantityOnHand: 5 },
+    { warehouseId: 'wh-a', warehouseCode: 'WH-A', warehouseName: 'A', locationId: null, locationCode: null, stockStatus: 'Available', quantityOnHand: 50 },
+  ],
+  lots: [],
+  movements: [],
+  suppliers: [],
+  cover: [],
+  openDocuments: [{ kind: 'purchase-order', id: 'po1', number: 'PO-1', status: 'Approved', warehouseId: 'wh-a', warehouseCode: 'WH-A', quantity: 40, outstanding: 30, expectedDate: null, route: '/inventory/purchase-orders/po1' }],
+  recalls: [],
+  eTag: 'W/"abc"',
+  generatedAt: '2026-06-01T08:00:00Z',
+};
+
+type PageInternals = {
+  data: () => Item360 | null;
+  loadError: () => boolean;
+  tab: () => string;
+  highlightLot: () => string | null;
+  prefill: () => Record<string, string>;
+  prefillFor: (supplierId: string) => Record<string, string>;
+  toAppRoute: (route: string) => string;
+  selectTab: (tab: string) => void;
+  lotLabel: (l: Item360Lot) => string;
+};
+
+/**
+ * Item 360 (HIS-064) with the template stubbed out: the route's item is read once, `?lot=` opens
+ * the lots tab with that row marked, the action buttons carry the item and the first warehouse
+ * with available stock, server routes become router links, and the lot/cover judgements match
+ * what the tags say.
+ */
+describe('Item360Page', () => {
+  const service = { get360: jest.fn() };
+
+  function create(query: Record<string, string> = {}): PageInternals {
+    TestBed.configureTestingModule({
+      imports: [Item360Page],
+      providers: [
+        provideRouter([]),
+        provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
+        { provide: ItemService, useValue: service },
+        { provide: PermissionService, useValue: { hasPermission: () => true } },
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of(convertToParamMap({ id: 'item-1' })), snapshot: { queryParamMap: convertToParamMap(query) } },
+        },
+      ],
+    });
+    TestBed.overrideComponent(Item360Page, { set: { template: '', imports: [] } });
+    const fixture = TestBed.createComponent(Item360Page);
+    fixture.detectChanges();
+    return fixture.componentInstance as unknown as PageInternals;
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service.get360.mockReturnValue(of(DATA));
+  });
+
+  it('reads the item from the route once and pre-fills actions with the item and the first warehouse holding available stock', () => {
+    const page = create();
+
+    expect(service.get360).toHaveBeenCalledWith('item-1', 50, 90);
+    expect(page.data()?.item.code).toBe('ITEM-1');
+    expect(page.tab()).toBe('overview');
+    expect(page.prefill()).toEqual({ itemId: 'item-1', warehouseId: 'wh-a' }); // not the quarantine one listed first
+    expect(page.prefillFor('sup-1')).toEqual({ itemId: 'item-1', warehouseId: 'wh-a', supplierId: 'sup-1' });
+    expect(page.toAppRoute('/inventory/purchase-orders/po1')).toBe('/purchase-orders/po1');
+  });
+
+  it('opens the lots tab with the row marked when a lot is in the URL, and honours ?tab=', () => {
+    const withLot = create({ lot: 'LOT-4471' });
+    expect(withLot.tab()).toBe('lots');
+    expect(withLot.highlightLot()).toBe('LOT-4471');
+
+    TestBed.resetTestingModule();
+    expect(create({ tab: 'suppliers' }).tab()).toBe('suppliers');
+    expect(parseTab('nonsense')).toBe('overview');
+  });
+
+  it('changes tab through the router so the URL follows', () => {
+    const page = create();
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    page.selectTab('movements');
+
+    expect(page.tab()).toBe('movements');
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'movements' }, queryParamsHandling: 'merge' }));
+  });
+
+  it('judges lots and cover the way the tags say', () => {
+    const page = create();
+
+    expect(lotTone(lot({ isRecallBlocked: true }), 90)).toBe('danger');
+    expect(lotTone(lot({ daysUntilExpiry: -1 }), 90)).toBe('danger');
+    expect(lotTone(lot({ daysUntilExpiry: 20 }), 90)).toBe('warn');
+    expect(lotTone(lot({ daysUntilExpiry: 400 }), 90)).toBe('secondary');
+    expect(page.lotLabel(lot({ daysUntilExpiry: 20 }))).toBe('item360.lots.expiringSoon');
+    expect(page.lotLabel(lot({ isRecallBlocked: true, daysUntilExpiry: 20 }))).toBe('item360.lots.blocked');
+
+    expect(coverTone('Short')).toBe('danger');
+    expect(coverTone('Covered')).toBe('success');
+    expect(coverTone('Unknown')).toBe('neutral');
+    expect(movementLabelKey('Issue')).toBe('ledger.transactionTypes.outboundIssue');
+    expect(movementLabelKey('Disposal')).toBe('Disposal');
+  });
+
+  it('says so when the item cannot be loaded', () => {
+    service.get360.mockReturnValue(throwError(() => new Error('down')));
+    const page = create();
+    expect(page.loadError()).toBe(true);
+    expect(page.data()).toBeNull();
+  });
+});

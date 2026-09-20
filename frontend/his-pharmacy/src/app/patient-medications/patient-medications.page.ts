@@ -100,6 +100,9 @@ interface PatientOption {
         } @else if (selected() === null) {
           <p-message severity="info" [closable]="false">{{ 'patientMeds.pickToBegin' | translate }}</p-message>
         } @else {
+          <!-- The full profile (HIS-065): flags, parameters, the timeline. -->
+          <p-button icon="pi pi-user" [label]="'patientMeds.openProfile' | translate" [routerLink]="['/patients', selected()!.patientId, 'profile']" />
+
           <div class="pharmacy-kpi-grid">
             <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
               <div class="pharmacy-kpi-card__label">{{ 'patientMeds.openOrders' | translate }}</div>

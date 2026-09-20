@@ -9,6 +9,7 @@ import {
   SimpleChartDatum,
   SkeletonComponent,
   StatTileComponent,
+  ThemeService,
 } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -26,18 +27,19 @@ import {
 import { HeatmapView, TILE_PRESENTATION, orderTiles, toAppRoute, toHeatmapView } from './dashboard-overview';
 
 /**
- * Resolves the brand tokens to concrete colours for chart.js. Falls back to the token's own value
- * if the variable is missing, so a chart never renders colourless.
+ * Resolves the brand tokens to concrete colours for chart.js. Falls back to the document's own
+ * computed text colour if a variable is missing, so a chart never renders colourless and this file
+ * never names a colour of its own (HIS-070: every colour comes from tokens.scss).
  */
 function readChartColors(): { primary: string; success: string; inbound: string; outbound: string } {
   const styles = getComputedStyle(document.documentElement);
-  const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+  const read = (name: string) => styles.getPropertyValue(name).trim() || styles.color;
 
   return {
-    primary: read('--gl-color-primary', '#0f766e'),
-    success: read('--gl-color-success-fg', '#15803d'),
-    inbound: read('--gl-color-info-fg', '#1e40af'),
-    outbound: read('--gl-color-warning-fg', '#b45309'),
+    primary: read('--gl-color-primary'),
+    success: read('--gl-color-success-fg'),
+    inbound: read('--gl-color-info-fg'),
+    outbound: read('--gl-color-warning-fg'),
   };
 }
 
@@ -108,7 +110,10 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         <!-- What needs me today: every tile is the way into the filtered list behind its number, and
              a tile shows a skeleton rather than a zero until its count has arrived. -->
         <section class="dashboard__tiles" aria-labelledby="dashboard-tiles-title">
-          <h2 class="inventory-section-title" id="dashboard-tiles-title">{{ 'dashboard.triage.needsAttention' | translate }}</h2>
+          <div class="dashboard__tiles-head">
+            <h2 class="inventory-section-title" id="dashboard-tiles-title">{{ 'dashboard.triage.needsAttention' | translate }}</h2>
+            <a class="dashboard__wizard-link" routerLink="/procurement/wizard"><i class="pi pi-compass" aria-hidden="true"></i> {{ 'dashboard.startProcurement' | translate }}</a>
+          </div>
           <div class="dashboard__tile-grid">
             @for (tile of tiles(); track tile.key) {
               <gl-stat-tile
@@ -213,7 +218,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="topConsumedItemsData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate"
-                  [color]="chartColors.primary"
+                  [color]="chartColors().primary"
                 />
               </div>
             } @else if (!topConsumedItemsLoading()) {
@@ -237,7 +242,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="consumptionTrendData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate"
-                  [color]="chartColors.success"
+                  [color]="chartColors().success"
                 />
               </div>
             } @else if (!consumptionTrendLoading()) {
@@ -264,7 +269,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                       [data]="stockMovementInboundData()"
                       [label]="'dashboard.charts.inboundQuantity' | translate"
                       [ariaLabel]="'dashboard.charts.inboundAriaLabel' | translate"
-                      [color]="chartColors.inbound"
+                      [color]="chartColors().inbound"
                     />
                   </div>
                 </div>
@@ -276,7 +281,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                       [data]="stockMovementOutboundData()"
                       [label]="'dashboard.charts.outboundQuantity' | translate"
                       [ariaLabel]="'dashboard.charts.outboundAriaLabel' | translate"
-                      [color]="chartColors.outbound"
+                      [color]="chartColors().outbound"
                     />
                   </div>
                 </div>
@@ -303,12 +308,18 @@ export class DashboardPage {
   private readonly dashboardService = inject(DashboardService);
   private readonly translate = inject(TranslateService);
 
+  private readonly themeService = inject(ThemeService);
+
   /**
    * Chart.js paints onto a canvas, so it needs resolved colours -- it cannot read a CSS variable.
-   * These are read from the computed styles once rather than hardcoded, so the charts follow the
-   * theme instead of sitting outside it as four unrelated hex values did before.
+   * These are read from the computed styles rather than hardcoded, and re-read when the theme
+   * flips (the root effect that writes data-theme runs before this view is checked), so the charts
+   * follow the theme instead of sitting outside it as four unrelated hex values did before.
    */
-  protected readonly chartColors = readChartColors();
+  protected readonly chartColors = computed(() => {
+    this.themeService.theme();
+    return readChartColors();
+  });
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);

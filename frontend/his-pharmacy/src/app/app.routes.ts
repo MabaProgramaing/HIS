@@ -42,6 +42,10 @@ export const appRoutes: Route[] = [
           import('./patient-medications/patient-medications.page').then((m) => m.PatientMedicationsPage),
       },
       {
+        path: 'patients/:id/profile',
+        loadComponent: () => import('./patient-profile/patient-profile.page').then((m) => m.PatientProfilePage),
+      },
+      {
         path: 'controlled',
         loadComponent: () => import('./controlled/controlled.page').then((m) => m.ControlledDrugsPage),
       },
@@ -102,6 +106,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
       },
       {
+        path: 'reports',
+        loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
         path: 'notification-settings',
         loadComponent: () =>
           import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
@@ -109,6 +117,23 @@ export const appRoutes: Route[] = [
       {
         path: 'locations',
         loadComponent: () => import('./locations/location-list.page').then((m) => m.LocationListPage),
+      },
+      // The handheld (HIS-067): a hub that goes wherever a scan points, and the three scanner pages.
+      {
+        path: 'handheld',
+        loadComponent: () => import('./handheld/handheld-hub.page').then((m) => m.HandheldHubPage),
+      },
+      {
+        path: 'handheld/pick/:dispenseId',
+        loadComponent: () => import('./handheld/dispense-pick.page').then((m) => m.DispensePickPage),
+      },
+      {
+        path: 'handheld/delivery',
+        loadComponent: () => import('./handheld/ward-delivery.page').then((m) => m.WardDeliveryPage),
+      },
+      {
+        path: 'handheld/count',
+        loadComponent: () => import('./handheld/controlled-count.page').then((m) => m.ControlledCountPage),
       },
       { path: '**', redirectTo: 'dashboard' },
     ],

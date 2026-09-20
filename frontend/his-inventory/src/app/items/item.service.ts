@@ -12,6 +12,7 @@ import {
   UpdateItemRequest,
   StockLot,
   StockSerial,
+  Item360,
 } from './item.models';
 
 @Injectable({ providedIn: 'root' })
@@ -30,6 +31,11 @@ export class ItemService {
       pageSize,
       tagIds: tagIds && tagIds.length > 0 ? tagIds : undefined,
     });
+  }
+
+  /** Everything about one item on one read (HIS-064). */
+  get360(id: string, movementLimit = 50, expiringWithinDays = 90): Observable<Item360> {
+    return this.apiClient.get<Item360>(`/inventory/items/${id}/360`, { movementLimit, expiringWithinDays });
   }
 
   getById(id: string): Observable<Item> {

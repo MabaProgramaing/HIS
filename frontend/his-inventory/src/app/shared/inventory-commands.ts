@@ -6,6 +6,7 @@ import { CommandPaletteConfig, PaletteCommand } from '@greenland/his-shared';
  * a permission keeps a command out of a palette whose owner could not act on it.
  */
 export const INVENTORY_COMMANDS: PaletteCommand[] = [
+  { id: 'procurement-wizard', label: 'Procurement wizard', labelKey: 'palette.cmd.procurementWizard', icon: 'pi-compass', route: '/procurement/wizard', keywords: ['rfq', 'quote', 'source', 'tender'], permission: 'inventory:rfqs:write' },
   { id: 'new-purchase-order', label: 'New purchase order', labelKey: 'palette.cmd.newPurchaseOrder', icon: 'pi-shopping-cart', route: '/purchase-orders/new', keywords: ['po', 'buy', 'order'], permission: 'inventory:purchase-orders:write' },
   { id: 'new-item', label: 'New item', labelKey: 'palette.cmd.newItem', icon: 'pi-box', route: '/items/new', keywords: ['product', 'sku'], permission: 'inventory:items:write' },
   { id: 'post-issue', label: 'Post an issue', labelKey: 'palette.cmd.postIssue', icon: 'pi-sign-out', route: '/issues/new', keywords: ['consume', 'issue', 'dispense'], permission: 'inventory:ledger:write' },

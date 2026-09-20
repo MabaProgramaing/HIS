@@ -176,3 +176,119 @@ export interface StockSerial {
   currentWarehouseId: string | null;
   currentLocationId: string | null;
 }
+
+// ---- Item 360 (HIS-064) --------------------------------------------------------------------
+
+export type StockStatusCode = 'Available' | 'Quarantine' | 'Reserved' | 'Damaged' | 'Expired' | string;
+
+export type StockCoverStatus = 'Unknown' | 'Covered' | 'Tight' | 'Short';
+
+export interface Item360Balance {
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  locationId: string | null;
+  locationCode: string | null;
+  stockStatus: StockStatusCode;
+  quantityOnHand: number;
+}
+
+export interface Item360Lot {
+  lotId: string;
+  lotNumber: string;
+  expiryDate: string | null;
+  daysUntilExpiry: number | null;
+  isRecallBlocked: boolean;
+  quantityOnHand: number;
+  warehouseCount: number;
+}
+
+export interface Item360Movement {
+  id: string;
+  type: string;
+  isInbound: boolean;
+  warehouseId: string;
+  warehouseCode: string;
+  quantity: number;
+  lotNumber: string | null;
+  referenceNumber: string | null;
+  reasonCode: string | null;
+  unitCost: number | null;
+  occurredAt: string;
+}
+
+export interface Item360Supplier {
+  supplierId: string;
+  supplierCode: string;
+  supplierName: string;
+  isPreferred: boolean;
+  isApproved: boolean;
+  leadTimeDays: number | null;
+  lastPrice: number | null;
+  currency: string | null;
+  lastPriceEffectiveDate: string | null;
+  lastReceiptUnitCost: number | null;
+  lastReceiptAt: string | null;
+}
+
+export interface Item360Cover {
+  warehouseId: string;
+  warehouseCode: string;
+  onHand: number;
+  averageDailyConsumption: number;
+  coverDays: number | null;
+  supplierLeadTimeDays: number | null;
+  status: StockCoverStatus;
+  reorderPoint: number | null;
+  parQuantity: number | null;
+  safetyStock: number | null;
+}
+
+export interface Item360Document {
+  kind: 'purchase-order' | 'asn' | string;
+  id: string;
+  number: string;
+  status: string;
+  warehouseId: string;
+  warehouseCode: string;
+  quantity: number;
+  outstanding: number;
+  expectedDate: string | null;
+  route: string;
+}
+
+export interface Item360Recall {
+  id: string;
+  number: string;
+  classification: string;
+  status: string;
+  reason: string;
+  announcedAt: string;
+  blockedLotCount: number;
+}
+
+export interface Item360Summary {
+  totalOnHand: number;
+  availableOnHand: number;
+  quarantinedOnHand: number;
+  warehouseCount: number;
+  lotCount: number;
+  expiringSoonLotCount: number;
+  openRecallCount: number;
+  openDocumentCount: number;
+  lastMovementAt: string | null;
+}
+
+export interface Item360 {
+  item: Item;
+  summary: Item360Summary;
+  balances: Item360Balance[];
+  lots: Item360Lot[];
+  movements: Item360Movement[];
+  suppliers: Item360Supplier[];
+  cover: Item360Cover[];
+  openDocuments: Item360Document[];
+  recalls: Item360Recall[];
+  eTag: string;
+  generatedAt: string;
+}

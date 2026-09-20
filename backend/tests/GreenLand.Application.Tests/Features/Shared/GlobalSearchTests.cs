@@ -75,7 +75,7 @@ public class GlobalSearchTests : IDisposable
             .Groups.Single(g => g.Type == "lot");
         var hit = Assert.Single(lots.Hits);
         Assert.StartsWith("LOT-4471 — ITEM-1", hit.Title);
-        Assert.Equal($"/inventory/items/{world.ItemId}?lot=LOT-4471", hit.Route);
+        Assert.Equal($"/inventory/items/{world.ItemId}/360?lot=LOT-4471", hit.Route);
 
         // A literal percent sign is a character, not "anything".
         var none = await Handler().Handle(new GlobalSearchQuery("%%"), CancellationToken.None);
@@ -107,7 +107,7 @@ public class GlobalSearchTests : IDisposable
         Assert.Equal($"/pharmacy/queue/{world.OrderId}", order.Route);
         Assert.Contains("Amoxicillin", order.Title);
         var patient = Assert.Single(result.Value.Groups.Single(g => g.Type == "patient").Hits);
-        Assert.Equal($"/pharmacy/patient-medications?patientId={world.PatientId}", patient.Route);
+        Assert.Equal($"/pharmacy/patients/{world.PatientId}/profile", patient.Route);
 
         // Inventory kinds are not consulted for a pharmacy search, whatever the caller may read.
         Assert.DoesNotContain(result.Value.Groups, g => g.Type == "item");

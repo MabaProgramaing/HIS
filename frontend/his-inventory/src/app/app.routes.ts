@@ -199,6 +199,16 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'procurement/wizard',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:rfqs:write' },
+        loadComponent: () => import('./procurement/procurement-wizard.page').then((m) => m.ProcurementWizardPage),
+      },
+      {
+        path: 'reports',
+        loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
         path: 'notification-settings',
         loadComponent: () =>
           import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),

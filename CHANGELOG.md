@@ -3,6 +3,244 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-067 · Handheld pharmacy: pick, ward delivery and controlled-drug count by scan · 2026-09-14
+
+- A pharmacy technician on a ≤ 480 px device now works one-handed from **/handheld**: a hub whose
+  one scan field goes wherever the code points — a dispense label opens that dispense's **pick**
+  with the line already confirmed, a cycle-fill manifest key opens the **ward delivery** for it,
+  a register location code opens the **controlled-drug count** there — plus three thumb-sized
+  targets for the same. Every page is the shared `his-pharmacy-scan-frame`: one scan field that
+  keeps focus and takes the device's terminator (HIS-050), the last scan echoed green or red with a
+  tone and a buzz, and what to reach for next.
+- **Pick** (`/handheld/pick/:dispenseId`): each line's HIS-053 label confirms that line; a label
+  from another dispense, or one whose lot or expiry does not match, is refused with a beep; a row
+  can be tapped when a label will not read. **Ward delivery** (`/handheld/delivery`): the manifest
+  key opens the batch, each dispense label scanned on the ward ticks its line (already delivered is
+  acknowledged, not refused), the nurse taking the batch is named, and confirming marks the ticked
+  dispenses delivered to them. **Count** (`/handheld/count`): the register location opens what the
+  register holds there with the balance it expects; one tap picks a product, a number pad takes
+  the count, the witness is named, and a reconciliation is recorded for the period since that
+  product's last count at the location (or since the start of today), with the variance shown at
+  once.
+- The sidebar gains the **scanner-mode** toggle (the HIS-038 one, for pharmacy) with the wedge
+  terminator row under it; the nav and the palette gain "Handheld"; the labels page offers "Pick by
+  scan". `ScanFeedbackService` (the inventory tones) moves to his-shared.
+- Backend: `POST api/v1/pharmacy/scan` now returns `{ kind, dispenseLine, manifest,
+  registerLocation }` — `ResolvePharmacyScanQuery` routes by the code's shape to
+  `ResolveManifestScanQuery` (`pharmacy:dispensing:read`; fills by the cycle-fill note, ward from
+  the key, delivery state per line), `ResolveRegisterLocationScanQuery` (`pharmacy:controlled:read`;
+  register balances per product and lot, last count), or the existing dispense-label resolution.
+  No migration.
+- Files: backend `Features/Pharmacy/Dispensing/PharmacyScanFeature.cs` (new),
+  `PharmacyDispensingController.cs` (scan endpoint), tests `PharmacyScanTests` (3); his-shared
+  `ui/scan-input/scan-feedback.service.ts` (new, exported); his-pharmacy `handheld/{handheld.models,
+  handheld.service,scanner-mode.service,scan-frame.component(+scss),scan-line.scss,handheld-hub.page(+scss),
+  dispense-pick.page,ward-delivery.page(+scss),controlled-count.page(+scss),handheld.spec}.ts` (new;
+  spec 5), routes, `shared/pharmacy-nav.component.{ts,scss}`, `shared/pharmacy-commands.ts`,
+  `queue/queue.service.ts` (`dispense(id)`), `queue/dispense-labels.page.ts`, i18n en/ar
+  `handheld.*`, `nav.handheld`, `palette.cmd.goHandheld`, `labels.pickByScan`.
+- Verified: `npx nx run-many -t lint test build -p his-shared his-pharmacy --configuration=production`;
+  `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter "~PharmacyScan|~DispenseLabel"`
+  (figures in LOG).
+
+## HIS-050 · Scanner mode takes Tab-terminated wedges and keeps focus across dialogs · 2026-09-14
+
+- A wedge that ends a code with **Tab** (the Zebra DataWedge / Honeywell default) now submits the
+  scan instead of moving focus and leaving the code sitting in the field. `glScanInput` has a
+  `terminator` input — `enter | tab | both | timeout`, default `both` — and Enter always ends a
+  code whatever the setting (a person typing one by hand has nothing else to press). An empty Tab
+  still moves focus, so a keyboard user can leave the field. `timeout` is for a wedge with no
+  suffix at all: the code is taken `terminatorTimeoutMs` (50 ms) after the last key.
+- When a PrimeNG dialog or confirm opens over a scanner page, the scan field no longer fights it
+  for focus: `ScanFocusService` watches the document for `[role=dialog]` / `[role=alertdialog]`
+  panels, pauses refocus while one is open, and gives the field focus back when it closes. A
+  hardware scan fired while the dialog is open is recognised by its speed (four or more keys under
+  35 ms apart): it is routed to a scan field inside the dialog if there is one, otherwise struck
+  out of whatever input it landed in and answered with a beep — never left in an unrelated field.
+- his-inventory: the receiving, picking and counting frame passes the device's terminator; under
+  the sidebar's scanner-mode toggle a **"Wedge ends a code with"** row (Enter / Tab / either /
+  silence) keeps the choice beside the flag, for the session, on the device. Also carried here:
+  the HIS-070 follow-up that replaces his-inventory's own density service with the shared one.
+- Files: his-shared `ui/scan-input/scan-focus.service.ts` (new, exported),
+  `scan-input.directive.ts` (terminator, timeout, accept(), focus registration),
+  `scan-input.directive.spec.ts` (+4: Tab / enter-only, timeout, dialog pause and restore, burst
+  strike / route / beep); his-inventory `scanner/scanner-mode.service.ts` (terminator),
+  `scanner-mode.spec.ts` (+1), `scan-frame.component.ts`, `shared/inventory-page.component.{ts,scss}`
+  (settings row), i18n en/ar `scanner.terminator.*`.
+- Verified: `npx nx run-many -t lint test -p his-shared his-inventory && npx nx build
+  his-inventory --configuration=production` (figures in LOG).
+
+## HIS-070 · Dark mode, density and per-user screen preferences · 2026-09-14
+
+- The shell's theme control now walks **system → light → dark**: `system` follows
+  `prefers-color-scheme` and changes with it, and the resolved theme is written as `data-theme` (the
+  attribute the tokens and PrimeNG's `darkModeSelector` key on) and as `color-scheme`, so native
+  scrollbars and form controls follow too. Beside it, a **density** control switches comfortable /
+  compact (`data-density`): tables, cards, page stacks and controls tighten through tokens; type
+  size does not change. Both controls are on in every module app (`showThemeToggle` defaults on).
+- **Per user:** `GET/PUT api/v1/users/me/preferences` (`{ theme, density }`) — one row per user
+  in `shared.UserUiPreferences`, defaults when none. localStorage still gives the first paint; once
+  signed in, the server copy wins and every later change is written back, debounced to one write.
+- **Tokens:** dark mode gets its own primary (`#2dd4bf`, hover/active steps, near-black text on it)
+  instead of the light teal on near-black at 3.1:1; `--gl-color-text-subtle` (3.08:1 on white) and
+  `--gl-color-success-fg` (4.45:1 on its chip) are corrected; density tokens
+  `--gl-card-padding` / `--gl-control-padding-y` / `--gl-stack-gap` join the table pair; print
+  tokens `--gl-print-ink` / `--gl-print-ink-muted` / `--gl-print-paper` name the only black and
+  white a print stylesheet may use. The PrimeNG preset's light and dark surface scales are the token
+  palette, and its table, input and button paddings read the density tokens.
+- **Guards:** `tokens.spec.ts` measures 36 text/background pairs in both themes at ≥ 4.5:1 from
+  tokens.scss itself; `design-tokens.spec.ts` in each app fails on any hex / rgb() / hsl() literal
+  outside `index.html`'s `theme-color`. The sweep took his-pharmacy's 14 badge colours and 8
+  print-label colours and his-inventory's 4 chart fallbacks (now re-read on theme change) to zero;
+  his-inventory's own dark-primary override moved into the shared tokens.
+- Follow-up (same task): his-inventory had its own `DensityService` (key `gl-inventory-density`)
+  writing the same `data-density` attribute as the shared one — two writers, two keys. The local
+  service and its spec are removed; the page-header toggle drives the shared service, which reads
+  the old key once so nobody's choice is lost.
+- Files: backend `Domain/Entities/Shared/UserUiPreference.cs`, its configuration, DbSets,
+  `Features/Shared/UiPreferences/UserUiPreferencesFeature.cs`, `Controllers/Shared/UserPreferencesController.cs`,
+  migration `AddUserUiPreferences`, tests `UserUiPreferencesTests` (2); his-shared
+  `services/theme/{theme,density,user-preferences}.service.ts` (+specs 7), `tokens.scss`,
+  `layout.scss`, `greenland-preset.ts`, `app-shell-layout.component.ts`, `tokens.spec.ts`;
+  his-inventory `styles.scss`, `dashboard.page.ts`, `design-tokens.spec.ts`; his-pharmacy
+  `pharmacy-page.scss`, `dispense-labels.page.scss`, `design-tokens.spec.ts`; i18n en/ar
+  `common.*` in both apps.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "~UserUiPreferences|~NotificationCentre|~ReportsHub"`; `npx nx run-many -t lint test -p
+  his-shared his-inventory his-pharmacy`; production builds of both apps (figures in LOG).
+
+## HIS-068 · Procurement wizard: lines → suppliers → RFQ → quote comparison → award → purchase orders · 2026-09-14
+
+- `/procurement/wizard` is one guided flow for a buyer. **Lines** come from a requisition
+  (`?requisitionId=`), an item (`?itemId=&warehouseId=&quantity=` — Item 360's new "Source via
+  RFQ" button, the dashboard's "Start procurement" link, the palette) or by hand. **Suppliers** are
+  chosen with their six-month scorecard (on-time, fill rate, grade) and what their catalogue lists
+  for these items (lead time, last price, MOQ, preferred) beside each name; preferred suppliers
+  start ticked. **Send** creates and sends the RFQ — the RFQ id in the URL is the draft, and
+  reopening it lands on the step its status implies. **Compare** is a matrix (`gl-compare-table`)
+  with one column per quotation carrying lead time and scorecard badges, one row per line, the
+  best price starred and pre-picked, last price and change under each cell, and expired, stale,
+  unavailable or below-MOQ offers written as warnings; picking a cell awards elsewhere, and
+  **Award** sends one call per winning quotation for the lines not yet awarded. **Order** creates
+  one purchase order per winning supplier priced from the award, its terms pointing back at the
+  quotation and the requisition, submits it, and approves and sends it where the caller may —
+  each order's state is reported.
+- Backend: `GetQuoteComparisonQuery` (`GET inventory/rfqs/{id}/quote-comparison`) folds the
+  spec §6.4 grid, the supplier catalogue and the scorecard into columns and cells with the best
+  price and a per-row recommendation on price alone (available, unexpired, current version); the
+  scorecard is optional — a caller who may not read it gets null hints, not zeros.
+  `GetProcurementSupplierHintsQuery` (`GET inventory/rfqs/supplier-hints?itemIds=`) is the
+  supplier step's read. No new tables.
+- Files: `Features/Inventory/Procurement/ProcurementWizardFeature.cs` (new), `RfqsController`
+  (+2 endpoints), tests `QuoteComparisonTests` (3); his-shared
+  `ui/compare-table/compare-table.component.{ts,scss,spec.ts}` (new, exported); his-inventory
+  `procurement/{procurement.models,procurement.service,procurement-wizard.page(+scss,spec)}.ts`
+  (new), route, `item-360.page.ts` (Source via RFQ), `dashboard.page.{ts,scss}` (Start
+  procurement), `inventory-commands.ts` (palette), nav entry, `purchase-order.models.ts`
+  (`unitCost` on a create line), i18n en/ar `procurement.*` and the entry-point labels.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Rfq|FullyQualifiedName~Quotation|FullyQualifiedName~PurchaseOrder"` 83/83;
+  `npx nx run-many -t lint test build -p his-inventory --configuration=production` lint clean, 102/102,
+  664.04 kB; his-shared lint clean, 87/87.
+
+## HIS-069 · Reports hub with saved filters, localised CSV (closes HIS-051) and print · 2026-09-14
+
+- `/reports` in inventory and pharmacy (shared `gl-reports-hub`) lists every report the caller may
+  open — 18 inventory reports and the pharmacy analytics, controlled-drug register, interventions,
+  shortages and recall traces beside them — grouped by area with a description in the UI language,
+  the caller's saved filter sets under each, and **Run**, **CSV · EN / CSV · AR** (where a list
+  stands behind the report) and **Print**. A report page shows a toolbar in the shell header
+  (`gl-report-toolbar`) with **Save filters** (the page's current query string under a name),
+  the same CSV buttons with the page's filters, and Print; the hub's Print opens the report with
+  `?print=1` and the shell prints it once it has loaded.
+- CSV exports now carry headers and enum cells in the requested language (HIS-051): every list
+  the UI exports (19 of them) has a column map reflected from its DTO with every header labelled
+  in `ExportLabels` (ar/en), enum values by label, dates `dd/MM/yyyy` for Arabic and ISO for
+  English, yes/no localised, RFC 4180 quoting, UTF-8 BOM. `Accept-Language` decides, sent by every
+  request from the new `languageInterceptor` (the UI's language) or explicitly by the hub's two
+  buttons. Pharmacy lists answer `?format=csv` too. A list without a map still exports as before.
+- Backend: `Common/Export/{ExportColumnMap,ExportLabels}.cs` (map, values, writer, registry),
+  `Features/Inventory/Exports/InventoryExportMaps.cs` (19 maps + the exported-endpoint list),
+  `Features/Reports/ReportsHub.cs` (`ReportCatalog`, `ListReportsQuery` permission-filtered,
+  saved filters list/save/delete — per user, a name saved again replaces), `SavedReportFilter`
+  entity + migration `AddSavedReportFilters` (`shared.SavedReportFilters`), `ReportsController`
+  (`GET api/v1/reports?module=`, `GET/POST/DELETE …/saved-filters`), `CsvExportResultFilter`
+  (registry + language). Tests: `ExportColumnMapGuardTests` (4: every exported list mapped with
+  every scalar column, every header in Arabic, every exporting report mapped, writer/quoting/
+  languages), `ReportsHubTests` (3), `CsvExportResultFilterTests` (+2).
+- Frontend: his-shared `ui/reports/{reports.service,reports-hub.component(+scss,spec),report-toolbar.component}.ts`,
+  `http/language.interceptor.ts` (registered in `provideGreenLandShared`), shell layout toolbar +
+  `?print=1`; his-inventory / his-pharmacy `reports/reports-hub.page.ts` + `/reports` routes + nav
+  entries; i18n en/ar `reports.*`, `nav.reportsHub`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Export|FullyQualifiedName~Report"` 243/243; API `~CsvExport` 7/7; `npx nx run-many -t
+  lint test -p his-shared his-inventory his-pharmacy` 85 / 97 / 42, lint clean; production builds
+  his-inventory 663.59 kB, his-pharmacy 643.50 kB.
+
+## HIS-065 · Patient medication profile v2: flags, parameters card, pending orders and a timeline · 2026-09-14
+
+- `/patients/:id/profile` in pharmacy is one page per patient. Pinned at the top, before anything
+  else: active allergies from the EMR record, active decision-support alerts, and the high-alert,
+  controlled and restricted-antimicrobial medications among the open orders — with an explicit
+  notice when decision support has no active rules at all. Then the HIS-055 parameters card (the
+  review page's own reading, with the renal/hepatic needs of every open order applied), the
+  orders still in the pipeline each with "Open in queue", and a timeline of everything pharmacy
+  did for the patient — orders, verifications, clarifications, dispenses, deliveries, reversals,
+  returns, interventions — newest first, filtered by kind chips and a date window, paged with
+  "load more", each entry a link into the order review. Reached from the patient-medications page
+  ("Open full profile") and from palette patient hits.
+- The timeline is the new shared `gl-timeline` (tokens only, RTL through logical properties, a
+  link only where there is somewhere to go); Item 360's movements now use it too.
+- Backend: `GetPatientMedicationProfileQuery` (`GET pharmacy/patients/{id}/profile?kinds=&fromDate=
+  &toDate=&pageNumber=&pageSize=`; `pharmacy:orders:read`) unions the existing read models —
+  each bounded to the latest 200 — and filters, sorts and pages in memory; flags and alerts are
+  read, never re-derived (spec §17/§19). No new tables.
+- Files: `Features/Pharmacy/PatientProfile/PatientMedicationProfileFeature.cs` (new),
+  `Controllers/Pharmacy/PatientMedicationProfileController.cs` (new), `PharmacySearchProviders`
+  (patient hit → profile), tests `PatientMedicationProfileTests` (3: union + flags + pending,
+  filters + paging, not-found) + GlobalSearchTests route; his-shared
+  `ui/timeline/timeline.component.{ts,scss,spec.ts}` (new, exported); his-pharmacy
+  `patient-profile/{patient-profile.models,patient-profile.service,patient-profile.page(+scss,spec)}.ts`
+  (new), `app.routes.ts`, `patient-medications.page.ts` (profile button), i18n en/ar
+  `profile.*`, `patientMeds.openProfile`; his-inventory `item-360.page.{ts,scss}` (movements on
+  `gl-timeline`).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~PatientMedication|FullyQualifiedName~Pharmacy"` 208/208; `npx nx run-many -t lint test
+  -p his-shared his-pharmacy` 80 / 42 (+ his-inventory 97 for the timeline reuse), lint clean; production
+  builds his-pharmacy 642.03 kB, his-inventory 661.94 kB.
+
+## HIS-064 · Item 360: one page per item with balances, lots, movements, suppliers, cover, documents and recalls · 2026-09-14
+
+- `/items/:id/360` shows everything about an item on one page: a sticky header with the identity,
+  the key figures (on hand, available, quarantined, lots expiring within 90 days, open documents,
+  open recalls) and the actions that pre-fill the forms behind them — **Order** (purchase order
+  with the item, its warehouse and, from a supplier row, that supplier), **Adjust**, **Transfer**,
+  **Print label** (the barcodes page on its labels tab with the item chosen) — plus a link to the
+  master-data form; then tabs: Overview (stock by warehouse / location / status, days of cover
+  against reorder point, par and lead time per warehouse, recalls), Lots (expiry, days left,
+  stock, blocked/expired/expiring-soon), Movements (a timeline of the last 50, in/out), Suppliers
+  (catalogue price, last receipt cost, lead time, preferred), Documents (open purchase-order lines
+  and announced shipments with outstanding quantities). Item list rows now open the 360 (editing
+  is its own button), and palette hits for items and lots land here (`?lot=` opens the lots tab
+  with the row marked).
+- Backend: `GetItem360Query` (`GET inventory/items/{id}/360`; `inventory:items:read`,
+  facility-scoped through the warehouse — recalls stay estate-wide) reads grouped sub-queries:
+  balances as one GROUP BY, lots with a correlated SUM and warehouse COUNT, the last receipts per
+  supplier from a bounded read, StockCoverReader per warehouse with par levels, open PO lines and
+  announced ASN lines as joins. The response carries a weak ETag over the parts that change; the
+  controller answers 304 to a matching If-None-Match. No new tables.
+- Files: `Features/Inventory/Items/Queries/GetItem360/GetItem360Query.cs` (new; DTOs, handler,
+  `Item360Reader`), `ItemsController` (`/360` with ETag), `InventorySearchProviders` (item and lot
+  routes → 360), tests `Features/Inventory/Items/Item360Tests` (5, Postgres: shape, figures,
+  facility narrowing, ETag stability, not-found) + GlobalSearchTests route; his-inventory
+  `items/item-360.page.{ts,scss,spec.ts}` (new), `item.models.ts`, `item.service.ts`
+  (`get360`), `routes/items.routes.ts`, `item-list.page.ts` (row → 360, Edit button),
+  `adjustment-form` / `warehouse-transfer-form` (`?itemId=&warehouseId=` prefill),
+  `barcode.page.ts` (`?tab=&itemId=`), i18n en/ar `item360.*`, `items.list.edit`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Item360|FullyQualifiedName~Items"` 74/74 (with ~GlobalSearch); `npx nx run-many -t lint test build -p
+  his-inventory --configuration=production` lint clean, 97/97, 661.94 kB.
+
 ## HIS-066 · Notification centre in the shell: bell, grouped inbox, mark-read, deep links, per-category preferences · 2026-09-14
 
 - Every app shell now has a bell (`gl-notification-bell`) with the unread count, polled every 60 s

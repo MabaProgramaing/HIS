@@ -106,7 +106,7 @@ import { ItemService } from './item.service';
               </tr>
             </ng-template>
             <ng-template #body let-item>
-              <tr (click)="edit(item)" hisInventoryClickableRow (rowActivate)="edit(item)" class="item-list__row">
+              <tr (click)="open(item)" hisInventoryClickableRow (rowActivate)="open(item)" class="item-list__row">
                 <td class="item-list__code">{{ item.code }}</td>
                 <td>
                   <div [class.gl-rtl-field]="isArabic()">{{ item.name | localizedName: item.arabicName }}</div>
@@ -144,6 +144,14 @@ import { ItemService } from './item.service';
                   />
                 </td>
                 <td>
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    icon="pi pi-pencil"
+                    [label]="'items.list.edit' | translate"
+                    (onClick)="editFrom(item, $event)"
+                  />
                   <p-button
                     severity="secondary"
                     [text]="true"
@@ -248,8 +256,18 @@ export class ItemListPage {
     this.load(false);
   }
 
+  /** A row opens the item's 360 (HIS-064); editing the master data is its own button. */
+  protected open(item: Item): void {
+    this.router.navigate(['/items', item.id, '360']);
+  }
+
   protected edit(item: Item): void {
     this.router.navigate(['/items', item.id]);
+  }
+
+  protected editFrom(item: Item, event: Event): void {
+    event.stopPropagation();
+    this.edit(item);
   }
 
   /**

@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Inventory.Procurement;
 using GreenLand.Application.Features.Inventory.Quotations;
 using GreenLand.Application.Features.Inventory.Rfqs;
 using GreenLand.Domain.Entities.Inventory;
@@ -131,6 +132,28 @@ public sealed class RfqsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetComparison(Guid id, CancellationToken ct)
     {
         var result = await sender.Send(new GetQuotationComparisonQuery(id), ct);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// The procurement wizard's comparison (HIS-068): the grid above plus the catalogue's last price
+    /// and minimum order per cell, the scorecard per supplier, the best price per row and a
+    /// recommended supplier on price alone.
+    /// </summary>
+    [HttpGet("{id:guid}/quote-comparison")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetQuoteComparison(Guid id, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetQuoteComparisonQuery(id), ct);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Suppliers with scorecard and catalogue hints for a set of items -- the wizard's supplier step (HIS-068).</summary>
+    [HttpGet("supplier-hints")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSupplierHints([FromQuery] Guid[] itemIds, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetProcurementSupplierHintsQuery(itemIds ?? []), ct);
         return result.ToActionResult(this);
     }
 }

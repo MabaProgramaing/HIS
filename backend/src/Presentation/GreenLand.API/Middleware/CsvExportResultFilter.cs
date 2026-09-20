@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using GreenLand.Application.Common.Constants;
+using GreenLand.Application.Common.Export;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Infrastructure.Services;
@@ -12,15 +13,17 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace GreenLand.API.Middleware;
 
 /// <summary>
-/// Turns any inventory list response into a CSV file when the request says <c>?format=csv</c>.
+/// Turns any inventory or pharmacy list response into a CSV file when the request says <c>?format=csv</c>.
 ///
 /// The action runs exactly as it does for the screen -- same query, same permission, same facility
 /// scope -- and <c>ExportCollectBehavior</c> has already widened a cursor-paged result to the whole
-/// set. What is left is serialisation: the rows' public properties become columns (scalars only;
-/// nested lists and objects are not a spreadsheet's business), RFC 4180 quoting, UTF-8 with a BOM so
-/// Excel reads Arabic as Arabic, and one audit event per export naming the endpoint and row count.
+/// set. What is left is serialisation. A row type with a column map (HIS-051/069) is written by
+/// <see cref="CsvExportWriter"/> with headers and enum cells in the language of <c>Accept-Language</c>
+/// (Arabic or English); one without falls back to the rows' public scalar properties with humanised
+/// English headers. Either way: RFC 4180 quoting, UTF-8 with a BOM so Excel reads Arabic as Arabic,
+/// and one audit event per export naming the endpoint and row count.
 /// </summary>
-public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUserService currentUser) : IAsyncResultFilter
+public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUserService currentUser, IExportColumnMapRegistry maps) : IAsyncResultFilter
 {
     private static readonly Encoding Utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
 
@@ -30,7 +33,7 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
 
         if (!string.Equals(request.Query[ExportModeAccessor.FormatParameter], ExportModeAccessor.CsvFormat, StringComparison.OrdinalIgnoreCase)
             || !request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-            || !request.Path.Value!.Contains("/inventory/", StringComparison.OrdinalIgnoreCase)
+            || !(request.Path.Value!.Contains("/inventory/", StringComparison.OrdinalIgnoreCase) || request.Path.Value!.Contains("/pharmacy/", StringComparison.OrdinalIgnoreCase))
             || context.Result is not ObjectResult { Value: { } value } objectResult
             || objectResult.StatusCode is >= 400)
         {
@@ -46,7 +49,8 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
             return;
         }
 
-        var (name, csv) = Serialise(rows, request.Path.Value!);
+        var language = ExportLanguage.FromAcceptLanguage(request.Headers.AcceptLanguage.ToString());
+        var (name, csv) = Serialise(rows, request.Path.Value!, language);
 
         await auditService.RecordAsync(
             AuditEventTypes.InventoryExport, AuditResults.Success,
@@ -80,16 +84,22 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
         return null;
     }
 
-    private static (string Name, string Csv) Serialise(IReadOnlyList<object> rows, string path)
+    private (string Name, string Csv) Serialise(IReadOnlyList<object> rows, string path, string language)
     {
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var name = segments.SkipWhile(s => !s.Equals("inventory", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "export";
+        var name = segments
+            .SkipWhile(s => !s.Equals("inventory", StringComparison.OrdinalIgnoreCase) && !s.Equals("pharmacy", StringComparison.OrdinalIgnoreCase))
+            .Skip(1).FirstOrDefault() ?? "export";
 
         var builder = new StringBuilder();
         var rowType = rows.FirstOrDefault()?.GetType();
 
         if (rowType is null)
             return (name, string.Empty);
+
+        // The mapped path: the page's columns, in the reader's language.
+        if (maps.For(rowType) is { } map)
+            return (name, CsvExportWriter.Write(rows, map, language));
 
         var columns = rowType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.GetIndexParameters().Length == 0 && IsScalar(p.PropertyType))

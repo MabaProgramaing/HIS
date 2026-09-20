@@ -8,6 +8,11 @@ import Aura from '@primeuix/themes/aura';
  * blue. Also carries a handful of component-level refinements (rounding, shadows, tab/dialog
  * chrome) applied once here so every screen using p-tabs/p-dialog/p-button/p-table picks them up
  * automatically, instead of each page re-styling PrimeNG defaults on its own.
+ *
+ * Dark mode (HIS-070): PrimeNG switches on the same `[data-theme="dark"]` attribute tokens.scss
+ * keys on, and each scheme's surface scale is the token palette (bg / surface / border / text) so
+ * a p-dialog and a gl-card sit on the same grey. Density: the cell and control paddings below read
+ * the density tokens, so `[data-density="compact"]` tightens PrimeNG with everything else.
  */
 export const GreenLandPreset = definePreset(Aura, {
   semantic: {
@@ -24,6 +29,40 @@ export const GreenLandPreset = definePreset(Aura, {
       900: '#134e4a',
       950: '#042f2e',
     },
+    colorScheme: {
+      light: {
+        surface: {
+          0: '#ffffff',
+          50: '#f8fafc',
+          100: '#f1f5f4',
+          200: '#e2e8e7',
+          300: '#cbd5d4',
+          400: '#8a9594',
+          500: '#657271',
+          600: '#5f6b6a',
+          700: '#3f4c4a',
+          800: '#233230',
+          900: '#10201e',
+          950: '#0a1614',
+        },
+      },
+      dark: {
+        surface: {
+          0: '#ffffff',
+          50: '#eef5f4',
+          100: '#9db3b0',
+          200: '#889c9a',
+          300: '#2f524e',
+          400: '#234340',
+          500: '#1a302d',
+          600: '#142725',
+          700: '#142725',
+          800: '#0f1e1c',
+          900: '#0f1e1c',
+          950: '#0a1614',
+        },
+      },
+    },
     borderRadius: {
       none: '0',
       xs: '0.25rem',
@@ -38,7 +77,7 @@ export const GreenLandPreset = definePreset(Aura, {
       root: {
         borderRadius: '0.5rem',
         paddingX: '1rem',
-        paddingY: '0.55rem',
+        paddingY: 'var(--gl-control-padding-y)',
         raisedShadow: '0 2px 4px rgb(15 40 37 / 0.08), 0 1px 2px rgb(15 40 37 / 0.06)',
       },
     },
@@ -71,10 +110,10 @@ export const GreenLandPreset = definePreset(Aura, {
     },
     datatable: {
       headerCell: {
-        padding: '0.75rem 1rem',
+        padding: 'var(--gl-table-cell-padding-y) var(--gl-table-cell-padding-x)',
       },
       bodyCell: {
-        padding: '0.7rem 1rem',
+        padding: 'var(--gl-table-cell-padding-y) var(--gl-table-cell-padding-x)',
       },
     },
     tag: {
@@ -87,7 +126,7 @@ export const GreenLandPreset = definePreset(Aura, {
       root: {
         borderRadius: '0.5rem',
         paddingX: '0.75rem',
-        paddingY: '0.55rem',
+        paddingY: 'var(--gl-control-padding-y)',
       },
     },
     select: {

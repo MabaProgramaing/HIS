@@ -1,0 +1,108 @@
+.gl-reports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.gl-reports__muted {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+}
+
+.gl-reports__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.gl-reports__area {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-reports__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.gl-reports__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-4);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-sm);
+}
+
+.gl-reports__title {
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-reports__description {
+  flex: 1;
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+// Saved filters: each a chip that runs the report with it; the cross deletes.
+.gl-reports__filters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.gl-reports__filter {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  overflow: hidden;
+}
+
+.gl-reports__filter-run,
+.gl-reports__filter-delete {
+  border: 0;
+  background: transparent;
+  color: var(--gl-color-text);
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+.gl-reports__filter-run {
+  padding: var(--gl-space-1) var(--gl-space-2) var(--gl-space-1) var(--gl-space-3);
+}
+
+.gl-reports__filter-delete {
+  padding: 0 var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-reports__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+  margin-top: var(--gl-space-1);
+}

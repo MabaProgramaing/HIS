@@ -110,6 +110,27 @@
   gap: var(--gl-space-3);
 }
 
+.dashboard__tiles-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.dashboard__wizard-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .dashboard__tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));

@@ -6,6 +6,7 @@ import { CommandPaletteConfig, PaletteCommand } from '@greenland/his-shared';
  * command out of a palette whose owner could not act on it.
  */
 export const PHARMACY_COMMANDS: PaletteCommand[] = [
+  { id: 'go-handheld', label: 'Handheld', labelKey: 'palette.cmd.goHandheld', icon: 'pi-mobile', route: '/handheld', keywords: ['scan', 'scanner', 'pick', 'delivery', 'count'] },
   { id: 'go-board', label: 'Dispensing board', labelKey: 'palette.cmd.goBoard', icon: 'pi-th-large', route: '/queue/board', keywords: ['kanban', 'queue', 'pipeline'] },
   { id: 'go-queue', label: 'Queue (table)', labelKey: 'palette.cmd.goQueue', icon: 'pi-list-check', route: '/queue', keywords: ['worklist', 'orders'] },
   { id: 'go-cycle-fill', label: 'Cycle fill', labelKey: 'palette.cmd.goCycleFill', icon: 'pi-sync', route: '/cycle-fill', keywords: ['ward', 'fill'], permission: 'pharmacy:dispensing:dispense' },

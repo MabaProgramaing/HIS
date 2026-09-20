@@ -730,6 +730,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
 
+    public DbSet<SavedReportFilter> SavedReportFilters => Set<SavedReportFilter>();
+    public DbSet<UserUiPreference> UserUiPreferences => Set<UserUiPreference>();
+
     public DbSet<WorkflowEntityType> WorkflowEntityTypes => Set<WorkflowEntityType>();
 
     public DbSet<ClinicalCatalog> ClinicalCatalogs => Set<ClinicalCatalog>();

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
-import { TranslateService } from '@ngx-translate/core';
+import { ModuleNavComponent, ModuleNavItem, SCAN_TERMINATORS, isScanTerminator } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { PharmacyScannerModeService } from '../handheld/scanner-mode.service';
 
 interface PharmacyNavEntry {
   key: string;
@@ -20,8 +21,32 @@ interface PharmacyNavEntry {
 @Component({
   selector: 'his-pharmacy-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModuleNavComponent],
+  imports: [ModuleNavComponent, TranslatePipe],
+  styleUrl: './pharmacy-nav.component.scss',
   template: `
+    <!-- Above the nav, once per module (HIS-067, the HIS-038 toggle for pharmacy): whether this device
+         is a handheld, and while it is, how its wedge ends a code (HIS-050). -->
+    <button
+      type="button"
+      class="pharmacy-scanner-toggle"
+      [class.pharmacy-scanner-toggle--on]="scannerMode.enabled()"
+      [attr.aria-pressed]="scannerMode.enabled()"
+      (click)="scannerMode.toggle()"
+    >
+      <i class="pi pi-barcode" aria-hidden="true"></i>
+      <span>{{ 'handheld.modeToggle' | translate }}</span>
+      <span class="pharmacy-scanner-toggle__state">{{ (scannerMode.enabled() ? 'handheld.modeOn' : 'handheld.modeOff') | translate }}</span>
+    </button>
+    @if (scannerMode.enabled()) {
+      <label class="pharmacy-scanner-terminator">
+        <span>{{ 'handheld.terminator.label' | translate }}</span>
+        <select class="pharmacy-scanner-terminator__select" [value]="scannerMode.terminator()" (change)="onTerminatorChange($event)">
+          @for (option of terminators; track option) {
+            <option [value]="option" [selected]="option === scannerMode.terminator()">{{ 'handheld.terminator.' + option | translate }}</option>
+          }
+        </select>
+      </label>
+    }
     <gl-module-nav
       [items]="items()"
       [searchPlaceholder]="searchText().placeholder"
@@ -32,9 +57,12 @@ interface PharmacyNavEntry {
 })
 export class PharmacyNavComponent {
   private readonly translate = inject(TranslateService);
+  protected readonly scannerMode = inject(PharmacyScannerModeService);
+  protected readonly terminators = SCAN_TERMINATORS;
 
   private readonly staticItems: PharmacyNavEntry[] = [
     { key: 'nav.dashboard', icon: 'pi-home', routerLink: '/dashboard', groupKey: 'navGroup.overview' },
+    { key: 'nav.handheld', icon: 'pi-mobile', routerLink: '/handheld' },
     { key: 'nav.queue', icon: 'pi-list-check', routerLink: '/queue' },
     { key: 'nav.cycleFill', icon: 'pi-sync', routerLink: '/cycle-fill' },
     { key: 'nav.patientMedications', icon: 'pi-user', routerLink: '/patient-medications' },
@@ -44,6 +72,7 @@ export class PharmacyNavComponent {
     { key: 'nav.shortages', icon: 'pi-exclamation-triangle', routerLink: '/shortages' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
+    { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },
 
     { key: 'nav.medications', icon: 'pi-book', routerLink: '/medications', groupKey: 'navGroup.catalog' },
     { key: 'nav.products', icon: 'pi-box', routerLink: '/products' },
@@ -66,6 +95,13 @@ export class PharmacyNavComponent {
       group: entry.groupKey ? this.translate.instant(entry.groupKey) : undefined,
     }));
   });
+
+  protected onTerminatorChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (isScanTerminator(value)) {
+      this.scannerMode.setTerminator(value);
+    }
+  }
 
   protected readonly searchText = computed(() => {
     this.translate.currentLang();

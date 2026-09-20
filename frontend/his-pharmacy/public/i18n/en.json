@@ -20,7 +20,14 @@
     "english": "English",
     "arabic": "Arabic",
     "readOnlyNotice": "You have read-only access to this screen.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "switchTheme": "Switch theme",
+    "switchToLightMode": "Following the system — switch to light mode",
+    "switchToDarkMode": "Switch to dark mode",
+    "switchToSystemTheme": "Follow the system theme",
+    "switchDensity": "Switch density",
+    "switchToCompact": "Switch to compact spacing",
+    "switchToComfortable": "Switch to comfortable spacing"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -41,7 +48,9 @@
     "recalls": "Recalls",
     "analytics": "Analytics",
     "patientMedications": "Patient medications",
-    "cycleFill": "Cycle fill"
+    "cycleFill": "Cycle fill",
+    "reportsHub": "Reports",
+    "handheld": "Handheld"
   },
   "navGroup": {
     "overview": "Overview",
@@ -970,7 +979,8 @@
     "substituted": "Substituted",
     "noOrders": "No requests for this patient.",
     "noDispenses": "Nothing has been dispensed to this patient yet.",
-    "loadError": "The patient medication list could not be loaded."
+    "loadError": "The patient medication list could not be loaded.",
+    "openProfile": "Open full profile"
   },
   "labels": {
     "title": "Dispense labels",
@@ -991,7 +1001,8 @@
     "noDispense": "This order has no dispense to print labels for.",
     "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
     "loadError": "The labels could not be loaded.",
-    "nextOrder": "Next order"
+    "nextOrder": "Next order",
+    "pickByScan": "Pick by scan"
   },
   "parameters": {
     "title": "Patient parameters",
@@ -1127,7 +1138,8 @@
       "goRecalls": "Recalls",
       "newMedication": "New medication",
       "goFormulary": "Formulary",
-      "goAnalytics": "Analytics"
+      "goAnalytics": "Analytics",
+      "goHandheld": "Go to handheld"
     }
   },
   "notifications": {
@@ -1157,6 +1169,138 @@
       "sla-reminder": "SLA reminders",
       "escalation": "Escalations",
       "system": "System"
+    }
+  },
+  "profile": {
+    "loadError": "The patient profile could not be loaded.",
+    "dob": "born",
+    "flags": {
+      "title": "Before you touch anything",
+      "allergies": "Allergies",
+      "alerts": "Decision-support alerts",
+      "medications": "Medications to watch",
+      "restricted": "Restricted antimicrobial",
+      "none": "None on file",
+      "cdsUnavailable": "Decision support is unavailable: the knowledge base holds no active rules, so no interaction, allergy or dose check has run."
+    },
+    "pending": {
+      "title": "In the pipeline",
+      "openInQueue": "Open in queue",
+      "empty": "Nothing pending for this patient."
+    },
+    "timeline": {
+      "title": "Timeline",
+      "filters": "Timeline filters",
+      "from": "From",
+      "to": "To",
+      "empty": "Nothing recorded for this patient in this window.",
+      "loadMore": "Load more"
+    },
+    "kinds": {
+      "order": "Order",
+      "verification": "Verification",
+      "clarification": "Clarification",
+      "dispense": "Dispense",
+      "delivery": "Delivery",
+      "reversal": "Reversal",
+      "return": "Return",
+      "intervention": "Intervention"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every report in one place: run it, keep your filters, export it in either language, or print it.",
+    "loading": "Loading…",
+    "loadError": "The report catalogue could not be loaded.",
+    "empty": "No reports are available to you.",
+    "savedFilters": "Saved filters",
+    "run": "Run",
+    "print": "Print",
+    "toolbar": "Report actions",
+    "saveFilters": "Save filters",
+    "saveFiltersHint": "The filters currently in the address bar are kept under this name.",
+    "filterName": "Name",
+    "filtersSaved": "Filters saved.",
+    "saveFailed": "The filters could not be saved.",
+    "deleteFilter": "Delete saved filter",
+    "deleteFailed": "The saved filter could not be deleted.",
+    "exportReady": "The export is ready.",
+    "exportFailed": "The export could not be produced.",
+    "areas": {
+      "stock": "Stock",
+      "master-data": "Master data",
+      "procurement": "Procurement",
+      "control": "Control",
+      "analytics": "Analytics",
+      "clinical": "Clinical"
+    }
+  },
+  "handheld": {
+    "title": "Handheld",
+    "hubSubtitle": "Scan to begin",
+    "hubPrompt": "Scan a dispense label, a manifest or a register location",
+    "scanPrompt": "Scan",
+    "scanPlaceholder": "Waiting for a scan…",
+    "back": "Back",
+    "progress": "Progress",
+    "nextExpected": "Next",
+    "allDone": "All done",
+    "done": "Done",
+    "unknownCode": "That code is not a dispense label, a manifest or a register location.",
+    "modeToggle": "Scanner mode",
+    "modeOn": "On",
+    "modeOff": "Off",
+    "terminator": {
+      "label": "Wedge ends a code with",
+      "enter": "Enter",
+      "tab": "Tab",
+      "both": "Enter or Tab",
+      "timeout": "Silence (no suffix)"
+    },
+    "pick": {
+      "title": "Pick a dispense",
+      "hubHint": "Scan any label of the dispense, or open it from the queue",
+      "prompt": "Scan each line's label",
+      "noLines": "This dispense has no lines.",
+      "otherDispense": "That label belongs to dispense {{number}}.",
+      "labels": "Labels"
+    },
+    "delivery": {
+      "title": "Ward delivery",
+      "hubHint": "Scan the manifest, then each dispense on the ward",
+      "promptManifest": "Scan the manifest",
+      "promptLine": "Scan each dispense label",
+      "empty": "Scan a manifest to begin.",
+      "delivered": "{{count}} of {{total}} delivered",
+      "opened": "Manifest opened: {{count}} dispense(s)",
+      "manifestFirst": "Scan the manifest first.",
+      "notInManifest": "That dispense is not on this manifest.",
+      "alreadyDelivered": "Already delivered",
+      "receivedBy": "Received by (nurse)",
+      "confirm": "Confirm delivery ({{count}})",
+      "confirmed": "{{count}} dispense(s) marked delivered.",
+      "failed": "Delivery could not be confirmed. The manifest was re-read.",
+      "note": "Handheld delivery {{key}}"
+    },
+    "count": {
+      "title": "Controlled-drug count",
+      "hubHint": "Scan the register location on the cupboard",
+      "prompt": "Scan the register location",
+      "empty": "Scan a register location to begin.",
+      "notALocation": "That code is not a register location.",
+      "notControlled": "This location is not set up for controlled drugs.",
+      "noProducts": "The register holds nothing at this location.",
+      "expected": "Expected {{balance}}",
+      "counted": "Counted",
+      "countedAs": "counted {{counted}} ({{variance}})",
+      "witness": "Witness",
+      "variance": "Variance {{value}}",
+      "save": "Record count",
+      "balanced": "Count recorded: balanced.",
+      "discrepant": "Count recorded with a variance of {{value}}; a discrepancy has been opened.",
+      "failed": "The count could not be recorded.",
+      "note": "Handheld count at {{code}}",
+      "register": "Register"
     }
   }
 }

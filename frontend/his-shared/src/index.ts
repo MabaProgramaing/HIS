@@ -44,6 +44,8 @@ export * from './lib/services/language/language.service';
 export * from './lib/services/language/localized-name.pipe';
 export * from './lib/services/permission/permission.service';
 export * from './lib/services/theme/theme.service';
+export * from './lib/services/theme/density.service';
+export * from './lib/services/theme/user-preferences.service';
 
 // Layout
 export * from './lib/layout/app-shell-layout.component';
@@ -57,6 +59,8 @@ export * from './lib/ui/button/button.component';
 export * from './lib/ui/input/input.component';
 export * from './lib/ui/autocomplete/autocomplete.component';
 export * from './lib/ui/scan-input/scan-input.directive';
+export * from './lib/ui/scan-input/scan-focus.service';
+export * from './lib/ui/scan-input/scan-feedback.service';
 export * from './lib/ui/facility-context/facility-context.component';
 export * from './lib/services/facility-context/facility-context.service';
 export * from './lib/services/facility-context/facility-context.interceptor';
@@ -82,6 +86,12 @@ export * from './lib/ui/notifications/notification.models';
 export * from './lib/ui/notifications/notification.service';
 export * from './lib/ui/notifications/notification-bell.component';
 export * from './lib/ui/notifications/notification-preferences.component';
+export * from './lib/ui/timeline/timeline.component';
+export * from './lib/ui/compare-table/compare-table.component';
+export * from './lib/ui/reports/reports.service';
+export * from './lib/ui/reports/reports-hub.component';
+export * from './lib/ui/reports/report-toolbar.component';
+export * from './lib/http/language.interceptor';
 export * from './lib/ui/printable-document/printable-document.component';
 export * from './lib/ui/status-badge.util';
 
