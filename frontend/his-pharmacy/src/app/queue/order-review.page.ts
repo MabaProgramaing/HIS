@@ -25,6 +25,8 @@ import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
 import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { PharmacyAvailabilityComponent } from '../stock/availability.component';
+import { EligibleLotAvailability } from '../stock/stock.models';
 import {
   Dispense,
   DispensableLot,
@@ -108,6 +110,7 @@ interface IssueRow {
     RouterLink,
     PharmacyNavComponent,
     NotifyIndicatorComponent,
+    PharmacyAvailabilityComponent,
     PharmacyLookupComponent,
     AutoCompleteModule,
     ButtonModule,
@@ -502,6 +505,21 @@ interface IssueRow {
               <p-button icon="pi pi-question-circle" [text]="true" [label]="'review.raiseClarification' | translate" (onClick)="clarifyVisible.set(true)" />
             }
           </section>
+
+          @if (canSeeStock() && selectedLocationId() && (selectedProductId() || order()?.medicationConceptId)) {
+            <section class="review__section review__section--stock">
+              <h2>{{ 'stock.availabilityTitle' | translate }}</h2>
+              <p class="review__hint">{{ 'stock.availabilityHint' | translate }}</p>
+              <his-pharmacy-availability
+                [locationId]="selectedLocationId()!"
+                [productId]="selectedProductId()"
+                [conceptId]="selectedProductId() ? null : order()?.medicationConceptId ?? null"
+                [selectable]="!!selectedProductId()"
+                [refreshToken]="availabilityRefresh()"
+                (lotSelected)="onAvailabilityLotSelected($event)"
+              />
+            </section>
+          }
 
           @if (order()?.isVerifiedForCurrentVersion && canDispense()) {
             <section class="review__section">
@@ -1098,6 +1116,9 @@ export class OrderReviewPage {
   protected readonly selectedLocationId = signal<string | null>(null);
   protected readonly selectedProductId = signal<string | null>(null);
   protected readonly selectedLotId = signal<string | null>(null);
+  /** Bumped after a dispense so the availability panel re-reads the ledger (HIS-072). */
+  protected readonly availabilityRefresh = signal(0);
+  protected readonly canSeeStock = computed(() => this.permissionService.hasPermission('pharmacy:stock:read'));
   protected readonly quantity = signal<number | null>(null);
 
   protected readonly verifying = signal(false);
@@ -1359,6 +1380,11 @@ export class OrderReviewPage {
   protected onLocationChange(locationId: string | null): void {
     this.selectedLocationId.set(locationId);
     this.loadLots();
+  }
+
+  /** A lot picked on the availability panel is the lot to dispense from -- the same choice the lot table offers. */
+  protected onAvailabilityLotSelected(lot: EligibleLotAvailability): void {
+    this.selectedLotId.set(lot.stockLotId);
   }
 
   protected onProductChange(productId: string | null): void {
@@ -1770,6 +1796,7 @@ export class OrderReviewPage {
           this.dispensing.set(false);
           this.quantity.set(null);
           this.selectedLotId.set(null);
+          this.availabilityRefresh.update((n) => n + 1);
           this.checker.set(null);
           this.substituting.set(false);
           this.selectedAlternativeConceptId.set(null);

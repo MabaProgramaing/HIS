@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  AvailabilityPanelComponent,
   LocalizedNamePipe,
   PermissionService,
   SkeletonComponent,
@@ -18,6 +19,7 @@ import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
+import { PharmacyAvailabilityService, PharmacyItemAvailability } from './pharmacy-availability.service';
 
 export type Item360Tab = 'overview' | 'lots' | 'movements' | 'suppliers' | 'documents';
 
@@ -79,6 +81,7 @@ export function parseTab(value: string | null): Item360Tab {
     DatePipe,
     DecimalPipe,
     RouterLink,
+    AvailabilityPanelComponent,
     InventoryPageComponent,
     LocalizedNamePipe,
     SkeletonComponent,
@@ -227,6 +230,31 @@ export function parseTab(value: string | null): Item360Tab {
                     }
                   </section>
                 </div>
+
+                @if (pharmacyAvailability(); as pharmacy) {
+                  <section class="item-360__panel" aria-labelledby="item-360-pharmacy">
+                    <h2 class="inventory-section-title" id="item-360-pharmacy">{{ 'item360.pharmacy.title' | translate }}</h2>
+                    <p class="item-360__muted">{{ 'item360.pharmacy.hint' | translate }}</p>
+                    @if (pharmacy.length === 0) {
+                      <p class="item-360__muted">{{ 'item360.pharmacy.none' | translate }}</p>
+                    }
+                    <div class="item-360__pharmacy">
+                      @for (location of pharmacy; track location.pharmacyLocationId) {
+                        @for (product of location.products; track product.medicationProductId) {
+                          <gl-availability-panel
+                            [title]="location.locationNameEn + ' · ' + (product.brandNameEn | localizedName: product.brandNameAr)"
+                            [quantities]="product.quantities"
+                            [unit]="product.stockUnitName"
+                            [dispensingUnit]="product.dispensingUnitName"
+                            [lots]="pharmacyService.toLots(product)"
+                            [alternatives]="pharmacyService.toAlternatives(product)"
+                            [labels]="pharmacyLabels"
+                          />
+                        }
+                      }
+                    </div>
+                  </section>
+                }
 
                 @if (data.recalls.length) {
                   <section class="item-360__panel item-360__panel--recall" aria-labelledby="item-360-recalls">
@@ -385,6 +413,10 @@ export class Item360Page {
   private readonly itemService = inject(ItemService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
+  protected readonly pharmacyService = inject(PharmacyAvailabilityService);
+  protected readonly pharmacyLabels = this.pharmacyService.panelLabels();
+  /** Null until the pharmacy answered (or the item is not a drug / the user may not see pharmacy stock). */
+  protected readonly pharmacyAvailability = signal<PharmacyItemAvailability[] | null>(null);
 
   protected readonly tabs = ITEM_360_TABS;
   protected readonly expiringWithinDays = 90;
@@ -494,6 +526,22 @@ export class Item360Page {
     return route.startsWith('/inventory/') ? route.slice('/inventory'.length) : route;
   }
 
+  /**
+   * Item 360 for a medication also shows what each pharmacy location can dispense (HIS-072). Asked
+   * only for drug items and only of a user who holds the pharmacy stock permission; a failure
+   * (the pharmacy module absent, say) leaves the section out rather than the page broken.
+   */
+  private loadPharmacyAvailability(itemId: string, isDrug: boolean): void {
+    if (!isDrug || !this.permissionService.hasPermission('pharmacy:stock:read')) {
+      return;
+    }
+
+    this.pharmacyService.forItem(itemId).subscribe({
+      next: (rows) => this.pharmacyAvailability.set(rows),
+      error: () => this.pharmacyAvailability.set(null),
+    });
+  }
+
   protected load(): void {
     const id = this.itemId();
     if (!id) {
@@ -501,10 +549,12 @@ export class Item360Page {
     }
     this.loading.set(true);
     this.loadError.set(false);
+    this.pharmacyAvailability.set(null);
     this.itemService.get360(id, 50, this.expiringWithinDays).subscribe({
       next: (data) => {
         this.data.set(data);
         this.loading.set(false);
+        this.loadPharmacyAvailability(data.item.id, data.item.type === 'Drug');
       },
       error: () => {
         this.loadError.set(true);

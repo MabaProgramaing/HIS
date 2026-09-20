@@ -78,6 +78,21 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./shortages/shortage-board.page').then((m) => m.ShortageBoardPage),
       },
       {
+        path: 'worklists/low-stock',
+        data: { kind: 'LowStock' },
+        loadComponent: () => import('./stock/worklist.page').then((m) => m.PharmacyWorklistPage),
+      },
+      {
+        path: 'worklists/near-expiry',
+        data: { kind: 'NearExpiry' },
+        loadComponent: () => import('./stock/worklist.page').then((m) => m.PharmacyWorklistPage),
+      },
+      {
+        path: 'worklists/stock-out',
+        data: { kind: 'StockOut' },
+        loadComponent: () => import('./stock/worklist.page').then((m) => m.PharmacyWorklistPage),
+      },
+      {
         path: 'recalls',
         loadComponent: () => import('./recalls/recalls.page').then((m) => m.RecallsPage),
       },

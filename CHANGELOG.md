@@ -3,6 +3,47 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-072 · Pharmacy stock availability by location, straight from Inventory, and the three stock worklists · 2026-09-20
+
+- **Availability panel** (`GET /pharmacy/locations/{id}/availability?conceptId=|productId=`): for
+  each product of a medication at a pharmacy location, the six figures spec §8.1/§9 name —
+  available, reserved, quarantined, damaged, expired, in transit — read from Inventory's balance,
+  lot and transfer read models (a recall-blocked lot counts as quarantined, a lot past its date as
+  expired, a dispatched-not-received transfer inbound as in transit); the eligible lots in FEFO
+  order with expiry, manufacturer and a near-expiry mark; and the other pharmacy locations holding
+  eligible stock, limited to the caller's facility when the scope behaviour restricts them. A
+  30-second read-through cache (`IPharmacyAvailabilityCache`) that every Inventory stock event
+  invalidates. `GET /pharmacy/stock/items/{itemId}/availability` gives Item 360 the same per
+  location. Nothing here writes a quantity (§9).
+- **Worklists as an event-fed projection** (`PharmacyStockWorklistItem`): `PharmacyStockWorklistProjector`
+  subscribes to the Inventory integration events (issue, return, transfer, receipt, adjustment,
+  quarantine, reservation, expiry, recall, count…) and re-evaluates the item/warehouse each names —
+  low stock (available ≤ Inventory reorder point, > 0), near expiry (one line per available lot
+  inside `Pharmacy:NearExpiryWorklistDays`, default 90), stock-out with open demand (nothing
+  usable while pharmacy orders for the medication wait at the location). Lines open, re-measure and
+  resolve — never delete — so the list also says how long a shortage lasted. Re-evaluation recomputes
+  state, so a redelivered event is harmless. `GET /pharmacy/stock/worklists/{low-stock|near-expiry|stock-out}`
+  and `GET /pharmacy/stock/worklists` (counts).
+- New permission `pharmacy:stock:read` (Pharmacist, Technician, Manager); `PharmacyOptions.NearExpiryWorklistDays`;
+  migration `20260920192711_AddPharmacyStockWorklistItems`.
+- Frontend: `gl-availability-panel` in his-shared (presentational, read-only: six figures, FEFO
+  lot table with an optional pick, alternatives, skeletons while loading, compact form); pharmacy
+  `his-pharmacy-availability` (fetch + product switch) on the **order review** (picking a lot there
+  selects it for the dispense; re-reads after a dispense), a compact line on every **queue board
+  card**, and three **worklist pages** (`/worklists/low-stock`, `/near-expiry`, `/stock-out`) with
+  location filter, resolved history and an expandable panel per line; **Item 360** in his-inventory
+  shows the pharmacy panel per location for drug items when the user holds `pharmacy:stock:read`.
+- Tests: `PharmacyAvailabilityTests` (six figures split; quarantined/recalled lot excluded; in-transit
+  counted; other locations respect the facility scope; cache serves for 30 s until a stock event)
+  and `PharmacyWorklistTests` (low stock opens/resolves on events and ignores a redelivery; stock-out
+  needs and counts open demand; near expiry is per lot and resolves when the lot is gone; facility
+  and location filters; an unrelated event touches nothing); shared panel spec (4), pharmacy
+  availability component spec (3), Item 360 spec extended.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~PharmacyAvailability|~PharmacyWorklist` 9/9; `~PharmacyRoleModel|~Permission` 70/70;
+  his-pharmacy 54/54, his-inventory 101/101, his-shared 107/107, lint clean, production builds
+  645.43 kB / 664.82 kB.
+
 ## HIS-071 · Dispensing unit conversions, preferred product per facility, substitution groups as reference data, one medication picker · 2026-09-20
 
 - A product now declares its whole unit ladder: package unit, dispensing unit and **administration

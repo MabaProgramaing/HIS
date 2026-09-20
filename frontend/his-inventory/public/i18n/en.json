@@ -3207,6 +3207,30 @@
         "purchase-order": "Purchase order",
         "asn": "Shipment notice"
       }
+    },
+    "pharmacy": {
+      "title": "Pharmacy availability",
+      "hint": "What each pharmacy location can dispense right now, as the pharmacy module reads it from this ledger.",
+      "none": "No pharmacy location holds this item.",
+      "panel": {
+        "available": "Available",
+        "reserved": "Reserved",
+        "quarantined": "Quarantined",
+        "damaged": "Damaged",
+        "expired": "Expired",
+        "inTransit": "In transit",
+        "lots": "Eligible lots (FEFO)",
+        "lot": "Lot",
+        "expiry": "Expiry",
+        "manufacturer": "Manufacturer",
+        "quantity": "Available",
+        "fefo": "FEFO",
+        "nearExpiry": "Near expiry",
+        "noLots": "No eligible lot at this location.",
+        "alternatives": "Also held at",
+        "noAlternatives": "No other pharmacy location holds eligible stock.",
+        "asOf": "As of"
+      }
     }
   },
   "reports": {

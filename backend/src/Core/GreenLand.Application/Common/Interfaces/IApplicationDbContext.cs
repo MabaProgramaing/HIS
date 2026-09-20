@@ -839,6 +839,8 @@ public interface IApplicationDbContext
 
     DbSet<MedicationProductFacilityPreference> MedicationProductFacilityPreferences { get; }
 
+    DbSet<PharmacyStockWorklistItem> PharmacyStockWorklistItems { get; }
+
 
     DbSet<FormularyEntry> FormularyEntries { get; }
 

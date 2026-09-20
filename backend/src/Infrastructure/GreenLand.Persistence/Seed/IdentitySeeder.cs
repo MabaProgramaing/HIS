@@ -597,6 +597,7 @@ public static class IdentitySeeder
         ("pharmacy:compounding:publish", "Publish or retire a compounding formula version -- only a published version may be produced from, so this is a governance grant."),
         ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
         ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
+        ("pharmacy:stock:read", "View real-time medication availability by pharmacy location (available, reserved, quarantined, damaged, expired, in transit), eligible lots, alternative locations and the low-stock, near-expiry and stock-out worklists -- read only; on-hand quantities are Inventory's to edit."),
         ("pharmacy:shortages:read", "View the medication shortage board and its alternatives."),
         ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
         ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
@@ -822,6 +823,7 @@ public static class IdentitySeeder
              "pharmacy:interventions:read", "pharmacy:interventions:record",
              "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
              "pharmacy:compounding:read", "pharmacy:compounding:release",
+             "pharmacy:stock:read",
              "pharmacy:shortages:read", "pharmacy:recalls:read", "pharmacy:analytics:read",
              "pharmacy:alerts:read"]),
 
@@ -838,6 +840,7 @@ public static class IdentitySeeder
              "pharmacy:returns:read",
              "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
              "pharmacy:compounding:read", "pharmacy:compounding:prepare",
+             "pharmacy:stock:read",
              "pharmacy:shortages:read", "pharmacy:recalls:read"]),
 
         // Governs: the medication catalogue, products, locations, formulary and substitution rules,
@@ -856,7 +859,7 @@ public static class IdentitySeeder
              "pharmacy:dispensing:read", "pharmacy:returns:read", "pharmacy:interventions:read",
              "pharmacy:controlled:read", "pharmacy:controlled:investigate",
              "pharmacy:compounding:read", "pharmacy:compounding:author", "pharmacy:compounding:publish",
-             "pharmacy:analytics:read",
+             "pharmacy:analytics:read", "pharmacy:stock:read",
              "pharmacy:shortages:read", "pharmacy:shortages:manage",
              "pharmacy:recalls:read", "pharmacy:recalls:manage",
              "pharmacy:alerts:read",

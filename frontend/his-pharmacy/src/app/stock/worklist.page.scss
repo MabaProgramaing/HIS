@@ -1,0 +1,64 @@
+@use '../shared/pharmacy-page' as page;
+
+.worklist {
+  @include page.shell;
+}
+
+.worklist__header {
+  @include page.page-header;
+}
+
+.worklist__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.worklist__subtitle {
+  @include page.page-subtitle;
+}
+
+.worklist__switch {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.worklist__switch-link {
+  padding: var(--gl-space-1) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  color: var(--gl-color-text);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+}
+
+.worklist__switch-link--active {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-primary-soft);
+  color: var(--gl-color-primary);
+}
+
+.worklist__filters {
+  @include page.filter-bar;
+}
+
+.worklist__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.worklist__meta {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.worklist__num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.worklist__empty {
+  @include page.empty-state;
+}

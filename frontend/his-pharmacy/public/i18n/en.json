@@ -50,7 +50,10 @@
     "patientMedications": "Patient medications",
     "cycleFill": "Cycle fill",
     "reportsHub": "Reports",
-    "handheld": "Handheld"
+    "handheld": "Handheld",
+    "lowStock": "Low stock",
+    "nearExpiry": "Near expiry",
+    "stockOut": "Stock-outs"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1332,5 +1335,59 @@
     "hazardous": "Hazardous",
     "lasa": "LASA",
     "nonFormulary": "Non-formulary"
+  },
+  "stock": {
+    "loadError": "Could not load stock availability.",
+    "noProduct": "No dispensable product is linked to this medication.",
+    "allLocations": "All pharmacy locations",
+    "includeResolved": "Include resolved lines",
+    "showAvailability": "Show availability",
+    "reorderPoint": "Reorder point",
+    "openDemand": "Open orders · quantity",
+    "since": "Since",
+    "open": "Open",
+    "resolved": "Resolved",
+    "daysLeft": "{{days}} d",
+    "availabilityTitle": "Stock at this location",
+    "availabilityHint": "Read straight from Inventory; nothing here changes a quantity.",
+    "panel": {
+      "available": "Available",
+      "reserved": "Reserved",
+      "quarantined": "Quarantined",
+      "damaged": "Damaged",
+      "expired": "Expired",
+      "inTransit": "In transit",
+      "lots": "Eligible lots (FEFO)",
+      "lot": "Lot",
+      "expiry": "Expiry",
+      "manufacturer": "Manufacturer",
+      "quantity": "Available",
+      "fefo": "FEFO",
+      "nearExpiry": "Near expiry",
+      "noLots": "No eligible lot at this location.",
+      "alternatives": "Also held at",
+      "noAlternatives": "No other pharmacy location holds eligible stock.",
+      "asOf": "As of"
+    },
+    "worklists": {
+      "LowStock": {
+        "title": "Low stock",
+        "short": "Low stock",
+        "subtitle": "Medications at or below their Inventory reorder point at a pharmacy location, kept current by Inventory's stock events.",
+        "empty": "Nothing is below its reorder point."
+      },
+      "NearExpiry": {
+        "title": "Near expiry",
+        "short": "Near expiry",
+        "subtitle": "Available lots whose expiry falls inside the policy window, one line per lot.",
+        "empty": "No lot is approaching expiry."
+      },
+      "StockOut": {
+        "title": "Stock-outs with open demand",
+        "short": "Stock-outs",
+        "subtitle": "Medications with nothing available while orders for them are waiting at the location.",
+        "empty": "No open order is waiting on empty stock."
+      }
+    }
   }
 }

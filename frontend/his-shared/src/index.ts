@@ -58,6 +58,7 @@ export * from './lib/layout/module-nav.component';
 export * from './lib/ui/button/button.component';
 export * from './lib/ui/input/input.component';
 export * from './lib/ui/autocomplete/autocomplete.component';
+export * from './lib/ui/availability-panel/availability-panel.component';
 export * from './lib/ui/scan-input/scan-input.directive';
 export * from './lib/ui/scan-input/scan-focus.service';
 export * from './lib/ui/scan-input/scan-feedback.service';

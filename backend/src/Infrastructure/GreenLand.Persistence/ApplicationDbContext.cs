@@ -836,6 +836,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<MedicationProductFacilityPreference> MedicationProductFacilityPreferences => Set<MedicationProductFacilityPreference>();
 
+    public DbSet<PharmacyStockWorklistItem> PharmacyStockWorklistItems => Set<PharmacyStockWorklistItem>();
+
 
     public DbSet<FormularyEntry> FormularyEntries => Set<FormularyEntry>();
 

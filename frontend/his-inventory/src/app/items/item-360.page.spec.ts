@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { Item360Page, coverTone, lotTone, movementLabelKey, parseTab } from './item-360.page';
 import { Item360, Item360Lot } from './item.models';
 import { ItemService } from './item.service';
+import { PharmacyAvailabilityService } from './pharmacy-availability.service';
 
 function lot(overrides: Partial<Item360Lot>): Item360Lot {
   return { lotId: 'l', lotNumber: 'LOT', expiryDate: null, daysUntilExpiry: null, isRecallBlocked: false, quantityOnHand: 1, warehouseCount: 1, ...overrides };
@@ -73,6 +74,7 @@ type PageInternals = {
  */
 describe('Item360Page', () => {
   const service = { get360: jest.fn() };
+  const pharmacy = { forItem: jest.fn(), panelLabels: () => ({}), toLots: () => [], toAlternatives: () => [] };
 
   function create(query: Record<string, string> = {}): PageInternals {
     TestBed.configureTestingModule({
@@ -81,6 +83,7 @@ describe('Item360Page', () => {
         provideRouter([]),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: ItemService, useValue: service },
+        { provide: PharmacyAvailabilityService, useValue: pharmacy },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         {
           provide: ActivatedRoute,
@@ -97,6 +100,7 @@ describe('Item360Page', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     service.get360.mockReturnValue(of(DATA));
+    pharmacy.forItem.mockReturnValue(of([]));
   });
 
   it('reads the item from the route once and pre-fills actions with the item and the first warehouse holding available stock', () => {
@@ -145,6 +149,18 @@ describe('Item360Page', () => {
     expect(coverTone('Unknown')).toBe('neutral');
     expect(movementLabelKey('Issue')).toBe('ledger.transactionTypes.outboundIssue');
     expect(movementLabelKey('Disposal')).toBe('Disposal');
+  });
+
+  it('asks the pharmacy what it can dispense only for a drug item (HIS-072)', () => {
+    create();
+    expect(pharmacy.forItem).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+
+    service.get360.mockReturnValue(of({ ...DATA, item: { ...DATA.item, type: 'Drug' } }));
+    pharmacy.forItem.mockReturnValue(of([{ pharmacyLocationId: 'loc-1', locationCode: 'OPD', locationNameEn: 'Outpatient', warehouseId: 'wh-a', asOf: '2026-06-01T08:00:00Z', products: [] }]));
+    const page = create() as unknown as { pharmacyAvailability: () => unknown[] | null };
+    expect(pharmacy.forItem).toHaveBeenCalledWith('item-1');
+    expect(page.pharmacyAvailability()?.length).toBe(1);
   });
 
   it('says so when the item cannot be loaded', () => {

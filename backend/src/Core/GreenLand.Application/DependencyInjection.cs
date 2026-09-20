@@ -93,6 +93,15 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.MedicationCatalog.IPharmacyUnitConversionService,
             GreenLand.Application.Features.Pharmacy.MedicationCatalog.PharmacyUnitConversionService>();
 
+        // Pharmacy stock read models (HIS-072): the availability cache is process-wide and short-lived;
+        // the worklist evaluator runs inside the event projector's scope.
+        services.AddSingleton<
+            GreenLand.Application.Features.Pharmacy.Stock.IPharmacyAvailabilityCache,
+            GreenLand.Application.Features.Pharmacy.Stock.PharmacyAvailabilityCache>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Stock.IPharmacyStockWorklistEvaluator,
+            GreenLand.Application.Features.Pharmacy.Stock.PharmacyStockWorklistEvaluator>();
+
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its

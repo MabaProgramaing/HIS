@@ -29,6 +29,13 @@ public sealed class PharmacyOptions
     /// </summary>
     public int DispenseReversalWindowHours { get; set; } = 24;
 
+    /// <summary>
+    /// How far ahead an available lot counts as near expiry on the pharmacy worklist and in the
+    /// availability panel (HIS-072, spec §9). Ninety days is the usual return-to-supplier window;
+    /// HIS-073 adds the per-order rule (remaining shelf life against treatment duration).
+    /// </summary>
+    public int NearExpiryWorklistDays { get; set; } = 90;
+
     /// <summary>How long an order may sit in each board stage before it is late, per priority (HIS-062).</summary>
     public QueueSlaOptions QueueSla { get; set; } = new();
 }

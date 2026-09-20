@@ -1,0 +1,189 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.gl-availability {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+}
+
+.gl-availability--compact {
+  padding: var(--gl-space-2);
+  gap: var(--gl-space-1);
+  border: 0;
+  background: transparent;
+}
+
+.gl-availability__title {
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-availability__subtitle {
+  margin: var(--gl-space-2) 0 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-availability__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--gl-space-2);
+  margin: 0;
+}
+
+.gl-availability--compact .gl-availability__figures {
+  grid-template-columns: repeat(6, auto);
+  justify-content: start;
+  gap: var(--gl-space-3);
+}
+
+.gl-availability__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-2);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-neutral-bg);
+
+  dt {
+    font-size: var(--gl-font-size-xs);
+    color: var(--gl-color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--gl-font-size-lg);
+    font-weight: var(--gl-font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.gl-availability--compact .gl-availability__figure {
+  padding: 0;
+  background: transparent;
+
+  dd {
+    font-size: var(--gl-font-size-sm);
+  }
+}
+
+.gl-availability__figure--available dd {
+  color: var(--gl-color-success-fg);
+}
+
+.gl-availability__figure--quarantined dd,
+.gl-availability__figure--expired dd,
+.gl-availability__figure--damaged dd {
+  color: var(--gl-color-danger-fg);
+}
+
+.gl-availability__figure--in-transit dd {
+  color: var(--gl-color-info-fg);
+}
+
+.gl-availability__unit {
+  margin-inline-start: var(--gl-space-1);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-normal);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-availability__scroll {
+  overflow-x: auto;
+}
+
+.gl-availability__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    font-weight: var(--gl-font-weight-semibold);
+    color: var(--gl-color-text-muted);
+  }
+}
+
+.gl-availability__num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-availability__lot--fefo {
+  background: var(--gl-color-success-bg);
+}
+
+.gl-availability__lot--near-expiry td:nth-child(2) {
+  color: var(--gl-color-warning-fg);
+}
+
+.gl-availability__lot--selectable {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--gl-color-surface-hover);
+    outline: none;
+  }
+}
+
+.gl-availability__mark {
+  margin-inline-start: var(--gl-space-1);
+  padding-inline: var(--gl-space-1);
+  border-radius: var(--gl-radius-sm);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.gl-availability__mark--fefo {
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
+.gl-availability__mark--near-expiry {
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.gl-availability__alternatives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--gl-font-size-sm);
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--gl-space-3);
+  }
+}
+
+.gl-availability__empty,
+.gl-availability__as-of {
+  margin: 0;
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
