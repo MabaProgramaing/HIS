@@ -905,6 +905,8 @@ public interface IApplicationDbContext
 
     DbSet<ReturnEligibilityPolicy> ReturnEligibilityPolicies { get; }
 
+    DbSet<DoseDisposition> DoseDispositions { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

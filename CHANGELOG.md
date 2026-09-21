@@ -3,6 +3,55 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-094 · Doses after preparation: the ward did not give it, so where did the medicine go · 2026-09-21
+
+- **The other half of a fact the EMR already records.** A ward marks a dose held, refused or missed
+  and the eMAR is complete. Pharmacy's record is not: the medicine for that dose left the pharmacy
+  and did not go into a patient. Until somebody says where it went, the dispensed quantity and the
+  ward drawer disagree — and §27's "BCMA failures should not silently alter Pharmacy dispense
+  records" is exactly that disagreement going unnoticed.
+- **Pharmacy does not write to the MAR.** The EMR owns it. This consumes `MedicationAdministrationRecorded`
+  through the inbox (source `emr`), keyed on the administration id, so a replayed event changes
+  nothing and a dose given late is a new message rather than one the guard swallows.
+- **A dose nobody dispensed is not pharmacy's problem.** Floor stock, a patient's own supply: there
+  is no pharmacy order behind it, so it is marked processed and never reaches the worklist. A
+  worklist full of rows nobody can act on is a worklist nobody opens.
+- **Delayed is deliberately not "not given".** A late dose is still going to be given. Including it
+  would fill the list with rows that resolve themselves — the other way a worklist stops being read.
+- **A dose is not chased the minute its time passes.** Wards give medicines in a round, so the
+  worklist takes a window (60 minutes by default, set on the screen). What is left after the round
+  is a real question.
+- **Four honest answers, and Outstanding is not one of them.** Returned (which must name the return
+  that moved the stock — HIS-093), wasted on the ward, the dispense reversed (HIS-056), or nothing
+  needed. Outstanding is where a dose starts, never something anybody decides; the screen refuses to
+  clear a row as returned on its own, because the return is what moves the stock.
+- **Three refusals on one order is a pattern, not an accident.** The order's dose summary says so —
+  counted per order, because "this patient refuses things" is a conversation and "this order has been
+  refused three times" is a prescribing question. The threshold is `Pharmacy:DoseReviewThreshold`.
+- **What is not built.** The worklist does not filter by ward from the screen (the query takes one;
+  nothing on the page sets it yet), the coded reason is carried through the command and nothing
+  offers the catalogue yet, and a dose recorded as returned still has to be linked from the returns
+  screen by hand — the return does not yet find the dose it came from.
+
+Backend: `Domain/Entities/Pharmacy/DoseDisposition.cs` (new: entity, `DoseDispositionAction`, and the
+`DoseReconciliation` rules); `Application/Features/Pharmacy/Doses/DoseDispositionFeature.cs` (new:
+inbox handler, worklist query, disposition command, order summary);
+`Persistence/Configurations/Pharmacy/DoseDispositionConfiguration.cs` (new);
+`Application/Common/Interfaces/IApplicationDbContext.cs`, `Persistence/ApplicationDbContext.cs`,
+`Features/Pharmacy/Verification/PatientParameterPolicy.cs` (`DoseReviewThreshold`),
+`Persistence/Seed/IdentitySeeder.cs` (`pharmacy:doses:read`, `pharmacy:doses:reconcile`);
+`API/Controllers/Pharmacy/PharmacyDosesController.cs` (new). Migration
+`20260921185824_AddDoseDispositions`.
+
+Frontend: `his-pharmacy/src/app/doses/*` (new: models, service, worklist page, the order-detail
+reconciliation panel as its own component so the review sheet keeps its budget, spec);
+`queue/order-review.page.ts`, `shared/pharmacy-nav.component.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~DoseDisposition|FullyQualifiedName~DoseReconciliation"`
+10/10, the whole `~Pharmacy` suite 440/440, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (78 specs).
+
 ## HIS-093 · Return eligibility: seven questions instead of two, a proposal with every reason behind it, and a credit that names the charge it reverses · 2026-09-21
 
 - **Two reasons became seven.** A restock used to be refused for an expired or recalled lot and

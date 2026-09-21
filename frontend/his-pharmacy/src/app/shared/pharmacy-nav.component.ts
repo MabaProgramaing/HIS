@@ -83,6 +83,7 @@ export class PharmacyNavComponent {
     { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.custody', icon: 'pi-lock', routerLink: '/controlled/custody' },
+    { key: 'nav.doses', icon: 'pi-inbox', routerLink: '/doses' },
     { key: 'nav.stewardship', icon: 'pi-shield', routerLink: '/stewardship' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
     { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },

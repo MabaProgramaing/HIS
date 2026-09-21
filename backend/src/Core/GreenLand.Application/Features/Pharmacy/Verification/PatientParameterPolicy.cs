@@ -38,6 +38,14 @@ public sealed class PharmacyOptions
 
     /// <summary>How long an order may sit in each board stage before it is late, per priority (HIS-062).</summary>
     public QueueSlaOptions QueueSla { get; set; } = new();
+
+    /// <summary>
+    /// How many refusals or misses on one order before a pharmacist should look at it (spec §27;
+    /// HIS-094). Three is a pattern rather than an accident. Counted per order, because "this patient
+    /// refuses things" is a conversation and "this order has been refused three times" is a
+    /// prescribing question.
+    /// </summary>
+    public int DoseReviewThreshold { get; set; } = DoseReconciliation.BuiltInReviewThreshold;
 }
 
 /// <summary>

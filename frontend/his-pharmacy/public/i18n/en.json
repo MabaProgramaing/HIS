@@ -67,6 +67,7 @@
     "highAlert": "High-alert & look-alike",
     "decisionSupport": "Decision support",
     "parameterPolicies": "Parameter freshness",
+    "doses": "Doses not given",
     "stewardship": "Stewardship",
     "custody": "Controlled custody",
     "routing": "Service routing"
@@ -2230,5 +2231,54 @@
       "Other": "Other"
     },
     "uploadedToast": "The document was attached."
+  },
+  "doses": {
+    "title": "Doses not given",
+    "subtitle": "Medicine that left the pharmacy and did not go into a patient. Say where it went.",
+    "notice": "Pharmacy does not change the eMAR: this is what pharmacy did about a dose the ward recorded as not given.",
+    "window": "Chase after (minutes)",
+    "patient": "Patient",
+    "ward": "Ward",
+    "noWard": "Not admitted",
+    "medication": "Medication",
+    "scheduled": "Scheduled",
+    "wardSaid": "Ward recorded",
+    "action": "Disposition",
+    "choose": "Choose",
+    "record": "Record",
+    "recorded": "Disposition recorded.",
+    "recordFailed": "The disposition could not be recorded.",
+    "loadFailed": "The dose worklist could not be loaded.",
+    "readOnly": "View only",
+    "empty": "Every dose is accounted for.",
+    "overdueHours": "{{hours}} h",
+    "unaccounted": "Unaccounted",
+    "returnedElsewhere": "Record a return from the returns screen: the return is what moves the stock.",
+    "reconciliationTitle": "Doses",
+    "reviewTrigger": "Not given {{count}} times on this order, at a threshold of {{threshold}}. Worth asking whether the prescription still fits.",
+    "statuses": {
+      "NotGiven": "Not given",
+      "Held": "Held",
+      "Refused": "Refused",
+      "Missed": "Missed",
+      "Delayed": "Delayed",
+      "Given": "Given",
+      "Scheduled": "Scheduled"
+    },
+    "actions": {
+      "Returned": "Returned to pharmacy",
+      "Wasted": "Wasted on the ward",
+      "Reversed": "Dispense reversed",
+      "NoActionNeeded": "Nothing needed"
+    },
+    "figures": {
+      "total": "Doses recorded",
+      "given": "Given",
+      "refusedOrMissed": "Refused or missed",
+      "outstanding": "Unaccounted for",
+      "returned": "Returned",
+      "wasted": "Wasted",
+      "reversed": "Reversed"
+    }
   }
 }

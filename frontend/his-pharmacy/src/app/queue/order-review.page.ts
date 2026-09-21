@@ -52,6 +52,7 @@ import { AllergyClarification } from '../cds/cds.models';
 import { DoseCalculation, outcomeTone } from '../dose-safety/dose-safety.models';
 import { StewardshipService } from '../stewardship/stewardship.service';
 import { DoseSafetyService } from '../dose-safety/dose-safety.service';
+import { DoseReconciliationComponent } from '../doses/dose-reconciliation.component';
 import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
@@ -121,6 +122,7 @@ interface IssueRow {
     RouterLink,
     PharmacyNavComponent,
     NotifyIndicatorComponent,
+    DoseReconciliationComponent,
     PharmacyAvailabilityComponent,
     PharmacyLookupComponent,
     AutoCompleteModule,
@@ -1013,6 +1015,10 @@ interface IssueRow {
             </section>
           }
 
+          @if (orderId) {
+            <his-pharmacy-dose-reconciliation [pharmacyOrderId]="orderId" />
+          }
+
           @if (fulfilment(); as summary) {
             <section class="review__section">
               <h2>{{ 'fulfilment.title' | translate }}</h2>
@@ -1444,7 +1450,7 @@ export class OrderReviewPage {
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
 
-  private readonly orderId = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly orderId = this.route.snapshot.paramMap.get('id') ?? '';
 
   protected readonly order = signal<PharmacyQueueItem | null>(null);
   protected readonly restrictedAntimicrobialEvent = PHARMACY_ALERT_EVENTS.restrictedAntimicrobialRequested;

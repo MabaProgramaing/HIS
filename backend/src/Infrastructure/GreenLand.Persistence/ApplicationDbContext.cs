@@ -902,6 +902,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ReturnEligibilityPolicy> ReturnEligibilityPolicies => Set<ReturnEligibilityPolicy>();
 
+    public DbSet<DoseDisposition> DoseDispositions => Set<DoseDisposition>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
