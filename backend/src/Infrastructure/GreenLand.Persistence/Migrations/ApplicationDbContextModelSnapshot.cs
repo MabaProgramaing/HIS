@@ -26378,6 +26378,16 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<decimal>("QuantityQuarantined")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid?>("QuarantineTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("QuarantinedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -37269,6 +37279,15 @@ namespace GreenLand.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("AcknowledgedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AcknowledgedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AttachmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CompoundedPreparationId")
                         .HasColumnType("uuid");
 
@@ -37291,8 +37310,19 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("ExposureKind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("FloorStockReplenishmentLineId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("MedicationKitId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
@@ -37318,6 +37348,10 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("ResolvedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("RetrievedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -37337,17 +37371,30 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("AcknowledgedByUserId");
+
+                    b.HasIndex("AttachmentId");
 
                     b.HasIndex("CompoundedPreparationId");
 
                     b.HasIndex("DispenseLineId");
+
+                    b.HasIndex("FloorStockReplenishmentLineId");
+
+                    b.HasIndex("MedicationKitId");
 
                     b.HasIndex("PatientId");
 
                     b.HasIndex("ResolvedByUserId");
 
                     b.HasIndex("StockLotId");
+
+                    b.HasIndex("WardId");
 
                     b.HasIndex("ProductRecallId", "CompoundedPreparationId")
                         .IsUnique()
@@ -37357,7 +37404,17 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"DispenseLineId\" IS NOT NULL AND \"IsDeleted\" = false");
 
+                    b.HasIndex("ProductRecallId", "FloorStockReplenishmentLineId")
+                        .IsUnique()
+                        .HasFilter("\"FloorStockReplenishmentLineId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+                    b.HasIndex("ProductRecallId", "MedicationKitId")
+                        .IsUnique()
+                        .HasFilter("\"MedicationKitId\" IS NOT NULL AND \"IsDeleted\" = false");
+
                     b.HasIndex("ProductRecallId", "Status");
+
+                    b.HasIndex("ProductRecallId", "WardId");
 
                     b.ToTable("RecallFollowUps", "pharmacy");
                 });
@@ -47593,6 +47650,16 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.RecallFollowUp", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AcknowledgedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyAttachment", null)
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.CompoundedPreparation", null)
                         .WithMany()
                         .HasForeignKey("CompoundedPreparationId")
@@ -47601,6 +47668,16 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.DispenseLine", null)
                         .WithMany()
                         .HasForeignKey("DispenseLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.FloorStockReplenishmentLine", null)
+                        .WithMany()
+                        .HasForeignKey("FloorStockReplenishmentLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.MedicationKit", null)
+                        .WithMany()
+                        .HasForeignKey("MedicationKitId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
@@ -47624,6 +47701,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("StockLotId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.Ward", null)
+                        .WithMany()
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.ReturnEligibilityPolicy", b =>

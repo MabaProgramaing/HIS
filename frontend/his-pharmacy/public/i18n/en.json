@@ -1029,6 +1029,37 @@
       "Returned": "Returned",
       "Destroyed": "Destroyed",
       "NotRetrievable": "Not retrievable"
+    },
+    "acknowledge": "Acknowledge",
+    "exposure": {
+      "Dispense": "Dispensed",
+      "Preparation": "Compounded",
+      "Kit": "In a kit",
+      "FloorStock": "Floor stock"
+    },
+    "balance": {
+      "title": "Balance",
+      "blocked": "Blocked by the recall",
+      "quarantined": "Found and quarantined",
+      "shortfall": "{{count}} never found",
+      "unaccounted": "Unaccounted for",
+      "stillOut": "Still out there",
+      "wentTo": "Where it went",
+      "ward": "Ward",
+      "noWard": "No ward",
+      "patients": "Patients",
+      "retrieved": "Came back",
+      "retrievedHint": "How much actually came back. A ward that returns four of six has accounted for four.",
+      "quarantine": "Quarantine shelf stock",
+      "quarantinedToast": "{{count}} unit(s) taken off the shelf.",
+      "close": "Close the recall",
+      "closedToast": "Recall closed.",
+      "notePlaceholder": "Where did the rest of the blocked quantity go?",
+      "readyToClose": "Everything that left the pharmacy is accounted for. The recall can be closed.",
+      "blockers": {
+        "openFollowUps": "Somebody is still chasing part of this recall.",
+        "unaccounted": "Units that left the pharmacy are unaccounted for. Record what happened to each before closing."
+      }
     }
   },
   "analytics": {

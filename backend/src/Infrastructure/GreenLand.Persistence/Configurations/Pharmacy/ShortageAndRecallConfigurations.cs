@@ -55,7 +55,12 @@ public sealed class RecallFollowUpConfiguration : IEntityTypeConfiguration<Recal
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Quantity).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.RetrievedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+        builder.Property(x => x.ExposureKind).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+        // Derived from the quantities and the status; stored nowhere, so it cannot disagree with them.
+        builder.Ignore(x => x.UnaccountedQuantity);
         builder.Property(x => x.PatientContactReference).HasMaxLength(200);
         builder.Property(x => x.EvidenceReference).HasMaxLength(200);
         builder.Property(x => x.Notes).HasMaxLength(2000);
@@ -68,9 +73,18 @@ public sealed class RecallFollowUpConfiguration : IEntityTypeConfiguration<Recal
             .HasForeignKey(x => x.DispenseLineId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CompoundedPreparation>().WithMany()
             .HasForeignKey(x => x.CompoundedPreparationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MedicationKit>().WithMany()
+            .HasForeignKey(x => x.MedicationKitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FloorStockReplenishmentLine>().WithMany()
+            .HasForeignKey(x => x.FloorStockReplenishmentLineId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Ward>().WithMany().HasForeignKey(x => x.WardId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PharmacyAttachment>().WithMany()
+            .HasForeignKey(x => x.AttachmentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany()
             .HasForeignKey(x => x.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany()
+            .HasForeignKey(x => x.AcknowledgedByUserId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.ProductRecallId, x.Status });
 
@@ -80,5 +94,12 @@ public sealed class RecallFollowUpConfiguration : IEntityTypeConfiguration<Recal
             .IsUnique().HasFilter("\"DispenseLineId\" IS NOT NULL AND \"IsDeleted\" = false");
         builder.HasIndex(x => new { x.ProductRecallId, x.CompoundedPreparationId })
             .IsUnique().HasFilter("\"CompoundedPreparationId\" IS NOT NULL AND \"IsDeleted\" = false");
+        builder.HasIndex(x => new { x.ProductRecallId, x.MedicationKitId })
+            .IsUnique().HasFilter("\"MedicationKitId\" IS NOT NULL AND \"IsDeleted\" = false");
+        builder.HasIndex(x => new { x.ProductRecallId, x.FloorStockReplenishmentLineId })
+            .IsUnique().HasFilter("\"FloorStockReplenishmentLineId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+        // The traceability report groups by where it went; the ward is what a charge nurse is asked about.
+        builder.HasIndex(x => new { x.ProductRecallId, x.WardId });
     }
 }

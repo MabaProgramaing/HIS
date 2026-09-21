@@ -3,6 +3,61 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-096 · Recall closure: a closed recall means every unit is accounted for · 2026-09-21
+
+- **The word "closed" had no test behind it.** A recall could be closed while a ward still held four
+  of the six ampoules it was sent. Closure is now refused while any follow-up is open *or* any
+  distributed quantity is unaccounted for — and "not retrievable" counts as accounted, because the
+  entity already refuses that outcome without an explanation.
+- **Partial retrieval, which is the normal case.** A ward returns four of six and used the other two.
+  The follow-up records what actually came back rather than all-or-nothing, and the balance counts
+  the two that did not. Said without a figure, "returned" still means all of it — saying nothing and
+  meaning "some" is how a recall closes with stock on a ward.
+- **Two exposures nobody was chasing.** Kits on wards (HIS-079) and floor stock (HIS-078) both carry
+  the lot and neither was on the list. A sealed kit is the easiest exposure to miss and the easiest
+  to retrieve, which is exactly why it belongs there. A kit component already used up is *not*
+  chased: a row nobody can close is a row nobody reads.
+- **The ward, on every row.** A recall is chased ward by ward, because the person who can walk to the
+  cupboard is a charge nurse and not a pharmacist. Dispensed doses take the patient's current ward;
+  floor stock has no patient at all, so the ward is the whole of the traceability.
+- **What was on the shelf, as its own number.** `QuantityBlocked` is what the recall says must not be
+  used; `QuantityQuarantined` is what pharmacy found and physically took off the shelf, recorded by
+  an explicit sweep through the Inventory gateway and accumulated across sweeps. A shortfall between
+  them does not bar closure — the batch was usually issued before the notice arrived — but the
+  closure note has to say so, and the command refuses an unexplained one.
+- **Quarantine is a command, not a side effect.** It runs when a pharmacist runs it, over the
+  warehouses pharmacy actually keeps stock in. A stock movement that happens invisibly on somebody
+  else's shelf is one nobody can be asked about afterwards.
+- **Acknowledgement is progress, not closure.** A recall whose follow-ups are merely acknowledged has
+  not been reconciled, and the balance keeps saying so.
+- **The traceability report** groups the exposure by how it left and by ward, unaccounted first —
+  because the report is read to find what is still out there.
+- **What is not built.** The quarantine sweep does not reach ward-held stock (Inventory's ward
+  warehouses are not pharmacy's to move from a pharmacy screen); the evidence document is linked by
+  attachment id and the screen still takes a reference string rather than offering HIS-092's upload;
+  patient contact is a reference, not a contact record; and regulator reporting formats stay out of
+  scope as the task says.
+
+Backend: `Domain/Entities/Inventory/ProductRecall.cs` (+`QuantityQuarantined`,
+`QuarantineTransactionId`, `RecordQuarantine`); `Domain/Entities/Pharmacy/RecallFollowUp.cs`
+(+`RecallExposureKind`, ward, kit and floor-stock links, `RetrievedQuantity`, `UnaccountedQuantity`,
+acknowledgement, attachment, partial retrieval in `Record`); `RecallFollowUpStatus.cs`
+(+`RecallClosureRules`); `Application/Features/Pharmacy/Recalls/RecallFollowUpFeature.cs` (exposure in
+the generator, the fuller balance, the acknowledge command); `RecallClosureFeature.cs` (new:
+quarantine sweep, closure, traceability report);
+`Persistence/Configurations/{Inventory/ProductRecallConfiguration,Pharmacy/ShortageAndRecallConfigurations}.cs`;
+`API/Controllers/Pharmacy/ShortagesAndRecallsController.cs`; tests. Migration
+`20260921195619_AddRecallClosureAndExposure`.
+
+Frontend: `his-pharmacy/src/app/recalls/recall-balance.component.{ts,scss}` (new, its own stylesheet so
+the recalls page keeps its budget), `recall.models.ts` (the closure rules mirrored so the screen
+explains the refusal instead of waiting for it), `recall.service.ts`, `recalls.page.ts`,
+`recalls.spec.ts` (new), `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Recall"` 62/62, the whole `~Pharmacy` suite 470/470, and
+`nx run-many -t lint test build -p his-pharmacy --configuration=production` green (93 specs).
+
 ## HIS-095 · Pharmacist reconciliation and discharge medication: the differences somebody has to answer for, and a "ready" that is true when it is said · 2026-09-21
 
 - **Pharmacy's pass over the EMR's reconciliation, not a second copy of it.** The clinical record

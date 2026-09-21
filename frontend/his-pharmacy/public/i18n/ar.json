@@ -1029,6 +1029,37 @@
       "Returned": "مُرجَعة",
       "Destroyed": "مُتلَفة",
       "NotRetrievable": "غير قابلة للاسترجاع"
+    },
+    "acknowledge": "إقرار بالاستلام",
+    "exposure": {
+      "Dispense": "مصروف",
+      "Preparation": "تحضير مركّب",
+      "Kit": "ضمن عدة",
+      "FloorStock": "مخزون قسم"
+    },
+    "balance": {
+      "title": "الموازنة",
+      "blocked": "الكمية المحجوبة بالسحب",
+      "quarantined": "ما وُجد وحُجر",
+      "shortfall": "{{count}} لم تُوجد",
+      "unaccounted": "غير مُبرّرة",
+      "stillOut": "ما زالت خارج الصيدلية",
+      "wentTo": "إلى أين ذهبت",
+      "ward": "القسم",
+      "noWard": "بلا قسم",
+      "patients": "المرضى",
+      "retrieved": "ما استُرجع",
+      "retrievedHint": "ما عاد فعلياً. القسم الذي يعيد أربعاً من ست يكون قد برّر أربعاً.",
+      "quarantine": "حجر مخزون الرفوف",
+      "quarantinedToast": "تم سحب {{count}} وحدة من الرفوف.",
+      "close": "إغلاق السحب",
+      "closedToast": "تم إغلاق السحب.",
+      "notePlaceholder": "أين ذهبت بقية الكمية المحجوبة؟",
+      "readyToClose": "كل ما خرج من الصيدلية مُبرّر. يمكن إغلاق السحب.",
+      "blockers": {
+        "openFollowUps": "ما زال جزء من هذا السحب قيد المتابعة.",
+        "unaccounted": "هناك وحدات خرجت من الصيدلية ولم تُبرّر. سجّل ما حدث لكل منها قبل الإغلاق."
+      }
     }
   },
   "analytics": {
