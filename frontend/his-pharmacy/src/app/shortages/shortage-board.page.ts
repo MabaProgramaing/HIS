@@ -17,7 +17,7 @@ import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { SHORTAGE_SEVERITIES, ShortageBoardRow, ShortageSeverity } from './shortage.models';
+import { SHORTAGE_SEVERITIES, ShortageBoardRow, ShortageSeverity, unresolvedReason } from './shortage.models';
 import { coverSortValue, coverTone } from './stock-cover';
 import { ShortageService } from './shortage.service';
 
@@ -145,6 +145,10 @@ import { ShortageService } from './shortage.service';
                 </div>
               </td>
               <td>
+                @if (unresolvedReasonOf(row); as reason) {
+                  <p-tag severity="danger" [value]="'shortages.unresolved.' + reason | translate" />
+                }
+
                 @if (row.shortage.alternatives.length === 0) {
                   <p-tag severity="danger" [value]="'shortages.noAlternative' | translate" />
                 } @else {
@@ -158,6 +162,10 @@ import { ShortageService } from './shortage.service';
                       }
                     </div>
                   }
+
+                  <div class="shortages__meta">
+                    {{ 'shortages.eligible' | translate: { count: row.eligibleAlternativeCount } }}
+                  </div>
                 }
               </td>
               <td>
@@ -284,6 +292,9 @@ export class ShortageBoardPage {
   private readonly translate = inject(TranslateService);
 
   protected readonly rows = signal<ShortageBoardRow[]>([]);
+
+  /** Why a shortage has no answer, or null when it has one (spec §40; HIS-097). */
+  protected readonly unresolvedReasonOf = unresolvedReason;
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 

@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-097 · Substitution rules: what the hospital allows, and an agreement somebody actually gave · 2026-09-21
+
+- **A behaviour change worth reading twice.** Naming a user in `SubstitutionApprovedByUserId` no
+  longer satisfies "this substitution requires the prescriber's agreement". It never should have:
+  whoever held the pharmacist's dispensing permission could put their own id there, so the gate
+  proved nothing. The dispense now looks for a `SubstitutionAcknowledgement` the prescriber
+  answered. **A deployment that relies on the old field will start being refused** until it raises
+  the acknowledgement — and an existing test asserted the weak path, which was rewritten to the new
+  flow rather than kept.
+- **"Generics freely, therapeutic interchange never" is now writable.** It was not: the answer lived
+  as one boolean on each alternative relationship, so a hospital could only hold that position by
+  editing every row. A `SubstitutionRule` is per facility, per kind of swap, and scoped as narrowly
+  as the hospital wants — the whole hospital, a therapeutic class, an interchange group, or one
+  medicine. More specific wins, and a facility's own rule beats the enterprise's at the same scope.
+- **Empty rules table, unchanged behaviour.** Where no rule covers a swap, the governed alternative
+  row's own flag still decides. This ships into hospitals that have written nothing, and a policy
+  that refused every substitution on the morning it deployed would be switched off by lunchtime.
+  (The HIS-093 lesson, applied on purpose this time.)
+- **Who approved the rule is on the rule.** A policy permitting one molecule to be swapped for
+  another is a therapeutics-committee decision, and a table that cannot say who took it is a table
+  nobody will defend at an inspection.
+- **Declining says why.** "No" with no reason sends the pharmacist back to the same swap tomorrow,
+  and the shortage that prompted it has not gone away.
+- **The question reaches the prescriber**, through the clarification path (§16) that already feeds
+  their task list — and answering the acknowledgement closes the clarification with it, so the
+  prescriber does not find the same question twice.
+- **`pharmacy:substitution:acknowledge` is held by no pharmacy role, deliberately.** It is the
+  prescriber's act; the entire point of the record is that somebody outside pharmacy answered. It is
+  on the intentionally-unassigned list with that reason.
+- **The shortage board stops conflating two things.** "Has an alternative" and "has one anybody may
+  dispense" are different: a hospital that forbids interchange for a class has no answer, and the
+  board now says which of the three problems it is — nothing listed, everything listed also short,
+  or the rules forbid what is left. Unresolved shortages sort first, because patients are waiting on
+  those and nobody can act from the screen alone.
+- **What is not built.** The ordered *product* is not recorded against the dispensed one, because a
+  clinical order names a concept and not a product — the ordered-vs-dispensed relationship is
+  preserved at the concept level, where it exists; the rules screen writes the hospital-wide rules
+  and the narrower ones (class, group, concept) are API-level until their own records carry the
+  control; nothing on the dispense screen raises the acknowledgement yet, so today it is requested
+  through the API; and jurisdiction lists stay out of scope as the task says.
+
+Backend: new `Domain/Entities/Pharmacy/SubstitutionPolicy.cs` (`SubstitutionRule`,
+`SubstitutionAcknowledgement`, `SubstitutionDecision`, `SubstitutionRuleScope`, and the
+`SubstitutionPolicy` rules); new `Application/Features/Pharmacy/Substitution/SubstitutionFeature.cs`
+(the `SubstitutionGate`, rule CRUD, the request and decision commands, the waiting list);
+`Features/Pharmacy/Dispensing/DispenseFeature.cs` (the gate replaces the trusted user id);
+`Features/Pharmacy/Shortages/MedicationShortageFeature.cs` (eligible alternatives and unresolved);
+new `Persistence/Configurations/Pharmacy/SubstitutionConfigurations.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (four permissions; acknowledge intentionally unassigned);
+new `API/Controllers/Pharmacy/PharmacySubstitutionController.cs`; tests. Migration
+`20260921202659_AddSubstitutionRules`.
+
+Frontend: new `his-pharmacy/src/app/substitution/*` (models with the specificity and scope rules
+mirrored, service, rules page, spec); `shortages/{shortage.models.ts,shortage-board.page.ts}`,
+`shared/pharmacy-nav.component.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Substitution|FullyQualifiedName~Shortage"` 45/45, the whole
+`~Pharmacy` suite 478/478, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (97 specs).
+
 ## HIS-096 · Recall closure: a closed recall means every unit is accounted for · 2026-09-21
 
 - **The word "closed" had no test behind it.** A recall could be closed while a ward still held four

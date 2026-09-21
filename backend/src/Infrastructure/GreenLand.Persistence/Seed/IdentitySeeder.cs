@@ -600,6 +600,10 @@ public static class IdentitySeeder
         ("pharmacy:stock:read", "View real-time medication availability by pharmacy location (available, reserved, quarantined, damaged, expired, in transit), eligible lots, alternative locations and the low-stock, near-expiry and stock-out worklists -- read only; on-hand quantities are Inventory's to edit."),
         ("pharmacy:cds:read", "View how each kind of decision-support finding is presented here, and which rules judged a verification."),
         ("pharmacy:cds:govern", "Set how severe each kind of decision-support finding is treated as, and whether it interrupts the pharmacist."),
+        ("pharmacy:substitution:read", "View the hospital's substitution rules and the acknowledgements waiting on prescribers."),
+        ("pharmacy:substitution:govern", "Write the rules that say when a pharmacist may dispense an alternative."),
+        ("pharmacy:substitution:request", "Ask a prescriber to agree to a substitution."),
+        ("pharmacy:substitution:acknowledge", "Answer a pharmacy request to substitute — the prescriber's decision."),
         ("pharmacy:reconciliation:read", "View the pharmacist's medication reconciliation at admission, transfer and discharge."),
         ("pharmacy:reconciliation:record", "Take the medication history and record what happens to each medicine at a care transition."),
         ("pharmacy:discharge:read", "View the take-home medication plan and the discharge board."),
@@ -889,6 +893,7 @@ public static class IdentitySeeder
              "pharmacy:attachments:read", "pharmacy:attachments:write",
              "pharmacy:doses:read", "pharmacy:doses:reconcile",
              "pharmacy:reconciliation:read", "pharmacy:reconciliation:record",
+             "pharmacy:substitution:read", "pharmacy:substitution:request",
              "pharmacy:discharge:read", "pharmacy:discharge:record",
              "pharmacy:dispense:label",
              "pharmacy:returns:read", "pharmacy:returns:record",
@@ -943,6 +948,7 @@ public static class IdentitySeeder
              "pharmacy:orders:read", "pharmacy:orders:cross-facility:read", "pharmacy:verification:read",
              "pharmacy:dispensing:read", "pharmacy:returns:read", "pharmacy:returns:govern", "pharmacy:interventions:read",
              "pharmacy:doses:read", "pharmacy:reconciliation:read", "pharmacy:discharge:read",
+             "pharmacy:substitution:read", "pharmacy:substitution:govern",
              "pharmacy:controlled:read", "pharmacy:controlled:investigate",
              "pharmacy:controlled:authorize", "pharmacy:controlled:export",
              "pharmacy:compounding:read", "pharmacy:compounding:author", "pharmacy:compounding:publish",
@@ -993,6 +999,10 @@ public static class IdentitySeeder
         // Reversing a finalized dispense as a correction (HIS-056): undoes stock, charge and register
         // in one act, so it is granted per person to a named senior pharmacist.
         "pharmacy:dispense:reverse",
+        // Agreeing to a substitution (HIS-097) is the PRESCRIBER's act, and no pharmacy job title
+        // carries it -- the whole point of the record is that somebody outside pharmacy answered.
+        // It belongs on the clinical roles, which are not pharmacy's to write.
+        "pharmacy:substitution:acknowledge",
     ];
 
     /// <summary>

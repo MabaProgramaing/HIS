@@ -7,6 +7,7 @@ using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Features.Pharmacy.Shortages;
+using GreenLand.Application.Features.Pharmacy.Substitution;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
 using Microsoft.Extensions.Options;
@@ -288,7 +289,10 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(refused.IsFailure);
         Assert.Equal("Dispense.SubstitutionApprovalRequired", refused.FirstError.Code);
 
-        var approved = await DispenseHandler().Handle(
+        // HIS-097: naming a user in the request no longer satisfies the gate. Whoever held the
+        // pharmacist's permission could put their own id there, and an agreement nobody recorded is
+        // not an agreement -- so the dispense looks for a row the prescriber actually answered.
+        var stillRefused = await DispenseHandler().Handle(
             new FinalizeDispenseCommand(
                 world.OrderId, world.LocationId,
                 [
@@ -299,7 +303,43 @@ public class ShortageAndRecallPipelineTests : IDisposable
                 ]),
             CancellationToken.None);
 
-        Assert.True(approved.IsSuccess);
+        Assert.True(stillRefused.IsFailure);
+        Assert.Equal("Dispense.SubstitutionApprovalRequired", stillRefused.FirstError.Code);
+
+        var requested = await new RequestSubstitutionAcknowledgementCommandHandler(
+                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
+            .Handle(
+                new RequestSubstitutionAcknowledgementCommand(
+                    world.OrderId, world.AlternativeConceptId, world.SubstitutionReasonId),
+                CancellationToken.None);
+
+        Assert.True(requested.IsSuccess, requested.IsFailure ? requested.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // The prescriber answers, not the pharmacist.
+        var pharmacistId = _currentUser.UserId;
+        _currentUser.UserId = world.PrescriberId;
+
+        var agreed = await new DecideSubstitutionAcknowledgementCommandHandler(
+                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
+            .Handle(new DecideSubstitutionAcknowledgementCommand(requested.Value, true), CancellationToken.None);
+
+        Assert.True(agreed.IsSuccess, agreed.IsFailure ? agreed.FirstError.Message : null);
+
+        _currentUser.UserId = pharmacistId;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var approved = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [
+                    new DispenseLineInput(
+                        world.AlternativeProductId, 10m, world.AlternativeLotId,
+                        SubstitutionReasonItemId: world.SubstitutionReasonId),
+                ]),
+            CancellationToken.None);
+
+        Assert.True(approved.IsSuccess, approved.IsFailure ? approved.FirstError.Message : null);
     }
 
     // ---- Recall follow-up -------------------------------------------------------------------------

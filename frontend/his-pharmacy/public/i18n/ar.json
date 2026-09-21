@@ -35,6 +35,7 @@
     "products": "المنتجات",
     "formulary": "دليل الصيدلية المعتمد",
     "alternatives": "البدائل",
+    "substitutionRules": "قواعد الاستبدال",
     "locations": "مواقع الصيدلية",
     "searchPlaceholder": "ابحث في القائمة",
     "searchNoResults": "لا توجد صفحات مطابقة",
@@ -983,6 +984,12 @@
       "Tight": "ضيّق — اطلب الآن",
       "Short": "ينفد قبل وصول التوريد",
       "Unknown": "لا مهلة معروفة"
+    },
+    "eligible": "يجوز صرف {{count}}",
+    "unresolved": {
+      "none": "لا بديل مُدرج",
+      "allShort": "كل البدائل ناقصة أيضاً",
+      "forbidden": "القواعد تمنع ما تبقّى"
     }
   },
   "recalls": {
@@ -2399,6 +2406,49 @@
       "InProgress": "قيد التجهيز",
       "PartiallyReady": "جاهزة جزئياً",
       "Ready": "جاهزة"
+    }
+  },
+  "substitution": {
+    "title": "قواعد الاستبدال",
+    "subtitle": "متى يجوز للصيدلاني صرف غير ما كُتب، ومن وافق.",
+    "notice": "القاعدة الخاصة بدواء واحد تسبق قاعدة صنفه، وهذه تسبق موقف المستشفى العام. وحيث لا توجد قاعدة، تبقى علاقة البديل المعتمدة هي التي تقرر كما كانت.",
+    "addRule": "إضافة قاعدة",
+    "rules": "القواعد",
+    "scope": "تنطبق على",
+    "kind": "نوع الاستبدال",
+    "anyKind": "أي نوع",
+    "decision": "القرار",
+    "effectiveFrom": "اعتباراً من",
+    "effective": "سارية",
+    "approvedBy": "اعتمدها",
+    "facilityRule": "هذا المرفق",
+    "save": "حفظ",
+    "saved": "تم حفظ القاعدة.",
+    "withdraw": "سحب",
+    "withdrawn": "تم سحب القاعدة.",
+    "noRules": "لا قواعد بعد. تقرر علاقات البدائل المعتمدة حتى تُكتب قاعدة.",
+    "targetNeeded": "القاعدة الخاصة بصنف أو مجموعة أو دواء واحد تُكتب من سجله، لا من هنا.",
+    "waiting": "بانتظار الطبيب",
+    "ordered": "المطلوب",
+    "proposed": "المقترح",
+    "noneWaiting": "لا شيء ينتظر ردّ طبيب.",
+    "loadFailed": "تعذّر تحميل قواعد الاستبدال.",
+    "saveFailed": "تعذّر حفظ التغيير.",
+    "scopes": {
+      "Enterprise": "المستشفى كله",
+      "TherapeuticClass": "صنف علاجي",
+      "SubstitutionGroup": "مجموعة تبادل",
+      "Concept": "دواء واحد"
+    },
+    "decisions": {
+      "Allowed": "مسموح",
+      "RequiresAcknowledgement": "يلزم موافقة الطبيب",
+      "Forbidden": "ممنوع"
+    },
+    "statuses": {
+      "Pending": "بانتظار الرد",
+      "Acknowledged": "وافق",
+      "Declined": "رفض"
     }
   }
 }

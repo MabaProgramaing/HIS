@@ -7,6 +7,7 @@ using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.HighAlert;
 using GreenLand.Application.Features.Pharmacy.Outpatient;
+using GreenLand.Application.Features.Pharmacy.Substitution;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -904,13 +905,40 @@ public sealed class FinalizeDispenseCommandHandler(
         if (!reasonValid)
             return Error.Validation("Dispense.InvalidSubstitutionReason", "The selected substitution reason is not a valid catalog entry.");
 
-        // A therapeutic interchange crosses molecules, so the relationship usually demands the
-        // prescriber's agreement -- and the governance row, not this code, decides that.
-        if (alternative.RequiresPrescriberApproval && input.SubstitutionApprovedByUserId is null)
+        // What the hospital allows for this kind of swap (spec §40; HIS-097). Where it has written
+        // no rule, the governed alternative row's own flag still decides, so a hospital with an empty
+        // rules table behaves exactly as it did before.
+        var facilityId = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == request.PharmacyLocationId)
+            .Select(l => dbContext.Warehouses.Where(w => w.Id == l.WarehouseId).Select(w => w.FacilityId).FirstOrDefault())
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var decision = await SubstitutionGate.ResolveAsync(
+            dbContext,
+            order.MedicationConceptId!.Value,
+            product.MedicationConceptId,
+            alternative.AlternativeType,
+            alternative.RequiresPrescriberApproval,
+            facilityId,
+            DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
+            cancellationToken);
+
+        if (decision.Decision is SubstitutionDecision.Forbidden)
+        {
+            return Error.Conflict(
+                "Dispense.SubstitutionForbidden",
+                "This hospital does not permit that substitution. Ask the prescriber to change the order.");
+        }
+
+        // The prescriber's agreement is a row somebody answered, not a user id in the request: the
+        // old check was satisfied by whoever held the pharmacist's permission supplying their own.
+        if (decision.Decision is SubstitutionDecision.RequiresAcknowledgement
+            && !await SubstitutionGate.IsAcknowledgedAsync(
+                dbContext, order.Id, order.MedicationConceptId.Value, product.MedicationConceptId, cancellationToken))
         {
             return Error.Conflict(
                 "Dispense.SubstitutionApprovalRequired",
-                "This substitution requires the prescriber's agreement before it can be dispensed.");
+                "This substitution requires the prescriber's agreement. Raise it and dispense once they have answered.");
         }
 
         return null;

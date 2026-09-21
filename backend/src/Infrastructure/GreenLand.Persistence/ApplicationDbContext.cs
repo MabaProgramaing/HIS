@@ -912,6 +912,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PharmacyDischargeLine> PharmacyDischargeLines => Set<PharmacyDischargeLine>();
 
+    public DbSet<SubstitutionRule> SubstitutionRules => Set<SubstitutionRule>();
+
+    public DbSet<SubstitutionAcknowledgement> SubstitutionAcknowledgements => Set<SubstitutionAcknowledgement>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 

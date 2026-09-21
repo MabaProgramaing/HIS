@@ -915,6 +915,10 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyDischargeLine> PharmacyDischargeLines { get; }
 
+    DbSet<SubstitutionRule> SubstitutionRules { get; }
+
+    DbSet<SubstitutionAcknowledgement> SubstitutionAcknowledgements { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

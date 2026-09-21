@@ -35,6 +35,7 @@
     "products": "Products",
     "formulary": "Formulary",
     "alternatives": "Alternatives",
+    "substitutionRules": "Substitution rules",
     "locations": "Pharmacy locations",
     "searchPlaceholder": "Search menu",
     "searchNoResults": "No matching pages",
@@ -983,6 +984,12 @@
       "Tight": "Tight — order now",
       "Short": "Runs out before a delivery",
       "Unknown": "No lead time known"
+    },
+    "eligible": "{{count}} may be dispensed",
+    "unresolved": {
+      "none": "No alternative listed",
+      "allShort": "Every alternative is short too",
+      "forbidden": "The rules forbid what is left"
     }
   },
   "recalls": {
@@ -2399,6 +2406,49 @@
       "InProgress": "In progress",
       "PartiallyReady": "Partially ready",
       "Ready": "Ready"
+    }
+  },
+  "substitution": {
+    "title": "Substitution rules",
+    "subtitle": "When a pharmacist may give something other than what was written, and who agreed.",
+    "notice": "A rule about one medicine beats one about its class, which beats the hospital-wide position. Where no rule covers a swap, the approved alternative relationship decides as it always did.",
+    "addRule": "Add a rule",
+    "rules": "Rules",
+    "scope": "Applies to",
+    "kind": "Kind of swap",
+    "anyKind": "Any kind",
+    "decision": "Decision",
+    "effectiveFrom": "From",
+    "effective": "In effect",
+    "approvedBy": "Approved by",
+    "facilityRule": "This facility",
+    "save": "Save",
+    "saved": "Rule saved.",
+    "withdraw": "Withdraw",
+    "withdrawn": "Rule withdrawn.",
+    "noRules": "No rules yet. The approved alternative relationships decide until one is written.",
+    "targetNeeded": "A rule about a class, a group or one medicine is written from that record, not here.",
+    "waiting": "Waiting on a prescriber",
+    "ordered": "Ordered",
+    "proposed": "Proposed",
+    "noneWaiting": "Nothing is waiting on a prescriber.",
+    "loadFailed": "The substitution rules could not be loaded.",
+    "saveFailed": "The change could not be saved.",
+    "scopes": {
+      "Enterprise": "The whole hospital",
+      "TherapeuticClass": "A therapeutic class",
+      "SubstitutionGroup": "An interchange group",
+      "Concept": "One medicine"
+    },
+    "decisions": {
+      "Allowed": "Allowed",
+      "RequiresAcknowledgement": "Prescriber must agree",
+      "Forbidden": "Forbidden"
+    },
+    "statuses": {
+      "Pending": "Waiting",
+      "Acknowledged": "Agreed",
+      "Declined": "Declined"
     }
   }
 }
