@@ -73,6 +73,8 @@ public sealed class PharmacyVerificationConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.VerifiedAt).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(4000);
         builder.Property(x => x.DecisionSupportDegraded).IsRequired();
+        builder.Property(x => x.DegradedReason).HasMaxLength(500);
+        builder.Property(x => x.KnowledgeSourceVersion).HasMaxLength(64);
 
         builder.HasOne<PharmacyOrder>().WithMany().HasForeignKey(x => x.PharmacyOrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
@@ -80,6 +82,10 @@ public sealed class PharmacyVerificationConfiguration : IEntityTypeConfiguration
         builder.HasMany(x => x.Issues).WithOne()
             .HasForeignKey(i => i.PharmacyVerificationId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(x => x.Issues).HasField("_issues").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(x => x.RuleEvaluations).WithOne()
+            .HasForeignKey(e => e.PharmacyVerificationId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(x => x.RuleEvaluations).HasField("_ruleEvaluations").UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasIndex(x => new { x.PharmacyOrderId, x.OrderVersion });
     }
@@ -133,8 +139,10 @@ public sealed class PrescriberClarificationConfiguration : IEntityTypeConfigurat
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.RaisedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.PrescriberUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.RespondedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Allergy>().WithMany().HasForeignKey(x => x.RelatedAllergyId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.PharmacyOrderId, x.Status });
+        builder.HasIndex(x => x.RelatedAllergyId);
         builder.HasIndex(x => new { x.Status, x.RaisedAt });
     }
 }

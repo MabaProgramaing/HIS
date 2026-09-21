@@ -51,7 +51,7 @@ public class OutpatientPrescriptionTests : IDisposable
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()),
-            PharmacyTestData.Reservations(_fixture, _clock));
+            PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     private CreateOutpatientPrescriptionCommandHandler CreateHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, Policies(), _clock);

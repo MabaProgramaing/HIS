@@ -333,7 +333,7 @@ public class MedicationProductUnitConversionTests : IDisposable
     private async Task VerifyAsync(World world)
     {
         var handler = new VerifyPharmacyOrderCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
+            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
         var result = await handler.Handle(
             new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null),
             CancellationToken.None);

@@ -8,6 +8,7 @@ import { of, throwError } from 'rxjs';
 import { OrderReviewPage } from './order-review.page';
 import { ageInDays, freshnessTone, isBlockingFreshness } from './patient-parameters';
 import { PatientParameter, PatientParameters, VerificationContext, VerifyOrderRequest } from './queue.models';
+import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
@@ -124,6 +125,7 @@ describe('OrderReviewPage patient parameters (HIS-055)', () => {
           },
         },
         { provide: PharmacyAuthorizationService, useValue: { list: () => of([]) } },
+        { provide: CdsService, useValue: { allergyClarifications: () => of([]) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.Cds;
 using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.HighAlert;
@@ -23,6 +24,18 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 internal static class PharmacyTestData
 {
+    /// <summary>The decision-support seam the verify handler takes (HIS-087), wired on the fixture's context.</summary>
+    internal static DecisionSupportGateway DecisionSupport(SqliteInMemoryFixture fixture) =>
+        new(fixture.DbContext, NullLogger<DecisionSupportGateway>.Instance);
+
+    internal static DecisionSupportGateway DecisionSupport(PostgresFixture fixture) =>
+        new(fixture.DbContext, NullLogger<DecisionSupportGateway>.Instance);
+
+    /// <summary>The governed presentation rules the verify handler takes (HIS-087).</summary>
+    internal static CdsRuleResolver CdsRules(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
+
+    internal static CdsRuleResolver CdsRules(PostgresFixture fixture) => new(fixture.DbContext);
+
     /// <summary>The high-alert policy resolver the finalize handler takes (HIS-086), wired on the fixture's context.</summary>
     internal static HighAlertPolicyResolver HighAlertPolicies(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
 

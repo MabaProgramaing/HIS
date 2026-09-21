@@ -157,3 +157,25 @@
     border-color: var(--gl-color-primary);
   }
 }
+
+// The degraded banner (spec §17; HIS-087). Loud on purpose: a pharmacist who signs an order the
+// knowledge base never checked has to know that is what they are doing.
+.review__degraded {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border: 2px solid var(--gl-color-danger-border);
+  border-radius: var(--gl-radius-lg);
+
+  i {
+    font-size: var(--gl-font-size-lg);
+  }
+
+  p {
+    margin: var(--gl-space-1) 0 0;
+    font-size: var(--gl-font-size-sm);
+  }
+}

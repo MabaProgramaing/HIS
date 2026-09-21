@@ -96,6 +96,16 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Labels.IPharmacyLabelTemplateResolver,
             GreenLand.Application.Features.Pharmacy.Labels.PharmacyLabelTemplateResolver>();
 
+        // Governed decision support (HIS-087): how loudly each kind of finding is shown here, and
+        // the seam the knowledge source is asked through -- so "it did not answer" is a value rather
+        // than an exception somebody swallows.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Cds.ICdsRuleResolver,
+            GreenLand.Application.Features.Pharmacy.Cds.CdsRuleResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Cds.IDecisionSupportGateway,
+            GreenLand.Application.Features.Pharmacy.Cds.DecisionSupportGateway>();
+
         // High-alert and LASA governance (HIS-086): what a facility asks for before a risky
         // medicine leaves the counter, and how a look-alike is written on screen.
         services.AddScoped<

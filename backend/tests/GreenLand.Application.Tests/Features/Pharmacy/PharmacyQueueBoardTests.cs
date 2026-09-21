@@ -221,7 +221,7 @@ public class PharmacyQueueBoardTests : IDisposable
         GetVerificationContextQuery q => new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(_options))
             .Handle(q, CancellationToken.None).ContinueWith(t => (object)t.Result),
         VerifyPharmacyOrderCommand c => new VerifyPharmacyOrderCommandHandler(
-                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(_options), PharmacyTestData.Reservations(_fixture, _clock))
+                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(_options), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture))
             .Handle(c, CancellationToken.None).ContinueWith(t => (object)t.Result),
         _ => throw new NotSupportedException(request.GetType().Name),
     });

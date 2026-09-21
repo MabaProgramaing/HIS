@@ -168,6 +168,10 @@ export const appRoutes: Route[] = [
           import('./reports/dispense-issue-reconciliation.page').then((m) => m.DispenseIssueReconciliationPage),
       },
       {
+        path: 'settings/decision-support',
+        loadComponent: () => import('./cds/cds-rules.page').then((m) => m.CdsRulesPage),
+      },
+      {
         path: 'settings/high-alert',
         loadComponent: () => import('./high-alert/high-alert.page').then((m) => m.HighAlertPage),
       },

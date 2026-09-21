@@ -64,7 +64,8 @@
     "outpatient": "Outpatient prescriptions",
     "pickup": "Pickup counter",
     "authorizations": "Authorizations",
-    "highAlert": "High-alert & look-alike"
+    "highAlert": "High-alert & look-alike",
+    "decisionSupport": "Decision support"
   },
   "navGroup": {
     "overview": "Overview",
@@ -606,7 +607,9 @@
     "source": "Rule",
     "accept": "Add to findings",
     "noFindings": "The knowledge base raised nothing for this order.",
-    "unavailable": "No decision-support rules are configured, so no interaction, allergy or dose check has run. Absence of a finding is not clearance."
+    "unavailable": "No decision-support rules are configured, so no interaction, allergy or dose check has run. Absence of a finding is not clearance.",
+    "degradedTitle": "Safety checks did not run",
+    "degradedBody": "The clinical knowledge source did not answer. Nothing below has been checked against interactions, allergies or dose limits. Verify only if you have checked by other means; the record will show this verification as degraded."
   },
   "interventions": {
     "title": "Clinical pharmacy interventions",
@@ -1949,6 +1952,34 @@
       "BarcodeConfirmation": "Barcode confirmation",
       "WorkflowApproval": "Workflow approval",
       "ExplicitConfirmation": "Explicit confirmation"
+    }
+  },
+  "cds": {
+    "title": "Decision-support presentation",
+    "subtitle": "How loud each kind of finding is here, and whether it stops a pharmacist or sits beside the order.",
+    "contentNotice": "The clinical content — which interaction matters, at what dose — belongs to the EMR's knowledge base. What is set here is how findings of each kind are presented in pharmacy.",
+    "kind": "Finding",
+    "severity": "Treated as",
+    "interruptive": "Interrupts",
+    "source": "Knowledge source",
+    "version": "Rule version",
+    "saved": "The rule was saved as a new version.",
+    "saveError": "The rule could not be saved.",
+    "loadError": "The decision-support rules could not be loaded.",
+    "allergyAsked": "Allergy clarification asked",
+    "kinds": {
+      "Allergy": "Allergy",
+      "Interaction": "Interaction",
+      "DuplicateTherapy": "Duplicate therapy",
+      "DoseRange": "Dose out of range",
+      "Renal": "Renal or hepatic",
+      "Age": "Age-related",
+      "Pregnancy": "Pregnancy or lactation",
+      "Route": "Route",
+      "Monitoring": "Monitoring",
+      "Formulary": "Formulary",
+      "Controlled": "Controlled",
+      "LookAlike": "Look-alike"
     }
   }
 }

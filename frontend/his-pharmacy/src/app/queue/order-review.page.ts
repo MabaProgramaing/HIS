@@ -47,6 +47,8 @@ import {
   VerificationOutcome,
   PatientParameter,
 } from './queue.models';
+import { AllergyClarification } from '../cds/cds.models';
+import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
@@ -206,6 +208,18 @@ interface IssueRow {
               <p-message severity="warn" [closable]="false">
                 {{ 'review.allergies' | translate }}: {{ ctx.activeAllergies.join(', ') }}
               </p-message>
+
+              @if (allergyClarifications().length) {
+                @for (clarification of allergyClarifications(); track clarification.id) {
+                  <p class="review__meta">
+                    {{ 'cds.allergyAsked' | translate }}: {{ clarification.allergen }} ·
+                    {{ 'queue.statuses.' + clarification.status | translate }}
+                    @if (clarification.response) {
+                      — {{ clarification.response }}
+                    }
+                  </p>
+                }
+              }
             } @else {
               <p class="review__meta">{{ 'review.noKnownAllergies' | translate }}</p>
             }
@@ -377,7 +391,15 @@ interface IssueRow {
             <h2>{{ 'decisionSupport.title' | translate }}</h2>
 
             @if (ctx.decisionSupportUnavailable) {
-              <p-message severity="warn" [closable]="false">{{ 'decisionSupport.unavailable' | translate }}</p-message>
+              <!-- Degraded, never silently clean (spec §17; HIS-087): a source that did not answer
+                   and a source that found nothing are the same empty list and different facts. -->
+              <div class="review__degraded" role="alert">
+                <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                  <strong>{{ 'decisionSupport.degradedTitle' | translate }}</strong>
+                  <p>{{ 'decisionSupport.degradedBody' | translate }}</p>
+                </div>
+              </div>
             } @else if (!ctx.decisionSupportFindings.length) {
               <p class="review__meta">{{ 'decisionSupport.noFindings' | translate }}</p>
             } @else {
@@ -1237,6 +1259,7 @@ interface IssueRow {
 export class OrderReviewPage {
   private readonly queueService = inject(QueueService);
   private readonly authorizationService = inject(PharmacyAuthorizationService);
+  private readonly cdsService = inject(CdsService);
   private readonly productService = inject(ProductService);
   private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
@@ -1254,6 +1277,9 @@ export class OrderReviewPage {
   protected isRestrictedAntimicrobial(level: string): boolean {
     return level === 'Restricted' || level === 'ApprovalRequired';
   }
+
+  /** Allergy clarifications raised on this order (spec §19; HIS-087). */
+  protected readonly allergyClarifications = signal<AllergyClarification[]>([]);
 
   /** Authorization requests raised against this order (spec §6; HIS-085). */
   protected readonly authorizations = signal<PharmacyAuthorizationRequest[]>([]);
@@ -2068,6 +2094,11 @@ export class OrderReviewPage {
     this.authorizationService.list({ pharmacyOrderId: this.orderId }).subscribe({
       next: (rows) => this.authorizations.set(rows),
       error: () => this.authorizations.set([]),
+    });
+
+    this.cdsService.allergyClarifications(this.orderId).subscribe({
+      next: (rows) => this.allergyClarifications.set(rows),
+      error: () => this.allergyClarifications.set([]),
     });
 
     this.queueService.get(this.orderId).subscribe({

@@ -39,7 +39,8 @@ public class PharmacyReservationTests : IDisposable
     private PharmacyReservationService Reservations() => PharmacyTestData.Reservations(_fixture, _clock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), Reservations());
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), Reservations(),
+            PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(

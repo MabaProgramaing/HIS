@@ -872,6 +872,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<HighAlertOverride> HighAlertOverrides => Set<HighAlertOverride>();
 
+    public DbSet<CdsRule> CdsRules => Set<CdsRule>();
+
+    public DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations => Set<VerificationRuleEvaluation>();
+
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
     public DbSet<ColdChainReviewLot> ColdChainReviewLots => Set<ColdChainReviewLot>();

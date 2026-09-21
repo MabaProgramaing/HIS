@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Pharmacy.Authorization;
+using GreenLand.Application.Features.Pharmacy.Cds;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -492,7 +493,9 @@ public sealed class VerifyPharmacyOrderCommandValidator : AbstractValidator<Veri
 
 public sealed class VerifyPharmacyOrderCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock, IOptions<PharmacyOptions> options,
-    IPharmacyReservationService reservations)
+    IPharmacyReservationService reservations,
+    IDecisionSupportGateway decisionSupportGateway,
+    ICdsRuleResolver cdsRules)
     : IRequestHandler<VerifyPharmacyOrderCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(VerifyPharmacyOrderCommand request, CancellationToken cancellationToken)
@@ -575,20 +578,36 @@ public sealed class VerifyPharmacyOrderCommandHandler(
             }
         }
 
+        // What the knowledge source actually said, asked here rather than taken from the client
+        // (spec §17; HIS-087). A call that failed and a call that found nothing are the same empty
+        // list and utterly different facts, so the status decides "degraded", not the caller.
+        var decisionSupport = await decisionSupportGateway.EvaluateAsync(order, cancellationToken);
+
+        var governedRules = await cdsRules.ResolveAllAsync(
+            await FacilityOfAsync(dbContext, order.PharmacyLocationId, cancellationToken),
+            DateOnly.FromDateTime(now.UtcDateTime),
+            cancellationToken);
+
         PharmacyVerification verification;
 
         try
         {
             verification = PharmacyVerification.Create(
                 order.Id, order.OrderVersion, pharmacistId, request.Outcome, now,
-                request.Notes, request.DecisionSupportDegraded);
+                request.Notes,
+                // The client may also report a degradation it saw; the server's own answer stands
+                // beside it and either one degrades the record.
+                decisionSupport.IsDegraded || request.DecisionSupportDegraded,
+                decisionSupport.FailureReason,
+                decisionSupport.KnowledgeSourceVersion);
         }
         catch (ArgumentException ex)
         {
             return Result.Failure<Guid>(Error.Validation("PharmacyVerification.InvalidRequest", ex.Message));
         }
 
-        var issueResult = await BuildIssuesAsync(verification.Id, request.Issues, pharmacistId, now, cancellationToken);
+        var issueResult = await BuildIssuesAsync(
+            verification.Id, request.Issues, pharmacistId, now, governedRules, cancellationToken);
         if (issueResult.IsFailure)
             return Result.Failure<Guid>(issueResult.FirstError);
 
@@ -608,6 +627,25 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         await unitOfWork.Repository<PharmacyVerification>().AddAsync(verification, cancellationToken);
         dbContext.VerificationIssues.AddRange(issues);
 
+        // Every rule that judged this signature, with the clinical rule's version and the catalogue
+        // version that decided how loudly it was shown (spec §17).
+        foreach (var finding in decisionSupport.Findings)
+        {
+            var rule = governedRules[finding.Kind];
+
+            dbContext.VerificationRuleEvaluations.Add(VerificationRuleEvaluation.Create(
+                verification.Id,
+                finding.Kind,
+                finding.Source,
+                rule.Severity,
+                rule.IsInterruptive,
+                finding.AlreadyOverridden
+                || issues.Any(i => i.IsOverridden && i.IssueType == finding.IssueType),
+                rule.Id,
+                rule.Version == 0 ? null : rule.Version,
+                finding.RuleVersion));
+        }
+
         ApplyOutcomeToOrder(order, request.Outcome, now);
         verification.RaiseVerified(order.PatientId);
 
@@ -623,6 +661,16 @@ public sealed class VerifyPharmacyOrderCommandHandler(
 
         return Result.Success(verification.Id);
     }
+
+    /// <summary>The facility an order's pharmacy location belongs to, for the governed rule lookup.</summary>
+    private static Task<Guid?> FacilityOfAsync(
+        IApplicationDbContext dbContext, Guid? pharmacyLocationId, CancellationToken cancellationToken) =>
+        pharmacyLocationId is not { } locationId
+            ? Task.FromResult<Guid?>(null)
+            : dbContext.PharmacyLocations.AsNoTracking()
+                .Where(l => l.Id == locationId)
+                .Select(l => dbContext.Warehouses.Where(w => w.Id == l.WarehouseId).Select(w => w.FacilityId).FirstOrDefault())
+                .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Moves the fulfilment queue in step with the clinical decision. The decision itself lives on the
@@ -653,14 +701,25 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         IReadOnlyList<VerificationIssueInput>? inputs,
         Guid pharmacistId,
         DateTimeOffset now,
+        IReadOnlyDictionary<CdsRuleKind, CdsRuleDto> governedRules,
         CancellationToken cancellationToken)
     {
         var issues = new List<VerificationIssue>();
 
         foreach (var input in inputs ?? [])
         {
+            // The severity the finding is judged at is the governed one where this hospital treats
+            // the kind more seriously than the pharmacist marked it -- which is what decides whether
+            // overriding it needs a coded reason (spec §17; HIS-087).
+            var governed = CdsRuleKinds.ForIssueType(input.IssueType) is { } kind
+                ? CdsRuleKinds.EffectiveSeverity(input.Severity, governedRules[kind].Severity)
+                : input.Severity;
+
+            var rule = CdsRuleKinds.ForIssueType(input.IssueType) is { } ruleKind ? governedRules[ruleKind] : null;
+
             var issue = VerificationIssue.Create(
-                verificationId, input.IssueType, input.Severity, input.Detail, input.RelatedMedicationConceptId);
+                verificationId, input.IssueType, governed, input.Detail, input.RelatedMedicationConceptId,
+                rule?.Source, rule is null or { Version: 0 } ? null : rule.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             if (input.Override)
             {

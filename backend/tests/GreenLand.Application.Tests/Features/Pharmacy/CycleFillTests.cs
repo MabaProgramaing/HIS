@@ -329,7 +329,7 @@ public class CycleFillTests : IDisposable
         await db.SaveChangesAsync();
 
         // Verified, so it may be dispensed against.
-        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock))
+        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture))
             .Handle(new VerifyPharmacyOrderCommand(order.Id, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);
         Assert.True(verify.IsSuccess, verify.IsFailure ? verify.FirstError.Message : null);
 

@@ -47,7 +47,7 @@ public class LasaAndHighAlertTests : IDisposable
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()),
-            PharmacyTestData.Reservations(_fixture, _clock));
+            PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     private SaveLasaGroupCommandHandler SaveGroupHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 

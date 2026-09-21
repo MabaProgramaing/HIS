@@ -3,6 +3,64 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-087 · Governed decision support: a versioned presentation catalogue, rules recorded on every signature, and a degraded check that is never silently clean · 2026-09-21
+
+- **Pharmacy governs presentation, not clinical content.** `CdsRule` sets, per facility and per kind
+  — allergy, interaction, duplicate therapy, dose range, renal, age, pregnancy, route, monitoring,
+  formulary, controlled, look-alike — how severe a finding of that kind is treated as and whether it
+  **interrupts** the pharmacist. Which interaction matters at what dose stays the EMR's knowledge
+  base, and the screen says so. Interruptiveness is rationed on purpose: a screen that interrupts for
+  everything is a screen nobody reads, and then the interruption that mattered is clicked through
+  with the rest.
+- **Versioned, never edited.** Changing a rule closes the one in force the day before and starts its
+  successor at the next version, exactly as a formulary entry does — so a verification signed last
+  month is still explicable against the rule as it stood last month.
+- **Every signature remembers what judged it.** `VerificationRuleEvaluation` records, per finding,
+  the clinical rule's own version as the source reported it, the catalogue version that decided how
+  loudly it was shown, the severity, whether it interrupted and whether it was overridden. The
+  verification itself now carries the **knowledge source's version**.
+- **A source that does not answer degrades the record.** `IDecisionSupportGateway` returns a
+  *status* — available, unavailable, timed out — because a call that failed and a call that found
+  nothing are the same empty list and utterly different facts, and a screen that cannot tell them
+  apart shows a clean bill of health for an order nobody checked. The server decides "degraded" from
+  what the source did, not from the client's assertion, and the order review shows a red, bordered
+  banner saying the checks did not run and what that means.
+- **The governed severity decides whether an override needs a reason.** A hospital that treats
+  interactions as contraindications means it for a pharmacist's own finding too, so the finding is
+  stored at the governed severity and overriding it takes a coded reason. It is raised, never
+  lowered: a quiet catalogue setting cannot silence what a pharmacist marked as serious.
+- **Pharmacy can ask about an allergy without editing it** (§19). `RequestAllergyClarificationCommand`
+  raises a clarification of type Allergy on the order, linked to the allergy row, with the question
+  composed from the allergen, the reaction and the medicine — so the prescriber can answer without
+  opening three screens. The allergy record is untouched: a pharmacist who silently "corrects" one
+  has removed a clinician's documented observation without their knowledge.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/CdsRule.cs`,
+  `.../PharmacyVerification.cs`, `.../PrescriberClarification.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Cds/{CdsGovernanceFeature,DecisionSupportGateway,AllergyClarificationFeature}.cs`;
+  `.../Features/Pharmacy/Verification/VerificationFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/{CdsConfigurations,PharmacyDispensingConfigurations}.cs`,
+  `.../Seed/IdentitySeeder.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyCdsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/CdsGovernanceTests.cs`;
+  `frontend/his-pharmacy/src/app/cds/*`, the degraded banner and allergy-clarification lines on order
+  review, route, nav, en+ar i18n.
+- Permissions: `pharmacy:cds:read` (Pharmacist, Technician, Manager) and `:govern` (Manager).
+- Migration: `20260921151252_AddGovernedDecisionSupport`.
+- Not built, stated rather than implied: the timeout is **real but unreachable today** — the
+  knowledge base is in the same database, so the gateway's five-second budget can only fire if that
+  query hangs; the seam is where a timeout belongs once pharmacy and the EMR are separated, and the
+  degraded path is tested through a stub gateway rather than a real timeout. The rules screen
+  **reads and re-versions** the catalogue but has no facility selector, so only the enterprise rules
+  can be edited from the UI. Nothing on the review screen **raises** an allergy clarification: the
+  command and query exist, are permissioned and are tested, and the screen lists what has been
+  asked, but there is no button. The knowledge-source version is derived (the highest rule version
+  the source answered with) rather than reported by the source itself.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Cds|FullyQualifiedName~Verification"` 18/18 passed; whole `~Pharmacy` filter
+  355/355; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
 ## HIS-086 · High-alert and look-alike governance: a control per class, tall-man only where approved, and an override you can count · 2026-09-21
 
 - **The double check is no longer hard-coded.** Until now one line in the product loader said

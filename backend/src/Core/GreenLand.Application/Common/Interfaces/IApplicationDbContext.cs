@@ -875,6 +875,10 @@ public interface IApplicationDbContext
 
     DbSet<HighAlertOverride> HighAlertOverrides { get; }
 
+    DbSet<CdsRule> CdsRules { get; }
+
+    DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }
