@@ -47,7 +47,7 @@ public class OutpatientPrescriptionTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock, new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), RefillGate());
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), RefillGate(), PharmacyTestData.HighAlertPolicies(_fixture));
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()),

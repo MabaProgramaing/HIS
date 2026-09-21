@@ -94,6 +94,7 @@ export class PharmacyNavComponent {
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
     { key: 'nav.dispensingPolicies', icon: 'pi-sliders-h', routerLink: '/settings/dispensing' },
     { key: 'nav.labelTemplates', icon: 'pi-tag', routerLink: '/settings/label-templates' },
+    { key: 'nav.highAlert', icon: 'pi-exclamation-triangle', routerLink: '/settings/high-alert' },
     { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
   ];
 

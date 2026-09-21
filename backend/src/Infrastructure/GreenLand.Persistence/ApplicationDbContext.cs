@@ -864,6 +864,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PharmacyAuthorizationRequest> PharmacyAuthorizationRequests => Set<PharmacyAuthorizationRequest>();
 
+    public DbSet<LasaGroup> LasaGroups => Set<LasaGroup>();
+
+    public DbSet<LasaGroupMember> LasaGroupMembers => Set<LasaGroupMember>();
+
+    public DbSet<HighAlertPolicy> HighAlertPolicies => Set<HighAlertPolicy>();
+
+    public DbSet<HighAlertOverride> HighAlertOverrides => Set<HighAlertOverride>();
+
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
     public DbSet<ColdChainReviewLot> ColdChainReviewLots => Set<ColdChainReviewLot>();

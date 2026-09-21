@@ -168,6 +168,10 @@ export const appRoutes: Route[] = [
           import('./reports/dispense-issue-reconciliation.page').then((m) => m.DispenseIssueReconciliationPage),
       },
       {
+        path: 'settings/high-alert',
+        loadComponent: () => import('./high-alert/high-alert.page').then((m) => m.HighAlertPage),
+      },
+      {
         path: 'settings/label-templates',
         loadComponent: () => import('./label-templates/label-templates.page').then((m) => m.LabelTemplatesPage),
       },

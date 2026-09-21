@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.HighAlert;
 using GreenLand.Application.Features.Pharmacy.Outpatient;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -320,7 +321,14 @@ public sealed record FinalizeDispenseCommand(
     /* HIS-082: the coded reason for dispensing against a discontinued order (spec §24). */
     Guid? RetrospectiveCorrectionReasonItemId = null,
     /* HIS-083: the coded reason for filling past a refill-too-soon or duplicate refusal (spec §13). */
-    Guid? RefillOverrideReasonItemId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    Guid? RefillOverrideReasonItemId = null,
+    /* HIS-086: medicines whose barcode was scanned and matched at the counter (spec §21). */
+    IReadOnlyList<Guid>? BarcodeConfirmedProductIds = null,
+    /* HIS-086: look-alike medicines the dispenser confirmed in words -- "this one, not its neighbour". */
+    IReadOnlyList<Guid>? LookAlikeConfirmedProductIds = null,
+    /* HIS-086: the coded reason for proceeding without a control the policy asked for. */
+    Guid? HighAlertOverrideReasonItemId = null,
+    string? HighAlertOverrideComment = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:dispensing:dispense";
 
@@ -357,7 +365,8 @@ public sealed class FinalizeDispenseCommandHandler(
     IPharmacyUnitConversionService unitConversions,
     ILotSelectionService lotSelection,
     IPharmacyReservationService reservations,
-    IOutpatientRefillGate refillGate) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IOutpatientRefillGate refillGate,
+    IHighAlertPolicyResolver highAlertPolicies) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -404,6 +413,18 @@ public sealed class FinalizeDispenseCommandHandler(
             return Result.Failure<Guid>(productsResult.FirstError);
 
         var products = productsResult.Value;
+
+        // What this facility asks for before a high-alert, controlled, hazardous or look-alike
+        // medicine leaves the counter, and whether it has been done (spec §21; HIS-086).
+        var controlsResult = await HighAlertEnforcement.EvaluateAsync(
+            dbContext, highAlertPolicies, request, order, location,
+            products.Values.Select(p => new HighAlertProduct(p.Id, p.MedicationConceptId, p.IsControlled, p.IsHazardous, p.IsHighAlert)).ToList(),
+            clock.UtcNow, cancellationToken);
+
+        if (controlsResult.IsFailure)
+            return Result.Failure<Guid>(controlsResult.FirstError);
+
+        var controls = controlsResult.Value;
 
         var number = await documentNumberGenerator.GenerateAsync("DISP", cancellationToken);
 
@@ -496,6 +517,13 @@ public sealed class FinalizeDispenseCommandHandler(
 
         dispense.BeginStockCommit(clock.UtcNow);
         dbContext.DispenseLines.AddRange(lines);
+
+        foreach (var taken in controls.Overrides)
+        {
+            dbContext.HighAlertOverrides.Add(HighAlertOverride.Create(
+                dispense.Id, taken.MedicationConceptId, request.PharmacyLocationId, taken.MedicationClass,
+                taken.Control, taken.ReasonItemId, pharmacistId, clock.UtcNow, request.HighAlertOverrideComment));
+        }
 
         // The fill is counted here rather than by a listener: how many fills a prescription has left
         // is not advisory, and it has to move in the same transaction as the dispense that consumed
@@ -827,15 +855,6 @@ public sealed class FinalizeDispenseCommandHandler(
                     "This pharmacy location is not authorized to dispense hazardous medications."));
             }
 
-            // High-alert, controlled and hazardous medications need a second pharmacist to check the
-            // dispense before it leaves (spec §21, §22, §35). The entity already refuses a self-check,
-            // so requiring the field here is the whole rule.
-            if ((product.IsHighAlert || product.IsControlled || product.IsHazardous) && request.CheckedByUserId is null)
-            {
-                return Result.Failure<Dictionary<Guid, ProductRow>>(Error.Validation(
-                    "Dispense.DoubleCheckRequired",
-                    "This medication requires an independent double check by a second pharmacist."));
-            }
         }
 
         return Result.Success(products);

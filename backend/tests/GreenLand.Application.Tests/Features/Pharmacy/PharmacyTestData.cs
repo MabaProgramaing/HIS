@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Acceptance;
 using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Pharmacy.HighAlert;
 using GreenLand.Application.Features.Pharmacy.Outpatient;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Common.Interfaces;
@@ -22,6 +23,11 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 internal static class PharmacyTestData
 {
+    /// <summary>The high-alert policy resolver the finalize handler takes (HIS-086), wired on the fixture's context.</summary>
+    internal static HighAlertPolicyResolver HighAlertPolicies(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
+
+    internal static HighAlertPolicyResolver HighAlertPolicies(PostgresFixture fixture) => new(fixture.DbContext);
+
     /// <summary>The outpatient refill gate the finalize handler takes (HIS-083), wired on the fixture's context.</summary>
     internal static OutpatientRefillGate RefillGate(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
         new(fixture.DbContext, new OutpatientDispensingPolicyResolver(fixture.DbContext), clock);

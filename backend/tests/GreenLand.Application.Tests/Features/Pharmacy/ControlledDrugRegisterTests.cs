@@ -40,7 +40,7 @@ public class ControlledDrugRegisterTests : IDisposable
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock));
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
 
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
         new(

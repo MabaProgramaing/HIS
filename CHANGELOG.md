@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-086 · High-alert and look-alike governance: a control per class, tall-man only where approved, and an override you can count · 2026-09-21
+
+- **The double check is no longer hard-coded.** Until now one line in the product loader said
+  high-alert, controlled or hazardous needs a second pharmacist, full stop. That is now the
+  **built-in default** rather than the law: `HighAlertPolicy` sets a control per class per facility —
+  independent double check, barcode confirmation, an approved workflow request (HIS-085), or an
+  explicit confirmation — so a hospital can ask for a scan on look-alikes and a signature on
+  chemotherapy without the code choosing for it. A facility that configures nothing sees exactly the
+  behaviour it had yesterday, and a test asserts that.
+- **Four classes, governed separately.** A medicine can be high-alert *and* controlled *and* a
+  look-alike; each class is evaluated on its own, so a facility never has to pick one answer for
+  three different risks.
+- **Tall-man spelling reaches a screen only once somebody approved it.** `LasaGroup` holds the
+  members, the spelling for each as the committee wrote it — `vinCRIStine`, `vinBLAStine` — who
+  signed it and from when. The spelling is **stored, not computed**: which letters are capitalised is
+  the decision, and a rule that guesses them gives a different answer for every list it has not seen.
+  An unapproved group renders the plain name, because an unapproved spelling is a new way to get it
+  wrong. A group needs two medicines to be approved at all: one medicine is not confusable with
+  anything.
+- **The medication picker now says what you might have meant instead.** Search results print the
+  approved tall-man form and, underneath, "Not: vinBLAStine" — one call for the whole page of
+  results, because a warning that flickers in per row as the user reads is worse than none.
+- **The override is the honest part.** A control that can never be overridden stops the one case it
+  was not written for — a crash call at 3 a.m. with one pharmacist in the building — and what
+  actually happens then is that somebody works around the system and nothing is recorded. Where the
+  policy allows it, proceeding takes a **coded reason** from the new
+  `reason-high-alert-override` catalogue and lands in `HighAlertOverride`, reportable by location,
+  class and window. Where the policy does not allow it, the refusal stands and says so.
+- **The refusal names the way through.** "This look-alike medication requires confirmation of which
+  medicine is meant. Record an override reason to proceed without it." A refusal that hides the exit
+  is how a pharmacist ends up telephoning somebody.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{LasaGroup,HighAlertPolicy}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/HighAlert/{HighAlertGovernanceFeature,LasaLookupFeature,HighAlertEnforcement}.cs`;
+  `.../Features/Pharmacy/Dispensing/DispenseFeature.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/HighAlertConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyHighAlertController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/LasaAndHighAlertTests.cs`;
+  `frontend/his-pharmacy/src/app/high-alert/*`, `.../shared/medication-picker.component.ts`, route, nav, en+ar i18n.
+- Permissions: `pharmacy:high-alert:read` (Pharmacist, Technician, Manager) and `:govern` (Manager).
+- Migration: `20260921144739_AddHighAlertAndLasaGovernance`.
+- Not built, stated rather than implied: the governance screen **reads** look-alike groups and
+  approves them but does not compose one — `PUT /pharmacy/high-alert/lasa-groups` exists, is
+  permissioned and is tested, but there is no member-picker form, so a group is created through the
+  API today. The dispense screen does not yet offer the confirmation tick or the override reason
+  picker: the command accepts `LookAlikeConfirmedProductIds`, `BarcodeConfirmedProductIds` and the
+  override reason, and all three are enforced and tested, but the counter page has no control for
+  them. The barcode control is satisfied by the caller asserting a scan happened; it does not itself
+  re-verify the code against the line (HIS-081's `scan-check` does that and is still unwired). The
+  concept's older `LasaGroupItemId` catalogue label is untouched and still drives the picker's LASA
+  mark and the verification context's sibling list — the new group is the governance layer beside it,
+  not a replacement, and reconciling the two is its own task.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Lasa|FullyQualifiedName~HighAlert"` 22/22 passed; whole `~Pharmacy` filter
+  348/348; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
 ## HIS-085 · Pharmacy's first use of the shared workflow platform: non-formulary, restricted, formulary-change and emergency-override requests · 2026-09-21
 
 - **One request entity, four questions.** `PharmacyAuthorizationRequest` covers a non-formulary

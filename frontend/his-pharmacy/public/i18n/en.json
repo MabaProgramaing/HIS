@@ -63,7 +63,8 @@
     "labelTemplates": "Label templates",
     "outpatient": "Outpatient prescriptions",
     "pickup": "Pickup counter",
-    "authorizations": "Authorizations"
+    "authorizations": "Authorizations",
+    "highAlert": "High-alert & look-alike"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1411,7 +1412,8 @@
     "highAlert": "High alert",
     "hazardous": "Hazardous",
     "lasa": "LASA",
-    "nonFormulary": "Non-formulary"
+    "nonFormulary": "Non-formulary",
+    "notThis": "Not"
   },
   "stock": {
     "loadError": "Could not load stock availability.",
@@ -1907,6 +1909,46 @@
       "Rejected": "Rejected",
       "Returned": "Returned for more information",
       "Cancelled": "Cancelled"
+    }
+  },
+  "highAlert": {
+    "title": "High-alert and look-alike governance",
+    "subtitle": "Which medicines are confusable, how they are written, and what has to happen before a risky one leaves the counter.",
+    "controls": "Controls per class",
+    "controlsHint": "What this hospital asks for before each class of medicine is handed over. Where an override is allowed, it needs a coded reason and lands on the report below.",
+    "class": "Class",
+    "control": "Control",
+    "allowOverride": "Override allowed",
+    "source": "Set at",
+    "lasaGroups": "Look-alike groups",
+    "lasaHint": "A tall-man spelling reaches a screen only once the group is approved — an unapproved spelling is a new way to get it wrong.",
+    "noGroups": "No look-alike groups have been defined yet.",
+    "approved": "Approved",
+    "draft": "Draft",
+    "approve": "Approve",
+    "pendingTallMan": "Proposed spelling",
+    "groupApproved": "The group was approved.",
+    "approveError": "The group could not be approved.",
+    "policySaved": "The control was saved.",
+    "policyError": "The control could not be saved.",
+    "loadError": "The high-alert governance could not be loaded.",
+    "overrides": "Override history",
+    "overridesHint": "Every control that was required and not performed. One is a night shift; forty of the same reason is a policy that does not fit the work.",
+    "noOverrides": "No control has been overridden.",
+    "when": "When",
+    "by": "By",
+    "classes": {
+      "HighAlert": "High-alert",
+      "Controlled": "Controlled",
+      "Hazardous": "Hazardous",
+      "LookAlikeSoundAlike": "Look-alike / sound-alike"
+    },
+    "controls_": {
+      "None": "Nothing extra",
+      "IndependentDoubleCheck": "Independent double check",
+      "BarcodeConfirmation": "Barcode confirmation",
+      "WorkflowApproval": "Workflow approval",
+      "ExplicitConfirmation": "Explicit confirmation"
     }
   }
 }

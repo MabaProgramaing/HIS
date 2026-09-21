@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { MedicationConceptLookup } from '../medications/medication.models';
+import { HighAlertService } from '../high-alert/high-alert.service';
 import { MedicationService } from '../medications/medication.service';
 import { MedicationPickerComponent } from './medication-picker.component';
 
@@ -46,6 +47,7 @@ describe('MedicationPickerComponent (HIS-071)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MedicationService, useValue: { search } },
+        { provide: HighAlertService, useValue: { advisories: () => of([]) } },
         {
           provide: TranslateService,
           useValue: { instant: (key: string) => key, currentLang: () => 'en', onLangChange: of(), get: (key: string) => of(key) },

@@ -867,6 +867,14 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyAuthorizationRequest> PharmacyAuthorizationRequests { get; }
 
+    DbSet<LasaGroup> LasaGroups { get; }
+
+    DbSet<LasaGroupMember> LasaGroupMembers { get; }
+
+    DbSet<HighAlertPolicy> HighAlertPolicies { get; }
+
+    DbSet<HighAlertOverride> HighAlertOverrides { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }

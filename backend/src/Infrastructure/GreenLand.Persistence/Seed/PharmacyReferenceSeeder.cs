@@ -157,6 +157,15 @@ public static class PharmacyReferenceSeeder
                 ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-high-alert-override", "High-Alert Control Override Reasons", "أسباب تجاوز ضوابط الأدوية عالية الخطورة", new (string, string, string?)[]
+            {
+                ("NO-SECOND-PHARMACIST", "No second pharmacist on duty", "لا يوجد صيدلي ثانٍ في الوردية"),
+                ("EMERGENCY", "Emergency: the patient could not wait", "حالة طارئة: لم يكن بالإمكان انتظار المريض"),
+                ("SCANNER-UNAVAILABLE", "Scanner or barcode unreadable", "الماسح غير متاح أو الباركود غير مقروء"),
+                ("SYSTEM-DOWNTIME", "Recorded after a downtime period", "سُجّل بعد فترة توقف النظام"),
+                ("CHECK-DONE-ON-PAPER", "Check performed and recorded on paper", "أُجري التحقق وسُجّل ورقيًا"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-non-formulary-request", "Non-Formulary Request Reasons", "أسباب طلب دواء خارج القائمة", new (string, string, string?)[]
             {
                 ("FIRST-LINE-FAILED", "First-line formulary option failed", "أخفق الخيار الأول من القائمة"),
