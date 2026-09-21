@@ -32,16 +32,25 @@ and only then starts the API, whose boot-time `Migrate()` applies anything newer
 On a fresh database and on a current one both scripts are no-ops, so the step costs nothing after
 its first run. Deploying by hand: the same three steps, in the same order.
 
-**Where the images are built is a repository variable**, `BUILD_ON_HOSTED`:
+**Every workflow job runs on the self-hosted runner** (HIS-101). `runs-on: self-hosted` is the only
+accepted value anywhere under `.github/workflows`, and
+`WorkflowRunnerGuardTests.EveryJob_RunsOnTheSelfHostedRunner` fails the build if that stops being
+true — including an expression that could *select* a hosted image. GitHub-hosted minutes are refused
+billing on this account, so a hosted job does not run at all: it fails in seconds with a billing
+annotation and tells you nothing about the commit. The former `BUILD_ON_HOSTED` variable, which
+routed the image build to `ubuntu-latest`, is gone; setting it now does nothing.
 
-- unset or anything but `true` — the box builds them itself. The API Dockerfile is written for a
-  small box: the publish runs one MSBuild node with the in-process compiler, no build servers, and
-  every dotnet process in the build stage has its GC hard-capped at 60 % of the container's memory
-  (`DOTNET_GCHeapHardLimitPercent=60`). The build log prints the publish's peak resident set
-  (`Maximum resident set size`) — that number, against the box's free RAM, is the headroom.
-- `true` — the images are built on `ubuntu-latest`, shipped to the box as a workflow artifact and
-  `docker load`ed there. The box never compiles. Set this if the self-hosted build still gets
-  OOM-killed (exit 137 or 255 with no compiler error) or simply takes too long.
+What the box therefore has to provide: Docker (the deploy builds both images there, CI builds them
+again as a check, and CI's backend job runs a `postgres:18` service container), plus whatever
+`actions/setup-dotnet` and `actions/setup-node` need to populate the runner's tool cache on first
+use. The API Dockerfile is written for a small box: the publish runs one MSBuild node with the
+in-process compiler, no build servers, and every dotnet process in the build stage has its GC
+hard-capped at 60 % of the container's memory (`DOTNET_GCHeapHardLimitPercent=60`). The build log
+prints the publish's peak resident set (`Maximum resident set size`) — that number, against the box's
+free RAM, is the headroom.
+
+Because one box runs jobs serially, every workflow declares a `concurrency` group so a queue of
+stale runs cannot block it, and any job that starts a container removes it in an `if: always()` step.
 
 The build contexts are source-only (`backend/.dockerignore`, `frontend/.dockerignore`): a checkout
 that has been built locally must not send its `bin/`, `obj/`, `node_modules/` or `dist/` to the

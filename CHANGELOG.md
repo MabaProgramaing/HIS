@@ -3,6 +3,38 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-101 · Every workflow job runs on the self-hosted runner, and a test keeps it that way · 2026-09-21
+
+- **No job asks for a runner this account cannot use.** All six jobs across `ci.yml`, `deploy.yml` and
+  `diagnose.yml` now say `runs-on: self-hosted`. GitHub-hosted minutes have been refused billing since
+  2026-09-12, so a hosted job was not a slower job — it was a job that never ran, failing in seconds
+  with a billing annotation and telling nobody anything about the commit.
+- **The `BUILD_ON_HOSTED` escape hatch is gone.** `deploy.yml`'s build job no longer resolves its
+  runner from `${{ vars.BUILD_ON_HOSTED == 'true' && 'ubuntu-latest' || 'self-hosted' }}`, and the four
+  steps that existed only for that path — save the images to a tarball, upload it, download it, scp it
+  to the box — are deleted along with the `docker load` branch that consumed it. The box builds the
+  images and the box runs them, so there was never anything to ship; the variable read plausibly and
+  could not have worked. The README section that documented it is rewritten.
+- **A missing database can no longer pass as a green build.** CI's backend job keeps its `postgres:18`
+  service container, and now waits for it in a step that fails loudly if it never answers. This
+  matters because `[RequiresPostgresFact]` tests *skip* when the server is unreachable: without the
+  check, a service container that failed to start would have turned the job green while proving
+  nothing.
+- **Written for one box instead of a fresh VM.** `diagnose.yml` gained a `concurrency` group (the other
+  two had one), so a queue of stale runs cannot block the single runner; the CI images job removes its
+  smoke container and its two throwaway images in an `if: always()` step; and the buildx GitHub-cache
+  backend (`type=gha`) is dropped in favour of the box's own persistent layer cache.
+- **The guard.** `WorkflowRunnerGuardTests` fails the build when any `runs-on:` under
+  `.github/workflows` is not exactly `self-hosted`, naming the file and line, with a second test that
+  the guard is actually reading workflows rather than passing over an empty set.
+- Files: `.github/workflows/{ci,deploy,diagnose}.yml`;
+  `backend/tests/GreenLand.Application.Tests/Common/WorkflowRunnerGuardTests.cs`; `README.md`.
+- Verified: `grep -rn "runs-on:" .github/workflows/ | grep -v "self-hosted"` → no output; each
+  workflow parses (YAML load of all three, jobs resolving to `self-hosted`);
+  `dotnet build GreenLand.slnx -c Release` → 0 errors; the guard 2/2 passed, then failed with
+  `diagnose.yml:19 runs-on: ubuntu-latest` when that line was deliberately flipped, and passed again
+  once reverted.
+
 ## HIS-076 · Replenishment recommendations from dispensing velocity, and one click that turns them into an Inventory requisition · 2026-09-21
 
 - **The pharmacy can see what it is running out of, and why.** A new Replenishment page per pharmacy

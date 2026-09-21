@@ -22,21 +22,17 @@ env:
   PUBLIC_HOST: greenland.mabahosting.com
 
 jobs:
-  # Where the images get built is a repository variable, not a code change (HIS-060):
+  # Both jobs run on the self-hosted runner -- the production box (HIS-101, owner R-017). The
+  # BUILD_ON_HOSTED escape hatch that used to send this job to ubuntu-latest is gone: hosted minutes
+  # are refused billing, so that path could not run even when someone set the variable.
   #
-  #   BUILD_ON_HOSTED unset/false  -> `build` runs on the self-hosted runner (the production box).
-  #                                   The Dockerfile's memory-frugal publish (single MSBuild node,
-  #                                   in-process compiler, GC hard-capped at 60% of RAM) is what
-  #                                   keeps csc from being OOM-killed there, as it was on
-  #                                   2026-08-30/31 and again on 2026-09-14 (exit 255 with no
-  #                                   compiler error, mid-way through GreenLand.Persistence).
-  #   BUILD_ON_HOSTED == 'true'    -> `build` runs on ubuntu-latest and ships both images to the
-  #                                   box as a tarball artifact; the box never compiles at all.
-  #
-  # Either way `deploy` runs on the box and only loads/starts containers.
+  # Compiling on the box is what the Dockerfile is written for: a single MSBuild node, the in-process
+  # compiler, and every dotnet process in the build stage with its GC hard-capped at 60% of the
+  # container's memory -- which is what keeps csc from being OOM-killed as it was on 2026-08-30/31
+  # and again on 2026-09-14 (exit 255 with no compiler error, mid-way through GreenLand.Persistence).
   build:
     name: Build images
-    runs-on: ${{ vars.BUILD_ON_HOSTED == 'true' && 'ubuntu-latest' || 'self-hosted' }}
+    runs-on: self-hosted
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +45,6 @@ jobs:
       # previous compile are disk the box does not have to spare, and BuildKit's cache metadata is
       # memory it does not have to spare either.
       - name: Reclaim build cache on the box
-        if: vars.BUILD_ON_HOSTED != 'true'
         run: docker builder prune -f
 
       # Tags must match what `docker compose up` in APP_DIR (project name greenland-his)
@@ -61,21 +56,6 @@ jobs:
           docker build -t greenland-his-api:latest -f backend/src/Presentation/GreenLand.API/Dockerfile backend
           docker build -t greenland-his-frontend:latest frontend
 
-      - name: Package images for the box
-        if: vars.BUILD_ON_HOSTED == 'true'
-        run: |
-          docker save greenland-his-api:latest greenland-his-frontend:latest | gzip > images.tar.gz
-          ls -lh images.tar.gz
-
-      - name: Upload image tarball
-        if: vars.BUILD_ON_HOSTED == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: greenland-his-images
-          path: images.tar.gz
-          retention-days: 1
-          if-no-files-found: error
-
   deploy:
     name: Deploy to maba-prod
     needs: build
@@ -83,13 +63,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      - name: Download image tarball
-        if: vars.BUILD_ON_HOSTED == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: greenland-his-images
-          path: .
 
       - name: Prepare server directory
         uses: appleboy/ssh-action@v1.0.3
@@ -133,21 +106,6 @@ jobs:
           rm: false
           overwrite: true
 
-      # Only when the images were built elsewhere. When the box built them itself they are already
-      # in its daemon under the compose tags, and there is nothing to ship.
-      - name: Upload images
-        if: vars.BUILD_ON_HOSTED == 'true'
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "images.tar.gz"
-          target: "${{ env.APP_DIR }}"
-          rm: false
-          overwrite: true
-
       - name: Write env and start the stack
         uses: appleboy/ssh-action@v1.0.3
         env:
@@ -170,13 +128,10 @@ jobs:
               echo "JWT_SECRET=$JWT_SECRET"
               echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
             } > .env
-            if [ -f images.tar.gz ]; then
-              docker load < images.tar.gz
-              rm -f images.tar.gz
-            else
-              echo "Images were built on this box; using greenland-his-api:latest and greenland-his-frontend:latest from the local daemon."
-              docker image inspect greenland-his-api:latest greenland-his-frontend:latest >/dev/null
-            fi
+            # The build job ran on this same box, so both images are already in its daemon under the
+            # compose tags. Nothing is shipped or loaded any more; if they are missing, the build
+            # did not produce what the compose file resolves and stopping here says so.
+            docker image inspect greenland-his-api:latest greenland-his-frontend:latest >/dev/null
             # Postgres first, so a pre-baseline database is brought onto the baseline before the
             # API's boot-time Migrate() looks at the history table (order matters: legacy catch-up,
             # then adopt-baseline, then the API applies anything newer than the baseline).

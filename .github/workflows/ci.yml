@@ -3,6 +3,12 @@
 # service container (PostgresFixture creates one database per test from a template), the two
 # inventory-facing frontend projects, and -- once both are green -- the two images the deploy ships,
 # built as deploy.yml builds them and thrown away. `deploy.yml` (push to main) is untouched by this file.
+#
+# Every job runs on the self-hosted runner (HIS-101, owner R-017). GitHub-hosted minutes are the
+# billing that has been refused since 2026-09-12, so a hosted job is a job that never runs -- it
+# fails in seconds with the billing annotation and tells you nothing about the commit. One box runs
+# jobs serially, hence the concurrency group and the cleanup steps: what a job leaves behind is
+# still there for the next one.
 name: CI
 
 on:
@@ -32,7 +38,7 @@ env:
 jobs:
   backend:
     name: Backend · Release build, Domain + Inventory tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 60
     services:
       postgres:
@@ -60,6 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-dotnet installs into the runner's own tool cache, so it works on the box exactly as it
+      # does on a hosted image -- the first run downloads the SDK, later runs find it cached.
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -70,6 +78,20 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
+
+      # [RequiresPostgresFact] tests SKIP when the server is unreachable, so a service container that
+      # never came up would turn this job green while proving nothing. Fail here instead, loudly.
+      - name: Require the Postgres service
+        run: |
+          for i in $(seq 1 30); do
+            if pg_isready -h localhost -p 5432 -U postgres >/dev/null 2>&1; then
+              echo "Postgres is accepting connections."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the Postgres service container never became reachable on localhost:5432; the Postgres-backed tests would have skipped silently"
+          exit 1
 
       - name: Restore
         run: dotnet restore GreenLand.slnx
@@ -105,7 +127,7 @@ jobs:
 
   frontend:
     name: Frontend · his-shared + his-inventory lint, test, build
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 30
     defaults:
       run:
@@ -135,7 +157,7 @@ jobs:
   # packaging error on a feature branch first surfaced at the eventual merge to main, in the deploy.
   images:
     name: Images · api + frontend build as the deploy does
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs: [backend, frontend]
     timeout-minutes: 45
     steps:
@@ -147,6 +169,8 @@ jobs:
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#ci.example.invalid#g"
 
+      # The box's daemon builds these; its layer cache persists between runs, which is why the
+      # hosted-only GitHub Actions cache backend (type=gha) is not used here any more.
       - uses: docker/setup-buildx-action@v3
 
       - name: Build the API image
@@ -157,8 +181,6 @@ jobs:
           tags: greenland-his-api:ci
           push: false
           load: true
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
 
       - name: Build the frontend image
         uses: docker/build-push-action@v6
@@ -167,8 +189,6 @@ jobs:
           tags: greenland-his-frontend:ci
           push: false
           load: false
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,scope=frontend,mode=max
 
       # Startup validation must run inside the image: with no connection string the API has to
       # stop on its own with the configuration error, not hang, and not serve. (Program.cs logs the
@@ -191,4 +211,11 @@ jobs:
             echo "::error::the API stopped, but not with the startup-validation fatal"
             exit 1
           fi
-          docker rm -f api-smoke
+
+      # The box keeps whatever a run leaves behind, including a container the smoke step exited
+      # early from and the two throwaway images.
+      - name: Clean up the smoke container and CI images
+        if: always()
+        run: |
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          docker image rm -f greenland-his-api:ci greenland-his-frontend:ci >/dev/null 2>&1 || true
