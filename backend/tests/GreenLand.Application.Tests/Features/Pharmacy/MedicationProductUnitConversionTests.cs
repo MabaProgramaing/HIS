@@ -32,7 +32,7 @@ public class MedicationProductUnitConversionTests : IDisposable
 
     private PharmacyUnitConversionService Conversions() => new(_fixture.DbContext);
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private LotSelectionService LotSelection() =>
         new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);

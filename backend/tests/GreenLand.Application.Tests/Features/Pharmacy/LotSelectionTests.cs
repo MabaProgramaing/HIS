@@ -31,7 +31,7 @@ public class LotSelectionTests : IDisposable
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
-            _fixture.UnitOfWork, _fixture.DbContext, new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock),
+            _fixture.UnitOfWork, _fixture.DbContext, new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator),
             new ControlledDrugRegistrar(_fixture.DbContext), _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext), LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 

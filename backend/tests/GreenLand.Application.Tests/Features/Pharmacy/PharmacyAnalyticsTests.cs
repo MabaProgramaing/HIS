@@ -25,7 +25,7 @@ public class PharmacyAnalyticsTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private GetOperationalDashboardQueryHandler Operational() => new(_fixture.DbContext, _clock);
 

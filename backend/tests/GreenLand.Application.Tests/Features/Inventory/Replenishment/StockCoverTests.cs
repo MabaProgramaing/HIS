@@ -189,7 +189,7 @@ public class StockCoverQueryTests : IDisposable
     public async Task TheGateway_ReadsTheSameFigure()
     {
         var gateway = new GreenLand.Application.Features.Inventory.Common.InventoryStockGateway(
-            _fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+            _fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
         var rows = await gateway.GetStockCoverAsync([_itemId], [_warehouseId], CancellationToken.None);
 

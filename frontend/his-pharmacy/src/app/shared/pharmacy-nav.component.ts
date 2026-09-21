@@ -73,6 +73,7 @@ export class PharmacyNavComponent {
     { key: 'nav.lowStock', icon: 'pi-arrow-down', routerLink: '/worklists/low-stock' },
     { key: 'nav.nearExpiry', icon: 'pi-clock', routerLink: '/worklists/near-expiry' },
     { key: 'nav.stockOut', icon: 'pi-ban', routerLink: '/worklists/stock-out' },
+    { key: 'nav.replenishment', icon: 'pi-shopping-cart', routerLink: '/replenishment' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
     { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },

@@ -155,6 +155,8 @@ public sealed class MedicationProductConfiguration : IEntityTypeConfiguration<Me
         builder.Property(x => x.ManufacturerProductCode).HasMaxLength(64);
         builder.Property(x => x.AdministrationUnitsPerDispensingUnit).HasPrecision(18, 6);
         builder.Property(x => x.MarketAuthorizationNumber).HasMaxLength(64);
+        builder.Property(x => x.SubstitutionAcceptability).HasConversion<string>().HasMaxLength(24).IsRequired();
+        builder.Property(x => x.SupplyPriority).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(x => x.IsActive).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 

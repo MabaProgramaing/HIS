@@ -261,6 +261,11 @@ try
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>(
             "pharmacy-release-expired-reservations", job => job.RunAsync(CancellationToken.None), Cron.Hourly());
 
+        // Pharmacy (spec §11; HIS-076) -- the replenishment worklist is recalculated overnight, so the
+        // first pharmacist in reads this morning's stock rather than yesterday's arithmetic.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Replenishment.PharmacyReplenishmentRecommendationJob>(
+            "pharmacy-replenishment-recommendations", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());

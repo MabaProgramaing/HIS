@@ -54,7 +54,8 @@
     "lowStock": "مخزون منخفض",
     "nearExpiry": "قرب انتهاء الصلاحية",
     "stockOut": "نفاد المخزون",
-    "dispensingPolicies": "سياسات الصرف"
+    "dispensingPolicies": "سياسات الصرف",
+    "replenishment": "إعادة التزويد"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1479,5 +1480,45 @@
     "clean": "كل سطور الصرف في هذه الفترة لها إخراج من المخزون.",
     "prompt": "اختر فترة وشغّل التقرير.",
     "loadError": "تعذّر تحميل تقرير المطابقة."
+  },
+  "replenishment": {
+    "title": "إعادة التزويد",
+    "subtitle": "ما يوشك أن ينفد من هذه الصيدلية، وسرعة استهلاكه، وما يجب طلبه من المستودع الرئيسي.",
+    "chooseLocation": "اختر موقع صيدلية",
+    "includeRequested": "إظهار السطور المطلوبة مسبقًا",
+    "recalculate": "إعادة الحساب",
+    "constraints": "القيود",
+    "par": "الحد الأعلى",
+    "velocity": "المصروف",
+    "perDay": "يوميًا",
+    "cover": "التغطية (أيام)",
+    "leadTime": "مهلة التوريد {{days}} يوم",
+    "suggested": "المقترح",
+    "packs": "{{packs}} عبوة",
+    "requisition": "طلب التزويد",
+    "requisitionPriority": "الأولوية",
+    "requisitionPriorities": {
+      "Routine": "اعتيادي",
+      "Urgent": "عاجل",
+      "Emergency": "طارئ"
+    },
+    "neededBy": "مطلوب بحلول",
+    "createRequisition": "إنشاء طلب تزويد",
+    "requisitionCreated": "أُرسل طلب التزويد إلى المستودع المورّد.",
+    "requisitionError": "تعذّر إنشاء طلب التزويد.",
+    "selected": "{{count}} محدد",
+    "coldChain": "سلسلة تبريد",
+    "priorities": {
+      "Routine": "اعتيادي",
+      "Elevated": "مرتفع",
+      "Critical": "حرج"
+    },
+    "substitution": {
+      "AnyEquivalent": "يجوز إرسال أي بديل مكافئ",
+      "SameGroupOnly": "من مجموعة الاستبدال نفسها فقط",
+      "ExactItemOnly": "هذا الصنف بعينه فقط"
+    },
+    "none": "لا يوجد في هذه الصيدلية ما هو دون نقطة إعادة الطلب اليوم.",
+    "loadError": "تعذّر تحميل توصيات إعادة التزويد."
   }
 }

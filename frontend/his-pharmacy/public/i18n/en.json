@@ -54,7 +54,8 @@
     "lowStock": "Low stock",
     "nearExpiry": "Near expiry",
     "stockOut": "Stock-outs",
-    "dispensingPolicies": "Dispensing policies"
+    "dispensingPolicies": "Dispensing policies",
+    "replenishment": "Replenishment"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1479,5 +1480,45 @@
     "clean": "Every dispense line in this window has its Inventory issue.",
     "prompt": "Choose a window and run the report.",
     "loadError": "The reconciliation could not be loaded."
+  },
+  "replenishment": {
+    "title": "Replenishment",
+    "subtitle": "What this pharmacy is running out of, how fast it is going out, and what to ask the main store for.",
+    "chooseLocation": "Choose a pharmacy location",
+    "includeRequested": "Show rows already requisitioned",
+    "recalculate": "Recalculate",
+    "constraints": "Constraints",
+    "par": "Par",
+    "velocity": "Dispensed",
+    "perDay": "per day",
+    "cover": "Cover (days)",
+    "leadTime": "Lead time {{days}} d",
+    "suggested": "Suggest",
+    "packs": "{{packs}} pack(s)",
+    "requisition": "Requisition",
+    "requisitionPriority": "Priority",
+    "requisitionPriorities": {
+      "Routine": "Routine",
+      "Urgent": "Urgent",
+      "Emergency": "Emergency"
+    },
+    "neededBy": "Needed by",
+    "createRequisition": "Create requisition",
+    "requisitionCreated": "The requisition was sent to the supplying store.",
+    "requisitionError": "The requisition could not be created.",
+    "selected": "{{count}} selected",
+    "coldChain": "Cold chain",
+    "priorities": {
+      "Routine": "Routine",
+      "Elevated": "Elevated",
+      "Critical": "Critical"
+    },
+    "substitution": {
+      "AnyEquivalent": "Any equivalent may be sent",
+      "SameGroupOnly": "Same substitution group only",
+      "ExactItemOnly": "This exact item only"
+    },
+    "none": "Nothing at this pharmacy is under its reorder point today.",
+    "loadError": "The replenishment recommendations could not be loaded."
   }
 }

@@ -3,6 +3,56 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-076 · Replenishment recommendations from dispensing velocity, and one click that turns them into an Inventory requisition · 2026-09-21
+
+- **The pharmacy can see what it is running out of, and why.** A new Replenishment page per pharmacy
+  location lists every product at or below its reorder point with the figures behind the number:
+  available (on hand less what is held for patients), reorder point, par, safety stock, the pharmacy's
+  own 30-day dispensing velocity, days of cover, the supplier's lead time, and what it would take to
+  restore par plus lead-time demand — rounded up to whole packs, because asking the store for seven
+  capsules out of a box of twenty wastes a picker's afternoon. Min/max, safety stock and lead time are
+  read from Inventory (`StockParLevel`, the approved supplier relationship): the pharmacy keeps no
+  second set of planning parameters to disagree with. Deliberately excluded, as on the purchasing side:
+  seasonality, admission and theatre schedules, supplier pack contracts.
+- **The pharmaceutical constraints travel with the request.** `DepartmentRequisitionLine` gained
+  structured fields — approved manufacturer, dose form, storage condition, cold chain, how far
+  substitution may go (`SubstitutionAcceptability`: any equivalent / same substitution group only /
+  this exact item only) and how hard the line presses (`SupplyPriority`) — so the picker can filter and
+  sort on them instead of reading a free-text note nobody can query. Pharmacy fills them from the
+  product and its concept; a live shortage or a controlled/high-alert product raises the priority.
+- **One click, one requisition, owned by Inventory.** `CreateRequisitionFromRecommendationsCommand`
+  (`POST /pharmacy/replenishment/requisitions`, `pharmacy:replenishment:request`) turns the selected
+  rows into a single submitted `DepartmentRequisition` addressed to the store that supplies the
+  pharmacy (`PharmacyLocation.SupplyingWarehouseId`; refused rather than guessed when unset), created
+  through `IInventoryStockGateway` — the same port the pharmacy dispenses and reserves through, so the
+  pharmacist acts under a pharmacy permission and Inventory still owns the document. Each row then
+  points back at the requisition it became and cannot be requested twice.
+- **Recomputed, without rewriting history.** Recommendations are keyed (location, product, day): a
+  second run the same day revises the row rather than stacking a second opinion, a row that no longer
+  breaches its reorder point is withdrawn, and a row already requisitioned is left exactly as it was
+  asked for. Quantity already coming on an open requisition is deducted, so the same shortfall is not
+  ordered twice. A nightly job recalculates every active pharmacy; finalizing a dispense recalculates
+  just the products it consumed, and a failure there is logged rather than failing the dispense.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Inventory/{SupplyConstraints,DepartmentRequisition}.cs`;
+  `.../Entities/Pharmacy/{PharmacyReplenishmentRecommendation,MedicationProduct,PharmacyLocation}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Replenishment/PharmacyReplenishmentFeature.cs`;
+  `.../Features/Inventory/Common/InventoryStockGateway.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/{Pharmacy/PharmacyReplenishmentConfigurations.cs,Pharmacy/PharmacyCatalogConfigurations.cs,Inventory/DistributionConfigurations.cs}`;
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyReplenishmentController.cs`,
+  `Program.cs`; `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyReplenishmentTests.cs`;
+  `frontend/his-pharmacy/src/app/replenishment/*`, `app.routes.ts`, `shared/pharmacy-nav.component.ts`,
+  `public/i18n/{en,ar}.json`.
+- Permissions: `pharmacy:replenishment:read` (Pharmacist, Technician, Manager) and
+  `pharmacy:replenishment:request` (Pharmacist, Manager) — the technician reads the worklist but does
+  not commit the department to a request.
+- Migration: `20260921092955_AddPharmacyReplenishmentRecommendations` (the new table, the requisition
+  line's constraint columns, the product's two supply rules, and the pharmacy's supplying store).
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~ReplenishmentRecommendation|FullyQualifiedName~DepartmentRequisition"` 10/10
+  passed; `npx nx run-many -t lint test build -p his-pharmacy his-inventory --configuration=production`
+  green (his-pharmacy 54, his-inventory 101).
+
 ## HIS-075 · A refused stock issue no longer loses the dispense: pending state, retry under the same keys, and a dispensed-vs-issued report · 2026-09-21
 
 - **Inventory refusing a line stops being a dead end.** Finalizing a dispense used to fail the whole

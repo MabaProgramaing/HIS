@@ -21,15 +21,19 @@ internal static class PharmacyTestData
 {
     /// <summary>The reservation service the verify and finalize handlers take (HIS-074), wired on the fixture's context.</summary>
     internal static PharmacyReservationService Reservations(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
-        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock);
+        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock, fixture.DocumentNumberGenerator);
 
     internal static PharmacyReservationService Reservations(PostgresFixture fixture, IDateTimeProvider clock) =>
-        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock);
+        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock, fixture.DocumentNumberGenerator);
 
-    private static PharmacyReservationService Reservations(ApplicationDbContext db, IInventoryConcurrencyLock concurrencyLock, IDateTimeProvider clock) =>
+    private static PharmacyReservationService Reservations(
+        ApplicationDbContext db,
+        IInventoryConcurrencyLock concurrencyLock,
+        IDateTimeProvider clock,
+        IDocumentNumberGenerator documentNumberGenerator) =>
         new(
             db,
-            new InventoryStockGateway(db, concurrencyLock, clock),
+            new InventoryStockGateway(db, concurrencyLock, clock, documentNumberGenerator),
             new PharmacyReservationPolicyResolver(db),
             new PharmacyUnitConversionService(db),
             new LotSelectionService(db, new PharmacyUnitConversionService(db), new LotSelectionPolicyResolver(db), clock),

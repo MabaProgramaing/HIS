@@ -75,7 +75,41 @@ public interface IInventoryStockGateway
 
     /// <summary>The reservation as the ledger knows it, or null.</summary>
     Task<StockReservationSnapshot?> GetReservationAsync(Guid reservationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks a supplying store for stock it already holds (HIS-076; spec §11 "Procurement/Inventory
+    /// owns purchase requisitions"): Inventory's own <see cref="DepartmentRequisition"/>, numbered by
+    /// the document sequence and submitted, with each line carrying the requesting department's
+    /// clinical constraints. The caller saves -- the requisition joins whatever else the command is
+    /// writing in one transaction.
+    /// </summary>
+    Task<Result<DepartmentRequisitionHandle>> CreateDepartmentRequisitionAsync(
+        DepartmentRequisitionRequest request, CancellationToken cancellationToken);
 }
+
+/// <summary>What the requesting department wants of one item, and the constraints it attaches (spec §11).</summary>
+public sealed record DepartmentRequisitionLineRequest(
+    Guid ItemId,
+    decimal Quantity,
+    Guid? RequiredManufacturerId = null,
+    Guid? DoseFormItemId = null,
+    Guid? StorageConditionItemId = null,
+    bool RequiresColdChain = false,
+    SubstitutionAcceptability SubstitutionAcceptability = SubstitutionAcceptability.AnyEquivalent,
+    SupplyPriority Priority = SupplyPriority.Routine);
+
+public sealed record DepartmentRequisitionRequest(
+    Guid RequestingWarehouseId,
+    Guid SupplyingWarehouseId,
+    IReadOnlyList<DepartmentRequisitionLineRequest> Lines,
+    DepartmentRequisitionPriority Priority = DepartmentRequisitionPriority.Routine,
+    DateOnly? NeededByDate = null,
+    Guid? DestinationLocationId = null,
+    Guid? RequestedByUserId = null,
+    string? Notes = null);
+
+/// <summary>The created requisition, enough for the caller to link to it without re-reading Inventory.</summary>
+public sealed record DepartmentRequisitionHandle(Guid Id, string Number);
 
 /// <param name="SourceKey">Stable per business document; the idempotency key for the hold.</param>
 /// <param name="SourceReferenceType">What the reservation is for, e.g. "PharmacyOrder"; shown to whoever reads the reservation.</param>
@@ -153,8 +187,74 @@ public sealed record EligibleLot(
 public sealed class InventoryStockGateway(
     IApplicationDbContext dbContext,
     IInventoryConcurrencyLock concurrencyLock,
-    IDateTimeProvider clock) : IInventoryStockGateway
+    IDateTimeProvider clock,
+    IDocumentNumberGenerator documentNumberGenerator) : IInventoryStockGateway
 {
+    public async Task<Result<DepartmentRequisitionHandle>> CreateDepartmentRequisitionAsync(
+        DepartmentRequisitionRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Lines.Count == 0)
+        {
+            return Result.Failure<DepartmentRequisitionHandle>(
+                Error.Validation("DepartmentRequisition.NoLines", "A requisition needs at least one line."));
+        }
+
+        var warehouseIds = new[] { request.RequestingWarehouseId, request.SupplyingWarehouseId };
+
+        var knownWarehouses = await dbContext.Warehouses.AsNoTracking()
+            .CountAsync(w => warehouseIds.Contains(w.Id), cancellationToken);
+
+        if (knownWarehouses != warehouseIds.Distinct().Count())
+        {
+            return Result.Failure<DepartmentRequisitionHandle>(
+                Error.Validation("DepartmentRequisition.InvalidWarehouse", "One or more specified warehouses do not exist."));
+        }
+
+        var itemIds = request.Lines.Select(l => l.ItemId).Distinct().ToList();
+
+        var knownItems = await dbContext.Items.AsNoTracking()
+            .CountAsync(i => itemIds.Contains(i.Id), cancellationToken);
+
+        if (knownItems != itemIds.Count)
+        {
+            return Result.Failure<DepartmentRequisitionHandle>(
+                Error.Validation("DepartmentRequisition.InvalidItem", "One or more specified items do not exist."));
+        }
+
+        var number = await documentNumberGenerator.GenerateAsync("DRQ", cancellationToken);
+
+        DepartmentRequisition requisition;
+
+        try
+        {
+            requisition = DepartmentRequisition.Create(
+                _ => number, request.RequestingWarehouseId, request.SupplyingWarehouseId, request.Priority,
+                request.NeededByDate, null, null, null, request.DestinationLocationId,
+                request.RequestedByUserId, request.Notes);
+
+            foreach (var line in request.Lines)
+            {
+                requisition.AddLine(
+                    line.ItemId, line.Quantity, null, line.RequiredManufacturerId, line.DoseFormItemId,
+                    line.StorageConditionItemId, line.RequiresColdChain, line.SubstitutionAcceptability, line.Priority);
+            }
+
+            requisition.Submit();
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<DepartmentRequisitionHandle>(Error.Validation("DepartmentRequisition.Invalid", ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure<DepartmentRequisitionHandle>(Error.Validation("DepartmentRequisition.Invalid", ex.Message));
+        }
+
+        dbContext.DepartmentRequisitions.Add(requisition);
+
+        return Result.Success(new DepartmentRequisitionHandle(requisition.Id, requisition.Number));
+    }
+
     public async Task<decimal> GetAvailableQuantityAsync(
         Guid itemId, Guid warehouseId, Guid? stockLotId, CancellationToken cancellationToken)
     {

@@ -24,6 +24,13 @@ public sealed class PharmacyLocation : AuditableEntity
     /// <summary>Optional narrowing to a single storage location inside the warehouse.</summary>
     public Guid? WarehouseLocationId { get; private set; }
 
+    /// <summary>
+    /// The store this pharmacy requisitions stock from (spec §11; HIS-076) -- normally the main
+    /// medical store. Null until someone configures it, and a replenishment request is then told
+    /// which store to ask rather than guessing at one.
+    /// </summary>
+    public Guid? SupplyingWarehouseId { get; private set; }
+
     public Guid? ResponsiblePharmacistUserId { get; private set; }
 
     /// <summary>When true <see cref="OpensAt"/>/<see cref="ClosesAt"/> are ignored and after-hours routing never applies.</summary>
@@ -124,6 +131,15 @@ public sealed class PharmacyLocation : AuditableEntity
     public bool ReservesAllVerifiedOrders { get; private set; }
 
     public void SetReservesAllVerifiedOrders(bool value) => ReservesAllVerifiedOrders = value;
+
+    /// <summary>The store this pharmacy asks for stock (HIS-076); null clears it.</summary>
+    public void SetSupplyingWarehouse(Guid? warehouseId)
+    {
+        if (warehouseId == WarehouseId)
+            throw new ArgumentException("A pharmacy cannot requisition stock from its own store.", nameof(warehouseId));
+
+        SupplyingWarehouseId = warehouseId == Guid.Empty ? null : warehouseId;
+    }
 
     public void Deactivate() => IsActive = false;
 
