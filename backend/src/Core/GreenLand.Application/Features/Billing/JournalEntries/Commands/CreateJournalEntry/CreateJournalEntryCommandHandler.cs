@@ -12,130 +12,14 @@ public sealed class CreateJournalEntryCommandHandler(
 {
     public async Task<Result<Guid>> Handle(CreateJournalEntryCommand request, CancellationToken cancellationToken)
     {
-        if (request.Lines.Count == 0)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.NoLines", "A journal entry must have at least one line."));
+        var built = await JournalEntryBuilder.BuildAsync(
+            dbContext, dateTimeProvider, request.FiscalPeriodId, request.EntryDate, request.Description,
+            request.Lines, sourceType: null, sourceId: null, cancellationToken);
 
-        var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
-            .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
+        if (built.IsFailure)
+            return Result.Failure<Guid>(built.FirstError);
 
-        if (!fiscalPeriodExists)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
-
-        var accountIds = request.Lines.Select(l => l.AccountId).Distinct().ToList();
-
-        var accounts = await dbContext.Accounts.AsNoTracking()
-            .Where(a => accountIds.Contains(a.Id))
-            .Select(a => new { a.Id, a.IsActive, a.IsPostingAccount, a.Code })
-            .ToListAsync(cancellationToken);
-
-        if (accounts.Count != accountIds.Count)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidAccount", "One or more specified accounts do not exist."));
-
-        var nonPostingAccount = accounts.FirstOrDefault(a => !a.IsPostingAccount);
-
-        if (nonPostingAccount is not null)
-            return Result.Failure<Guid>(Error.Validation(
-                "JournalEntry.NotPostingAccount", $"Account '{nonPostingAccount.Code}' is a header account and cannot receive postings."));
-
-        var inactiveAccount = accounts.FirstOrDefault(a => !a.IsActive);
-
-        if (inactiveAccount is not null)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InactiveAccount", $"Account '{inactiveAccount.Code}' is deactivated."));
-
-        var currencyCodes = request.Lines.Select(l => l.CurrencyCode.Trim().ToUpperInvariant()).Distinct().ToList();
-
-        var currencies = await dbContext.Currencies.AsNoTracking()
-            .Where(c => currencyCodes.Contains(c.Code))
-            .ToDictionaryAsync(c => c.Code, cancellationToken);
-
-        if (currencies.Count != currencyCodes.Count)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidCurrency", "One or more specified currencies do not exist."));
-
-        var baseCurrency = await dbContext.Currencies.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
-
-        if (baseCurrency is null)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.NoBaseCurrency", "No base currency is configured yet."));
-
-        // For each non-base currency in use, the rate effective on/before the entry date (spec §45
-        // "as-of" lookup, matching how a period-end revaluation or a back-dated entry needs the rate
-        // that was actually in force then, not today's).
-        var nonBaseCurrencyCodes = currencyCodes.Where(code => code != baseCurrency.Code).ToList();
-        var ratesByCurrency = new Dictionary<string, decimal>();
-
-        foreach (var currencyCode in nonBaseCurrencyCodes)
-        {
-            var rate = await dbContext.ExchangeRates.AsNoTracking()
-                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= request.EntryDate)
-                .OrderByDescending(r => r.EffectiveDate)
-                .Select(r => (decimal?)r.Rate)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (rate is null)
-                return Result.Failure<Guid>(Error.Validation(
-                    "JournalEntry.NoExchangeRate", $"No exchange rate for '{currencyCode}' is effective on or before {request.EntryDate}."));
-
-            ratesByCurrency[currencyCode] = rate.Value;
-        }
-
-        var costCenterIds = request.Lines.Where(l => l.CostCenterId is not null).Select(l => l.CostCenterId!.Value).Distinct().ToList();
-
-        if (costCenterIds.Count > 0)
-        {
-            var existingCostCenterCount = await dbContext.BillingCostCenters.AsNoTracking()
-                .CountAsync(c => costCenterIds.Contains(c.Id), cancellationToken);
-
-            if (existingCostCenterCount != costCenterIds.Count)
-                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidCostCenter", "One or more specified cost centers do not exist."));
-        }
-
-        var profitCenterIds = request.Lines.Where(l => l.ProfitCenterId is not null).Select(l => l.ProfitCenterId!.Value).Distinct().ToList();
-
-        if (profitCenterIds.Count > 0)
-        {
-            var existingProfitCenterCount = await dbContext.ProfitCenters.AsNoTracking()
-                .CountAsync(p => profitCenterIds.Contains(p.Id), cancellationToken);
-
-            if (existingProfitCenterCount != profitCenterIds.Count)
-                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidProfitCenter", "One or more specified profit centers do not exist."));
-        }
-
-        var journalEntry = JournalEntry.Create(
-            id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-            request.FiscalPeriodId,
-            request.EntryDate,
-            request.Description);
-
-        foreach (var line in request.Lines)
-        {
-            var currencyCode = line.CurrencyCode.Trim().ToUpperInvariant();
-            var exchangeRate = currencyCode == baseCurrency.Code ? 1m : ratesByCurrency[currencyCode];
-
-            // No configurable Rounding Engine exists yet (spec §94) -- rounds to the base currency's
-            // own decimal places, away from zero, which is correct for the base-currency case
-            // (rate=1, no rounding actually occurs) and a reasonable default for converted amounts.
-            var baseDebit = Math.Round(line.DebitAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
-            var baseCredit = Math.Round(line.CreditAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
-
-            try
-            {
-                journalEntry.AddLine(JournalEntryLine.Create(
-                    line.AccountId,
-                    line.DebitAmount,
-                    line.CreditAmount,
-                    currencyCode,
-                    exchangeRate,
-                    baseCurrencyDebitAmount: baseDebit,
-                    baseCurrencyCreditAmount: baseCredit,
-                    line.Description,
-                    line.CostCenterId,
-                    line.ProfitCenterId));
-            }
-            catch (ArgumentException ex)
-            {
-                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidLine", ex.Message));
-            }
-        }
+        var journalEntry = built.Value;
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

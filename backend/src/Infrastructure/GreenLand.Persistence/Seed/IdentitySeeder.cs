@@ -537,6 +537,8 @@ public static class IdentitySeeder
         ("billing:fixed-assets:write", "Register fixed assets, run periodic depreciation, and dispose of assets."),
         ("billing:budgets:read", "View budgets, their line items, and Budget vs Actual variance."),
         ("billing:budgets:write", "Create budgets and add budget lines."),
+        ("billing:inventory-posting:read", "View inventory movements that have not reached the general ledger."),
+        ("billing:inventory-posting:write", "Replay skipped inventory movements into the general ledger."),
         ("billing:tax-codes:read", "View tax codes and their rates."),
         ("billing:tax-codes:write", "Create tax codes and activate/deactivate them."),
         ("billing:tax-transactions:read", "View recorded tax transactions and the Tax Summary (Output/Input/Net Payable)."),

@@ -2,6 +2,7 @@ using System.Globalization;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.PostSystemJournalEntry;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
@@ -34,7 +35,12 @@ namespace GreenLand.Application.Features.Billing.InventoryPosting;
 /// <b>When it deliberately does nothing.</b> If finance has not mapped the accounts, or the movement
 /// falls in no open fiscal period, this logs and returns rather than throwing. A stock movement must
 /// never fail because bookkeeping is unconfigured — the inventory ledger is the source of truth, and
-/// finance catching up afterwards is a reconciliation, not a lost transaction.
+/// finance catching up afterwards is a reconciliation, not a lost transaction. (Catching up is
+/// manual for now: nothing re-delivers a skipped event once accounts are mapped or a period opens.)
+///
+/// <b>Posting.</b> Entries are booked through <see cref="PostSystemJournalEntryCommand"/>, which posts
+/// them and does not require billing rights of the caller. A hand-keyed Draft here would be absent from
+/// every report, and would be refused outright for the storekeeper whose receipt triggered it.
 /// </summary>
 public sealed class InventoryCostToJournalHandler(
     IApplicationDbContext dbContext,
@@ -43,7 +49,12 @@ public sealed class InventoryCostToJournalHandler(
     ILogger<InventoryCostToJournalHandler> logger)
     : INotificationHandler<IntegrationEventNotification>
 {
-    private const string Source = "inventory";
+    /// <summary>The inbox source this handler records its processed events under.</summary>
+    public const string InboxSource = "inventory";
+
+    private const string Source = InboxSource;
+
+    private const string SourceType = "InventoryCostEvent";
 
     public async Task Handle(IntegrationEventNotification notification, CancellationToken cancellationToken)
     {
@@ -99,7 +110,7 @@ public sealed class InventoryCostToJournalHandler(
         if (amount <= 0)
         {
             // A zero-valued movement is real — stock with no recorded cost — but there is no entry to
-            // make. Mark it processed so it does not come round again on every dispatcher sweep.
+            // make. Mark it processed so a replay does not keep revisiting it.
             await MarkDoneAsync(messageId, message.EventType, cancellationToken);
             return;
         }
@@ -116,10 +127,12 @@ public sealed class InventoryCostToJournalHandler(
         var description = $"Inventory {Describe(movement)}: item {movement.ItemId}";
 
         var result = await sender.Send(
-            new CreateJournalEntryCommand(
+            new PostSystemJournalEntryCommand(
                 period.Id,
                 entryDate,
                 description,
+                SourceType,
+                message.EventId,
                 [
                     new CreateJournalEntryLineInput(
                         accounts.Value.DebitAccountId, amount, 0m, currencyCode, description),
@@ -134,8 +147,9 @@ public sealed class InventoryCostToJournalHandler(
                 "Journal entry for inventory event {EventId} was rejected: {Error}",
                 message.EventId, result.FirstError.Message);
 
-            // Deliberately not marked processed. A rejected posting should come back on the next
-            // dispatcher sweep rather than being silently dropped.
+            // Deliberately left unmarked so a rejected posting can be replayed once its cause is fixed.
+            // Nothing replays it automatically today: OutboxDispatcher only re-sweeps Pending/Failed
+            // rows and this event's row is already Published, so it stays unposted until one is built.
             return;
         }
 
@@ -261,6 +275,16 @@ public sealed class InventoryCostToJournalHandler(
 
         return candidates.FirstOrDefault(m => m.FacilityId == null)?.AccountId;
     }
+
+    /// <summary>
+    /// Whether the event says enough to be booked correctly. Anything that is not a receipt needs its
+    /// transaction type, because direction alone cannot tell consumption from a write-off, a count loss,
+    /// a receipt being taken back or an internal transfer -- and booking the wrong one is worse than
+    /// booking nothing. Events raised before the type was carried cannot be classified.
+    /// </summary>
+    public static bool CarriesEnoughToClassify(IntegrationEvent message) =>
+        TryReadMovement(message, out var movement)
+        && (movement.Direction == InventoryCostDirection.Received || movement.TransactionType is not null);
 
     private static bool TryReadMovement(IntegrationEvent message, out Movement movement)
     {

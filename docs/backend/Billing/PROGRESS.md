@@ -4697,6 +4697,10 @@ own documented "Inventory doesn't own posting state" design).
   the row flip to "Linked", clicked "Post", watched status flip straight to Posted, and confirmed via
   the database that this second real UI-driven cycle also posted the correct Dr GRNI/Cr Payable entry
   and left the GRNI account's net balance at exactly $0.00 across all entries.
+  **Correction (2026-09-21): that "$0.00" was measured wrongly.** It summed every line on the account
+  regardless of journal-entry status. The inventory bridge's receipt entries were Draft at the time and
+  reports count Posted only, so in the real ledger GRNI held only the invoices' debits and no accrual
+  credits. See the 2026-09-21 entry; the mechanism is fixed and re-verified there.
 - Next: no specific slice chosen yet. Step 19 Integrations remains flagged for the user (see prior
   entry); Step 10 Inventory's accounting integration now has real GRNI clearing but still no
   Inventory Valuation (§129-131 FIFO/Weighted-Average selection, Landed Cost, Cycle Count variance
@@ -4734,3 +4738,46 @@ own documented "Inventory doesn't own posting state" design).
   cost. While ConsumptionExpense was unmapped, Issued movements were skipped and, the outbox row being
   already Published, are never retried once mapped. Dev database keeps a ConsumptionExpense map row
   (-> account 5000) and two mis-booked entries from the reproduction.
+- **Second defect found in the same bridge, fixed: its entries were never posted, and would have been
+  refused for real users.** Checking the ledger the way the reports read it (Posted/Reversed only)
+  showed all 14 bridge entries as **Draft**: `InventoryCostToJournalHandler` sent
+  `CreateJournalEntryCommand`, which by design creates a Draft for a person to submit/approve/post,
+  whereas every other business-event posting (invoices, payments, credit notes, tax) drives straight
+  through Submit/Approve/Post. So the accruals never reached the ledger -- Inventory Asset read 0 and
+  GRNI showed a net *debit* of 3,100 (the invoices' clearing entries, with no receipt credits). Worse,
+  that command requires `billing:journal-entries:write` of the *current user*, and the current user is
+  the storekeeper whose receipt triggered it; every earlier live test ran as admin, which holds every
+  permission, so this could not show. Fix: the entry-building rules (FX conversion, account/currency/
+  dimension validation) moved unchanged into a shared `JournalEntryBuilder` that
+  `CreateJournalEntryCommand` still uses; a new `PostSystemJournalEntryCommand` (no `IRequirePermission`,
+  in-process only, never behind a controller) builds through it, checks the period accepts postings, and
+  posts, recording `SourceType = "InventoryCostEvent"` and `SourceId = event id` for traceability
+  (spec §87); the bridge now sends that. Verified live as a real `Storekeeper` user with no billing
+  rights: hand-keying a valid journal entry is refused (403 `billing:journal-entries:write`), yet the
+  same user's goods receipt produced a **Posted** Dr Asset 110 / Cr GRNI 110 entry with the source set.
+  Tests: `PostSystemJournalEntryCommandHandlerTests` (posted, traceable, closed period refused, shared
+  validation, a no-billing-rights caller blocked on the hand-keyed command but not this one).
+  Dev-database repair: the 5 stranded Draft receipts were posted through the API, 2 Draft "issued"
+  entries from the reproductions were cancelled, and one correcting entry (Dr GRNI 230 / Cr Inventory
+  Asset 230) reverses the accruals of three voided test receipts, one of whose correct reversals I
+  cancelled by mistake during the repair. Ledger now: GRNI net credit 110 (the storekeeper's uninvoiced
+  receipt), Inventory Asset net debit 3,210.
+  **Replay of skipped events (built and verified live).** Events skipped while accounts, currency, rate or
+  period were unconfigured were never re-delivered: their outbox row is already Published, so the dispatcher
+  never sweeps them again (earlier code comments wrongly said it would; corrected). The set still owed to
+  finance is exactly "a Published `Inventory.Cost.Posted.v1` row with no inbox record". New
+  `GET /billing/inventory-posting/unposted` lists them with a replayable flag, and
+  `POST /billing/inventory-posting/replay` runs each through the same `InventoryCostToJournalHandler`
+  that would have booked it live (same rules, same source tracing), so the inbox record it writes makes a
+  replay safe to repeat. Events that predate the transaction type being carried and are not receipts are
+  left alone and counted as not replayable rather than guessed at (a guess of "consumption" would misstate
+  the ledger). New permissions `billing:inventory-posting:read|write`. Live against the dev backlog: 5
+  unposted, 4 replayed (Posted, dated to the original events, traced), 1 untyped legacy void left alone; a
+  second replay booked nothing. Tests: `ReplayInventoryCostEventsTests` (8) -- booked once accounts are
+  mapped, never twice, live-booked events not revisited, unclassifiable outbound left alone, receipts
+  replay without a type, Pending/Failed rows untouched, out-of-period stays skipped.
+  Full Application suite 2217/2221: the four failures are the unrelated EMR seed-catalog test plus three
+  Inventory tests that pass on re-run (transient Postgres fixture timeouts).
+  **Still open:** no UI for either endpoint yet; replay loads all Published cost events each run (fine at
+  current volume, worth an indexed query later); two replays racing each other could double-book -- run one
+  at a time.
