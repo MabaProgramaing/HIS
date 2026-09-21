@@ -34,7 +34,7 @@ public class ReturnPipelineTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext));
+            new PharmacyUnitConversionService(_fixture.DbContext), PharmacyTestData.ReturnPolicies(_fixture));
 
     [Fact]
     public async Task Restock_PutsQuantityBackAndFreesTheOrderRemainder()
@@ -175,7 +175,7 @@ public class ReturnPipelineTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock, PharmacyTestData.ReturnPolicies(_fixture));
         var result = await handler.Handle(new GetReturnableLinesQuery(world.DispenseId), CancellationToken.None);
 
         var line = Assert.Single(result.Value);
@@ -196,7 +196,7 @@ public class ReturnPipelineTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock, PharmacyTestData.ReturnPolicies(_fixture));
         var result = await handler.Handle(new GetReturnableLinesQuery(world.DispenseId), CancellationToken.None);
 
         var line = Assert.Single(result.Value);

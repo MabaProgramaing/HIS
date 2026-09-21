@@ -38,6 +38,7 @@ import {
   PharmacyReturn,
   ReturnDisposition,
   ReturnableLine,
+  ReturnIneligibilityReason,
   PharmacyStaffMember,
   DecisionSupportFinding,
   VerificationContext,
@@ -1323,6 +1324,21 @@ interface IssueRow {
                     }
                     @if (!line.canRestock) {
                       <p-tag severity="warn" [value]="'returns.notRestockable' | translate" />
+
+                      @if (line.proposedDisposition) {
+                        <span class="review__meta">
+                          {{ 'returns.proposed' | translate }}:
+                          {{ 'returns.dispositions.' + line.proposedDisposition | translate }}
+                        </span>
+                      }
+
+                      <!-- Every reason, not only the first: a pharmacist who fixes the packaging
+                           wants to see the cold chain is still against them (HIS-093). -->
+                      <ul class="review__list">
+                        @for (reason of blockingReasons(line); track reason) {
+                          <li>{{ 'returns.reasons.' + reason | translate }}</li>
+                        }
+                      </ul>
                     }
                   </div>
                   <label class="review__field" [for]="'return-qty-' + line.dispenseLineId">
@@ -1654,6 +1670,14 @@ export class OrderReviewPage {
   protected readonly fulfilment = signal<OrderFulfilmentReconciliation | null>(null);
   protected readonly returns = signal<PharmacyReturn[]>([]);
   protected readonly returnableLines = signal<ReturnableLine[]>([]);
+
+  /**
+   * The reasons worth showing. Controlled is filtered out: it is on the line as its own red tag and
+   * is not a reason the quantity cannot be restocked (HIS-093).
+   */
+  protected blockingReasons(line: ReturnableLine): ReturnIneligibilityReason[] {
+    return (line.ineligibilityReasons ?? []).filter((reason) => reason !== 'ControlledSubstance');
+  }
   protected readonly returnVisible = signal(false);
   protected readonly returning = signal(false);
   protected readonly returnError = signal<string | null>(null);

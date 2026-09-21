@@ -46,7 +46,7 @@ public class ControlledDrugRegisterTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext));
+            new PharmacyUnitConversionService(_fixture.DbContext), PharmacyTestData.ReturnPolicies(_fixture));
 
     private RecordControlledReconciliationCommandHandler ReconcileHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator, _currentUser, _clock);

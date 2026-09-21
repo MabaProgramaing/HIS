@@ -34061,6 +34061,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("IsPreferred")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsReturnable")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("ManufacturerId")
                         .HasColumnType("uuid");
 
@@ -36934,6 +36937,62 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("ProductRecallId", "Status");
 
                     b.ToTable("RecallFollowUps", "pharmacy");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.ReturnEligibilityPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxMinutesOutOfStorage")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RequirePackagingIntact")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ReturnWindowHours")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"IsActive\" = true");
+
+                    b.ToTable("ReturnEligibilityPolicies", "pharmacy");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.RoutingRule", b =>
@@ -47029,6 +47088,14 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("StockLotId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.ReturnEligibilityPolicy", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.RoutingRule", b =>

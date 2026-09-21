@@ -903,6 +903,8 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyAttachmentDownload> PharmacyAttachmentDownloads { get; }
 
+    DbSet<ReturnEligibilityPolicy> ReturnEligibilityPolicies { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

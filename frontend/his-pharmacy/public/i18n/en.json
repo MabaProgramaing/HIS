@@ -602,6 +602,17 @@
       "Restock": "Restock",
       "Waste": "Waste",
       "Quarantine": "Quarantine"
+    },
+    "proposed": "Proposed",
+    "reasons": {
+      "Expired": "The lot has expired.",
+      "RecallBlocked": "The lot is blocked by a recall.",
+      "ProductNotReturnable": "This product is never returned to stock.",
+      "PackagingNotIntact": "The packaging is not confirmed intact.",
+      "ColdChainExceeded": "It was out of refrigerated storage too long, or nobody recorded how long.",
+      "PatientSpecificPreparation": "It was prepared for one patient.",
+      "ControlledSubstance": "It is a controlled drug: the register and the destruction chain apply.",
+      "OutsideReturnWindow": "It came back outside the return window."
     }
   },
   "decisionSupport": {

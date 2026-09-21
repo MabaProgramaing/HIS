@@ -116,6 +116,11 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterEvaluator,
             GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterEvaluator>();
 
+        // Return eligibility (HIS-093): what a facility will and will not put back on the shelf.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IReturnEligibilityPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.ReturnEligibilityPolicyResolver>();
+
         // Service routing (HIS-091): which pharmacy an order belongs to, by rule rather than by
         // whoever happened to pick it up.
         services.AddScoped<

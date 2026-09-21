@@ -215,10 +215,15 @@ public static class PharmacyIntegrationEnvelopes
             ["medicationProductId"] = e.MedicationProductId.ToString(),
             ["inventoryItemId"] = e.InventoryItemId.ToString(),
             ["quantity"] = PharmacyEnvelope.Number(e.Quantity),
+            // The charge being credited, spelled out (spec §28; HIS-093).
+            ["originalChargeSourceId"] = e.OriginalChargeSourceId.ToString(),
         };
 
         if (e.ReversalInventoryTransactionId is { } reversal)
             payload["reversalInventoryTransactionId"] = reversal.ToString();
+
+        if (e.PharmacyReturnId is { } returnId)
+            payload["pharmacyReturnId"] = returnId.ToString();
 
         return PharmacyEnvelope.Build(PharmacyEventTypes.DispenseLineChargeReversed, "DispenseLine", e.DispenseLineId, e.OccurredOn, payload, correlation, currentUser);
     }

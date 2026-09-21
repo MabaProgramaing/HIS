@@ -572,6 +572,21 @@ export type ReturnDisposition = 'Restock' | 'Waste' | 'Quarantine';
 export type PharmacyReturnStatus = 'Draft' | 'PendingStockCommit' | 'FailedStockCommit' | 'Completed' | 'Cancelled';
 
 /** A dispense line with quantity still outstanding, and whether it may go back on the shelf. */
+/**
+ * Why a returned quantity may not go back on the shelf (spec §28; HIS-093). Coded rather than a
+ * sentence, because "how much did we waste last quarter and why" is a question the pharmacy answers
+ * to its own management.
+ */
+export type ReturnIneligibilityReason =
+  | 'Expired'
+  | 'RecallBlocked'
+  | 'ProductNotReturnable'
+  | 'PackagingNotIntact'
+  | 'ColdChainExceeded'
+  | 'PatientSpecificPreparation'
+  | 'ControlledSubstance'
+  | 'OutsideReturnWindow';
+
 export interface ReturnableLine {
   dispenseLineId: string;
   dispenseId: string;
@@ -590,6 +605,10 @@ export interface ReturnableLine {
   isExpired: boolean;
   canRestock: boolean;
   restockBlockedReason: string | null;
+  /** What the facility's return policy proposes for this line (spec §28; HIS-093). */
+  proposedDisposition?: ReturnDisposition;
+  /** Every reason it is not a restock, not only the first. */
+  ineligibilityReasons?: ReturnIneligibilityReason[];
 }
 
 export interface PharmacyReturnLine {

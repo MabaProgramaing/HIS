@@ -602,6 +602,17 @@
       "Restock": "إعادة للمخزون",
       "Waste": "إتلاف",
       "Quarantine": "حجر"
+    },
+    "proposed": "المقترح",
+    "reasons": {
+      "Expired": "انتهت صلاحية التشغيلة.",
+      "RecallBlocked": "التشغيلة محجوبة بسبب استدعاء.",
+      "ProductNotReturnable": "هذا المنتج لا يُعاد إلى المخزون أبداً.",
+      "PackagingNotIntact": "لم يُؤكَّد سلامة التغليف.",
+      "ColdChainExceeded": "بقي خارج التبريد مدة أطول من المسموح، أو لم يسجّل أحد المدة.",
+      "PatientSpecificPreparation": "حُضِّر لمريض بعينه.",
+      "ControlledSubstance": "مادة خاضعة للرقابة: ينطبق السجل وسلسلة الإتلاف.",
+      "OutsideReturnWindow": "أُعيد خارج نافذة الإرجاع."
     }
   },
   "decisionSupport": {

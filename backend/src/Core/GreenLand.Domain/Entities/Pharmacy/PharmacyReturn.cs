@@ -140,4 +140,24 @@ public sealed class PharmacyReturn : AuditableEntity
     public void RaiseWasted(Guid dispenseLineId, Guid medicationConceptId, decimal quantity, bool isControlled) =>
         AddDomainEvent(new MedicationWastedDomainEvent(
             Id, dispenseLineId, medicationConceptId, quantity, isControlled, WitnessUserId));
+
+    /// <summary>
+    /// The credit for a returned quantity (spec §28, §41; HIS-093), keyed by the same dispense line
+    /// the charge was raised under.
+    ///
+    /// Raised for every disposition, not only a restock. The patient did not receive the medicine;
+    /// whether the pharmacy could put it back on the shelf is the pharmacy's problem, and charging
+    /// somebody for a vial that came back because it had been out of the fridge too long would make
+    /// the hospital's storage failure into the patient's bill.
+    /// </summary>
+    public void RaiseLineCredited(
+        Guid dispenseLineId,
+        Guid medicationConceptId,
+        Guid medicationProductId,
+        Guid inventoryItemId,
+        decimal quantity,
+        Guid? inventoryTransactionId) =>
+        AddDomainEvent(new DispenseLineChargeReversedDomainEvent(
+            DispenseId, dispenseLineId, PatientId, EncounterId, medicationConceptId, medicationProductId,
+            inventoryItemId, quantity, inventoryTransactionId, Id));
 }

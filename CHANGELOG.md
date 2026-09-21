@@ -3,6 +3,60 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-093 · Return eligibility: seven questions instead of two, a proposal with every reason behind it, and a credit that names the charge it reverses · 2026-09-21
+
+- **Two reasons became seven.** A restock used to be refused for an expired or recalled lot and
+  accepted on the word of whoever typed it for everything else. §28 lists five more, and every one is
+  a fact the system already holds: whether the product is returnable, whether the packaging is
+  confirmed intact, how long a refrigerated medicine was out of storage (HIS-080's hand-over records
+  exactly that), whether the preparation was made for one patient, and whether it is controlled.
+- **"Nobody recorded it" is not "it was fine".** A refrigerated medicine with no cold-chain record
+  counts against a restock exactly as an exceeded limit does. Treating silence as confirmation is
+  the failure this check exists to catch.
+- **A compounded preparation is never restocked**, whatever else is true of it. A syringe with
+  somebody's name on it is not stock.
+- **Packaging confirmation is off by default, and that is deliberate.** "Silence is not
+  confirmation" is the right rule and the wrong default: this ships into hospitals whose returns
+  screen has never asked about packaging, and a policy that refused every restock on the morning it
+  deployed would be switched off by lunchtime and take the other six checks with it. A facility turns
+  it on when its screen starts asking. (The first cut had it on; five existing tests caught it.)
+- **The policy proposes; the pharmacist decides.** `ReturnEligibilityPolicy` is per facility —
+  minutes out of storage, the return window, whether packaging must be confirmed — resolved facility
+  → enterprise → built-in. What it buys is that the default is right and the exception is visible,
+  which is the opposite of a system that silently restocks what it is handed.
+- **Every reason, not only the first.** A pharmacist who fixes the packaging wants to see that the
+  cold chain is still against them. The reasons are coded rather than a sentence, because "how much
+  did we waste last quarter and why" is a question the pharmacy answers to its own management.
+- **Expired, recalled and patient-specific go to waste; everything else quarantines.** There is
+  nowhere to put the first three back, and the rest still exist and are somebody's decision.
+- **Controlled is named and does not block.** The quantity comes back into the register either way
+  (HIS-090); the flag is there so the screen can say the destruction chain applies.
+- **The credit names the charge it reverses.** `DispenseLineChargeReversedDomainEvent` gained
+  `OriginalChargeSourceId` and the return id, and the envelope carries both, so Billing credits by
+  identity rather than by matching and does not have to know that the dispense line is the charge's
+  key. A return raises it for **every** disposition, not only a restock: the patient did not receive
+  the medicine either way, and charging somebody for a vial that came back because it had been out
+  of the fridge too long would turn the hospital's storage failure into the patient's bill.
+- **Files.** `Domain/Entities/Pharmacy/ReturnEligibility.cs` (policy, inputs, proposal, evaluator),
+  `MedicationProduct.cs` (+`IsReturnable`), `PharmacyReturn.cs` (+`RaiseLineCredited`),
+  `Events/Pharmacy/PharmacyDomainEvents.cs`;
+  `Application/Features/Pharmacy/Dispensing/{ReturnEligibilityFeature,PharmacyReturnFeature}.cs`,
+  `Integration/PharmacyIntegrationEnvelopes.cs`;
+  `Persistence/Configurations/Pharmacy/ReturnEligibilityConfiguration.cs`, `Seed/IdentitySeeder.cs`;
+  `frontend/his-pharmacy/src/app/queue/{order-review.page.ts,queue.models.ts}`, en/ar catalogues.
+  Migration `20260921182830_AddReturnEligibilityPolicy`.
+- **Permissions.** `pharmacy:returns:govern`.
+- **Verified.** Release build clean; no pending model changes; the task filter green at 12 —
+  compounded never restocked, the cold-chain limit and the unrecorded case, the packaging rule in
+  both directions, the product flag, the return window, controlled named but not blocking, every
+  reason reported, and the credit carrying the charge's key; whole `~Pharmacy` filter green;
+  `nx run-many -t lint test build -p his-pharmacy` green.
+- **Not built, deliberately.** Invoice edits stay §41's, as the task says: this raises the credit
+  event and Billing decides what to do with it. There is no screen for the policy — the query, the
+  command, the permission and the resolver are there, and the figures are three numbers on a settings
+  page nobody has asked for yet. `IsReturnable` defaults to true and no screen sets it, so the
+  product flag is an API-level decision until the product form carries it.
+
 ## HIS-092 · Documents on pharmacy records: metadata here, bytes in the shared store, versioned by supersession and gated by what kind of document it is · 2026-09-21
 
 - **Metadata in pharmacy tables, bytes in the shared store.** `PharmacyAttachment` holds the file

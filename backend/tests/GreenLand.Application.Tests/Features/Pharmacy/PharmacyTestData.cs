@@ -32,6 +32,11 @@ internal static class PharmacyTestData
         new(fixture.DbContext, NullLogger<DecisionSupportGateway>.Instance);
 
     /// <summary>The governed presentation rules the verify handler takes (HIS-087).</summary>
+    /// <summary>The return rules (HIS-093); with no row configured it resolves the built-in figures.</summary>
+    internal static ReturnEligibilityPolicyResolver ReturnPolicies(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
+
+    internal static ReturnEligibilityPolicyResolver ReturnPolicies(PostgresFixture fixture) => new(fixture.DbContext);
+
     internal static CdsRuleResolver CdsRules(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
 
     internal static CdsRuleResolver CdsRules(PostgresFixture fixture) => new(fixture.DbContext);

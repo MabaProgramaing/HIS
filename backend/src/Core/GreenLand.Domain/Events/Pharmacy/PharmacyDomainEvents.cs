@@ -273,11 +273,22 @@ public sealed class DispenseLineChargeReversedDomainEvent(
     Guid medicationProductId,
     Guid inventoryItemId,
     decimal quantity,
-    Guid? reversalInventoryTransactionId) : IDomainEvent
+    Guid? reversalInventoryTransactionId,
+    Guid? pharmacyReturnId = null) : IDomainEvent
 {
     public Guid DispenseId { get; } = dispenseId;
 
     public Guid DispenseLineId { get; } = dispenseLineId;
+
+    /// <summary>
+    /// The charge this credits, named rather than implied (spec §28; HIS-093). It is the dispense
+    /// line id, because that is the key the charge was raised under -- saying so on the event means
+    /// Billing does not have to know that, and a later change of key is one place to fix.
+    /// </summary>
+    public Guid OriginalChargeSourceId { get; } = dispenseLineId;
+
+    /// <summary>The return that caused the credit, where one did. Null for a dispense reversal.</summary>
+    public Guid? PharmacyReturnId { get; } = pharmacyReturnId;
 
     public Guid PatientId { get; } = patientId;
 

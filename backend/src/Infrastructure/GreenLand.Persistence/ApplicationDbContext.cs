@@ -900,6 +900,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PharmacyAttachmentDownload> PharmacyAttachmentDownloads => Set<PharmacyAttachmentDownload>();
 
+    public DbSet<ReturnEligibilityPolicy> ReturnEligibilityPolicies => Set<ReturnEligibilityPolicy>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
