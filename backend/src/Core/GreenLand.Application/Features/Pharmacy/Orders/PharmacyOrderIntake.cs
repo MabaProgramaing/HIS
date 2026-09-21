@@ -120,6 +120,13 @@ internal static class PharmacyOrderIntake
             if (reservations is not null)
                 await reservations.ReleaseForOrderAsync(existing, expired: false, cancellationToken);
 
+            // An outpatient prescription on a stopped order stops with it: the repeats it still
+            // carried are not collectable (spec §13; HIS-083).
+            var prescription = await dbContext.OutpatientPrescriptions
+                .FirstOrDefaultAsync(p => p.PharmacyOrderId == existing.Id, cancellationToken);
+
+            prescription?.Cancel();
+
             if (order.Status is MedicationOrderStatus.Discontinued)
             {
                 existing.Discontinue(receivedAt, order.DiscontinuationReason);

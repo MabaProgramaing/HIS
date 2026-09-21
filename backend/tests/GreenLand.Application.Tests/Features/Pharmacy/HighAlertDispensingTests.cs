@@ -37,7 +37,7 @@ public class HighAlertDispensingTests : IDisposable
             new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock));
 
     [Fact]
     public async Task HighAlertMedication_WithoutAnIndependentCheck_IsRefused()

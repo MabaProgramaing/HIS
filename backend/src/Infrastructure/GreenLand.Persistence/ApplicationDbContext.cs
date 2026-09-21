@@ -846,6 +846,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<LabelPrintRecord> LabelPrintRecords => Set<LabelPrintRecord>();
 
+    public DbSet<OutpatientDispensingPolicy> OutpatientDispensingPolicies => Set<OutpatientDispensingPolicy>();
+
+    public DbSet<OutpatientPrescription> OutpatientPrescriptions => Set<OutpatientPrescription>();
+
+    public DbSet<OutpatientPrescriptionFill> OutpatientPrescriptionFills => Set<OutpatientPrescriptionFill>();
+
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
     public DbSet<ColdChainReviewLot> ColdChainReviewLots => Set<ColdChainReviewLot>();

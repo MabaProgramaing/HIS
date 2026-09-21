@@ -74,6 +74,7 @@ export class PharmacyNavComponent {
     { key: 'nav.nearExpiry', icon: 'pi-clock', routerLink: '/worklists/near-expiry' },
     { key: 'nav.stockOut', icon: 'pi-ban', routerLink: '/worklists/stock-out' },
     { key: 'nav.replenishment', icon: 'pi-shopping-cart', routerLink: '/replenishment' },
+    { key: 'nav.outpatient', icon: 'pi-id-card', routerLink: '/outpatient' },
     { key: 'nav.acceptance', icon: 'pi-check-square', routerLink: '/acceptance' },
     { key: 'nav.floorStock', icon: 'pi-th-large', routerLink: '/floor-stock' },
     { key: 'nav.kits', icon: 'pi-briefcase', routerLink: '/kits' },

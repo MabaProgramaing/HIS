@@ -849,6 +849,12 @@ public interface IApplicationDbContext
 
     DbSet<LabelPrintRecord> LabelPrintRecords { get; }
 
+    DbSet<OutpatientDispensingPolicy> OutpatientDispensingPolicies { get; }
+
+    DbSet<OutpatientPrescription> OutpatientPrescriptions { get; }
+
+    DbSet<OutpatientPrescriptionFill> OutpatientPrescriptionFills { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }

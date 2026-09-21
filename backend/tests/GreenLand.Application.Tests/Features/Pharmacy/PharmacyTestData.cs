@@ -3,6 +3,7 @@ using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Acceptance;
 using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Pharmacy.Outpatient;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Tests.TestDoubles;
@@ -21,6 +22,13 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 internal static class PharmacyTestData
 {
+    /// <summary>The outpatient refill gate the finalize handler takes (HIS-083), wired on the fixture's context.</summary>
+    internal static OutpatientRefillGate RefillGate(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
+        new(fixture.DbContext, new OutpatientDispensingPolicyResolver(fixture.DbContext), clock);
+
+    internal static OutpatientRefillGate RefillGate(PostgresFixture fixture, IDateTimeProvider clock) =>
+        new(fixture.DbContext, new OutpatientDispensingPolicyResolver(fixture.DbContext), clock);
+
     /// <summary>The reservation service the verify and finalize handlers take (HIS-074), wired on the fixture's context.</summary>
     internal static PharmacyReservationService Reservations(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
         Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock, fixture.DocumentNumberGenerator);

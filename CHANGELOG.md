@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-083 · Outpatient prescriptions: supply, repeats, validity — and a refill that is refused before the tablets are counted · 2026-09-21
+
+- **A prescription is a supply plan, and pharmacy now writes it down.** `OutpatientPrescription` sits
+  over a pharmacy order with the four numbers an outpatient prescription has and an inpatient order
+  does not: how much one collection supplies, how many collections it allows, between which dates,
+  and **how many days one fill is meant to last**. Days supply is the load-bearing one — it is what
+  makes "too soon" answerable at all, and where a prescriber gives none, no too-soon check is claimed
+  rather than guessed.
+- **The refusals are named, ordered, and only two of them are a pharmacist's to judge.**
+  `OutpatientRefillRules` answers with a `RefillBlockReason`: not yet valid, expired, no fills left,
+  too soon, or the same medicine already dispensed to this patient recently. Expired beats too-soon,
+  because expired is the one the patient has to take back to the prescriber. Too-soon and duplicate
+  can be filled past with the new `pharmacy:outpatient:override-refill` permission and a coded reason
+  from `reason-refill-override`; validity and exhaustion cannot be, by anybody, because a
+  prescription that has run out has run out.
+- **The duplicate check crosses locations on purpose.** The case it exists for is the patient who
+  collects at the outpatient window in the morning and the satellite pharmacy in the afternoon, which
+  a per-location check cannot see. It compares the pharmacy **concept**, never the name: an unmapped
+  prescription is not compared at all, because a name match is the guess the catalogue exists to
+  avoid.
+- **The refusal reaches the pharmacist before the count does.** The page asks `refill-check` for every
+  open prescription as it loads, so "too soon until the 25th" is on screen before anyone reaches for a
+  bottle — and the answer says whether it is overridable, so the screen never offers a button the
+  server will refuse.
+- **The fill is counted in the dispense's own transaction**, not by a listener: how many fills a
+  prescription has left is not advisory. A reversed dispense gives the fill back and winds the clock
+  to the fill before it, so a counting error does not silently cost the patient next month's
+  collection.
+- **A paper prescription builds the whole chain or none of it.** `EnterExternalPrescriptionCommand`
+  creates the clinical order, the pharmacy order and the prescription together, because a dispense has
+  to hang off a real order whatever door it came through. The outside prescriber is recorded by name
+  and licence; the pharmacist who typed it is the prescriber of record on the clinical row, since
+  attributing the clinical decision to somebody who did not make it would be worse. It is refused
+  unless the facility's policy allows it, and that policy is **off by default** — this is a legal
+  question, and the safe default is the one that needs a decision to turn on.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{OutpatientPrescription,OutpatientDispensingPolicy}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Outpatient/{OutpatientPrescriptionFeature,OutpatientRefillGate,OutpatientFillReversalListener}.cs`;
+  `.../Features/Pharmacy/Dispensing/DispenseFeature.cs`; `.../Features/Pharmacy/Orders/PharmacyOrderIntake.cs`;
+  `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/OutpatientPrescriptionConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/OutpatientPrescriptionsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/OutpatientPrescriptionTests.cs`;
+  `frontend/his-pharmacy/src/app/outpatient/*`, `.../patient-profile/patient-profile.page.ts`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:outpatient:read` (Pharmacist, Technician, Manager), `:manage`,
+  `:enter-external` and `:override-refill` (Pharmacist), `:govern` (Manager).
+- Migration: `20260921131357_AddOutpatientPrescriptions`.
+- Not built, stated rather than implied: the external-entry form does **not** capture the route (it
+  sends Oral and the pharmacist corrects the order), and it reuses the encounter and location of an
+  order the pharmacy already holds for that patient — a walk-in with no prior order cannot be entered
+  from this screen. HIS-092's source-document attachment does not exist yet, so
+  `ExternalDocumentReference` is a typed reference, not a scan. The dispense screen does not yet ask
+  for the refill-override reason: the endpoint accepts it, the permission gates it and the fill records
+  it, but the counter page has no picker, so an override is currently an API-level action. Nothing
+  expires a prescription in the background — the rules refuse a fill past `ValidUntil`, but the stored
+  status stays Active until something touches it.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Outpatient|FullyQualifiedName~Refill"` 12/12 passed; whole `~Pharmacy` filter
+  322/322; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
 ## HIS-082 · Order amendments as versions, replay-proof intake, and lanes for modified, held and stopped orders · 2026-09-21
 
 - **An amendment is a new version, not an edit.** When the prescriber changes what is ordered,

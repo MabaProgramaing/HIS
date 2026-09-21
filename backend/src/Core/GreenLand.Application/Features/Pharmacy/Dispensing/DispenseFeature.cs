@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.Outpatient;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -317,7 +318,9 @@ public sealed record FinalizeDispenseCommand(
     Guid? CheckedByUserId = null,
     string? Notes = null,
     /* HIS-082: the coded reason for dispensing against a discontinued order (spec §24). */
-    Guid? RetrospectiveCorrectionReasonItemId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    Guid? RetrospectiveCorrectionReasonItemId = null,
+    /* HIS-083: the coded reason for filling past a refill-too-soon or duplicate refusal (spec §13). */
+    Guid? RefillOverrideReasonItemId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:dispensing:dispense";
 
@@ -353,7 +356,8 @@ public sealed class FinalizeDispenseCommandHandler(
     IDateTimeProvider clock,
     IPharmacyUnitConversionService unitConversions,
     ILotSelectionService lotSelection,
-    IPharmacyReservationService reservations) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IPharmacyReservationService reservations,
+    IOutpatientRefillGate refillGate) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -365,7 +369,12 @@ public sealed class FinalizeDispenseCommandHandler(
         if (order is null)
             return Result.Failure<Guid>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
 
-        var guard = await CheckOrderIsDispensableAsync(order, request, cancellationToken);
+        // The outpatient rules, if this order is a prescription: too soon, duplicate elsewhere,
+        // expired, exhausted (spec §13; HIS-083). An inpatient order has no prescription and the
+        // check comes back as "does not apply".
+        var refill = await refillGate.CheckAsync(order, null, cancellationToken);
+
+        var guard = await CheckOrderIsDispensableAsync(order, request, refill, cancellationToken);
         if (guard is not null)
             return Result.Failure<Guid>(guard);
 
@@ -488,6 +497,28 @@ public sealed class FinalizeDispenseCommandHandler(
         dispense.BeginStockCommit(clock.UtcNow);
         dbContext.DispenseLines.AddRange(lines);
 
+        // The fill is counted here rather than by a listener: how many fills a prescription has left
+        // is not advisory, and it has to move in the same transaction as the dispense that consumed
+        // it (spec §13; HIS-083).
+        if (refill.Prescription is { } prescribed)
+        {
+            var prescription = await dbContext.OutpatientPrescriptions
+                .FirstAsync(x => x.Id == prescribed.Id, cancellationToken);
+
+            prescription.RecordFill(clock.UtcNow);
+
+            dbContext.OutpatientPrescriptionFills.Add(OutpatientPrescriptionFill.Create(
+                prescription.Id,
+                dispense.Id,
+                prescription.FillsUsed,
+                lines.Sum(l => l.Quantity),
+                clock.UtcNow,
+                pharmacistId,
+                prescription.DaysSupply,
+                refill.IsBlocked ? refill.Block : null,
+                refill.IsBlocked ? request.RefillOverrideReasonItemId : null));
+        }
+
         var codes = products.ToDictionary(p => p.Key, p => p.Value.MedicationCode);
         var issued = await StockIssuer.IssueAsync(
             new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
@@ -507,8 +538,85 @@ public sealed class FinalizeDispenseCommandHandler(
     /// <summary>The coded reasons a retrospective correction may give.</summary>
     public const string RetrospectiveCorrectionReasonCatalog = "reason-retrospective-dispense";
 
+    /// <summary>
+    /// The §13 refill rules at the dispensing boundary (HIS-083). A refusal a pharmacist may not
+    /// judge -- expired, not yet valid, no fills left -- is final: only the prescriber can write
+    /// another prescription. A refusal they can judge, too-soon or a duplicate elsewhere, takes the
+    /// override permission and a coded reason, and the reason is stored on the fill so the pharmacy
+    /// can count how often its own tolerance is being filled past.
+    /// </summary>
+    private async Task<Error?> CheckRefillAsync(
+        FinalizeDispenseCommand request, RefillCheck refill, CancellationToken cancellationToken)
+    {
+        if (!refill.Applies)
+        {
+            return request.RefillOverrideReasonItemId is null
+                ? null
+                : Error.Validation(
+                    "Dispense.RefillOverrideNotApplicable",
+                    "A refill override belongs only to a dispense against an outpatient prescription.");
+        }
+
+        if (!refill.IsBlocked)
+        {
+            return request.RefillOverrideReasonItemId is null
+                ? null
+                : Error.Validation(
+                    "Dispense.RefillOverrideNotApplicable",
+                    "This prescription may be filled; there is nothing to override.");
+        }
+
+        if (!refill.IsOverridable)
+        {
+            return Error.Conflict(
+                $"Dispense.Refill{refill.Block}",
+                RefillRefusal(refill));
+        }
+
+        if (request.RefillOverrideReasonItemId is not { } reasonItemId)
+            return Error.Conflict($"Dispense.Refill{refill.Block}", RefillRefusal(refill));
+
+        if (!currentUser.HasPermission(RefillOverridePermission))
+        {
+            return Error.Forbidden(
+                "Dispense.RefillOverrideNotAllowed",
+                "Filling past this refusal needs the refill-override permission.");
+        }
+
+        var reasonIsValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+            .AnyAsync(
+                i => i.Id == reasonItemId && i.IsActive
+                     && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == RefillOverrideReasonCatalog),
+                cancellationToken);
+
+        return reasonIsValid
+            ? null
+            : Error.Validation(
+                "Dispense.InvalidRefillOverrideReason", "Choose a refill-override reason from the catalogue.");
+    }
+
+    private static string RefillRefusal(RefillCheck refill) => refill.Block switch
+    {
+        RefillBlockReason.NotYetValid => "This prescription is not valid yet.",
+        RefillBlockReason.Expired => "This prescription has expired; the patient needs a new one.",
+        RefillBlockReason.NoFillsRemaining => "This prescription has no fills left.",
+        RefillBlockReason.TooSoon => refill.EarliestNextFill is { } earliest
+            ? $"Too soon: the previous supply runs to {earliest:yyyy-MM-dd}."
+            : "Too soon: not enough of the previous supply has been used.",
+        RefillBlockReason.DuplicateDispense => refill.DuplicateMedicationDisplay is { Length: > 0 } display
+            ? $"The same medicine ({display}) was already dispensed to this patient recently."
+            : "The same medicine was already dispensed to this patient recently.",
+        _ => "This prescription cannot be filled.",
+    };
+
+    /// <summary>Filling past a refill refusal is its own permission and its own coded reason (spec §13).</summary>
+    public const string RefillOverridePermission = "pharmacy:outpatient:override-refill";
+
+    /// <summary>The coded reasons a refill override may give.</summary>
+    public const string RefillOverrideReasonCatalog = "reason-refill-override";
+
     private async Task<Error?> CheckOrderIsDispensableAsync(
-        PharmacyOrder order, FinalizeDispenseCommand request, CancellationToken cancellationToken)
+        PharmacyOrder order, FinalizeDispenseCommand request, RefillCheck refill, CancellationToken cancellationToken)
     {
         if (!order.AllowsDispensing)
         {
@@ -577,6 +685,9 @@ public sealed class FinalizeDispenseCommandHandler(
 
         if (openClarifications)
             return Error.Conflict("Dispense.OpenClarification", "This order has an unanswered prescriber clarification.");
+
+        if (await CheckRefillAsync(request, refill, cancellationToken) is { } refillError)
+            return refillError;
 
         var requestedTotal = request.Lines.Sum(l => l.Quantity);
 

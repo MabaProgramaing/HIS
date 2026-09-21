@@ -96,6 +96,15 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Labels.IPharmacyLabelTemplateResolver,
             GreenLand.Application.Features.Pharmacy.Labels.PharmacyLabelTemplateResolver>();
 
+        // Outpatient prescriptions (HIS-083): the policy behind refill-too-soon and duplicate
+        // checks, and the gate the dispense asks before it fills one.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientDispensingPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientDispensingPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientRefillGate,
+            GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientRefillGate>();
+
         // Cold chain (HIS-080): the gate lot selection reads for lots held by an excursion review.
         services.AddScoped<
             GreenLand.Application.Features.Pharmacy.ColdChain.IColdChainGate,

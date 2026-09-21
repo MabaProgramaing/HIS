@@ -157,6 +157,15 @@ public static class PharmacyReferenceSeeder
                 ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-refill-override", "Refill Override Reasons", "أسباب تجاوز قيود إعادة الصرف", new (string, string, string?)[]
+            {
+                ("PATIENT-TRAVELLING", "Patient is travelling and needs the supply early", "المريض مسافر ويحتاج الكمية مبكرًا"),
+                ("SUPPLY-LOST", "Previous supply lost, damaged or stolen", "الكمية السابقة فُقدت أو تلفت أو سُرقت"),
+                ("DOSE-INCREASED", "Dose increased, so the previous supply ran out sooner", "زيدت الجرعة فنفدت الكمية السابقة مبكرًا"),
+                ("PRESCRIBER-CONFIRMED", "Prescriber confirmed the early supply", "أكّد الطبيب الواصف الصرف المبكر"),
+                ("DIFFERENT-INDICATION", "The other dispense was for a different indication", "الصرف الآخر كان لدواعٍ مختلفة"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-retrospective-dispense", "Retrospective Dispense Reasons", "أسباب الصرف بأثر رجعي", new (string, string, string?)[]
             {
                 ("DOSE-GIVEN-BEFORE-STOP", "Dose left the shelf before the stop reached pharmacy", "غادرت الجرعة الرف قبل وصول الإيقاف إلى الصيدلية"),

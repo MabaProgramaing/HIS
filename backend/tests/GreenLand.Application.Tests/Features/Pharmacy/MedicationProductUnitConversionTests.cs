@@ -43,7 +43,7 @@ public class MedicationProductUnitConversionTests : IDisposable
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock, Conversions(),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock));
 
     private SaveMedicationProductCommandHandler SaveHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 

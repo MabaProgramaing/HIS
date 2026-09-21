@@ -60,7 +60,8 @@
     "floorStock": "Ward floor stock",
     "kits": "Carts and kits",
     "coldChain": "Cold chain",
-    "labelTemplates": "Label templates"
+    "labelTemplates": "Label templates",
+    "outpatient": "Outpatient prescriptions"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1301,6 +1302,9 @@
       "reversal": "Reversal",
       "return": "Return",
       "intervention": "Intervention"
+    },
+    "refills": {
+      "title": "Outpatient supply"
     }
   },
   "reports": {
@@ -1757,5 +1761,63 @@
     "saveError": "The label template could not be saved.",
     "loadError": "The label templates could not be loaded.",
     "none": "No label template has been configured yet."
+  },
+  "outpatient": {
+    "title": "Outpatient prescriptions",
+    "subtitle": "What one collection supplies, how many are left, until when — and whether the next one may go out today.",
+    "pickPatient": "Choose a patient to see their prescriptions and refill history.",
+    "prescriptions": "Prescriptions",
+    "none": "This patient has no outpatient prescription yet.",
+    "newFromOrder": "Orders without a prescription",
+    "newFromOrderHint": "An outpatient order becomes a prescription when the supply plan is written down: how much at a time, how many times, for how long.",
+    "prescribe": "Prescribe",
+    "prescribeTitle": "New prescription",
+    "enterExternal": "Enter external prescription",
+    "externalHint": "A prescription written elsewhere. The prescriber who wrote it is recorded by name and licence; you are recorded as the person who entered it.",
+    "externalNeedsEncounter": "This patient has no pharmacy order to attach the entry to.",
+    "externalIncomplete": "Medication, dose, frequency, quantity and the prescriber's name are all required.",
+    "external": "External",
+    "prescriber": "Prescriber",
+    "prescriberLicence": "Licence",
+    "documentReference": "Document reference",
+    "strength": "Strength",
+    "dose": "Dose",
+    "frequency": "Frequency",
+    "quantityPerFill": "Quantity per fill",
+    "quantityRequired": "A quantity per fill is required.",
+    "refillsAllowed": "Refills allowed",
+    "daysSupply": "Days supply",
+    "daysSupplyHint": "How long one fill is meant to last. Without it, there is no way to tell whether a refill is too soon, and none is claimed.",
+    "validity": "Valid",
+    "fills": "Fills",
+    "fill": "Fill",
+    "filledAt": "Collected",
+    "filledBy": "Dispensed by",
+    "quantity": "Quantity",
+    "dispense": "Dispense",
+    "override": "Override",
+    "earliestNextFill": "Next fill from",
+    "notUntil": "not until",
+    "checkRefill": "Check refill",
+    "openOrder": "Open order",
+    "mayFill": "This prescription may be filled now.",
+    "overridable": "a pharmacist may fill past this with a reason",
+    "savedToast": "The prescription was saved.",
+    "saveError": "The prescription could not be saved.",
+    "loadError": "The outpatient prescriptions could not be loaded.",
+    "statuses": {
+      "Active": "Active",
+      "Completed": "Completed",
+      "Expired": "Expired",
+      "Cancelled": "Cancelled"
+    },
+    "blocks": {
+      "None": "May be filled",
+      "NotYetValid": "Not valid yet",
+      "Expired": "Expired",
+      "NoFillsRemaining": "No fills left",
+      "TooSoon": "Too soon",
+      "DuplicateDispense": "Already dispensed recently"
+    }
   }
 }

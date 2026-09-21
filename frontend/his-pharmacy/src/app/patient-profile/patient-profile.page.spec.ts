@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { PatientProfilePage, toAppRoute, toIsoDate } from './patient-profile.page';
 import { PatientMedicationProfile, ProfileEvent, ProfileEventKind } from './patient-profile.models';
+import { OutpatientPrescriptionService } from '../outpatient/outpatient.service';
 import { PatientProfileService } from './patient-profile.service';
 
 function event(id: string, kind: ProfileEventKind, at: string): ProfileEvent {
@@ -49,6 +50,7 @@ describe('PatientProfilePage', () => {
       providers: [
         provideRouter([]),
         { provide: PatientProfileService, useValue: service },
+        { provide: OutpatientPrescriptionService, useValue: { prescriptions: () => of([]) } },
         { provide: TranslateService, useValue: { instant: (key: string) => key, currentLang: () => 'en', onLangChange: of(), get: (key: string) => of(key) } },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'p1' })), snapshot: { queryParamMap: convertToParamMap({}) } } },
       ],

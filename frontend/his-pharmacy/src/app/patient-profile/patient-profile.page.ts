@@ -11,6 +11,8 @@ import { TagModule } from 'primeng/tag';
 import { PatientParameter } from '../queue/queue.models';
 import { ageInDays, freshnessTone } from '../queue/patient-parameters';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { OutpatientPrescription } from '../outpatient/outpatient.models';
+import { OutpatientPrescriptionService } from '../outpatient/outpatient.service';
 import { PROFILE_EVENT_KINDS, PatientMedicationProfile, ProfileEvent, ProfileEventKind } from './patient-profile.models';
 import { PatientProfileService } from './patient-profile.service';
 
@@ -228,6 +230,46 @@ export function toIsoDate(value: Date | null): string | null {
                 <p class="profile__muted">{{ 'profile.pending.empty' | translate }}</p>
               }
             </section>
+            <!-- Outpatient supply (spec §13; HIS-083): how many collections are left and when the
+                 next one is due. A patient asking "when can I collect again" is answered here. -->
+            @if (prescriptions().length) {
+              <section class="profile__panel" aria-labelledby="profile-refills-title">
+                <h2 class="profile__section-title" id="profile-refills-title">
+                  {{ 'profile.refills.title' | translate }} ({{ prescriptions().length }})
+                </h2>
+                <ul class="profile__pending">
+                  @for (prescription of prescriptions(); track prescription.id) {
+                    <li class="profile__pending-row">
+                      <span class="profile__pending-med">{{ prescription.medicationDisplay }}</span>
+                      <p-tag
+                        [severity]="prescription.fillsRemaining > 0 ? 'info' : 'secondary'"
+                        [value]="prescription.fillsUsed + ' / ' + prescription.fillsAllowed"
+                      />
+                      <p-tag severity="secondary" [value]="'outpatient.statuses.' + prescription.status | translate" />
+                      @if (prescription.isExternal) {
+                        <p-tag severity="warn" [value]="'outpatient.external' | translate" />
+                      }
+                      <span class="profile__muted">
+                        {{ 'outpatient.validity' | translate }}: {{ prescription.validFrom }} → {{ prescription.validUntil }}
+                        @if (prescription.earliestNextFill) {
+                          · {{ 'outpatient.earliestNextFill' | translate }} {{ prescription.earliestNextFill | date: 'short' }}
+                        }
+                        @if (prescription.lastFilledAt) {
+                          · {{ 'outpatient.filledAt' | translate }} {{ prescription.lastFilledAt | date: 'short' }}
+                        }
+                      </span>
+                      <p-button
+                        size="small"
+                        [text]="true"
+                        icon="pi pi-external-link"
+                        [label]="'profile.pending.openInQueue' | translate"
+                        [routerLink]="['/queue', prescription.pharmacyOrderId]"
+                      />
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
           </div>
 
           <section class="profile__panel" aria-labelledby="profile-timeline-title">
@@ -271,6 +313,7 @@ export function toIsoDate(value: Date | null): string | null {
 export class PatientProfilePage {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(PatientProfileService);
+  private readonly outpatientService = inject(OutpatientPrescriptionService);
   private readonly translate = inject(TranslateService);
 
   protected readonly kinds = PROFILE_EVENT_KINDS;
@@ -278,6 +321,9 @@ export class PatientProfilePage {
   protected readonly freshnessTone = freshnessTone;
 
   protected readonly profile = signal<PatientMedicationProfile | null>(null);
+
+  /** The patient's outpatient prescriptions, for the refill panel (spec §13; HIS-083). */
+  protected readonly prescriptions = signal<OutpatientPrescription[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly selectedKinds = signal<ReadonlySet<ProfileEventKind>>(new Set());
@@ -351,6 +397,24 @@ export class PatientProfilePage {
   protected load(): void {
     this.pageNumber = 1;
     this.fetch(false);
+    this.loadPrescriptions();
+  }
+
+  /**
+   * Read separately from the profile: the refill panel is additive, and a pharmacy with no
+   * outpatient prescriptions should not see the whole profile fail because of an empty list.
+   */
+  private loadPrescriptions(): void {
+    const patientId = this.patientId();
+
+    if (!patientId) {
+      return;
+    }
+
+    this.outpatientService.prescriptions({ patientId }).subscribe({
+      next: (rows) => this.prescriptions.set(rows),
+      error: () => this.prescriptions.set([]),
+    });
   }
 
   protected parameterAgeLabel(parameter: PatientParameter): string {
