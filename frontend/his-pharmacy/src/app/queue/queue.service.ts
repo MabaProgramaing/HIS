@@ -27,6 +27,7 @@ import {
   ReturnableLine,
   OrderPriority,
   PharmacyOrderStatus,
+  PharmacyOrderVersion,
   PharmacyQueueItem,
   QueueBoard,
   QueueBoardActionResult,
@@ -87,6 +88,14 @@ export class QueueService {
 
   get(id: string): Observable<PharmacyQueueItem> {
     return this.apiClient.get<PharmacyQueueItem>(`/pharmacy/orders/${id}`);
+  }
+
+  /**
+   * Every version of this clinical order, oldest first, with what changed between each pair
+   * (spec §15; HIS-082). Takes any version's id, including a superseded one.
+   */
+  versions(id: string): Observable<PharmacyOrderVersion[]> {
+    return this.apiClient.get<PharmacyOrderVersion[]>(`/pharmacy/orders/${id}/versions`);
   }
 
   resolveMedication(id: string, medicationConceptId: string): Observable<void> {

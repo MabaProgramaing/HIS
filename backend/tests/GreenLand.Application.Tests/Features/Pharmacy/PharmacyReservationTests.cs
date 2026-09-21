@@ -15,6 +15,7 @@ using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
+using GreenLand.Persistence.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -144,13 +145,13 @@ public class PharmacyReservationTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations())
+        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations(), new InboxGuard(_fixture.DbContext, _clock))
             .Handle(new DomainEventNotification<MedicationOrderStatusChangedDomainEvent>(
                 new MedicationOrderStatusChangedDomainEvent(world.MedicationOrderId, world.PatientId, MedicationOrderStatus.Active, MedicationOrderStatus.Discontinued)), CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
         var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
-        Assert.Equal(PharmacyOrderStatus.Cancelled, order.Status);
+        Assert.Equal(PharmacyOrderStatus.Discontinued, order.Status);
         Assert.Null(order.StockReservationId);
         Assert.Equal(ReservationStatus.Released, (await Gateway().GetReservationAsync(held, CancellationToken.None))!.Status);
         Assert.Equal(5m, await Gateway().GetAvailableQuantityAsync(world.ItemId, world.WarehouseId, null, CancellationToken.None));

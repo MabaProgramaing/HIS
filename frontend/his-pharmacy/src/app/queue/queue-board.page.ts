@@ -37,6 +37,13 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
       return ['Ready'];
     case 'Ready':
       return ['Ready'];
+    // A rewritten order still has to be reviewed, and a held one is picked back up the same way
+    // (HIS-082). Nothing moves *into* Modified or Discontinued from here: the prescriber decides
+    // those in the clinical record, and the server refuses the drag.
+    case 'Modified':
+      return ['Verifying'];
+    case 'Held':
+      return ['Verifying'];
     default:
       return [];
   }
@@ -233,6 +240,48 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
                     <div class="board__card-meta">
                       {{ card.doseDisplay || '—' }}@if (card.frequencyDisplay) { · {{ card.frequencyDisplay }}}
                     </div>
+
+                    @if (card.amendment && !card.amendment.isEmpty) {
+                      <div class="board__card-diff">
+                        <strong>{{ 'board.amendment.title' | translate: { version: card.orderVersion } }}</strong>
+                        @if (card.amendment.medicationChanged) {
+                          <span >
+                            {{ 'board.amendment.medication' | translate }}: <del>{{ card.amendment.previousMedicationDisplay }}</del>
+                          </span>
+                        }
+                        @if (card.amendment.doseChanged) {
+                          <span >
+                            {{ 'board.amendment.dose' | translate }}: <del>{{ card.amendment.previousDoseDisplay || '—' }}</del> → {{ card.doseDisplay || '—' }}
+                          </span>
+                        }
+                        @if (card.amendment.routeChanged) {
+                          <span >
+                            {{ 'board.amendment.route' | translate }}: <del>{{ card.amendment.previousRoute }}</del>
+                          </span>
+                        }
+                        @if (card.amendment.frequencyChanged) {
+                          <span >
+                            {{ 'board.amendment.frequency' | translate }}: <del>{{ card.amendment.previousFrequencyDisplay || '—' }}</del> → {{ card.frequencyDisplay || '—' }}
+                          </span>
+                        }
+                        @if (card.amendment.scheduleChanged) {
+                          <span >{{ 'board.amendment.schedule' | translate }}</span>
+                        }
+                        @if (card.amendment.previousDispensedQuantity > 0) {
+                          <p-tag
+                            severity="danger"
+                            [value]="'board.amendment.alreadyDispensed' | translate: { quantity: card.amendment.previousDispensedQuantity }"
+                          />
+                        }
+                      </div>
+                    }
+
+                    @if (card.stage === 'Discontinued' && card.amendmentReason) {
+                      <div class="board__card-diff">
+                        <strong>{{ 'board.stopReason' | translate }}</strong>
+                        <span>{{ card.amendmentReason }}</span>
+                      </div>
+                    }
 
                     @if (canSeeStock() && card.medicationConceptId && card.pharmacyLocationId) {
                       <his-pharmacy-availability

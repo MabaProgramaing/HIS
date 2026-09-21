@@ -31148,6 +31148,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("ReceivedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RetrospectiveCorrectionReasonItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ReversalOfDispenseId")
                         .HasColumnType("uuid");
 
@@ -31200,6 +31203,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("PharmacyLocationId");
+
+                    b.HasIndex("RetrospectiveCorrectionReasonItemId");
 
                     b.HasIndex("ReversalOfDispenseId");
 
@@ -33655,6 +33660,10 @@ namespace GreenLand.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AmendmentReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -33695,6 +33704,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("Instructions")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("IsCurrentVersion")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -33753,10 +33765,17 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("StatusBeforeHold")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTimeOffset>("StatusChangedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("StockReservationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SupersedesPharmacyOrderId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
@@ -33775,13 +33794,15 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("MedicationOrderId")
                         .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
+                        .HasFilter("\"IsDeleted\" = false AND \"IsCurrentVersion\" = true");
 
                     b.HasIndex("PatientId");
 
                     b.HasIndex("PharmacyLocationId");
 
                     b.HasIndex("StockReservationId");
+
+                    b.HasIndex("SupersedesPharmacyOrderId");
 
                     b.HasIndex("Status", "Priority");
 
@@ -43162,6 +43183,11 @@ namespace GreenLand.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("RetrospectiveCorrectionReasonItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.Dispense", null)
                         .WithMany()
                         .HasForeignKey("ReversalOfDispenseId")
@@ -43944,6 +43970,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", null)
                         .WithMany()
                         .HasForeignKey("PharmacyLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SupersedesPharmacyOrderId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

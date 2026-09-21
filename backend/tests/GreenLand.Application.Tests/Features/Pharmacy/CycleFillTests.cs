@@ -107,6 +107,29 @@ public class CycleFillTests : IDisposable
     }
 
     [Fact]
+    public async Task TheProposal_SkipsAHeldOrDiscontinuedPharmacyOrder()
+    {
+        // Spec §15/§12 (HIS-082): a prescriber's hold pauses the ward's fill, and a stopped order is
+        // not filled at all. Both fall out because the cycle fill only reads dispensable statuses --
+        // this is the test that says so, so a later widening of that set cannot pass unnoticed.
+        var world = await BuildWorldAsync();
+        await ScheduleAsync(world.Amox, [4, 12]);
+        await ScheduleAsync(world.Para, [4, 12]);
+
+        var amox = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.Amox.OrderId);
+        amox.HoldForPrescriber(_clock.UtcNow);
+        var para = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.Para.OrderId);
+        para.Discontinue(_clock.UtcNow, "Course finished");
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var proposal = (await Proposal().Handle(new GetCycleFillProposalQuery(world.WardId, world.LocationId, 24), CancellationToken.None)).Value;
+
+        Assert.DoesNotContain(proposal.Lines, l => l.PharmacyOrderId == world.Amox.OrderId);
+        Assert.DoesNotContain(proposal.Lines, l => l.PharmacyOrderId == world.Para.OrderId);
+    }
+
+    [Fact]
     public async Task Execution_CreatesOneFillPerLine_UnderOneManifest_AndDeliversTheBatch()
     {
         var world = await BuildWorldAsync();

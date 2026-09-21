@@ -94,20 +94,106 @@ public class DispensingPipelineTests : IDisposable
         await VerifyAsync(world);
 
         var order = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.OrderId);
-        order.ApplyAmendment(
+        var amended = order.Amend(
             DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             order.MedicationConceptId, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
-        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
+        _fixture.DbContext.PharmacyOrders.Add(amended);
+        amended.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(amended.Id, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Dispense.NotVerified", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Finalize_AgainstADiscontinuedPharmacyOrder_IsRefusedWithoutARetrospectiveReason()
+    {
+        // Spec §15: a discontinued order stops future dispensing. The refusal names the way through
+        // rather than the generic "not ready", because a pharmacist holding a dose that already left
+        // the shelf needs to know there is a path.
+        var world = await BuildWorldAsync(onHandQuantity: 100m);
+        await VerifyAsync(world);
+        await DiscontinueAsync(world);
 
         var result = await DispenseHandler().Handle(
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("Dispense.NotVerified", result.FirstError.Code);
+        Assert.Equal("Dispense.OrderDiscontinued", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Finalize_AgainstADiscontinuedPharmacyOrder_NeedsThePermissionAndACodedReason()
+    {
+        // Spec §24's controlled retrospective correction: the permission and the coded reason are
+        // both required, and the reason is recorded on the dispense so the exception is countable.
+        var world = await BuildWorldAsync(onHandQuantity: 100m);
+        await VerifyAsync(world);
+        await DiscontinueAsync(world);
+        var reasonId = await SeedRetrospectiveReasonAsync();
+
+        _currentUser.GrantedPermissions = ["pharmacy:dispensing:dispense"];
+
+        var refused = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)],
+                RetrospectiveCorrectionReasonItemId: reasonId),
+            CancellationToken.None);
+
+        Assert.True(refused.IsFailure);
+        Assert.Equal("Dispense.RetrospectiveCorrectionNotAllowed", refused.FirstError.Code);
+
+        _currentUser.GrantedPermissions = ["pharmacy:dispensing:dispense", "pharmacy:dispensing:retrospective-correction"];
+
+        var allowed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)],
+                RetrospectiveCorrectionReasonItemId: reasonId),
+            CancellationToken.None);
+
+        Assert.True(allowed.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var dispense = await _fixture.DbContext.Dispenses.AsNoTracking().FirstAsync(d => d.Id == allowed.Value);
+        Assert.Equal(reasonId, dispense.RetrospectiveCorrectionReasonItemId);
+
+        // The correction does not put the order back in play.
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().FirstAsync(o => o.Id == world.OrderId);
+        Assert.Equal(PharmacyOrderStatus.Discontinued, order.Status);
+        Assert.Equal(20m, order.DispensedQuantity);
+    }
+
+    private async Task DiscontinueAsync(World world)
+    {
+        var order = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.OrderId);
+        order.MarkReadyForPreparation(_clock.UtcNow);
+        order.Discontinue(_clock.UtcNow, "Course stopped");
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private async Task<Guid> SeedRetrospectiveReasonAsync()
+    {
+        var catalog = ClinicalCatalog.Create(
+            FinalizeDispenseCommandHandler.RetrospectiveCorrectionReasonCatalog,
+            "Retrospective Dispense Reasons", null, null);
+        _fixture.DbContext.ClinicalCatalogs.Add(catalog);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var item = ClinicalCatalogItem.Create(
+            catalog.Id, "DOSE-GIVEN-BEFORE-STOP", "Dose left the shelf before the stop reached pharmacy");
+        _fixture.DbContext.ClinicalCatalogItems.Add(item);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return item.Id;
     }
 
     [Fact]

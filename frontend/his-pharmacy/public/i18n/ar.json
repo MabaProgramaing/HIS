@@ -382,7 +382,9 @@
       "Dispensed": "مصروف",
       "Rejected": "مرفوض",
       "OnHold": "معلّق",
-      "Cancelled": "ملغى"
+      "Cancelled": "ملغى",
+      "Superseded": "مُستبدَل بنسخة أحدث",
+      "Discontinued": "موقوف"
     },
     "view": "عرض قائمة الانتظار",
     "viewBoard": "لوحة",
@@ -519,7 +521,18 @@
     "retryStockIssue": "إعادة محاولة الإخراج",
     "stockIssuePendingToast": "رفض المخزون عملية الإخراج: {{error}}. الصرف مسجّل ويمكن إعادة المحاولة.",
     "stockIssueRetried": "تم إخراج المخزون؛ اكتمل الصرف.",
-    "stockIssueRetryError": "تعذّرت إعادة محاولة إخراج المخزون."
+    "stockIssueRetryError": "تعذّرت إعادة محاولة إخراج المخزون.",
+    "versions": {
+      "title": "سجل النسخ",
+      "hint": "كل تعديل نسخة مستقلة. ما صُرف يبقى مرتبطًا بالنسخة التي صُرف بموجبها.",
+      "version": "النسخة",
+      "current": "الحالية",
+      "dose": "الجرعة",
+      "route": "طريق الإعطاء",
+      "frequency": "التكرار",
+      "changed": "ما تغيّر",
+      "dispensed": "المصروف (عدد عمليات الصرف)"
+    }
   },
   "fulfilment": {
     "title": "الإنجاز",
@@ -1157,7 +1170,10 @@
       "Verifying": "قيد التحقق",
       "Preparing": "قيد التحضير",
       "Ready": "جاهز",
-      "Delivered": "تم التسليم"
+      "Delivered": "تم التسليم",
+      "Modified": "معدّلة",
+      "Held": "معلّقة",
+      "Discontinued": "موقوفة"
     },
     "actions": {
       "startReview": "بدء المراجعة",
@@ -1171,6 +1187,16 @@
       "markReady": "وضع كجاهز",
       "printLabels": "طباعة الملصقات",
       "clear": "مسح"
+    },
+    "stopReason": "سبب الإيقاف",
+    "amendment": {
+      "title": "تعديل — النسخة {{version}}",
+      "medication": "الدواء",
+      "dose": "الجرعة",
+      "route": "طريق الإعطاء",
+      "frequency": "التكرار",
+      "schedule": "تغيّرت التواريخ",
+      "alreadyDispensed": "صُرف {{quantity}} بموجب النسخة السابقة"
     }
   },
   "palette": {

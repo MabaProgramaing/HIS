@@ -53,10 +53,34 @@ public sealed class PharmacyOrder : AuditableEntity
     public PharmacyOrderStatus Status { get; private set; }
 
     /// <summary>
-    /// Bumped every time the clinical order changes. A verification records the version it reviewed,
-    /// so an amended order cannot inherit a verification of its earlier text (spec §15, §53.5).
+    /// Which version of the clinical order this row is. A verification records the version it
+    /// reviewed, so an amended order cannot inherit a verification of its earlier text (spec §15,
+    /// §53.5). Since HIS-082 each version is its own row: v2 is a new <see cref="PharmacyOrder"/>
+    /// carrying <c>OrderVersion = 2</c>, not a rewrite of v1.
     /// </summary>
     public int OrderVersion { get; private set; }
+
+    /// <summary>
+    /// The live version of this clinical order (HIS-082). Intake, the queue and every feature that
+    /// resolves an order from <see cref="MedicationOrderId"/> look for this one; the earlier rows
+    /// stay for history and keep the dispenses that were made against them.
+    /// </summary>
+    public bool IsCurrentVersion { get; private set; }
+
+    /// <summary>The version this one replaced, or null for the first version (spec §15).</summary>
+    public Guid? SupersedesPharmacyOrderId { get; private set; }
+
+    /// <summary>
+    /// Why this version exists, or why the order was stopped -- the prescriber's reason as the EMR
+    /// recorded it. Null when the EMR gave none; pharmacy never invents one.
+    /// </summary>
+    public string? AmendmentReason { get; private set; }
+
+    /// <summary>
+    /// Where the order stood when a hold arrived, so resuming puts it back rather than to the start
+    /// of the pipeline (spec §12 held queue). Null whenever the order is not held.
+    /// </summary>
+    public PharmacyOrderStatus? StatusBeforeHold { get; private set; }
 
     public DateTimeOffset ReceivedAt { get; private set; }
 
@@ -125,6 +149,7 @@ public sealed class PharmacyOrder : AuditableEntity
             Priority = priority,
             Status = PharmacyOrderStatus.Received,
             OrderVersion = 1,
+            IsCurrentVersion = true,
             ReceivedAt = receivedAt,
             StatusChangedAt = receivedAt,
             RequestedQuantity = requestedQuantity,
@@ -133,11 +158,18 @@ public sealed class PharmacyOrder : AuditableEntity
     }
 
     /// <summary>
-    /// Applies an amendment to the clinical order. Bumps <see cref="OrderVersion"/> and returns the
-    /// queue to <see cref="PharmacyOrderStatus.Received"/> unless the order is already closed, so a
-    /// changed order is re-reviewed instead of inheriting the previous verification (spec §15).
+    /// Takes an amendment to the clinical order and returns the <em>next version</em> as its own row,
+    /// freezing this one (spec §15: "order modifications create a new version or amendment
+    /// relationship; do not silently overwrite"; HIS-082).
+    ///
+    /// The caller must add the returned order to the <c>PharmacyOrders</c> set. Nothing is copied
+    /// forward except the identity of the clinical order and the routing: the new version starts at
+    /// <see cref="PharmacyOrderStatus.Received"/> with nothing dispensed, because what was dispensed
+    /// was dispensed against the previous text and stays attached to it. That is the difference
+    /// between a version and an edit, and it is the reason a pharmacist can still answer "what was
+    /// this patient actually given, and under which order" a year later.
     /// </summary>
-    public void ApplyAmendment(
+    public PharmacyOrder Amend(
         DateTimeOffset at,
         string medicationDisplay,
         MedicationRoute route,
@@ -149,7 +181,9 @@ public sealed class PharmacyOrder : AuditableEntity
         string? frequencyDisplay,
         DateOnly? endDate,
         OrderPriority priority,
-        string? instructions)
+        string? instructions,
+        string? amendmentReason = null,
+        decimal? requestedQuantity = null)
     {
         if (string.IsNullOrWhiteSpace(medicationDisplay))
             throw new ArgumentException("A medication description is required.", nameof(medicationDisplay));
@@ -157,21 +191,82 @@ public sealed class PharmacyOrder : AuditableEntity
         if (IsClosed)
             throw new InvalidOperationException($"A pharmacy order in status '{Status}' cannot be amended.");
 
-        MedicationConceptId = medicationConceptId;
-        MedicationDisplay = medicationDisplay.Trim();
-        DoseDisplay = Trimmed(doseDisplay);
-        DoseValue = doseValue;
-        DoseUnitItemId = doseUnitItemId;
-        Route = route;
-        FrequencyDisplay = Trimmed(frequencyDisplay);
-        StartDate = startDate;
-        EndDate = endDate;
-        Priority = priority;
-        Instructions = Trimmed(instructions);
-        OrderVersion++;
+        var next = Create(
+            MedicationOrderId,
+            PatientId,
+            EncounterId,
+            medicationDisplay,
+            route,
+            startDate,
+            at,
+            medicationConceptId,
+            doseDisplay,
+            doseValue,
+            doseUnitItemId,
+            frequencyDisplay,
+            endDate,
+            priority,
+            requestedQuantity ?? RequestedQuantity,
+            instructions);
 
-        // Anything already dispensed stays dispensed; the remainder goes back into the queue.
-        SetStatus(DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Received, at);
+        next.OrderVersion = OrderVersion + 1;
+        next.SupersedesPharmacyOrderId = Id;
+        next.AmendmentReason = Trimmed(amendmentReason);
+        next.PharmacyLocationId = PharmacyLocationId;
+
+        // The old version is frozen, not deleted: its dispenses, its verification and its reason for
+        // existing all stay readable.
+        IsCurrentVersion = false;
+        StatusBeforeHold = null;
+        SetStatus(PharmacyOrderStatus.Superseded, at);
+
+        return next;
+    }
+
+    /// <summary>
+    /// The prescriber stopped the order (spec §15). Future dispensing stops; everything already
+    /// dispensed stays on this row and on its dispenses. Unlike the behaviour this replaced, a
+    /// part-dispensed order is <em>not</em> left in <see cref="PharmacyOrderStatus.PartiallyDispensed"/>,
+    /// which would have kept it dispensable.
+    /// </summary>
+    public void Discontinue(DateTimeOffset at, string? reason = null)
+    {
+        if (Status is PharmacyOrderStatus.Dispensed or PharmacyOrderStatus.Superseded)
+            return;
+
+        AmendmentReason = Trimmed(reason) ?? AmendmentReason;
+        StatusBeforeHold = null;
+        SetStatus(PharmacyOrderStatus.Discontinued, at);
+    }
+
+    /// <summary>
+    /// The prescriber put the order on hold (spec §12 held queue). Remembers where it stood so a
+    /// resume can put it back; a hold from anywhere in the pipeline is accepted, because the
+    /// prescriber's decision does not wait for the order to reach a convenient stage.
+    /// </summary>
+    public void HoldForPrescriber(DateTimeOffset at)
+    {
+        if (IsClosed || Status is PharmacyOrderStatus.OnHold or PharmacyOrderStatus.Discontinued)
+            return;
+
+        StatusBeforeHold = Status;
+        SetStatus(PharmacyOrderStatus.OnHold, at);
+    }
+
+    /// <summary>
+    /// The hold was lifted (spec §12). The order goes back where it was, not to the start: the
+    /// verification it already has is a verification of this same version and still counts.
+    /// </summary>
+    public void Resume(DateTimeOffset at)
+    {
+        if (Status is not PharmacyOrderStatus.OnHold)
+            return;
+
+        var target = StatusBeforeHold
+                     ?? (DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Received);
+
+        StatusBeforeHold = null;
+        SetStatus(target, at);
     }
 
     /// <summary>Links the pharmacy concept a pharmacist mapped an unresolved order to (spec §15).</summary>
@@ -262,21 +357,38 @@ public sealed class PharmacyOrder : AuditableEntity
         PharmacyOrderStatus.Rejected, at, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
         PharmacyOrderStatus.WaitingForClarification);
 
-    public void MarkOnHold(DateTimeOffset at) => TransitionTo(
-        PharmacyOrderStatus.OnHold, at, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
-        PharmacyOrderStatus.WaitingForClarification, PharmacyOrderStatus.ReadyForPreparation);
+    /// <summary>
+    /// A pharmacy-side hold (a verification that parked the order). Remembers where it stood so
+    /// <see cref="Resume"/> puts it back, exactly as a prescriber hold does.
+    /// </summary>
+    public void MarkOnHold(DateTimeOffset at)
+    {
+        if (Status is PharmacyOrderStatus.OnHold)
+            return;
+
+        var previous = Status;
+
+        TransitionTo(
+            PharmacyOrderStatus.OnHold, at, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
+            PharmacyOrderStatus.WaitingForClarification, PharmacyOrderStatus.ReadyForPreparation);
+
+        StatusBeforeHold = previous;
+    }
 
     /// <summary>
-    /// Stops future dispensing while leaving everything already dispensed intact (spec §15). A
-    /// partially dispensed order stays partially dispensed rather than being rewritten to Cancelled,
-    /// because the doses that left the shelf still happened.
+    /// The order was cancelled (spec §15). Future dispensing stops; everything already dispensed
+    /// stays on this row and on its dispenses -- <see cref="DispensedQuantity"/> is not rewound, and
+    /// the dispense records are untouched. Until HIS-082 a part-dispensed order was left in
+    /// <see cref="PharmacyOrderStatus.PartiallyDispensed"/> to preserve that history, which also left
+    /// it dispensable; the status now says cancelled and the history lives where it always did.
     /// </summary>
     public void Cancel(DateTimeOffset at)
     {
-        if (Status is PharmacyOrderStatus.Dispensed)
+        if (Status is PharmacyOrderStatus.Dispensed or PharmacyOrderStatus.Superseded)
             return;
 
-        SetStatus(DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Cancelled, at);
+        StatusBeforeHold = null;
+        SetStatus(PharmacyOrderStatus.Cancelled, at);
     }
 
     /// <summary>
@@ -290,6 +402,12 @@ public sealed class PharmacyOrder : AuditableEntity
             throw new ArgumentException("Dispensed quantity must be greater than zero.", nameof(quantity));
 
         DispensedQuantity += quantity;
+
+        // A retrospective correction against a discontinued order (spec §24) records the quantity
+        // without reopening it: the order is still discontinued, and the correction is on the record
+        // precisely because it happened after the stop (HIS-082).
+        if (IsStopped)
+            return;
 
         SetStatus(
             RequestedQuantity is { } requested && DispensedQuantity >= requested
@@ -309,6 +427,13 @@ public sealed class PharmacyOrder : AuditableEntity
 
         DispensedQuantity -= quantity;
 
+        // A reversal against a version that has since been superseded, cancelled or discontinued
+        // corrects the quantity and nothing else: reopening a stopped row would resurrect an order
+        // nobody may dispense against (HIS-082). A reversal on a *dispensed* order still reopens it
+        // -- that order was never stopped, it was merely complete (spec §28).
+        if (IsStopped)
+            return;
+
         SetStatus(DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.ReadyForPreparation, at);
     }
 
@@ -316,7 +441,20 @@ public sealed class PharmacyOrder : AuditableEntity
         ? Math.Max(0, requested - DispensedQuantity)
         : null;
 
-    public bool IsClosed => Status is PharmacyOrderStatus.Dispensed or PharmacyOrderStatus.Cancelled or PharmacyOrderStatus.Rejected;
+    /// <summary>
+    /// The order was stopped or replaced, rather than finished. Nothing reopens it: a correction to
+    /// what was dispensed adjusts the quantity and leaves the status where the decision put it.
+    /// </summary>
+    private bool IsStopped => Status is PharmacyOrderStatus.Cancelled
+        or PharmacyOrderStatus.Rejected
+        or PharmacyOrderStatus.Discontinued
+        or PharmacyOrderStatus.Superseded;
+
+    public bool IsClosed => Status is PharmacyOrderStatus.Dispensed
+        or PharmacyOrderStatus.Cancelled
+        or PharmacyOrderStatus.Rejected
+        or PharmacyOrderStatus.Discontinued
+        or PharmacyOrderStatus.Superseded;
 
     /// <summary>Whether stock may leave the shelf against this order (spec §24).</summary>
     public bool AllowsDispensing => Status is PharmacyOrderStatus.ReadyForPreparation
@@ -339,7 +477,14 @@ public sealed class PharmacyOrder : AuditableEntity
     private void SetStatus(PharmacyOrderStatus target, DateTimeOffset at)
     {
         if (Status != target)
+        {
             StatusChangedAt = at;
+
+            // Leaving a hold by any route -- resumed, picked up for review, cancelled -- drops the
+            // remembered stage, so a later hold cannot restore a stale one.
+            if (Status is PharmacyOrderStatus.OnHold)
+                StatusBeforeHold = null;
+        }
 
         Status = target;
     }

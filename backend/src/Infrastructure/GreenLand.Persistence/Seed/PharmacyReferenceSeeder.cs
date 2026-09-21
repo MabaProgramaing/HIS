@@ -157,6 +157,14 @@ public static class PharmacyReferenceSeeder
                 ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-retrospective-dispense", "Retrospective Dispense Reasons", "أسباب الصرف بأثر رجعي", new (string, string, string?)[]
+            {
+                ("DOSE-GIVEN-BEFORE-STOP", "Dose left the shelf before the stop reached pharmacy", "غادرت الجرعة الرف قبل وصول الإيقاف إلى الصيدلية"),
+                ("LATE-ORDER-ENTRY", "Order was discontinued in the record after the dose was given", "أُوقف الطلب في السجل بعد إعطاء الجرعة"),
+                ("SYSTEM-OUTAGE", "Dispensed during a downtime period, recorded afterwards", "صُرف أثناء توقف النظام وسُجّل لاحقًا"),
+                ("CORRECTING-A-MISSED-RECORD", "Correcting a dispense that was never recorded", "تصحيح صرف لم يُسجَّل"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-acceptance-rejection", "Acceptance Rejection Reasons", "أسباب رفض الاستلام الصيدلاني", new (string, string, string?)[]
             {
                 ("COLD-CHAIN-BREACH", "Cold chain broken in transit", "انقطاع سلسلة التبريد أثناء النقل"),

@@ -67,6 +67,7 @@ public static class PharmacyLookupCatalogs
         "reason-lot-override",
         "reason-acceptance-rejection",
         "reason-label-reprint",
+        "reason-retrospective-dispense",
         "bsa-formula",
         "nutrition-component-type",
     };

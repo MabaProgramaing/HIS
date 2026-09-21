@@ -44,15 +44,21 @@
   color: var(--gl-color-text-muted);
 }
 
+// One definition of the "late, or refused" surface, extended by the three places that wear it, so
+// the declarations appear once in the compiled sheet rather than three times.
+%danger-surface {
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border-color: var(--gl-color-danger-border);
+}
+
 .board__legend-item {
   padding: 0 var(--gl-space-2);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius);
 
   &--breached {
-    background: var(--gl-color-danger-bg);
-    color: var(--gl-color-danger-fg);
-    border-color: var(--gl-color-danger-border);
+    @extend %danger-surface;
   }
 }
 
@@ -74,20 +80,21 @@
 }
 
 .board__error {
+  @extend %danger-surface;
+
   display: flex;
   align-items: center;
   gap: var(--gl-space-3);
   padding: var(--gl-space-3) var(--gl-space-4);
-  background: var(--gl-color-danger-bg);
-  color: var(--gl-color-danger-fg);
-  border: 1px solid var(--gl-color-danger-border);
+  border: 1px solid;
   border-radius: var(--gl-radius-lg);
 }
 
-// Five equal columns that scroll sideways when the window is narrower than the pipeline.
+// Equal columns -- five pipeline stages and the three §12 lanes -- that scroll sideways when the
+// window is narrower than the board.
 .board__columns {
   display: grid;
-  grid-template-columns: repeat(5, minmax(15rem, 1fr));
+  grid-template-columns: repeat(8, minmax(15rem, 1fr));
   gap: var(--gl-space-3);
   align-items: start;
   overflow-x: auto;
@@ -138,13 +145,13 @@
 }
 
 .board__column-late {
+  @extend %danger-surface;
+
   min-width: 1.75rem;
   padding: 0 var(--gl-space-2);
   text-align: center;
   border-radius: var(--gl-radius-full);
-  background: var(--gl-color-danger-bg);
-  color: var(--gl-color-danger-fg);
-  border: 1px solid var(--gl-color-danger-border);
+  border: 1px solid;
   font-variant-numeric: tabular-nums;
   font-weight: var(--gl-font-weight-semibold);
 }
@@ -173,20 +180,18 @@
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-inline-start-width: 4px;
+  border-inline-start-color: var(--card-accent, var(--gl-color-neutral-fg));
   border-radius: var(--gl-radius);
   box-shadow: var(--gl-shadow-sm);
   cursor: grab;
 
+  // The priority reads off the leading edge; one property, set by the modifier.
   &--stat {
-    border-inline-start-color: var(--gl-color-danger-fg);
+    --card-accent: var(--gl-color-danger-fg);
   }
 
   &--urgent {
-    border-inline-start-color: var(--gl-color-warning-fg);
-  }
-
-  &--routine {
-    border-inline-start-color: var(--gl-color-neutral-fg);
+    --card-accent: var(--gl-color-warning-fg);
   }
 
   &--breached {
@@ -256,6 +261,17 @@
 
 .board__card-stock {
   display: block;
+}
+
+// The amendment diff on a Modified card, the stop reason on a Discontinued one.
+.board__card-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--gl-space-1);
+  border-inline-start: 3px solid var(--gl-color-warning-fg);
+  background: var(--gl-color-warning-bg);
+  font-size: var(--gl-font-size-xs);
 }
 
 .board__card-flags {

@@ -50,6 +50,13 @@ public sealed class Dispense : AuditableEntity
     public Guid? ReversalOfDispenseId { get; private set; }
 
     /// <summary>
+    /// Set when this dispense went out against a <see cref="PharmacyOrderStatus.Discontinued"/> order
+    /// through the retrospective-correction path (spec §24; HIS-082). A coded reason, never free
+    /// text: dispensing after a stop is the kind of exception that has to be countable.
+    /// </summary>
+    public Guid? RetrospectiveCorrectionReasonItemId { get; private set; }
+
+    /// <summary>
     /// Ward hand-off (spec §12). Deliberately just the fact and the receiver -- a courier/logistics
     /// engine is out of scope, but "did it leave the pharmacy, and who took it" is not.
     /// </summary>
@@ -90,7 +97,8 @@ public sealed class Dispense : AuditableEntity
         Guid dispensedByUserId,
         Guid? checkedByUserId = null,
         string? notes = null,
-        Guid? reversalOfDispenseId = null)
+        Guid? reversalOfDispenseId = null,
+        Guid? retrospectiveCorrectionReasonItemId = null)
     {
         if (string.IsNullOrWhiteSpace(number))
             throw new ArgumentException("A dispense number is required.", nameof(number));
@@ -118,6 +126,7 @@ public sealed class Dispense : AuditableEntity
             CheckedByUserId = checkedByUserId,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             ReversalOfDispenseId = reversalOfDispenseId,
+            RetrospectiveCorrectionReasonItemId = retrospectiveCorrectionReasonItemId,
             Status = DispenseStatus.Draft,
         };
     }

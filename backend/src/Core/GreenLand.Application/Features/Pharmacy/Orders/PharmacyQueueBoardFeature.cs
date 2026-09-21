@@ -14,10 +14,14 @@ namespace GreenLand.Application.Features.Pharmacy.Orders;
 // ---- Stages ----------------------------------------------------------------------------------
 
 /// <summary>
-/// The five columns of the queue board (HIS-062). A stage is a way of reading
-/// <see cref="PharmacyOrderStatus"/>, not a second state machine: every status maps to exactly one
-/// stage or to none (closed orders), and moving a card runs the domain transition that status
-/// already has.
+/// The columns of the queue board (HIS-062, extended by HIS-082). A stage is a way of reading a
+/// pharmacy order, not a second state machine: every open order maps to exactly one stage, and
+/// moving a card runs the domain transition that status already has.
+///
+/// The first five are the pipeline. The last three are the queues spec §12 asks for by name --
+/// modified, held and discontinued orders -- and they are lanes, not steps: a card in one of them is
+/// waiting on somebody outside the pharmacy, which is exactly why it must not sit quietly in a
+/// pipeline column looking like work in progress.
 /// </summary>
 public enum QueueStage
 {
@@ -26,36 +30,63 @@ public enum QueueStage
     Preparing = 3,
     Ready = 4,
     Delivered = 5,
+
+    /// <summary>The prescriber changed the order and nobody has picked the new version up yet (§12, §15).</summary>
+    Modified = 6,
+
+    /// <summary>Held, by the prescriber or by a verification that parked it (§12).</summary>
+    Held = 7,
+
+    /// <summary>Stopped by the prescriber. On the board, briefly, so the pharmacy notices (§12, §15).</summary>
+    Discontinued = 8,
 }
 
 public static class QueueStages
 {
-    /// <summary>The columns in pipeline order.</summary>
+    /// <summary>The columns in pipeline order, then the three §12 lanes.</summary>
     public static readonly IReadOnlyList<QueueStage> Ordered =
-        [QueueStage.New, QueueStage.Verifying, QueueStage.Preparing, QueueStage.Ready, QueueStage.Delivered];
+    [
+        QueueStage.New, QueueStage.Verifying, QueueStage.Preparing, QueueStage.Ready, QueueStage.Delivered,
+        QueueStage.Modified, QueueStage.Held, QueueStage.Discontinued,
+    ];
 
     /// <summary>
-    /// Which statuses a column holds. A clarification or a hold is still the pharmacist's problem, so
-    /// it sits in Verifying rather than vanishing; a partial fill has a remainder to prepare, so it is
-    /// Preparing; Delivered is only the fully dispensed. Rejected and Cancelled are off the board.
+    /// Which statuses a column holds. A clarification is still the pharmacist's problem, so it sits
+    /// in Verifying rather than vanishing; a partial fill has a remainder to prepare, so it is
+    /// Preparing; Delivered is only the fully dispensed. Rejected, Cancelled and Superseded are off
+    /// the board.
+    ///
+    /// New and Modified share a status: both hold <see cref="PharmacyOrderStatus.Received"/>, split
+    /// by whether the order is a later version. Callers that count by status must therefore use
+    /// <see cref="StageOf(PharmacyOrderStatus, bool)"/> rather than these lists alone.
     /// </summary>
     public static IReadOnlyList<PharmacyOrderStatus> StatusesOf(QueueStage stage) => stage switch
     {
         QueueStage.New => [PharmacyOrderStatus.Received],
-        QueueStage.Verifying => [PharmacyOrderStatus.UnderReview, PharmacyOrderStatus.WaitingForClarification, PharmacyOrderStatus.OnHold],
+        QueueStage.Modified => [PharmacyOrderStatus.Received],
+        QueueStage.Verifying => [PharmacyOrderStatus.UnderReview, PharmacyOrderStatus.WaitingForClarification],
         QueueStage.Preparing => [PharmacyOrderStatus.ReadyForPreparation, PharmacyOrderStatus.PartiallyDispensed],
         QueueStage.Ready => [PharmacyOrderStatus.Prepared, PharmacyOrderStatus.ReadyForPickup],
         QueueStage.Delivered => [PharmacyOrderStatus.Dispensed],
+        QueueStage.Held => [PharmacyOrderStatus.OnHold],
+        QueueStage.Discontinued => [PharmacyOrderStatus.Discontinued],
         _ => [],
     };
 
-    public static QueueStage? StageOf(PharmacyOrderStatus status) => status switch
+    /// <summary>
+    /// Where a card belongs. <paramref name="isAmendedVersion"/> is what separates a brand new order
+    /// from one the prescriber has just rewritten: both are Received and both need a pharmacist, but
+    /// only one of them may already have doses on the ward under its previous text.
+    /// </summary>
+    public static QueueStage? StageOf(PharmacyOrderStatus status, bool isAmendedVersion = false) => status switch
     {
-        PharmacyOrderStatus.Received => QueueStage.New,
-        PharmacyOrderStatus.UnderReview or PharmacyOrderStatus.WaitingForClarification or PharmacyOrderStatus.OnHold => QueueStage.Verifying,
+        PharmacyOrderStatus.Received => isAmendedVersion ? QueueStage.Modified : QueueStage.New,
+        PharmacyOrderStatus.UnderReview or PharmacyOrderStatus.WaitingForClarification => QueueStage.Verifying,
         PharmacyOrderStatus.ReadyForPreparation or PharmacyOrderStatus.PartiallyDispensed => QueueStage.Preparing,
         PharmacyOrderStatus.Prepared or PharmacyOrderStatus.ReadyForPickup => QueueStage.Ready,
         PharmacyOrderStatus.Dispensed => QueueStage.Delivered,
+        PharmacyOrderStatus.OnHold => QueueStage.Held,
+        PharmacyOrderStatus.Discontinued => QueueStage.Discontinued,
         _ => null,
     };
 
@@ -71,10 +102,15 @@ public static class QueueStages
 
         return stage switch
         {
-            QueueStage.New => tier.New,
+            // A rewritten order is judged by the same clock as a new one: the patient has been
+            // waiting since the prescriber changed their mind, not since the pharmacy noticed.
+            QueueStage.New or QueueStage.Modified => tier.New,
             QueueStage.Verifying => tier.Verifying,
             QueueStage.Preparing => tier.Preparing,
             QueueStage.Ready => tier.Ready,
+
+            // Held and discontinued orders wait on somebody outside the pharmacy; there is no
+            // pharmacy SLA to breach, and colouring them red would only teach people to ignore red.
             _ => null,
         };
     }
@@ -120,7 +156,11 @@ public sealed record QueueBoardCardDto(
     int OpenClarificationCount,
     decimal? RemainingQuantity,
     Guid? StockReservationId = null,
-    Guid? StockIssuePendingDispenseId = null);
+    Guid? StockIssuePendingDispenseId = null,
+    /* HIS-082: what the prescriber changed, for the Modified lane's card. Null on a first version. */
+    PharmacyOrderAmendmentDto? Amendment = null,
+    /* HIS-082: why the order was stopped, for the Discontinued lane's card. */
+    string? AmendmentReason = null);
 
 /// <summary>One column: the true count (grouped in SQL) and the first cards, urgency-first then oldest-first.</summary>
 public sealed record QueueBoardStageDto(
@@ -229,8 +269,9 @@ public sealed class GetQueueBoardQueryHandler(
 
         var stages = QueueStages.Ordered.Select(stage =>
         {
-            var statuses = QueueStages.StatusesOf(stage);
-            var count = counts.Where(c => statuses.Contains(c.Status)).Sum(c => c.Count);
+            var count = counts
+                .Where(c => QueueStages.StageOf(c.Status, c.IsAmendedVersion) == stage)
+                .Sum(c => c.Count);
             var stageCards = cards.Where(c => c.Stage == stage).Take(request.CardsPerStage).ToList();
             return new QueueBoardStageDto(stage, count, stageCards.Count(c => c.IsSlaBreached), stageCards);
         }).ToList();
@@ -244,7 +285,7 @@ public sealed class GetQueueBoardQueryHandler(
 
     private static QueueBoardCardDto? ToCard(PharmacyQueueItemDto row, DateTimeOffset statusChangedAt, DateTimeOffset now, QueueSlaOptions sla)
     {
-        if (QueueStages.StageOf(row.Status) is not { } stage)
+        if (QueueStages.StageOf(row.Status, row.OrderVersion > 1) is not { } stage)
             return null;
 
         var slaMinutes = QueueStages.SlaMinutes(sla, row.Priority, stage);
@@ -277,7 +318,9 @@ public sealed class GetQueueBoardQueryHandler(
             row.OpenClarificationCount,
             row.RemainingQuantity,
             row.StockReservationId,
-            row.StockIssuePendingDispenseId);
+            row.StockIssuePendingDispenseId,
+            row.Amendment,
+            row.AmendmentReason);
     }
 
     private static int Minutes(TimeSpan span) => (int)Math.Max(0, Math.Floor(span.TotalMinutes));
@@ -286,13 +329,23 @@ public sealed class GetQueueBoardQueryHandler(
 /// <summary>The board's two reads, exposed so the shape test can print their SQL.</summary>
 public static class QueueBoardReader
 {
-    public sealed record StatusCount(PharmacyOrderStatus Status, int Count);
+    /// <summary>
+    /// A column's true size, grouped in SQL. <paramref name="IsAmendedVersion"/> rides along because
+    /// New and Modified hold the same status and are told apart only by the version (HIS-082).
+    /// </summary>
+    public sealed record StatusCount(PharmacyOrderStatus Status, bool IsAmendedVersion, int Count);
 
     public static IQueryable<PharmacyOrder> Scope(IApplicationDbContext dbContext, GetQueueBoardQuery request, DateTimeOffset startOfToday)
     {
         var query = dbContext.PharmacyOrders.AsNoTracking()
+            // Superseded versions are history; the live version of the same order is on the board
+            // beside them (HIS-082).
+            .Where(o => o.IsCurrentVersion)
             .Where(o => o.Status != PharmacyOrderStatus.Cancelled && o.Status != PharmacyOrderStatus.Rejected)
-            .Where(o => o.Status != PharmacyOrderStatus.Dispensed || o.StatusChangedAt >= startOfToday);
+            .Where(o => o.Status != PharmacyOrderStatus.Dispensed || o.StatusChangedAt >= startOfToday)
+            // Discontinued orders are shown for the day they were stopped, for the same reason as
+            // Delivered: the lane is there to be noticed, not to become an archive.
+            .Where(o => o.Status != PharmacyOrderStatus.Discontinued || o.StatusChangedAt >= startOfToday);
 
         if (request.PharmacyLocationId is { } locationId)
             query = query.Where(o => o.PharmacyLocationId == locationId);
@@ -319,7 +372,9 @@ public static class QueueBoardReader
     }
 
     public static IQueryable<StatusCount> CountsByStatusQuery(IQueryable<PharmacyOrder> scoped) =>
-        scoped.GroupBy(o => o.Status).Select(g => new StatusCount(g.Key, g.Count()));
+        scoped
+            .GroupBy(o => new { o.Status, IsAmendedVersion = o.OrderVersion > 1 })
+            .Select(g => new StatusCount(g.Key.Status, g.Key.IsAmendedVersion, g.Count()));
 }
 
 // ---- Move (drag) -----------------------------------------------------------------------------
@@ -397,7 +452,7 @@ public sealed class MoveQueueOrdersCommandHandler(IUnitOfWork unitOfWork, IAppli
     {
         // Ready is two statuses deep, so a card already there still has one move left in it (Prepared
         // → ReadyForPickup); any other same-column drop is a no-op, not a refusal.
-        var alreadyThere = QueueStages.StageOf(order.Status) == target
+        var alreadyThere = QueueStages.StageOf(order.Status, order.OrderVersion > 1) == target
             && !(target == QueueStage.Ready && order.Status == PharmacyOrderStatus.Prepared);
         if (alreadyThere)
             return new QueueBoardActionOutcomeDto(order.Id, true, null, null);
@@ -434,6 +489,21 @@ public sealed class MoveQueueOrdersCommandHandler(IUnitOfWork unitOfWork, IAppli
                 case QueueStage.Delivered:
                     return Refused(order, "PharmacyOrder.DispenseRequired",
                         "Delivered is recorded by finalizing a dispense against stock, not by moving the card.");
+
+                // The three §12 lanes say what the prescriber decided, and the prescriber decides it
+                // in the EMR. A card can be dragged *out* of Held -- that is a pharmacist picking the
+                // order back up -- but never into one of them from the board (HIS-082).
+                case QueueStage.Modified:
+                    return Refused(order, "PharmacyOrder.AmendmentIsClinical",
+                        "An order becomes a new version when the prescriber amends it in the clinical record.");
+
+                case QueueStage.Held:
+                    order.MarkOnHold(at);
+                    return Moved(order);
+
+                case QueueStage.Discontinued:
+                    return Refused(order, "PharmacyOrder.DiscontinuationIsClinical",
+                        "Only the prescriber discontinues an order; pharmacy records the stop, it does not make it.");
 
                 default:
                     return Refused(order, "PharmacyOrder.UnknownStage", "Unknown board stage.");

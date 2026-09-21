@@ -30,6 +30,9 @@ public sealed class PharmacyOrderConfiguration : IEntityTypeConfiguration<Pharma
         builder.Property(x => x.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(x => x.OrderVersion).IsRequired();
+        builder.Property(x => x.IsCurrentVersion).IsRequired();
+        builder.Property(x => x.AmendmentReason).HasMaxLength(1000);
+        builder.Property(x => x.StatusBeforeHold).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.RequestedQuantity).HasPrecision(18, 4);
         builder.Property(x => x.DispensedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.Instructions).HasMaxLength(2000);
@@ -42,9 +45,15 @@ public sealed class PharmacyOrderConfiguration : IEntityTypeConfiguration<Pharma
         builder.HasOne<PharmacyLocation>().WithMany().HasForeignKey(x => x.PharmacyLocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
 
-        // One queue entry per clinical order: this uniqueness is what makes a replayed order message
-        // an update rather than a duplicate (spec §15).
-        builder.HasIndex(x => x.MedicationOrderId).IsUnique().HasFilter("\"IsDeleted\" = false");
+        // Each version of the clinical order is its own row (HIS-082), so uniqueness is on the
+        // *current* one: exactly one live queue entry per clinical order, with the superseded
+        // versions beside it. This is what makes a replayed order message an update rather than a
+        // duplicate (spec §15).
+        builder.HasIndex(x => x.MedicationOrderId).IsUnique()
+            .HasFilter("\"IsDeleted\" = false AND \"IsCurrentVersion\" = true");
+        builder.HasOne<PharmacyOrder>().WithMany()
+            .HasForeignKey(x => x.SupersedesPharmacyOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SupersedesPharmacyOrderId);
         builder.HasIndex(x => new { x.Status, x.Priority });
         builder.HasIndex(x => x.PatientId);
         builder.HasIndex(x => x.PharmacyLocationId);
@@ -152,6 +161,8 @@ public sealed class DispenseConfiguration : IEntityTypeConfiguration<Dispense>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.DispensedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CheckedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Dispense>().WithMany().HasForeignKey(x => x.ReversalOfDispenseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.RetrospectiveCorrectionReasonItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReversalWitnessUserId).OnDelete(DeleteBehavior.Restrict);
 

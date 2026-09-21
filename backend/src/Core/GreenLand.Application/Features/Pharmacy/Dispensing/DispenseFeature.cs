@@ -315,7 +315,9 @@ public sealed record FinalizeDispenseCommand(
     Guid PharmacyLocationId,
     IReadOnlyList<DispenseLineInput> Lines,
     Guid? CheckedByUserId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null,
+    /* HIS-082: the coded reason for dispensing against a discontinued order (spec §24). */
+    Guid? RetrospectiveCorrectionReasonItemId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:dispensing:dispense";
 
@@ -402,7 +404,8 @@ public sealed class FinalizeDispenseCommandHandler(
         {
             dispense = Dispense.Create(
                 number, order.Id, order.PatientId, order.EncounterId, request.PharmacyLocationId,
-                pharmacistId, request.CheckedByUserId, request.Notes);
+                pharmacistId, request.CheckedByUserId, request.Notes,
+                retrospectiveCorrectionReasonItemId: request.RetrospectiveCorrectionReasonItemId);
         }
         catch (ArgumentException ex)
         {
@@ -498,14 +501,60 @@ public sealed class FinalizeDispenseCommandHandler(
         return Result.Success(dispense.Id);
     }
 
+    /// <summary>Dispensing against a discontinued order is its own permission, held by few (spec §24).</summary>
+    public const string RetrospectiveCorrectionPermission = "pharmacy:dispensing:retrospective-correction";
+
+    /// <summary>The coded reasons a retrospective correction may give.</summary>
+    public const string RetrospectiveCorrectionReasonCatalog = "reason-retrospective-dispense";
+
     private async Task<Error?> CheckOrderIsDispensableAsync(
         PharmacyOrder order, FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
         if (!order.AllowsDispensing)
         {
-            return Error.Conflict(
-                "Dispense.OrderNotReady",
-                $"An order in status '{order.Status}' cannot be dispensed against.");
+            // A discontinued order is the one refusal with a way through (spec §24): a dose that
+            // physically left the shelf before the stop reached the pharmacy still has to be
+            // recorded, and the alternative -- an unrecorded dose -- is worse than a documented
+            // exception. It takes its own permission and a coded reason, so it is countable.
+            if (order.Status is not PharmacyOrderStatus.Discontinued)
+            {
+                return Error.Conflict(
+                    "Dispense.OrderNotReady",
+                    $"An order in status '{order.Status}' cannot be dispensed against.");
+            }
+
+            if (request.RetrospectiveCorrectionReasonItemId is not { } reasonItemId)
+            {
+                return Error.Conflict(
+                    "Dispense.OrderDiscontinued",
+                    "This order was discontinued. Recording a dose given before the stop needs a retrospective-correction reason.");
+            }
+
+            if (!currentUser.HasPermission(RetrospectiveCorrectionPermission))
+            {
+                return Error.Forbidden(
+                    "Dispense.RetrospectiveCorrectionNotAllowed",
+                    "Dispensing against a discontinued order needs the retrospective-correction permission.");
+            }
+
+            var reasonIsValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .AnyAsync(
+                    i => i.Id == reasonItemId && i.IsActive
+                         && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == RetrospectiveCorrectionReasonCatalog),
+                    cancellationToken);
+
+            if (!reasonIsValid)
+            {
+                return Error.Validation(
+                    "Dispense.InvalidRetrospectiveCorrectionReason",
+                    "Choose a retrospective-correction reason from the catalogue.");
+            }
+        }
+        else if (request.RetrospectiveCorrectionReasonItemId is not null)
+        {
+            return Error.Validation(
+                "Dispense.RetrospectiveCorrectionNotApplicable",
+                "A retrospective-correction reason belongs only to a dispense against a discontinued order.");
         }
 
         if (order.MedicationConceptId is null)

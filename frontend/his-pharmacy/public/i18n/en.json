@@ -382,7 +382,9 @@
       "Dispensed": "Dispensed",
       "Rejected": "Rejected",
       "OnHold": "On hold",
-      "Cancelled": "Cancelled"
+      "Cancelled": "Cancelled",
+      "Superseded": "Superseded",
+      "Discontinued": "Discontinued"
     },
     "view": "Queue view",
     "viewBoard": "Board",
@@ -519,7 +521,18 @@
     "retryStockIssue": "Retry issue",
     "stockIssuePendingToast": "Inventory refused the stock issue: {{error}}. The dispense is on record and can be retried.",
     "stockIssueRetried": "The stock was issued; the dispense is finalized.",
-    "stockIssueRetryError": "The stock issue could not be retried."
+    "stockIssueRetryError": "The stock issue could not be retried.",
+    "versions": {
+      "title": "Version history",
+      "hint": "Each amendment is its own version. What was dispensed stays with the version it was dispensed under.",
+      "version": "Version",
+      "current": "Current",
+      "dose": "Dose",
+      "route": "Route",
+      "frequency": "Frequency",
+      "changed": "Changed",
+      "dispensed": "Dispensed (fills)"
+    }
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -1157,7 +1170,10 @@
       "Verifying": "Verifying",
       "Preparing": "Preparing",
       "Ready": "Ready",
-      "Delivered": "Delivered"
+      "Delivered": "Delivered",
+      "Modified": "Modified",
+      "Held": "Held",
+      "Discontinued": "Discontinued"
     },
     "actions": {
       "startReview": "Start review",
@@ -1171,6 +1187,16 @@
       "markReady": "Mark ready",
       "printLabels": "Print labels",
       "clear": "Clear"
+    },
+    "stopReason": "Stopped because",
+    "amendment": {
+      "title": "Amended — version {{version}}",
+      "medication": "Medication",
+      "dose": "Dose",
+      "route": "Route",
+      "frequency": "Frequency",
+      "schedule": "Dates changed",
+      "alreadyDispensed": "{{quantity}} already dispensed under the previous version"
     }
   },
   "palette": {

@@ -297,6 +297,7 @@ export class PatientMedicationsPage {
         return 'success';
       case 'Rejected':
       case 'Cancelled':
+      case 'Discontinued':
         return 'danger';
       case 'Received':
       case 'UnderReview':
@@ -377,7 +378,12 @@ export class PatientMedicationsPage {
   }
 }
 
-/** An order the pharmacy still owes something on. */
+/** An order the pharmacy still owes something on. A superseded version owes nothing -- the version
+ * that replaced it does (HIS-082). */
 function isOpen(status: PharmacyOrderStatus): boolean {
-  return status !== 'Dispensed' && status !== 'Cancelled' && status !== 'Rejected';
+  return status !== 'Dispensed'
+    && status !== 'Cancelled'
+    && status !== 'Rejected'
+    && status !== 'Discontinued'
+    && status !== 'Superseded';
 }

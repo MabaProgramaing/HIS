@@ -139,6 +139,7 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
           provide: QueueService,
           useValue: {
             get: () => of(order),
+            versions: () => of([]),
             verificationContext: () => of(context(isControlled)),
             dispenses,
             fulfilment: () => of(null),

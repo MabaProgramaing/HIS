@@ -112,6 +112,7 @@ describe('OrderReviewPage patient parameters (HIS-055)', () => {
           provide: QueueService,
           useValue: {
             get: () => of(order),
+            versions: () => of([]),
             verificationContext: () => of(context(blocked)),
             dispenses: () => of([]),
             fulfilment: () => of(null),

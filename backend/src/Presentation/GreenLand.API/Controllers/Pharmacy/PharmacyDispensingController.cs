@@ -49,6 +49,17 @@ public sealed class PharmacyOrdersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Every version of this clinical order, oldest first, with what changed between each pair and
+    /// what was dispensed under it (spec §15; HIS-082).
+    /// </summary>
+    [HttpGet("{id:guid}/versions")]
+    public async Task<IActionResult> Versions(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPharmacyOrderVersionsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>Maps an order whose clinical catalog entry has no linked pharmacy concept.</summary>
     [HttpPut("{id:guid}/medication")]
     public async Task<IActionResult> ResolveMedication(

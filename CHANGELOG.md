@@ -3,6 +3,78 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-082 · Order amendments as versions, replay-proof intake, and lanes for modified, held and stopped orders · 2026-09-21
+
+- **An amendment is a new version, not an edit.** When the prescriber changes what is ordered,
+  `PharmacyOrder.Amend` returns the next version as its own row — `OrderVersion + 1`,
+  `SupersedesPharmacyOrderId` pointing at the one it replaced — and freezes the previous row as
+  `Superseded`. The old version keeps its text, its verification and, crucially, the dispenses made
+  under it. That is the whole point: a year later a pharmacist can still answer "what did this order
+  say when those doses went out", which an overwrite destroys. Exactly one row per clinical order is
+  `IsCurrentVersion`, and the unique index says so, so intake and the queue still see one live entry.
+- **A replayed EMR message changes nothing.** Intake now goes through the existing `IInboxGuard`
+  (source `emr`) rather than a second inbox of its own. These order events are raised in-process and
+  carry no transport id, so the key is the clinical order plus the state that was saved: `RowVersion`
+  rotates on every write to the order, so held → resumed → held gets three keys while three
+  deliveries of the same event get one. A content fingerprint rides along for a row written without
+  the audit interceptor. The outcome is recorded on the inbox row, so the table says what each
+  message did, not merely that it arrived.
+- **Discontinued now means discontinued.** Until now a part-dispensed order that the prescriber
+  stopped was left in `PartiallyDispensed` to preserve its history — which also left it
+  **dispensable**. It now moves to a real `Discontinued` status that keeps every dispensed unit and
+  refuses further supply, and `Cancel` does the same. The history was never in the status; it is on
+  the dispense records, where it stays.
+- **§24's way through, and only that way.** A dose that physically left the shelf before the stop
+  reached the pharmacy still has to be recorded — an unrecorded dose is worse than a documented
+  exception. `FinalizeDispenseCommand` accepts a `RetrospectiveCorrectionReasonItemId` from the new
+  `reason-retrospective-dispense` catalogue; it is refused without the coded reason, refused without
+  the new `pharmacy:dispensing:retrospective-correction` permission, refused if the reason is not
+  from that catalogue, and refused if it is offered for an order nobody stopped. The reason is stored
+  on the dispense, so the exception is countable rather than anecdotal.
+- **A hold remembers where it was.** `StatusBeforeHold` is stamped when an order is parked and read
+  when it resumes, so a held order returns to the stage it left rather than to the back of the queue —
+  its verification is a verification of the same version and still counts.
+- **Three lanes the spec asks for by name** (§12): Modified, Held and Discontinued join the five
+  pipeline columns. Modified and New share a status and are told apart by the version, so the column
+  counts are grouped on both in SQL. The Modified card carries the **diff** — medication, dose, route,
+  frequency, dates — because "v2" on its own tells nobody whether to re-check the dose, and it warns
+  when the previous version already dispensed something. Held and Discontinued have no SLA: they wait
+  on somebody outside the pharmacy, and colouring them red teaches people to ignore red. A card can be
+  dragged out of Held, never into Modified or Discontinued — the prescriber decides those.
+- **Version history on the order screen**, oldest first, naming what each version changed and what was
+  dispensed under it. It reads from any version's id, including a superseded one, because a pharmacist
+  arriving from an old dispense holds that one.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PharmacyOrder,PharmacyOrderStatus,Dispense}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Orders/{PharmacyOrderIntake,PharmacyOrderVersionFeature,PharmacyQueueFeature,PharmacyQueueBoardFeature}.cs`;
+  `.../Features/Pharmacy/Dispensing/DispenseFeature.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmacyDispensingConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyDispensingController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/{PharmacyOrderVersionTests,DispensingPipelineTests,CycleFillTests,PharmacyQueueBoardReadTests,PharmacyQueueTests,PharmacyReservationTests}.cs`;
+  `backend/tests/GreenLand.Domain.Tests/Entities/Pharmacy/PharmacyOrderTests.cs`;
+  `frontend/his-pharmacy/src/app/queue/*`, `.../patient-medications/patient-medications.page.ts`, en+ar i18n.
+- Migration: `20260921122736_AddPharmacyOrderVersions`. It backfills `IsCurrentVersion = true` before
+  creating the filtered unique index — without that every existing queue entry would fall out of
+  intake, the queue and the board at once.
+- Not built, stated rather than implied: **the EMR has no amend command** (`MedicationOrder` exposes
+  only Hold/Resume/Complete/Discontinue), and editing EMR orders is out of this task's scope, so today
+  nothing in the product drives the amendment path end to end — pharmacy is ready for it and the
+  version chain is exercised by tests that change the clinical row directly. `AmendmentReason` is
+  therefore populated on a discontinuation (from the EMR's own reason) and left null on an amendment,
+  because the clinical order carries no amendment-reason field and pharmacy does not invent one.
+  Nothing renders the retrospective-correction reason picker: the endpoint, the permission and the
+  catalogue exist and are tested, but the dispense screen does not yet offer it.
+- Also here, because the board grew from five columns to eight: the queue board's stylesheet was at
+  its 8 kB per-component budget, so the three duplicated "late/refused" surfaces were factored into one
+  `%danger-surface` placeholder and the priority accent into a single custom property. Same rendering,
+  less repetition, and the file is back under budget with room.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~PharmacyOrderIntake|FullyQualifiedName~PharmacyOrder|FullyQualifiedName~QueueBoard"`
+  19/19 passed (Postgres-backed board reads included); whole `~Pharmacy` filter 312/312;
+  `GreenLand.Domain.Tests` 1705/1705; `npx nx run-many -t lint test build -p his-pharmacy
+  --configuration=production` green (54 specs).
+
 ## HIS-081 · Label templates per class, an audited reprint, and a barcode mismatch that stops by risk · 2026-09-21
 
 - **A label class is a rule, not a name.** `PharmacyLabelTemplate` configures a layout per class —

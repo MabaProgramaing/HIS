@@ -33,6 +33,7 @@ import {
   LotSuggestion,
   LotSuggestions,
   OrderFulfilmentReconciliation,
+  PharmacyOrderVersion,
   PharmacyQueueItem,
   PharmacyReturn,
   ReturnDisposition,
@@ -218,6 +219,50 @@ interface IssueRow {
               </div>
             }
           </section>
+
+          @if (versions().length > 1) {
+            <section class="review__section">
+              <h2>{{ 'review.versions.title' | translate }}</h2>
+              <p class="review__meta">{{ 'review.versions.hint' | translate }}</p>
+
+              <p-table [value]="versions()" [tableStyle]="{ 'min-width': '40rem' }">
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th scope="col">{{ 'review.versions.version' | translate }}</th>
+                    <th scope="col">{{ 'queue.medication' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.dose' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.route' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.frequency' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.changed' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.dispensed' | translate }}</th>
+                    <th scope="col">{{ 'queue.status' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-version>
+                  <tr [class.review__version--current]="version.isCurrentVersion">
+                    <td>
+                      v{{ version.orderVersion }}
+                      @if (version.isCurrentVersion) {
+                        <p-tag severity="info" [value]="'review.versions.current' | translate" />
+                      }
+                    </td>
+                    <td>{{ version.medicationDisplay }}</td>
+                    <td>{{ version.doseDisplay || '—' }}</td>
+                    <td>{{ version.route }}</td>
+                    <td>{{ version.frequencyDisplay || '—' }}</td>
+                    <td>{{ changedFields(version) }}</td>
+                    <td>{{ version.dispensedQuantity }} ({{ version.dispenseCount }})</td>
+                    <td>
+                      <p-tag severity="secondary" [value]="'queue.statuses.' + version.status | translate" />
+                      @if (version.amendmentReason) {
+                        <span class="review__meta">{{ version.amendmentReason }}</span>
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </section>
+          }
 
           <section class="review__section review__parameters">
             <h2>{{ 'parameters.title' | translate }}</h2>
@@ -1182,6 +1227,45 @@ export class OrderReviewPage {
     return level === 'Restricted' || level === 'ApprovalRequired';
   }
 
+  /** Every version of this clinical order, oldest first (spec §15; HIS-082). */
+  protected readonly versions = signal<PharmacyOrderVersion[]>([]);
+
+  /**
+   * What a version changed, named rather than merely counted: "v2, dose" is actionable where
+   * "amended" is not.
+   */
+  protected changedFields(version: PharmacyOrderVersion): string {
+    const amendment = version.amendment;
+
+    if (!amendment) {
+      return '—';
+    }
+
+    const parts: string[] = [];
+
+    if (amendment.medicationChanged) {
+      parts.push(this.translate.instant('board.amendment.medication'));
+    }
+
+    if (amendment.doseChanged) {
+      parts.push(this.translate.instant('board.amendment.dose'));
+    }
+
+    if (amendment.routeChanged) {
+      parts.push(this.translate.instant('board.amendment.route'));
+    }
+
+    if (amendment.frequencyChanged) {
+      parts.push(this.translate.instant('board.amendment.frequency'));
+    }
+
+    if (amendment.scheduleChanged) {
+      parts.push(this.translate.instant('board.amendment.schedule'));
+    }
+
+    return parts.length ? parts.join(', ') : '—';
+  }
+
   protected readonly context = signal<VerificationContext | null>(null);
   protected readonly issues = signal<IssueRow[]>([]);
   protected readonly products = signal<MedicationProduct[]>([]);
@@ -1945,6 +2029,11 @@ export class OrderReviewPage {
   }
 
   private load(): void {
+    this.queueService.versions(this.orderId).subscribe({
+      next: (rows) => this.versions.set(rows),
+      error: () => this.versions.set([]),
+    });
+
     this.queueService.get(this.orderId).subscribe({
       next: (order) => {
         this.order.set(order);

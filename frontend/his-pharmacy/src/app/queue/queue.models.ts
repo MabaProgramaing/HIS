@@ -27,7 +27,53 @@ export type PharmacyOrderStatus =
   | 'Dispensed'
   | 'Rejected'
   | 'OnHold'
-  | 'Cancelled';
+  | 'Cancelled'
+  /** Replaced by a later version of the same clinical order (HIS-082). History, never worklist. */
+  | 'Superseded'
+  /** Stopped by the prescriber (HIS-082). Keeps what it dispensed; nothing more may go out. */
+  | 'Discontinued';
+
+/** What the prescriber changed between one version of an order and the next (spec §15; HIS-082). */
+export interface PharmacyOrderAmendment {
+  previousPharmacyOrderId: string;
+  previousVersion: number;
+  medicationChanged: boolean;
+  doseChanged: boolean;
+  routeChanged: boolean;
+  frequencyChanged: boolean;
+  scheduleChanged: boolean;
+  previousMedicationDisplay: string;
+  previousDoseDisplay: string | null;
+  previousRoute: string;
+  previousFrequencyDisplay: string | null;
+  previousStartDate: string;
+  previousEndDate: string | null;
+  previousDispensedQuantity: number;
+  reason: string | null;
+  isEmpty: boolean;
+}
+
+/** One version of a clinical order as pharmacy saw it, for the history panel (HIS-082). */
+export interface PharmacyOrderVersion {
+  id: string;
+  orderVersion: number;
+  isCurrentVersion: boolean;
+  status: PharmacyOrderStatus;
+  medicationDisplay: string;
+  doseDisplay: string | null;
+  route: string;
+  frequencyDisplay: string | null;
+  startDate: string;
+  endDate: string | null;
+  dispensedQuantity: number;
+  dispenseCount: number;
+  receivedAt: string;
+  statusChangedAt: string;
+  amendmentReason: string | null;
+  supersedesPharmacyOrderId: string | null;
+  isVerified: boolean;
+  amendment: PharmacyOrderAmendment | null;
+}
 
 export interface PharmacyQueueItem {
   id: string;
@@ -64,6 +110,10 @@ export interface PharmacyQueueItem {
   isVerifiedForCurrentVersion: boolean;
   openClarificationCount: number;
   instructions: string | null;
+  /** The version this one replaced, and what the prescriber changed (HIS-082). */
+  supersedesPharmacyOrderId: string | null;
+  amendmentReason: string | null;
+  amendment: PharmacyOrderAmendment | null;
 }
 
 export type VerificationOutcome =
@@ -774,10 +824,23 @@ export interface WardSummary {
 
 // ---- Queue board (HIS-062) ------------------------------------------------------------------
 
-/** The five columns of the board: a reading of the order status, not a second state machine. */
-export type QueueStage = 'New' | 'Verifying' | 'Preparing' | 'Ready' | 'Delivered';
+/**
+ * The columns of the board: a reading of the order, not a second state machine. The first five are
+ * the pipeline; Modified, Held and Discontinued are the queues spec §12 asks for by name (HIS-082),
+ * and each holds orders that are waiting on somebody outside the pharmacy.
+ */
+export type QueueStage = 'New' | 'Verifying' | 'Preparing' | 'Ready' | 'Delivered' | 'Modified' | 'Held' | 'Discontinued';
 
-export const QUEUE_STAGES: readonly QueueStage[] = ['New', 'Verifying', 'Preparing', 'Ready', 'Delivered'];
+export const QUEUE_STAGES: readonly QueueStage[] = [
+  'New',
+  'Verifying',
+  'Preparing',
+  'Ready',
+  'Delivered',
+  'Modified',
+  'Held',
+  'Discontinued',
+];
 
 export interface QueueBoardCard {
   id: string;
@@ -809,6 +872,10 @@ export interface QueueBoardCard {
   stockReservationId: string | null;
   /** A dispense of this order that Inventory refused and that awaits "Retry issue" (HIS-075). */
   stockIssuePendingDispenseId: string | null;
+  /** What the prescriber changed, for the Modified lane's card (HIS-082). */
+  amendment: PharmacyOrderAmendment | null;
+  /** Why the order was stopped, for the Discontinued lane's card (HIS-082). */
+  amendmentReason: string | null;
 }
 
 export type DispenseIssueDiscrepancyKind = 'MissingIssue' | 'QuantityMismatch' | 'IssueNotFound';
