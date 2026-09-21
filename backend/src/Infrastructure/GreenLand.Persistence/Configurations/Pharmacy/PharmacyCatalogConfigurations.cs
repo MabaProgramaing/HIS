@@ -34,6 +34,12 @@ public sealed class PharmacyLocationConfiguration : IEntityTypeConfiguration<Pha
         builder.HasOne<WarehouseLocation>().WithMany().HasForeignKey(x => x.WarehouseLocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ResponsiblePharmacistUserId).OnDelete(DeleteBehavior.Restrict);
 
+        // Per-weekday hours and the after-hours fallback (HIS-091). The fallback is Restrict: a
+        // location other locations fall back to should not vanish out from under them.
+        builder.HasMany(x => x.Hours).WithOne().HasForeignKey(h => h.PharmacyLocationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PharmacyLocation>().WithMany().HasForeignKey(x => x.AfterHoursFallbackLocationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.RequiresAfterHoursOverrideReason).IsRequired();
+
         builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasIndex(x => new { x.ServiceType, x.IsActive });
     }

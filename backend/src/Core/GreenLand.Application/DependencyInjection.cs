@@ -116,6 +116,12 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterEvaluator,
             GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterEvaluator>();
 
+        // Service routing (HIS-091): which pharmacy an order belongs to, by rule rather than by
+        // whoever happened to pick it up.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Routing.IPharmacyRoutingService,
+            GreenLand.Application.Features.Pharmacy.Routing.PharmacyRoutingService>();
+
         // Antimicrobial stewardship (HIS-089): which antimicrobial levels this hospital polices,
         // how often a course is reviewed and how long it may run before it is an exception.
         services.AddScoped<

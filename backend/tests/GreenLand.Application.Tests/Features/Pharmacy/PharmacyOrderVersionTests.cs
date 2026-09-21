@@ -1,6 +1,7 @@
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Features.Pharmacy.Orders;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -24,10 +25,10 @@ public class PharmacyOrderVersionTests : IDisposable
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
     private MedicationOrderPrescribedPharmacyIntakeHandler Prescribed() =>
-        new(_fixture.DbContext, _clock, new InboxGuard(_fixture.DbContext, _clock));
+        new(_fixture.DbContext, _clock, new InboxGuard(_fixture.DbContext, _clock), new PharmacyRoutingService(_fixture.DbContext));
 
     private MedicationOrderStatusChangedPharmacyIntakeHandler StatusChanged() =>
-        new(_fixture.DbContext, _clock, PharmacyTestData.Reservations(_fixture, _clock), new InboxGuard(_fixture.DbContext, _clock));
+        new(_fixture.DbContext, _clock, PharmacyTestData.Reservations(_fixture, _clock), new InboxGuard(_fixture.DbContext, _clock), new PharmacyRoutingService(_fixture.DbContext));
 
     private GetQueueBoardQueryHandler Board() =>
         new(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));

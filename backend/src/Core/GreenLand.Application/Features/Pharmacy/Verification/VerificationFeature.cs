@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Pharmacy.Authorization;
 using GreenLand.Application.Features.Pharmacy.Cds;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.DoseSafety;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Application.Features.Pharmacy.Stewardship;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -453,7 +454,9 @@ public sealed record VerifyPharmacyOrderCommand(
     bool DecisionSupportDegraded,
     IReadOnlyList<VerificationIssueInput>? Issues,
     bool OverrideStaleParameters = false,
-    string? StaleParameterOverrideReason = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? StaleParameterOverrideReason = null,
+    /// <summary>The coded reason for working out of hours, where the location asks for one (spec §14; HIS-091).</summary>
+    Guid? AfterHoursReasonItemId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     /// <summary>Seeded to no role: an override of the staleness policy is granted per person and audited, never bundled into a job title.</summary>
     public const string OverrideStaleParametersPermissionCode = "pharmacy:verify:override-stale-parameters";
@@ -684,6 +687,21 @@ public sealed class VerifyPharmacyOrderCommandHandler(
             dbContext, order, parameters, new DoseCalculationInputs(), pharmacistId, now, cancellationToken);
         calculation.AttachToVerification(verification.Id);
         dbContext.DoseCalculations.Add(calculation);
+
+        // Out of hours (spec §14; HIS-091). The record is kept whatever the outcome — what happened
+        // in the building last night is a question about the night. A location that demands a coded
+        // reason gets one before the signature, not after.
+        if (await AfterHoursStamp.RequiresReasonAsync(dbContext, order.PharmacyLocationId, now, cancellationToken)
+            && request.AfterHoursReasonItemId is null)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "PharmacyVerification.AfterHoursReasonRequired",
+                "This location is closed and requires a coded reason for working out of hours."));
+        }
+
+        await AfterHoursStamp.RecordIfClosedAsync(
+            dbContext, order.PharmacyLocationId, AfterHoursAction.Verification, pharmacistId, now, cancellationToken,
+            order.Id, order.PatientId, request.AfterHoursReasonItemId);
 
         ApplyOutcomeToOrder(order, request.Outcome, now);
         verification.RaiseVerified(order.PatientId);

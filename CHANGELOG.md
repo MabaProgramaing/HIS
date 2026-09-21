@@ -3,6 +3,63 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-091 · Service routing: rules that decide which pharmacy an order belongs to, hours a location can actually keep, a STAT lane, and a record of what happened overnight · 2026-09-21
+
+- **Hours a hospital can actually state.** One pair of times for the whole week could not say "the
+  satellite closes at 16:00 on weekdays and does not open on Friday", which is what every hospital
+  needs to say. `PharmacyLocationHours` is one row per weekday, a weekday with no row is **closed**
+  — absence means closed rather than unknown, because routing has to decide and a maybe is not a
+  decision — and a shift that runs 22:00 to 06:00 still covers the following morning. A location with
+  no weekday rows behaves exactly as it did before this existed.
+- **Routing by rule, not by whoever picks the order up.** `RoutingRule` is ordered and the first
+  match wins: encounter type, priority, medication class and ward, any of them optional. Rules that
+  all apply and are then combined by a score are rules nobody can predict, and "why did this go to
+  the main pharmacy" is the question the whole feature exists to answer — so the order stores the
+  rule id and the sentence, and the answer is a rule number and a name.
+- **A rule whose target cannot hold the medicine is skipped, not obeyed.** A cytotoxic sent to a
+  location that cannot prepare one is a mistake in the rules; moving to the next rule is how it gets
+  caught rather than acted on. The classes routed on are the ones a location is already gated on, so
+  the rule and the flag cannot disagree.
+- **Closed means the fallback, or the next rule — never a locked door.** A matched rule whose target
+  is shut hands the order to that location's after-hours fallback, and the stored reason says so. If
+  there is no fallback the engine tries the next rule rather than queueing the order somewhere nobody
+  will see it until morning.
+- **Try it before it goes live.** "Test an order" runs the rules against a hypothetical order and
+  changes nothing. A person who can see that rule 20 would have sent this to the theatre satellite
+  will write rule 20; one who has to find out by dispensing will keep assigning by hand.
+- **A STAT lane, not a sixth column.** Every open STAT order, whatever stage it is also in, gathered
+  so nobody has to scan five columns for the one that cannot wait. Its SLA is the stage each card is
+  really in — HIS-062's thresholds, unchanged — because a lane with an SLA of its own would be a
+  second answer to the same question. Delivered and discontinued STAT orders stay out: a lane that
+  kept them would grow all shift and stop being read.
+- **And a record of the night.** `AfterHoursEvent` stamps a verification, a dispense or a
+  controlled-register write made while the location was closed, with the hours as they stood at that
+  moment so the record explains itself later. Its own table rather than a flag on three entities,
+  because "what happened in this building last night, and who was here" is a question about a night.
+  Recording is never a refusal — a night pharmacist who must verify a STAT order at 3 a.m. has to be
+  able to, and a block would only move the work onto paper. A location may demand a coded reason, and
+  then the reason is asked for before the signature rather than after.
+- **Files.** `Domain/Entities/Pharmacy/{PharmacyRouting,PharmacyLocation,PharmacyOrder}.cs`;
+  `Application/Features/Pharmacy/Routing/{PharmacyRoutingService,RoutingRuleFeature,AfterHoursFeature}.cs`;
+  `Orders/{PharmacyOrderIntake,PharmacyQueueBoardFeature}.cs`; `Verification/VerificationFeature.cs`;
+  `ControlledDrugs/ControlledDrugRegistrar.cs`; `Reference/PharmacyReferenceFeature.cs`;
+  `Persistence/Configurations/Pharmacy/{RoutingConfigurations,PharmacyCatalogConfigurations}.cs`;
+  `Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `API/Controllers/Pharmacy/PharmacyRoutingController.cs`;
+  `frontend/his-pharmacy/src/app/routing/*`, `queue/queue.models.ts`, en/ar catalogues.
+  Migration `20260921173037_AddServiceRoutingAndAfterHours`.
+- **Permissions.** `pharmacy:routing:read`, `pharmacy:routing:govern`, `pharmacy:after-hours:read`.
+- **Verified.** Release build clean; no pending model changes; the task filter green at 20; whole
+  `~Pharmacy` filter green; `nx run-many -t lint test build -p his-pharmacy` green.
+- **Not built, deliberately.** Staff rostering stays HR's, as the task says, so the "on-duty list"
+  a STAT notification would go to does not exist here — the lane and the SLA are on the board and no
+  notification is sent. Supported service types stay the location's single `ServiceType` plus the
+  medication-class flags it already had; a second list of classes would be a second place for the
+  same fact to be wrong. The location form does not yet edit the weekly hours or the fallback: the
+  domain, the resolver, the migration and the tests are there, and the screen for them is a form over
+  an existing shape. And the routing rules editor lists, tests and deactivates rules — creating one
+  is an API call today.
+
 ## HIS-090 · Controlled-drug custody completion: an authorization matrix the register enforces, a destruction chain with two witnesses, and an audit that records reads · 2026-09-21
 
 - **A matrix, not a permission.** `pharmacy:controlled:*` answers "may this person use the

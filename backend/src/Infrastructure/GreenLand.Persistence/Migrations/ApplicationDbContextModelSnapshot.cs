@@ -29822,6 +29822,84 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("WarehouseTransferLines", "inventory");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.AfterHoursEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("HoursSummary")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("OverrideReasonItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PatientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PharmacyLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PharmacyOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OverrideReasonItemId");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("PharmacyOrderId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PharmacyLocationId", "OccurredAt");
+
+                    b.ToTable("AfterHoursEvents", "pharmacy");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.AntimicrobialCourse", b =>
                 {
                     b.Property<Guid>("Id")
@@ -35214,6 +35292,9 @@ namespace GreenLand.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AfterHoursFallbackLocationId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("AllowsCompounding")
                         .HasColumnType("boolean");
 
@@ -35267,6 +35348,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("OperatesAroundTheClock")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("RequiresAfterHoursOverrideReason")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ReservesAllVerifiedOrders")
                         .HasColumnType("boolean");
 
@@ -35300,6 +35384,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AfterHoursFallbackLocationId");
+
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
@@ -35313,6 +35399,61 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("ServiceType", "IsActive");
 
                     b.ToTable("PharmacyLocations", "pharmacy");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyLocationHours", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("ClosesAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Day")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeOnly>("OpensAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<Guid>("PharmacyLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PharmacyLocationId", "Day")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("PharmacyLocationHours", "pharmacy");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyOrder", b =>
@@ -35412,6 +35553,15 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("RoutedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RoutingReason")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("RoutingRuleId")
+                        .HasColumnType("uuid");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -36619,6 +36769,91 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("ProductRecallId", "Status");
 
                     b.ToTable("RecallFollowUps", "pharmacy");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.RoutingRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EncounterType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MedicationClass")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("RequiresTargetOpen")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TargetPharmacyLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("TargetPharmacyLocationId");
+
+                    b.HasIndex("WardId");
+
+                    b.HasIndex("IsActive", "Sequence");
+
+                    b.ToTable("RoutingRules", "pharmacy");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.VerificationIssue", b =>
@@ -44530,6 +44765,36 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.AfterHoursEvent", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("OverrideReasonItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", null)
+                        .WithMany()
+                        .HasForeignKey("PharmacyLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PharmacyOrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.AntimicrobialCourse", b =>
                 {
                     b.HasOne("GreenLand.Domain.Entities.Emr.LaboratoryResult", null)
@@ -46153,6 +46418,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", null)
+                        .WithMany()
+                        .HasForeignKey("AfterHoursFallbackLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
                         .WithMany()
                         .HasForeignKey("ResponsiblePharmacistUserId")
@@ -46168,6 +46438,15 @@ namespace GreenLand.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WarehouseLocationId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyLocationHours", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", null)
+                        .WithMany("Hours")
+                        .HasForeignKey("PharmacyLocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyOrder", b =>
@@ -46556,6 +46835,25 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("StockLotId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.RoutingRule", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", null)
+                        .WithMany()
+                        .HasForeignKey("TargetPharmacyLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.Ward", null)
+                        .WithMany()
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.VerificationIssue", b =>
@@ -47132,6 +47430,11 @@ namespace GreenLand.Persistence.Migrations
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.MedicationKitTemplate", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyLocation", b =>
+                {
+                    b.Navigation("Hours");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyReturn", b =>

@@ -39,6 +39,13 @@ public enum QueueStage
 
     /// <summary>Stopped by the prescriber. On the board, briefly, so the pharmacy notices (§12, §15).</summary>
     Discontinued = 8,
+
+    /// <summary>
+    /// Every open STAT order, whatever stage it is in (spec §14; HIS-091). A lane rather than a
+    /// step: a STAT order is also in New or Verifying, and the point of the lane is that nobody has
+    /// to scan five columns to find the one that cannot wait.
+    /// </summary>
+    Stat = 9,
 }
 
 public static class QueueStages
@@ -48,6 +55,16 @@ public static class QueueStages
     [
         QueueStage.New, QueueStage.Verifying, QueueStage.Preparing, QueueStage.Ready, QueueStage.Delivered,
         QueueStage.Modified, QueueStage.Held, QueueStage.Discontinued,
+    ];
+
+    /// <summary>
+    /// The stages a STAT order is still work in the pharmacy. Delivered and Discontinued are done
+    /// with, and a lane that kept them would grow all shift and stop being read.
+    /// </summary>
+    public static readonly IReadOnlyList<QueueStage> StatLaneStages =
+    [
+        QueueStage.New, QueueStage.Verifying, QueueStage.Preparing, QueueStage.Ready,
+        QueueStage.Modified, QueueStage.Held,
     ];
 
     /// <summary>
@@ -276,6 +293,22 @@ public sealed class GetQueueBoardQueryHandler(
             return new QueueBoardStageDto(stage, count, stageCards.Count(c => c.IsSlaBreached), stageCards);
         }).ToList();
 
+        // The STAT lane: the same cards again, gathered (spec §14; HIS-091). Its SLA is whichever
+        // stage each card is actually in, which is already on the card -- a lane with an SLA of its
+        // own would be a second answer to the same question.
+        var statCards = cards
+            .Where(c => c.Priority == OrderPriority.Stat && QueueStages.StatLaneStages.Contains(c.Stage))
+            .Take(request.CardsPerStage)
+            .ToList();
+
+        var statCount = counts
+            .Where(c => QueueStages.StageOf(c.Status, c.IsAmendedVersion) is { } stage
+                        && QueueStages.StatLaneStages.Contains(stage))
+            .Sum(c => c.StatCount);
+
+        stages.Add(new QueueBoardStageDto(
+            QueueStage.Stat, statCount, statCards.Count(c => c.IsSlaBreached), statCards));
+
         var matrix = new[] { OrderPriority.Stat, OrderPriority.Urgent, OrderPriority.Routine }
             .SelectMany(p => QueueStages.Ordered.Select(s => new QueueBoardSlaDto(p, s, QueueStages.SlaMinutes(sla, p, s))))
             .ToList();
@@ -333,7 +366,8 @@ public static class QueueBoardReader
     /// A column's true size, grouped in SQL. <paramref name="IsAmendedVersion"/> rides along because
     /// New and Modified hold the same status and are told apart only by the version (HIS-082).
     /// </summary>
-    public sealed record StatusCount(PharmacyOrderStatus Status, bool IsAmendedVersion, int Count);
+    /// <param name="StatCount">How many of the same group are STAT, for the HIS-091 lane header.</param>
+    public sealed record StatusCount(PharmacyOrderStatus Status, bool IsAmendedVersion, int Count, int StatCount = 0);
 
     public static IQueryable<PharmacyOrder> Scope(IApplicationDbContext dbContext, GetQueueBoardQuery request, DateTimeOffset startOfToday)
     {
@@ -374,7 +408,14 @@ public static class QueueBoardReader
     public static IQueryable<StatusCount> CountsByStatusQuery(IQueryable<PharmacyOrder> scoped) =>
         scoped
             .GroupBy(o => new { o.Status, IsAmendedVersion = o.OrderVersion > 1 })
-            .Select(g => new StatusCount(g.Key.Status, g.Key.IsAmendedVersion, g.Count()));
+            .Select(g => new StatusCount(
+                g.Key.Status,
+                g.Key.IsAmendedVersion,
+                g.Count(),
+                // Counted in the same grouped read rather than a second query: the STAT lane's
+                // header has to be right past the card limit for the same reason every other
+                // column's does (HIS-091).
+                g.Count(o => o.Priority == OrderPriority.Stat)));
 }
 
 // ---- Move (drag) -----------------------------------------------------------------------------

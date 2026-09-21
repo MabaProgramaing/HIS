@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Orders;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Domain.Events;
 using GreenLand.Application.Features.Pharmacy.Stock;
 using GreenLand.Application.Features.Pharmacy.Verification;
@@ -147,7 +148,7 @@ public class PharmacyReservationTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations(), new InboxGuard(_fixture.DbContext, _clock))
+        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations(), new InboxGuard(_fixture.DbContext, _clock), new PharmacyRoutingService(_fixture.DbContext))
             .Handle(new DomainEventNotification<MedicationOrderStatusChangedDomainEvent>(
                 new MedicationOrderStatusChangedDomainEvent(world.MedicationOrderId, world.PatientId, MedicationOrderStatus.Active, MedicationOrderStatus.Discontinued)), CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();

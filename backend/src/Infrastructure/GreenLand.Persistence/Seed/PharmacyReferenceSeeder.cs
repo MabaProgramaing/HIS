@@ -201,6 +201,17 @@ public static class PharmacyReferenceSeeder
                 ("DISPOSAL", "Disposing of what is left over", "التخلص من المتبقي"),
                 ("WHEN-TO-SEEK-HELP", "When to come back or seek help", "متى يعود أو يطلب المساعدة"),
             }),
+            // §14 asks for the reason a person was working out of hours, and a reason nobody can
+            // count is a reason nobody reviews.
+            ("reason-after-hours-access", "After-Hours Access Reasons", "أسباب العمل خارج الدوام", new (string, string, string?)[]
+            {
+                ("STAT-ORDER", "A STAT order could not wait", "أمر عاجل لا يحتمل الانتظار"),
+                ("EMERGENCY-CASE", "Emergency case in theatre or resuscitation", "حالة طارئة في العمليات أو الإنعاش"),
+                ("WARD-URGENT-SUPPLY", "Urgent ward supply", "تزويد عاجل لجناح"),
+                ("CONTROLLED-COUNT", "Controlled-drug count at shift handover", "جرد المواد الخاضعة للرقابة عند تسليم الوردية"),
+                ("ON-CALL-COVER", "On-call cover for a closed satellite", "تغطية مناوبة لصيدلية فرعية مغلقة"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
             // A regulator counts destruction methods, so the method is a coded item (spec §22).
             ("controlled-destruction-method", "Controlled Destruction Methods", "طرق إتلاف المواد الخاضعة للرقابة", new (string, string, string?)[]
             {

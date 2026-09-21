@@ -68,7 +68,8 @@
     "decisionSupport": "Decision support",
     "parameterPolicies": "Parameter freshness",
     "stewardship": "Stewardship",
-    "custody": "Controlled custody"
+    "custody": "Controlled custody",
+    "routing": "Service routing"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1186,7 +1187,8 @@
       "Delivered": "Delivered",
       "Modified": "Modified",
       "Held": "Held",
-      "Discontinued": "Discontinued"
+      "Discontinued": "Discontinued",
+      "Stat": "STAT"
     },
     "actions": {
       "startReview": "Start review",
@@ -2153,6 +2155,42 @@
     "kinds": {
       "RegisterExport": "Register export",
       "PatientHistoryView": "Patient history opened"
+    }
+  },
+  "routing": {
+    "title": "Service routing",
+    "subtitle": "Which pharmacy an order belongs to, by rule rather than by whoever picks it up.",
+    "rulesTab": "Rules",
+    "afterHoursTab": "After hours",
+    "firstMatchWins": "Rules are evaluated in order and the first match wins. A rule whose target cannot hold the medicine — a cytotoxic sent somewhere that cannot prepare one — is skipped rather than obeyed.",
+    "sequence": "#",
+    "rule": "Rule",
+    "condition": "When → where",
+    "requiresOpen": "Hours",
+    "onlyWhenOpen": "Only while open",
+    "deactivate": "Deactivate",
+    "deactivated": "The rule was deactivated.",
+    "deactivateError": "The rule could not be deactivated.",
+    "noRules": "No routing rules yet — every order waits for a pharmacist to assign it.",
+    "loadError": "The routing rules could not be loaded.",
+    "testTitle": "Test an order",
+    "encounterType": "Encounter",
+    "priority": "Priority",
+    "test": "Route it",
+    "testError": "The test could not be run.",
+    "viaFallback": "(via the after-hours fallback)",
+    "afterHoursNotice": "Every verification, dispense and controlled-register write made while a location was closed. Recorded, never refused: a night pharmacist who has to verify a STAT order at 3 a.m. must be able to, and a block here would only move it onto paper.",
+    "when": "When",
+    "who": "Who",
+    "action": "Action",
+    "location": "Location",
+    "reason": "Reason",
+    "noAfterHours": "Nothing has happened out of hours in this window.",
+    "actions": {
+      "Verification": "Verification",
+      "Dispense": "Dispense",
+      "ControlledRegisterWrite": "Controlled register write",
+      "Other": "Other"
     }
   }
 }

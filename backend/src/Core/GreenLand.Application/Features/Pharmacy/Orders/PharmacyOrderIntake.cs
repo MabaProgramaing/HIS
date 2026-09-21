@@ -3,6 +3,7 @@ using System.Text;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -42,7 +43,8 @@ internal static class PharmacyOrderIntake
         Guid medicationOrderId,
         DateTimeOffset receivedAt,
         CancellationToken cancellationToken,
-        IPharmacyReservationService? reservations = null)
+        IPharmacyReservationService? reservations = null,
+        IPharmacyRoutingService? routing = null)
     {
         var order = await dbContext.MedicationOrders.AsNoTracking()
             .FirstOrDefaultAsync(o => o.Id == medicationOrderId, cancellationToken);
@@ -66,7 +68,7 @@ internal static class PharmacyOrderIntake
             return;
 
         var outcome = await ApplyAsync(
-            dbContext, order, display, conceptId, concept?.AntimicrobialLevel, receivedAt, reservations, cancellationToken);
+            dbContext, order, display, conceptId, concept?.AntimicrobialLevel, receivedAt, reservations, routing, cancellationToken);
 
         await inbox.MarkProcessedAsync(messageId, InboxSource, InboxMessageType, outcome, cancellationToken);
     }
@@ -79,6 +81,7 @@ internal static class PharmacyOrderIntake
         AntimicrobialRestrictionLevel? antimicrobialLevel,
         DateTimeOffset receivedAt,
         IPharmacyReservationService? reservations,
+        IPharmacyRoutingService? routing,
         CancellationToken cancellationToken)
     {
         var existing = await dbContext.PharmacyOrders
@@ -105,6 +108,17 @@ internal static class PharmacyOrderIntake
             // Stewardship hears about a restricted antimicrobial the moment it enters the queue (spec §23).
             if (antimicrobialLevel is { } level)
                 created.RaiseRestrictedAntimicrobialRequested(level);
+
+            // Which pharmacy this belongs to, by rule rather than by whoever picks it up (spec §4;
+            // HIS-091). No rule matching leaves the order unassigned, exactly as before this existed:
+            // a hospital with one pharmacy and no rules is not made worse off.
+            if (routing is not null)
+            {
+                var routed = await routing.RouteOrderAsync(created, receivedAt, cancellationToken);
+
+                if (routed.PharmacyLocationId is { } locationId)
+                    created.RouteToLocation(locationId, routed.RoutingRuleId, routed.Reason, receivedAt);
+            }
 
             dbContext.PharmacyOrders.Add(created);
 
@@ -245,14 +259,14 @@ internal static class PharmacyOrderIntake
 
 /// <summary>Queues a newly prescribed medication for pharmacist review.</summary>
 public sealed class MedicationOrderPrescribedPharmacyIntakeHandler(
-    IApplicationDbContext dbContext, IDateTimeProvider clock, IInboxGuard inbox)
+    IApplicationDbContext dbContext, IDateTimeProvider clock, IInboxGuard inbox, IPharmacyRoutingService routing)
     : INotificationHandler<DomainEventNotification<MedicationOrderPrescribedDomainEvent>>
 {
     public async Task Handle(
         DomainEventNotification<MedicationOrderPrescribedDomainEvent> notification, CancellationToken cancellationToken)
     {
         await PharmacyOrderIntake.SyncAsync(
-            dbContext, inbox, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken);
+            dbContext, inbox, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken, routing: routing);
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
@@ -264,14 +278,15 @@ public sealed class MedicationOrderPrescribedPharmacyIntakeHandler(
 /// new version of the queue entry rather than an overwrite (HIS-082).
 /// </summary>
 public sealed class MedicationOrderStatusChangedPharmacyIntakeHandler(
-    IApplicationDbContext dbContext, IDateTimeProvider clock, IPharmacyReservationService reservations, IInboxGuard inbox)
+    IApplicationDbContext dbContext, IDateTimeProvider clock, IPharmacyReservationService reservations, IInboxGuard inbox,
+    IPharmacyRoutingService routing)
     : INotificationHandler<DomainEventNotification<MedicationOrderStatusChangedDomainEvent>>
 {
     public async Task Handle(
         DomainEventNotification<MedicationOrderStatusChangedDomainEvent> notification, CancellationToken cancellationToken)
     {
         await PharmacyOrderIntake.SyncAsync(
-            dbContext, inbox, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken, reservations);
+            dbContext, inbox, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken, reservations, routing);
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }

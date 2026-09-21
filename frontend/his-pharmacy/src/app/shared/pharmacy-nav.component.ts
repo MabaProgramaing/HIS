@@ -99,6 +99,7 @@ export class PharmacyNavComponent {
     { key: 'nav.highAlert', icon: 'pi-exclamation-triangle', routerLink: '/settings/high-alert' },
     { key: 'nav.decisionSupport', icon: 'pi-shield', routerLink: '/settings/decision-support' },
     { key: 'nav.parameterPolicies', icon: 'pi-calculator', routerLink: '/settings/parameter-policies' },
+    { key: 'nav.routing', icon: 'pi-directions', routerLink: '/settings/routing' },
     { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
   ];
 

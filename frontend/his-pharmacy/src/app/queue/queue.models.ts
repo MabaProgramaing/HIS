@@ -840,7 +840,8 @@ export interface WardSummary {
  * the pipeline; Modified, Held and Discontinued are the queues spec §12 asks for by name (HIS-082),
  * and each holds orders that are waiting on somebody outside the pharmacy.
  */
-export type QueueStage = 'New' | 'Verifying' | 'Preparing' | 'Ready' | 'Delivered' | 'Modified' | 'Held' | 'Discontinued';
+export type QueueStage = 'New' | 'Verifying' | 'Preparing' | 'Ready' | 'Delivered' | 'Modified' | 'Held' | 'Discontinued'
+  | 'Stat';
 
 export const QUEUE_STAGES: readonly QueueStage[] = [
   'New',
@@ -852,6 +853,13 @@ export const QUEUE_STAGES: readonly QueueStage[] = [
   'Held',
   'Discontinued',
 ];
+
+/**
+ * The STAT lane is deliberately NOT in {@link QUEUE_STAGES} (HIS-091): it is a view across the
+ * pipeline, not a ninth column. A card in it is also in New or Verifying, and drawing it as another
+ * column would say a STAT order is somewhere other than where it is.
+ */
+export const STAT_LANE: QueueStage = 'Stat';
 
 export interface QueueBoardCard {
   id: string;

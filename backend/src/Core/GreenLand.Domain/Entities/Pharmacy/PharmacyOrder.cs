@@ -281,6 +281,26 @@ public sealed class PharmacyOrder : AuditableEntity
     public void AssignToLocation(Guid pharmacyLocationId) => PharmacyLocationId = pharmacyLocationId;
 
     /// <summary>
+    /// The rule that chose this order's location, and why, in words (spec §4; HIS-091). A pharmacist
+    /// asked "why did this go to the main pharmacy" gets a rule name back rather than a shrug, and
+    /// somebody changing the rules can see which orders the change would have moved.
+    /// </summary>
+    public Guid? RoutingRuleId { get; private set; }
+
+    public string? RoutingReason { get; private set; }
+
+    public DateTimeOffset? RoutedAt { get; private set; }
+
+    /// <summary>Routed automatically by the engine; a manual assignment clears the rule and says so.</summary>
+    public void RouteToLocation(Guid pharmacyLocationId, Guid? routingRuleId, string reason, DateTimeOffset at)
+    {
+        PharmacyLocationId = pharmacyLocationId;
+        RoutingRuleId = routingRuleId;
+        RoutingReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        RoutedAt = at;
+    }
+
+    /// <summary>
     /// The Inventory reservation holding this order's stock between verification and dispense
     /// (spec §8.1; HIS-074). Pharmacy keeps only the business reference; the hold itself is
     /// Inventory's. Null when the policy did not call for one, or once it was consumed or released.

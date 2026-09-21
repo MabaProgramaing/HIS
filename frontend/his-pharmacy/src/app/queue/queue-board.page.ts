@@ -15,7 +15,16 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { PharmacyAvailabilityComponent } from '../stock/availability.component';
-import { QUEUE_STAGES, QueueBoard, QueueBoardActionResult, QueueBoardCard, QueueBoardStage, QueueStage } from './queue.models';
+import { QueueStatLaneComponent } from './queue-stat-lane.component';
+import {
+  QUEUE_STAGES,
+  QueueBoard,
+  QueueBoardActionResult,
+  QueueBoardCard,
+  QueueBoardStage,
+  QueueStage,
+  STAT_LANE,
+} from './queue.models';
 import { QueueService } from './queue.service';
 import { queueViewRoute, writeQueueView } from './queue-view';
 
@@ -60,6 +69,7 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
   selector: 'his-pharmacy-queue-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    QueueStatLaneComponent,
     PharmacyAvailabilityComponent,
     AppShellLayoutComponent,
     CdkDropListGroup,
@@ -177,6 +187,15 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
             <span>{{ loadError() }}</span>
             <p-button size="small" severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="load()" />
           </div>
+        }
+
+        @if (statLane(); as lane) {
+          <his-pharmacy-queue-stat-lane
+            [lane]="lane"
+            [age]="stageAgeFor"
+            [label]="cardLabelFor"
+            (open)="openReview($event)"
+          />
         }
 
         <div class="board__columns" cdkDropListGroup>
@@ -386,6 +405,17 @@ export class QueueBoardPage {
     );
   });
 
+  /**
+   * Every open STAT order, gathered (spec §14; HIS-091). Null when there are none: a lane that is
+   * always on screen and usually empty is a lane people stop seeing, which is the opposite of what
+   * a STAT lane is for.
+   */
+  protected readonly statLane = computed<QueueBoardStage | null>(() => {
+    const lane = this.board()?.stages.find((s) => s.stage === STAT_LANE);
+
+    return lane && lane.count > 0 ? lane : null;
+  });
+
   protected readonly allowedTargets = allowedTargets;
 
   private readonly searchChanged = new Subject<string>();
@@ -522,6 +552,12 @@ export class QueueBoardPage {
     }
     return card.status === 'Prepared' ? 'board.actions.readyForPickup' : 'board.actions.markPrepared';
   }
+
+  // Bound for the STAT lane, which is a child component and would otherwise call these with
+  // the wrong `this`.
+  protected readonly stageAgeFor = (card: QueueBoardCard): string => this.stageAge(card);
+
+  protected readonly cardLabelFor = (card: QueueBoardCard): string => this.cardLabel(card);
 
   protected stageAge(card: QueueBoardCard): string {
     const minutes = card.stageMinutes;

@@ -73,6 +73,7 @@ public static class PharmacyLookupCatalogs
         "counseling-topic",
         "antimicrobial-indication",
         "controlled-destruction-method",
+        "reason-after-hours-access",
         "reason-antimicrobial-stop",
         "identification-type",
         "patient-relationship",

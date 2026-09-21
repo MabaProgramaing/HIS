@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Domain.Entities.Pharmacy;
 using Microsoft.EntityFrameworkCore;
 
@@ -373,6 +374,12 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
     {
         if (controlledConceptIds.Count == 0)
             return Result.Success();
+
+        // A register write while the cupboard's pharmacy is closed is exactly the event §14 wants on
+        // the after-hours report, and it is recorded rather than refused.
+        await AfterHoursStamp.RecordIfClosedAsync(
+            dbContext, pharmacyLocationId, AfterHoursAction.ControlledRegisterWrite, performedByUserId, occurredAt,
+            cancellationToken);
 
         if (!await ControlledAuthorizationGate.IsConfiguredAsync(dbContext, cancellationToken))
             return Result.Success();

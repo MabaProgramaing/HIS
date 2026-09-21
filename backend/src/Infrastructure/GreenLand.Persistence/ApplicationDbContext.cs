@@ -890,6 +890,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ControlledAccessRecord> ControlledAccessRecords => Set<ControlledAccessRecord>();
 
+    public DbSet<PharmacyLocationHours> PharmacyLocationHours => Set<PharmacyLocationHours>();
+
+    public DbSet<RoutingRule> RoutingRules => Set<RoutingRule>();
+
+    public DbSet<AfterHoursEvent> AfterHoursEvents => Set<AfterHoursEvent>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 

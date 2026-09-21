@@ -51,6 +51,28 @@ public sealed class PharmacyLocation : AuditableEntity
     /// <summary>Lower sorts first when several locations can serve the same order (spec §4).</summary>
     public int FulfillmentPriority { get; private set; }
 
+    /// <summary>
+    /// Where an order goes when this location is closed (spec §4, §14; HIS-091). Null means there is
+    /// nowhere to fall back to, and routing says so rather than quietly sending the order here
+    /// anyway — an order queued at a locked door at 3 a.m. is worse than one nobody routed.
+    /// </summary>
+    public Guid? AfterHoursFallbackLocationId { get; private set; }
+
+    /// <summary>
+    /// Whether working here out of hours takes a coded reason (spec §14; HIS-091). Off by default:
+    /// a twenty-four-hour main pharmacy has no out-of-hours, and asking a night pharmacist for a
+    /// reason every time they verify would train them to pick the first item in the list.
+    /// </summary>
+    public bool RequiresAfterHoursOverrideReason { get; private set; }
+
+    /// <summary>
+    /// Per-weekday hours (HIS-091). When any row exists these decide whether the location is open and
+    /// <see cref="OpensAt"/>/<see cref="ClosesAt"/> are ignored; a weekday with no row is closed.
+    /// </summary>
+    private readonly List<PharmacyLocationHours> _hours = [];
+
+    public IReadOnlyCollection<PharmacyLocationHours> Hours => _hours;
+
     public bool IsActive { get; private set; }
 
     private PharmacyLocation()
@@ -161,6 +183,67 @@ public sealed class PharmacyLocation : AuditableEntity
             ? atTime >= opens && atTime <= closes
             : atTime >= opens || atTime <= closes;
     }
+
+    /// <summary>
+    /// Whether the location is staffed at a moment, per weekday (HIS-091). A location with any
+    /// weekday row is governed by those rows alone, and a weekday with no row is closed; one with
+    /// none falls back to <see cref="IsOpenAt(TimeOnly)"/>, so a location configured before this
+    /// existed keeps behaving exactly as it did.
+    /// </summary>
+    public bool IsOpenAt(DateTimeOffset at)
+    {
+        if (OperatesAroundTheClock)
+            return true;
+
+        if (_hours.Count == 0)
+            return IsOpenAt(TimeOnly.FromDateTime(at.DateTime));
+
+        var time = TimeOnly.FromDateTime(at.DateTime);
+
+        if (_hours.Any(h => h.Day == at.DayOfWeek && h.Covers(time)))
+            return true;
+
+        // A shift that started yesterday and runs past midnight still covers this morning.
+        var yesterday = at.DayOfWeek == DayOfWeek.Sunday ? DayOfWeek.Saturday : at.DayOfWeek - 1;
+
+        return _hours.Any(h => h.Day == yesterday && h.CrossesMidnight && time < h.ClosesAt);
+    }
+
+    /// <summary>The week as a person would read it, for the record an after-hours event keeps of itself.</summary>
+    public string HoursSummary()
+    {
+        if (OperatesAroundTheClock)
+            return "24/7";
+
+        if (_hours.Count == 0)
+        {
+            return OpensAt is { } opens && ClosesAt is { } closes
+                ? $"{opens:HH\\:mm}-{closes:HH\\:mm} daily"
+                : "no hours configured";
+        }
+
+        return string.Join(", ", _hours
+            .OrderBy(h => (int)h.Day)
+            .Select(h => $"{h.Day.ToString()[..3]} {h.OpensAt:HH\\:mm}-{h.ClosesAt:HH\\:mm}"));
+    }
+
+    /// <summary>Replaces the week's hours. Passing none makes the location closed on every day.</summary>
+    public void SetWeeklyHours(IEnumerable<PharmacyLocationHours> hours)
+    {
+        _hours.Clear();
+        _hours.AddRange(hours);
+    }
+
+    /// <summary>Where orders go while this location is closed (HIS-091); null clears it.</summary>
+    public void SetAfterHoursFallback(Guid? fallbackLocationId)
+    {
+        if (fallbackLocationId == Id)
+            throw new ArgumentException("A location cannot be its own after-hours fallback.", nameof(fallbackLocationId));
+
+        AfterHoursFallbackLocationId = fallbackLocationId == Guid.Empty ? null : fallbackLocationId;
+    }
+
+    public void SetRequiresAfterHoursOverrideReason(bool value) => RequiresAfterHoursOverrideReason = value;
 
     private void Apply(
         string nameEn, string? nameAr, Guid? warehouseLocationId, Guid? responsiblePharmacistUserId,

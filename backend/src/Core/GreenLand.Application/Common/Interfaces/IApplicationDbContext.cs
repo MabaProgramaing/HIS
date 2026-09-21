@@ -893,6 +893,12 @@ public interface IApplicationDbContext
 
     DbSet<ControlledAccessRecord> ControlledAccessRecords { get; }
 
+    DbSet<PharmacyLocationHours> PharmacyLocationHours { get; }
+
+    DbSet<RoutingRule> RoutingRules { get; }
+
+    DbSet<AfterHoursEvent> AfterHoursEvents { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
