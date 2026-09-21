@@ -918,6 +918,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PharmacyPermissionSuspension> PharmacyPermissionSuspensions => Set<PharmacyPermissionSuspension>();
 
+    public DbSet<PharmacyBreakGlassAccess> PharmacyBreakGlassAccesses => Set<PharmacyBreakGlassAccess>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 

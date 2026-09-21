@@ -17,6 +17,8 @@ public sealed class PharmacyPermissionSuspensionConfiguration : IEntityTypeConfi
         builder.Property(s => s.Note).HasMaxLength(2000);
         builder.Property(s => s.LiftNote).HasMaxLength(2000);
 
+        builder.Property(s => s.RowVersion).IsConcurrencyToken();
+
         builder.Ignore(s => s.IsLifted);
 
         builder.HasOne<AppUser>().WithMany()

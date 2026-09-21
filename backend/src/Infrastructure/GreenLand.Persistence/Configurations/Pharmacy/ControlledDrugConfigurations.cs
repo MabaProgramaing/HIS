@@ -18,6 +18,8 @@ public sealed class ControlledDrugRegisterEntryConfiguration : IEntityTypeConfig
     {
         builder.ToTable("ControlledDrugRegisterEntries", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.EntryType).HasConversion<string>().HasMaxLength(32).IsRequired();

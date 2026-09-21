@@ -185,11 +185,12 @@ public class AntimicrobialStewardshipTests : IDisposable
 
         Assert.True(clarification.IsSuccess, clarification.IsFailure ? clarification.FirstError.Message : null);
 
-        // With an approved request it goes through.
+        // With an approved request it goes through. Approved by somebody other than the pharmacist
+        // who raised it: requester is not approver (spec §47; HIS-099).
         var request = PharmacyAuthorizationRequest.Create(
             PharmacyAuthorizationKind.RestrictedMedication, _currentUser.UserId!.Value, _clock.UtcNow,
             pharmacyOrderId: world.OrderId, medicationConceptId: world.ConceptId, patientId: world.PatientId);
-        request.Approve(_clock.UtcNow, _currentUser.UserId, "Infectious diseases reviewed");
+        request.Approve(_clock.UtcNow, world.PrescriberId, "Infectious diseases reviewed");
         _fixture.DbContext.PharmacyAuthorizationRequests.Add(request);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -317,7 +318,9 @@ public class AntimicrobialStewardshipTests : IDisposable
         Assert.Equal("AntimicrobialCourse.NotAnAntimicrobial", result.FirstError.Code);
     }
 
-    private sealed record World(Guid OrderId, Guid PatientId, Guid ConceptId, Guid? OralConceptId, Guid IndicationItemId, Guid CultureResultId);
+    private sealed record World(
+        Guid OrderId, Guid PatientId, Guid ConceptId, Guid? OralConceptId, Guid IndicationItemId, Guid CultureResultId,
+        Guid PrescriberId);
 
     private async Task<World> BuildWorldAsync(AntimicrobialRestrictionLevel level, bool oralEquivalent = false)
     {
@@ -384,7 +387,7 @@ public class AntimicrobialStewardshipTests : IDisposable
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        return new World(order.Id, patient.Id, concept.Id, oralConceptId, indication.Id, culture.Id);
+        return new World(order.Id, patient.Id, concept.Id, oralConceptId, indication.Id, culture.Id, prescriber.Id);
     }
 
     public void Dispose() => _fixture.Dispose();

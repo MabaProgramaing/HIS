@@ -17,6 +17,7 @@ public sealed class SubstitutionRuleConfiguration : IEntityTypeConfiguration<Sub
         builder.Property(r => r.Decision).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(r => r.AlternativeType).HasConversion<string>().HasMaxLength(30);
         builder.Property(r => r.Notes).HasMaxLength(2000);
+        builder.Property(r => r.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<AppUser>().WithMany()
             .HasForeignKey(r => r.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
@@ -38,6 +39,7 @@ public sealed class SubstitutionAcknowledgementConfiguration : IEntityTypeConfig
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(a => a.AlternativeType).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(a => a.DecisionNote).HasMaxLength(2000);
+        builder.Property(a => a.RowVersion).IsConcurrencyToken();
 
         builder.Ignore(a => a.Allows);
 

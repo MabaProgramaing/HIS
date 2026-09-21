@@ -105,6 +105,8 @@ public sealed class MedicationConceptIngredientConfiguration : IEntityTypeConfig
     {
         builder.ToTable("MedicationConceptIngredients", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.StrengthValue).HasPrecision(18, 6);
@@ -124,6 +126,8 @@ public sealed class MedicationConceptRouteConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("MedicationConceptRoutes", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.RouteItemId).OnDelete(DeleteBehavior.Restrict);
@@ -137,6 +141,8 @@ public sealed class MedicationSynonymConfiguration : IEntityTypeConfiguration<Me
     public void Configure(EntityTypeBuilder<MedicationSynonym> builder)
     {
         builder.ToTable("MedicationSynonyms", "pharmacy");
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasKey(x => x.Id);
 
@@ -268,6 +274,8 @@ public sealed class FormularyRestrictionConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("FormularyRestrictions", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.RestrictionType).HasConversion<string>().HasMaxLength(32).IsRequired();
@@ -289,6 +297,8 @@ public sealed class MedicationAlternativeConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<MedicationAlternative> builder)
     {
         builder.ToTable("MedicationAlternatives", "pharmacy");
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasKey(x => x.Id);
 

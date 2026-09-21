@@ -921,6 +921,8 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyPermissionSuspension> PharmacyPermissionSuspensions { get; }
 
+    DbSet<PharmacyBreakGlassAccess> PharmacyBreakGlassAccesses { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

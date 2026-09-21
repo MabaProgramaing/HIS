@@ -20,7 +20,10 @@ public class PatientMedicationProfileTests : IDisposable
     private readonly SqliteInMemoryFixture _fixture = new();
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 10, 8, 0, 0, TimeSpan.Zero));
 
-    private GetPatientMedicationProfileQueryHandler Handler() => new(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
+    private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
+
+    private GetPatientMedicationProfileQueryHandler Handler() =>
+        new(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()), _currentUser);
 
     [Fact]
     public async Task Profile_UnionsEveryKind_NewestFirst_WithFlagsAndPendingOrders()

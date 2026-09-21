@@ -40,6 +40,8 @@ public sealed class VerificationRuleEvaluationConfiguration : IEntityTypeConfigu
     {
         builder.ToTable("VerificationRuleEvaluations", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();

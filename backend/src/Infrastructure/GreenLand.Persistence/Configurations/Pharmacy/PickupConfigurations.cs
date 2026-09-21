@@ -95,6 +95,8 @@ public sealed class CounselingTopicCoveredConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("CounselingTopicsCovered", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.TopicItemId).OnDelete(DeleteBehavior.Restrict);

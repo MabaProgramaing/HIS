@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Pharmacy.Governance;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -113,7 +114,8 @@ public sealed class GetPatientMedicationProfileQueryValidator : AbstractValidato
 }
 
 public sealed class GetPatientMedicationProfileQueryHandler(
-    IApplicationDbContext dbContext, IDateTimeProvider clock, IOptions<PharmacyOptions> options)
+    IApplicationDbContext dbContext, IDateTimeProvider clock, IOptions<PharmacyOptions> options,
+    ICurrentUserService currentUser)
     : IRequestHandler<GetPatientMedicationProfileQuery, Result<PatientMedicationProfileDto>>
 {
     public async Task<Result<PatientMedicationProfileDto>> Handle(GetPatientMedicationProfileQuery request, CancellationToken cancellationToken)
@@ -125,6 +127,15 @@ public sealed class GetPatientMedicationProfileQueryHandler(
 
         if (patient is null)
             return Result.Failure<PatientMedicationProfileDto>(Error.NotFound("Patient.NotFound", "The patient does not exist."));
+
+        // A patient with no pharmacy order is somebody this pharmacist has no working relationship
+        // with. Reading their profile is allowed, and recorded and reviewed (spec §47; HIS-099).
+        if (currentUser.UserId is { } readerId
+            && await BreakGlassGate.CheckAsync(dbContext, readerId, request.PatientId, clock.UtcNow, cancellationToken)
+                is { } breakGlass)
+        {
+            return Result.Failure<PatientMedicationProfileDto>(breakGlass);
+        }
 
         var now = clock.UtcNow;
         const int limit = GetPatientMedicationProfileQuery.PerKindLimit;

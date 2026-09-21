@@ -77,6 +77,8 @@ public sealed class CompoundingFormulaIngredientConfiguration : IEntityTypeConfi
     {
         builder.ToTable("CompoundingFormulaIngredients", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Quantity).HasPrecision(18, 6).IsRequired();

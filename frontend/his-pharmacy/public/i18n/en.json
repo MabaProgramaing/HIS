@@ -27,7 +27,9 @@
     "switchToSystemTheme": "Follow the system theme",
     "switchDensity": "Switch density",
     "switchToCompact": "Switch to compact spacing",
-    "switchToComfortable": "Switch to comfortable spacing"
+    "switchToComfortable": "Switch to comfortable spacing",
+    "error": "Error",
+    "remove": "Remove"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -37,6 +39,7 @@
     "alternatives": "Alternatives",
     "substitutionRules": "Substitution rules",
     "credentials": "Who may dispense",
+    "governance": "Access and integration",
     "locations": "Pharmacy locations",
     "searchPlaceholder": "Search menu",
     "searchNoResults": "No matching pages",
@@ -2482,6 +2485,46 @@
       "CredentialWithdrawn": "Licence suspended or revoked",
       "EmploymentEnded": "Employment ended",
       "Manual": "Suspended by a manager"
+    }
+  },
+  "governance": {
+    "title": "Who read what, and is anything moving",
+    "subtitle": "Break-glass access to a chart pharmacy has no order for, and whether pharmacy’s messages are getting out.",
+    "breakGlass": "Break-glass access",
+    "breakGlassNotice": "Opening the profile of a patient with no pharmacy order is allowed, recorded, time-boxed and reviewed. An access list nobody reads permits everything.",
+    "who": "Who",
+    "reason": "Reason given",
+    "opened": "Opened",
+    "stillOpen": "Still open",
+    "verdict": "Verdict",
+    "chooseVerdict": "Choose",
+    "notePlaceholder": "What did you find?",
+    "record": "Record",
+    "reviewed": "Verdict recorded.",
+    "awaitingReview": "Awaiting review",
+    "noBreakGlass": "Nobody has broken glass.",
+    "integration": "Integration",
+    "pending": "Waiting to go out",
+    "failed": "Failed",
+    "published": "Delivered",
+    "source": "Source",
+    "handled": "Handled",
+    "lastHeard": "Last heard",
+    "silent": "Never heard from",
+    "failures": "Failures",
+    "event": "Event",
+    "attempts": "Attempts",
+    "loadFailed": "The governance page could not be loaded.",
+    "saveFailed": "The verdict could not be saved.",
+    "outcomes": {
+      "Appropriate": "Appropriate",
+      "Inappropriate": "Not appropriate",
+      "NeedsFollowUp": "Needs following up"
+    },
+    "health": {
+      "success": "Healthy",
+      "warn": "Backlog",
+      "danger": "Failing"
     }
   }
 }

@@ -16,6 +16,7 @@ public sealed class PharmacyReconciliationReviewConfiguration : IEntityTypeConfi
         builder.Property(r => r.HistorySource).HasConversion<string>().HasMaxLength(40);
         builder.Property(r => r.HistoryConfidence).HasConversion<string>().HasMaxLength(20);
         builder.Property(r => r.Notes).HasMaxLength(2000);
+        builder.Property(r => r.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<GreenLand.Domain.Entities.Emr.Patient>()
             .WithMany()
@@ -50,6 +51,7 @@ public sealed class PharmacyReconciliationItemConfiguration : IEntityTypeConfigu
         builder.Property(i => i.MedicationDisplay).IsRequired().HasMaxLength(400);
         builder.Property(i => i.Action).HasConversion<string>().HasMaxLength(30);
         builder.Property(i => i.Notes).HasMaxLength(2000);
+        builder.Property(i => i.RowVersion).IsConcurrencyToken();
 
         builder.Ignore(i => i.IsOpenDiscrepancy);
 
@@ -77,6 +79,7 @@ public sealed class PharmacyDischargePlanConfiguration : IEntityTypeConfiguratio
 
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(p => p.Notes).HasMaxLength(2000);
+        builder.Property(p => p.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<GreenLand.Domain.Entities.Emr.Patient>()
             .WithMany()
@@ -116,6 +119,7 @@ public sealed class PharmacyDischargeLineConfiguration : IEntityTypeConfiguratio
         builder.Property(l => l.MedicationDisplay).IsRequired().HasMaxLength(400);
         builder.Property(l => l.QuantityToSupply).HasPrecision(18, 4);
         builder.Property(l => l.Notes).HasMaxLength(2000);
+        builder.Property(l => l.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<PharmacyOrder>()
             .WithMany()

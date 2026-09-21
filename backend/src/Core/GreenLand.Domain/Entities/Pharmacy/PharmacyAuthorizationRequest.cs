@@ -287,6 +287,12 @@ public sealed class PharmacyAuthorizationRequest : AuditableEntity
         if (IsDecided)
             throw new InvalidOperationException($"A request in status '{Status}' has already been decided.");
 
+        // Requester is not approver (spec §47). The point of sending a non-formulary request outside
+        // pharmacy is that somebody else says yes; approving your own request is the request
+        // answering itself.
+        if (decidedByUserId is { } decider && decider == RequestedByUserId)
+            throw new ArgumentException("The person who raised a request cannot decide it.", nameof(decidedByUserId));
+
         Status = status;
         DecidedAt = at;
         DecidedByUserId = decidedByUserId;

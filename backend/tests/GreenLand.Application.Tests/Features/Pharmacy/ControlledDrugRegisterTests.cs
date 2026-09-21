@@ -240,15 +240,19 @@ public class ControlledDrugRegisterTests : IDisposable
         Assert.True(blocked.IsFailure);
         Assert.Equal("ControlledReconciliation.CannotClose", blocked.FirstError.Code);
 
-        // Resolve the variance, then it closes.
+        // Resolve the variance, then it closes. Investigated by somebody other than the person whose
+        // count produced it: the counter cannot close its own discrepancy (spec §47; HIS-099).
         var discrepancy = await _fixture.DbContext.ControlledDrugDiscrepancies.AsNoTracking().SingleAsync();
+        var counterId = _currentUser.UserId;
+        _currentUser.UserId = world.WitnessId;
         var resolveHandler = new DiscrepancyCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
 
         var resolved = await resolveHandler.Handle(
             new ResolveDiscrepancyCommand(discrepancy.Id, world.ResolutionReasonId, "Waste from the night shift was not recorded."),
             CancellationToken.None);
 
-        Assert.True(resolved.IsSuccess);
+        Assert.True(resolved.IsSuccess, resolved.IsFailure ? resolved.FirstError.Message : null);
+        _currentUser.UserId = counterId;
         _fixture.DbContext.ChangeTracker.Clear();
 
         var closed = await close.Handle(new CloseControlledReconciliationCommand(reconciliation.Value), CancellationToken.None);

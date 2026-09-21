@@ -64,6 +64,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./patient-profile/patient-profile.page').then((m) => m.PatientProfilePage),
       },
       {
+        path: 'settings/governance',
+        loadComponent: () => import('./governance/governance.page').then((m) => m.PharmacyGovernancePage),
+      },
+      {
         path: 'settings/credentials',
         loadComponent: () => import('./credentials/credentials.page').then((m) => m.PharmacyCredentialsPage),
       },

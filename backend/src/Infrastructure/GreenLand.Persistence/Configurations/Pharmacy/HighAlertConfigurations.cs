@@ -45,6 +45,8 @@ public sealed class LasaGroupMemberConfiguration : IEntityTypeConfiguration<Lasa
     {
         builder.ToTable("LasaGroupMembers", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.TallManName).HasMaxLength(200);

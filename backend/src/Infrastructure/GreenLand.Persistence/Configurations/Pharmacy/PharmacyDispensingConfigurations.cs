@@ -66,6 +66,8 @@ public sealed class PharmacyVerificationConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("PharmacyVerifications", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.OrderVersion).IsRequired();
@@ -96,6 +98,8 @@ public sealed class VerificationIssueConfiguration : IEntityTypeConfiguration<Ve
     public void Configure(EntityTypeBuilder<VerificationIssue> builder)
     {
         builder.ToTable("VerificationIssues", "pharmacy");
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasKey(x => x.Id);
 

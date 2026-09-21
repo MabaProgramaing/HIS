@@ -27,7 +27,9 @@
     "switchToSystemTheme": "اتباع سمة النظام",
     "switchDensity": "تبديل الكثافة",
     "switchToCompact": "التبديل إلى التباعد المضغوط",
-    "switchToComfortable": "التبديل إلى التباعد المريح"
+    "switchToComfortable": "التبديل إلى التباعد المريح",
+    "error": "الخطأ",
+    "remove": "إزالة"
   },
   "nav": {
     "dashboard": "لوحة المعلومات",
@@ -37,6 +39,7 @@
     "alternatives": "البدائل",
     "substitutionRules": "قواعد الاستبدال",
     "credentials": "من يحق له الصرف",
+    "governance": "الوصول والتكامل",
     "locations": "مواقع الصيدلية",
     "searchPlaceholder": "ابحث في القائمة",
     "searchNoResults": "لا توجد صفحات مطابقة",
@@ -2482,6 +2485,46 @@
       "CredentialWithdrawn": "ترخيص موقوف أو ملغى",
       "EmploymentEnded": "انتهت علاقة العمل",
       "Manual": "إيقاف من المدير"
+    }
+  },
+  "governance": {
+    "title": "من قرأ ماذا، وهل تتحرك الرسائل",
+    "subtitle": "فتح ملف مريض لا يوجد له أمر صيدلاني، وهل تخرج رسائل الصيدلية فعلاً.",
+    "breakGlass": "الوصول الاستثنائي",
+    "breakGlassNotice": "فتح ملف مريض بلا أمر صيدلاني مسموح، ومسجّل، ومحدّد بمدة، ويُراجَع. سجل وصول لا يقرأه أحد يبيح كل شيء.",
+    "who": "من",
+    "reason": "السبب المذكور",
+    "opened": "وقت الفتح",
+    "stillOpen": "ما زال مفتوحاً",
+    "verdict": "الحكم",
+    "chooseVerdict": "اختر",
+    "notePlaceholder": "ماذا تبيّن لك؟",
+    "record": "تسجيل",
+    "reviewed": "تم تسجيل الحكم.",
+    "awaitingReview": "بانتظار المراجعة",
+    "noBreakGlass": "لم يستخدم أحد الوصول الاستثنائي.",
+    "integration": "التكامل",
+    "pending": "بانتظار الإرسال",
+    "failed": "فاشلة",
+    "published": "مُسلّمة",
+    "source": "المصدر",
+    "handled": "المعالَجة",
+    "lastHeard": "آخر استلام",
+    "silent": "لم يُستلم منه شيء",
+    "failures": "الإخفاقات",
+    "event": "الحدث",
+    "attempts": "المحاولات",
+    "loadFailed": "تعذّر تحميل صفحة الحوكمة.",
+    "saveFailed": "تعذّر حفظ الحكم.",
+    "outcomes": {
+      "Appropriate": "مناسب",
+      "Inappropriate": "غير مناسب",
+      "NeedsFollowUp": "يحتاج متابعة"
+    },
+    "health": {
+      "success": "سليم",
+      "warn": "تراكم",
+      "danger": "إخفاق"
     }
   }
 }

@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-099 · Nobody checks their own work, nobody reads a chart unwatched, and every table can say it changed · 2026-09-22
+
+- **Writing the segregation-of-duties matrix as a test found two pairs nothing enforced.** A
+  pharmacist could approve the authorization request they raised, and the person whose count
+  produced a controlled-drug variance could close its own discrepancy. Both are now refused in the
+  domain — the second by threading the counter's id through from the reconciliation — and the test
+  asserts all five pairs the spec names: preparer ≠ releaser, custodian ≠ collection witness,
+  destroyer ≠ destruction witness, requester ≠ approver, counter ≠ investigator.
+- **Two existing tests broke on those rules, and their fixtures were what was wrong.** Both used one
+  person for every role. A hospital has a second person; the fixtures now do too. Named here because
+  **a deployment where one account raises and approves its own restricted-antimicrobial request will
+  start being refused** — which is the point.
+- **The concurrency sweep found more than a grep would.** Three configurations were missing
+  `IsConcurrencyToken` (all three added in HIS-095, HIS-097 and HIS-098 — my own), and a reflection
+  guard over the EF model found **fifteen more tables**, mostly child rows. All eighteen carry a
+  token now. The guard is a test rather than a list, because a list goes stale the moment somebody
+  adds a table — which is exactly how those three got missed. No migration: a concurrency token
+  changes the WHERE clause EF writes, not the schema.
+- **Break-glass, with the three things that make it work.** A reason typed at the moment and long
+  enough to read back; a four-hour window, because a break-glass that does not expire is a
+  permission; and a review list, because an access log nobody reads permits everything. Nobody
+  reviews their own, and any verdict other than "appropriate" needs words somebody can act on.
+- **The trigger is a working relationship, not a facility boundary.** Break-glass is required for a
+  patient with **no pharmacy order at all** — a pharmacist covering another site at night is doing
+  their job, and a pharmacist opening the chart of somebody pharmacy has never dispensed for is the
+  case worth asking about. It is wired into the patient medication profile, so the rule bites where
+  the reading happens.
+- **The task's inbox premise was out of date, and nothing was built for it.** There are no
+  per-feature inboxes to fold together: one shared `inbox.InboxMessages` table and one `IInboxGuard`
+  already serve every pharmacy subscription (`emr`, `hr`, `workflow`), keyed by message id and
+  source. What was missing was visibility, which the diagnostics page now gives: what each source has
+  sent and when it was last heard from, beside the outbox's pending, failed and delivered counts —
+  scoped to pharmacy's own event types, because a pharmacist wants to know whether their charges
+  reached Billing, not how payroll is going.
+- **A live bug from HIS-096, fixed in passing.** The recalls page referenced `common.remove`, which
+  did not exist, so the button rendered a raw translation key. Added, with `common.error`.
+- **What is not built.** The 409 contract: `GlobalExceptionHandler` already turns a
+  `DbUpdateConcurrencyException` into a 409 and the tokens now make it reachable everywhere, but
+  nothing proves it under parallel load — that is HIS-128's proof layer, which this task's sweep was
+  narrowed to feed. Audit export controls are not built (there is no pharmacy audit export to gate).
+  The break-glass dialog is not on the patient profile screen: the gate returns the refusal and the
+  command exists, so opening one is an API call today.
+
+Backend: new `Domain/Entities/Pharmacy/PharmacyBreakGlassAccess.cs` (entity, outcome enum and the
+`BreakGlassRules` pure functions); `Domain/Entities/Pharmacy/ControlledDrugDiscrepancy.cs` and
+`PharmacyAuthorizationRequest.cs` (the two new SoD rules); new
+`Application/Features/Pharmacy/Governance/PharmacyGovernanceFeature.cs` (the break-glass gate, the
+open/review commands, the review list and the diagnostics query);
+`Features/Pharmacy/PatientProfile/PatientMedicationProfileFeature.cs` (the gate at the reading);
+`Features/Pharmacy/ControlledDrugs/ControlledDrugFeature.cs`; eighteen EF configurations across the
+pharmacy schema; new `Persistence/Configurations/Pharmacy/PharmacyBreakGlassAccessConfiguration.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (`pharmacy:break-glass:review`, `pharmacy:diagnostics:read`);
+new `API/Controllers/Pharmacy/PharmacyGovernanceController.cs`; new
+`tests/.../PharmacySegregationOfDutiesTests.cs` and `PharmacyBreakGlassTests.cs`. Migration
+`20260921212914_AddPharmacyBreakGlass`.
+
+Frontend: new `his-pharmacy/src/app/governance/*` (models with the review and health rules mirrored,
+service, page, spec); `shared/pharmacy-nav.component.ts`, `app.routes.ts`,
+`public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~SegregationOfDuties|FullyQualifiedName~BreakGlass|FullyQualifiedName~PharmacyInbox|FullyQualifiedName~Diagnostics"`
+15/15, the whole `~Pharmacy` suite 506/506, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (105 specs).
+
 ## HIS-098 · A licence, not a job title, is what makes dispensing lawful · 2026-09-22
 
 - **Permissions never asked whether the person still held a licence.** HR has known all along —
