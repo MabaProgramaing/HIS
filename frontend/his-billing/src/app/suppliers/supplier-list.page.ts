@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { Supplier } from './supplier.models';
+import { Supplier, SupplierInvoiceAccuracy, SupplierProcurementStatus } from './supplier.models';
 import { SupplierService } from './supplier.service';
 
 @Component({
@@ -22,6 +23,7 @@ import { SupplierService } from './supplier.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -91,6 +93,8 @@ import { SupplierService } from './supplier.service';
                     <th>Email</th>
                     <th>Terms</th>
                     <th>Status</th>
+                    <th>Procurement</th>
+                    <th>Invoice accuracy</th>
                     <th class="supp-page__actions-col">Actions</th>
                   </tr>
                 </ng-template>
@@ -101,7 +105,24 @@ import { SupplierService } from './supplier.service';
                     <td>{{ supplier.email }}</td>
                     <td>{{ supplier.paymentTermsDays }}d</td>
                     <td><p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td>
+                      <p-tag
+                        [severity]="procurementSeverity(supplier.procurementStatus)"
+                        [value]="procurementLabel(supplier.procurementStatus)"
+                        [title]="supplier.procurementStatusReason ?? ''"
+                      />
+                    </td>
+                    <td>{{ accuracyLabel(supplier.id) }}</td>
                     <td class="supp-page__actions-col">
+                      @if (supplier.procurementStatus !== 'Approved') {
+                        <p-button severity="secondary" [text]="true" label="Approve" (onClick)="approve(supplier)" />
+                      }
+                      @if (supplier.procurementStatus !== 'OnHold') {
+                        <p-button severity="warn" [text]="true" label="Hold" (onClick)="openStatus(supplier, 'OnHold')" />
+                      }
+                      @if (supplier.procurementStatus !== 'Blacklisted') {
+                        <p-button severity="danger" [text]="true" label="Blacklist" (onClick)="openStatus(supplier, 'Blacklisted')" />
+                      }
                       <p-button severity="secondary" [text]="true" [label]="supplier.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(supplier)" />
                     </td>
                   </tr>
@@ -111,6 +132,33 @@ import { SupplierService } from './supplier.service';
           </p-card>
         </div>
       </div>
+
+      <p-dialog
+        [header]="statusTarget()?.status === 'Blacklisted' ? 'Blacklist supplier' : 'Put supplier on hold'"
+        [modal]="true"
+        [visible]="statusTarget() !== null"
+        (visibleChange)="!$event && closeStatus()"
+        [style]="{ width: '30rem' }"
+      >
+        @if (statusTarget(); as target) {
+          <p class="supp-page__dialog-note">
+            {{ target.supplier.name }} will no longer be able to have new invoices raised or payments made until it is approved again.
+          </p>
+          <label class="supp-page__field">
+            <span>Reason <span class="supp-page__required" aria-hidden="true">*</span></span>
+            <textarea pInputText rows="3" maxlength="500" [value]="statusReason()" (input)="statusReason.set($any($event.target).value)"></textarea>
+          </label>
+          <div class="supp-page__form-actions">
+            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeStatus()" />
+            <p-button
+              [severity]="target.status === 'Blacklisted' ? 'danger' : 'primary'"
+              [label]="target.status === 'Blacklisted' ? 'Blacklist' : 'Put on hold'"
+              [disabled]="!statusReason().trim()"
+              (onClick)="confirmStatus()"
+            />
+          </div>
+        }
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './supplier-list.page.scss',
@@ -124,6 +172,9 @@ export class SupplierListPage {
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
+  protected readonly accuracy = signal<Record<string, SupplierInvoiceAccuracy>>({});
+  protected readonly statusTarget = signal<{ supplier: Supplier; status: SupplierProcurementStatus } | null>(null);
+  protected readonly statusReason = signal('');
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -188,7 +239,63 @@ export class SupplierListPage {
     });
   }
 
+  protected procurementLabel(status: SupplierProcurementStatus): string {
+    return status === 'OnHold' ? 'On hold' : status;
+  }
+
+  protected procurementSeverity(status: SupplierProcurementStatus): 'success' | 'warn' | 'danger' {
+    return status === 'Approved' ? 'success' : status === 'OnHold' ? 'warn' : 'danger';
+  }
+
+  protected accuracyLabel(supplierId: string): string {
+    const row = this.accuracy()[supplierId];
+
+    if (!row || row.accuracyPercent === null) {
+      return '—';
+    }
+
+    return `${row.accuracyPercent}% (${row.cleanMatches}/${row.linked})`;
+  }
+
+  protected openStatus(supplier: Supplier, status: SupplierProcurementStatus): void {
+    this.statusReason.set('');
+    this.statusTarget.set({ supplier, status });
+  }
+
+  protected closeStatus(): void {
+    this.statusTarget.set(null);
+  }
+
+  protected confirmStatus(): void {
+    const target = this.statusTarget();
+    const reason = this.statusReason().trim();
+
+    if (!target || !reason) {
+      return;
+    }
+
+    this.applyStatus(target.supplier, target.status, reason, () => this.closeStatus());
+  }
+
+  protected approve(supplier: Supplier): void {
+    this.applyStatus(supplier, 'Approved', null);
+  }
+
+  private applyStatus(supplier: Supplier, status: SupplierProcurementStatus, reason: string | null, done?: () => void): void {
+    this.supplierService.setProcurementStatus(supplier.id, { status, reason }).subscribe({
+      next: () => {
+        this.toastService.success(status === 'Approved' ? 'Supplier approved.' : `Supplier ${this.procurementLabel(status).toLowerCase()}.`);
+        done?.();
+        this.loadSuppliers();
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
+  }
+
   private loadSuppliers(): void {
     this.supplierService.list(this.showInactive()).subscribe((suppliers) => this.suppliers.set(suppliers));
+    this.supplierService.invoiceAccuracy().subscribe((rows) =>
+      this.accuracy.set(Object.fromEntries(rows.map((row) => [row.supplierId, row]))),
+    );
   }
 }

@@ -21,6 +21,13 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
         if (!supplier.IsActive)
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InactiveSupplier", "The specified supplier is deactivated."));
 
+        if (supplier.ProcurementStatus != SupplierProcurementStatus.Approved)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "PurchaseInvoice.SupplierNotApproved",
+                $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
+        }
+
         var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
             .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 

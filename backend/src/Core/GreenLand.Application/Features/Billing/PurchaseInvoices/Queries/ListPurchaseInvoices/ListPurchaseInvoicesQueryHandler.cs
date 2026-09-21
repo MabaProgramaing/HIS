@@ -19,14 +19,36 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
         // Order before projecting to the DTO -- EF can't translate an OrderBy over a member of a
         // record just constructed in the same query (the AR equivalent of this handler shipped with
         // that bug; ordering the raw entity here avoids repeating it).
-        var invoices = await query
+        var rows = await query
             .OrderByDescending(i => i.InvoiceDate)
             .ThenByDescending(i => i.Number)
-            .Join(dbContext.BillingSuppliers.AsNoTracking(), i => i.SupplierId, s => s.Id, (i, s) => new PurchaseInvoiceDto(
-                i.Id, i.Number, i.SupplierId, s.Code, s.Name, i.FiscalPeriodId, i.InvoiceDate, i.Description,
-                i.PayableAccountId, i.ExpenseAccountId, i.Amount, i.AmountPaid, i.AmountCredited, i.Amount - i.AmountPaid - i.AmountCredited,
-                i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.PurchaseInvoiceReferenceId))
+            .Join(dbContext.BillingSuppliers.AsNoTracking(), i => i.SupplierId, s => s.Id, (i, s) => new { Invoice = i, Supplier = s })
             .ToListAsync(cancellationToken);
+
+        var referenceIds = rows
+            .Where(r => r.Invoice.PurchaseInvoiceReferenceId is not null)
+            .Select(r => r.Invoice.PurchaseInvoiceReferenceId!.Value)
+            .Distinct()
+            .ToList();
+
+        var references = referenceIds.Count == 0
+            ? []
+            : await dbContext.PurchaseInvoiceReferences.AsNoTracking()
+                .Where(r => referenceIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, cancellationToken);
+
+        var invoices = rows.Select(r =>
+        {
+            var i = r.Invoice;
+            var reference = i.PurchaseInvoiceReferenceId is { } id && references.TryGetValue(id, out var found) ? found : null;
+            var match = PurchaseMatchPolicy.Evaluate(i, reference);
+
+            return new PurchaseInvoiceDto(
+                i.Id, i.Number, i.SupplierId, r.Supplier.Code, r.Supplier.Name, i.FiscalPeriodId, i.InvoiceDate, i.Description,
+                i.PayableAccountId, i.ExpenseAccountId, i.Amount, i.AmountPaid, i.AmountCredited, i.Amount - i.AmountPaid - i.AmountCredited,
+                i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.PurchaseInvoiceReferenceId,
+                match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy);
+        }).ToList();
 
         return Result.Success<IReadOnlyList<PurchaseInvoiceDto>>(invoices);
     }

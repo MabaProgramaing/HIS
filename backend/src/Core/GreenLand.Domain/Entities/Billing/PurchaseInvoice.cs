@@ -35,6 +35,18 @@ public sealed class PurchaseInvoice : AuditableEntity
     /// line items yet -- see the class doc on why per-line matching itself is out of scope).</summary>
     public Guid? PurchaseInvoiceReferenceId { get; private set; }
 
+    /// <summary>
+    /// Why a person with the authority accepted a three-way-match variance and let the invoice post
+    /// anyway (spec §21). Null when the match was clean or there was nothing to match against.
+    /// </summary>
+    public string? MatchOverrideReason { get; private set; }
+
+    public string? MatchOverriddenBy { get; private set; }
+
+    public DateTimeOffset? MatchOverriddenAt { get; private set; }
+
+    public bool IsMatchOverridden => MatchOverriddenAt is not null;
+
     public decimal Amount { get; private set; }
 
     public PurchaseInvoiceStatus Status { get; private set; }
@@ -119,6 +131,35 @@ public sealed class PurchaseInvoice : AuditableEntity
 
         PurchaseInvoiceReferenceId = purchaseInvoiceReferenceId;
         ExpenseAccountId = goodsReceivedNotInvoicedAccountId;
+
+        // An override accepted a specific match; a different receipt is a different match.
+        MatchOverrideReason = null;
+        MatchOverriddenBy = null;
+        MatchOverriddenAt = null;
+    }
+
+    /// <summary>
+    /// Records that the variance against the goods receipt was reviewed and accepted. Only a linked Draft
+    /// has a match to override, and the reason is mandatory: this is the audit trail for paying more than
+    /// (or for less than) what was ordered and received.
+    /// </summary>
+    public void OverrideMatch(string reason, string overriddenBy, DateTimeOffset at)
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot override the match on an invoice in {Status} status -- it must still be Draft.");
+
+        if (PurchaseInvoiceReferenceId is null)
+            throw new InvalidOperationException("The invoice is not linked to a goods receipt, so there is no match to override.");
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reason is required to override a match variance.", nameof(reason));
+
+        if (string.IsNullOrWhiteSpace(overriddenBy))
+            throw new ArgumentException("Who overrode the match is required.", nameof(overriddenBy));
+
+        MatchOverrideReason = reason.Trim();
+        MatchOverriddenBy = overriddenBy.Trim();
+        MatchOverriddenAt = at;
     }
 
     public void MarkPosted(Guid journalEntryId)

@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -15,7 +16,13 @@ import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
-import { PurchaseInvoice, PurchaseInvoiceStatus, SupplierDebitNote, UnlinkedPurchaseInvoiceReference } from './purchase-invoice.models';
+import {
+  PurchaseInvoice,
+  PurchaseInvoiceStatus,
+  PurchaseMatchOutcome,
+  SupplierDebitNote,
+  UnlinkedPurchaseInvoiceReference,
+} from './purchase-invoice.models';
 import { PurchaseInvoiceService } from './purchase-invoice.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,6 +42,7 @@ function today(): string {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DialogModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -181,6 +189,7 @@ function today(): string {
                   <th>Balance</th>
                   <th>Status</th>
                   <th>Goods Receipt</th>
+                  <th>Match</th>
                   <th class="pinv-page__actions-col">Actions</th>
                 </tr>
               </ng-template>
@@ -219,9 +228,30 @@ function today(): string {
                       <span>—</span>
                     }
                   </td>
+                  <td>
+                    @if (invoice.matchOutcome === 'NotApplicable') {
+                      <span>—</span>
+                    } @else {
+                      <p-tag
+                        [severity]="matchSeverity(invoice.matchOutcome)"
+                        [value]="matchLabel(invoice.matchOutcome)"
+                        [title]="matchTooltip(invoice)"
+                      />
+                    }
+                  </td>
                   <td class="pinv-page__actions-col">
                     @if (invoice.status === 'Draft') {
-                      <p-button severity="secondary" [text]="true" label="Post" (onClick)="post(invoice)" />
+                      @if (invoice.matchOutcome === 'Variance') {
+                        <p-button severity="warn" [text]="true" label="Override match" (onClick)="openOverride(invoice)" />
+                      }
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        label="Post"
+                        [disabled]="invoice.matchOutcome === 'Variance'"
+                        [title]="invoice.matchOutcome === 'Variance' ? 'Resolve or override the three-way-match variance first.' : ''"
+                        (onClick)="post(invoice)"
+                      />
                       <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancelInvoice(invoice)" />
                     }
                     @if (invoice.status === 'Posted') {
@@ -234,6 +264,35 @@ function today(): string {
           }
         </p-card>
       </div>
+
+      <p-dialog
+        header="Override three-way-match variance"
+        [modal]="true"
+        [visible]="overrideTarget() !== null"
+        (visibleChange)="!$event && closeOverride()"
+        [style]="{ width: '32rem' }"
+      >
+        @if (overrideTarget(); as target) {
+          <p class="pinv-page__override-detail">{{ target.number }}: {{ target.matchDetail }}</p>
+          <label class="pinv-page__field">
+            <span>Why is this variance acceptable? <span class="pinv-page__required">*</span></span>
+            <textarea
+              pInputText
+              rows="3"
+              maxlength="500"
+              [value]="overrideReason()"
+              (input)="overrideReason.set($any($event.target).value)"
+            ></textarea>
+          </label>
+          <p class="pinv-page__override-note">
+            This is recorded against the invoice with your name. You cannot override an invoice you created.
+          </p>
+          <div class="pinv-page__form-actions">
+            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeOverride()" />
+            <p-button label="Accept variance" [disabled]="!overrideReason().trim()" (onClick)="confirmOverride()" />
+          </div>
+        }
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './purchase-invoice-list.page.scss',
@@ -265,6 +324,9 @@ export class PurchaseInvoiceListPage {
 
   protected readonly unlinkedGoodsReceipts = signal<UnlinkedPurchaseInvoiceReference[]>([]);
   private readonly pendingReferenceSelections = signal<Record<string, string>>({});
+
+  protected readonly overrideTarget = signal<PurchaseInvoice | null>(null);
+  protected readonly overrideReason = signal('');
 
   protected readonly debitNoteForm = this.formBuilder.nonNullable.group({
     invoiceId: [null as string | null, Validators.required],
@@ -403,6 +465,67 @@ export class PurchaseInvoiceListPage {
           this.creating.set(false);
         },
       });
+  }
+
+  protected matchLabel(outcome: PurchaseMatchOutcome): string {
+    switch (outcome) {
+      case 'Clean':
+        return 'Matched';
+      case 'Variance':
+        return 'Variance';
+      case 'Overridden':
+        return 'Overridden';
+      default:
+        return '';
+    }
+  }
+
+  protected matchSeverity(outcome: PurchaseMatchOutcome): 'success' | 'danger' | 'warn' | 'secondary' {
+    switch (outcome) {
+      case 'Clean':
+        return 'success';
+      case 'Variance':
+        return 'danger';
+      case 'Overridden':
+        return 'warn';
+      default:
+        return 'secondary';
+    }
+  }
+
+  protected matchTooltip(invoice: PurchaseInvoice): string {
+    if (invoice.matchOutcome === 'Overridden') {
+      return `Accepted by ${invoice.matchOverriddenBy}: ${invoice.matchOverrideReason}. ${invoice.matchDetail ?? ''}`.trim();
+    }
+
+    return invoice.matchDetail ?? 'The invoice agrees with what was ordered, accepted and invoiced.';
+  }
+
+  protected openOverride(invoice: PurchaseInvoice): void {
+    this.overrideReason.set('');
+    this.overrideTarget.set(invoice);
+  }
+
+  protected closeOverride(): void {
+    this.overrideTarget.set(null);
+  }
+
+  protected confirmOverride(): void {
+    const target = this.overrideTarget();
+    const reason = this.overrideReason().trim();
+
+    if (!target || !reason) {
+      return;
+    }
+
+    this.purchaseInvoiceService.overrideMatch(target.id, { reason }).subscribe({
+      next: () => {
+        this.toastService.success('Variance accepted. The invoice can now be posted.');
+        this.closeOverride();
+        this.loadInvoices();
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
   }
 
   protected post(invoice: PurchaseInvoice): void {

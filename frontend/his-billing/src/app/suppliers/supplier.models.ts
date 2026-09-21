@@ -5,6 +5,29 @@ export interface Supplier {
   email: string | null;
   paymentTermsDays: number;
   isActive: boolean;
+  procurementStatus: SupplierProcurementStatus;
+  procurementStatusReason: string | null;
+}
+
+/** Whether the business is currently willing to buy from, and pay, a supplier (spec §122). */
+export type SupplierProcurementStatus = 'Approved' | 'OnHold' | 'Blacklisted';
+
+export interface SetProcurementStatusRequest {
+  status: SupplierProcurementStatus;
+  reason: string | null;
+}
+
+/** Spec §123 Invoice Accuracy: how often what a supplier bills agrees with what they delivered. */
+export interface SupplierInvoiceAccuracy {
+  supplierId: string;
+  supplierCode: string;
+  supplierName: string;
+  invoicesConsidered: number;
+  linked: number;
+  cleanMatches: number;
+  overridden: number;
+  openVariances: number;
+  accuracyPercent: number | null;
 }
 
 export interface CreateSupplierRequest {

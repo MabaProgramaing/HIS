@@ -88,3 +88,15 @@
   align-items: center;
   gap: var(--gl-space-2);
 }
+
+.pinv-page__override-detail {
+  margin: 0 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.pinv-page__override-note {
+  margin: var(--gl-space-2) 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

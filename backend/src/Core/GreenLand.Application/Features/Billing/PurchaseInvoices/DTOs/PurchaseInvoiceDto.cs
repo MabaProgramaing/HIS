@@ -20,4 +20,8 @@ public sealed record PurchaseInvoiceDto(
     PurchaseInvoiceStatus Status,
     Guid? JournalEntryId,
     Guid? VoidJournalEntryId,
-    Guid? PurchaseInvoiceReferenceId);
+    Guid? PurchaseInvoiceReferenceId,
+    string MatchOutcome,
+    string? MatchDetail,
+    string? MatchOverrideReason,
+    string? MatchOverriddenBy);

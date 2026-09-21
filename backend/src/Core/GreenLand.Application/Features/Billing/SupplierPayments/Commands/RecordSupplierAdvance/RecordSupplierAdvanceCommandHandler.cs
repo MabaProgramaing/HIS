@@ -23,6 +23,13 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
         if (!supplier.IsActive)
             return Result.Failure<Guid>(Error.Validation("SupplierAdvance.InactiveSupplier", "The specified supplier is deactivated."));
 
+        if (supplier.ProcurementStatus != SupplierProcurementStatus.Approved)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierAdvance.SupplierNotApproved",
+                $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
+        }
+
         var cashAccount = await dbContext.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
 
         if (cashAccount is null || !cashAccount.IsPostingAccount || !cashAccount.IsActive)

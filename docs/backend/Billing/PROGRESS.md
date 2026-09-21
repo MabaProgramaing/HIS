@@ -57,7 +57,7 @@ Confirmed by direct codebase inventory:
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; a `PurchaseInvoice` can now also link to one of Inventory's own `PurchaseInvoiceReference` three-way-match records and clear the GRNI liability that record's receipt accrued (see Step 10's own row and the "GRNI Clearing" vertical slice below); still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
 | 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | **In Progress** — a concurrent Inventory-side effort landed `InventoryPostingAccountMap` (facility-overridable GL account mapping by posting purpose) and `InventoryCostToJournalHandler` (a Billing-side handler reacting to Inventory's own `Inventory.Cost.Posted.v1` event, posting Dr Inventory Asset/Cr GRNI on receipt, Dr Consumption Expense/Cr Inventory Asset on issue); this session found and fixed two defects that had kept that bridge from ever actually firing in practice (see "Bug fixes" below) and built GRNI Clearing on top of it (see "Vertical slice" below) — §129-131's broader Inventory Valuation (FIFO/Weighted Average selection, Landed Cost, Cycle Count variance posting) not built |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
-| 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
+| 12 | Purchasing | §20-21, §122-123, §185 | **In Progress** -- Inventory owns the front half of the purchasing workflow (`PurchaseRequisition`, quotations, `PurchaseOrder` and its approval, goods receipt, the three-way-match data and tolerances, supplier scorecard), so Billing deliberately builds none of it (a Billing-namespaced `PurchaseOrder` collided at compile time on 2026-08-28 and was reverted). What Billing owns is enforcement and the money side, now built: **§21 three-way-match enforcement** -- a purchase invoice linked to a goods receipt cannot post while the match has a quantity/price variance, is unmatched, or was keyed for a different sum than the captured supplier invoice, unless a person with `billing:purchase-invoices:override-match` (a different person from whoever created the invoice) accepts it with a recorded reason; tolerances come from the reference itself. **§122 procurement controls** -- a supplier can be Approved / On hold / Blacklisted (reason required); anything other than Approved blocks new invoices, posting of drafts, payments and advances. **§123 invoice accuracy** -- per supplier, the share of goods-received invoices that matched cleanly. Not built: §20's RFQ/quotation comparison and PO approval on the Billing side (Inventory's), approval limits/purchase limits, budget validation when posting a purchase invoice, and §185 purchase-return accounting beyond what the inventory bridge already does (receipt void/supplier return reverse GRNI) -- no automatic debit note from a supplier return |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
@@ -2937,6 +2937,61 @@ account resolution (`PurchaseInvoice` has no facility concept of its own — cen
 any write-back to `PurchaseInvoiceReference` itself (read-only from Billing's side, consistent with its
 own documented "Inventory doesn't own posting state" design).
 
+## Vertical slice done end-to-end: Purchasing Controls (§21 / §122 / §123)
+
+Step 12 was "Not Started from Billing's side" because Inventory already owns a real purchasing pipeline and
+the earlier attempt to build a Billing one collided with it. On sign-off to proceed, the question that
+mattered was what Billing genuinely owns: not the workflow (requisition -> quotation -> PO -> receipt, all
+Inventory's) but the *controls on the money leaving*. Reading §20-21 and §122-123 against what exists showed
+that three-way matching was computed by Inventory and then ignored -- `PurchaseInvoiceReference.MatchStatus`
+and its tolerances existed, yet an invoice with a variance posted and paid like any other.
+
+- **Three-way-match enforcement (§21).** `PurchaseMatchPolicy` turns a linked invoice plus its
+  `PurchaseInvoiceReference` into Clean / Variance / Overridden (NotApplicable when there is no goods
+  receipt: a service or expense purchase has nothing to match). Variance = the reference is Unmatched or
+  flagged for quantity/price beyond *its own* tolerances (they are supplier/contract terms, so they live on the
+  reference), **or** the invoice was keyed for a different sum than the captured supplier invoice beyond the
+  reference's price tolerance -- nothing else stopped a Draft being keyed for a different amount than the invoice
+  it claims to record. `PostPurchaseInvoiceCommandHandler` refuses a Variance invoice (409
+  `PurchaseInvoice.MatchVariance`, detail says what differs). Because payment requires a Posted invoice, this
+  also gates "prevent payment" without a second check. A missing reference counts as a variance, never a pass.
+- **Override, with accountability.** `PUT /purchase-invoices/{id}/override-match` (own permission
+  `billing:purchase-invoices:override-match`, separate from posting) records reason, who and when on the invoice.
+  Segregation of duties (§103): the invoice's creator cannot override it (403). Only a linked Draft with an
+  unresolved variance can be overridden; re-linking to a different receipt clears the override, since it accepted
+  one specific match. An overridden invoice still shows "Overridden" with the reason, so the exception stays
+  visible after it posts.
+- **Supplier procurement controls (§122).** `Supplier.ProcurementStatus` {Approved, OnHold, Blacklisted} with a
+  mandatory reason for the latter two, deliberately separate from `IsActive` (retire the record) -- a hold is a
+  live relationship with a temporary stop. Everything defaults to Approved so nothing existing changes. Not
+  Approved blocks creating an invoice, posting an already-keyed draft (a hold placed afterwards still bites),
+  supplier payments and supplier advances. `PUT /suppliers/{id}/procurement-status`, own permission
+  `billing:suppliers:set-status`.
+- **Invoice accuracy (§123).** `GET /suppliers/invoice-accuracy`: per supplier, invoices considered, matched,
+  clean / overridden / open variances, and accuracy % = clean over matched. A supplier with nothing to match gets
+  `null`, not 0% (no data is not the same as always wrong). Cancelled invoices are excluded.
+- **Frontend.** Purchase Invoices gains a Match column (Matched / Variance / Overridden, tooltip with the
+  detail or the override reason and who), an Override match action with a reason dialog, and Post disabled while a
+  variance is unresolved. Suppliers gains Procurement and Invoice accuracy columns, Hold / Blacklist (reason
+  dialog) / Approve actions, and the reason as a tooltip.
+- **Migration** `AddPurchasingControls` (six additive columns; existing suppliers default to Approved).
+- **Verified for real.** Domain 1720/1720 (15 new); Application tests for the policy (pure), each gate through
+  the real handlers, override rules incl. SoD/clean/unlinked/twice/posted/re-link, supplier holds across create /
+  post / pay, the status command and its validator, and accuracy counting (30+ new); the existing GRNI tests now
+  record a clean match, which is precisely the behaviour change. **Live against the running API:** Inventory
+  computed `VarianceBoth` for a 10-unit receipt with 8 accepted invoiced at 200 vs 160; posting was refused
+  (409), the creator's own override refused (403), a storekeeper without the permission refused (403), a second
+  authorized user's override recorded and the invoice then posted Dr GRNI 200 / Cr Payable 200; a hold without a
+  reason 400, with a reason it blocked a new invoice ("Supplier 'SUP-ACME' is OnHold: Under audit review"), and
+  approving lifted it; accuracy read 66.7% (2 clean of 3). **In the browser** as a second authorized user:
+  Match column and tags, the override dialog (Accept disabled until a reason is typed) turning a Variance row into
+  Overridden with Post enabled, and Hold (reason required) / Approve on the Suppliers page.
+
+**Not** part of this slice: approval limits and purchase limits (§122), budget validation when posting a
+purchase invoice (Budget Control still only gates `PostJournalEntryCommand`; invoice posting builds its own entry
+and bypasses it), automatic supplier debit notes from a supplier return (§185), duplicate supplier invoice
+detection (§102), and any RFQ/quotation/PO screen on the Billing side (Inventory's).
+
 ## Session log
 
 ### 2026-08-25
@@ -4781,3 +4836,18 @@ own documented "Inventory doesn't own posting state" design).
   **Still open:** no UI for either endpoint yet; replay loads all Published cost events each run (fine at
   current volume, worth an indexed query later); two replays racing each other could double-book -- run one
   at a time.
+- **Sign-off received to start the two unstarted roadmap steps (12 Purchasing, 19 Integrations)**, which also
+  settles the two questions previously held back (Inventory ownership; the credential-adjacent scope of
+  Integrations). Step 12 built and verified first -- see "Purchasing Controls" above. Step 19 is next: webhooks
+  for Billing events, client applications / API keys, and Billing notifications through the existing in-app
+  notification service (nothing for API keys or webhooks exists in the codebase yet).
+- **Incident, recovered: a migration command destroyed a committed migration and dropped a live column.** While
+  generating `AddPurchasingControls` I used `dotnet ef migrations remove --force --no-build` to discard a
+  throwaway probe. With `--no-build` EF reads the *old* compiled assembly, which did not contain the probe, so it
+  removed the last migration that assembly knew of -- the committed `AddPurchaseInvoiceGoodsReceiptLink` --
+  deleted its files, reverted the snapshot, and (`--force`) ran its `Down` against the dev database, dropping
+  `PurchaseInvoiceReferenceId` and its data. Restored the files and snapshot from git, regenerated the new
+  migration with a proper build, re-applied both, and re-set the two invoice links (their IDs were recorded in
+  this log's earlier steps). No committed work was lost. Rule adopted: never `--no-build` with EF migration
+  commands; treat `migrations remove --force` as a destructive database operation.
+

@@ -6,6 +6,7 @@ import {
   CreatePurchaseInvoiceRequest,
   IssueSupplierDebitNoteRequest,
   LinkGoodsReceiptRequest,
+  OverrideMatchRequest,
   PurchaseInvoice,
   SupplierDebitNote,
   UnlinkedPurchaseInvoiceReference,
@@ -53,5 +54,9 @@ export class PurchaseInvoiceService {
 
   cancelDebitNote(debitNoteId: string, request: CancelSupplierDebitNoteRequest, idempotencyKey: string): Observable<{ reversalJournalEntryId: string }> {
     return this.apiClient.post<{ reversalJournalEntryId: string }>(`/billing/purchase-invoices/debit-notes/${debitNoteId}/cancel`, request, idempotencyKey);
+  }
+
+  overrideMatch(id: string, request: OverrideMatchRequest): Observable<void> {
+    return this.apiClient.put<void>(`/billing/purchase-invoices/${id}/override-match`, request);
   }
 }

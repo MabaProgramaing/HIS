@@ -18,7 +18,9 @@ public sealed class ListSuppliersQueryHandler(IApplicationDbContext dbContext)
 
         var suppliers = await query
             .OrderBy(s => s.Code)
-            .Select(s => new SupplierDto(s.Id, s.Code, s.Name, s.Email, s.PaymentTermsDays, s.IsActive))
+            .Select(s => new SupplierDto(
+                s.Id, s.Code, s.Name, s.Email, s.PaymentTermsDays, s.IsActive,
+                s.ProcurementStatus.ToString(), s.ProcurementStatusReason))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<SupplierDto>>(suppliers);

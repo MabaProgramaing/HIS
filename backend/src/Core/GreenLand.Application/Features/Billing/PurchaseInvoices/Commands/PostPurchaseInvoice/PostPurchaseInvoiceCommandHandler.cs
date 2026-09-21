@@ -22,6 +22,30 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
         if (invoice is null)
             return Result.Failure(Error.NotFound("PurchaseInvoice.NotFound", $"Purchase invoice '{request.Id}' was not found."));
 
+        var supplier = await dbContext.BillingSuppliers.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == invoice.SupplierId, cancellationToken);
+
+        if (supplier is not null && supplier.ProcurementStatus != SupplierProcurementStatus.Approved)
+        {
+            return Result.Failure(Error.Validation(
+                "PurchaseInvoice.SupplierNotApproved",
+                $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
+        }
+
+        var reference = invoice.PurchaseInvoiceReferenceId is { } referenceId
+            ? await dbContext.PurchaseInvoiceReferences.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == referenceId, cancellationToken)
+            : null;
+
+        var match = PurchaseMatchPolicy.Evaluate(invoice, reference);
+
+        if (!match.MayPost)
+        {
+            return Result.Failure(Error.Conflict(
+                "PurchaseInvoice.MatchVariance",
+                $"The three-way match failed and has not been overridden. {match.Detail}"));
+        }
+
         var baseCurrency = await dbContext.Currencies.AsNoTracking()
             .FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 

@@ -12,6 +12,10 @@ export interface PurchaseInvoice {
   payableAccountId: string;
   expenseAccountId: string;
   purchaseInvoiceReferenceId: string | null;
+  matchOutcome: PurchaseMatchOutcome;
+  matchDetail: string | null;
+  matchOverrideReason: string | null;
+  matchOverriddenBy: string | null;
   amount: number;
   amountPaid: number;
   amountCredited: number;
@@ -19,6 +23,13 @@ export interface PurchaseInvoice {
   status: PurchaseInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
+}
+
+/** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
+export type PurchaseMatchOutcome = 'NotApplicable' | 'Clean' | 'Variance' | 'Overridden';
+
+export interface OverrideMatchRequest {
+  reason: string;
 }
 
 export type InvoiceMatchStatus = 'Unmatched' | 'Matched' | 'VarianceQuantity' | 'VariancePrice' | 'VarianceBoth';

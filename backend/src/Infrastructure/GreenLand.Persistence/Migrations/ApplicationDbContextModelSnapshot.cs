@@ -2263,6 +2263,17 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("MatchOverriddenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MatchOverriddenBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("MatchOverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -2740,6 +2751,20 @@ namespace GreenLand.Persistence.Migrations
 
                     b.Property<int>("PaymentTermsDays")
                         .HasColumnType("integer");
+
+                    b.Property<string>("ProcurementStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Approved");
+
+                    b.Property<DateTimeOffset?>("ProcurementStatusChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProcurementStatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()

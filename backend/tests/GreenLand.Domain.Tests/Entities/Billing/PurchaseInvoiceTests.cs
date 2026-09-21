@@ -292,4 +292,62 @@ public class PurchaseInvoiceTests
 
         Assert.Throws<ArgumentException>(() => invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.Empty));
     }
+
+    [Fact]
+    public void OverrideMatch_LinkedDraft_RecordsReasonWhoAndWhen()
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        var at = new DateTimeOffset(2026, 9, 21, 10, 0, 0, TimeSpan.Zero);
+
+        invoice.OverrideMatch("  short shipment, credit agreed  ", "manager", at);
+
+        Assert.True(invoice.IsMatchOverridden);
+        Assert.Equal("short shipment, credit agreed", invoice.MatchOverrideReason);
+        Assert.Equal("manager", invoice.MatchOverriddenBy);
+        Assert.Equal(at, invoice.MatchOverriddenAt);
+    }
+
+    [Fact]
+    public void OverrideMatch_NotLinked_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.OverrideMatch("reason", "manager", DateTimeOffset.UtcNow));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void OverrideMatch_WithoutAReason_Throws(string reason)
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Throws<ArgumentException>(() => invoice.OverrideMatch(reason, "manager", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void OverrideMatch_AlreadyPosted_Throws()
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() => invoice.OverrideMatch("reason", "manager", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void LinkToGoodsReceipt_ADifferentReceipt_ClearsAnEarlierOverride()
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        invoice.OverrideMatch("reason", "manager", DateTimeOffset.UtcNow);
+
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.False(invoice.IsMatchOverridden);
+        Assert.Null(invoice.MatchOverrideReason);
+        Assert.Null(invoice.MatchOverriddenBy);
+    }
 }

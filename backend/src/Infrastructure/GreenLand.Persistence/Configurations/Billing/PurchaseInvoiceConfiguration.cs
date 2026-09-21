@@ -28,6 +28,9 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.HasOne<GreenLand.Domain.Entities.Billing.Supplier>().WithMany().HasForeignKey(i => i.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(i => i.MatchOverrideReason).HasMaxLength(500);
+        builder.Property(i => i.MatchOverriddenBy).HasMaxLength(256);
+
         builder.HasOne<PurchaseInvoiceReference>().WithMany().HasForeignKey(i => i.PurchaseInvoiceReferenceId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(i => i.Number).IsUnique();

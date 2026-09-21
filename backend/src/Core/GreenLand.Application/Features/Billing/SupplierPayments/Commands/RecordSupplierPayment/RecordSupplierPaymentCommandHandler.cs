@@ -21,6 +21,13 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
         if (!supplier.IsActive)
             return Result.Failure<Guid>(Error.Validation("SupplierPayment.InactiveSupplier", "The specified supplier is deactivated."));
 
+        if (supplier.ProcurementStatus != SupplierProcurementStatus.Approved)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierPayment.SupplierNotApproved",
+                $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
+        }
+
         var cashAccount = await dbContext.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
 

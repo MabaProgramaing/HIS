@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelSup
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.IssueSupplierDebitNote;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.LinkPurchaseInvoiceToGoodsReceipt;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.OverridePurchaseInvoiceMatch;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.PostPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.VoidPurchaseInvoice;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Queries.ListPurchaseInvoices;
@@ -72,7 +73,25 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Accepts a three-way-match variance so the invoice may post. Needs its own permission, and cannot be
+    /// done by whoever created the invoice.
+    /// </summary>
+    [HttpPut("{id:guid}/override-match")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> OverrideMatch(Guid id, [FromBody] OverrideMatchRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new OverridePurchaseInvoiceMatchCommand(id, request.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     public sealed record LinkGoodsReceiptRequest(Guid PurchaseInvoiceReferenceId);
+
+    public sealed record OverrideMatchRequest(string Reason);
 
     /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Expense, Cr Payable).</summary>
     [HttpPut("{id:guid}/post")]
