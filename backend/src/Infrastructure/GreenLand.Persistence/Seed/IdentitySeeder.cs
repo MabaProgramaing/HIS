@@ -600,6 +600,9 @@ public static class IdentitySeeder
         ("pharmacy:stock:read", "View real-time medication availability by pharmacy location (available, reserved, quarantined, damaged, expired, in transit), eligible lots, alternative locations and the low-stock, near-expiry and stock-out worklists -- read only; on-hand quantities are Inventory's to edit."),
         ("pharmacy:cds:read", "View how each kind of decision-support finding is presented here, and which rules judged a verification."),
         ("pharmacy:cds:govern", "Set how severe each kind of decision-support finding is treated as, and whether it interrupts the pharmacist."),
+        ("pharmacy:stewardship:read", "View the antimicrobial stewardship worklist, the courses behind it and the utilization dashboard."),
+        ("pharmacy:stewardship:record", "Record an antimicrobial course -- indication, culture, planned duration -- and stop one with a coded reason."),
+        ("pharmacy:stewardship:govern", "Set the stewardship policy: which antimicrobial levels need approval, the review interval and the duration ceiling."),
         ("pharmacy:dose-calculations:read", "View the dose-safety calculations recorded against an order: the inputs, the method, and what the limits said."),
         ("pharmacy:dose-calculations:record", "Run and record a dose-safety calculation -- renal function, paediatric limits and infusion rate -- against an order."),
         ("pharmacy:parameter-policy:govern", "Set how old a weight or a laboratory result may be per risk class, whether a stale one may be overridden, and which renal equation is used."),
@@ -866,6 +869,7 @@ public static class IdentitySeeder
              "pharmacy:authorizations:emergency-override",
              "pharmacy:high-alert:read", "pharmacy:cds:read",
              "pharmacy:dose-calculations:read", "pharmacy:dose-calculations:record",
+             "pharmacy:stewardship:read", "pharmacy:stewardship:record",
              "pharmacy:dispense:label",
              "pharmacy:returns:read", "pharmacy:returns:record",
              "pharmacy:interventions:read", "pharmacy:interventions:record",
@@ -933,6 +937,7 @@ public static class IdentitySeeder
              "pharmacy:high-alert:read", "pharmacy:high-alert:govern",
              "pharmacy:cds:read", "pharmacy:cds:govern",
              "pharmacy:dose-calculations:read", "pharmacy:parameter-policy:govern",
+             "pharmacy:stewardship:read", "pharmacy:stewardship:govern",
              "pharmacy:shortages:read", "pharmacy:shortages:manage",
              "pharmacy:recalls:read", "pharmacy:recalls:manage",
              "pharmacy:alerts:read",
@@ -944,6 +949,7 @@ public static class IdentitySeeder
         ("Infection Control", "Antimicrobial stewardship and recall follow-up oversight.",
             ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:medications:read",
              "pharmacy:orders:read", "pharmacy:verification:read",
+             "pharmacy:stewardship:read", "pharmacy:interventions:read",
              "pharmacy:recalls:read", "pharmacy:shortages:read", "pharmacy:analytics:read",
              "pharmacy:alerts:read"])
     ];

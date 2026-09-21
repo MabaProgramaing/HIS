@@ -49,6 +49,7 @@ import {
 } from './queue.models';
 import { AllergyClarification } from '../cds/cds.models';
 import { DoseCalculation, outcomeTone } from '../dose-safety/dose-safety.models';
+import { StewardshipService } from '../stewardship/stewardship.service';
 import { DoseSafetyService } from '../dose-safety/dose-safety.service';
 import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
@@ -389,6 +390,47 @@ interface IssueRow {
               </p-message>
             }
           </section>
+
+          <!-- Antimicrobial stewardship (spec §23; HIS-089): the context an antimicrobial order
+               needs. Shown only for an antimicrobial, because a card that appears on every order is
+               a card nobody reads on the one where it matters. -->
+          @if (ctx.antimicrobialLevel !== 'NotAntimicrobial') {
+            <section class="review__section">
+              <h2>{{ 'stewardship.courseTitle' | translate }}</h2>
+
+              <p class="review__meta">
+                {{ 'stewardship.levels.' + ctx.antimicrobialLevel | translate }}
+                @if (courseSaved()) {
+                  · {{ 'stewardship.courseSaved' | translate }}
+                }
+              </p>
+
+              <div class="review__dose-inputs">
+                <his-pharmacy-lookup
+                  catalog="antimicrobial-indication"
+                  [label]="'stewardship.indication' | translate"
+                  [selected]="indication()"
+                  (selectedChange)="indication.set($event)"
+                />
+
+                <label for="planned-duration">{{ 'stewardship.plannedDuration' | translate }}</label>
+                <p-inputnumber
+                  inputId="planned-duration"
+                  [(ngModel)]="plannedDurationDays"
+                  [min]="1"
+                  [max]="365"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+
+                <p-button
+                  [label]="'stewardship.saveCourse' | translate"
+                  icon="pi pi-save"
+                  [disabled]="!canRecordCourse()"
+                  (onClick)="saveCourse()"
+                />
+              </div>
+            </section>
+          }
 
           <!-- Dose safety (spec §20; HIS-088): the arithmetic done once, with the inputs beside the
                answer, and the pharmacist's own frequency and infusion figures that the order cannot
@@ -1376,6 +1418,7 @@ export class OrderReviewPage {
   private readonly authorizationService = inject(PharmacyAuthorizationService);
   private readonly cdsService = inject(CdsService);
   private readonly doseSafetyService = inject(DoseSafetyService);
+  private readonly stewardshipService = inject(StewardshipService);
   private readonly productService = inject(ProductService);
   private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
@@ -1417,6 +1460,34 @@ export class OrderReviewPage {
   protected durationMinutes: number | null = null;
 
   protected readonly canCalculate = computed(() => this.permissionService.hasPermission('pharmacy:dose-calculations:record'));
+
+  // ---- Antimicrobial stewardship (spec §23; HIS-089) --------------------------------------------
+
+  /** The coded indication; §23 counts indications, so this is never a note. */
+  protected readonly indication = signal<PharmacyLookupItem | null>(null);
+
+  protected plannedDurationDays: number | null = null;
+
+  protected readonly courseSaved = signal(false);
+
+  protected readonly canRecordCourse = computed(() => this.permissionService.hasPermission('pharmacy:stewardship:record'));
+
+  protected saveCourse(): void {
+    this.stewardshipService
+      .recordCourse({
+        pharmacyOrderId: this.orderId,
+        indicationItemId: this.indication()?.id ?? null,
+        plannedDurationDays: this.plannedDurationDays,
+      })
+      .subscribe({
+        next: () => {
+          this.courseSaved.set(true);
+          this.toastService.success(this.translate.instant('stewardship.courseSaved'));
+        },
+        error: (error: { message?: string }) =>
+          this.toastService.error(error?.message || this.translate.instant('stewardship.courseSaveError')),
+      });
+  }
 
   protected readonly canRecordIntervention = computed(() => this.permissionService.hasPermission('pharmacy:interventions:record'));
 

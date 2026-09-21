@@ -66,6 +66,10 @@ public sealed class MedicationConceptConfiguration : IEntityTypeConfiguration<Me
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DefaultDoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.ControlledCategoryItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.LasaGroupItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // The oral form of the same agent (HIS-089); Restrict, because retiring the oral concept
+        // should be a decision about the switch, not a silent break of it.
+        builder.HasOne<MedicationConcept>().WithMany().HasForeignKey(x => x.OralEquivalentConceptId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.StorageConditionItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.PregnancyCategoryItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.DispensingUnitOfMeasureId).OnDelete(DeleteBehavior.Restrict);

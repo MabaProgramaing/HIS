@@ -172,6 +172,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./cds/cds-rules.page').then((m) => m.CdsRulesPage),
       },
       {
+        path: 'stewardship',
+        loadComponent: () => import('./stewardship/stewardship.page').then((m) => m.StewardshipPage),
+      },
+      {
         path: 'settings/parameter-policies',
         loadComponent: () =>
           import('./dose-safety/parameter-policies.page').then((m) => m.ParameterPoliciesPage),

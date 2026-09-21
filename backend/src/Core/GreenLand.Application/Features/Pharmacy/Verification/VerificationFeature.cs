@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Pharmacy.Authorization;
 using GreenLand.Application.Features.Pharmacy.Cds;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.DoseSafety;
+using GreenLand.Application.Features.Pharmacy.Stewardship;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -541,6 +542,29 @@ public sealed class VerifyPharmacyOrderCommandHandler(
             return Result.Failure<Guid>(Error.Conflict(
                 "PharmacyOrder.AuthorizationRequired",
                 "This medicine is restricted or off formulary. Raise an authorization request, or record an emergency override, before verifying it."));
+        }
+
+        // Stewardship (spec §23; HIS-089). §6's gate above asks whether the formulary restricts this
+        // medicine; this asks whether the hospital's stewardship programme polices this antimicrobial
+        // level, which is a different question with a different answer — a formulary-approved
+        // carbapenem is still a carbapenem. Only a positive verification is gated: a clarification or
+        // a rejection is not a signature.
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
+        {
+            var stewardship = await new AntimicrobialPolicyResolver(dbContext).ResolveAsync(
+                await PharmacyFacilityLocator.OfLocationAsync(dbContext, order.PharmacyLocationId, cancellationToken),
+                cancellationToken);
+
+            var level = await AntimicrobialStewardshipGate.LevelOfAsync(dbContext, order.MedicationConceptId, cancellationToken);
+
+            if (AntimicrobialStewardshipGate.RequiresAuthorization(level, stewardship.AuthorizationThreshold)
+                && !await PharmacyAuthorizationGate.IsAuthorizedAsync(dbContext, order.Id, cancellationToken))
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "PharmacyOrder.StewardshipAuthorizationRequired",
+                    $"This antimicrobial is {level} and this hospital requires stewardship approval at {stewardship.AuthorizationThreshold} and above. "
+                    + "Raise an authorization request, or record an emergency override, before verifying it."));
+            }
         }
 
         // The staleness policy (spec §20, §35): a renal- or hepatic-flagged medication, or a child,

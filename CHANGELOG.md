@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-089 · Antimicrobial stewardship: a rounds worklist that names one question per patient, courses that survive an amended order, and a gate that is a stewardship decision rather than a formulary one · 2026-09-21
+
+- **A course, not an order.** `AntimicrobialCourse` holds the clinical context §23 asks for —
+  indication from a coded list, the culture being treated against as an EMR laboratory result, the
+  planned duration, the start, the review and the stop with a coded reason. It is a separate record
+  from the pharmacy order on purpose: an order is a request to supply a medicine and a course is a
+  treatment decision, and an amended order (HIS-082) starts a new version of the request without
+  restarting the therapy. Counting order rows would restart the days of therapy every time a dose
+  changed.
+- **The rounds list says one thing per line.** The worklist flags, in order: an agent nobody approved,
+  a course past its plan, a culture back that nobody has narrowed against, a drip that could be a
+  tablet, a review due, a missing indication. One flag, not six. A list that flags everything is a
+  list that gets skimmed, and then the line that mattered is skimmed with the rest — the row still
+  carries every column for whoever wants them.
+- **Intravenous-to-oral needs the system to know the two are one treatment.** `MedicationConcept`
+  gained `OralEquivalentConceptId`; without it nothing knows that intravenous levofloxacin and oral
+  levofloxacin are the same agent, and the switch stays something a pharmacist has to remember. A
+  candidate is an intravenous order, with an oral form in the catalogue, not already switched, at
+  least two days in — day one of a drip is the treatment, not an opportunity.
+- **A stewardship gate beside the formulary one.** §6's gate asks whether the formulary restricts a
+  medicine. `AntimicrobialPolicy` asks a different question with a different answer: at or above
+  which *antimicrobial level* does this hospital want somebody's approval before a pharmacist signs.
+  A formulary-approved carbapenem is still a carbapenem. Per facility, resolved facility → enterprise
+  → built-in, and the built-in gates only approval-required agents, so nothing changes for a hospital
+  that configures nothing.
+- **The numbers a programme reports.** Days of therapy per 1000 patient-days (one day per calendar
+  day on the agent, whatever the dose count — which is what makes DOT comparable between hospitals),
+  restricted share, **median** authorization turnaround (one request that waited over a weekend
+  should not describe the week) and stewardship-intervention acceptance over the *answered*
+  interventions, because an unanswered one is not a rejected one. The arithmetic is a set of pure
+  functions tested against its definitions: these figures are audited, and "the dashboard said so"
+  is not a defence.
+- **A prescriber's own plan beats the ceiling.** Fourteen days is the default duration exception; a
+  six-week endocarditis course with a planned duration of forty-two days is not an exception on day
+  twenty. It is the plan.
+- **Indications are coded, never typed.** Two new bilingual catalogues ship seeded —
+  `antimicrobial-indication` (the usual syndromic list) and `reason-antimicrobial-stop` — because
+  §23 counts indications and free text cannot be counted.
+- **Screens.** A stewardship page with three tabs: the rounds worklist, the utilization dashboard and
+  the policy; plus an antimicrobial-course card on the order review, shown only for an antimicrobial.
+- **Files.** `Domain/Entities/Pharmacy/AntimicrobialStewardship.cs` (course, policy and the
+  arithmetic), `Domain/Entities/Pharmacy/MedicationConcept.cs`;
+  `Application/Features/Pharmacy/Stewardship/{AntimicrobialPolicyFeature,StewardshipWorklistFeature}.cs`;
+  `Verification/VerificationFeature.cs`; `Reference/PharmacyReferenceFeature.cs`;
+  `Persistence/Configurations/Pharmacy/StewardshipConfigurations.cs`, `Seed/PharmacyReferenceSeeder.cs`,
+  `Seed/IdentitySeeder.cs`; `API/Controllers/Pharmacy/PharmacyStewardshipController.cs`;
+  `frontend/his-pharmacy/src/app/stewardship/*`, `queue/order-review.page.ts`, en/ar catalogues.
+  Migration `20260921161929_AddAntimicrobialStewardship`.
+- **Permissions.** `pharmacy:stewardship:read`, `pharmacy:stewardship:record`,
+  `pharmacy:stewardship:govern`.
+- **Verified.** Release build clean; no pending model changes; `~Antimicrobial|~Stewardship` green at
+  16; whole `~Pharmacy` filter green; `nx run-many -t lint test build -p his-pharmacy` green at 63
+  specs.
+- **Not built, deliberately.** Guideline content stays configurable rather than coded, as the task
+  says. Infection Control keeps its read-only baseline role: the existing role model holds that the
+  team that watches is not the team that records, and a guard test asserts it, so stewardship courses
+  and interventions are recorded by the pharmacist who is accountable for them. `RequireIndication`
+  is stored and shown but does not yet refuse a verification — making the indication a hard gate is a
+  policy switch this task did not turn on. Patient-days come from admissions, so a purely outpatient
+  antimicrobial contributes days of therapy to a denominator it is not part of; an outpatient
+  denominator is its own decision.
+
 ## HIS-088 · Dose safety: renal function by the facility's chosen equation, paediatric and infusion checks, and a freshness policy that refuses rather than warns · 2026-09-21
 
 - **The arithmetic is kept, not just shown.** `DoseCalculation` stores what was computed *and* what

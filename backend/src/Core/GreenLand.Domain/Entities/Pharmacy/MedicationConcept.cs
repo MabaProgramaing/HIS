@@ -53,6 +53,13 @@ public sealed class MedicationConcept : AuditableEntity
 
     public AntimicrobialRestrictionLevel AntimicrobialLevel { get; private set; }
 
+    /// <summary>
+    /// The oral form of the same agent (spec §23; HIS-089). What makes an intravenous-to-oral switch
+    /// a question the system can ask rather than one a pharmacist has to remember: without this link
+    /// nothing knows that intravenous levofloxacin and oral levofloxacin are the same treatment.
+    /// </summary>
+    public Guid? OralEquivalentConceptId { get; private set; }
+
     public bool IsHazardous { get; private set; }
 
     public bool RequiresRefrigeration { get; private set; }
@@ -218,6 +225,15 @@ public sealed class MedicationConcept : AuditableEntity
             dosingNotes, medicationDefinitionId, standardCode, codingSystem, effectiveFrom, effectiveTo);
 
     public void LinkToPrescribingCatalog(Guid medicationDefinitionId) => MedicationDefinitionId = medicationDefinitionId;
+
+    /// <summary>Links this concept to the oral form of the same agent, or clears the link (HIS-089).</summary>
+    public void LinkOralEquivalent(Guid? oralEquivalentConceptId)
+    {
+        if (oralEquivalentConceptId == Id)
+            throw new ArgumentException("A medicine cannot be its own oral equivalent.", nameof(oralEquivalentConceptId));
+
+        OralEquivalentConceptId = oralEquivalentConceptId;
+    }
 
     /// <summary>
     /// The storage rules that travel with the medicine rather than with a batch (HIS-080): light

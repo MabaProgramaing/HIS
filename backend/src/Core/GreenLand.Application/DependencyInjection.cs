@@ -116,6 +116,12 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterEvaluator,
             GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterEvaluator>();
 
+        // Antimicrobial stewardship (HIS-089): which antimicrobial levels this hospital polices,
+        // how often a course is reviewed and how long it may run before it is an exception.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Stewardship.IAntimicrobialPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Stewardship.AntimicrobialPolicyResolver>();
+
         // High-alert and LASA governance (HIS-086): what a facility asks for before a risky
         // medicine leaves the counter, and how a look-alike is written on screen.
         services.AddScoped<

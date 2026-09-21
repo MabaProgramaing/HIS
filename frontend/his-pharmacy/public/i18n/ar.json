@@ -66,7 +66,8 @@
     "authorizations": "طلبات التفويض",
     "highAlert": "الأدوية عالية الخطورة والمتشابهة",
     "decisionSupport": "دعم القرار",
-    "parameterPolicies": "حداثة القياسات"
+    "parameterPolicies": "حداثة القياسات",
+    "stewardship": "ترشيد المضادات"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -2038,5 +2039,65 @@
       "Exceeded": "يتجاوز حداً",
       "CannotEvaluate": "تعذّر التحقق"
     }
+  },
+  "stewardship": {
+    "title": "ترشيد استخدام مضادات الميكروبات",
+    "subtitle": "من يتلقى ماذا، ومنذ متى، والسؤال الأجدر بالطرح اليوم عن كل حالة.",
+    "worklistTab": "الجولات",
+    "dashboardTab": "الاستهلاك",
+    "policyTab": "السياسة",
+    "patient": "المريض",
+    "ward": "الجناح",
+    "agent": "الدواء",
+    "level": "المستوى",
+    "dot": "أيام العلاج",
+    "reviewDue": "موعد المراجعة",
+    "due": "مستحقة",
+    "indication": "دواعي الاستعمال",
+    "noIndication": "لم تُسجّل دواعي الاستعمال",
+    "flag": "اسأل عن",
+    "openOrder": "فتح الأمر",
+    "stop": "إيقاف",
+    "stopReason": "سبب الإيقاف",
+    "stopped": "تم إيقاف الكورس.",
+    "stopError": "تعذّر إيقاف الكورس.",
+    "noCourses": "لا يوجد كورس مضاد ميكروبات جارٍ.",
+    "loadError": "تعذّر تحميل قائمة الترشيد.",
+    "dotPerThousand": "أيام العلاج لكل 1000 يوم مريض",
+    "dotBasis": "{{dot}} يوم علاج مقابل {{days}} يوم مريض",
+    "restrictedShare": "نسبة المقيّدة",
+    "restrictedBasis": "{{restricted}} من {{total}} كورس",
+    "turnaround": "وسيط زمن الموافقة",
+    "turnaroundBasis": "{{count}} قراراً خلال الفترة",
+    "acceptance": "قبول التدخلات",
+    "acceptanceBasis": "{{accepted}} مقبولاً من {{total}}",
+    "noDashboard": "تعذّر تحميل أرقام الاستهلاك.",
+    "policyNotice": "هذا قرار ترشيد لا قرار لجنة أدوية: الكاربابينيم المعتمد في القائمة يبقى كاربابينيم. عند هذا المستوى فأعلى تلزم موافقة قبل توقيع الصيدلاني.",
+    "threshold": "الموافقة مطلوبة عند",
+    "reviewInterval": "المراجعة كل (أيام)",
+    "maxDuration": "سقف المدة (أيام)",
+    "requireIndication": "دواعي الاستعمال إلزامية",
+    "policySaved": "تم حفظ سياسة الترشيد.",
+    "policySaveError": "تعذّر حفظ سياسة الترشيد.",
+    "levels": {
+      "NotAntimicrobial": "ليس مضاداً للميكروبات",
+      "Unrestricted": "غير مقيّد",
+      "Monitored": "تحت المراقبة",
+      "Restricted": "مقيّد",
+      "ApprovalRequired": "يتطلب موافقة"
+    },
+    "flags": {
+      "unauthorized": "بلا موافقة",
+      "durationExceeded": "تجاوز الخطة",
+      "deEscalate": "ظهرت الزرعة — تضييق؟",
+      "ivToOral": "يمكن تحويله للفم",
+      "reviewDue": "المراجعة مستحقة",
+      "noIndication": "بلا دواعي استعمال"
+    },
+    "courseTitle": "كورس مضاد الميكروبات",
+    "plannedDuration": "المدة المخططة (أيام)",
+    "saveCourse": "حفظ الكورس",
+    "courseSaved": "تم تسجيل الكورس.",
+    "courseSaveError": "تعذّر تسجيل الكورس."
   }
 }

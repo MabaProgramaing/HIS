@@ -15,6 +15,7 @@ import { OrderReviewPage } from '../queue/order-review.page';
 import { QueueService } from '../queue/queue.service';
 import { DoseCalculation, ParameterPolicy, outcomeTone } from './dose-safety.models';
 import { DoseSafetyService } from './dose-safety.service';
+import { StewardshipService } from '../stewardship/stewardship.service';
 import { ParameterPoliciesPage } from './parameter-policies.page';
 
 function policy(riskClass: ParameterPolicy['riskClass'], overrides: Partial<ParameterPolicy> = {}): ParameterPolicy {
@@ -192,6 +193,7 @@ describe('OrderReviewPage dose calculation card (HIS-088)', () => {
         { provide: PharmacyAuthorizationService, useValue: { list: () => of([]) } },
         { provide: CdsService, useValue: { allergyClarifications: () => of([]) } },
         { provide: DoseSafetyService, useValue: { calculations: () => of(existing), record } },
+        { provide: StewardshipService, useValue: { recordCourse: () => of({ id: 'course-1' }) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },

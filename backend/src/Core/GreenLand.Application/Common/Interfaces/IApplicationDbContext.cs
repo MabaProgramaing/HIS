@@ -883,6 +883,11 @@ public interface IApplicationDbContext
 
     DbSet<DoseCalculation> DoseCalculations { get; }
 
+    DbSet<AntimicrobialCourse> AntimicrobialCourses { get; }
+
+    DbSet<AntimicrobialPolicy> AntimicrobialPolicies { get; }
+
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }

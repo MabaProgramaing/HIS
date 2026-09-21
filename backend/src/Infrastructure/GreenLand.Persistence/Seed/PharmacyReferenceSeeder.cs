@@ -201,6 +201,37 @@ public static class PharmacyReferenceSeeder
                 ("DISPOSAL", "Disposing of what is left over", "التخلص من المتبقي"),
                 ("WHEN-TO-SEEK-HELP", "When to come back or seek help", "متى يعود أو يطلب المساعدة"),
             }),
+            // §23 counts indications, so the indication is a coded item and never a note. The list
+            // is the usual syndromic one a stewardship programme reports by; a hospital adds its own.
+            ("antimicrobial-indication", "Antimicrobial Indications", "دواعي استعمال مضادات الميكروبات", new (string, string, string?)[]
+            {
+                ("CAP", "Community-acquired pneumonia", "الالتهاب الرئوي المكتسب من المجتمع"),
+                ("HAP", "Hospital-acquired pneumonia", "الالتهاب الرئوي المكتسب من المستشفى"),
+                ("VAP", "Ventilator-associated pneumonia", "الالتهاب الرئوي المرتبط بالتنفس الصناعي"),
+                ("UTI", "Urinary tract infection", "التهاب المسالك البولية"),
+                ("SSTI", "Skin and soft-tissue infection", "التهاب الجلد والأنسجة الرخوة"),
+                ("IAI", "Intra-abdominal infection", "التهاب داخل البطن"),
+                ("BSI", "Bloodstream infection", "التهاب مجرى الدم"),
+                ("CNS", "Central nervous system infection", "التهاب الجهاز العصبي المركزي"),
+                ("BONE-JOINT", "Bone and joint infection", "التهاب العظام والمفاصل"),
+                ("NEUTROPENIC-FEVER", "Febrile neutropenia", "الحمى مع قلة العدلات"),
+                ("SURGICAL-PROPHYLAXIS", "Surgical prophylaxis", "الوقاية الجراحية"),
+                ("MEDICAL-PROPHYLAXIS", "Medical prophylaxis", "الوقاية الطبية"),
+                ("EMPIRIC-SEPSIS", "Empirical therapy for suspected sepsis", "علاج تجريبي لاشتباه الإنتان"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
+            // Why a course ended, for the same reason: "how many ended because the culture was
+            // negative" is a question the programme has to answer.
+            ("reason-antimicrobial-stop", "Antimicrobial Stop Reasons", "أسباب إيقاف مضادات الميكروبات", new (string, string, string?)[]
+            {
+                ("COURSE-COMPLETED", "Planned course finished", "اكتمل الكورس المخطط"),
+                ("DE-ESCALATED", "Narrowed after the culture reported", "تم التضييق بعد ظهور الزرعة"),
+                ("ESCALATED", "Broadened for resistance or no response", "تم التوسيع لمقاومة أو عدم استجابة"),
+                ("SWITCHED-TO-ORAL", "Switched from intravenous to oral", "تحويل من الوريد إلى الفم"),
+                ("INFECTION-EXCLUDED", "Infection ruled out", "استُبعدت العدوى"),
+                ("ADVERSE-REACTION", "Adverse reaction", "تفاعل ضار"),
+                ("NO-LONGER-APPLICABLE", "No longer applicable", "لم يعد منطبقاً"),
+            }),
             ("identification-type", "Identification Types", "أنواع إثبات الهوية", new (string, string, string?)[]
             {
                 ("NATIONAL-ID", "National identity card", "بطاقة الهوية الوطنية"),

@@ -66,7 +66,8 @@
     "authorizations": "Authorizations",
     "highAlert": "High-alert & look-alike",
     "decisionSupport": "Decision support",
-    "parameterPolicies": "Parameter freshness"
+    "parameterPolicies": "Parameter freshness",
+    "stewardship": "Stewardship"
   },
   "navGroup": {
     "overview": "Overview",
@@ -2038,5 +2039,65 @@
       "Exceeded": "Over a limit",
       "CannotEvaluate": "Could not be checked"
     }
+  },
+  "stewardship": {
+    "title": "Antimicrobial stewardship",
+    "subtitle": "Who is on what, for how long, and the one question worth asking about each today.",
+    "worklistTab": "Rounds",
+    "dashboardTab": "Utilization",
+    "policyTab": "Policy",
+    "patient": "Patient",
+    "ward": "Ward",
+    "agent": "Agent",
+    "level": "Level",
+    "dot": "Days of therapy",
+    "reviewDue": "Review due",
+    "due": "Due",
+    "indication": "Indication",
+    "noIndication": "No indication recorded",
+    "flag": "Ask about",
+    "openOrder": "Open order",
+    "stop": "Stop",
+    "stopReason": "Stop reason",
+    "stopped": "The course was stopped.",
+    "stopError": "The course could not be stopped.",
+    "noCourses": "No antimicrobial course is running.",
+    "loadError": "The stewardship worklist could not be loaded.",
+    "dotPerThousand": "Days of therapy per 1000 patient-days",
+    "dotBasis": "{{dot}} days of therapy over {{days}} patient-days",
+    "restrictedShare": "Restricted share",
+    "restrictedBasis": "{{restricted}} of {{total}} courses",
+    "turnaround": "Median approval turnaround",
+    "turnaroundBasis": "{{count}} decided in the window",
+    "acceptance": "Intervention acceptance",
+    "acceptanceBasis": "{{accepted}} accepted of {{total}} raised",
+    "noDashboard": "The utilization figures could not be loaded.",
+    "policyNotice": "This is a stewardship decision, not a formulary one: a formulary-approved carbapenem is still a carbapenem. At or above the threshold, an approved authorization is needed before a pharmacist signs.",
+    "threshold": "Approval needed at",
+    "reviewInterval": "Review every (days)",
+    "maxDuration": "Duration ceiling (days)",
+    "requireIndication": "Indication required",
+    "policySaved": "The stewardship policy was saved.",
+    "policySaveError": "The stewardship policy could not be saved.",
+    "levels": {
+      "NotAntimicrobial": "Not an antimicrobial",
+      "Unrestricted": "Unrestricted",
+      "Monitored": "Monitored",
+      "Restricted": "Restricted",
+      "ApprovalRequired": "Approval required"
+    },
+    "flags": {
+      "unauthorized": "Not approved",
+      "durationExceeded": "Past its plan",
+      "deEscalate": "Culture back — narrow?",
+      "ivToOral": "Could be oral",
+      "reviewDue": "Review due",
+      "noIndication": "No indication"
+    },
+    "courseTitle": "Antimicrobial course",
+    "plannedDuration": "Planned duration (days)",
+    "saveCourse": "Save course",
+    "courseSaved": "The course was recorded.",
+    "courseSaveError": "The course could not be recorded."
   }
 }

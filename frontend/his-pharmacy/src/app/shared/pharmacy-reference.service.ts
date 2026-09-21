@@ -41,6 +41,8 @@ export type PharmacyLookupCatalog =
   | 'reason-lot-override'
   | 'reason-counseling-not-given'
   | 'counseling-topic'
+  | 'antimicrobial-indication'
+  | 'reason-antimicrobial-stop'
   | 'identification-type'
   | 'patient-relationship';
 

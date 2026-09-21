@@ -880,6 +880,11 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DoseCalculation> DoseCalculations => Set<DoseCalculation>();
 
+    public DbSet<AntimicrobialCourse> AntimicrobialCourses => Set<AntimicrobialCourse>();
+
+    public DbSet<AntimicrobialPolicy> AntimicrobialPolicies => Set<AntimicrobialPolicy>();
+
+
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
     public DbSet<ColdChainReviewLot> ColdChainReviewLots => Set<ColdChainReviewLot>();
