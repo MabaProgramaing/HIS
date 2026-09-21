@@ -186,6 +186,35 @@ public sealed class PharmacyOrder : AuditableEntity
     public void AssignToLocation(Guid pharmacyLocationId) => PharmacyLocationId = pharmacyLocationId;
 
     /// <summary>
+    /// The Inventory reservation holding this order's stock between verification and dispense
+    /// (spec §8.1; HIS-074). Pharmacy keeps only the business reference; the hold itself is
+    /// Inventory's. Null when the policy did not call for one, or once it was consumed or released.
+    /// </summary>
+    public Guid? StockReservationId { get; private set; }
+
+    /// <summary>What was held, in the Inventory item's stock unit, for the record on the order.</summary>
+    public decimal? ReservedStockQuantity { get; private set; }
+
+    public void AttachReservation(Guid stockReservationId, decimal reservedStockQuantity)
+    {
+        if (stockReservationId == Guid.Empty)
+            throw new ArgumentException("A reservation id is required.", nameof(stockReservationId));
+
+        if (reservedStockQuantity <= 0)
+            throw new ArgumentException("The reserved quantity must be positive.", nameof(reservedStockQuantity));
+
+        StockReservationId = stockReservationId;
+        ReservedStockQuantity = reservedStockQuantity;
+    }
+
+    /// <summary>The hold was consumed by a dispense or given back; the order no longer points at it.</summary>
+    public void ClearReservation()
+    {
+        StockReservationId = null;
+        ReservedStockQuantity = null;
+    }
+
+    /// <summary>
     /// Says that this order needs stewardship authorization (spec §23, HIS-057). Called by the
     /// application layer, which knows the concept's restriction tier; the order holds only the
     /// concept id, and a tier below Restricted raises nothing.

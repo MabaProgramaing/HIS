@@ -129,3 +129,8 @@
 .item-360__row--highlight td {
   background: var(--gl-color-primary-soft);
 }
+
+.item-360__pharmacy {
+  display: grid;
+  gap: var(--gl-space-3);
+}

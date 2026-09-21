@@ -50,7 +50,11 @@
     "patientMedications": "Patient medications",
     "cycleFill": "Cycle fill",
     "reportsHub": "Reports",
-    "handheld": "Handheld"
+    "handheld": "Handheld",
+    "lowStock": "Low stock",
+    "nearExpiry": "Near expiry",
+    "stockOut": "Stock-outs",
+    "dispensingPolicies": "Dispensing policies"
   },
   "navGroup": {
     "overview": "Overview",
@@ -163,6 +167,13 @@
       "Monitored": "Monitored",
       "Restricted": "Restricted",
       "ApprovalRequired": "Approval required"
+    },
+    "lotSelectionRule": "Lot selection rule",
+    "lotSelectionRuleHint": "FEFO unless this medication needs another rule (spec §10).",
+    "lotSelectionRules": {
+      "Fefo": "FEFO — first expiry, first out (default)",
+      "Fifo": "FIFO — first in, first out",
+      "SpecificLotRequired": "Specific lot required — the pharmacist names the lot, nothing is suggested"
     }
   },
   "products": {
@@ -194,7 +205,29 @@
     "statusUpdatedToast": "Product status updated.",
     "statusUpdateError": "Could not update the product status.",
     "deactivateConfirmTitle": "Deactivate product",
-    "deactivateConfirmMessage": "Deactivate"
+    "deactivateConfirmMessage": "Deactivate",
+    "units": "Units",
+    "unitsHint": "Stock is counted in the Inventory item's unit; the pack, dispensing and dose units convert to it exactly.",
+    "stockUnit": "Stock unit (Inventory)",
+    "packageUnit": "Package unit",
+    "dispensingUnit": "Dispensing unit",
+    "administrationUnit": "Administration unit",
+    "administrationUnitsPerDispensingUnit": "Administration units per dispensing unit",
+    "administrationUnitsHint": "e.g. 500 when one tablet is 500 mg; leave both empty when doses are counted in dispensing units.",
+    "unitsPerPackageFromInventory": "Taken from the Inventory item's unit conversion; edit it there.",
+    "conversionPreview": "{{quantity}} {{unit}} = {{stock}} {{stockUnit}}",
+    "substitutionGroupHint": "Products in one group are interchangeable without a therapeutic decision.",
+    "substitutionGroupPlaceholder": "Search groups by code or name",
+    "newSubstitutionGroup": "New group",
+    "substitutionGroupCode": "Group code",
+    "substitutionGroupNameEn": "Group name (English)",
+    "substitutionGroupNameAr": "Group name (Arabic)",
+    "substitutionGroupCreatedToast": "Substitution group created.",
+    "substitutionGroupSaveError": "Could not create the substitution group.",
+    "preferredFacilities": "Preferred at these facilities",
+    "preferredFacilitiesHint": "Where listed, this product is the one dispensed for the medication by default, ahead of the enterprise default.",
+    "preferredFacilitiesPlaceholder": "Add a facility",
+    "preferredAtCount": "Preferred at {{count}} facilities"
   },
   "formulary": {
     "title": "Formulary",
@@ -347,7 +380,8 @@
     },
     "view": "Queue view",
     "viewBoard": "Board",
-    "viewTable": "Table"
+    "viewTable": "Table",
+    "reserved": "Stock held"
   },
   "review": {
     "title": "Order review",
@@ -449,7 +483,29 @@
     "substitutionApprover": "Prescriber who agreed",
     "substitutionApprovalHint": "This alternative crosses to a different medication, so the prescriber has to agree before it can be dispensed.",
     "substitutionReasonRequired": "A substitution requires a coded reason.",
-    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement."
+    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement.",
+    "manufacturer": "Manufacturer",
+    "suggested": "Suggested",
+    "chooseInstead": "Choose instead",
+    "daysLeft": "{{days}} d left",
+    "lotRule": {
+      "Fefo": "Lots are suggested first-expiry-first-out (FEFO)",
+      "Fifo": "Lots are suggested first-in-first-out (FIFO) for this medication",
+      "SpecificLotRequired": "This medication requires the pharmacist to name the lot; nothing is suggested"
+    },
+    "lotShelfLife": "a lot must keep {{required}} days of shelf life ({{margin}} days margin)",
+    "lotTreatment": "treatment {{days}} days",
+    "lotBlocked": {
+      "RemainingShelfLifeTooShort": "Only {{days}} d shelf life"
+    },
+    "lotRequired": "Choose the lot to dispense from; this medication is not dispensed from an implicit lot.",
+    "lotOverrideTitle": "Dispense from a lot other than the suggested one",
+    "lotOverrideHint": "Lot {{lot}} is eligible but not the policy's suggestion. Record why you are choosing it; the reason stays on the dispense line and in the audit.",
+    "lotOverrideShortHint": "Lot {{lot}} keeps only {{days}} days of shelf life, short of what this order needs. Policy lets a pharmacist override that with a reason; record it.",
+    "lotOverrideReason": "Reason",
+    "lotOverrideComment": "Comment (optional)",
+    "confirmLotOverride": "Use this lot",
+    "reserved": "Stock held: {{quantity}}"
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -1302,5 +1358,101 @@
       "note": "Handheld count at {{code}}",
       "register": "Register"
     }
+  },
+  "medicationPicker": {
+    "placeholder": "Search by code, name, brand, synonym or class",
+    "controlled": "Controlled",
+    "highAlert": "High alert",
+    "hazardous": "Hazardous",
+    "lasa": "LASA",
+    "nonFormulary": "Non-formulary"
+  },
+  "stock": {
+    "loadError": "Could not load stock availability.",
+    "noProduct": "No dispensable product is linked to this medication.",
+    "allLocations": "All pharmacy locations",
+    "includeResolved": "Include resolved lines",
+    "showAvailability": "Show availability",
+    "reorderPoint": "Reorder point",
+    "openDemand": "Open orders · quantity",
+    "since": "Since",
+    "open": "Open",
+    "resolved": "Resolved",
+    "daysLeft": "{{days}} d",
+    "availabilityTitle": "Stock at this location",
+    "availabilityHint": "Read straight from Inventory; nothing here changes a quantity.",
+    "panel": {
+      "available": "Available",
+      "reserved": "Reserved",
+      "quarantined": "Quarantined",
+      "damaged": "Damaged",
+      "expired": "Expired",
+      "inTransit": "In transit",
+      "lots": "Eligible lots (FEFO)",
+      "lot": "Lot",
+      "expiry": "Expiry",
+      "manufacturer": "Manufacturer",
+      "quantity": "Available",
+      "fefo": "FEFO",
+      "nearExpiry": "Near expiry",
+      "noLots": "No eligible lot at this location.",
+      "alternatives": "Also held at",
+      "noAlternatives": "No other pharmacy location holds eligible stock.",
+      "asOf": "As of",
+      "reservedFor": "Held for",
+      "holdUntil": "until {{time}}"
+    },
+    "worklists": {
+      "LowStock": {
+        "title": "Low stock",
+        "short": "Low stock",
+        "subtitle": "Medications at or below their Inventory reorder point at a pharmacy location, kept current by Inventory's stock events.",
+        "empty": "Nothing is below its reorder point."
+      },
+      "NearExpiry": {
+        "title": "Near expiry",
+        "short": "Near expiry",
+        "subtitle": "Available lots whose expiry falls inside the policy window, one line per lot.",
+        "empty": "No lot is approaching expiry."
+      },
+      "StockOut": {
+        "title": "Stock-outs with open demand",
+        "short": "Stock-outs",
+        "subtitle": "Medications with nothing available while orders for them are waiting at the location.",
+        "empty": "No open order is waiting on empty stock."
+      }
+    }
+  },
+  "dispensingPolicies": {
+    "title": "Dispensing policies",
+    "subtitle": "How lots are chosen and which verified orders hold their stock — per facility, or the enterprise default.",
+    "facility": "Facility",
+    "facilityHint": "Leave empty to edit the enterprise default that every facility without its own row follows.",
+    "enterpriseDefault": "Enterprise default",
+    "source": {
+      "Facility": "This facility's own policy",
+      "Enterprise": "Enterprise default",
+      "BuiltIn": "Built-in defaults (nothing saved yet)"
+    },
+    "lots": {
+      "title": "Lot selection",
+      "hint": "A lot must keep the treatment duration plus this margin of shelf life; what a pharmacist may override, with a reason.",
+      "margin": "Shelf-life margin beyond the treatment",
+      "allowOverride": "A pharmacist may dispense an eligible lot other than the suggested one (with a reason)",
+      "allowShortOverride": "A pharmacist may dispense a lot the shelf-life rule blocks (with a reason)"
+    },
+    "reservations": {
+      "title": "Stock reservation at verification",
+      "hint": "A verified order claims its stock in Inventory for these classes; a location can also hold every order (on the location).",
+      "controlled": "Controlled medications",
+      "highAlert": "High-alert medications",
+      "highCost": "High-cost products",
+      "highCostThreshold": "High-cost unit-cost threshold (average unit cost at or above)",
+      "all": "Every verified order",
+      "ttl": "Release a hold nobody dispensed against after"
+    },
+    "savedToast": "Policy saved.",
+    "saveError": "Could not save the policy.",
+    "loadError": "Could not load the policies."
   }
 }

@@ -210,6 +210,50 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// The candidate lots with the policy applied (spec §10; HIS-073): ordered by the medication's
+    /// rule, one suggested, those with too little shelf life for the order marked blocked, and what
+    /// the pharmacist may override. The same evaluation the dispense enforces.
+    /// </summary>
+    [HttpGet("lots/suggest")]
+    public async Task<IActionResult> SuggestLots(
+        [FromQuery] Guid medicationProductId, [FromQuery] Guid pharmacyLocationId, [FromQuery] Guid? pharmacyOrderId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SuggestLotsQuery(medicationProductId, pharmacyLocationId, pharmacyOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The lot selection policy in force for a facility (or the enterprise default).</summary>
+    [HttpGet("lot-selection-policy")]
+    public async Task<IActionResult> LotSelectionPolicy([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetLotSelectionPolicyQuery(facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("lot-selection-policy")]
+    public async Task<IActionResult> SaveLotSelectionPolicy(SaveLotSelectionPolicyCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>When a verified order holds its stock (spec §8.1; HIS-074), for a facility or the enterprise default.</summary>
+    [HttpGet("reservation-policy")]
+    public async Task<IActionResult> ReservationPolicy([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPharmacyReservationPolicyQuery(facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("reservation-policy")]
+    public async Task<IActionResult> SaveReservationPolicy(SavePharmacyReservationPolicyCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Finalize(FinalizeDispenseCommand command, CancellationToken cancellationToken)
     {

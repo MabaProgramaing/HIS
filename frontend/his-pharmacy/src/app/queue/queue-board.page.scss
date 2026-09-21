@@ -254,6 +254,10 @@
   font-size: var(--gl-font-size-xs);
 }
 
+.board__card-stock {
+  display: block;
+}
+
 .board__card-flags {
   display: flex;
   flex-wrap: wrap;

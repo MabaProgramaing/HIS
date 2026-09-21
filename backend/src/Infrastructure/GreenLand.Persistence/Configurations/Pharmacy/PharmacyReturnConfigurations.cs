@@ -47,6 +47,7 @@ public sealed class PharmacyReturnLineConfiguration : IEntityTypeConfiguration<P
     public void Configure(EntityTypeBuilder<PharmacyReturnLine> builder)
     {
         builder.ToTable("PharmacyReturnLines", "pharmacy");
+        builder.Property(x => x.StockQuantity).HasPrecision(18, 4);
 
         builder.HasKey(x => x.Id);
 

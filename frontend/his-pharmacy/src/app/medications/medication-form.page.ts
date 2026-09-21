@@ -15,7 +15,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
-import { AntimicrobialRestrictionLevel, MedicationConcept, SaveMedicationConceptRequest } from './medication.models';
+import { AntimicrobialRestrictionLevel, MedicationConcept, MedicationLotSelectionRule, SaveMedicationConceptRequest } from './medication.models';
 import { MedicationService } from './medication.service';
 
 interface IngredientRow {
@@ -226,6 +226,18 @@ interface SynonymRow {
                 <p-checkbox inputId="med-refrigerated" formControlName="requiresRefrigeration" [binary]="true" />
                 {{ 'medications.requiresRefrigeration' | translate }}
               </label>
+              <label class="medication-form__field" for="med-lot-rule">
+                {{ 'medications.lotSelectionRule' | translate }}
+                <p-select
+                  inputId="med-lot-rule"
+                  formControlName="lotSelectionRule"
+                  [options]="lotSelectionRuleOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  appendTo="body"
+                />
+                <span class="medication-form__hint">{{ 'medications.lotSelectionRuleHint' | translate }}</span>
+              </label>
               <his-pharmacy-lookup
                 catalog="storage-condition"
                 [label]="'medications.storageCondition' | translate"
@@ -379,6 +391,7 @@ export class MedicationFormPage {
     isHazardous: [false],
     antimicrobialLevel: ['NotAntimicrobial' as AntimicrobialRestrictionLevel],
     requiresRefrigeration: [false],
+    lotSelectionRule: ['Fefo' as MedicationLotSelectionRule],
     isPediatricApplicable: [true],
     isNeonatalApplicable: [false],
     requiresRenalAdjustment: [false],
@@ -388,6 +401,12 @@ export class MedicationFormPage {
     codingSystem: [''],
     effectiveFrom: [null as Date | null],
     effectiveTo: [null as Date | null],
+  });
+
+  protected readonly lotSelectionRuleOptions = computed(() => {
+    this.translate.currentLang();
+    const rules: MedicationLotSelectionRule[] = ['Fefo', 'Fifo', 'SpecificLotRequired'];
+    return rules.map((value) => ({ value, label: this.translate.instant(`medications.lotSelectionRules.${value}`) }));
   });
 
   protected readonly antimicrobialOptions = computed(() => {
@@ -482,6 +501,7 @@ export class MedicationFormPage {
       antimicrobialLevel: value.antimicrobialLevel,
       isHazardous: value.isHazardous,
       requiresRefrigeration: value.requiresRefrigeration,
+      lotSelectionRule: value.lotSelectionRule,
       storageConditionItemId: this.storageCondition()?.id ?? null,
       isPediatricApplicable: value.isPediatricApplicable,
       isNeonatalApplicable: value.isNeonatalApplicable,
@@ -550,6 +570,7 @@ export class MedicationFormPage {
       isControlled: medication.isControlled,
       isHighAlert: medication.isHighAlert,
       isHazardous: medication.isHazardous,
+      lotSelectionRule: medication.lotSelectionRule ?? 'Fefo',
       antimicrobialLevel: medication.antimicrobialLevel,
       requiresRefrigeration: medication.requiresRefrigeration,
       isPediatricApplicable: medication.isPediatricApplicable,

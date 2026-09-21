@@ -256,6 +256,11 @@ try
         recurringJobManager.AddOrUpdate<WorkAuthorizationExpiryNotificationJob>(
             "hr-work-authorization-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
 
+        // Pharmacy (spec §8.1; HIS-074) -- holds nobody dispensed against within the policy TTL, and holds
+        // of orders that closed without a dispense, go back to the shelf every hour.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>(
+            "pharmacy-release-expired-reservations", job => job.RunAsync(CancellationToken.None), Cron.Hourly());
+
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());

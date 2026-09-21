@@ -118,7 +118,8 @@ public sealed record QueueBoardCardDto(
     bool IsHighAlert,
     bool IsVerifiedForCurrentVersion,
     int OpenClarificationCount,
-    decimal? RemainingQuantity);
+    decimal? RemainingQuantity,
+    Guid? StockReservationId = null);
 
 /// <summary>One column: the true count (grouped in SQL) and the first cards, urgency-first then oldest-first.</summary>
 public sealed record QueueBoardStageDto(
@@ -273,7 +274,8 @@ public sealed class GetQueueBoardQueryHandler(
             row.IsHighAlert,
             row.IsVerifiedForCurrentVersion,
             row.OpenClarificationCount,
-            row.RemainingQuantity);
+            row.RemainingQuantity,
+            row.StockReservationId);
     }
 
     private static int Minutes(TimeSpan span) => (int)Math.Max(0, Math.Floor(span.TotalMinutes));

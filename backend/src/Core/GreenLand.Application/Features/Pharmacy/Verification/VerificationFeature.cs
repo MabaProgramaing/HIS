@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -489,7 +490,8 @@ public sealed class VerifyPharmacyOrderCommandValidator : AbstractValidator<Veri
 }
 
 public sealed class VerifyPharmacyOrderCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock, IOptions<PharmacyOptions> options)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock, IOptions<PharmacyOptions> options,
+    IPharmacyReservationService reservations)
     : IRequestHandler<VerifyPharmacyOrderCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(VerifyPharmacyOrderCommand request, CancellationToken cancellationToken)
@@ -593,6 +595,14 @@ public sealed class VerifyPharmacyOrderCommandHandler(
 
         ApplyOutcomeToOrder(order, request.Outcome, now);
         verification.RaiseVerified(order.PatientId);
+
+        // A verified order claims its stock when policy says so (spec §8.1; HIS-074), inside the
+        // same transaction as the signature; a rejection gives any earlier hold back. Neither can
+        // fail the verification: a hold that cannot be placed is simply not placed.
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
+            await reservations.ReserveForVerifiedOrderAsync(order, cancellationToken);
+        else if (request.Outcome is VerificationOutcome.NotVerified)
+            await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -7,6 +7,9 @@ export type AntimicrobialRestrictionLevel =
 
 export type FormularyStatus = 'Formulary' | 'Restricted' | 'NonFormulary' | 'TemporarilyUnavailable' | 'Retired';
 
+/** How lots of a medication are suggested at dispense (spec §10; HIS-073). */
+export type MedicationLotSelectionRule = 'Fefo' | 'Fifo' | 'SpecificLotRequired';
+
 /** Autocomplete row -- deliberately small; the safety flags are the part a pharmacist must see while picking. */
 export interface MedicationConceptLookup {
   id: string;
@@ -82,6 +85,7 @@ export interface MedicationConcept {
   ingredients: MedicationConceptIngredient[];
   routeItemIds: string[];
   synonyms: MedicationSynonym[];
+  lotSelectionRule: MedicationLotSelectionRule;
   productCount: number;
 }
 
@@ -131,4 +135,5 @@ export interface SaveMedicationConceptRequest {
   ingredients: MedicationIngredientInput[];
   routeItemIds: string[];
   synonyms: MedicationSynonymInput[];
+  lotSelectionRule?: MedicationLotSelectionRule | null;
 }

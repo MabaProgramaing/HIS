@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
@@ -25,9 +26,14 @@ public class CycleFillTests : IDisposable
 
     private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler Finalize() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     private MarkDispenseDeliveredCommandHandler Deliver() => new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
@@ -298,7 +304,7 @@ public class CycleFillTests : IDisposable
         await db.SaveChangesAsync();
 
         // Verified, so it may be dispensed against.
-        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()))
+        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock))
             .Handle(new VerifyPharmacyOrderCommand(order.Id, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);
         Assert.True(verify.IsSuccess, verify.IsFailure ? verify.FirstError.Message : null);
 

@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -347,7 +348,8 @@ public sealed class RecordPharmacyReturnCommandHandler(
     IControlledDrugRegistrar controlledDrugRegistrar,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IRequestHandler<RecordPharmacyReturnCommand, Result<Guid>>
+    IDateTimeProvider clock,
+    IPharmacyUnitConversionService unitConversions) : IRequestHandler<RecordPharmacyReturnCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RecordPharmacyReturnCommand request, CancellationToken cancellationToken)
     {
@@ -423,10 +425,22 @@ public sealed class RecordPharmacyReturnCommandHandler(
 
         foreach (var line in returnLines)
         {
+            // What comes back is counted the way it was dispensed; what the ledger takes back is in
+            // the item's stock unit (HIS-071), through the same conversion the dispense used.
+            var profile = await unitConversions.GetProfileAsync(line.MedicationProductId, cancellationToken);
+            if (profile.IsFailure)
+                return Result.Failure<Guid>(profile.FirstError);
+
+            var stockQuantity = unitConversions.ToStockUnits(profile.Value, line.Quantity, null);
+            if (stockQuantity.IsFailure)
+                return Result.Failure<Guid>(stockQuantity.FirstError);
+
+            line.SetStockQuantity(stockQuantity.Value);
+
             var movement = line.ReturnsToAvailableStock
                 ? await stockGateway.ReturnAsync(
                     new StockReturnRequest(
-                        line.InventoryItemId, location.WarehouseId, line.Quantity, line.StockSourceKey,
+                        line.InventoryItemId, location.WarehouseId, stockQuantity.Value, line.StockSourceKey,
                         ReasonCode: "PHARMACY-RETURN", StockLotId: line.StockLotId, LocationId: location.WarehouseLocationId),
                     cancellationToken)
                 // Waste and quarantine never re-enter available stock: the quantity is already off the

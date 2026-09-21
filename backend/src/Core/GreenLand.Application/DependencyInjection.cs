@@ -87,6 +87,38 @@ public static class DependencyInjection
         // scoped collaborator rather than a background projector.
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();
 
+        // Pharmacy quantities reach the ledger in the item's stock unit; the conversion is one scoped
+        // service so a dispense, a return and the form's preview all do the same arithmetic (HIS-071).
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.MedicationCatalog.IPharmacyUnitConversionService,
+            GreenLand.Application.Features.Pharmacy.MedicationCatalog.PharmacyUnitConversionService>();
+
+        // Pharmacy stock read models (HIS-072): the availability cache is process-wide and short-lived;
+        // the worklist evaluator runs inside the event projector's scope.
+        services.AddSingleton<
+            GreenLand.Application.Features.Pharmacy.Stock.IPharmacyAvailabilityCache,
+            GreenLand.Application.Features.Pharmacy.Stock.PharmacyAvailabilityCache>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Stock.IPharmacyStockWorklistEvaluator,
+            GreenLand.Application.Features.Pharmacy.Stock.PharmacyStockWorklistEvaluator>();
+
+        // Lot selection (HIS-073): one evaluation for the suggestion screen and the dispense.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionService,
+            GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionService>();
+
+        // Patient-specific stock reservation (HIS-074): pharmacy decides, Inventory holds.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationService,
+            GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationService>();
+        services.AddScoped<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>();
+
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its

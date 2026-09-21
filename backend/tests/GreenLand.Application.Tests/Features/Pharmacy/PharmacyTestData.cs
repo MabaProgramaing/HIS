@@ -1,3 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
@@ -14,6 +19,23 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 internal static class PharmacyTestData
 {
+    /// <summary>The reservation service the verify and finalize handlers take (HIS-074), wired on the fixture's context.</summary>
+    internal static PharmacyReservationService Reservations(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
+        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock);
+
+    internal static PharmacyReservationService Reservations(PostgresFixture fixture, IDateTimeProvider clock) =>
+        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock);
+
+    private static PharmacyReservationService Reservations(ApplicationDbContext db, IInventoryConcurrencyLock concurrencyLock, IDateTimeProvider clock) =>
+        new(
+            db,
+            new InventoryStockGateway(db, concurrencyLock, clock),
+            new PharmacyReservationPolicyResolver(db),
+            new PharmacyUnitConversionService(db),
+            new LotSelectionService(db, new PharmacyUnitConversionService(db), new LotSelectionPolicyResolver(db), clock),
+            clock,
+            NullLogger<PharmacyReservationService>.Instance);
+
     internal sealed record Catalogs(Guid DoseFormId, Guid RouteId, Guid DoseUnitId, Guid ControlledCategoryId, Guid IngredientId);
 
     internal static Task<Catalogs> SeedCatalogsAsync(SqliteInMemoryFixture fixture) => SeedCatalogsAsync(fixture.DbContext);

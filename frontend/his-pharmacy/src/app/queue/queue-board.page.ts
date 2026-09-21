@@ -14,6 +14,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { PharmacyAvailabilityComponent } from '../stock/availability.component';
 import { QUEUE_STAGES, QueueBoard, QueueBoardActionResult, QueueBoardCard, QueueBoardStage, QueueStage } from './queue.models';
 import { QueueService } from './queue.service';
 import { queueViewRoute, writeQueueView } from './queue-view';
@@ -52,6 +53,7 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
   selector: 'his-pharmacy-queue-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PharmacyAvailabilityComponent,
     AppShellLayoutComponent,
     CdkDropListGroup,
     CdkDropList,
@@ -232,6 +234,15 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
                       {{ card.doseDisplay || '—' }}@if (card.frequencyDisplay) { · {{ card.frequencyDisplay }}}
                     </div>
 
+                    @if (canSeeStock() && card.medicationConceptId && card.pharmacyLocationId) {
+                      <his-pharmacy-availability
+                        class="board__card-stock"
+                        [locationId]="card.pharmacyLocationId"
+                        [conceptId]="card.medicationConceptId"
+                        [compact]="true"
+                      />
+                    }
+
                     <div class="board__card-flags">
                       <p-tag severity="secondary" [value]="'queue.statuses.' + card.status | translate" />
                       @if (!card.medicationConceptId) {
@@ -239,6 +250,9 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
                       }
                       @if (card.isControlled) {
                         <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
+                      }
+                      @if (card.stockReservationId) {
+                        <p-tag severity="info" [value]="'queue.reserved' | translate" />
                       }
                       @if (card.isHighAlert) {
                         <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
@@ -291,6 +305,7 @@ export class QueueBoardPage {
   protected readonly canVerify = computed(() => this.permissionService.hasPermission('pharmacy:verification:perform'));
   protected readonly canProgress = computed(() => this.permissionService.hasPermission('pharmacy:orders:progress'));
   protected readonly canPrintLabels = computed(() => this.permissionService.hasPermission('pharmacy:dispense:label'));
+  protected readonly canSeeStock = computed(() => this.permissionService.hasPermission('pharmacy:stock:read'));
 
   protected readonly board = signal<QueueBoard | null>(null);
   protected readonly loading = signal(false);

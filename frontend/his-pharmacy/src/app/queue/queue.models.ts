@@ -50,6 +50,9 @@ export interface PharmacyQueueItem {
   requestedQuantity: number | null;
   dispensedQuantity: number;
   remainingQuantity: number | null;
+  /** The Inventory hold placed at verification (HIS-074), while it lives. */
+  stockReservationId: string | null;
+  reservedStockQuantity: number | null;
   pharmacyLocationId: string | null;
   pharmacyLocationName: string | null;
   isControlled: boolean;
@@ -273,6 +276,62 @@ export interface DispensableLot {
   isFefoSuggestion: boolean;
 }
 
+export type LotSelectionRule = 'Fefo' | 'Fifo' | 'SpecificLotRequired';
+
+export type LotBlockReason = 'None' | 'RemainingShelfLifeTooShort';
+
+/** One candidate lot with the policy applied (spec §10; HIS-073). */
+export interface LotSuggestion {
+  stockLotId: string;
+  lotNumber: string;
+  expiryDate: string | null;
+  receivedAt: string;
+  manufacturerId: string | null;
+  manufacturerName: string | null;
+  availableQuantity: number;
+  availableDispensingUnits: number;
+  rank: number;
+  isSuggested: boolean;
+  isEligible: boolean;
+  blockReason: LotBlockReason;
+  remainingShelfLifeDays: number | null;
+}
+
+export interface LotSuggestions {
+  medicationProductId: string;
+  pharmacyLocationId: string;
+  rule: LotSelectionRule;
+  treatmentDurationDays: number | null;
+  shelfLifeMarginDays: number;
+  requiredShelfLifeDays: number;
+  allowLotOverride: boolean;
+  allowShortShelfLifeOverride: boolean;
+  suggestedStockLotId: string | null;
+  lots: LotSuggestion[];
+}
+
+/** When a verified order holds its stock (spec §8.1; HIS-074). */
+export interface ReservationPolicy {
+  id: string | null;
+  facilityId: string | null;
+  reserveControlled: boolean;
+  reserveHighAlert: boolean;
+  reserveHighCost: boolean;
+  highCostUnitThreshold: number | null;
+  reserveAllByDefault: boolean;
+  reservationTtlHours: number;
+  source: 'Facility' | 'Enterprise' | 'BuiltIn';
+}
+
+export interface LotSelectionPolicy {
+  id: string | null;
+  facilityId: string | null;
+  shelfLifeMarginDays: number;
+  allowLotOverride: boolean;
+  allowShortShelfLifeOverride: boolean;
+  source: 'Facility' | 'Enterprise' | 'BuiltIn';
+}
+
 export interface DispenseLine {
   id: string;
   medicationConceptId: string;
@@ -433,6 +492,7 @@ export interface FinalizeDispenseRequest {
     quantity: number;
     stockLotId: string | null;
     lotOverrideReasonItemId: string | null;
+    lotOverrideComment?: string | null;
     substitutionReasonItemId?: string | null;
     substitutionApprovedByUserId?: string | null;
   }[];
@@ -739,6 +799,8 @@ export interface QueueBoardCard {
   isVerifiedForCurrentVersion: boolean;
   openClarificationCount: number;
   remainingQuantity: number | null;
+  /** The Inventory hold placed at verification (HIS-074), while it lives. */
+  stockReservationId: string | null;
 }
 
 export interface QueueBoardStage {

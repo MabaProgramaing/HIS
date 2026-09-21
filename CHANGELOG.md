@@ -3,6 +3,201 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-074 · Patient-specific stock reservation: hold at verification, convert at dispense, release on cancel/expiry, reserved-for-whom on the panel · 2026-09-20
+
+- **A verified order claims its stock.** `PharmacyReservationService` decides *whether* from the
+  `PharmacyReservationPolicy` in force (controlled / high-alert / high-cost above a unit-cost
+  threshold / everything; per facility with an enterprise default and built-in fallback: controlled +
+  high-alert, 24 h) or the location's own default (`PharmacyLocation.ReservesAllVerifiedOrders`),
+  *what* (the preferred product's Inventory item, the FEFO-suggested lot, the requested quantity
+  in stock units) and *for whom* (the order is the business reference:
+  `SourceReferenceType = "PharmacyOrder"`, patient and encounter in the notes, number
+  `RSV-PHARM-ORD-<order>`). Inventory owns the hold: `IInventoryStockGateway` gained
+  `ReserveAsync` / `ConvertReservationToIssueAsync` / `ReleaseReservationAsync` /
+  `GetReservationAsync` — the same Available→Reserved legs the Inventory reservation command posts,
+  under the same advisory lock, through the port the pharmacy already dispenses through, so the
+  pharmacist acts under a pharmacy permission. Verification never fails for want of stock: a hold
+  that cannot be placed is logged and skipped. `PharmacyOrder.StockReservationId` /
+  `ReservedStockQuantity` keep the reference.
+- **Dispense converts the hold**: a line on the held item draws straight out of the Reserved bucket
+  (lot = the hold's lot, no lot-override), idempotent on the line's source key — a retried finalize
+  reconciles to the issue already posted; the order releases any remainder when it closes.
+  **Cancel/discontinue** (clinical intake) releases; the hourly
+  `ReleaseExpiredPharmacyReservationsJob` releases holds past the policy TTL (marked Expired) and
+  holds of orders that closed without a dispense.
+- **Reserved-for-whom** on the availability panel: `ReservedForOrders` per product (order link,
+  remaining quantity, lot, expiry; the patient's name only to a caller with `pharmacy:orders:read`),
+  rendered by `gl-availability-panel`'s new `reservations` input with a link to the order. "Stock
+  held" tags on the queue board card and the order review's dispense section.
+- **Settings → Dispensing policies** (`/settings/dispensing`, nav under Configuration): one page,
+  per facility or enterprise default, for the lot-selection policy (HIS-073) and the reservation
+  policy, each labelled with where its values come from. Endpoints
+  `GET|PUT /pharmacy/dispenses/reservation-policy`; `SavePharmacyLocationCommand.ReservesAllVerifiedOrders`.
+- Migration `20260920204102_AddPharmacyReservationPolicy`. Tests: `PharmacyReservationTests` (7): reserve at
+  verification under the built-in policy (lot, TTL, number, Available→Reserved); policy says no /
+  short stock does not fail verification / location default holds; convert at finalize + duplicate
+  convert is a no-op; discontinue releases; the sweep releases past TTL and leaves live holds; the
+  panel names the patient only with the orders permission; facility policy overrides built-in.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~Reservation|~VerifyPharmacyOrder` 23/23; whole `~Pharmacy` set 245/245; board/queue/role
+  24/24; his-pharmacy 54/54, his-inventory 101/101, his-shared 107/107, lint clean, 645.54 kB /
+  664.82 kB.
+
+## HIS-073 · FEFO lot selection with policy: suggestion, shelf-life block by treatment duration, per-medication rule, pharmacist override with a coded reason · 2026-09-20
+
+- **The lot is a policy decision, enforced where the stock moves.** `LotSelectionService` evaluates
+  the candidate lots for a product at a location (only available, un-recalled, un-expired stock is a
+  candidate — quarantined, damaged and expired lots are not offered at all), orders them by the
+  medication's `LotSelectionRule` (FEFO default; FIFO; SpecificLotRequired = nothing suggested),
+  names one suggestion, and blocks any lot whose remaining shelf life is under the order's
+  treatment duration + the facility's margin. `GET /pharmacy/dispenses/lots/suggest` shows exactly
+  that; `FinalizeDispenseCommand` runs the same evaluation and refuses what the screen would not
+  offer.
+- **Finalize rules**: no lot named → the suggestion is issued *lot-explicitly* (or
+  `Dispense.LotRequired` under SpecificLotRequired, `Dispense.NoEligibleLot` when nothing fits);
+  a non-candidate lot → `Dispense.LotNotEligible` (the two pipeline tests that used to rely on
+  Inventory's `Stock.LotExpired`/`Stock.LotRecallBlocked` now see the pharmacy's earlier
+  refusal); a shelf-life-blocked lot → `Dispense.LotShelfLifeTooShort` unless the policy allows
+  the short-shelf-life override; a non-suggested eligible lot → `Dispense.LotOverrideNotAllowed`
+  unless the policy allows lot overrides; every override needs a coded reason
+  (`Dispense.LotOverrideNeedsReason`, `reason-lot-override` catalogue, seeded with seven reasons)
+  and is recorded on the `DispenseLine` (`IsLotOverride`, `LotOverrideReasonItemId`, new
+  `LotOverrideComment`) under the command's audit.
+- **`LotSelectionPolicy`** per facility with an enterprise default row and built-in fallback
+  (7-day margin, lot override allowed, short-shelf-life override not): `GET|PUT
+  /pharmacy/dispenses/lot-selection-policy` (`pharmacy:locations:write` to change).
+  `MedicationConcept.LotSelectionRule` on the medication form (select; existing concepts backfilled
+  to FEFO by the migration `20260920200845_AddLotSelectionPolicy`).
+- Frontend: the order review's lot table is now the suggestion — rank, suggested tag, blocked tag
+  with the days left, manufacturer, quantity in both units, the rule and shelf-life requirement in
+  words; choosing a non-suggested or blocked lot opens the override dialog (coded reason + comment)
+  and the reason travels with the dispense line; a lot picked on the availability panel goes
+  through the same gate. The handheld pick line shows the lot's expiry beside its number.
+- Tests: `LotSelectionTests` (8): FEFO ordering and exclusion of recalled/expired stock; the
+  shelf-life block; FIFO and specific-lot rules; facility policy over enterprise default; implicit
+  lot issued explicitly; short lot refused then recorded with the override; non-suggested lot needs
+  policy + reason and a recalled lot is never accepted; specific-lot naming is not an override.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~LotSelection|~SuggestLots|~FinalizeDispense` 8/8; whole `~Pharmacy` set 238/238 after the two
+  assertion updates; his-pharmacy lint clean, 54/54, 645.43 kB.
+
+## HIS-072 · Pharmacy stock availability by location, straight from Inventory, and the three stock worklists · 2026-09-20
+
+- **Availability panel** (`GET /pharmacy/locations/{id}/availability?conceptId=|productId=`): for
+  each product of a medication at a pharmacy location, the six figures spec §8.1/§9 name —
+  available, reserved, quarantined, damaged, expired, in transit — read from Inventory's balance,
+  lot and transfer read models (a recall-blocked lot counts as quarantined, a lot past its date as
+  expired, a dispatched-not-received transfer inbound as in transit); the eligible lots in FEFO
+  order with expiry, manufacturer and a near-expiry mark; and the other pharmacy locations holding
+  eligible stock, limited to the caller's facility when the scope behaviour restricts them. A
+  30-second read-through cache (`IPharmacyAvailabilityCache`) that every Inventory stock event
+  invalidates. `GET /pharmacy/stock/items/{itemId}/availability` gives Item 360 the same per
+  location. Nothing here writes a quantity (§9).
+- **Worklists as an event-fed projection** (`PharmacyStockWorklistItem`): `PharmacyStockWorklistProjector`
+  subscribes to the Inventory integration events (issue, return, transfer, receipt, adjustment,
+  quarantine, reservation, expiry, recall, count…) and re-evaluates the item/warehouse each names —
+  low stock (available ≤ Inventory reorder point, > 0), near expiry (one line per available lot
+  inside `Pharmacy:NearExpiryWorklistDays`, default 90), stock-out with open demand (nothing
+  usable while pharmacy orders for the medication wait at the location). Lines open, re-measure and
+  resolve — never delete — so the list also says how long a shortage lasted. Re-evaluation recomputes
+  state, so a redelivered event is harmless. `GET /pharmacy/stock/worklists/{low-stock|near-expiry|stock-out}`
+  and `GET /pharmacy/stock/worklists` (counts).
+- New permission `pharmacy:stock:read` (Pharmacist, Technician, Manager); `PharmacyOptions.NearExpiryWorklistDays`;
+  migration `20260920192711_AddPharmacyStockWorklistItems`.
+- Frontend: `gl-availability-panel` in his-shared (presentational, read-only: six figures, FEFO
+  lot table with an optional pick, alternatives, skeletons while loading, compact form); pharmacy
+  `his-pharmacy-availability` (fetch + product switch) on the **order review** (picking a lot there
+  selects it for the dispense; re-reads after a dispense), a compact line on every **queue board
+  card**, and three **worklist pages** (`/worklists/low-stock`, `/near-expiry`, `/stock-out`) with
+  location filter, resolved history and an expandable panel per line; **Item 360** in his-inventory
+  shows the pharmacy panel per location for drug items when the user holds `pharmacy:stock:read`.
+- Tests: `PharmacyAvailabilityTests` (six figures split; quarantined/recalled lot excluded; in-transit
+  counted; other locations respect the facility scope; cache serves for 30 s until a stock event)
+  and `PharmacyWorklistTests` (low stock opens/resolves on events and ignores a redelivery; stock-out
+  needs and counts open demand; near expiry is per lot and resolves when the lot is gone; facility
+  and location filters; an unrelated event touches nothing); shared panel spec (4), pharmacy
+  availability component spec (3), Item 360 spec extended.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~PharmacyAvailability|~PharmacyWorklist` 9/9; `~PharmacyRoleModel|~Permission` 70/70;
+  his-pharmacy 54/54, his-inventory 101/101, his-shared 107/107, lint clean, production builds
+  645.43 kB / 664.82 kB.
+
+## HIS-071 · Dispensing unit conversions, preferred product per facility, substitution groups as reference data, one medication picker · 2026-09-20
+
+- A product now declares its whole unit ladder: package unit, dispensing unit and **administration
+  unit** with exact factors (`UnitsPerPackage`, `AdministrationUnitsPerDispensingUnit`), on top of
+  the Inventory item's stock-keeping unit. `PharmacyUnitConversionService` converts between any two
+  of them, reusing the item's own `ItemUnitConversions` where the item defines a pair (saving a
+  product adopts that factor rather than carrying a second number); the arithmetic keeps numerator
+  and denominator apart so 24 tablets of a 12-pack is exactly 2.
+- **A dispense reaches the ledger in stock units**: 20 tablets against a box of 10 issues 2 boxes.
+  `DispenseLine` stores the quantity *with its unit id* and the `StockQuantity` that moved;
+  `DispenseLineInput.UnitOfMeasureId` lets a quantity be entered in boxes and still be kept in
+  dispensing units on the line and the order balance. Returns restock through the same conversion;
+  the eligible-lot list shows availability in dispensing units next to the stock figure.
+- **Preferred product per facility**: `MedicationProductFacilityPreference` (unique per concept and
+  facility) with `GET /pharmacy/products/preferred?medicationConceptId=&facilityId=` — the
+  facility's choice, else the enterprise default (`IsPreferred`), else nothing. The product form
+  lists the facilities where the product is preferred; saving takes the slot from the incumbent.
+- **Substitution groups are reference data** (`MedicationSubstitutionGroup`: code, en/ar name,
+  retirable) instead of a code typed on each product; the migration turns every distinct legacy code
+  into a group and points the products at it. Picker + inline "new group" on the product form.
+- **One medication picker everywhere** (`his-pharmacy-medication-picker` on `gl-autocomplete`,
+  20 rows, server-side): products, formulary decisions, alternatives (subject and alternative),
+  shortage declarations and compounding formula ingredients — the last of these was a `p-select`
+  loading fifty concepts. Rows carry controlled / high-alert / hazardous / LASA / non-formulary
+  marks and `data-lasa-group` for HIS-086. The search now matches brand names and the therapeutic
+  class too, ranks an exact code and a name that starts with the term first, and pg_trgm GIN indexes
+  on `lower(name)` (concepts, synonyms, brands) keep the substring match indexed.
+- Endpoints: `GET /pharmacy/products/{id}/units`, `GET /pharmacy/products/{id}/convert`,
+  `GET|POST|PUT /pharmacy/products/substitution-groups`, `GET /pharmacy/reference/facilities`;
+  `ListMedicationProductsQuery` gained `substitutionGroupId`. No new permission: all under
+  `pharmacy:products:*`.
+- Migration `20260920184623_AddMedicationProductUnitsAndPreferences` (Migrations folder 159,591
+  lines, under the 200 k guard). Fixes a latent bug: filtering the product projection after its
+  constructor (`Get`/`Preferred`) never translated on EF; filters now go on the entity first.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~MedicationProduct|~UnitConversion|~SearchMedications` 30/30 and the whole `~Pharmacy` set
+  221/221; Domain `FormularyEntryTests` 9/9; his-pharmacy lint/test/production build green.
+
+## HIS-060 · Squash the migration history to one baseline, with a safe adoption path for existing databases · 2026-09-20
+
+- `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` now holds **one** migration,
+  `20260920173243_Baseline` (plus its Designer and the snapshot): 116,574 lines where the 188
+  legacy migrations were 4,062,926. `GreenLand.Persistence` compiles in 1.09 GB of working set
+  instead of the > 3 GB that OOM-killed `csc` on every deploy. A guard test fails the suite if the
+  folder grows past 200 k lines again.
+- A brand-new database gets its schema from the baseline alone; the application's boot-time
+  `Migrate()` is unchanged. `dotnet ef migrations has-pending-model-changes` reports none.
+- An existing database is carried over without re-running a single legacy migration:
+  `backend/deploy/migrate-legacy-idempotent.sql` (the idempotent script generated over the 188
+  before they were deleted; one hand edit adds the semicolon a raw `UPDATE` in
+  `AddPharmacyOrderStatusChangedAt` lacked, which psql needs inside a `DO` block) catches up any
+  database that is behind, then `backend/deploy/adopt-baseline.sql` swaps the 188 history rows for
+  the one baseline row — only when the last legacy id is present, never on a half-migrated
+  database, and as a no-op when the table is missing or the baseline is already there.
+  `backend/deploy/legacy-migration-ids.txt` is the ordered record of what was retired.
+- `.github/workflows/deploy.yml` uploads the two scripts, starts only Postgres, runs them with
+  `psql -v ON_ERROR_STOP=1` in that order, and only then starts the API. README "Deploying" and the
+  new `docs/backend/Shared/migrations.md` explain the three kinds of database, the order, how to
+  add a migration from now on, and why the Designer files must never be re-bloated.
+- The stashed deploy work from the first HIS-060 attempt is in: build/deploy job split with the
+  optional `BUILD_ON_HOSTED` fallback, `backend/.dockerignore` and `frontend/.dockerignore`, and
+  the frugal API Dockerfile — `-p:TieredPGO=false` dropped, `DOTNET_GCConserveMemory=9` added
+  because `GreenLand.Application` (the largest project, 1.37 GB unconstrained) only fits a 1 GB
+  heap cap with it.
+- Tests (`MigrationBaselineTests`, 9): a fresh database from the baseline has the same schema as
+  one built by the legacy script (`information_schema`/`pg_catalog` dumps compared as sets;
+  column order and the constant backfill DEFAULT an `AddColumn` leaves behind are the documented
+  exceptions); adopt-baseline on a database at the last legacy id leaves one history row and
+  nothing pending, does nothing on one two migrations behind until the legacy script catches it
+  up, and does nothing on an empty one; the id list, the script's inserts and the adopt script's
+  constants agree with the assembly. Postgres-backed facts skip without a server.
+- Verified: `dotnet build GreenLand.slnx -c Release` clean; has-pending-model-changes none;
+  9/9 tests green against PostgreSQL 18; `dotnet publish` with the HIS-060 flags under
+  `DOTNET_GCHeapHardLimit=0x40000000` + `DOTNET_GCConserveMemory=9`: peak compiler working set
+  1,173 MB (GC heap capped at 1 GB), 265 s; the workflow parses.
+
 ## HIS-067 · Handheld pharmacy: pick, ward delivery and controlled-drug count by scan · 2026-09-14
 
 - A pharmacy technician on a ≤ 480 px device now works one-handed from **/handheld**: a hub whose

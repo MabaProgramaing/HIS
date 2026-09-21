@@ -17,6 +17,8 @@ public sealed class PharmacyOrderConfiguration : IEntityTypeConfiguration<Pharma
     public void Configure(EntityTypeBuilder<PharmacyOrder> builder)
     {
         builder.ToTable("PharmacyOrders", "pharmacy");
+        builder.Property(x => x.ReservedStockQuantity).HasPrecision(18, 4);
+        builder.HasIndex(x => x.StockReservationId);
 
         builder.HasKey(x => x.Id);
 
@@ -169,6 +171,8 @@ public sealed class DispenseLineConfiguration : IEntityTypeConfiguration<Dispens
     public void Configure(EntityTypeBuilder<DispenseLine> builder)
     {
         builder.ToTable("DispenseLines", "pharmacy");
+        builder.Property(x => x.StockQuantity).HasPrecision(18, 4);
+        builder.Property(x => x.LotOverrideComment).HasMaxLength(500);
 
         builder.HasKey(x => x.Id);
 

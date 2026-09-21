@@ -3,7 +3,9 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,8 @@ public sealed record DispenseLineDto(
     string ProductBrandName,
     Guid InventoryItemId,
     decimal Quantity,
+    Guid? QuantityUnitOfMeasureId,
+    decimal? StockQuantity,
     Guid? StockLotId,
     string? LotNumber,
     DateOnly? ExpiryDate,
@@ -57,12 +61,20 @@ public sealed record DispenseDto(
     IReadOnlyList<DispenseLineDto> Lines);
 
 /// <summary>A lot the pharmacy may draw from, with the FEFO suggestion already applied by Inventory.</summary>
+/// <summary>
+/// <see cref="AvailableQuantity"/> is in the Inventory item's stock unit, as the ledger holds it;
+/// <see cref="AvailableDispensingUnits"/> is the same stock counted the way the pharmacist will
+/// dispense it (HIS-071) -- 3 boxes of 10 shows as 30 tablets.
+/// </summary>
 public sealed record DispensableLotDto(
     Guid StockLotId,
     string LotNumber,
     DateOnly? ExpiryDate,
     decimal AvailableQuantity,
-    bool IsFefoSuggestion);
+    bool IsFefoSuggestion,
+    decimal AvailableDispensingUnits,
+    Guid StockUnitOfMeasureId,
+    Guid DispensingUnitOfMeasureId);
 
 // ---- Stock availability ----------------------------------------------------------------------
 
@@ -78,7 +90,8 @@ public sealed record GetDispensableLotsQuery(Guid MedicationProductId, Guid Phar
 }
 
 public sealed class GetDispensableLotsQueryHandler(
-    IApplicationDbContext dbContext, IInventoryStockGateway stockGateway, IDateTimeProvider clock)
+    IApplicationDbContext dbContext, IInventoryStockGateway stockGateway, IDateTimeProvider clock,
+    IPharmacyUnitConversionService unitConversions)
     : IRequestHandler<GetDispensableLotsQuery, Result<IReadOnlyList<DispensableLotDto>>>
 {
     public async Task<Result<IReadOnlyList<DispensableLotDto>>> Handle(
@@ -103,10 +116,23 @@ public sealed class GetDispensableLotsQueryHandler(
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
         var lots = await stockGateway.GetEligibleLotsAsync(product.InventoryItemId, warehouseId.Value, today, cancellationToken);
 
-        var items = lots
-            .Select((lot, index) => new DispensableLotDto(
-                lot.StockLotId, lot.LotNumber, lot.ExpiryDate, lot.AvailableQuantity, index == 0))
-            .ToList();
+        var profile = await unitConversions.GetProfileAsync(request.MedicationProductId, cancellationToken);
+        if (profile.IsFailure)
+            return Result.Failure<IReadOnlyList<DispensableLotDto>>(profile.FirstError);
+
+        var units = profile.Value;
+        var items = new List<DispensableLotDto>(lots.Count);
+
+        foreach (var (lot, index) in lots.Select((lot, index) => (lot, index)))
+        {
+            var dispensing = unitConversions.Convert(units, lot.AvailableQuantity, units.StockUnitOfMeasureId, units.DefaultUnitOfMeasureId);
+            if (dispensing.IsFailure)
+                return Result.Failure<IReadOnlyList<DispensableLotDto>>(dispensing.FirstError);
+
+            items.Add(new DispensableLotDto(
+                lot.StockLotId, lot.LotNumber, lot.ExpiryDate, lot.AvailableQuantity, index == 0,
+                dispensing.Value, units.StockUnitOfMeasureId, units.DefaultUnitOfMeasureId));
+        }
 
         return Result.Success<IReadOnlyList<DispensableLotDto>>(items);
     }
@@ -191,6 +217,8 @@ internal static class DispenseReader
                 l.ProductName ?? string.Empty,
                 l.Line.InventoryItemId,
                 l.Line.Quantity,
+                l.Line.QuantityUnitOfMeasureId,
+                l.Line.StockQuantity,
                 l.Line.StockLotId,
                 l.Line.LotNumber,
                 l.Line.ExpiryDate,
@@ -265,7 +293,9 @@ public sealed record DispenseLineInput(
     Guid? StockLotId = null,
     Guid? LotOverrideReasonItemId = null,
     Guid? SubstitutionReasonItemId = null,
-    Guid? SubstitutionApprovedByUserId = null);
+    Guid? SubstitutionApprovedByUserId = null,
+    Guid? UnitOfMeasureId = null,
+    string? LotOverrideComment = null);
 
 /// <summary>
 /// The single write that moves medication from the shelf to the patient (spec §24). One command
@@ -302,6 +332,7 @@ public sealed class FinalizeDispenseCommandValidator : AbstractValidator<Finaliz
         {
             line.RuleFor(l => l.MedicationProductId).NotEmpty();
             line.RuleFor(l => l.Quantity).GreaterThan(0);
+            line.RuleFor(l => l.LotOverrideComment).MaximumLength(500);
         });
     }
 }
@@ -313,7 +344,10 @@ public sealed class FinalizeDispenseCommandHandler(
     IControlledDrugRegistrar controlledDrugRegistrar,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IDateTimeProvider clock,
+    IPharmacyUnitConversionService unitConversions,
+    ILotSelectionService lotSelection,
+    IPharmacyReservationService reservations) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -374,45 +408,97 @@ public sealed class FinalizeDispenseCommandHandler(
         await unitOfWork.Repository<Dispense>().AddAsync(dispense, cancellationToken);
 
         var lines = new List<DispenseLine>();
+        var heldLineIds = new HashSet<Guid>();
 
         var alternativeTypes = await LoadAlternativeTypesAsync(order, products.Values, cancellationToken);
+
+        // The hold placed at verification (HIS-074), if it is still Inventory's live one: a line on
+        // the same item at this warehouse draws from it rather than from the shelf.
+        var hold = order.StockReservationId is { } reservationId
+            ? await stockGateway.GetReservationAsync(reservationId, cancellationToken)
+            : null;
+
+        if (hold is not null && (hold.Status != ReservationStatus.Active || hold.WarehouseId != location.WarehouseId))
+            hold = null;
 
         foreach (var input in request.Lines)
         {
             var product = products[input.MedicationProductId];
             var isSubstitution = product.MedicationConceptId != order.MedicationConceptId;
 
+            // Every quantity is kept in the product's dispensing unit and issued in the item's stock
+            // unit (HIS-071): 20 tablets of a 10-tablet box is a line of 20 and a ledger row of 2.
+            var profile = await unitConversions.GetProfileAsync(product.Id, cancellationToken);
+            if (profile.IsFailure)
+                return Result.Failure<Guid>(profile.FirstError);
+
+            var dispensingQuantity = unitConversions.ToDispensingUnits(profile.Value, input.Quantity, input.UnitOfMeasureId);
+            if (dispensingQuantity.IsFailure)
+                return Result.Failure<Guid>(dispensingQuantity.FirstError);
+
+            var stockQuantity = unitConversions.ToStockUnits(profile.Value, input.Quantity, input.UnitOfMeasureId);
+            if (stockQuantity.IsFailure)
+                return Result.Failure<Guid>(stockQuantity.FirstError);
+
+            // The lot is decided here, against the same evaluation the screen showed (spec §10;
+            // HIS-073): the suggestion unless the pharmacist named another eligible lot with a
+            // reason; a lot the shelf-life rule blocks only when policy allows it; quarantined,
+            // recalled and expired lots never. The Inventory issue is then lot-explicit.
+            // A held line's lot is the hold's lot -- the decision was made at verification under the
+            // same rule, and the held quantity is in Reserved, where the suggestion does not look.
+            var drawsOnHold = hold is not null && hold.ItemId == product.InventoryItemId
+                              && (input.StockLotId is null || input.StockLotId == hold.StockLotId)
+                              && stockQuantity.Value <= hold.RemainingQuantity;
+
+            var lotDecision = drawsOnHold
+                ? Result.Success(new LotDecision(hold!.StockLotId ?? Guid.Empty, IsOverride: false))
+                : await DecideLotAsync(product.Id, request.PharmacyLocationId, order.Id, input, cancellationToken);
+            if (lotDecision.IsFailure)
+                return Result.Failure<Guid>(lotDecision.FirstError);
+
             var line = DispenseLine.Create(
                 dispense.Id,
                 product.MedicationConceptId,
                 product.Id,
                 product.InventoryItemId,
-                input.Quantity,
-                input.StockLotId,
-                isLotOverride: input.LotOverrideReasonItemId is not null,
-                lotOverrideReasonItemId: input.LotOverrideReasonItemId,
+                dispensingQuantity.Value,
+                lotDecision.Value.StockLotId == Guid.Empty ? null : lotDecision.Value.StockLotId,
+                isLotOverride: lotDecision.Value.IsOverride,
+                lotOverrideReasonItemId: lotDecision.Value.IsOverride ? input.LotOverrideReasonItemId : null,
+                lotOverrideComment: lotDecision.Value.IsOverride ? input.LotOverrideComment : null,
                 substitutedForMedicationConceptId: isSubstitution ? order.MedicationConceptId : null,
                 substitutionType: isSubstitution ? alternativeTypes.GetValueOrDefault(product.MedicationConceptId) : null,
                 substitutionReasonItemId: isSubstitution ? input.SubstitutionReasonItemId : null,
                 substitutionApprovedByUserId: isSubstitution ? input.SubstitutionApprovedByUserId : null);
 
+            line.SetUnits(profile.Value.DefaultUnitOfMeasureId, stockQuantity.Value);
             lines.Add(line);
+
+            if (drawsOnHold)
+                heldLineIds.Add(line.Id);
         }
 
         dispense.BeginStockCommit();
 
         foreach (var line in lines)
         {
-            var issue = await stockGateway.IssueAsync(
-                new StockIssueRequest(
-                    line.InventoryItemId,
-                    location.WarehouseId,
-                    line.Quantity,
-                    line.StockSourceKey,
-                    ReasonCode: "PHARMACY-DISPENSE",
-                    StockLotId: line.StockLotId,
-                    LocationId: location.WarehouseLocationId),
-                cancellationToken);
+            // Held stock is converted straight out of the Reserved bucket (idempotent on the line's
+            // source key, so a retried finalize reconciles to the issue already posted); anything
+            // else is an ordinary issue from the shelf.
+            var issue = heldLineIds.Contains(line.Id) && hold is not null
+                ? await stockGateway.ConvertReservationToIssueAsync(
+                    new ReservationIssueRequest(hold.Id, line.StockQuantity ?? line.Quantity, line.StockSourceKey, ReasonCode: "PHARMACY-DISPENSE"),
+                    cancellationToken)
+                : await stockGateway.IssueAsync(
+                    new StockIssueRequest(
+                        line.InventoryItemId,
+                        location.WarehouseId,
+                        line.StockQuantity ?? line.Quantity,
+                        line.StockSourceKey,
+                        ReasonCode: "PHARMACY-DISPENSE",
+                        StockLotId: line.StockLotId,
+                        LocationId: location.WarehouseLocationId),
+                    cancellationToken);
 
             // Failing the whole command rolls the transaction back, so no line, no partial issue and
             // no order-quantity change survives a stock refusal (spec §24, §51).
@@ -430,6 +516,17 @@ public sealed class FinalizeDispenseCommandHandler(
 
         var totalQuantity = lines.Sum(l => l.Quantity);
         order.RecordDispensed(totalQuantity, clock.UtcNow);
+
+        // Whatever the hold still has after this dispense goes back to the shelf once the order is
+        // complete; a partial dispense keeps the remainder held for the next one.
+        if (hold is not null && order.IsClosed)
+            await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
+        else if (hold is not null && heldLineIds.Count > 0)
+        {
+            var remaining = await stockGateway.GetReservationAsync(hold.Id, cancellationToken);
+            if (remaining is null || remaining.Status != ReservationStatus.Active)
+                order.ClearReservation();
+        }
 
         dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
 
@@ -495,6 +592,86 @@ public sealed class FinalizeDispenseCommandHandler(
         }
 
         return null;
+    }
+
+    private sealed record LotDecision(Guid StockLotId, bool IsOverride);
+
+    /// <summary>
+    /// Turns the pharmacist's lot input into the lot that will be issued (spec §10). No lot named:
+    /// the suggestion, or a refusal when the medication requires an explicit lot or nothing is
+    /// eligible. A lot named: it must be a candidate (available, not recalled, not expired); if the
+    /// shelf-life rule blocks it the policy must allow that override; if it is not the suggestion the
+    /// policy must allow lot overrides; either way a coded reason is required.
+    /// </summary>
+    private async Task<Result<LotDecision>> DecideLotAsync(
+        Guid productId, Guid locationId, Guid orderId, DispenseLineInput input, CancellationToken cancellationToken)
+    {
+        var evaluation = await lotSelection.EvaluateAsync(productId, locationId, orderId, cancellationToken);
+        if (evaluation.IsFailure)
+            return Result.Failure<LotDecision>(evaluation.FirstError);
+
+        var suggestions = evaluation.Value;
+
+        if (input.StockLotId is null)
+        {
+            if (suggestions.Rule == LotSelectionRule.SpecificLotRequired)
+            {
+                return Result.Failure<LotDecision>(Error.Validation(
+                    "Dispense.LotRequired", "This medication requires the pharmacist to name the lot; no lot is suggested for it."));
+            }
+
+            return suggestions.SuggestedStockLotId is { } suggested
+                ? Result.Success(new LotDecision(suggested, IsOverride: false))
+                : Result.Failure<LotDecision>(Error.Validation(
+                    "Dispense.NoEligibleLot",
+                    $"No lot at this location keeps {suggestions.RequiredShelfLifeDays} days of shelf life for this order; choose a lot with a reason if policy allows, or transfer stock."));
+        }
+
+        var chosen = suggestions.Lots.FirstOrDefault(l => l.StockLotId == input.StockLotId);
+
+        if (chosen is null)
+        {
+            return Result.Failure<LotDecision>(Error.Validation(
+                "Dispense.LotNotEligible", "That lot is not dispensable here: it is quarantined, recalled, expired, damaged or not in stock at this location."));
+        }
+
+        // Under a specific-lot rule nothing is suggested, so naming a lot is the rule being followed,
+        // not departed from; only a rule with a suggestion can be overridden.
+        var isOverride = suggestions.SuggestedStockLotId is not null && chosen.StockLotId != suggestions.SuggestedStockLotId;
+
+        if (!chosen.IsEligible)
+        {
+            if (!suggestions.AllowShortShelfLifeOverride)
+            {
+                return Result.Failure<LotDecision>(Error.Validation(
+                    "Dispense.LotShelfLifeTooShort",
+                    $"Lot {chosen.LotNumber} keeps {chosen.RemainingShelfLifeDays} days of shelf life; this order needs {suggestions.RequiredShelfLifeDays}, and policy does not allow overriding that."));
+            }
+
+            isOverride = true;
+        }
+        else if (isOverride && !suggestions.AllowLotOverride)
+        {
+            return Result.Failure<LotDecision>(Error.Validation(
+                "Dispense.LotOverrideNotAllowed", "Policy does not allow dispensing a lot other than the suggested one."));
+        }
+
+        if (isOverride && input.LotOverrideReasonItemId is null)
+        {
+            return Result.Failure<LotDecision>(Error.Validation(
+                "Dispense.LotOverrideNeedsReason", "Dispensing a lot other than the suggested one needs a coded reason."));
+        }
+
+        if (isOverride)
+        {
+            var reasonExists = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .AnyAsync(i => i.Id == input.LotOverrideReasonItemId && i.IsActive, cancellationToken);
+
+            if (!reasonExists)
+                return Result.Failure<LotDecision>(Error.Validation("Dispense.InvalidLotOverrideReason", "The lot override reason does not exist."));
+        }
+
+        return Result.Success(new LotDecision(chosen.StockLotId, isOverride));
     }
 
     /// <summary>

@@ -57,6 +57,13 @@ public sealed class MedicationConcept : AuditableEntity
 
     public bool RequiresRefrigeration { get; private set; }
 
+    /// <summary>
+    /// How lots of this medication are suggested at dispense (spec §10; HIS-073): FEFO unless a
+    /// medication-specific policy says otherwise. Set on its own, not through Create/Update, because
+    /// it is a governance decision made after the concept exists.
+    /// </summary>
+    public LotSelectionRule LotSelectionRule { get; private set; } = LotSelectionRule.Fefo;
+
     /// <summary>Special storage requirement beyond refrigeration ("storage-condition" catalog): light-protected, controlled ambient (spec §37).</summary>
     public Guid? StorageConditionItemId { get; private set; }
 
@@ -199,6 +206,14 @@ public sealed class MedicationConcept : AuditableEntity
             dosingNotes, medicationDefinitionId, standardCode, codingSystem, effectiveFrom, effectiveTo);
 
     public void LinkToPrescribingCatalog(Guid medicationDefinitionId) => MedicationDefinitionId = medicationDefinitionId;
+
+    public void SetLotSelectionRule(LotSelectionRule rule)
+    {
+        if (!Enum.IsDefined(rule))
+            throw new ArgumentException("Unknown lot selection rule.", nameof(rule));
+
+        LotSelectionRule = rule;
+    }
 
     public void Deactivate() => IsActive = false;
 

@@ -46,7 +46,7 @@ import { PharmacyScanFrameComponent } from './scan-frame.component';
         >
           <span class="scan-line__main">
             <span class="scan-line__item">{{ line.medicationName }} · {{ line.productBrandName }}</span>
-            <span class="scan-line__meta">× {{ line.quantity }} @if (line.lotNumber) { · {{ line.lotNumber }} }</span>
+            <span class="scan-line__meta">× {{ line.quantity }} @if (line.lotNumber) { · {{ line.lotNumber }} } @if (line.expiryDate) { · {{ line.expiryDate }} }</span>
           </span>
           <span class="scan-line__state" aria-hidden="true">
             <i [class]="confirmed().has(line.id) ? 'pi pi-check' : 'pi pi-circle'"></i>

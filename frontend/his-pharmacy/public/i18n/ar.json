@@ -50,7 +50,11 @@
     "patientMedications": "أدوية المريض",
     "cycleFill": "تعبئة الدورة",
     "reportsHub": "التقارير",
-    "handheld": "الجهاز المحمول"
+    "handheld": "الجهاز المحمول",
+    "lowStock": "مخزون منخفض",
+    "nearExpiry": "قرب انتهاء الصلاحية",
+    "stockOut": "نفاد المخزون",
+    "dispensingPolicies": "سياسات الصرف"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -163,6 +167,13 @@
       "Monitored": "تحت المراقبة",
       "Restricted": "مقيد",
       "ApprovalRequired": "يتطلب موافقة"
+    },
+    "lotSelectionRule": "قاعدة اختيار الدفعة",
+    "lotSelectionRuleHint": "الأقرب انتهاءً أولاً ما لم يحتج هذا الدواء إلى قاعدة أخرى.",
+    "lotSelectionRules": {
+      "Fefo": "الأقرب انتهاءً أولاً (الافتراضي)",
+      "Fifo": "الأقدم وروداً أولاً",
+      "SpecificLotRequired": "دفعة محددة مطلوبة — يحدد الصيدلي الدفعة ولا يُقترح شيء"
     }
   },
   "products": {
@@ -194,7 +205,29 @@
     "statusUpdatedToast": "تم تحديث حالة المنتج.",
     "statusUpdateError": "تعذّر تحديث حالة المنتج.",
     "deactivateConfirmTitle": "إلغاء تفعيل المنتج",
-    "deactivateConfirmMessage": "إلغاء تفعيل"
+    "deactivateConfirmMessage": "إلغاء تفعيل",
+    "units": "الوحدات",
+    "unitsHint": "يُحصى المخزون بوحدة صنف المخزون؛ وتُحوَّل وحدات العبوة والصرف والجرعة إليها بدقة.",
+    "stockUnit": "وحدة المخزون (المستودع)",
+    "packageUnit": "وحدة العبوة",
+    "dispensingUnit": "وحدة الصرف",
+    "administrationUnit": "وحدة الإعطاء",
+    "administrationUnitsPerDispensingUnit": "وحدات الإعطاء لكل وحدة صرف",
+    "administrationUnitsHint": "مثلاً 500 عندما يكون القرص 500 ملغ؛ اترك الحقلين فارغين عندما تُحصى الجرعات بوحدات الصرف.",
+    "unitsPerPackageFromInventory": "مأخوذ من تحويل الوحدات في صنف المخزون؛ عدّله هناك.",
+    "conversionPreview": "{{quantity}} {{unit}} تساوي {{stock}} {{stockUnit}} في المخزون",
+    "substitutionGroupHint": "المنتجات في المجموعة الواحدة قابلة للاستبدال دون قرار علاجي.",
+    "substitutionGroupPlaceholder": "ابحث في المجموعات بالرمز أو الاسم",
+    "newSubstitutionGroup": "مجموعة جديدة",
+    "substitutionGroupCode": "رمز المجموعة",
+    "substitutionGroupNameEn": "اسم المجموعة (إنجليزي)",
+    "substitutionGroupNameAr": "اسم المجموعة (عربي)",
+    "substitutionGroupCreatedToast": "تم إنشاء مجموعة الاستبدال.",
+    "substitutionGroupSaveError": "تعذّر إنشاء مجموعة الاستبدال.",
+    "preferredFacilities": "مفضّل في هذه المنشآت",
+    "preferredFacilitiesHint": "حيث يُدرج، يكون هذا المنتج هو المصروف افتراضياً لهذا الدواء، قبل الافتراضي المؤسسي.",
+    "preferredFacilitiesPlaceholder": "أضف منشأة",
+    "preferredAtCount": "مفضّل في {{count}} منشآت"
   },
   "formulary": {
     "title": "الدليل الدوائي المعتمد",
@@ -347,7 +380,8 @@
     },
     "view": "عرض قائمة الانتظار",
     "viewBoard": "لوحة",
-    "viewTable": "جدول"
+    "viewTable": "جدول",
+    "reserved": "مخزون محجوز"
   },
   "review": {
     "title": "مراجعة الطلب",
@@ -449,7 +483,29 @@
     "substitutionApprover": "الطبيب الموافق",
     "substitutionApprovalHint": "هذا البديل ينتقل إلى دواء مختلف، لذا يجب موافقة الطبيب قبل صرفه.",
     "substitutionReasonRequired": "الاستبدال يتطلب سبباً مُرمّزاً.",
-    "substitutionApprovalRequired": "هذا الاستبدال يتطلب موافقة الطبيب."
+    "substitutionApprovalRequired": "هذا الاستبدال يتطلب موافقة الطبيب.",
+    "manufacturer": "الشركة المصنّعة",
+    "suggested": "مقترح",
+    "chooseInstead": "اختيار بدلاً منه",
+    "daysLeft": "متبقٍّ {{days}} يوم",
+    "lotRule": {
+      "Fefo": "تُقترح الدفعات بحسب الأقرب انتهاءً أولاً",
+      "Fifo": "تُقترح الدفعات بحسب الأقدم وروداً أولاً لهذا الدواء",
+      "SpecificLotRequired": "يتطلب هذا الدواء أن يحدد الصيدلي الدفعة؛ لا يُقترح شيء"
+    },
+    "lotShelfLife": "يجب أن تحتفظ الدفعة بصلاحية {{required}} يوماً (هامش {{margin}} يوماً)",
+    "lotTreatment": "مدة العلاج {{days}} يوماً",
+    "lotBlocked": {
+      "RemainingShelfLifeTooShort": "صلاحية {{days}} يوماً فقط"
+    },
+    "lotRequired": "اختر الدفعة التي سيُصرف منها؛ لا يُصرف هذا الدواء من دفعة ضمنية.",
+    "lotOverrideTitle": "الصرف من دفعة غير المقترحة",
+    "lotOverrideHint": "الدفعة {{lot}} مؤهلة لكنها ليست مقترح السياسة. سجّل سبب اختيارها؛ يبقى السبب على سطر الصرف وفي سجل التدقيق.",
+    "lotOverrideShortHint": "تحتفظ الدفعة {{lot}} بصلاحية {{days}} يوماً فقط، أقل مما يحتاجه هذا الطلب. تسمح السياسة للصيدلي بتجاوز ذلك مع سبب؛ سجّله.",
+    "lotOverrideReason": "السبب",
+    "lotOverrideComment": "تعليق (اختياري)",
+    "confirmLotOverride": "استخدام هذه الدفعة",
+    "reserved": "مخزون محجوز: {{quantity}}"
   },
   "fulfilment": {
     "title": "الإنجاز",
@@ -1302,5 +1358,101 @@
       "note": "جرد بالجهاز المحمول في {{code}}",
       "register": "السجل"
     }
+  },
+  "medicationPicker": {
+    "placeholder": "ابحث بالرمز أو الاسم أو العلامة التجارية أو المرادف أو الفئة",
+    "controlled": "مراقَب",
+    "highAlert": "عالي الخطورة",
+    "hazardous": "خطِر",
+    "lasa": "متشابه",
+    "nonFormulary": "خارج القائمة الدوائية"
+  },
+  "stock": {
+    "loadError": "تعذّر تحميل توافر المخزون.",
+    "noProduct": "لا يوجد منتج قابل للصرف مرتبط بهذا الدواء.",
+    "allLocations": "جميع مواقع الصيدلية",
+    "includeResolved": "إظهار البنود المحلولة",
+    "showAvailability": "إظهار التوافر",
+    "reorderPoint": "نقطة إعادة الطلب",
+    "openDemand": "الطلبات المفتوحة · الكمية",
+    "since": "منذ",
+    "open": "مفتوح",
+    "resolved": "محلول",
+    "daysLeft": "{{days}} يوم",
+    "availabilityTitle": "المخزون في هذا الموقع",
+    "availabilityHint": "يُقرأ مباشرة من المستودع؛ لا شيء هنا يغيّر كمية.",
+    "panel": {
+      "available": "متاح",
+      "reserved": "محجوز",
+      "quarantined": "في الحجر",
+      "damaged": "تالف",
+      "expired": "منتهي الصلاحية",
+      "inTransit": "في الطريق",
+      "lots": "الدفعات المؤهلة (الأقرب انتهاءً أولاً)",
+      "lot": "الدفعة",
+      "expiry": "الانتهاء",
+      "manufacturer": "الشركة المصنّعة",
+      "quantity": "المتاح",
+      "fefo": "الأقرب انتهاءً",
+      "nearExpiry": "قرب الانتهاء",
+      "noLots": "لا توجد دفعة مؤهلة في هذا الموقع.",
+      "alternatives": "متوفر أيضاً في",
+      "noAlternatives": "لا يحتفظ أي موقع صيدلية آخر بمخزون مؤهل.",
+      "asOf": "حتى",
+      "reservedFor": "محجوز لـ",
+      "holdUntil": "حتى {{time}}"
+    },
+    "worklists": {
+      "LowStock": {
+        "title": "المخزون المنخفض",
+        "short": "مخزون منخفض",
+        "subtitle": "الأدوية التي بلغت نقطة إعادة الطلب في المستودع أو دونها في موقع صيدلية، تُحدَّث بأحداث المخزون.",
+        "empty": "لا شيء دون نقطة إعادة الطلب."
+      },
+      "NearExpiry": {
+        "title": "قرب انتهاء الصلاحية",
+        "short": "قرب الانتهاء",
+        "subtitle": "الدفعات المتاحة التي يقع انتهاؤها ضمن نافذة السياسة، سطر لكل دفعة.",
+        "empty": "لا توجد دفعة تقترب من الانتهاء."
+      },
+      "StockOut": {
+        "title": "نفاد المخزون مع طلبات مفتوحة",
+        "short": "نفاد المخزون",
+        "subtitle": "الأدوية التي لا يتوفر منها شيء بينما تنتظرها طلبات في الموقع.",
+        "empty": "لا يوجد طلب مفتوح ينتظر مخزوناً فارغاً."
+      }
+    }
+  },
+  "dispensingPolicies": {
+    "title": "سياسات الصرف",
+    "subtitle": "كيف تُختار الدفعات وأي الطلبات الموثّقة تحجز مخزونها — لكل منشأة أو الافتراضي المؤسسي.",
+    "facility": "المنشأة",
+    "facilityHint": "اتركه فارغاً لتعديل الافتراضي المؤسسي الذي تتبعه كل منشأة بلا سطر خاص بها.",
+    "enterpriseDefault": "الافتراضي المؤسسي",
+    "source": {
+      "Facility": "سياسة هذه المنشأة",
+      "Enterprise": "الافتراضي المؤسسي",
+      "BuiltIn": "الافتراضات المدمجة (لم يُحفظ شيء بعد)"
+    },
+    "lots": {
+      "title": "اختيار الدفعة",
+      "hint": "يجب أن تحتفظ الدفعة بصلاحية تغطي مدة العلاج مضافاً إليها هذا الهامش؛ وما يجوز للصيدلي تجاوزه مع سبب.",
+      "margin": "هامش الصلاحية بعد مدة العلاج",
+      "allowOverride": "يجوز للصيدلي صرف دفعة مؤهلة غير المقترحة (مع سبب)",
+      "allowShortOverride": "يجوز للصيدلي صرف دفعة تمنعها قاعدة الصلاحية (مع سبب)"
+    },
+    "reservations": {
+      "title": "حجز المخزون عند التوثيق",
+      "hint": "يحجز الطلب الموثّق مخزونه في المستودع لهذه الفئات؛ ويمكن للموقع أيضاً حجز كل الطلبات (من إعدادات الموقع).",
+      "controlled": "الأدوية الخاضعة للرقابة",
+      "highAlert": "الأدوية عالية الخطورة",
+      "highCost": "المنتجات عالية التكلفة",
+      "highCostThreshold": "حد التكلفة العالية (متوسط تكلفة الوحدة عند أو فوق)",
+      "all": "كل طلب موثّق",
+      "ttl": "تحرير الحجز الذي لم يُصرف مقابله بعد"
+    },
+    "savedToast": "تم حفظ السياسة.",
+    "saveError": "تعذّر حفظ السياسة.",
+    "loadError": "تعذّر تحميل السياسات."
   }
 }

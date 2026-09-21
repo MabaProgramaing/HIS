@@ -10,6 +10,9 @@ import {
   ExecuteCycleFillRequest,
   WardSummary,
   DispensableLot,
+  LotSelectionPolicy,
+  LotSuggestions,
+  ReservationPolicy,
   FinalizeDispenseRequest,
   Intervention,
   InterventionOutcome,
@@ -134,6 +137,31 @@ export class QueueService {
 
   dispensableLots(medicationProductId: string, pharmacyLocationId: string): Observable<DispensableLot[]> {
     return this.apiClient.get<DispensableLot[]>('/pharmacy/dispenses/lots', { medicationProductId, pharmacyLocationId });
+  }
+
+  /** The candidate lots with the policy applied -- the same evaluation the dispense enforces (spec §10). */
+  suggestLots(medicationProductId: string, pharmacyLocationId: string, pharmacyOrderId: string | null = null): Observable<LotSuggestions> {
+    return this.apiClient.get<LotSuggestions>('/pharmacy/dispenses/lots/suggest', {
+      medicationProductId,
+      pharmacyLocationId,
+      pharmacyOrderId: pharmacyOrderId ?? undefined,
+    });
+  }
+
+  lotSelectionPolicy(facilityId: string | null = null): Observable<LotSelectionPolicy> {
+    return this.apiClient.get<LotSelectionPolicy>('/pharmacy/dispenses/lot-selection-policy', { facilityId: facilityId ?? undefined });
+  }
+
+  saveLotSelectionPolicy(policy: Omit<LotSelectionPolicy, 'id' | 'source'>): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/dispenses/lot-selection-policy', policy);
+  }
+
+  reservationPolicy(facilityId: string | null = null): Observable<ReservationPolicy> {
+    return this.apiClient.get<ReservationPolicy>('/pharmacy/dispenses/reservation-policy', { facilityId: facilityId ?? undefined });
+  }
+
+  saveReservationPolicy(policy: Omit<ReservationPolicy, 'id' | 'source'>): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/dispenses/reservation-policy', policy);
   }
 
   dispenses(options: { pharmacyOrderId?: string; patientId?: string; limit?: number } = {}): Observable<Dispense[]> {

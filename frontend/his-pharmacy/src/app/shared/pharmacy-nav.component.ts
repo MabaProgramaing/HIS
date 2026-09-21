@@ -70,6 +70,9 @@ export class PharmacyNavComponent {
     { key: 'nav.controlled', icon: 'pi-lock', routerLink: '/controlled' },
     { key: 'nav.compounding', icon: 'pi-percentage', routerLink: '/compounding' },
     { key: 'nav.shortages', icon: 'pi-exclamation-triangle', routerLink: '/shortages' },
+    { key: 'nav.lowStock', icon: 'pi-arrow-down', routerLink: '/worklists/low-stock' },
+    { key: 'nav.nearExpiry', icon: 'pi-clock', routerLink: '/worklists/near-expiry' },
+    { key: 'nav.stockOut', icon: 'pi-ban', routerLink: '/worklists/stock-out' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
     { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },
@@ -81,6 +84,7 @@ export class PharmacyNavComponent {
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
+    { key: 'nav.dispensingPolicies', icon: 'pi-sliders-h', routerLink: '/settings/dispensing' },
     { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
   ];
 
