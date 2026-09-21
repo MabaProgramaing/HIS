@@ -105,6 +105,11 @@ function today(): string {
               </label>
             </div>
             <label class="pinv-page__field">
+              Supplier invoice no.
+              <input pInputText formControlName="supplierInvoiceNumber" maxlength="64" />
+              <span class="pinv-page__hint">The number printed on the supplier's invoice. The same one cannot be entered twice for a supplier.</span>
+            </label>
+            <label class="pinv-page__field">
               Description
               <input pInputText formControlName="description" />
             </label>
@@ -183,6 +188,7 @@ function today(): string {
               <ng-template #header>
                 <tr>
                   <th>Number</th>
+                  <th>Supplier inv. no.</th>
                   <th>Supplier</th>
                   <th>Date</th>
                   <th>Amount</th>
@@ -196,6 +202,7 @@ function today(): string {
               <ng-template #body let-invoice>
                 <tr>
                   <td class="pinv-page__number">{{ invoice.number }}</td>
+                  <td>{{ invoice.supplierInvoiceNumber ?? '—' }}</td>
                   <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
@@ -341,6 +348,7 @@ export class PurchaseInvoiceListPage {
     payableAccountId: [null as string | null, Validators.required],
     expenseAccountId: [null as string | null, Validators.required],
     amount: [0, [Validators.required, Validators.min(0.01)]],
+    supplierInvoiceNumber: ['', [Validators.maxLength(64)]],
     description: [''],
   });
 
@@ -450,13 +458,14 @@ export class PurchaseInvoiceListPage {
           expenseAccountId: value.expenseAccountId,
           amount: value.amount,
           description: value.description || null,
+          supplierInvoiceNumber: value.supplierInvoiceNumber.trim() || null,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Invoice created.');
-          this.form.reset({ invoiceDate: today(), amount: 0, description: '' });
+          this.form.reset({ invoiceDate: today(), amount: 0, description: '', supplierInvoiceNumber: '' });
           this.creating.set(false);
           this.loadInvoices();
         },

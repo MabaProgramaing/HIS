@@ -100,3 +100,9 @@
   font-size: var(--gl-font-size-sm);
   color: var(--gl-color-text-muted);
 }
+
+.pinv-page__hint {
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
+}

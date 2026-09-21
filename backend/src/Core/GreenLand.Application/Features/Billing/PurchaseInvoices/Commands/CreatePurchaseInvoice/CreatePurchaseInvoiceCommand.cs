@@ -10,7 +10,8 @@ public sealed record CreatePurchaseInvoiceCommand(
     Guid PayableAccountId,
     Guid ExpenseAccountId,
     decimal Amount,
-    string? Description)
+    string? Description,
+    string? SupplierInvoiceNumber = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:purchase-invoices:write";

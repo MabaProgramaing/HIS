@@ -47,7 +47,7 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
                 i.Id, i.Number, i.SupplierId, r.Supplier.Code, r.Supplier.Name, i.FiscalPeriodId, i.InvoiceDate, i.Description,
                 i.PayableAccountId, i.ExpenseAccountId, i.Amount, i.AmountPaid, i.AmountCredited, i.Amount - i.AmountPaid - i.AmountCredited,
                 i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.PurchaseInvoiceReferenceId,
-                match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy);
+                match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy, i.SupplierInvoiceNumber);
         }).ToList();
 
         return Result.Success<IReadOnlyList<PurchaseInvoiceDto>>(invoices);

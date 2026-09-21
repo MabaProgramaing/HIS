@@ -24,4 +24,5 @@ public sealed record PurchaseInvoiceDto(
     string MatchOutcome,
     string? MatchDetail,
     string? MatchOverrideReason,
-    string? MatchOverriddenBy);
+    string? MatchOverriddenBy,
+    string? SupplierInvoiceNumber);

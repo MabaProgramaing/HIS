@@ -11,5 +11,6 @@ public sealed class CreatePurchaseInvoiceCommandValidator : AbstractValidator<Cr
         RuleFor(x => x.PayableAccountId).NotEmpty();
         RuleFor(x => x.ExpenseAccountId).NotEmpty();
         RuleFor(x => x.Amount).GreaterThan(0m);
+        RuleFor(x => x.SupplierInvoiceNumber).MaximumLength(64);
     }
 }

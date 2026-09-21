@@ -50,6 +50,24 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
             return Result.Failure<Guid>(Error.Validation(
                 "PurchaseInvoice.InvalidAccount", $"Account '{badAccount.Code}' must be an active posting account."));
 
+        // The same supplier invoice keyed twice would be paid twice (spec §102). Only a live invoice counts: a
+        // cancelled or voided one was withdrawn, so its corrected replacement may carry the same number.
+        if (PurchaseInvoice.NormalizeSupplierInvoiceNumber(request.SupplierInvoiceNumber) is { } supplierKey)
+        {
+            var existing = await dbContext.PurchaseInvoices.AsNoTracking()
+                .Where(i => i.SupplierId == request.SupplierId && i.SupplierInvoiceKey == supplierKey
+                    && i.Status != PurchaseInvoiceStatus.Cancelled && i.Status != PurchaseInvoiceStatus.Voided)
+                .Select(i => new { i.Number, i.Status })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (existing is not null)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "PurchaseInvoice.DuplicateSupplierInvoice",
+                    $"Supplier '{supplier.Code}' invoice '{request.SupplierInvoiceNumber!.Trim()}' is already recorded as {existing.Number} ({existing.Status})."));
+            }
+        }
+
         PurchaseInvoice invoice;
 
         try
@@ -62,7 +80,8 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
                 request.PayableAccountId,
                 request.ExpenseAccountId,
                 request.Amount,
-                request.Description);
+                request.Description,
+                request.SupplierInvoiceNumber);
         }
         catch (ArgumentException ex)
         {

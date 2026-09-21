@@ -2298,6 +2298,14 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SupplierInvoiceKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SupplierInvoiceNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2323,6 +2331,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasFilter("\"PurchaseInvoiceReferenceId\" IS NOT NULL");
 
                     b.HasIndex("SupplierId");
+
+                    b.HasIndex("SupplierId", "SupplierInvoiceKey")
+                        .IsUnique()
+                        .HasFilter("\"SupplierInvoiceKey\" IS NOT NULL AND \"Status\" NOT IN ('Cancelled', 'Voided')");
 
                     b.ToTable("PurchaseInvoices", "billing");
                 });

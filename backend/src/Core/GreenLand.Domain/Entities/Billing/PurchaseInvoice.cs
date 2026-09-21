@@ -36,6 +36,15 @@ public sealed class PurchaseInvoice : AuditableEntity
     /// line items yet -- see the class doc on why per-line matching itself is out of scope).</summary>
     public Guid? PurchaseInvoiceReferenceId { get; private set; }
 
+    /// <summary>The number printed on the supplier's own invoice, as keyed (spec §102 duplicate supplier invoice).</summary>
+    public string? SupplierInvoiceNumber { get; private set; }
+
+    /// <summary>
+    /// <see cref="SupplierInvoiceNumber"/> reduced to its letters and digits, upper-cased, so "inv-0042", "INV 0042" and
+    /// "INV0042" are recognised as the same invoice. Uniqueness is enforced on this, per supplier.
+    /// </summary>
+    public string? SupplierInvoiceKey { get; private set; }
+
     /// <summary>
     /// Why a person with the authority accepted a three-way-match variance and let the invoice post
     /// anyway (spec §21). Null when the match was clean or there was nothing to match against.
@@ -74,7 +83,8 @@ public sealed class PurchaseInvoice : AuditableEntity
         Guid payableAccountId,
         Guid expenseAccountId,
         decimal amount,
-        string? description = null)
+        string? description = null,
+        string? supplierInvoiceNumber = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -90,6 +100,11 @@ public sealed class PurchaseInvoice : AuditableEntity
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Invoice amount must be greater than zero.");
 
+        var supplierKey = NormalizeSupplierInvoiceNumber(supplierInvoiceNumber);
+
+        if (!string.IsNullOrWhiteSpace(supplierInvoiceNumber) && supplierKey is null)
+            throw new ArgumentException("The supplier invoice number must contain at least one letter or digit.", nameof(supplierInvoiceNumber));
+
         var invoice = new PurchaseInvoice
         {
             SupplierId = supplierId,
@@ -99,7 +114,9 @@ public sealed class PurchaseInvoice : AuditableEntity
             PayableAccountId = payableAccountId,
             ExpenseAccountId = expenseAccountId,
             Amount = amount,
-            Status = PurchaseInvoiceStatus.Draft
+            Status = PurchaseInvoiceStatus.Draft,
+            SupplierInvoiceNumber = supplierKey is null ? null : supplierInvoiceNumber!.Trim(),
+            SupplierInvoiceKey = supplierKey,
         };
 
         var number = numberFactory(invoice.Id);
@@ -110,6 +127,17 @@ public sealed class PurchaseInvoice : AuditableEntity
         invoice.Number = number.Trim();
 
         return invoice;
+    }
+
+    /// <summary>The comparison form of a supplier's invoice number: letters and digits only, upper-cased. Null when nothing is left.</summary>
+    public static string? NormalizeSupplierInvoiceNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var key = new string(value.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+
+        return key.Length == 0 ? null : key;
     }
 
     /// <summary>Repoints <see cref="ExpenseAccountId"/> at the Goods-Received-Not-Invoiced account

@@ -23,6 +23,8 @@ export interface PurchaseInvoice {
   status: PurchaseInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
+  /** The number printed on the supplier's own invoice; the same one cannot be entered twice for a supplier (spec §102). */
+  supplierInvoiceNumber: string | null;
 }
 
 /** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
@@ -57,6 +59,7 @@ export interface CreatePurchaseInvoiceRequest {
   expenseAccountId: string;
   amount: number;
   description: string | null;
+  supplierInvoiceNumber: string | null;
 }
 
 export interface IssueSupplierDebitNoteRequest {

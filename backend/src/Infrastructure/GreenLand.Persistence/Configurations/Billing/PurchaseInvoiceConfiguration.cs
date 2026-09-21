@@ -30,6 +30,8 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(i => i.MatchOverrideReason).HasMaxLength(500);
         builder.Property(i => i.MatchOverriddenBy).HasMaxLength(256);
+        builder.Property(i => i.SupplierInvoiceNumber).HasMaxLength(64);
+        builder.Property(i => i.SupplierInvoiceKey).HasMaxLength(64);
 
         builder.HasOne<PurchaseInvoiceReference>().WithMany().HasForeignKey(i => i.PurchaseInvoiceReferenceId).OnDelete(DeleteBehavior.Restrict);
 
@@ -40,5 +42,11 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         // One Billing invoice per Inventory-side three-way-match record -- otherwise two invoices
         // could each independently clear the same receipt's GRNI accrual.
         builder.HasIndex(i => i.PurchaseInvoiceReferenceId).IsUnique().HasFilter("\"PurchaseInvoiceReferenceId\" IS NOT NULL");
+
+        // The same supplier invoice cannot be entered twice (spec §102). A cancelled or voided one has been withdrawn, so
+        // the corrected invoice may carry the same number; the handler gives the friendly answer, this stops a race.
+        builder.HasIndex(i => new { i.SupplierId, i.SupplierInvoiceKey })
+            .IsUnique()
+            .HasFilter("\"SupplierInvoiceKey\" IS NOT NULL AND \"Status\" NOT IN ('Cancelled', 'Voided')");
     }
 }
