@@ -25,6 +25,8 @@ public class InventoryCostToJournalHandlerTests : IDisposable
     private readonly Guid _assetAccountId;
     private readonly Guid _grniAccountId;
     private readonly Guid _expenseAccountId;
+    private readonly Guid _writeOffAccountId;
+    private readonly Guid _varianceAccountId;
     private readonly Guid _itemId = Guid.NewGuid();
     private readonly Guid _warehouseId = Guid.NewGuid();
 
@@ -34,7 +36,13 @@ public class InventoryCostToJournalHandlerTests : IDisposable
         var grni = Account.Create("2110", "Goods received not invoiced", AccountType.Liability, isPostingAccount: true);
         var expense = Account.Create("5100", "Medical supplies consumed", AccountType.Expense, isPostingAccount: true);
 
-        _fixture.DbContext.Accounts.AddRange(asset, grni, expense);
+        var writeOff = Account.Create("5200", "Stock write-offs", AccountType.Expense, isPostingAccount: true);
+        var variance = Account.Create("5300", "Stock count variance", AccountType.Expense, isPostingAccount: true);
+
+        _fixture.DbContext.Accounts.AddRange(asset, grni, expense, writeOff, variance);
+
+        _writeOffAccountId = writeOff.Id;
+        _varianceAccountId = variance.Id;
 
         _assetAccountId = asset.Id;
         _grniAccountId = grni.Id;
@@ -55,7 +63,9 @@ public class InventoryCostToJournalHandlerTests : IDisposable
         _fixture.DbContext.InventoryPostingAccountMaps.AddRange(
             InventoryPostingAccountMap.Create(InventoryPostingPurpose.InventoryAsset, _assetAccountId),
             InventoryPostingAccountMap.Create(InventoryPostingPurpose.GoodsReceivedNotInvoiced, _grniAccountId),
-            InventoryPostingAccountMap.Create(InventoryPostingPurpose.ConsumptionExpense, _expenseAccountId));
+            InventoryPostingAccountMap.Create(InventoryPostingPurpose.ConsumptionExpense, _expenseAccountId),
+            InventoryPostingAccountMap.Create(InventoryPostingPurpose.WriteOffExpense, _writeOffAccountId),
+            InventoryPostingAccountMap.Create(InventoryPostingPurpose.AdjustmentVariance, _varianceAccountId));
 
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -67,7 +77,7 @@ public class InventoryCostToJournalHandlerTests : IDisposable
 
     private IntegrationEventNotification CostEvent(
         InventoryCostDirection direction, decimal quantity, decimal unitCost, Guid? eventId = null,
-        string? currencyCode = "JOD")
+        string? currencyCode = "JOD", InventoryTransactionType? transactionType = null, string? reasonCode = null)
     {
         var payload = new Dictionary<string, string>
         {
@@ -81,6 +91,12 @@ public class InventoryCostToJournalHandlerTests : IDisposable
         if (currencyCode is not null)
             payload["currencyCode"] = currencyCode;
 
+        if (transactionType is not null)
+            payload["transactionType"] = transactionType.Value.ToString();
+
+        if (reasonCode is not null)
+            payload["reasonCode"] = reasonCode;
+
         return new(new IntegrationEvent(
             eventId ?? Guid.NewGuid(),
             InventoryEventTypes.InventoryCostPosted,
@@ -90,6 +106,133 @@ public class InventoryCostToJournalHandlerTests : IDisposable
             AggregateId: _itemId,
             CorrelationId: Guid.NewGuid(),
             Payload: payload));
+    }
+
+    private (Guid Debit, Guid Credit) PostedAccounts()
+    {
+        var entry = Assert.Single(_sender.JournalEntries);
+
+        return (Assert.Single(entry.Lines, l => l.DebitAmount > 0).AccountId,
+            Assert.Single(entry.Lines, l => l.CreditAmount > 0).AccountId);
+    }
+
+    /// <summary>
+    /// Voiding a receipt is an outbound movement, but it is not consumption: it takes back stock the
+    /// receipt accrued a liability for. Booking it as consumption expense (what direction alone
+    /// implies) leaves the accrual standing forever and overstates expense.
+    /// </summary>
+    [Theory]
+    [InlineData(InventoryReasonCodes.GoodsReceiptVoid)]
+    [InlineData(InventoryReasonCodes.SupplierReturn)]
+    public async Task StockGoingBackToTheSupplier_ReversesGoodsReceivedNotInvoiced(string reasonCode)
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 10m, 7m, transactionType: InventoryTransactionType.Issue, reasonCode: reasonCode),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_grniAccountId, debit);
+        Assert.Equal(_assetAccountId, credit);
+    }
+
+    /// <summary>
+    /// The description is what an auditor reads in the ledger. "Issued" would describe a receipt
+    /// void or a write-off exactly as well as consumption, so each kind says what it was.
+    /// </summary>
+    [Theory]
+    [InlineData(InventoryCostDirection.Received, InventoryTransactionType.Receipt, null, "Inventory received:")]
+    [InlineData(InventoryCostDirection.Issued, InventoryTransactionType.Issue, null, "Inventory issued:")]
+    [InlineData(InventoryCostDirection.Issued, InventoryTransactionType.Issue, InventoryReasonCodes.GoodsReceiptVoid, "Inventory receipt reversed:")]
+    [InlineData(InventoryCostDirection.Issued, InventoryTransactionType.Issue, InventoryReasonCodes.SupplierReturn, "Inventory returned to supplier:")]
+    [InlineData(InventoryCostDirection.Issued, InventoryTransactionType.DisposalOut, null, "Inventory written off:")]
+    [InlineData(InventoryCostDirection.Issued, InventoryTransactionType.NegativeAdjustment, null, "Inventory count loss:")]
+    [InlineData(InventoryCostDirection.Absorbed, InventoryTransactionType.PositiveAdjustment, null, "Inventory count gain:")]
+    public async Task EntryDescription_SaysWhatKindOfMovementItWas(
+        InventoryCostDirection direction, InventoryTransactionType type, string? reasonCode, string expectedPrefix)
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(direction, 2m, 3m, transactionType: type, reasonCode: reasonCode), CancellationToken.None);
+
+        var entry = Assert.Single(_sender.JournalEntries);
+        Assert.StartsWith(expectedPrefix, entry.Description);
+    }
+
+    [Fact]
+    public async Task Disposal_IsBookedAsAWriteOff()
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 3m, 2m, transactionType: InventoryTransactionType.DisposalOut),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_writeOffAccountId, debit);
+        Assert.Equal(_assetAccountId, credit);
+    }
+
+    [Fact]
+    public async Task CountLoss_IsBookedAsAVariance()
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 3m, 2m, transactionType: InventoryTransactionType.NegativeAdjustment),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_varianceAccountId, debit);
+        Assert.Equal(_assetAccountId, credit);
+    }
+
+    [Fact]
+    public async Task CountGain_CreditsTheVarianceAccountAndRaisesInventory()
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Absorbed, 3m, 2m, transactionType: InventoryTransactionType.PositiveAdjustment),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_assetAccountId, debit);
+        Assert.Equal(_varianceAccountId, credit);
+    }
+
+    /// <summary>
+    /// The outbound leg of an internal transfer moves value between warehouses; its receiving leg
+    /// posts nothing, so posting this one as consumption would book an expense for stock that is
+    /// still owned.
+    /// </summary>
+    [Theory]
+    [InlineData(InventoryTransactionType.TransferOut)]
+    [InlineData(InventoryTransactionType.TransferInTransitOut)]
+    public async Task InternalTransferOutboundLeg_PostsNothing(InventoryTransactionType type)
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 5m, 2m, transactionType: type), CancellationToken.None);
+
+        Assert.Empty(_sender.JournalEntries);
+    }
+
+    [Fact]
+    public async Task OrdinaryIssue_StillCountsAsConsumption()
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 4m, 3m, transactionType: InventoryTransactionType.Issue),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_expenseAccountId, debit);
+        Assert.Equal(_assetAccountId, credit);
     }
 
     /// <summary>

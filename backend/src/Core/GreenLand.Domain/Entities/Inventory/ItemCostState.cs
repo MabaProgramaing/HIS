@@ -70,10 +70,13 @@ public sealed class ItemCostState : AuditableEntity
     /// Note what this deliberately does not do: it never revalues movements already posted. Stock
     /// bought yesterday at one price stays worth that price after today's purchase at another.
     /// </summary>
-    public decimal ReceiveAt(decimal quantity, decimal unitCost) =>
-        BringIn(quantity, unitCost, InventoryCostDirection.Received);
+    public decimal ReceiveAt(
+        decimal quantity, decimal unitCost, InventoryTransactionType? source = null, string? reasonCode = null) =>
+        BringIn(quantity, unitCost, InventoryCostDirection.Received, source, reasonCode);
 
-    private decimal BringIn(decimal quantity, decimal unitCost, InventoryCostDirection direction)
+    private decimal BringIn(
+        decimal quantity, decimal unitCost, InventoryCostDirection direction,
+        InventoryTransactionType? source, string? reasonCode)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Received quantity must be positive.");
@@ -90,7 +93,7 @@ public sealed class ItemCostState : AuditableEntity
         AverageUnitCost = newQuantity > 0 ? Math.Round(TotalValue / newQuantity, 6) : unitCost;
 
         LastCostedAt = DateTimeOffset.UtcNow;
-        RaiseCostPosted(quantity, unitCost, direction);
+        RaiseCostPosted(quantity, unitCost, direction, source, reasonCode);
         return AverageUnitCost;
     }
 
@@ -99,7 +102,8 @@ public sealed class ItemCostState : AuditableEntity
     /// the state. The average itself does not move -- that is what makes it a weighted average of
     /// purchases rather than of everything that ever happened.
     /// </summary>
-    public decimal IssueAt(decimal quantity) => IssueAt(quantity, AverageUnitCost);
+    public decimal IssueAt(decimal quantity, InventoryTransactionType? source = null, string? reasonCode = null) =>
+        IssueAt(quantity, AverageUnitCost, source, reasonCode);
 
     /// <summary>
     /// Values an outbound movement at a cost decided elsewhere, and relieves that value.
@@ -109,7 +113,8 @@ public sealed class ItemCostState : AuditableEntity
     /// weighted average of purchases, and moving it to follow a FIFO issue would make it a weighted
     /// average of nothing in particular.
     /// </summary>
-    public decimal IssueAt(decimal quantity, decimal unitCost)
+    public decimal IssueAt(
+        decimal quantity, decimal unitCost, InventoryTransactionType? source = null, string? reasonCode = null)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Issued quantity must be positive.");
@@ -120,7 +125,7 @@ public sealed class ItemCostState : AuditableEntity
         QuantityOnHand -= quantity;
         TotalValue = Math.Round(Math.Max(0m, TotalValue - (quantity * unitCost)), 4);
         LastCostedAt = DateTimeOffset.UtcNow;
-        RaiseCostPosted(quantity, unitCost, InventoryCostDirection.Issued);
+        RaiseCostPosted(quantity, unitCost, InventoryCostDirection.Issued, source, reasonCode);
         return unitCost;
     }
 
@@ -130,10 +135,13 @@ public sealed class ItemCostState : AuditableEntity
     /// new purchase cost. Arithmetically identical to a receipt, kept separate so a caller cannot
     /// pass a purchase price down this path by accident.
     /// </summary>
-    public decimal AbsorbAt(decimal quantity, decimal unitCost) =>
-        BringIn(quantity, unitCost, InventoryCostDirection.Absorbed);
+    public decimal AbsorbAt(
+        decimal quantity, decimal unitCost, InventoryTransactionType? source = null, string? reasonCode = null) =>
+        BringIn(quantity, unitCost, InventoryCostDirection.Absorbed, source, reasonCode);
 
-    private void RaiseCostPosted(decimal quantity, decimal unitCost, InventoryCostDirection direction) =>
+    private void RaiseCostPosted(
+        decimal quantity, decimal unitCost, InventoryCostDirection direction,
+        InventoryTransactionType? source, string? reasonCode) =>
         AddDomainEvent(new InventoryCostPostedDomainEvent(
-            ItemId, WarehouseId, quantity, unitCost, AverageUnitCost, CurrencyCode, direction));
+            ItemId, WarehouseId, quantity, unitCost, AverageUnitCost, CurrencyCode, direction, source, reasonCode));
 }

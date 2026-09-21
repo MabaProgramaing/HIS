@@ -113,7 +113,7 @@ public sealed class InventoryCostToJournalHandler(
             .Select(c => c.Code)
             .FirstOrDefaultAsync(cancellationToken) ?? "USD";
 
-        var description = $"Inventory {movement.Direction.ToString().ToLowerInvariant()}: item {movement.ItemId}";
+        var description = $"Inventory {Describe(movement)}: item {movement.ItemId}";
 
         var result = await sender.Send(
             new CreateJournalEntryCommand(
@@ -155,7 +155,12 @@ public sealed class InventoryCostToJournalHandler(
 
     /// <summary>
     /// Which two accounts the movement touches. Stock on hand is always one side; what sits opposite
-    /// depends on why the value moved.
+    /// depends on why the value moved, which direction alone cannot say -- an outbound movement may
+    /// be consumption, a write-off, a count loss, a receipt being taken back, or merely one leg of an
+    /// internal transfer that changes nothing in the ledger.
+    ///
+    /// A movement with no transaction type (an event raised before it was carried) is treated as the
+    /// plain case for its direction, exactly as before.
     /// </summary>
     private async Task<(Guid DebitAccountId, Guid CreditAccountId)?> ResolveAccountsAsync(
         Movement movement, Guid? facilityId, CancellationToken cancellationToken)
@@ -178,21 +183,67 @@ public sealed class InventoryCostToJournalHandler(
 
             case InventoryCostDirection.Issued:
             {
-                var expense = await AccountForAsync(
-                    InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
+                if (movement.ReasonCode is InventoryReasonCodes.GoodsReceiptVoid or InventoryReasonCodes.SupplierReturn)
+                {
+                    // Stock going back out undoes the accrual its receipt created: the liability to
+                    // the supplier falls with it. It is not consumption, and never an expense.
+                    var grni = await AccountForAsync(
+                        InventoryPostingPurpose.GoodsReceivedNotInvoiced, facilityId, cancellationToken);
+
+                    return grni is null ? null : (grni.Value, asset.Value);
+                }
+
+                if (movement.TransactionType is InventoryTransactionType.TransferOut
+                    or InventoryTransactionType.TransferInTransitOut)
+                {
+                    // Value that is only changing warehouse. Its receiving leg posts nothing, so
+                    // posting this one would strand an expense with no matching asset coming back.
+                    return null;
+                }
+
+                var purpose = movement.TransactionType switch
+                {
+                    InventoryTransactionType.DisposalOut => InventoryPostingPurpose.WriteOffExpense,
+                    InventoryTransactionType.NegativeAdjustment => InventoryPostingPurpose.AdjustmentVariance,
+                    _ => InventoryPostingPurpose.ConsumptionExpense,
+                };
+
+                var expense = await AccountForAsync(purpose, facilityId, cancellationToken);
 
                 return expense is null ? null : (expense.Value, asset.Value);
             }
 
             case InventoryCostDirection.Absorbed:
-                // The receiving leg of an internal move. Value already in stock is only changing
-                // location, so the general ledger has nothing to say about it.
-                return null;
+            {
+                // Mostly the receiving leg of an internal move, where the general ledger has nothing
+                // to say. A count gain is the exception: stock appeared that the books did not have.
+                if (movement.TransactionType != InventoryTransactionType.PositiveAdjustment)
+                    return null;
+
+                var variance = await AccountForAsync(
+                    InventoryPostingPurpose.AdjustmentVariance, facilityId, cancellationToken);
+
+                return variance is null ? null : (asset.Value, variance.Value);
+            }
 
             default:
                 return null;
         }
     }
+
+    /// <summary>What the movement was, in words a ledger reader can use -- "issued" alone would
+    /// describe a receipt void or a write-off just as well as consumption.</summary>
+    private static string Describe(Movement movement) => movement.Direction switch
+    {
+        InventoryCostDirection.Received => "received",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.GoodsReceiptVoid => "receipt reversed",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SupplierReturn => "returned to supplier",
+        InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.DisposalOut => "written off",
+        InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.NegativeAdjustment => "count loss",
+        InventoryCostDirection.Issued => "issued",
+        InventoryCostDirection.Absorbed when movement.TransactionType == InventoryTransactionType.PositiveAdjustment => "count gain",
+        _ => movement.Direction.ToString().ToLowerInvariant(),
+    };
 
     /// <summary>A facility mapping wins over the central fallback, which is the row with no facility.</summary>
     private async Task<Guid?> AccountForAsync(
@@ -229,6 +280,13 @@ public sealed class InventoryCostToJournalHandler(
 
         message.Payload.TryGetValue("warehouseId", out var warehouseText);
         message.Payload.TryGetValue("currencyCode", out var currency);
+        message.Payload.TryGetValue("reasonCode", out var reasonCode);
+
+        InventoryTransactionType? transactionType =
+            message.Payload.TryGetValue("transactionType", out var typeText)
+            && Enum.TryParse<InventoryTransactionType>(typeText, out var parsedType)
+                ? parsedType
+                : null;
 
         movement = new Movement(
             message.AggregateId,
@@ -236,7 +294,9 @@ public sealed class InventoryCostToJournalHandler(
             quantity,
             unitCost,
             string.IsNullOrWhiteSpace(currency) ? null : currency,
-            direction);
+            direction,
+            transactionType,
+            string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode);
 
         return true;
     }
@@ -255,5 +315,7 @@ public sealed class InventoryCostToJournalHandler(
         decimal Quantity,
         decimal UnitCost,
         string? CurrencyCode,
-        InventoryCostDirection Direction);
+        InventoryCostDirection Direction,
+        InventoryTransactionType? TransactionType,
+        string? ReasonCode);
 }

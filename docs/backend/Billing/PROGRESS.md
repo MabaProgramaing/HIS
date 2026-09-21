@@ -4709,17 +4709,28 @@ own documented "Inventory doesn't own posting state" design).
   two `InventoryCostToJournalHandlerTests` cases) and confirmed they bite: with both source fixes
   temporarily reverted, three of them fail. Corrected two stale statements in this file (Step 18's
   "seven real screens" -> 37 routed pages; the bridge consumes Received *and* Issued movements).
-- **Open defect found, not fixed -- crosses into Inventory's costing code, so left for a decision.**
-  `Inventory.Cost.Posted.v1` carries only `direction` (Received/Issued/Absorbed), no reason. Every
-  outbound movement therefore books as consumption (Dr Consumption Expense / Cr Inventory Asset), but
-  several outbound movements are not consumption. Reproduced live: receive 10 units at 7.00 (posts
-  Dr Asset 70 / Cr GRNI 70), then void that goods receipt. The void is an `Issue` transaction, so the
-  bridge booked Dr Office Supplies Expense 39.4456 / Cr Inventory Asset 39.4456 -- wrong account,
-  the *weighted-average* cost instead of the receipt's own 7.00/unit, and the 70 GRNI credit is never
-  reversed, so GRNI stays overstated forever. The same misclassification applies to disposals/write-offs
-  (should hit WriteOffExpense), count adjustments (AdjustmentVariance) and returns to supplier
-  (should reverse GRNI/AP). Also seen: while ConsumptionExpense is unmapped, an Issued movement is
-  skipped silently and, because the outbox row is already Published, is never retried once mapped.
-  Fixing it properly needs a reason on the cost event and, for voids, costing at the receipt's cost --
-  both in Inventory's `ItemCostState`/`InventoryCostProjector`. Dev database now has a
-  ConsumptionExpense map row (-> account 5000) and one such mis-booked entry from this reproduction.
+- **Defect found and fixed (with sign-off to change Inventory's cost pipeline): the GL bridge booked
+  every outbound movement as consumption.** `Inventory.Cost.Posted.v1` carried only `direction`, so
+  anything leaving stock became Dr Consumption Expense / Cr Inventory Asset. Reproduced live: receive
+  10 units at 7.00 (Dr Asset 70 / Cr GRNI 70), then void the receipt -- the bridge booked Dr Office
+  Supplies Expense 39.4456 / Cr Asset 39.4456 (wrong account, weighted-average cost rather than the
+  receipt's own 7.00, and the 70 GRNI credit never reversed). Reading the pipeline showed it was wider:
+  every inter-warehouse transfer-out, disposal, count loss and supplier return booked the same way.
+  Fix, additive in Inventory: `InventoryCostPostedDomainEvent` and `ItemCostState` now carry the source
+  `InventoryTransactionType` and `ReasonCode` (payload keys `transactionType`, `reasonCode`; absent on
+  older events, which behave exactly as before), `InventoryCostProjector` passes them through, and a
+  voided receipt is now valued at the receipt line's own unit cost (`ApplyAsync(..., costOverride)`) so
+  the reversal equals what was accrued. In Billing, `InventoryCostToJournalHandler` routes by kind:
+  receipt void or supplier return -> Dr GRNI / Cr Asset; disposal -> WriteOffExpense; count loss ->
+  AdjustmentVariance; count gain -> Dr Asset / Cr AdjustmentVariance; internal-transfer outbound legs
+  -> nothing; everything else still consumption. Verified live: receive 10 at 9.00 then void posts
+  Dr Asset 90 / Cr GRNI 90 then Dr GRNI 90 / Cr Asset 90, both accounts net to zero. Tests added for each
+  route, the event fields, and void cost basis; Domain 1705/1705; full Application suite 2207/2208 -- the one failure, `ClinicalReferenceTests.VisitReasonSeed_CoversEveryDepartment`, checks EMR seed catalogs and is unrelated to this change.
+  Journal entry descriptions now say what the movement was ("receipt reversed", "written off", "count
+  loss", ...) instead of "issued" for everything.
+  **Still not covered:** `ReverseInventoryTransaction` reversals post as count gains and a
+  returned-to-store (`ReturnIn`) leg posts nothing, so reversing or returning consumption does not yet
+  credit Consumption Expense; a supplier return is valued at average cost, not the original receipt
+  cost. While ConsumptionExpense was unmapped, Issued movements were skipped and, the outbox row being
+  already Published, are never retried once mapped. Dev database keeps a ConsumptionExpense map row
+  (-> account 5000) and two mis-booked entries from the reproduction.

@@ -67,6 +67,52 @@ public class VoidGoodsReceiptCommandHandlerTests : IDisposable
         return result.Value;
     }
 
+    private async Task<Guid> CreateCostedReceiptAsync(decimal quantity, decimal unitCost)
+    {
+        var handler = new CreateGoodsReceiptCommandHandler(
+            _fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator, new FakeCurrentUserService());
+
+        var result = await handler.Handle(
+            new CreateGoodsReceiptCommand(
+                _purchaseOrderId, "DN-COSTED",
+                [new CreateGoodsReceiptLineInput(_purchaseOrderLineId, quantity, UnitCost: unitCost)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return result.Value;
+    }
+
+    /// <summary>
+    /// The general ledger accrued exactly what the receipt added, so the void has to take back exactly
+    /// that -- not whatever the running average has since become. Otherwise a void leaves a residual in
+    /// goods-received-not-invoiced.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ReceiptAtADifferentPriceFromTheAverage_IsTakenBackAtItsOwnCost()
+    {
+        await CreateCostedReceiptAsync(5m, 2m);
+        var second = await CreateCostedReceiptAsync(5m, 6m);   // average is now 4, this receipt cost 6
+
+        var result = await CreateHandler().Handle(new VoidGoodsReceiptCommand(second), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var reversal = await _fixture.DbContext.InventoryTransactions
+            .SingleAsync(t => t.Type == InventoryTransactionType.Issue && t.ItemId == _itemId);
+
+        Assert.Equal(6m, reversal.UnitCost);
+        Assert.Equal(30m, reversal.TotalCost);
+        Assert.Equal(CostMethod.ReceiptCost, reversal.CostMethod);
+        Assert.Equal(InventoryReasonCodes.GoodsReceiptVoid, reversal.ReasonCode);
+
+        // What is left is exactly the first receipt: 5 units at 2.
+        var state = await _fixture.DbContext.ItemCostStates.SingleAsync(c => c.ItemId == _itemId);
+        Assert.Equal(10m, state.TotalValue);
+        Assert.Equal(5m, state.QuantityOnHand);
+    }
+
     private VoidGoodsReceiptCommandHandler CreateHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
 

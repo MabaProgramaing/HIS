@@ -898,17 +898,25 @@ public sealed class InventoryCostPostedToOutboxHandler(
     public Task Handle(DomainEventNotification<InventoryCostPostedDomainEvent> notification, CancellationToken cancellationToken)
     {
         var e = notification.DomainEvent;
+
+        var payload = new Dictionary<string, string>
+        {
+            ["warehouseId"] = e.WarehouseId.ToString(),
+            ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+            ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
+            ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
+            ["direction"] = e.Direction.ToString(),
+            ["currencyCode"] = e.CurrencyCode,
+        };
+
+        if (e.TransactionType is { } transactionType)
+            payload["transactionType"] = transactionType.ToString();
+
+        if (!string.IsNullOrWhiteSpace(e.ReasonCode))
+            payload["reasonCode"] = e.ReasonCode;
+
         return publisher.PublishAsync(
-            Envelope.Build(InventoryEventTypes.InventoryCostPosted, "Item", e.ItemId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["warehouseId"] = e.WarehouseId.ToString(),
-                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
-                    ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
-                    ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
-                    ["direction"] = e.Direction.ToString(),
-                    ["currencyCode"] = e.CurrencyCode,
-                },
+            Envelope.Build(InventoryEventTypes.InventoryCostPosted, "Item", e.ItemId, e.OccurredOn, payload,
                 correlation, currentUser),
             cancellationToken);
     }

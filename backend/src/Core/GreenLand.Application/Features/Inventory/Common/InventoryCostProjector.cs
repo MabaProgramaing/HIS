@@ -29,7 +29,7 @@ public static class InventoryCostProjector
         CancellationToken cancellationToken)
     {
         var state = await GetOrCreateAsync(dbContext, tx.ItemId, tx.WarehouseId, currencyCode, cancellationToken);
-        state.ReceiveAt(tx.Quantity, unitCost);
+        state.ReceiveAt(tx.Quantity, unitCost, tx.Type, tx.ReasonCode);
 
         // A layer is written on every receipt regardless of the method in force. Recording it costs
         // one row; not recording it means a hospital that switches to FIFO next year has no history
@@ -50,7 +50,8 @@ public static class InventoryCostProjector
     /// A status move is skipped outright: quarantining stock does not change what it cost.
     /// </summary>
     public static async Task ApplyAsync(
-        IApplicationDbContext dbContext, InventoryTransaction tx, CancellationToken cancellationToken)
+        IApplicationDbContext dbContext, InventoryTransaction tx, CancellationToken cancellationToken,
+        decimal? costOverride = null)
     {
         if (InventoryTransaction.IsStatusMove(tx.Type))
             return;
@@ -66,7 +67,7 @@ public static class InventoryCostProjector
         // that same figure into the destination. No purchase cost is created on either side.
         if (InventoryTransaction.IsInbound(tx.Type))
         {
-            tx.ApplyCost(state.AbsorbAt(tx.Quantity, state.AverageUnitCost), CostMethod.WeightedAverage);
+            tx.ApplyCost(state.AbsorbAt(tx.Quantity, state.AverageUnitCost, tx.Type, tx.ReasonCode), CostMethod.WeightedAverage);
             return;
         }
 
@@ -82,11 +83,18 @@ public static class InventoryCostProjector
                 dbContext, tx.ItemId, tx.WarehouseId, tx.Quantity, cancellationToken)
             : null;
 
-        var unitCost = fifoCost is { } fifo
-            ? state.IssueAt(tx.Quantity, fifo)
-            : state.IssueAt(tx.Quantity);
+        // A caller that knows exactly what the stock cost -- a voided receipt takes back what that
+        // receipt added -- names the price. FIFO layers are still consumed above so the layer
+        // history stays in step; only the value the movement is stamped and relieved at changes.
+        var unitCost = costOverride is { } known
+            ? state.IssueAt(tx.Quantity, known, tx.Type, tx.ReasonCode)
+            : fifoCost is { } fifo
+                ? state.IssueAt(tx.Quantity, fifo, tx.Type, tx.ReasonCode)
+                : state.IssueAt(tx.Quantity, tx.Type, tx.ReasonCode);
 
-        tx.ApplyCost(unitCost, fifoCost is null ? CostMethod.WeightedAverage : CostMethod.Fifo);
+        tx.ApplyCost(
+            unitCost,
+            costOverride is not null ? CostMethod.ReceiptCost : fifoCost is null ? CostMethod.WeightedAverage : CostMethod.Fifo);
     }
 
     /// <summary>
@@ -105,7 +113,7 @@ public static class InventoryCostProjector
             return;
 
         var state = await GetOrCreateAsync(dbContext, tx.ItemId, tx.WarehouseId, currencyCode, cancellationToken);
-        state.AbsorbAt(tx.Quantity, unitCost);
+        state.AbsorbAt(tx.Quantity, unitCost, tx.Type, tx.ReasonCode);
         tx.ApplyCost(unitCost, CostMethod.WeightedAverage);
     }
 
