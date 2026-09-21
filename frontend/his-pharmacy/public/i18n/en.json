@@ -56,7 +56,8 @@
     "stockOut": "Stock-outs",
     "dispensingPolicies": "Dispensing policies",
     "replenishment": "Replenishment",
-    "acceptance": "Acceptance"
+    "acceptance": "Acceptance",
+    "floorStock": "Ward floor stock"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1557,5 +1558,47 @@
     "decisionError": "The decision could not be recorded.",
     "loadError": "The acceptance queue could not be loaded.",
     "none": "No medication lot is waiting for acceptance."
+  },
+  "floorStock": {
+    "title": "Ward floor stock",
+    "subtitle": "What each ward is approved to hold, what it holds now, and the top-ups sent to it as Inventory transfers.",
+    "chooseWard": "Choose a ward",
+    "servedBy": "Served by {{pharmacy}}",
+    "windowDays": "{{days}} days",
+    "onTheWard": "On the ward",
+    "onHand": "On hand",
+    "par": "Par",
+    "max": "Max",
+    "variance": "Variance",
+    "used": "Used",
+    "suggested": "Suggest",
+    "noLines": "This ward's list has no approved products.",
+    "topUps": "Top-ups",
+    "transfer": "Transfer",
+    "method": "Method",
+    "lines": "lines",
+    "signedFor": "Signed for by",
+    "witnessedBy": "Witnessed by {{name}}",
+    "witnessRequired": "Witness required",
+    "runReplenishment": "Run replenishment",
+    "confirmReceipt": "Confirm receipt",
+    "witness": "Witness",
+    "witnessHint": "Someone other than you",
+    "sign": "Sign for it",
+    "noTopUps": "Nothing has been sent to this ward yet.",
+    "methods": {
+      "ParLevel": "Par level",
+      "ConsumptionBased": "Consumption"
+    },
+    "statuses": {
+      "Dispatched": "Sent",
+      "Received": "Received",
+      "Cancelled": "Cancelled"
+    },
+    "sentToast": "The top-up was sent as an Inventory transfer.",
+    "receivedToast": "The delivery was signed for.",
+    "runError": "The replenishment could not be run.",
+    "receiptError": "The receipt could not be recorded.",
+    "loadError": "The floor-stock lists could not be loaded."
   }
 }

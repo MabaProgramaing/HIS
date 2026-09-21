@@ -121,6 +121,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
       },
       {
+        path: 'floor-stock',
+        loadComponent: () => import('./floor-stock/floor-stock.page').then((m) => m.FloorStockPage),
+      },
+      {
         path: 'acceptance',
         loadComponent: () => import('./acceptance/acceptance.page').then((m) => m.PharmaceuticalAcceptancePage),
       },

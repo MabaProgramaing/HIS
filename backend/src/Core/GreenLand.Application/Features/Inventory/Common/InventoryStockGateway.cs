@@ -95,7 +95,37 @@ public interface IInventoryStockGateway
     /// a quality hold is not something the raising module should be able to do by itself.
     /// </summary>
     Task<Result<Guid>> QuarantineAsync(StockQuarantineRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves stock between two of Inventory's own places as a real, lot-explicit
+    /// <see cref="StockTransfer"/> (HIS-078; spec §38 "ward stock issue as a real transfer, never a
+    /// hidden quantity"). Created, submitted and approved in one step, because the approval this
+    /// stands for has already happened: a pharmacist ran the replenishment. Dispatch and receipt stay
+    /// Inventory's own commands, so the stock does not move until a picker moves it. The caller saves.
+    /// </summary>
+    Task<Result<StockTransferHandle>> CreateStockTransferAsync(
+        StockTransferRequest request, CancellationToken cancellationToken);
 }
+
+/// <param name="StockLotId">The lot to send. Lot-explicit by design: a ward trolley that cannot say which lot it holds cannot be recalled from.</param>
+public sealed record StockTransferLineRequest(
+    Guid ItemId,
+    decimal Quantity,
+    Guid? StockLotId = null,
+    string? LotNumber = null,
+    DateOnly? ExpiryDate = null,
+    Guid? SourceLocationId = null,
+    Guid? DestinationLocationId = null);
+
+public sealed record StockTransferRequest(
+    Guid SourceWarehouseId,
+    Guid DestinationWarehouseId,
+    IReadOnlyList<StockTransferLineRequest> Lines,
+    Guid? RequestedByUserId = null,
+    string? ReferenceNumber = null,
+    string? Notes = null);
+
+public sealed record StockTransferHandle(Guid Id, string Number);
 
 /// <param name="FromStatus">Where the quantity is now; only stock that is actually there can be held.</param>
 public sealed record StockQuarantineRequest(
@@ -211,6 +241,61 @@ public sealed class InventoryStockGateway(
     IDateTimeProvider clock,
     IDocumentNumberGenerator documentNumberGenerator) : IInventoryStockGateway
 {
+    public async Task<Result<StockTransferHandle>> CreateStockTransferAsync(
+        StockTransferRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Lines.Count == 0)
+        {
+            return Result.Failure<StockTransferHandle>(
+                Error.Validation("StockTransfer.NoLines", "A transfer needs at least one line."));
+        }
+
+        var warehouseIds = new[] { request.SourceWarehouseId, request.DestinationWarehouseId };
+
+        var knownWarehouses = await dbContext.Warehouses.AsNoTracking()
+            .CountAsync(w => warehouseIds.Contains(w.Id), cancellationToken);
+
+        if (knownWarehouses != warehouseIds.Distinct().Count())
+        {
+            return Result.Failure<StockTransferHandle>(
+                Error.Validation("StockTransfer.InvalidWarehouse", "One or more specified warehouses do not exist."));
+        }
+
+        var number = await documentNumberGenerator.GenerateAsync("TRF", cancellationToken);
+
+        StockTransfer transfer;
+
+        try
+        {
+            transfer = StockTransfer.Create(
+                _ => number, request.SourceWarehouseId, request.DestinationWarehouseId,
+                referenceNumber: request.ReferenceNumber, requestedByUserId: request.RequestedByUserId,
+                notes: request.Notes);
+
+            foreach (var line in request.Lines)
+            {
+                transfer.AddLine(
+                    line.ItemId, line.Quantity, line.StockLotId, line.LotNumber, line.ExpiryDate,
+                    line.SourceLocationId, line.DestinationLocationId);
+            }
+
+            transfer.Submit();
+            transfer.RecordApprovalOutcome(true);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<StockTransferHandle>(Error.Validation("StockTransfer.Invalid", ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure<StockTransferHandle>(Error.Validation("StockTransfer.Invalid", ex.Message));
+        }
+
+        dbContext.StockTransfers.Add(transfer);
+
+        return Result.Success(new StockTransferHandle(transfer.Id, transfer.Number));
+    }
+
     public async Task<Result<Guid>> QuarantineAsync(StockQuarantineRequest request, CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)

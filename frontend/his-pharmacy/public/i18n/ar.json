@@ -56,7 +56,8 @@
     "stockOut": "نفاد المخزون",
     "dispensingPolicies": "سياسات الصرف",
     "replenishment": "إعادة التزويد",
-    "acceptance": "الاستلام الصيدلاني"
+    "acceptance": "الاستلام الصيدلاني",
+    "floorStock": "مخزون العنبر"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1557,5 +1558,47 @@
     "decisionError": "تعذّر تسجيل القرار.",
     "loadError": "تعذّر تحميل قائمة الاستلام.",
     "none": "لا توجد دفعة دواء بانتظار الاستلام."
+  },
+  "floorStock": {
+    "title": "مخزون العنبر",
+    "subtitle": "ما يُسمح لكل عنبر بحفظه، وما لديه الآن، والتزويدات المرسلة إليه كتحويلات مخزنية.",
+    "chooseWard": "اختر عنبرًا",
+    "servedBy": "تخدمه {{pharmacy}}",
+    "windowDays": "{{days}} يومًا",
+    "onTheWard": "في العنبر",
+    "onHand": "المتوفر",
+    "par": "الحد المعياري",
+    "max": "الحد الأقصى",
+    "variance": "الفرق",
+    "used": "المستهلك",
+    "suggested": "المقترح",
+    "noLines": "لا توجد أصناف معتمدة في قائمة هذا العنبر.",
+    "topUps": "التزويدات",
+    "transfer": "التحويل",
+    "method": "الطريقة",
+    "lines": "سطور",
+    "signedFor": "استلمه",
+    "witnessedBy": "بشهادة {{name}}",
+    "witnessRequired": "يلزم شاهد",
+    "runReplenishment": "تشغيل التزويد",
+    "confirmReceipt": "تأكيد الاستلام",
+    "witness": "الشاهد",
+    "witnessHint": "شخص غيرك",
+    "sign": "توقيع الاستلام",
+    "noTopUps": "لم يُرسل شيء إلى هذا العنبر بعد.",
+    "methods": {
+      "ParLevel": "الحد المعياري",
+      "ConsumptionBased": "حسب الاستهلاك"
+    },
+    "statuses": {
+      "Dispatched": "مُرسل",
+      "Received": "مستلم",
+      "Cancelled": "ملغى"
+    },
+    "sentToast": "أُرسل التزويد كتحويل مخزني.",
+    "receivedToast": "تم توقيع استلام التسليم.",
+    "runError": "تعذّر تشغيل التزويد.",
+    "receiptError": "تعذّر تسجيل الاستلام.",
+    "loadError": "تعذّر تحميل قوائم مخزون العنابر."
   }
 }

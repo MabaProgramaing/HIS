@@ -28,6 +28,21 @@ public interface IControlledDrugRegistrar
         DateTimeOffset occurredAt,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Posts an <see cref="ControlledRegisterEntryType.IssueToWard"/> entry for whichever floor-stock
+    /// lines are controlled (HIS-078; spec §38, §22). The custody chain must not break at the ward
+    /// door: stock that leaves the pharmacy for a trolley is still the pharmacy's to account for
+    /// until the ward's signature is on it. Returns how many were posted.
+    /// </summary>
+    Task<int> RecordFloorStockIssueAsync(
+        Guid pharmacyLocationId,
+        Guid wardId,
+        IReadOnlyList<FloorStockReplenishmentLine> lines,
+        Guid performedByUserId,
+        Guid? witnessUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken);
+
     /// <summary>Posts return, waste and quarantine entries for whichever returned lines are controlled.</summary>
     Task<int> RecordReturnAsync(
         Guid pharmacyLocationId,
@@ -86,6 +101,54 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
                 pharmacyOrderId,
                 line.Id,
                 inventoryTransactionId: line.InventoryTransactionId));
+
+            posted++;
+        }
+
+        return posted;
+    }
+
+    public async Task<int> RecordFloorStockIssueAsync(
+        Guid pharmacyLocationId,
+        Guid wardId,
+        IReadOnlyList<FloorStockReplenishmentLine> lines,
+        Guid performedByUserId,
+        Guid? witnessUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken)
+    {
+        if (lines.Count == 0)
+            return 0;
+
+        var productIds = lines.Select(l => l.MedicationProductId).Distinct().ToList();
+
+        var products = await dbContext.MedicationProducts.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.MedicationConceptId })
+            .ToListAsync(cancellationToken);
+
+        var conceptByProduct = products.ToDictionary(p => p.Id, p => p.MedicationConceptId);
+        var controlled = await ControlledConceptsAsync(conceptByProduct.Values, cancellationToken);
+
+        var posted = 0;
+
+        foreach (var line in lines)
+        {
+            if (!conceptByProduct.TryGetValue(line.MedicationProductId, out var conceptId) || !controlled.Contains(conceptId))
+                continue;
+
+            dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
+                pharmacyLocationId,
+                conceptId,
+                line.MedicationProductId,
+                ControlledRegisterEntryType.IssueToWard,
+                line.RequestedQuantity,
+                occurredAt,
+                performedByUserId,
+                line.StockLotId,
+                // The ward's witness signs for the same movement the register records.
+                witnessUserId,
+                notes: $"Floor stock to ward {wardId:N}"));
 
             posted++;
         }

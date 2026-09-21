@@ -598,6 +598,9 @@ public static class IdentitySeeder
         ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
         ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
         ("pharmacy:stock:read", "View real-time medication availability by pharmacy location (available, reserved, quarantined, damaged, expired, in transit), eligible lots, alternative locations and the low-stock, near-expiry and stock-out worklists -- read only; on-hand quantities are Inventory's to edit."),
+        ("pharmacy:floor-stock:read", "View ward floor-stock lists, what each ward holds against its par levels, and the top-ups sent to it."),
+        ("pharmacy:floor-stock:replenish", "Run a floor-stock replenishment (which creates the Inventory transfer) and confirm receipt on the ward."),
+        ("pharmacy:floor-stock:govern", "Approve what a ward may hold on the floor: the products, their par and maximum levels, and who answers for them."),
         ("pharmacy:acceptance:read", "View medication lots awaiting a pharmacist's acceptance at goods receipt, and the decisions already recorded."),
         ("pharmacy:acceptance:record", "Accept or reject a received medication lot on pharmaceutical grounds -- an acceptance makes the lot dispensable, a rejection quarantines it."),
         ("pharmacy:acceptance:govern", "Set which medication lines need pharmaceutical acceptance, and what evidence the pharmacist must have seen."),
@@ -831,6 +834,7 @@ public static class IdentitySeeder
              "pharmacy:stock:read",
              "pharmacy:replenishment:read", "pharmacy:replenishment:request",
              "pharmacy:acceptance:read", "pharmacy:acceptance:record",
+             "pharmacy:floor-stock:read", "pharmacy:floor-stock:replenish",
              "pharmacy:shortages:read", "pharmacy:recalls:read", "pharmacy:analytics:read",
              "pharmacy:alerts:read"]),
 
@@ -848,6 +852,7 @@ public static class IdentitySeeder
              "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
              "pharmacy:compounding:read", "pharmacy:compounding:prepare",
              "pharmacy:stock:read", "pharmacy:replenishment:read", "pharmacy:acceptance:read",
+             "pharmacy:floor-stock:read", "pharmacy:floor-stock:replenish",
              "pharmacy:shortages:read", "pharmacy:recalls:read"]),
 
         // Governs: the medication catalogue, products, locations, formulary and substitution rules,
@@ -869,6 +874,7 @@ public static class IdentitySeeder
              "pharmacy:analytics:read", "pharmacy:stock:read",
              "pharmacy:replenishment:read", "pharmacy:replenishment:request",
              "pharmacy:acceptance:read", "pharmacy:acceptance:record", "pharmacy:acceptance:govern",
+             "pharmacy:floor-stock:read", "pharmacy:floor-stock:replenish", "pharmacy:floor-stock:govern",
              "pharmacy:shortages:read", "pharmacy:shortages:manage",
              "pharmacy:recalls:read", "pharmacy:recalls:manage",
              "pharmacy:alerts:read",

@@ -842,6 +842,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PharmaceuticalAcceptance> PharmaceuticalAcceptances => Set<PharmaceuticalAcceptance>();
 
+    public DbSet<FloorStockList> FloorStockLists => Set<FloorStockList>();
+
+    public DbSet<FloorStockListLine> FloorStockListLines => Set<FloorStockListLine>();
+
+    public DbSet<FloorStockReplenishment> FloorStockReplenishments => Set<FloorStockReplenishment>();
+
+    public DbSet<FloorStockReplenishmentLine> FloorStockReplenishmentLines => Set<FloorStockReplenishmentLine>();
+
     public DbSet<PharmaceuticalAcceptancePolicy> PharmaceuticalAcceptancePolicies => Set<PharmaceuticalAcceptancePolicy>();
 
     public DbSet<LotSelectionPolicy> LotSelectionPolicies => Set<LotSelectionPolicy>();

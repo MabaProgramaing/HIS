@@ -3,6 +3,53 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-078 · Ward floor stock: an approved list per ward, top-ups that are real Inventory transfers, and a witness at the ward door · 2026-09-21
+
+- **A ward's floor stock stops being a cupboard nobody can see.** A `FloorStockList` names what a
+  ward may hold — product, par level, ceiling, the responsible nurse manager — and, crucially, the
+  Inventory location the stock physically sits in. The ward's on-hand is then read from stock
+  balances rather than a number the pharmacy keeps for itself, which is what spec §38 means by "ward
+  stock issue as a real transfer, never a hidden quantity".
+- **Two replenishment rules, both with a ceiling.** A par-level run tops the trolley back up to par; a
+  consumption-based run replaces what the ward actually used over its look-back window, read from
+  Inventory issues out of the ward's own store. Both stop at the ward's maximum, because the failure
+  mode of floor stock is not running out — it is a trolley holding six months of a drug that expires
+  in three. A ward at par is sent nothing, and says so rather than creating an empty transfer.
+- **Every top-up is a lot-explicit FEFO transfer.** Lines are filled from the serving pharmacy's
+  eligible lots in first-expiry order, splitting across lots where one cannot cover the ask, so what
+  reaches the trolley is what the pharmacy would have dispensed next and a recall can answer which
+  ward holds which lot. The transfer is created and approved through `IInventoryStockGateway`;
+  Inventory's own dispatch and receipt commands move the stock, so the ward's balance stays a ledger
+  fact. A line the pharmacy cannot fill is skipped rather than promised against an unnamed lot.
+- **Controlled contents need two people at the ward door.** The witness rule is taken from the
+  catalogue when the list is approved and stored on the line, so a later catalogue edit cannot quietly
+  relax a signed-off list. A delivery carrying controlled or high-alert stock cannot be received
+  without naming a witness, and the witness cannot be the receiver; on receipt the controlled lines
+  are posted to the register as `IssueToWard` with that witness, so the custody chain does not break
+  where the pharmacy's responsibility ends.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{FloorStockList,FloorStockReplenishment}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/FloorStock/{FloorStockFeature,FloorStockReplenishmentFeature}.cs`;
+  `.../Features/Pharmacy/ControlledDrugs/ControlledDrugRegistrar.cs` (`RecordFloorStockIssueAsync`);
+  `.../Features/Inventory/Common/InventoryStockGateway.cs` (`CreateStockTransferAsync`);
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/FloorStockConfigurations.cs`,
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/FloorStockController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/FloorStockTests.cs`;
+  `frontend/his-pharmacy/src/app/floor-stock/*`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:floor-stock:read` (Pharmacist, Technician, Manager),
+  `pharmacy:floor-stock:replenish` (Pharmacist, Technician, Manager) and
+  `pharmacy:floor-stock:govern` (Manager) — approving what a ward may hold is a governance decision,
+  running the top-up is daily work.
+- Migration: `20260921103847_AddFloorStock`.
+- Not built, stated rather than implied: the task asks for three screens (list editor, ward page, run
+  page). One page ships — the ward view with the run action and the witness-aware receipt dialog. The
+  approved list is editable through `PUT /pharmacy/floor-stock/lists` but has no editor screen yet;
+  it is a form over an endpoint that already exists and is tested.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~FloorStock|FullyQualifiedName~StockTransfer"` 10/10 passed; whole `~Pharmacy`
+  filter green; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production`
+  green (54 specs).
+
 ## HIS-102 · Deploy hardening: probes audited, migrations that say what they did, current action majors, and a one-page summary · 2026-09-21
 
 - **The probe failure that broke another repo's deploy does not exist here, and now says so.** Every
