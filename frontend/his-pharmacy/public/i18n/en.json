@@ -59,7 +59,8 @@
     "acceptance": "Acceptance",
     "floorStock": "Ward floor stock",
     "kits": "Carts and kits",
-    "coldChain": "Cold chain"
+    "coldChain": "Cold chain",
+    "labelTemplates": "Label templates"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1681,5 +1682,54 @@
     "decisionError": "The decision could not be recorded.",
     "loadError": "The cold-chain reviews could not be loaded.",
     "none": "No temperature excursion is waiting on a decision."
+  },
+  "labelTemplates": {
+    "title": "Label templates",
+    "subtitle": "What each class of label carries, at what size and in which language order.",
+    "add": "New template",
+    "template": "Template",
+    "class": "Class",
+    "size": "Size",
+    "language": "Language order",
+    "blocks": "Blocks",
+    "default": "Default",
+    "editorTitle": "Label template",
+    "code": "Code",
+    "nameEn": "Name (English)",
+    "nameAr": "Name (Arabic)",
+    "widthMm": "Width (mm)",
+    "heightMm": "Height (mm)",
+    "mandatory": "required by the class",
+    "makeDefault": "Use this as the default for its class",
+    "preview": "Reading order",
+    "previewHint": "The blocks in the order they print. What reaches the printer is the driver's layout, not a picture from here.",
+    "classes": {
+      "InpatientUnitDose": "Inpatient unit dose",
+      "OutpatientPrescription": "Outpatient prescription",
+      "Compounded": "Compounded",
+      "IvAdmixture": "IV admixture",
+      "Hazardous": "Hazardous",
+      "Repackaged": "Repackaged",
+      "Controlled": "Controlled"
+    },
+    "languages": {
+      "EnglishFirst": "English first",
+      "ArabicFirst": "Arabic first"
+    },
+    "blockNames": {
+      "PatientIdentifiers": "Patient identifiers",
+      "Barcode": "Barcode",
+      "LotAndExpiry": "Lot and expiry",
+      "BeyondUseDate": "Beyond-use date",
+      "StorageLine": "Storage line",
+      "HazardWarning": "Hazard warning",
+      "PharmacyIdentity": "Pharmacy identity",
+      "Directions": "Directions",
+      "CounselingLine": "Counselling line"
+    },
+    "savedToast": "The label template was saved.",
+    "saveError": "The label template could not be saved.",
+    "loadError": "The label templates could not be loaded.",
+    "none": "No label template has been configured yet."
   }
 }

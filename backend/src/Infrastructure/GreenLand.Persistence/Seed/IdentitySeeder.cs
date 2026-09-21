@@ -598,6 +598,8 @@ public static class IdentitySeeder
         ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
         ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
         ("pharmacy:stock:read", "View real-time medication availability by pharmacy location (available, reserved, quarantined, damaged, expired, in transit), eligible lots, alternative locations and the low-stock, near-expiry and stock-out worklists -- read only; on-hand quantities are Inventory's to edit."),
+        ("pharmacy:label-templates:read", "View the label layouts configured for each class of pharmacy label."),
+        ("pharmacy:label-templates:govern", "Create and edit label layouts: which blocks a class of label carries, its size and language order."),
         ("pharmacy:cold-chain:read", "View cold-chain reviews raised by a temperature excursion, and the outpatient hand-off records."),
         ("pharmacy:cold-chain:decide", "Judge whether stock that sat through an excursion is still usable -- release it, or withdraw it from use."),
         ("pharmacy:kits:read", "View emergency carts, code carts and procedure kits: their contents, seals, and what is about to expire inside them."),
@@ -843,6 +845,7 @@ public static class IdentitySeeder
              "pharmacy:floor-stock:read", "pharmacy:floor-stock:replenish",
              "pharmacy:kits:read", "pharmacy:kits:assemble", "pharmacy:kits:use",
              "pharmacy:cold-chain:read", "pharmacy:cold-chain:decide",
+             "pharmacy:label-templates:read",
              "pharmacy:shortages:read", "pharmacy:recalls:read", "pharmacy:analytics:read",
              "pharmacy:alerts:read"]),
 
@@ -862,7 +865,7 @@ public static class IdentitySeeder
              "pharmacy:stock:read", "pharmacy:replenishment:read", "pharmacy:acceptance:read",
              "pharmacy:floor-stock:read", "pharmacy:floor-stock:replenish",
              "pharmacy:kits:read", "pharmacy:kits:assemble", "pharmacy:kits:use",
-             "pharmacy:cold-chain:read",
+             "pharmacy:cold-chain:read", "pharmacy:label-templates:read",
              "pharmacy:shortages:read", "pharmacy:recalls:read"]),
 
         // Governs: the medication catalogue, products, locations, formulary and substitution rules,
@@ -887,6 +890,7 @@ public static class IdentitySeeder
              "pharmacy:floor-stock:read", "pharmacy:floor-stock:replenish", "pharmacy:floor-stock:govern",
              "pharmacy:kits:read", "pharmacy:kits:assemble", "pharmacy:kits:use", "pharmacy:kits:govern",
              "pharmacy:cold-chain:read", "pharmacy:cold-chain:decide",
+             "pharmacy:label-templates:read", "pharmacy:label-templates:govern",
              "pharmacy:shortages:read", "pharmacy:shortages:manage",
              "pharmacy:recalls:read", "pharmacy:recalls:manage",
              "pharmacy:alerts:read",

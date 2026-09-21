@@ -845,6 +845,10 @@ public interface IApplicationDbContext
 
     DbSet<PharmaceuticalAcceptance> PharmaceuticalAcceptances { get; }
 
+    DbSet<PharmacyLabelTemplate> PharmacyLabelTemplates { get; }
+
+    DbSet<LabelPrintRecord> LabelPrintRecords { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }

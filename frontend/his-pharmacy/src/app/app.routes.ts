@@ -150,6 +150,10 @@ export const appRoutes: Route[] = [
           import('./reports/dispense-issue-reconciliation.page').then((m) => m.DispenseIssueReconciliationPage),
       },
       {
+        path: 'settings/label-templates',
+        loadComponent: () => import('./label-templates/label-templates.page').then((m) => m.LabelTemplatesPage),
+      },
+      {
         path: 'settings/dispensing',
         loadComponent: () => import('./settings/dispensing-policies.page').then((m) => m.DispensingPoliciesPage),
       },

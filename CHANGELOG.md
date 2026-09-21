@@ -3,6 +3,53 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-081 · Label templates per class, an audited reprint, and a barcode mismatch that stops by risk · 2026-09-21
+
+- **A label class is a rule, not a name.** `PharmacyLabelTemplate` configures a layout per class —
+  inpatient unit dose, outpatient prescription, compounded, IV admixture, hazardous, repackaged,
+  controlled — with the blocks it carries, its size and which language leads. The mandatory set per
+  class is enforced in the entity: a compounded template without a beyond-use date, or a hazardous one
+  without its warning, is refused when it is saved rather than discovered on a ward. Templates resolve
+  facility-default → enterprise-default → any active one, the same three steps as every other pharmacy
+  policy, and only one template per class and facility can be the default.
+- **Every label that comes off a printer is on the record**, with who, when, which template and how
+  many copies. A reprint of a controlled or high-alert label needs a coded reason from the new
+  `reason-label-reprint` catalogue — because a second label for a controlled dose is a second object
+  in the world saying "this is that drug for that patient", and if one goes missing and nobody knew a
+  second existed, the count that follows is unanswerable.
+- **A barcode mismatch stops by risk, and the page is told which.** `CheckLabelScanQuery` compares a
+  scanned code against the line in hand and answers with a `LabelMismatchRisk`: high for controlled,
+  hazardous and IV-admixture classes and for anything the medicine itself flags as high-alert — a hard
+  stop, no override — and low for everything else, which warns. The asymmetry is the point: blocking
+  every scan of a paracetamol label that came off the wrong printer teaches people to click through
+  warnings, and then the hard stop means nothing either.
+- **The class is derived, never chosen.** `LabelClassRules` reads it from the medicine and the
+  dispensing location, so a cytotoxic dose gets a hazardous label whoever presses the button. Letting
+  the caller name the class would have made the mandatory field set a suggestion.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PharmacyLabelTemplate,LabelPrintRecord}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Labels/{PharmacyLabelTemplateFeature,LabelPrintFeature}.cs`;
+  `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmacyLabelConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyLabelsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyLabelTemplateTests.cs`;
+  `frontend/his-pharmacy/src/app/label-templates/*`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:label-templates:read` (Pharmacist, Technician, Manager) and
+  `pharmacy:label-templates:govern` (Manager). Printing and the scan check stay under the existing
+  `pharmacy:dispense:label`.
+- Migration: `20260921115932_AddPharmacyLabelTemplates`.
+- Not built, stated rather than implied: the renderer still produces HIS-053's label shape — the new
+  template's blocks are **not yet applied to what `GetDispenseLabelsQuery` returns**, so configuring a
+  template changes what is recorded and validated, not yet what prints. The compounded and
+  IV-admixture classes are reachable by configuration and by the print audit, but a plain dispense
+  line never resolves to them (those belong to preparations, which carry their own record). The
+  handheld pages do not yet call `scan-check`; the endpoint and its risk answer exist and are tested.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Label|FullyQualifiedName~PharmacyScan"` 27/27 passed; whole `~Pharmacy` filter
+  301/301; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
 ## HIS-080 · Cold chain reaches dispensing: a warm fridge holds its lots, a pharmacist judges them, and an outpatient hand-off is recorded · 2026-09-21
 
 - **An excursion now stops the stock.** An Inventory temperature excursion raises a `ColdChainReview`

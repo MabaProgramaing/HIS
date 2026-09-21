@@ -59,7 +59,8 @@
     "acceptance": "الاستلام الصيدلاني",
     "floorStock": "مخزون العنبر",
     "kits": "العربات والحقائب",
-    "coldChain": "سلسلة التبريد"
+    "coldChain": "سلسلة التبريد",
+    "labelTemplates": "قوالب الملصقات"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1681,5 +1682,54 @@
     "decisionError": "تعذّر تسجيل القرار.",
     "loadError": "تعذّر تحميل مراجعات سلسلة التبريد.",
     "none": "لا يوجد انحراف حراري ينتظر قرارًا."
+  },
+  "labelTemplates": {
+    "title": "قوالب الملصقات",
+    "subtitle": "ما يحمله كل نوع من الملصقات، وبأي مقاس، وبأي ترتيب لغوي.",
+    "add": "قالب جديد",
+    "template": "القالب",
+    "class": "النوع",
+    "size": "المقاس",
+    "language": "ترتيب اللغة",
+    "blocks": "الأقسام",
+    "default": "الافتراضي",
+    "editorTitle": "قالب ملصق",
+    "code": "الرمز",
+    "nameEn": "الاسم (إنجليزي)",
+    "nameAr": "الاسم (عربي)",
+    "widthMm": "العرض (مم)",
+    "heightMm": "الارتفاع (مم)",
+    "mandatory": "إلزامي لهذا النوع",
+    "makeDefault": "اجعله الافتراضي لنوعه",
+    "preview": "ترتيب القراءة",
+    "previewHint": "الأقسام بترتيب طباعتها. ما يصل إلى الطابعة هو تخطيط المشغّل، لا صورة من هنا.",
+    "classes": {
+      "InpatientUnitDose": "جرعة مفردة للمنوّمين",
+      "OutpatientPrescription": "وصفة عيادات خارجية",
+      "Compounded": "مركّب",
+      "IvAdmixture": "خلطة وريدية",
+      "Hazardous": "خطر",
+      "Repackaged": "معاد تعبئته",
+      "Controlled": "مراقب"
+    },
+    "languages": {
+      "EnglishFirst": "الإنجليزية أولًا",
+      "ArabicFirst": "العربية أولًا"
+    },
+    "blockNames": {
+      "PatientIdentifiers": "معرّفات المريض",
+      "Barcode": "الباركود",
+      "LotAndExpiry": "الدفعة وتاريخ الانتهاء",
+      "BeyondUseDate": "تاريخ انتهاء الاستخدام",
+      "StorageLine": "سطر التخزين",
+      "HazardWarning": "تحذير الخطورة",
+      "PharmacyIdentity": "هوية الصيدلية",
+      "Directions": "تعليمات الاستعمال",
+      "CounselingLine": "سطر الإرشاد"
+    },
+    "savedToast": "حُفظ قالب الملصق.",
+    "saveError": "تعذّر حفظ قالب الملصق.",
+    "loadError": "تعذّر تحميل قوالب الملصقات.",
+    "none": "لم يُهيّأ أي قالب ملصق بعد."
   }
 }

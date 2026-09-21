@@ -148,6 +148,15 @@ public static class PharmacyReferenceSeeder
                 ("CLINICAL-TRIAL", "Trial or study batch required", "مطلوب دفعة تجربة أو دراسة"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-label-reprint", "Label Reprint Reasons", "أسباب إعادة طباعة الملصق", new (string, string, string?)[]
+            {
+                ("PRINTER-JAM", "Printer jammed or misprinted", "انحشار الطابعة أو طباعة تالفة"),
+                ("LABEL-DAMAGED", "Label damaged or illegible", "الملصق تالف أو غير مقروء"),
+                ("LABEL-LOST", "Label lost before application", "فُقد الملصق قبل لصقه"),
+                ("WRONG-TEMPLATE", "Printed with the wrong template", "طُبع بقالب خاطئ"),
+                ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-acceptance-rejection", "Acceptance Rejection Reasons", "أسباب رفض الاستلام الصيدلاني", new (string, string, string?)[]
             {
                 ("COLD-CHAIN-BREACH", "Cold chain broken in transit", "انقطاع سلسلة التبريد أثناء النقل"),
