@@ -67,7 +67,7 @@ Confirmed by direct codebase inventory:
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — 37 routed pages across 27 feature folders in `frontend/his-billing`: every accounting area built so far has a real screen (GL, AR/AP, payments, bank/petty cash/cheques, price lists, sales performance, fixed assets, budgets, accruals/prepaid schedules, tax) plus 11 report pages (Trial Balance, Balance Sheet, Income Statement, Cash Flow, Changes in Equity, AR/AP Aging, AR/AP/Tax Reconciliation, Cash Forecast). (This row previously read "seven real screens" and had simply not been kept in sync as slices shipped.) No dashboards and no generic report builder |
-| 19 | Integrations | §95-101, §208-210 | **In Progress** -- **§99 client applications and API keys are built**: an external system (POS, e-commerce, bank feed) is a `ClientApplication` holding scopes, and authenticates with an `X-Api-Key` header. Keys are 256-bit random, stored only as a SHA-256 hash with a public prefix, shown once at issue; they can be issued with an expiry, **rotated** (old key keeps working for a chosen grace window, never longer than it already would) and **revoked** (reason required, immediate); deactivating the application kills all its keys at once. Scopes are an allowlist of Billing permissions that deliberately excludes every approve / reverse / reopen / override-match / set-status / cancel permission, and a key is refused outright anywhere outside `/billing` (so it can never manage integrations or touch another module). Every issue/rotate/revoke/scope change and every rejected key is audited (failures throttled to one per key per minute). Admin UI: Integrations page. **Not built:** §98 webhooks (Billing events -> subscribers with signed, retried deliveries), §100-101 notification engine on the Billing side (overdue / cheque due / credit exceeded feed), OAuth, per-key rate limits and IP allow-lists, §208-210 |
+| 19 | Integrations | §95-101, §208-210 | **In Progress** -- **§99 client applications and API keys** and **§98 webhooks are built.** An external system (POS, e-commerce, bank feed) is a `ClientApplication` holding scopes and authenticates with an `X-Api-Key` header. Keys are 256-bit random, stored only as a SHA-256 hash with a public prefix, shown once at issue; they can be issued with an expiry, **rotated** (old key keeps working for a chosen grace window, never longer than it already would) and **revoked** (reason required, immediate); deactivating the application kills all its keys at once. Scopes are an allowlist of Billing permissions that excludes every approve / reverse / reopen / override-match / set-status / cancel permission, and a key is refused outright anywhere outside `/billing`. Every issue/rotate/revoke/scope change and every rejected key is audited. **Webhooks:** Billing facts (sales invoice posted / paid, customer payment received, purchase invoice posted, supplier payment made) go through the outbox to a fan-out that queues one signed delivery per subscription, in the same transaction as the change, so a slow or dead receiver can never hold up posting; a background worker delivers with backoff (1m, 5m, 30m, 2h, 6h) and parks a delivery after 6 attempts for a person to retry. An application is only told about data its scopes let it read, and only while active. HMAC-SHA256 signed with a secret that is derived, not stored, and shown once; https-only with a server-side-request-forgery guard checked both when saved and at connect time. Admin UI: Integrations and Webhooks pages. **Not built:** §100-101 notification engine on the Billing side (overdue / cheque due / credit exceeded feed), the §98 events that need data Billing does not own yet (credit exceeded, PO approved, stock low), OAuth, per-key rate limits and IP allow-lists, §208-210 |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
 "finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
@@ -3041,6 +3041,67 @@ the part everything else depends on -- a webhook secret, an inbound key and an a
 and IP allow-lists; a hard delete of an application (deactivate + revoke is the supported path so the audit trail keeps
 its subject).
 
+## Vertical slice done end-to-end: Integrations -- Webhooks (spec §98)
+
+With API keys settled, webhooks are the outbound half of §98: instead of an external system polling Billing, Billing tells it.
+
+- **What is sent.** Five events, each named for the fact and versioned in the envelope (`schemaVersion` 1):
+  `billing.sales-invoice.posted`, `billing.sales-invoice.paid`, `billing.customer-payment.received`,
+  `billing.purchase-invoice.posted`, `billing.supplier-payment.made`. Billing entities had raised no domain events at all,
+  so `SalesInvoice.MarkPosted`, the settling of an invoice's balance (by payment or credit note), `PurchaseInvoice.MarkPosted`
+  and the two payments' `Create` now do, and `BillingDomainEventToOutboxHandlers` turns them into integration events the way
+  Inventory's do. Payloads are identifiers, numbers and amounts only -- never a name or free text. The two payment events carry
+  only the id and read the total after the save, because a payment's total is not final until its allocations are added
+  (verified live: a $1.00 payment reported 1.0000, not the 0 it was created with).
+- **Queued, not sent, in the transaction.** `WebhookFanOutHandler` writes one `WebhookDelivery` per interested subscription in
+  the same transaction as the business change (unique on subscription + event id, so a re-published event cannot be sent twice).
+  Posting an invoice never waits on a receiver. `WebhookDeliveryHostedService` polls every 10 s, so deliveries survive a restart.
+- **Who may be told what.** A subscription belongs to a client application, and each event names the scope that guards its
+  data (`billing:sales-invoices:read` and so on): a webhook is refused if the application could not have fetched the same data
+  through the API, and at delivery time an application that is inactive or has lost the scope is skipped -- taking a scope
+  away silences the matching webhooks at once.
+- **Signing.** `X-Webhook-Signature: v1=HMAC-SHA256(secret, "{timestamp}.{body}")`, with `X-Webhook-Timestamp` (inside the
+  signed text, so a receiver can refuse a replay) and `X-Webhook-Id` (the event id, stable across retries, for de-duplication).
+  The secret is not stored: it is `HMAC(server key, subscription id, version)`, shown once at create/rotate, and rotating is
+  incrementing the version. There is no grace window on rotation -- the receiver has to switch, which is the point when a secret
+  is believed leaked. **Deployment note:** the server key is `Webhooks:SigningKey` (32+ characters). With none set the feature
+  stays off -- creating a webhook says why, and the worker does nothing -- rather than signing with a default anyone could guess.
+  It is set only in `appsettings.Development.json`; production must supply its own, and changing it invalidates every secret.
+- **Retries.** Any 2xx is success. Anything else (a refusal, a timeout, an address that is not allowed) is recorded and retried
+  after 1 min, 5 min, 30 min, 2 h, 6 h; after 6 attempts the delivery is parked as Failed and can be retried from the UI. A retry
+  sends exactly the body the first attempt did. Delivery is at-least-once (a crash between the receiver answering and the result
+  being saved resends), which is what `X-Webhook-Id` is for.
+- **Server-side request forgery.** The server makes these calls from inside the network, so `WebhookUrlPolicy` refuses anything
+  but an absolute `https://` URL to a public host (no credentials, no `localhost`, single-label or `.local/.internal` names,
+  no loopback / private / link-local / cloud-metadata / carrier-NAT / documentation / multicast addresses, however written).
+  That cannot be the only check -- a name that looks public can resolve to a private address -- so the sender validates the
+  address it actually connects to, after resolution, and does not follow redirects. `Webhooks:AllowLocalTargets` (development
+  only) lifts the URL and address rules so a receiver can run locally.
+- **Admin UI.** A Webhooks page: pick an application, the events it may be told about (the rest are disabled with the missing
+  scope named), add; send a test ping, see recent deliveries with status/tries/answer, retry a failed one, edit, rotate the secret
+  (confirmation; shown once), switch off/on.
+- **Migration** `AddIntegrationWebhooks` (two tables; nothing existing touched).
+- **Verified for real.** Domain: 20 new tests (subscription rules, the exact backoff schedule and give-up point, requeue/abandon,
+  the Billing events raised and -- as important -- not raised). Application: 118 new across the URL policy (boundaries of every
+  blocked range, IPv6, mapped, decimal/hex forms), the signer, every command and query, fan-out (scope, inactive, duplicate) and
+  the dispatcher (signature a receiver would recompute, retry with the same body and id, dead receiver parked at the sixth
+  attempt, a throwing sender, switched-off webhook, no key). API: 9 tests of the real sender against a local server (private
+  address refused before any connection, redirect not followed, timeout and refusal as failures, cancellation not swallowed).
+  **Live:** against a local receiver, a real $1 sales invoice was created, posted and paid through the API and the receiver got
+  `sales-invoice.posted`, `customer-payment.received` and `sales-invoice.paid`, each with a valid signature recomputed independently
+  in Node; a receiver answering 500 was retried after ~70 s with the same event id and then delivered; after rotating the secret
+  the next delivery verified with the new secret and not the old; creation was refused (400) for an event outside the
+  application's scopes, an unknown event and a malformed URL; the list leaks no secret. **In the browser:** the scope-aware event
+  picker, create (secret shown once -- and that exact secret verified a real delivery), send test, deliveries panel, edit,
+  rotate with confirmation, switch off (Send test disabled). The test data (applications, deliveries, the invoice, payment and
+  journal entries) was removed afterwards.
+- **Fixed on the way.** The dispatcher first filtered due deliveries in SQL; the SQLite fixture cannot compare a
+  `DateTimeOffset`, so it now decides which are due client-side, paged so a backlog waiting out a pause cannot hide due ones.
+
+**Not** part of this slice: the notification engine (§100-101) -- next; events that need data Billing does not own (credit
+exceeded, PO approved, stock low); per-subscription payload filtering; delivery-history retention/cleanup (deliveries accumulate);
+outbound rate limiting per receiver.
+
 ## Session log
 
 ### 2026-08-25
@@ -4905,4 +4966,10 @@ its subject).
   client-side for that reason); fixed the same way. The key-checking rules were moved out of the ASP.NET handler
   into an Application-layer `ApiKeyAuthenticator` so they could be tested against a real database, and the live
   checks were re-run against the rebuilt API to confirm the refactor changed no behaviour.
+- **Step 19 continued with §98 webhooks** -- see "Integrations -- Webhooks" above. Two design calls worth recording: (1) signing
+  secrets are derived from a server key rather than stored, because Billing had nowhere to keep a reversible secret (no
+  encryption facility exists in the codebase) and a stored one would be a database-backup liability; the price is a deployment
+  requirement (`Webhooks:SigningKey`) and that changing the key invalidates every secret, so the feature stays off without it.
+  (2) Billing raised no domain events, so they were added to the entities (Inventory's pattern) instead of publishing from each
+  command handler, which kept every existing handler and its tests untouched.
 

@@ -209,6 +209,10 @@ public interface IApplicationDbContext
 
     DbSet<IntegrationAuditEntry> IntegrationAuditEntries { get; }
 
+    DbSet<WebhookSubscription> WebhookSubscriptions { get; }
+
+    DbSet<WebhookDelivery> WebhookDeliveries { get; }
+
     DbSet<InboxMessage> InboxMessages { get; }
 
     DbSet<Patient> Patients { get; }

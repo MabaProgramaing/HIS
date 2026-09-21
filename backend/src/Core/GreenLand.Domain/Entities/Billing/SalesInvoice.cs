@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Billing;
 
 namespace GreenLand.Domain.Entities.Billing;
 
@@ -111,6 +112,8 @@ public sealed class SalesInvoice : AuditableEntity
 
         Status = SalesInvoiceStatus.Posted;
         JournalEntryId = journalEntryId;
+
+        AddDomainEvent(new SalesInvoicePostedDomainEvent(Id, Number, CustomerId, Amount, InvoiceDate));
     }
 
     public void MarkVoided(Guid reversalJournalEntryId)
@@ -147,6 +150,7 @@ public sealed class SalesInvoice : AuditableEntity
 
         AmountPaid += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
+        RaisePaidIfSettled();
     }
 
     /// <summary>Reduces <see cref="Balance"/> the same way <see cref="ApplyPayment"/> does, but for
@@ -170,6 +174,13 @@ public sealed class SalesInvoice : AuditableEntity
 
         AmountCredited += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
+        RaisePaidIfSettled();
+    }
+
+    private void RaisePaidIfSettled()
+    {
+        if (Status == SalesInvoiceStatus.Paid)
+            AddDomainEvent(new SalesInvoicePaidDomainEvent(Id, Number, CustomerId, Amount));
     }
 
     /// <summary>The inverse of <see cref="ApplyPayment"/>, used when a <see cref="CustomerPayment"/>

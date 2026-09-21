@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Billing;
 
 namespace GreenLand.Domain.Entities.Billing;
 
@@ -169,6 +170,8 @@ public sealed class PurchaseInvoice : AuditableEntity
 
         Status = PurchaseInvoiceStatus.Posted;
         JournalEntryId = journalEntryId;
+
+        AddDomainEvent(new PurchaseInvoicePostedDomainEvent(Id, Number, SupplierId, Amount, InvoiceDate));
     }
 
     public void MarkVoided(Guid reversalJournalEntryId)

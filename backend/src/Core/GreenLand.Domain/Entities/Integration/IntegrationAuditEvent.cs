@@ -16,4 +16,11 @@ public enum IntegrationAuditEvent
 
     /// <summary>A valid key was used against something its scopes do not allow.</summary>
     ScopeDenied = 9,
+
+    WebhookCreated = 10,
+    WebhookUpdated = 11,
+    WebhookDeactivated = 12,
+    WebhookReactivated = 13,
+    WebhookSecretRotated = 14,
+    WebhookDeliveryRequeued = 15,
 }

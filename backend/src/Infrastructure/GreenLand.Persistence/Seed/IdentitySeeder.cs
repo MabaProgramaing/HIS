@@ -540,6 +540,8 @@ public static class IdentitySeeder
         ("integrations:client-applications:read", "View client applications, their keys (never the secrets) and the integration audit trail."),
         ("integrations:client-applications:write", "Create, update, activate and deactivate client applications."),
         ("integrations:client-applications:manage-keys", "Issue, rotate and revoke API keys."),
+        ("integrations:webhooks:read", "View webhook endpoints and their delivery history (never the signing secrets)."),
+        ("integrations:webhooks:write", "Create, change, switch on/off and test webhooks, rotate their signing secrets and retry failed deliveries."),
         ("billing:purchase-invoices:override-match", "Accept a three-way-match variance so a purchase invoice may post."),
         ("billing:suppliers:set-status", "Approve, hold or blacklist a supplier."),
         ("billing:inventory-posting:read", "View inventory movements that have not reached the general ledger."),

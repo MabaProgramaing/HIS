@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<GreenLand.Application.Features.Integrations.IApiKeyAuthenticator, GreenLand.Application.Features.Integrations.ApiKeyAuthenticator>();
+        services.AddSingleton<GreenLand.Application.Features.Integrations.Webhooks.WebhookSigner>();
+        services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDispatcher>();
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
         services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();

@@ -73,6 +73,30 @@ try
     builder.Services.AddIdentity(builder.Configuration);
     builder.Services.AddApiKeyAuthentication();
 
+    // Outbound webhooks (spec §98). The signing key comes from configuration; with none set the feature stays off
+    // rather than signing with a default anyone could guess.
+    builder.Services.Configure<GreenLand.Application.Features.Integrations.Webhooks.WebhookOptions>(
+        builder.Configuration.GetSection(GreenLand.Application.Features.Integrations.Webhooks.WebhookOptions.SectionName));
+
+    builder.Services.AddHttpClient(GreenLand.API.Services.HttpWebhookSender.ClientName)
+        .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+        {
+            var allowLocalTargets = serviceProvider
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<GreenLand.Application.Features.Integrations.Webhooks.WebhookOptions>>()
+                .Value.AllowLocalTargets;
+
+            return new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = false,
+                ConnectTimeout = TimeSpan.FromSeconds(10),
+                ConnectCallback = (context, cancellationToken) =>
+                    GreenLand.API.Services.HttpWebhookSender.ConnectAsync(context, allowLocalTargets, cancellationToken),
+            };
+        });
+
+    builder.Services.AddTransient<GreenLand.Application.Features.Integrations.Webhooks.IWebhookSender, GreenLand.API.Services.HttpWebhookSender>();
+
     builder.Services.AddControllers(options =>
         {
             // Any inventory list answers as a CSV file when asked with ?format=csv -- see CsvExportResultFilter.
@@ -167,6 +191,8 @@ try
     builder.Services.AddHostedService<GreenLand.API.Services.WorkflowEmailHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
+
+    builder.Services.AddHostedService<GreenLand.API.Services.WebhookDeliveryHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.ReservationExpiryHostedService>();
 

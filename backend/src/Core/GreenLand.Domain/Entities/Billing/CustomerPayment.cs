@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Billing;
 
 namespace GreenLand.Domain.Entities.Billing;
 
@@ -132,6 +133,7 @@ public sealed class CustomerPayment : AuditableEntity
             throw new ArgumentException("Payment number is required.", nameof(numberFactory));
 
         payment.Number = number.Trim();
+        payment.AddDomainEvent(new CustomerPaymentReceivedDomainEvent(payment.Id));
 
         return payment;
     }

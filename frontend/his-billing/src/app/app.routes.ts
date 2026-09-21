@@ -39,6 +39,12 @@ export const appRoutes: Route[] = [
         data: { permission: 'integrations:client-applications:read' },
         loadComponent: () => import('./integrations/integration-list.page').then((m) => m.IntegrationListPage),
       },
+      {
+        path: 'webhooks',
+        canActivate: [permissionGuard],
+        data: { permission: 'integrations:webhooks:read' },
+        loadComponent: () => import('./integrations/webhook-list.page').then((m) => m.WebhookListPage),
+      },
       { path: 'tax', loadComponent: () => import('./tax/tax-list.page').then((m) => m.TaxListPage) },
       { path: 'trial-balance', loadComponent: () => import('./reports/trial-balance.page').then((m) => m.TrialBalancePage) },
       { path: 'balance-sheet', loadComponent: () => import('./reports/balance-sheet.page').then((m) => m.BalanceSheetPage) },

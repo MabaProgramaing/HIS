@@ -47,6 +47,7 @@ export class BillingNavComponent {
     { label: 'Tax', icon: 'pi-percentage', routerLink: '/tax' },
 
     { label: 'Integrations', icon: 'pi-key', routerLink: '/integrations', group: 'Integrations' },
+    { label: 'Webhooks', icon: 'pi-send', routerLink: '/webhooks' },
 
     { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance', group: 'Financial Statements' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
