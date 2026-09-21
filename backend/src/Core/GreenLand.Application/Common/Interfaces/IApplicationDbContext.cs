@@ -855,6 +855,16 @@ public interface IApplicationDbContext
 
     DbSet<OutpatientPrescriptionFill> OutpatientPrescriptionFills { get; }
 
+    DbSet<PickupTicket> PickupTickets { get; }
+
+    DbSet<DispenseHandover> DispenseHandovers { get; }
+
+    DbSet<CounselingRecord> CounselingRecords { get; }
+
+    DbSet<CounselingTopicCovered> CounselingTopicsCovered { get; }
+
+    DbSet<CounselingPolicy> CounselingPolicies { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }

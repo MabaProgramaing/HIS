@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-084 · The outpatient counter: a ticket a waiting room can read, a hand-over that names who took it, and counselling that can record a refusal · 2026-09-21
+
+- **The nine pickup statuses are a reading of the order, not a second state machine.** `PickupStatuses`
+  lists the statuses spec §13 names, and every one of them is a `PharmacyOrderStatus` the order
+  already has. Only `ReadyForPickup` and `PartiallyDispensed` mean "come to the counter": a board
+  that says ready while the bag is still being filled teaches patients to queue at the window instead
+  of sitting down.
+- **The waiting-area board cannot leak, by construction.** `PickupBoardEntryDto` has four fields —
+  ticket number, ready, called, issued — and no name, MRN or medicine anywhere in its shape. The
+  query reads only those fields, so there is nothing identifying to project by mistake; a test asserts
+  the DTO's property list, so adding a patient name to it fails the build rather than a review. The
+  screen itself lives outside the app shell: it goes on a wall and has nothing to click.
+- **Ticket numbers are short and daily.** `OPD-042` restarts each day per location, because a number
+  a pharmacist has to read across a room is a different thing from a document number. Issuing is
+  idempotent on the order: asking twice returns the number the patient is already holding, since a
+  patient with two numbers will miss one of them.
+- **The hand-over is its own record, because the person taking the medicine is not a system user.**
+  `DispenseHandover` names them, records **how they were identified** and **how they are related to
+  the patient** — both coded reference data, never typed prose, because "how did this leave the
+  building" has to be countable — and holds the reference of whatever signature was captured. A
+  representative with nothing checked is refused by the entity itself, not by a form.
+- **Counselling can say "the patient declined", and that is the point.** `CounselingRecord` carries
+  Done, Refused or Unable, with a **coded reason** required for the last two and **coded topics** for
+  the first: the question this record answers years later is "was the inhaler technique actually
+  shown", and a paragraph of prose cannot be counted. Where the facility's policy blocks, the
+  hand-over is refused until a record exists — and a refusal satisfies it, which is why refusals are
+  modelled at all. Without that escape a policy with teeth would strand a patient who simply said no.
+- **The block sits at the hand-over, not at the finalize.** The stock has to be off the shelf and in a
+  bag before anyone counsels over it; refusing the earlier step would leave the supply neither on the
+  shelf nor with the patient.
+- **The leaflet is rendered from structured data**, in the patient's recorded language or one asked
+  for: dose, schedule, route, a short technique note per dose form, precautions derived from the
+  medicine's own controlled/high-alert/hazardous flags, and storage from its cold-chain and light
+  rules. Nothing depends on somebody having typed the instructions into a comment. A patient with no
+  recorded language gets the English sheet rather than a guess.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PickupTicket,CounselingRecord}.cs` and
+  `Dispense.MarkHandedOverToPatient`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Pickup/{PickupQueueFeature,CounselingFeature,HandoverFeature,MedicationInstructionsFeature}.cs`;
+  `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PickupConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyPickupController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PickupAndCounselingTests.cs`;
+  `frontend/his-pharmacy/src/app/pickup/*`, routes, nav, en+ar i18n.
+- Reference data: `counseling-topic` (11 topics), `reason-counseling-not-given` (7),
+  `identification-type` (6) and `patient-relationship` (9), all bilingual.
+- Permissions: `pharmacy:pickup:read`, `:board`, `:manage`, `:handover` and
+  `pharmacy:counseling:read`, `:record`, `:govern`.
+- Migration: `20260921134040_AddPickupAndCounseling`.
+- Not built, stated rather than implied: the hand-over emits **no integration event** — the dispense
+  already emitted its finalize events, and a ward delivery raises `DispenseDeliveredDomainEvent`,
+  which means something different (a member of staff received it), so overloading it would have made
+  both meanings unreliable. HIS-092's document service does not exist, so the signature is a typed
+  reference and nothing captures or stores an actual signature. The leaflet's technique notes cover
+  four dose-form families and fall back to nothing rather than to filler. The counselling policy has
+  no editor screen: the endpoints exist and are tested, but only an API caller can change it today.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Pickup|FullyQualifiedName~Counseling"` 10/10 passed; whole `~Pharmacy` filter
+  331/331; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
 ## HIS-083 · Outpatient prescriptions: supply, repeats, validity — and a refill that is refused before the tablets are counted · 2026-09-21
 
 - **A prescription is a supply plan, and pharmacy now writes it down.** `OutpatientPrescription` sits

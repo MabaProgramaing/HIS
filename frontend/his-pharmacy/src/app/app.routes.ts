@@ -37,6 +37,16 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
       },
       {
+        path: 'pickup',
+        loadComponent: () => import('./pickup/pickup.page').then((m) => m.PickupPage),
+      },
+      {
+        // The waiting-area screen. Inside the module guard -- it is a hospital display, not a public
+        // web page -- but outside the app shell: nothing to navigate, nothing to click (HIS-084).
+        path: 'pickup/board/:locationId',
+        loadComponent: () => import('./pickup/pickup-board.page').then((m) => m.PickupBoardPage),
+      },
+      {
         path: 'outpatient',
         loadComponent: () => import('./outpatient/outpatient.page').then((m) => m.OutpatientPage),
       },

@@ -96,6 +96,11 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Labels.IPharmacyLabelTemplateResolver,
             GreenLand.Application.Features.Pharmacy.Labels.PharmacyLabelTemplateResolver>();
 
+        // Counselling (HIS-084): when a hand-over may not happen without it.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Pickup.ICounselingPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Pickup.CounselingPolicyResolver>();
+
         // Outpatient prescriptions (HIS-083): the policy behind refill-too-soon and duplicate
         // checks, and the gate the dispense asks before it fills one.
         services.AddScoped<

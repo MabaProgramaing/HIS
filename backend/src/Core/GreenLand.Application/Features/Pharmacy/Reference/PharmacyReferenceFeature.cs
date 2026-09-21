@@ -69,6 +69,10 @@ public static class PharmacyLookupCatalogs
         "reason-label-reprint",
         "reason-retrospective-dispense",
         "reason-refill-override",
+        "reason-counseling-not-given",
+        "counseling-topic",
+        "identification-type",
+        "patient-relationship",
         "bsa-formula",
         "nutrition-component-type",
     };

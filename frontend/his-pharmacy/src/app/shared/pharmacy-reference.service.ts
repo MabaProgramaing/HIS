@@ -38,7 +38,11 @@ export type PharmacyLookupCatalog =
   | 'nutrition-component-type'
   | 'reason-medication-shortage'
   | 'reason-medication-substitution'
-  | 'reason-lot-override';
+  | 'reason-lot-override'
+  | 'reason-counseling-not-given'
+  | 'counseling-topic'
+  | 'identification-type'
+  | 'patient-relationship';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {

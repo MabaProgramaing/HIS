@@ -157,6 +157,51 @@ public static class PharmacyReferenceSeeder
                 ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-counseling-not-given", "Counseling Not Given Reasons", "أسباب عدم تقديم الإرشاد", new (string, string, string?)[]
+            {
+                ("PATIENT-DECLINED", "Patient declined counselling", "رفض المريض الإرشاد"),
+                ("PATIENT-IN-A-HURRY", "Patient could not wait", "لم يستطع المريض الانتظار"),
+                ("COLLECTED-BY-REPRESENTATIVE", "Collected by someone other than the patient", "استلمها شخص غير المريض"),
+                ("LANGUAGE-BARRIER", "No interpreter available", "لا يتوفر مترجم"),
+                ("PATIENT-UNABLE", "Patient not able to take part", "المريض غير قادر على المشاركة"),
+                ("ALREADY-COUNSELED", "Counselled on an earlier fill of the same medicine", "قُدِّم الإرشاد عند صرف سابق للدواء نفسه"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("counseling-topic", "Counseling Topics", "مواضيع الإرشاد الدوائي", new (string, string, string?)[]
+            {
+                ("INDICATION", "What the medicine is for", "دواعي استعمال الدواء"),
+                ("DOSE-AND-SCHEDULE", "Dose and when to take it", "الجرعة ومواعيد تناولها"),
+                ("ADMINISTRATION-TECHNIQUE", "How to use it (technique demonstrated)", "طريقة الاستعمال (مع العرض العملي)"),
+                ("MISSED-DOSE", "What to do about a missed dose", "ماذا يفعل عند نسيان جرعة"),
+                ("SIDE-EFFECTS", "Common and serious side effects", "الأعراض الجانبية الشائعة والخطيرة"),
+                ("INTERACTIONS", "Interactions with food, drink or other medicines", "التداخلات مع الطعام أو الشراب أو الأدوية"),
+                ("STORAGE", "How to store it", "طريقة التخزين"),
+                ("DURATION-AND-ADHERENCE", "Finishing the course", "إكمال مدة العلاج"),
+                ("MONITORING", "Tests or monitoring needed", "الفحوصات أو المتابعة اللازمة"),
+                ("DISPOSAL", "Disposing of what is left over", "التخلص من المتبقي"),
+                ("WHEN-TO-SEEK-HELP", "When to come back or seek help", "متى يعود أو يطلب المساعدة"),
+            }),
+            ("identification-type", "Identification Types", "أنواع إثبات الهوية", new (string, string, string?)[]
+            {
+                ("NATIONAL-ID", "National identity card", "بطاقة الهوية الوطنية"),
+                ("PASSPORT", "Passport", "جواز السفر"),
+                ("RESIDENCE-PERMIT", "Residence permit", "إقامة"),
+                ("DRIVING-LICENCE", "Driving licence", "رخصة القيادة"),
+                ("HOSPITAL-CARD", "Hospital card", "بطاقة المستشفى"),
+                ("STAFF-BADGE", "Staff badge", "بطاقة موظف"),
+            }),
+            ("patient-relationship", "Relationship to Patient", "صلة القرابة بالمريض", new (string, string, string?)[]
+            {
+                ("SELF", "The patient", "المريض نفسه"),
+                ("PARENT", "Parent", "أحد الوالدين"),
+                ("CHILD", "Son or daughter", "ابن أو ابنة"),
+                ("SPOUSE", "Spouse", "الزوج أو الزوجة"),
+                ("SIBLING", "Brother or sister", "أخ أو أخت"),
+                ("CARER", "Carer", "مقدّم الرعاية"),
+                ("GUARDIAN", "Legal guardian", "الوصي القانوني"),
+                ("COURIER", "Courier or ward runner", "مندوب توصيل أو مراسل قسم"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-refill-override", "Refill Override Reasons", "أسباب تجاوز قيود إعادة الصرف", new (string, string, string?)[]
             {
                 ("PATIENT-TRAVELLING", "Patient is travelling and needs the supply early", "المريض مسافر ويحتاج الكمية مبكرًا"),

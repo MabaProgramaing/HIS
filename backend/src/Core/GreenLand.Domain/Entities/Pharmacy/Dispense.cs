@@ -208,6 +208,22 @@ public sealed class Dispense : AuditableEntity
     }
 
     /// <summary>
+    /// Records an outpatient hand-over at the counter (spec §13; HIS-084). Distinct from
+    /// <see cref="MarkDelivered"/>, which gives a ward's supply to a member of staff: the person who
+    /// carries an outpatient prescription out of the building is not a system user, so who they were
+    /// and how they were identified live on <c>DispenseHandover</c> and this records only the fact
+    /// and the time.
+    /// </summary>
+    public void MarkHandedOverToPatient(DateTimeOffset at, string? notes = null)
+    {
+        if (!IsFinal)
+            throw new InvalidOperationException($"A dispense in status '{Status}' has not been dispensed and cannot be handed over.");
+
+        DeliveredAt = at;
+        DeliveryNotes = string.IsNullOrWhiteSpace(notes) ? DeliveryNotes : notes.Trim();
+    }
+
+    /// <summary>
     /// Records that the stock movement did not happen. Deliberately not a cancellation: the dispense
     /// stays visible for recovery rather than disappearing while its stock state is unknown (spec §51).
     /// </summary>
