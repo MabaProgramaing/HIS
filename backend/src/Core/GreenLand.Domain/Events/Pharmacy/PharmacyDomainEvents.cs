@@ -410,3 +410,63 @@ public sealed class ControlledDrugDiscrepancyOpenedDomainEvent(
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// Raised when a pharmacy authorization request is submitted (spec §3.2, §3.3; HIS-085). The shared
+/// workflow platform's start seam listens for this; pharmacy neither knows nor cares whether a
+/// definition is published for the kind, which is why the request is submitted either way.
+/// </summary>
+public sealed class PharmacyAuthorizationRequestedDomainEvent(
+    Guid requestId,
+    string kind,
+    int requestVersion,
+    Guid? pharmacyOrderId,
+    Guid? medicationConceptId,
+    Guid? patientId,
+    Guid? pharmacyLocationId) : IDomainEvent
+{
+    public Guid RequestId { get; } = requestId;
+
+    public string Kind { get; } = kind;
+
+    /// <summary>The version being decided; an outcome for any other version is stale (spec §4.2).</summary>
+    public int RequestVersion { get; } = requestVersion;
+
+    public Guid? PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid? PatientId { get; } = patientId;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Raised when a pharmacy authorization request is approved or rejected (spec §6; HIS-085). A
+/// formulary change that is approved carries the status it asked for, which is what the formulary
+/// projector records.
+/// </summary>
+public sealed class PharmacyAuthorizationDecidedDomainEvent(
+    Guid requestId,
+    string kind,
+    bool approved,
+    Guid? pharmacyOrderId,
+    Guid? medicationConceptId,
+    string? requestedFormularyStatus) : IDomainEvent
+{
+    public Guid RequestId { get; } = requestId;
+
+    public string Kind { get; } = kind;
+
+    public bool Approved { get; } = approved;
+
+    public Guid? PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public string? RequestedFormularyStatus { get; } = requestedFormularyStatus;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}

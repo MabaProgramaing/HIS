@@ -62,7 +62,8 @@
     "coldChain": "سلسلة التبريد",
     "labelTemplates": "قوالب الملصقات",
     "outpatient": "وصفات العيادات الخارجية",
-    "pickup": "نافذة الاستلام"
+    "pickup": "نافذة الاستلام",
+    "authorizations": "طلبات التفويض"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1874,6 +1875,38 @@
       "noneReady": "—",
       "nonePreparing": "—",
       "error": "الشاشة لا تقرأ من الصيدلية حاليًا."
+    }
+  },
+  "authorizations": {
+    "title": "طلبات التفويض",
+    "subtitle": "ما طلبت الصيدلية من جهة أخرى البتّ فيه، وأين وصل كل طلب.",
+    "mineOnly": "طلباتي فقط",
+    "openOnly": "المفتوحة فقط",
+    "kind": "الطلب",
+    "rationale": "المبرر",
+    "requested": "تاريخ الطلب",
+    "openTask": "فتح المهمة",
+    "resubmit": "إعادة الإرسال",
+    "resubmitted": "أُعيد إرسال الطلب كنسخة جديدة.",
+    "submitError": "تعذّرت إعادة إرسال الطلب.",
+    "loadError": "تعذّر تحميل طلبات التفويض.",
+    "empty": "لا توجد طلبات تفويض.",
+    "overrideTaken": "تم التجاوز",
+    "authorizes": "يفوّض هذا الطلب",
+    "kinds": {
+      "NonFormulary": "دواء خارج القائمة",
+      "RestrictedMedication": "دواء مقيّد",
+      "FormularyChange": "تعديل على القائمة الدوائية",
+      "EmergencyOverride": "تجاوز طارئ"
+    },
+    "statuses": {
+      "Draft": "مسودة",
+      "Submitted": "مُرسل",
+      "PendingExternalApproval": "لدى جهة الاعتماد",
+      "Approved": "معتمد",
+      "Rejected": "مرفوض",
+      "Returned": "أُعيد لمزيد من المعلومات",
+      "Cancelled": "ملغى"
     }
   }
 }

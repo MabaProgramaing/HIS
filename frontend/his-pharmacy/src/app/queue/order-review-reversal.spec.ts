@@ -8,6 +8,7 @@ import { of, throwError } from 'rxjs';
 import { OrderReviewPage } from './order-review.page';
 import { isDispenseReversible, isReversalReasonValid } from './dispense-reversal';
 import { Dispense, DispenseReversal, PharmacyStaffMember, ReverseDispenseRequest, VerificationContext } from './queue.models';
+import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
 import { FormularyService } from '../formulary/formulary.service';
@@ -150,6 +151,7 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
             reverseDispense,
           },
         },
+        { provide: PharmacyAuthorizationService, useValue: { list: () => of([]) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },

@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-085 · Pharmacy's first use of the shared workflow platform: non-formulary, restricted, formulary-change and emergency-override requests · 2026-09-21
+
+- **One request entity, four questions.** `PharmacyAuthorizationRequest` covers a non-formulary
+  medicine for one patient, authorization to use a restricted one, a change to the formulary itself,
+  and the review of an override already taken. Each starts its **own workflow definition**, because
+  they are four different committees' business: a non-formulary request is decided within the hour by
+  a duty pharmacist, a formulary change by a committee that meets monthly, and one definition with a
+  branch would force one escalation ladder onto both.
+- **Pharmacy points at the platform; it does not reach into it.** The request stores the instance,
+  task and correlation ids as plain columns — no foreign keys into the workflow schema, which would
+  make the two schemas one — and renders the platform's task deep link from them. The start seam is a
+  domain-event handler in `Features/Workflow/Integration/`, exactly where Inventory's and HR's live.
+- **Best-effort start, like every other module.** Where no definition is published for the kind, the
+  request stays Submitted and a pharmacy manager decides it inside the module. A hospital that has not
+  configured the committee workflow still has to be able to give a patient a non-formulary medicine.
+- **The context carries routing facts, never the narrative.** Ids, kind, requested status, whether an
+  override was already taken — the things an approval rule is set against. The clinical rationale note
+  stays in pharmacy: copying a paragraph about one patient's failed first-line into the platform would
+  put clinical detail in a second place that then has to be governed again. A test asserts the note is
+  not in the context JSON.
+- **Two guards on the way back in.** The inbox (`IInboxGuard`, keyed `workflow:{instance}:{task}`)
+  makes a re-delivered completion a no-op rather than a second decision. The request's own
+  **version** check throws away an outcome for a version that has since been rewritten: a returned
+  request that is resubmitted is v2, and an approval of v1 arriving afterwards decided a question
+  nobody is asking. It is recorded as ignored rather than applied, and the order stays unauthorized.
+- **Approval unlocks verification.** A concept whose standing formulary entry says `RequiresApproval`,
+  or is Restricted or NonFormulary, cannot be positively verified without an approved request — a
+  clarification, a hold or a rejection is not a signature and is not gated. Silence is not a
+  restriction: most of the catalogue has no formulary row, and treating that as a block would stop the
+  hospital rather than govern it.
+- **The emergency override is taken now and reviewed afterwards** (§6). Its own permission, a
+  mandatory reason, and the submit that raises the review is part of the same command — so the review
+  is not something anybody has to remember to start. It authorizes the order immediately and stops
+  doing so if the review goes against it.
+- **An approved formulary change becomes a formulary decision**, superseded onto the entry in the same
+  shape the formulary editor produces, with the request id as the decision reference.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/PharmacyAuthorizationRequest.cs`,
+  `.../Events/Pharmacy/PharmacyDomainEvents.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Authorization/PharmacyAuthorizationFeature.cs`;
+  `.../Features/Workflow/Integration/PharmacyAuthorization/{PharmacyAuthorizationWorkflowCodes,PharmacyAuthorizationWorkflowHandlers}.cs`;
+  `.../Features/Pharmacy/Verification/VerificationFeature.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmacyAuthorizationConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder,WorkflowDefinitionSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyAuthorizationsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Workflow/PharmacyAuthorizationWorkflowIntegrationTests.cs`;
+  `frontend/his-pharmacy/src/app/authorizations/*`, the panel on order review, routes, nav, en+ar i18n.
+- Seeded definitions (sensible defaults; the routing is the platform admin's to re-cut):
+  `pharmacy-non-formulary-request`, `pharmacy-restricted-medication-authorization`,
+  `pharmacy-formulary-change-request` (two steps — a committee decision one person can make alone is
+  not a committee decision) and `pharmacy-emergency-override-review`. Entity type
+  `pharmacy/PharmacyAuthorizationRequest` joins the starter catalogue.
+- Permissions: `pharmacy:authorizations:read`, `:request` and `:emergency-override`. Reference data:
+  `reason-non-formulary-request` (8 coded reasons, bilingual).
+- Migration: `20260921140544_AddPharmacyAuthorizationRequests`.
+- Not built, stated rather than implied: the request sheet on the order review screen **reads** the
+  requests and links to the task but does not raise one — the create and emergency-override endpoints
+  exist, are permissioned and are tested, but no form posts to them yet. Nothing in pharmacy decides a
+  request in-module when no definition is published; the request simply waits, which is the honest
+  behaviour but leaves that hospital without a button. The deep link is built from a route format
+  constant rather than asked of the platform, so a platform that moves its task route would need that
+  constant changed.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~PharmacyAuthorization|FullyQualifiedName~Workflow"` 125/125 passed; whole
+  `~Pharmacy` filter 338/338; `npx nx run-many -t lint test build -p his-pharmacy
+  --configuration=production` green (54 specs).
+
 ## HIS-084 · The outpatient counter: a ticket a waiting room can read, a hand-over that names who took it, and counselling that can record a refusal · 2026-09-21
 
 - **The nine pickup statuses are a reading of the order, not a second state machine.** `PickupStatuses`

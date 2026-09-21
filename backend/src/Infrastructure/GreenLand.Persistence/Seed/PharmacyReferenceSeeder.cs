@@ -157,6 +157,17 @@ public static class PharmacyReferenceSeeder
                 ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-non-formulary-request", "Non-Formulary Request Reasons", "أسباب طلب دواء خارج القائمة", new (string, string, string?)[]
+            {
+                ("FIRST-LINE-FAILED", "First-line formulary option failed", "أخفق الخيار الأول من القائمة"),
+                ("CONTRAINDICATED", "Formulary option is contraindicated for this patient", "خيار القائمة مضاد استطباب لهذا المريض"),
+                ("ALLERGY", "Patient is allergic to the formulary option", "المريض لديه حساسية تجاه خيار القائمة"),
+                ("FORMULARY-SHORTAGE", "Formulary option is short or unavailable", "خيار القائمة غير متوفر أو ناقص"),
+                ("CONTINUITY-OF-CARE", "Continuing therapy started elsewhere", "استكمال علاج بدأ في مكان آخر"),
+                ("SPECIALIST-REQUEST", "Requested by the treating specialist", "بطلب من الطبيب الأخصائي المعالج"),
+                ("CLINICAL-TRIAL", "Required by a trial or study protocol", "مطلوب حسب بروتوكول دراسة أو تجربة"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
             ("reason-counseling-not-given", "Counseling Not Given Reasons", "أسباب عدم تقديم الإرشاد", new (string, string, string?)[]
             {
                 ("PATIENT-DECLINED", "Patient declined counselling", "رفض المريض الإرشاد"),

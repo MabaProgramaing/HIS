@@ -862,6 +862,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CounselingPolicy> CounselingPolicies => Set<CounselingPolicy>();
 
+    public DbSet<PharmacyAuthorizationRequest> PharmacyAuthorizationRequests => Set<PharmacyAuthorizationRequest>();
+
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
     public DbSet<ColdChainReviewLot> ColdChainReviewLots => Set<ColdChainReviewLot>();

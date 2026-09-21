@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Pharmacy.Authorization;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -524,6 +525,20 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         }
 
         var now = clock.UtcNow;
+
+        // A restricted or non-formulary medicine needs somebody's authorization before a pharmacist
+        // signs for it (spec §6; HIS-085). An emergency override counts: it was taken deliberately
+        // and is already queued for review. Only a positive verification is gated -- a clarification,
+        // a hold or a rejection is not a signature.
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention
+            && await PharmacyAuthorizationGate.RequiresAuthorizationAsync(
+                dbContext, order.MedicationConceptId, DateOnly.FromDateTime(now.UtcDateTime), cancellationToken)
+            && !await PharmacyAuthorizationGate.IsAuthorizedAsync(dbContext, order.Id, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "PharmacyOrder.AuthorizationRequired",
+                "This medicine is restricted or off formulary. Raise an authorization request, or record an emergency override, before verifying it."));
+        }
 
         // The staleness policy (spec §35): a renal- or hepatic-flagged medication, or a child, is not
         // verified against a weight or a lab that is missing or older than the configured limit. A

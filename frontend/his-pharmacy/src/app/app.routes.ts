@@ -37,6 +37,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
       },
       {
+        path: 'authorizations',
+        loadComponent: () => import('./authorizations/authorizations.page').then((m) => m.AuthorizationsPage),
+      },
+      {
         path: 'pickup',
         loadComponent: () => import('./pickup/pickup.page').then((m) => m.PickupPage),
       },

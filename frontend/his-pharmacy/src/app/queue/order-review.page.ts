@@ -47,6 +47,8 @@ import {
   VerificationOutcome,
   PatientParameter,
 } from './queue.models';
+import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
+import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
 import { isDispenseReversible, isReversalReasonValid } from './dispense-reversal';
@@ -219,6 +221,31 @@ interface IssueRow {
               </div>
             }
           </section>
+
+          <!-- Restricted or off-formulary medicine: what has been asked, and of whom (spec §6; HIS-085). -->
+          @if (authorizations().length > 0) {
+            <section class="review__section">
+              <h2>{{ 'authorizations.title' | translate }}</h2>
+              @for (authorization of authorizations(); track authorization.id) {
+                <p-message
+                  [severity]="authorization.authorizes ? 'success' : authorization.status === 'Rejected' ? 'error' : 'warn'"
+                  [closable]="false"
+                >
+                  {{ 'authorizations.kinds.' + authorization.kind | translate }} ·
+                  {{ 'authorizations.statuses.' + authorization.status | translate }}
+                  @if (authorization.clinicalRationaleName) {
+                    · {{ authorization.clinicalRationaleName }}
+                  }
+                  @if (authorization.taskDeepLink) {
+                    ·
+                    <a [href]="authorization.taskDeepLink" target="_blank" rel="noopener">
+                      {{ 'authorizations.openTask' | translate }}
+                    </a>
+                  }
+                </p-message>
+              }
+            </section>
+          }
 
           @if (versions().length > 1) {
             <section class="review__section">
@@ -1209,6 +1236,7 @@ interface IssueRow {
 })
 export class OrderReviewPage {
   private readonly queueService = inject(QueueService);
+  private readonly authorizationService = inject(PharmacyAuthorizationService);
   private readonly productService = inject(ProductService);
   private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
@@ -1226,6 +1254,9 @@ export class OrderReviewPage {
   protected isRestrictedAntimicrobial(level: string): boolean {
     return level === 'Restricted' || level === 'ApprovalRequired';
   }
+
+  /** Authorization requests raised against this order (spec §6; HIS-085). */
+  protected readonly authorizations = signal<PharmacyAuthorizationRequest[]>([]);
 
   /** Every version of this clinical order, oldest first (spec §15; HIS-082). */
   protected readonly versions = signal<PharmacyOrderVersion[]>([]);
@@ -2032,6 +2063,11 @@ export class OrderReviewPage {
     this.queueService.versions(this.orderId).subscribe({
       next: (rows) => this.versions.set(rows),
       error: () => this.versions.set([]),
+    });
+
+    this.authorizationService.list({ pharmacyOrderId: this.orderId }).subscribe({
+      next: (rows) => this.authorizations.set(rows),
+      error: () => this.authorizations.set([]),
     });
 
     this.queueService.get(this.orderId).subscribe({

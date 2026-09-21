@@ -62,7 +62,8 @@
     "coldChain": "Cold chain",
     "labelTemplates": "Label templates",
     "outpatient": "Outpatient prescriptions",
-    "pickup": "Pickup counter"
+    "pickup": "Pickup counter",
+    "authorizations": "Authorizations"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1874,6 +1875,38 @@
       "noneReady": "—",
       "nonePreparing": "—",
       "error": "The board is not reading the pharmacy just now."
+    }
+  },
+  "authorizations": {
+    "title": "Authorization requests",
+    "subtitle": "What pharmacy has asked somebody else to decide, and where each request has got to.",
+    "mineOnly": "Mine only",
+    "openOnly": "Still open",
+    "kind": "Request",
+    "rationale": "Rationale",
+    "requested": "Requested",
+    "openTask": "Open the task",
+    "resubmit": "Resubmit",
+    "resubmitted": "The request was resubmitted as a new version.",
+    "submitError": "The request could not be resubmitted.",
+    "loadError": "The authorization requests could not be loaded.",
+    "empty": "No authorization requests.",
+    "overrideTaken": "Override taken",
+    "authorizes": "Authorizes the order",
+    "kinds": {
+      "NonFormulary": "Non-formulary medicine",
+      "RestrictedMedication": "Restricted medicine",
+      "FormularyChange": "Formulary change",
+      "EmergencyOverride": "Emergency override"
+    },
+    "statuses": {
+      "Draft": "Draft",
+      "Submitted": "Submitted",
+      "PendingExternalApproval": "With the approver",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Returned": "Returned for more information",
+      "Cancelled": "Cancelled"
     }
   }
 }

@@ -73,6 +73,7 @@ public static class PharmacyLookupCatalogs
         "counseling-topic",
         "identification-type",
         "patient-relationship",
+        "reason-non-formulary-request",
         "bsa-formula",
         "nutrition-component-type",
     };

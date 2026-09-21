@@ -865,6 +865,8 @@ public interface IApplicationDbContext
 
     DbSet<CounselingPolicy> CounselingPolicies { get; }
 
+    DbSet<PharmacyAuthorizationRequest> PharmacyAuthorizationRequests { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }
