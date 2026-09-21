@@ -845,6 +845,14 @@ public interface IApplicationDbContext
 
     DbSet<PharmaceuticalAcceptance> PharmaceuticalAcceptances { get; }
 
+    DbSet<MedicationKitTemplate> MedicationKitTemplates { get; }
+
+    DbSet<MedicationKitTemplateLine> MedicationKitTemplateLines { get; }
+
+    DbSet<MedicationKit> MedicationKits { get; }
+
+    DbSet<MedicationKitComponent> MedicationKitComponents { get; }
+
     DbSet<FloorStockList> FloorStockLists { get; }
 
     DbSet<FloorStockListLine> FloorStockListLines { get; }

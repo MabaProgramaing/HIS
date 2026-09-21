@@ -43,6 +43,21 @@ public interface IControlledDrugRegistrar
         DateTimeOffset occurredAt,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Posts the custody entries for what a kit actually gave a patient during a case (HIS-079;
+    /// spec §14, §22). The stock left the shelf when the kit was assembled; this is the entry that
+    /// says where it went, against the patient and the procedure. Returns how many were posted.
+    /// </summary>
+    Task<int> RecordKitConsumptionAsync(
+        Guid pharmacyLocationId,
+        Guid? patientId,
+        string? procedureReference,
+        IReadOnlyList<MedicationKitComponent> components,
+        Guid performedByUserId,
+        Guid? witnessUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken);
+
     /// <summary>Posts return, waste and quarantine entries for whichever returned lines are controlled.</summary>
     Task<int> RecordReturnAsync(
         Guid pharmacyLocationId,
@@ -149,6 +164,55 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
                 // The ward's witness signs for the same movement the register records.
                 witnessUserId,
                 notes: $"Floor stock to ward {wardId:N}"));
+
+            posted++;
+        }
+
+        return posted;
+    }
+
+    public async Task<int> RecordKitConsumptionAsync(
+        Guid pharmacyLocationId,
+        Guid? patientId,
+        string? procedureReference,
+        IReadOnlyList<MedicationKitComponent> components,
+        Guid performedByUserId,
+        Guid? witnessUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken)
+    {
+        if (components.Count == 0)
+            return 0;
+
+        var productIds = components.Select(c => c.MedicationProductId).Distinct().ToList();
+
+        var products = await dbContext.MedicationProducts.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.MedicationConceptId })
+            .ToListAsync(cancellationToken);
+
+        var conceptByProduct = products.ToDictionary(p => p.Id, p => p.MedicationConceptId);
+        var controlled = await ControlledConceptsAsync(conceptByProduct.Values, cancellationToken);
+
+        var posted = 0;
+
+        foreach (var component in components.Where(c => c.UsedQuantity > 0))
+        {
+            if (!conceptByProduct.TryGetValue(component.MedicationProductId, out var conceptId) || !controlled.Contains(conceptId))
+                continue;
+
+            dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
+                pharmacyLocationId,
+                conceptId,
+                component.MedicationProductId,
+                ControlledRegisterEntryType.IssueToPatient,
+                component.UsedQuantity,
+                occurredAt,
+                performedByUserId,
+                component.StockLotId,
+                witnessUserId,
+                patientId,
+                notes: string.IsNullOrWhiteSpace(procedureReference) ? "Used from a kit" : $"Used from a kit during {procedureReference}"));
 
             posted++;
         }

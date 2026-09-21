@@ -76,6 +76,7 @@ export class PharmacyNavComponent {
     { key: 'nav.replenishment', icon: 'pi-shopping-cart', routerLink: '/replenishment' },
     { key: 'nav.acceptance', icon: 'pi-check-square', routerLink: '/acceptance' },
     { key: 'nav.floorStock', icon: 'pi-th-large', routerLink: '/floor-stock' },
+    { key: 'nav.kits', icon: 'pi-briefcase', routerLink: '/kits' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
     { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },

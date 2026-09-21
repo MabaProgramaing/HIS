@@ -3,6 +3,56 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-079 · Emergency carts and procedure kits: sealed, lot-traceable, opened on the record and counted back in · 2026-09-21
+
+- **A sealed cart is no longer a hole in the ledger.** A `MedicationKitTemplate` agrees the standard
+  contents; assembling a `MedicationKit` issues those contents out of the owning pharmacy's stock
+  FEFO, lot by lot, through `IInventoryStockGateway`. The ledger then says those units are not
+  available to dispense, and the kit's component rows say exactly which lots are sitting on which
+  ward — which is what lets a recall reach a trolley at three in the morning. A kit the pharmacy
+  cannot complete is refused rather than sealed with a gap.
+- **Opening one is a record, not an event nobody sees.** Breaking the seal captures who opened it,
+  when, and for which patient or case; the seal number is cleared, so a ward can tell at a glance that
+  a cart has been into a resuscitation since it was last checked.
+- **The post-case count has to add up.** Reconciliation takes used and returned per lot and refuses
+  to accept more than went in. What came back goes back on the shelf through an Inventory return;
+  what was used stays issued — it is not coming back — and the controlled lines reach the register as
+  `IssueToPatient` against the patient and the procedure reference, which is what links theatre
+  consumption to the case. A kit holding controlled or high-alert stock cannot be counted by one
+  person: the witness is required and cannot be the counter.
+- **Refilling keeps what stayed.** What remains in an opened kit counts towards the template, so only
+  the gap is reissued, and the unit seals again as the next cycle with a new seal number.
+- **Nothing quietly expires.** Each kit carries the soonest expiry among its components; a nightly
+  sweep flags sealed units inside the template's warning window, because a cart nobody opens for a
+  year is exactly the one whose adrenaline goes out of date.
+- **A defect found and fixed while testing this, worth naming because it was silent:** a child entity
+  whose Id is assigned in the entity (every aggregate here) and which is added to an *already-tracked*
+  parent is inferred by EF as `Modified`, not `Added` — so the insert becomes an UPDATE against a row
+  that was never written, and the save fails with a concurrency error. It broke every kit refill. The
+  same latent trap existed in HIS-078's floor-stock list editor and the kit-template editor; all three
+  now add the child to its `DbSet` explicitly.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{MedicationKitTemplate,MedicationKit}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Kits/{KitFeature,KitLifecycleFeature}.cs`;
+  `.../Features/Pharmacy/ControlledDrugs/ControlledDrugRegistrar.cs` (`RecordKitConsumptionAsync`);
+  `.../Features/Pharmacy/FloorStock/FloorStockFeature.cs` (the same EF fix);
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/KitConfigurations.cs`,
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/{Controllers/Pharmacy/MedicationKitsController.cs,Program.cs}`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/MedicationKitTests.cs`;
+  `frontend/his-pharmacy/src/app/kits/*`, routes, nav, en+ar i18n.
+- Naming: the pharmacy types are `MedicationKit*` because Inventory already owns `KitComponent` for
+  its logical kits; two `KitComponent`s in one solution would have been a coin toss at every call site.
+- Permissions: `pharmacy:kits:read`, `pharmacy:kits:assemble`, `pharmacy:kits:use` (Pharmacist,
+  Technician, Manager) and `pharmacy:kits:govern` (Manager).
+- Migration: `20260921105817_AddMedicationKits`.
+- Not built, stated rather than implied: the frontend scope names a kit-template editor and a
+  handheld-friendly reconcile page with the HIS-067 scan directive. One page ships — the kit board
+  with break-seal, reconcile and refill dialogs. Templates are managed through
+  `PUT /pharmacy/kits/templates` (tested) but have no editor screen, and the reconcile dialog is not
+  scan-driven.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet test --filter
+  "FullyQualifiedName~Kit"` 18/18 passed (kits + floor stock); whole `~Pharmacy` filter green;
+  `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green (54 specs).
+
 ## HIS-078 · Ward floor stock: an approved list per ward, top-ups that are real Inventory transfers, and a witness at the ward door · 2026-09-21
 
 - **A ward's floor stock stops being a cupboard nobody can see.** A `FloorStockList` names what a

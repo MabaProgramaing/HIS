@@ -57,7 +57,8 @@
     "dispensingPolicies": "سياسات الصرف",
     "replenishment": "إعادة التزويد",
     "acceptance": "الاستلام الصيدلاني",
-    "floorStock": "مخزون العنبر"
+    "floorStock": "مخزون العنبر",
+    "kits": "العربات والحقائب"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1600,5 +1601,49 @@
     "runError": "تعذّر تشغيل التزويد.",
     "receiptError": "تعذّر تسجيل الاستلام.",
     "loadError": "تعذّر تحميل قوائم مخزون العنابر."
+  },
+  "kits": {
+    "title": "عربات الطوارئ والحقائب",
+    "subtitle": "كل وحدة مختومة: أين هي، وهل ختمها سليم، وما الذي يوشك أن تنتهي صلاحيته بداخلها.",
+    "kit": "الوحدة",
+    "where": "الموقع",
+    "seal": "الختم",
+    "cycle": "الدورة {{count}}",
+    "earliestExpiry": "أقرب انتهاء",
+    "contents": "الدفعات",
+    "expiringSoon": "توشك الصلاحية",
+    "witnessRequired": "يلزم شاهد",
+    "breakSeal": "كسر الختم",
+    "confirmBreakSeal": "اكسر الختم",
+    "reconcile": "الجرد",
+    "confirmReconcile": "تسجيل الجرد",
+    "refill": "إعادة التعبئة والختم",
+    "confirmRefill": "إعادة التعبئة والختم",
+    "newSeal": "رقم الختم الجديد",
+    "procedureReference": "مرجع الإجراء أو الحالة",
+    "useReason": "سبب الفتح",
+    "inKit": "بالوحدة",
+    "used": "المستخدم",
+    "returned": "المُعاد",
+    "kinds": {
+      "EmergencyCart": "عربة طوارئ",
+      "CodeCart": "عربة إنعاش",
+      "ProcedureKit": "حقيبة إجراء",
+      "AnesthesiaKit": "حقيبة تخدير"
+    },
+    "statuses": {
+      "Sealed": "مختومة",
+      "InUse": "مفتوحة",
+      "Reconciled": "تم جردها",
+      "Retired": "مسحوبة"
+    },
+    "sealBrokenToast": "سُجّل كسر الختم.",
+    "reconciledToast": "سُجّل الجرد؛ وأُعيد ما رجع إلى المخزون.",
+    "refilledToast": "أُعيدت تعبئة الوحدة وخُتمت.",
+    "breakSealError": "تعذّر تسجيل كسر الختم.",
+    "reconcileError": "تعذّر تسجيل الجرد.",
+    "refillError": "تعذّرت إعادة تعبئة الوحدة.",
+    "loadError": "تعذّر تحميل لوحة الوحدات.",
+    "none": "لم تُجهّز أي عربة أو حقيبة بعد."
   }
 }

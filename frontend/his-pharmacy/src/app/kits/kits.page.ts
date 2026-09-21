@@ -1,0 +1,479 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { PharmacyStaffMember } from '../queue/queue.models';
+import { QueueService } from '../queue/queue.service';
+import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { KitComponent as KitComponentModel, MedicationKit } from './kits.models';
+import { MedicationKitService } from './kits.service';
+
+/**
+ * The kit board (spec §38, §14; HIS-079): every emergency cart and procedure kit, its seal, where it
+ * stands, and what is about to expire inside it.
+ *
+ * Opening a kit and counting it back in are the two moments that matter, so both are on this page.
+ * The reconcile dialog asks for used and returned per lot because that is what the ledger needs: what
+ * the patient got stays issued, what came back goes back on the shelf, and a kit holding controlled
+ * stock cannot be counted by one person.
+ */
+@Component({
+  selector: 'his-pharmacy-kits-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    ButtonModule,
+    DecimalPipe,
+    DialogModule,
+    FormsModule,
+    InputNumberModule,
+    InputTextModule,
+    MessageModule,
+    PharmacyNavComponent,
+    SelectModule,
+    TableModule,
+    TagModule,
+    TranslatePipe,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-pharmacy-nav />
+      </div>
+
+      <div class="kits">
+        <header class="kits__header">
+          <div>
+            <h1>{{ 'kits.title' | translate }}</h1>
+            <p class="kits__subtitle">{{ 'kits.subtitle' | translate }}</p>
+          </div>
+          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+        </header>
+
+        @if (error(); as message) {
+          <p-message severity="error" [closable]="false">{{ message }}</p-message>
+        }
+
+        <p-table [value]="kits()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
+          <ng-template #header>
+            <tr>
+              <th>{{ 'kits.kit' | translate }}</th>
+              <th>{{ 'kits.where' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
+              <th>{{ 'kits.seal' | translate }}</th>
+              <th>{{ 'kits.earliestExpiry' | translate }}</th>
+              <th class="kits__num">{{ 'kits.contents' | translate }}</th>
+              <th>{{ 'common.actions' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-kit>
+            <tr>
+              <td>
+                {{ kit.templateNameEn }}
+                <div class="kits__meta">{{ kit.code }} · {{ 'kits.kinds.' + kit.kind | translate }}</div>
+              </td>
+              <td>
+                {{ kit.wardNameEn ?? kit.pharmacyLocationName }}
+                @if (kit.locationNote) {
+                  <div class="kits__meta">{{ kit.locationNote }}</div>
+                }
+              </td>
+              <td>
+                <p-tag [severity]="statusSeverity(kit.status)" [value]="'kits.statuses.' + kit.status | translate" />
+                @if (kit.requiresWitness) {
+                  <p-tag severity="danger" [value]="'kits.witnessRequired' | translate" />
+                }
+                @if (kit.status === 'InUse' && kit.patientName) {
+                  <div class="kits__meta">{{ kit.patientName }}</div>
+                }
+                @if (kit.procedureReference) {
+                  <div class="kits__meta">{{ kit.procedureReference }}</div>
+                }
+              </td>
+              <td>
+                {{ kit.sealNumber ?? '—' }}
+                <div class="kits__meta">{{ 'kits.cycle' | translate: { count: kit.cycleCount } }}</div>
+              </td>
+              <td>
+                {{ kit.earliestComponentExpiry ?? '—' }}
+                @if (kit.isExpiringSoon) {
+                  <p-tag severity="warn" [value]="'kits.expiringSoon' | translate" />
+                }
+              </td>
+              <td class="kits__num">{{ kit.components.length }}</td>
+              <td>
+                @if (kit.status === 'Sealed' && canUse()) {
+                  <p-button [text]="true" severity="danger" [label]="'kits.breakSeal' | translate" (onClick)="openBreakSeal(kit)" />
+                }
+                @if (kit.status === 'InUse' && canUse()) {
+                  <p-button [text]="true" [label]="'kits.reconcile' | translate" (onClick)="openReconcile(kit)" />
+                }
+                @if (kit.status !== 'Sealed' && canAssemble()) {
+                  <p-button [text]="true" [label]="'kits.refill' | translate" (onClick)="openAssemble(kit)" />
+                }
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="7" class="kits__empty">{{ 'kits.none' | translate }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+
+      <p-dialog
+        [visible]="!!breaking()"
+        (visibleChange)="$event ? null : closeDialogs()"
+        [modal]="true"
+        [style]="{ width: '30rem' }"
+        [header]="'kits.breakSeal' | translate"
+      >
+        @if (breaking(); as kit) {
+          <div class="kits__dialog">
+            <p class="kits__meta">{{ kit.templateNameEn }} · {{ kit.code }} · {{ 'kits.seal' | translate }} {{ kit.sealNumber }}</p>
+
+            <label class="kits__field" for="kits-procedure">
+              {{ 'kits.procedureReference' | translate }}
+              <input pInputText id="kits-procedure" [ngModel]="procedureReference()" (ngModelChange)="procedureReference.set($event)" />
+            </label>
+
+            <label class="kits__field" for="kits-reason">
+              {{ 'kits.useReason' | translate }}
+              <input pInputText id="kits-reason" [ngModel]="useReason()" (ngModelChange)="useReason.set($event)" />
+            </label>
+
+            @if (dialogError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+          </div>
+        }
+
+        <ng-template #footer>
+          <p-button [text]="true" [label]="'common.cancel' | translate" (onClick)="closeDialogs()" />
+          <p-button severity="danger" [label]="'kits.confirmBreakSeal' | translate" [disabled]="submitting()" (onClick)="breakSeal()" />
+        </ng-template>
+      </p-dialog>
+
+      <p-dialog
+        [visible]="!!reconciling()"
+        (visibleChange)="$event ? null : closeDialogs()"
+        [modal]="true"
+        [style]="{ width: '46rem' }"
+        [header]="'kits.reconcile' | translate"
+      >
+        @if (reconciling(); as kit) {
+          <div class="kits__dialog">
+            <p class="kits__meta">{{ kit.templateNameEn }} · {{ kit.code }}</p>
+
+            <p-table [value]="kit.components" dataKey="id" styleClass="pharmacy-table">
+              <ng-template #header>
+                <tr>
+                  <th>{{ 'products.medication' | translate }}</th>
+                  <th>{{ 'review.lot' | translate }}</th>
+                  <th class="kits__num">{{ 'kits.inKit' | translate }}</th>
+                  <th class="kits__num">{{ 'kits.used' | translate }}</th>
+                  <th class="kits__num">{{ 'kits.returned' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-component>
+                <tr>
+                  <td>{{ component.medicationGenericName }}</td>
+                  <td>
+                    {{ component.lotNumber ?? '—' }}
+                    <div class="kits__meta">{{ component.expiryDate ?? '' }}</div>
+                  </td>
+                  <td class="kits__num">{{ component.quantity | number: '1.0-2' }}</td>
+                  <td class="kits__num">
+                    <p-inputnumber
+                      [ngModel]="usedFor(component)"
+                      (ngModelChange)="setUsed(component, $event)"
+                      [min]="0"
+                      [max]="component.quantity"
+                      [showButtons]="true"
+                      inputStyleClass="kits__count"
+                    />
+                  </td>
+                  <td class="kits__num">
+                    <p-inputnumber
+                      [ngModel]="returnedFor(component)"
+                      (ngModelChange)="setReturned(component, $event)"
+                      [min]="0"
+                      [max]="component.quantity"
+                      [showButtons]="true"
+                      inputStyleClass="kits__count"
+                    />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+
+            @if (kit.requiresWitness) {
+              <label class="kits__field" for="kits-witness">
+                {{ 'floorStock.witness' | translate }}
+                <p-select
+                  inputId="kits-witness"
+                  [ngModel]="witnessUserId()"
+                  (ngModelChange)="witnessUserId.set($event)"
+                  [options]="staff()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [showClear]="true"
+                  [placeholder]="'floorStock.witnessHint' | translate"
+                  appendTo="body"
+                />
+              </label>
+            }
+
+            @if (dialogError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+          </div>
+        }
+
+        <ng-template #footer>
+          <p-button [text]="true" [label]="'common.cancel' | translate" (onClick)="closeDialogs()" />
+          <p-button [label]="'kits.confirmReconcile' | translate" [disabled]="submitting()" (onClick)="reconcile()" />
+        </ng-template>
+      </p-dialog>
+
+      <p-dialog
+        [visible]="!!assembling()"
+        (visibleChange)="$event ? null : closeDialogs()"
+        [modal]="true"
+        [style]="{ width: '28rem' }"
+        [header]="'kits.refill' | translate"
+      >
+        @if (assembling(); as kit) {
+          <div class="kits__dialog">
+            <p class="kits__meta">{{ kit.templateNameEn }} · {{ kit.code }}</p>
+
+            <label class="kits__field" for="kits-seal">
+              {{ 'kits.newSeal' | translate }}
+              <input pInputText id="kits-seal" [ngModel]="sealNumber()" (ngModelChange)="sealNumber.set($event)" />
+            </label>
+
+            @if (dialogError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+          </div>
+        }
+
+        <ng-template #footer>
+          <p-button [text]="true" [label]="'common.cancel' | translate" (onClick)="closeDialogs()" />
+          <p-button [label]="'kits.confirmRefill' | translate" [disabled]="submitting() || !sealNumber()" (onClick)="assemble()" />
+        </ng-template>
+      </p-dialog>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './kits.page.scss',
+})
+export class MedicationKitsPage {
+  private readonly kitService = inject(MedicationKitService);
+  private readonly queueService = inject(QueueService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+
+  protected readonly kits = signal<MedicationKit[]>([]);
+  protected readonly staff = signal<PharmacyStaffMember[]>([]);
+  protected readonly breaking = signal<MedicationKit | null>(null);
+  protected readonly reconciling = signal<MedicationKit | null>(null);
+  protected readonly assembling = signal<MedicationKit | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly submitting = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly dialogError = signal<string | null>(null);
+
+  protected readonly procedureReference = signal<string | null>(null);
+  protected readonly useReason = signal<string | null>(null);
+  protected readonly sealNumber = signal<string | null>(null);
+  protected readonly witnessUserId = signal<string | null>(null);
+  private readonly outcomes = signal<Record<string, { used: number; returned: number }>>({});
+
+  protected readonly canUse = computed(() => this.permissionService.hasPermission('pharmacy:kits:use'));
+  protected readonly canAssemble = computed(() => this.permissionService.hasPermission('pharmacy:kits:assemble'));
+
+  constructor() {
+    this.load();
+
+    this.queueService.searchStaff(null).subscribe({
+      next: (staff) => this.staff.set(staff),
+      error: () => this.staff.set([]),
+    });
+  }
+
+  protected statusSeverity(status: MedicationKit['status']): 'success' | 'warn' | 'secondary' {
+    if (status === 'Sealed') {
+      return 'success';
+    }
+
+    return status === 'InUse' ? 'warn' : 'secondary';
+  }
+
+  protected usedFor(component: KitComponentModel): number {
+    return this.outcomes()[component.id]?.used ?? 0;
+  }
+
+  protected returnedFor(component: KitComponentModel): number {
+    return this.outcomes()[component.id]?.returned ?? component.quantity;
+  }
+
+  protected setUsed(component: KitComponentModel, value: number): void {
+    this.outcomes.update((all) => ({
+      ...all,
+      [component.id]: { used: value ?? 0, returned: this.returnedFor(component) },
+    }));
+  }
+
+  protected setReturned(component: KitComponentModel, value: number): void {
+    this.outcomes.update((all) => ({
+      ...all,
+      [component.id]: { used: this.usedFor(component), returned: value ?? 0 },
+    }));
+  }
+
+  protected openBreakSeal(kit: MedicationKit): void {
+    this.closeDialogs();
+    this.breaking.set(kit);
+  }
+
+  protected openReconcile(kit: MedicationKit): void {
+    this.closeDialogs();
+    // Everything is assumed to have come back until somebody says otherwise: a count that starts at
+    // "all used" would be the wrong default in every case but one.
+    this.outcomes.set(
+      Object.fromEntries(kit.components.map((component) => [component.id, { used: 0, returned: component.quantity }])),
+    );
+    this.reconciling.set(kit);
+  }
+
+  protected openAssemble(kit: MedicationKit): void {
+    this.closeDialogs();
+    this.assembling.set(kit);
+  }
+
+  protected closeDialogs(): void {
+    this.breaking.set(null);
+    this.reconciling.set(null);
+    this.assembling.set(null);
+    this.dialogError.set(null);
+    this.procedureReference.set(null);
+    this.useReason.set(null);
+    this.sealNumber.set(null);
+    this.witnessUserId.set(null);
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.kitService.kits().subscribe({
+      next: (kits) => {
+        this.kits.set(kits);
+        this.loading.set(false);
+      },
+      error: (error: { message?: string }) => {
+        this.error.set(error?.message || this.translate.instant('kits.loadError'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected breakSeal(): void {
+    const kit = this.breaking();
+
+    if (!kit) {
+      return;
+    }
+
+    this.submitting.set(true);
+
+    this.kitService
+      .breakSeal(kit.id, {
+        patientId: kit.patientId,
+        procedureReference: this.procedureReference(),
+        reason: this.useReason(),
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('kits.sealBrokenToast'));
+          this.submitting.set(false);
+          this.closeDialogs();
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          this.dialogError.set(error?.message || this.translate.instant('kits.breakSealError'));
+          this.submitting.set(false);
+        },
+      });
+  }
+
+  protected reconcile(): void {
+    const kit = this.reconciling();
+
+    if (!kit) {
+      return;
+    }
+
+    this.submitting.set(true);
+
+    this.kitService
+      .reconcile(kit.id, {
+        components: kit.components.map((component) => ({
+          componentId: component.id,
+          usedQuantity: this.usedFor(component),
+          returnedQuantity: this.returnedFor(component),
+        })),
+        witnessUserId: this.witnessUserId(),
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('kits.reconciledToast'));
+          this.submitting.set(false);
+          this.closeDialogs();
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          // The server says what does not add up, or which witness is missing.
+          this.dialogError.set(error?.message || this.translate.instant('kits.reconcileError'));
+          this.submitting.set(false);
+        },
+      });
+  }
+
+  protected assemble(): void {
+    const kit = this.assembling();
+    const seal = this.sealNumber();
+
+    if (!kit || !seal) {
+      return;
+    }
+
+    this.submitting.set(true);
+
+    this.kitService
+      .assemble({ kitTemplateId: kit.kitTemplateId, code: kit.code, sealNumber: seal, kitInstanceId: kit.id })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('kits.refilledToast'));
+          this.submitting.set(false);
+          this.closeDialogs();
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          this.dialogError.set(error?.message || this.translate.instant('kits.refillError'));
+          this.submitting.set(false);
+        },
+      });
+  }
+}

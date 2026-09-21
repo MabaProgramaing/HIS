@@ -372,6 +372,10 @@ public sealed class SaveFloorStockListCommandHandler(
                 {
                     existing = list.AddLine(
                         input.MedicationProductId, product.InventoryItemId, input.ParQuantity, input.MaxQuantity, requiresWitness);
+
+                    // A client-keyed child added to an already-tracked parent is inferred as Modified
+                    // rather than Added, which updates a row that was never inserted (HIS-079).
+                    dbContext.FloorStockListLines.Add(existing);
                 }
                 else
                 {

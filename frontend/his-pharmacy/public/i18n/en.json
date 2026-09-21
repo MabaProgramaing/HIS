@@ -57,7 +57,8 @@
     "dispensingPolicies": "Dispensing policies",
     "replenishment": "Replenishment",
     "acceptance": "Acceptance",
-    "floorStock": "Ward floor stock"
+    "floorStock": "Ward floor stock",
+    "kits": "Carts and kits"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1600,5 +1601,49 @@
     "runError": "The replenishment could not be run.",
     "receiptError": "The receipt could not be recorded.",
     "loadError": "The floor-stock lists could not be loaded."
+  },
+  "kits": {
+    "title": "Emergency carts and kits",
+    "subtitle": "Every sealed unit: where it stands, whether its seal is intact, and what is about to expire inside it.",
+    "kit": "Kit",
+    "where": "Where",
+    "seal": "Seal",
+    "cycle": "Cycle {{count}}",
+    "earliestExpiry": "Earliest expiry",
+    "contents": "Lots",
+    "expiringSoon": "Expiring soon",
+    "witnessRequired": "Witness required",
+    "breakSeal": "Break seal",
+    "confirmBreakSeal": "Break the seal",
+    "reconcile": "Reconcile",
+    "confirmReconcile": "Record the count",
+    "refill": "Refill and seal",
+    "confirmRefill": "Refill and seal",
+    "newSeal": "New seal number",
+    "procedureReference": "Procedure or case reference",
+    "useReason": "Why it was opened",
+    "inKit": "In kit",
+    "used": "Used",
+    "returned": "Returned",
+    "kinds": {
+      "EmergencyCart": "Emergency cart",
+      "CodeCart": "Code cart",
+      "ProcedureKit": "Procedure kit",
+      "AnesthesiaKit": "Anesthesia kit"
+    },
+    "statuses": {
+      "Sealed": "Sealed",
+      "InUse": "Open",
+      "Reconciled": "Counted back in",
+      "Retired": "Retired"
+    },
+    "sealBrokenToast": "The seal is recorded as broken.",
+    "reconciledToast": "The count was recorded; what came back is on the shelf again.",
+    "refilledToast": "The kit was refilled and sealed.",
+    "breakSealError": "The seal could not be recorded as broken.",
+    "reconcileError": "The count could not be recorded.",
+    "refillError": "The kit could not be refilled.",
+    "loadError": "The kit board could not be loaded.",
+    "none": "No cart or kit has been assembled yet."
   }
 }

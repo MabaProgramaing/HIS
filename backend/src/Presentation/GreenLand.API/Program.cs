@@ -266,6 +266,11 @@ try
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Replenishment.PharmacyReplenishmentRecommendationJob>(
             "pharmacy-replenishment-recommendations", job => job.RunAsync(CancellationToken.None), Cron.Daily());
 
+        // Pharmacy (spec §38; HIS-079) -- a sealed cart nobody opens for a year is exactly the one
+        // whose adrenaline quietly expires; this is what notices.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Kits.KitExpirySweepJob>(
+            "pharmacy-kit-expiry-sweep", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
