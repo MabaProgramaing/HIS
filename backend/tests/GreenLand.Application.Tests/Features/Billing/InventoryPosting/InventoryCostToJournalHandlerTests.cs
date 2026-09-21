@@ -66,8 +66,22 @@ public class InventoryCostToJournalHandlerTests : IDisposable
             NullLogger<InventoryCostToJournalHandler>.Instance);
 
     private IntegrationEventNotification CostEvent(
-        InventoryCostDirection direction, decimal quantity, decimal unitCost, Guid? eventId = null) =>
-        new(new IntegrationEvent(
+        InventoryCostDirection direction, decimal quantity, decimal unitCost, Guid? eventId = null,
+        string? currencyCode = "JOD")
+    {
+        var payload = new Dictionary<string, string>
+        {
+            ["warehouseId"] = _warehouseId.ToString(),
+            ["quantity"] = quantity.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["unitCost"] = unitCost.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["resultingAverageUnitCost"] = unitCost.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["direction"] = direction.ToString(),
+        };
+
+        if (currencyCode is not null)
+            payload["currencyCode"] = currencyCode;
+
+        return new(new IntegrationEvent(
             eventId ?? Guid.NewGuid(),
             InventoryEventTypes.InventoryCostPosted,
             SchemaVersion: 1,
@@ -75,15 +89,48 @@ public class InventoryCostToJournalHandlerTests : IDisposable
             AggregateType: "Item",
             AggregateId: _itemId,
             CorrelationId: Guid.NewGuid(),
-            Payload: new Dictionary<string, string>
-            {
-                ["warehouseId"] = _warehouseId.ToString(),
-                ["quantity"] = quantity.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["unitCost"] = unitCost.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["resultingAverageUnitCost"] = unitCost.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["currencyCode"] = "JOD",
-                ["direction"] = direction.ToString(),
-            }));
+            Payload: payload));
+    }
+
+    /// <summary>
+    /// A purchase order's currency is optional deal terms, so a movement frequently carries none. The
+    /// entry must then be booked in whichever currency finance marked as the base one -- not a
+    /// literal that may not exist in this deployment's chart of currencies, which is what used to
+    /// reject every such movement with JournalEntry.InvalidCurrency.
+    /// </summary>
+    [Fact]
+    public async Task MovementWithNoCurrency_IsBookedInTheBaseCurrency()
+    {
+        MapAccounts();
+
+        _fixture.DbContext.Currencies.AddRange(
+            Currency.Create("EUR", "Euro", "E", 2, isBaseCurrency: false),
+            Currency.Create("USD", "US Dollar", "$", 2, isBaseCurrency: true));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Received, 10m, 2.50m, currencyCode: null), CancellationToken.None);
+
+        var entry = Assert.Single(_sender.JournalEntries);
+        Assert.All(entry.Lines, l => Assert.Equal("USD", l.CurrencyCode));
+    }
+
+    [Fact]
+    public async Task MovementWithItsOwnCurrency_KeepsIt()
+    {
+        MapAccounts();
+
+        _fixture.DbContext.Currencies.Add(Currency.Create("USD", "US Dollar", "$", 2, isBaseCurrency: true));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Received, 10m, 2.50m, currencyCode: "EUR"), CancellationToken.None);
+
+        var entry = Assert.Single(_sender.JournalEntries);
+        Assert.All(entry.Lines, l => Assert.Equal("EUR", l.CurrencyCode));
+    }
 
     [Fact]
     public async Task Receipt_DebitsInventoryAndCreditsGoodsReceivedNotInvoiced()
