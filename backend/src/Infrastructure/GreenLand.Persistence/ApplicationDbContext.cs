@@ -207,6 +207,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<ClientApplication> ClientApplications => Set<ClientApplication>();
+
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+
+    public DbSet<IntegrationAuditEntry> IntegrationAuditEntries => Set<IntegrationAuditEntry>();
+
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbSet<Patient> Patients => Set<Patient>();

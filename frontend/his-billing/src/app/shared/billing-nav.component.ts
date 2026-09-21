@@ -46,6 +46,8 @@ export class BillingNavComponent {
     { label: 'Prepaid Schedules', icon: 'pi-calendar', routerLink: '/prepaid-schedules' },
     { label: 'Tax', icon: 'pi-percentage', routerLink: '/tax' },
 
+    { label: 'Integrations', icon: 'pi-key', routerLink: '/integrations', group: 'Integrations' },
+
     { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance', group: 'Financial Statements' },
     { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
     { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },

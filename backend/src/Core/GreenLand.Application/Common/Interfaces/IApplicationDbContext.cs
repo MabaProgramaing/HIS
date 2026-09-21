@@ -203,6 +203,12 @@ public interface IApplicationDbContext
 
     DbSet<OutboxMessage> OutboxMessages { get; }
 
+    DbSet<ClientApplication> ClientApplications { get; }
+
+    DbSet<ApiKey> ApiKeys { get; }
+
+    DbSet<IntegrationAuditEntry> IntegrationAuditEntries { get; }
+
     DbSet<InboxMessage> InboxMessages { get; }
 
     DbSet<Patient> Patients { get; }

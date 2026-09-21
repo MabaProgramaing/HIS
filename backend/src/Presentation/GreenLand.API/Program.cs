@@ -1,3 +1,4 @@
+using GreenLand.API.Authentication;
 using System.Net;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -70,6 +71,7 @@ try
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
+    builder.Services.AddApiKeyAuthentication();
 
     builder.Services.AddControllers(options =>
         {
@@ -279,6 +281,7 @@ try
     app.UseRateLimiter();
 
     app.UseAuthentication();
+    app.UseMiddleware<GreenLand.API.Middleware.ApiKeyContainmentMiddleware>();
     app.UseAuthorization();
 
     if (app.Environment.IsDevelopment())

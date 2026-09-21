@@ -67,7 +67,7 @@ Confirmed by direct codebase inventory:
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
 | 18 | UI | §138-140 | **In Progress** — 37 routed pages across 27 feature folders in `frontend/his-billing`: every accounting area built so far has a real screen (GL, AR/AP, payments, bank/petty cash/cheques, price lists, sales performance, fixed assets, budgets, accruals/prepaid schedules, tax) plus 11 report pages (Trial Balance, Balance Sheet, Income Statement, Cash Flow, Changes in Equity, AR/AP Aging, AR/AP/Tax Reconciliation, Cash Forecast). (This row previously read "seven real screens" and had simply not been kept in sync as slices shipped.) No dashboards and no generic report builder |
-| 19 | Integrations | §95-101, §208-210 | Not Started |
+| 19 | Integrations | §95-101, §208-210 | **In Progress** -- **§99 client applications and API keys are built**: an external system (POS, e-commerce, bank feed) is a `ClientApplication` holding scopes, and authenticates with an `X-Api-Key` header. Keys are 256-bit random, stored only as a SHA-256 hash with a public prefix, shown once at issue; they can be issued with an expiry, **rotated** (old key keeps working for a chosen grace window, never longer than it already would) and **revoked** (reason required, immediate); deactivating the application kills all its keys at once. Scopes are an allowlist of Billing permissions that deliberately excludes every approve / reverse / reopen / override-match / set-status / cancel permission, and a key is refused outright anywhere outside `/billing` (so it can never manage integrations or touch another module). Every issue/rotate/revoke/scope change and every rejected key is audited (failures throttled to one per key per minute). Admin UI: Integrations page. **Not built:** §98 webhooks (Billing events -> subscribers with signed, retried deliveries), §100-101 notification engine on the Billing side (overdue / cheque due / credit exceeded feed), OAuth, per-key rate limits and IP allow-lists, §208-210 |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
 "finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
@@ -2992,6 +2992,55 @@ purchase invoice (Budget Control still only gates `PostJournalEntryCommand`; inv
 and bypasses it), automatic supplier debit notes from a supplier return (§185), duplicate supplier invoice
 detection (§102), and any RFQ/quotation/PO screen on the Billing side (Inventory's).
 
+## Vertical slice done end-to-end: Integrations -- Client Applications & API Keys (spec §99)
+
+Step 19 covers §95-101 (API-first, webhooks, API keys, notifications). The key material and its lifecycle are
+the part everything else depends on -- a webhook secret, an inbound key and an audit trail all share the same
+"credential that lives in someone else's system" problem -- so it was built first, security-first.
+
+- **Model.** `ClientApplication` (name, scopes, active flag) owns many `ApiKey`s; a key is `glk_<12 hex prefix>_<43
+  chars base64url>`. Only `SHA-256(fullKey)` and the non-secret prefix are stored; the prefix finds the row, the hash
+  is compared in constant time. The full key is returned exactly once, in the issue/rotate response, and appears in no
+  log, no audit detail and no list. `IntegrationAuditEntry` is append-only. New `integration` schema; migration
+  `AddIntegrationClientApplications`.
+- **Scopes are permissions, filtered.** A scope is a permission code, and the key carries them as the same
+  `permission` claims a person's token does, so every existing `IRequirePermission` check applies unchanged.
+  `IntegrationScopes.IsGrantable` admits only `billing:*` and refuses anything ending `:approve :reverse :reopen
+  :override-match :set-status :cancel`: an API key is a long-lived secret in third-party configuration and must not be
+  able to approve its own journal entries, override a match variance, reverse a posting or reopen a period. The filter is
+  applied when a scope is granted **and again when a key authenticates**, so a scope written straight into the
+  database still cannot carry one.
+- **Authentication.** A policy scheme picks `ApiKey` when an `X-Api-Key` header is present, JWT otherwise; a bad key
+  never falls back to a valid token sent alongside it (401). The decision lives in `ApiKeyAuthenticator` (Application
+  layer, so it is tested against a real database) and the ASP.NET handler only turns its result into claims. Failures
+  answer one uniform 401 -- the reason (wrong secret, revoked, expired, application deactivated) goes to the audit
+  trail, not to the caller. `LastUsedAt` is written at most once a minute per key so reads do not become writes.
+- **Containment.** `ApiKeyContainmentMiddleware` returns 403 `Auth.ApiKeyOutOfScope` for a key-authenticated request
+  to anything but `/api/v{n}/billing/...`, before any permission check, whatever scopes the key carries.
+- **Rotation and revocation.** Rotate issues a replacement (fresh lifetime) and shortens the old key to the chosen
+  grace window (0-168 h, default 24) via `ExpireNoLaterThan` -- which can only bring an expiry forward. Revoke needs a
+  reason and records who/when; a second revoke is a 409. At most 5 live keys per application.
+- **Admin UI.** Integrations page: create an application with a scope picker (only grantable scopes offered), issue /
+  rotate / revoke keys, edit scopes, deactivate, and a recent-activity feed. A new key is shown once in a dialog that
+  cannot be dismissed except by "I have copied it".
+- **Verified for real.** Domain 19 new tests; Application 80 new tests (generator shape/round-trip over 2000 keys,
+  scope rules, every command and validator, hash-only storage asserted against the audit text, the authenticator
+  against a controllable clock: expiry exactly at the instant, grace window with both keys valid then one, revoked,
+  deactivated, throttled failure audit, non-grantable scope dropped); API 17 containment cases. **Live against the
+  running API** as admin: in-scope read 200; approve-journal-entry with a read-only key 403; integrations, inventory
+  403; wrong secret / malformed / no key / bad key plus a valid JWT all 401; zero-grace rotation kills the old key at
+  once; revoke without reason 400, with reason 204, again 409; the list contains neither `glk_` nor a hash;
+  deactivating the application 401s its keys; failures appear in the audit. **In the browser** as `controller1`: created
+  an application, issued a key (shown once, 90-day expiry), used it from the page -- the two granted scopes returned
+  200, an ungranted Billing route and the integrations API 403 -- rotated it (both keys 200 during the grace window),
+  revoked the old one (Revoke stays disabled until a reason is typed; the old key then 401, the new 200), edited scopes
+  and saw each step in the activity feed, including the rejected revoked key with its source IP. Test applications were
+  removed afterwards.
+
+**Not** part of this slice: webhooks (§98) and the notification engine (§100-101) -- next; OAuth; per-key rate limits
+and IP allow-lists; a hard delete of an application (deactivate + revoke is the supported path so the audit trail keeps
+its subject).
+
 ## Session log
 
 ### 2026-08-25
@@ -4850,4 +4899,10 @@ detection (§102), and any RFQ/quotation/PO screen on the Billing side (Inventor
   migration with a proper build, re-applied both, and re-set the two invoice links (their IDs were recorded in
   this log's earlier steps). No committed work was lost. Rule adopted: never `--no-build` with EF migration
   commands; treat `migrations remove --force` as a destructive database operation.
+- **Step 19 started with §99 (client applications / API keys), built and verified before webhooks** -- see
+  "Integrations -- Client Applications & API Keys" above. While writing its tests, the list query turned out to
+  ORDER BY a `DateTimeOffset` column, which the SQLite fixture cannot translate (the audit query already ordered
+  client-side for that reason); fixed the same way. The key-checking rules were moved out of the ASP.NET handler
+  into an Application-layer `ApiKeyAuthenticator` so they could be tested against a real database, and the live
+  checks were re-run against the rebuilt API to confirm the refactor changed no behaviour.
 
