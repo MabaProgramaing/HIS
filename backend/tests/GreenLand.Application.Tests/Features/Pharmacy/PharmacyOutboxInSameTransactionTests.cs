@@ -261,7 +261,7 @@ public sealed class PharmacyOutboxInSameTransactionTests : IDisposable
             .ToHashSet();
 
         Assert.Equal(handled.OrderBy(t => t.Name), PharmacyIntegrationEnvelopes.MappedEventTypes.OrderBy(t => t.Name));
-        Assert.Equal(14, handled.Count);
+        Assert.Equal(15, handled.Count);
     }
 
     public void Dispose()

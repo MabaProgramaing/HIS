@@ -13,6 +13,10 @@ import { ageInDays, freshnessTone } from '../queue/patient-parameters';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { OutpatientPrescription } from '../outpatient/outpatient.models';
 import { OutpatientPrescriptionService } from '../outpatient/outpatient.service';
+import { DischargePlan, progressLabel, statusTone } from '../discharge/discharge.models';
+import { DischargeService } from '../discharge/discharge.service';
+import { ReconciliationReview, actionTone } from '../reconciliation/reconciliation.models';
+import { ReconciliationService } from '../reconciliation/reconciliation.service';
 import { PROFILE_EVENT_KINDS, PatientMedicationProfile, ProfileEvent, ProfileEventKind } from './patient-profile.models';
 import { PatientProfileService } from './patient-profile.service';
 
@@ -270,6 +274,78 @@ export function toIsoDate(value: Date | null): string | null {
                 </ul>
               </section>
             }
+            <!-- Reconciliation (spec §29; HIS-095): what was decided about each medicine at each
+                 care transition, and which questions are still with the prescriber. -->
+            @if (reconciliations().length) {
+              <section class="profile__panel" aria-labelledby="profile-recon-title">
+                <h2 class="profile__section-title" id="profile-recon-title">
+                  {{ 'profile.reconciliationTitle' | translate }} ({{ reconciliations().length }})
+                </h2>
+                <ul class="profile__pending">
+                  @for (review of reconciliations(); track review.id) {
+                    <li class="profile__pending-row">
+                      <span class="profile__pending-med">
+                        {{ 'medRec.transitions.' + review.transitionType | translate }}
+                      </span>
+                      <p-tag
+                        [severity]="review.status === 'Completed' ? 'success' : 'secondary'"
+                        [value]="'medRec.' + (review.status === 'Completed' ? 'completed' : 'blocked') | translate"
+                      />
+                      @if (review.openDiscrepancyCount > 0) {
+                        <p-tag
+                          severity="danger"
+                          [value]="'medRec.openDiscrepancies' | translate: { count: review.openDiscrepancyCount }"
+                        />
+                      }
+                      @if (review.historySource) {
+                        <span class="profile__muted">
+                          {{ 'medRec.sources.' + review.historySource | translate }}
+                          @if (review.historyConfidence) {
+                            · {{ 'medRec.confidences.' + review.historyConfidence | translate }}
+                          }
+                        </span>
+                      }
+                      @for (item of review.items; track item.id) {
+                        <p-tag
+                          [severity]="reconciliationTone(item.action)"
+                          [value]="item.medicationDisplay + ' · ' + ('medRec.actions.' + item.action | translate)"
+                        />
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <!-- Take-home supply (spec §30; HIS-095): what the patient left with, and whether
+                 pharmacy had finished when they did. -->
+            @if (dischargePlans().length) {
+              <section class="profile__panel" aria-labelledby="profile-discharge-title">
+                <h2 class="profile__section-title" id="profile-discharge-title">
+                  {{ 'profile.dischargeTitle' | translate }} ({{ dischargePlans().length }})
+                </h2>
+                <ul class="profile__pending">
+                  @for (plan of dischargePlans(); track plan.id) {
+                    <li class="profile__pending-row">
+                      <p-tag [severity]="dischargeTone(plan.status)" [value]="'discharge.statuses.' + plan.status | translate" />
+                      <p-tag severity="secondary" [value]="dischargeProgress(plan)" />
+                      <span class="profile__muted">
+                        {{ plan.startedAt | date: 'short' }}
+                        @if (plan.readyAt) {
+                          · {{ plan.readyAt | date: 'short' }}
+                        }
+                      </span>
+                      @for (line of plan.lines; track line.id) {
+                        <p-tag
+                          [severity]="line.isSupplied ? 'success' : 'warn'"
+                          [value]="line.medicationDisplay + ' ×' + line.quantityToSupply"
+                        />
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
           </div>
 
           <section class="profile__panel" aria-labelledby="profile-timeline-title">
@@ -314,6 +390,8 @@ export class PatientProfilePage {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(PatientProfileService);
   private readonly outpatientService = inject(OutpatientPrescriptionService);
+  private readonly reconciliationService = inject(ReconciliationService);
+  private readonly dischargeService = inject(DischargeService);
   private readonly translate = inject(TranslateService);
 
   protected readonly kinds = PROFILE_EVENT_KINDS;
@@ -324,6 +402,12 @@ export class PatientProfilePage {
 
   /** The patient's outpatient prescriptions, for the refill panel (spec §13; HIS-083). */
   protected readonly prescriptions = signal<OutpatientPrescription[]>([]);
+  protected readonly reconciliations = signal<ReconciliationReview[]>([]);
+  protected readonly dischargePlans = signal<DischargePlan[]>([]);
+
+  protected readonly reconciliationTone = actionTone;
+  protected readonly dischargeTone = statusTone;
+  protected readonly dischargeProgress = progressLabel;
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly selectedKinds = signal<ReadonlySet<ProfileEventKind>>(new Set());
@@ -398,6 +482,7 @@ export class PatientProfilePage {
     this.pageNumber = 1;
     this.fetch(false);
     this.loadPrescriptions();
+    this.loadReconciliation();
   }
 
   /**
@@ -414,6 +499,28 @@ export class PatientProfilePage {
     this.outpatientService.prescriptions({ patientId }).subscribe({
       next: (rows) => this.prescriptions.set(rows),
       error: () => this.prescriptions.set([]),
+    });
+  }
+
+  /**
+   * Read separately from the profile, like the refills: a pharmacy whose reconciliation module is
+   * not permissioned for this user should still see the rest of the chart.
+   */
+  private loadReconciliation(): void {
+    const patientId = this.patientId();
+
+    if (!patientId) {
+      return;
+    }
+
+    this.reconciliationService.forPatient(patientId).subscribe({
+      next: (rows) => this.reconciliations.set(rows),
+      error: () => this.reconciliations.set([]),
+    });
+
+    this.dischargeService.forPatient(patientId).subscribe({
+      next: (rows) => this.dischargePlans.set(rows),
+      error: () => this.dischargePlans.set([]),
     });
   }
 

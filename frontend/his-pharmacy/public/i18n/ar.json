@@ -67,6 +67,8 @@
     "highAlert": "الأدوية عالية الخطورة والمتشابهة",
     "decisionSupport": "دعم القرار",
     "parameterPolicies": "حداثة القياسات",
+    "reconciliation": "مطابقة الأدوية",
+    "discharge": "أدوية الخروج",
     "doses": "الجرعات غير المعطاة",
     "stewardship": "ترشيد المضادات",
     "custody": "عهدة المواد الخاضعة للرقابة",
@@ -1331,7 +1333,9 @@
     },
     "refills": {
       "title": "صرف العيادات الخارجية"
-    }
+    },
+    "reconciliationTitle": "مطابقة الأدوية",
+    "dischargeTitle": "أدوية الخروج"
   },
   "reports": {
     "title": "التقارير",
@@ -2279,6 +2283,91 @@
       "returned": "مُرجعة",
       "wasted": "مُتلفة",
       "reversed": "معكوسة"
+    }
+  },
+  "medRec": {
+    "title": "مطابقة الأدوية",
+    "subtitle": "ما كان المريض يتناوله، وما يتناوله الآن، وكل فارق بينهما.",
+    "empty": "لا توجد مطابقة تنتظر صيدلانياً.",
+    "historySource": "مصدر التاريخ الدوائي",
+    "confidence": "درجة الثقة",
+    "notObtained": "تعذّر الحصول على التاريخ الدوائي، فالثقة منخفضة مهما سُجّل غير ذلك.",
+    "historySaved": "تم تسجيل التاريخ الدوائي.",
+    "medication": "الدواء",
+    "decision": "القرار",
+    "reason": "السبب",
+    "prescriber": "الطبيب",
+    "chooseReason": "اختر سبباً",
+    "questionPlaceholder": "ما الذي تريد أن يجيب عنه الطبيب؟",
+    "record": "تسجيل",
+    "decisionSaved": "تم تسجيل القرار.",
+    "complete": "إنهاء المراجعة",
+    "completed": "اكتملت المراجعة.",
+    "blocked": "ما زال هناك دواء ينتظر ردّ الطبيب. لا يمكن إنهاء المراجعة قبل الإجابة أو تسجيل قرار آخر.",
+    "openDiscrepancies": "{{count}} بانتظار ردّ الطبيب",
+    "loadFailed": "تعذّر تحميل قائمة المطابقة.",
+    "saveFailed": "تعذّر حفظ التغيير.",
+    "transitions": {
+      "Admission": "الدخول",
+      "Transfer": "النقل",
+      "Discharge": "الخروج",
+      "OutpatientReview": "مراجعة العيادة"
+    },
+    "sources": {
+      "PatientOrFamily": "المريض أو ذووه",
+      "PreviousHospitalRecord": "سجل المستشفى السابق",
+      "CommunityPharmacyRecord": "سجل صيدلية المجتمع",
+      "PatientsOwnMedicines": "أدوية المريض نفسه",
+      "ReferralLetter": "كتاب التحويل",
+      "NotObtained": "تعذّر الحصول عليه"
+    },
+    "confidences": {
+      "High": "عالية",
+      "Moderate": "متوسطة",
+      "Low": "منخفضة"
+    },
+    "actions": {
+      "Continue": "الاستمرار",
+      "Stop": "الإيقاف",
+      "Hold": "التعليق",
+      "Change": "التعديل",
+      "Substitute": "الاستبدال",
+      "New": "دواء جديد",
+      "NeedsClarification": "مراجعة الطبيب"
+    },
+    "clarification": {
+      "Open": "بانتظار الرد",
+      "Answered": "تمت الإجابة",
+      "Withdrawn": "مسحوب"
+    }
+  },
+  "discharge": {
+    "title": "أدوية الخروج",
+    "subtitle": "من ينتظر الصيدلية ليخرج، وما تبقّى من تجهيز.",
+    "empty": "لا أحد ينتظر الصيدلية.",
+    "unreadyOnly": "إخفاء الجاهزين",
+    "noWard": "غير منوّم",
+    "waiting": "منذ {{hours}} ساعة",
+    "medication": "الدواء",
+    "quantity": "الكمية",
+    "daysSupply": "عدد الأيام",
+    "handover": "التسليم",
+    "supplied": "تم التسليم",
+    "notSupplied": "لم يُسلّم",
+    "labelled": "مُلصق",
+    "markSupplied": "تسجيل التسليم",
+    "addLine": "إضافة",
+    "lineAdded": "أُضيف إلى خطة الخروج.",
+    "lineRemoved": "أُزيل من خطة الخروج.",
+    "noLines": "لا شيء في خطة الخروج بعد.",
+    "notStartedHint": "الصيدلية استلمت الخروج ولم تُضف أدوية بعد — وهذا ليس كأن المريض لا يحتاج دواءً.",
+    "loadFailed": "تعذّر تحميل لوحة الخروج.",
+    "saveFailed": "تعذّر حفظ التغيير.",
+    "statuses": {
+      "NotStarted": "لم تبدأ",
+      "InProgress": "قيد التجهيز",
+      "PartiallyReady": "جاهزة جزئياً",
+      "Ready": "جاهزة"
     }
   }
 }

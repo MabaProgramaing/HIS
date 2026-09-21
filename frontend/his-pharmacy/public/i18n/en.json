@@ -67,6 +67,8 @@
     "highAlert": "High-alert & look-alike",
     "decisionSupport": "Decision support",
     "parameterPolicies": "Parameter freshness",
+    "reconciliation": "Reconciliation",
+    "discharge": "Discharge medication",
     "doses": "Doses not given",
     "stewardship": "Stewardship",
     "custody": "Controlled custody",
@@ -1331,7 +1333,9 @@
     },
     "refills": {
       "title": "Outpatient supply"
-    }
+    },
+    "reconciliationTitle": "Medication reconciliation",
+    "dischargeTitle": "Take-home medication"
   },
   "reports": {
     "title": "Reports",
@@ -2279,6 +2283,91 @@
       "returned": "Returned",
       "wasted": "Wasted",
       "reversed": "Reversed"
+    }
+  },
+  "medRec": {
+    "title": "Medication reconciliation",
+    "subtitle": "What the patient was taking, what they are taking now, and every difference between the two.",
+    "empty": "No reconciliation is waiting on a pharmacist.",
+    "historySource": "History taken from",
+    "confidence": "Confidence",
+    "notObtained": "No history could be obtained, so the confidence is low whatever else is recorded.",
+    "historySaved": "Medication history recorded.",
+    "medication": "Medicine",
+    "decision": "Decision",
+    "reason": "Reason",
+    "prescriber": "Prescriber",
+    "chooseReason": "Choose a reason",
+    "questionPlaceholder": "What do you need the prescriber to answer?",
+    "record": "Record",
+    "decisionSaved": "Decision recorded.",
+    "complete": "Complete the review",
+    "completed": "Review completed.",
+    "blocked": "A medicine is still waiting on the prescriber. The review cannot be signed off until it is answered or another decision is recorded.",
+    "openDiscrepancies": "{{count}} waiting on the prescriber",
+    "loadFailed": "The reconciliation worklist could not be loaded.",
+    "saveFailed": "The change could not be saved.",
+    "transitions": {
+      "Admission": "Admission",
+      "Transfer": "Transfer",
+      "Discharge": "Discharge",
+      "OutpatientReview": "Outpatient review"
+    },
+    "sources": {
+      "PatientOrFamily": "Patient or family",
+      "PreviousHospitalRecord": "Previous hospital record",
+      "CommunityPharmacyRecord": "Community pharmacy record",
+      "PatientsOwnMedicines": "Patient's own medicines",
+      "ReferralLetter": "Referral letter",
+      "NotObtained": "Could not be obtained"
+    },
+    "confidences": {
+      "High": "High",
+      "Moderate": "Moderate",
+      "Low": "Low"
+    },
+    "actions": {
+      "Continue": "Continue",
+      "Stop": "Stop",
+      "Hold": "Hold",
+      "Change": "Change",
+      "Substitute": "Substitute",
+      "New": "New",
+      "NeedsClarification": "Ask the prescriber"
+    },
+    "clarification": {
+      "Open": "Waiting for an answer",
+      "Answered": "Answered",
+      "Withdrawn": "Withdrawn"
+    }
+  },
+  "discharge": {
+    "title": "Discharge medication",
+    "subtitle": "Who is waiting on pharmacy to go home, and what is left to bag.",
+    "empty": "Nobody is waiting on pharmacy.",
+    "unreadyOnly": "Hide the ones that are ready",
+    "noWard": "Not admitted",
+    "waiting": "waiting {{hours}} h",
+    "medication": "Medicine",
+    "quantity": "Quantity",
+    "daysSupply": "Days supply",
+    "handover": "Hand-over",
+    "supplied": "Supplied",
+    "notSupplied": "Not supplied",
+    "labelled": "Labelled",
+    "markSupplied": "Mark supplied",
+    "addLine": "Add",
+    "lineAdded": "Added to the take-home plan.",
+    "lineRemoved": "Removed from the take-home plan.",
+    "noLines": "Nothing on the take-home plan yet.",
+    "notStartedHint": "Pharmacy has the discharge and nothing is on the plan yet — which is not the same as the patient needing nothing.",
+    "loadFailed": "The discharge board could not be loaded.",
+    "saveFailed": "The change could not be saved.",
+    "statuses": {
+      "NotStarted": "Not started",
+      "InProgress": "In progress",
+      "PartiallyReady": "Partially ready",
+      "Ready": "Ready"
     }
   }
 }

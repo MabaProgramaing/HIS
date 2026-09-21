@@ -43,6 +43,7 @@ export type PharmacyLookupCatalog =
   | 'counseling-topic'
   | 'antimicrobial-indication'
   | 'reason-antimicrobial-stop'
+  | 'reason-reconciliation-change'
   | 'identification-type'
   | 'patient-relationship';
 

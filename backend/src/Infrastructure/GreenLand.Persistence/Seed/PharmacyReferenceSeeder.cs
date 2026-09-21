@@ -301,6 +301,19 @@ public static class PharmacyReferenceSeeder
                 ("WRONG-PRODUCT", "Delivered product does not match the order", "المنتج المسلّم لا يطابق الطلب"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-reconciliation-change", "Reconciliation Decision Reasons", "أسباب قرارات مطابقة الأدوية", new (string, string, string?)[]
+            {
+                ("DUPLICATE-THERAPY", "Duplicate therapy", "ازدواج علاجي"),
+                ("NOT-INDICATED", "No longer indicated", "لم تعد هناك دواعٍ للاستعمال"),
+                ("ADVERSE-REACTION", "Adverse reaction", "تفاعل دوائي ضار"),
+                ("INTERACTION", "Interaction with a new medicine", "تداخل مع دواء جديد"),
+                ("RENAL-HEPATIC", "Renal or hepatic function changed", "تغيّر وظائف الكلى أو الكبد"),
+                ("NOT-ON-FORMULARY", "Not on the hospital formulary", "غير مدرج في دليل الأدوية"),
+                ("DOSE-ADJUSTED", "Dose adjusted for this admission", "تعديل الجرعة لهذا الدخول"),
+                ("PATIENT-NOT-TAKING", "Patient was not actually taking it", "المريض لم يكن يتناوله فعلياً"),
+                ("SUPPLY-UNAVAILABLE", "Product not available here", "المنتج غير متوفر هنا"),
+                ("PRESCRIBER-DECISION", "Prescriber's decision", "قرار الطبيب"),
+            }),
             ("reason-medication-substitution", "Substitution Reasons", "أسباب الاستبدال", new (string, string, string?)[]
             {
                 ("SHORTAGE", "Ordered medication is short", "الدواء المطلوب غير متوفر"),

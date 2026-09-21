@@ -78,6 +78,7 @@ public static class PharmacyLookupCatalogs
         "identification-type",
         "patient-relationship",
         "reason-non-formulary-request",
+        "reason-reconciliation-change",
         "reason-high-alert-override",
         "bsa-formula",
         "nutrition-component-type",

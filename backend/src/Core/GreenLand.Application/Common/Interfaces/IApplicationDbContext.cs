@@ -907,6 +907,14 @@ public interface IApplicationDbContext
 
     DbSet<DoseDisposition> DoseDispositions { get; }
 
+    DbSet<PharmacyReconciliationReview> PharmacyReconciliationReviews { get; }
+
+    DbSet<PharmacyReconciliationItem> PharmacyReconciliationItems { get; }
+
+    DbSet<PharmacyDischargePlan> PharmacyDischargePlans { get; }
+
+    DbSet<PharmacyDischargeLine> PharmacyDischargeLines { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

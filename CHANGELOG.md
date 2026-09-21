@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-095 · Pharmacist reconciliation and discharge medication: the differences somebody has to answer for, and a "ready" that is true when it is said · 2026-09-21
+
+- **Pharmacy's pass over the EMR's reconciliation, not a second copy of it.** The clinical record
+  classifies each order at a care transition. What it does not hold is where the medication history
+  came from, how much it can be trusted, and which medicines nobody could decide about. Those are
+  pharmacy's, and without them "reconciliation was done" is a tick box.
+- **A review with an open question cannot be signed off.** That is the load-bearing rule: a
+  reconciliation marked complete with an unresolved discrepancy reads downstream as "a pharmacist
+  checked this", which is exactly the claim §29 exists to make true. The screen disables the button
+  and says why.
+- **An `Unknown` classification becomes a question, not a silent Continue.** Nobody knowing what a
+  medicine was for is the discrepancy reconciliation is looking for, so it arrives as one.
+- **A history nobody could obtain is never high confidence.** `NotObtained` forces `Low`, in the
+  entity and in the form. A list read off the patient's own bottles and one recited from memory are
+  different evidence, and the second is where reconciliation errors live.
+- **Stopping, changing, holding or substituting names its reason, from a coded list.** Continuing
+  needs no explanation. The new `reason-reconciliation-change` catalogue is what makes "what do we
+  change at admission, and why" answerable without reading two hundred free-text notes.
+- **A question goes to the prescriber through the existing clarification path (§16), or not at all.**
+  A medicine the pharmacy never received has no order for a task to point at, and the command says so
+  rather than recording a question that reaches nobody.
+- **"Medication ready" is computed, never typed.** The discharge plan's status follows its lines:
+  empty is `NotStarted` (pharmacy has not built it — *not* that the patient needs nothing), some
+  supplied is `PartiallyReady`, and only all-supplied is `Ready`. `PartiallyReady` is the value most
+  systems do not have, and it is the state a patient goes home in without their anticoagulant.
+- **Discharge planning reads the claim rather than ringing the pharmacy.**
+  `Pharmacy.DischargeMedicationStatus.v1` carries the status and the counts, so a ward board can say
+  "3 of 4" instead of only "not ready".
+- **What is not built.** The take-home line is typed in rather than picked from the medication
+  catalogue (structured picking is HIS-097's substitution work and the product picker it needs); the
+  supply does not itself finalize a dispense or print through HIS-081's renderer — it records the
+  dispense id and the label time it is given; counselling (HIS-084) is linked by id and nothing on
+  the screen raises it; the ward filter on the discharge board is applied client-side over the
+  board's own rows; and the intake mirrors the EMR row by row, so a medicine the prescriber never
+  reconciled does not appear until somebody adds it.
+
+Backend: `Domain/Entities/Pharmacy/PharmacyReconciliation.cs` (new: review, item, `ReconciliationAction`,
+history source and confidence, `ReconciliationRules`); `PharmacyDischargePlan.cs` (new: plan, line,
+`DischargeMedicationStatus`, `DischargeStatusRules`); `Events/Pharmacy/PharmacyDomainEvents.cs`
+(+`DischargeMedicationStatusChangedDomainEvent`);
+`Application/Features/Pharmacy/Reconciliation/PharmacyReconciliationFeature.cs` and
+`Discharge/DischargeMedicationFeature.cs` (new: both EMR intakes, worklist, board, per-patient reads,
+the decision, history and completion commands, the line commands);
+`Features/Pharmacy/Integration/{PharmacyIntegrationEvents,PharmacyIntegrationEnvelopes}.cs`;
+`Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+`Persistence/Configurations/Pharmacy/PharmacyReconciliationConfigurations.cs` (new);
+`Persistence/Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+`API/Controllers/Pharmacy/PharmacyReconciliationController.cs` (new, two controllers). Migration
+`20260921192407_AddPharmacyReconciliationAndDischarge`.
+
+Frontend: `his-pharmacy/src/app/reconciliation/*` and `discharge/*` (new: models with the rules
+mirrored so the form asks before the server refuses, services, pages, specs);
+`patient-profile/patient-profile.page.ts` (both histories on the chart), `shared/pharmacy-nav.component.ts`,
+`shared/pharmacy-reference.service.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Reconciliation|FullyQualifiedName~Discharge"` 75/75, the
+whole `~Pharmacy` suite 457/457, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (90 specs, lint clean).
+
 ## HIS-094 · Doses after preparation: the ward did not give it, so where did the medicine go · 2026-09-21
 
 - **The other half of a fact the EMR already records.** A ward marks a dose held, refused or missed

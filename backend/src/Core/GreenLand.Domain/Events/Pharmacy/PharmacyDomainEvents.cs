@@ -481,3 +481,33 @@ public sealed class PharmacyAuthorizationDecidedDomainEvent(
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// Raised when the take-home supply for a discharge moves between states (spec §30; HIS-095).
+///
+/// Discharge planning consumes this rather than asking pharmacy: the claim "medication ready" is
+/// pharmacy's to make, and it is made only when every line on the plan is supplied. The counts
+/// travel with it so a board can say "3 of 4" instead of only "not ready".
+/// </summary>
+public sealed class DischargeMedicationStatusChangedDomainEvent(
+    Guid dischargePlanId,
+    Guid patientId,
+    Guid encounterId,
+    string status,
+    int lineCount,
+    int suppliedCount) : IDomainEvent
+{
+    public Guid DischargePlanId { get; } = dischargePlanId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public string Status { get; } = status;
+
+    public int LineCount { get; } = lineCount;
+
+    public int SuppliedCount { get; } = suppliedCount;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}

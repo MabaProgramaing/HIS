@@ -904,6 +904,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DoseDisposition> DoseDispositions => Set<DoseDisposition>();
 
+    public DbSet<PharmacyReconciliationReview> PharmacyReconciliationReviews => Set<PharmacyReconciliationReview>();
+
+    public DbSet<PharmacyReconciliationItem> PharmacyReconciliationItems => Set<PharmacyReconciliationItem>();
+
+    public DbSet<PharmacyDischargePlan> PharmacyDischargePlans => Set<PharmacyDischargePlan>();
+
+    public DbSet<PharmacyDischargeLine> PharmacyDischargeLines => Set<PharmacyDischargeLine>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 

@@ -37,6 +37,7 @@ public static class PharmacyIntegrationEnvelopes
         [typeof(MedicationWastedDomainEvent)] = (e, c, u) => Plain(Build((MedicationWastedDomainEvent)e, c, u)),
         [typeof(DispenseReversedDomainEvent)] = (e, c, u) => Plain(Build((DispenseReversedDomainEvent)e, c, u)),
         [typeof(DispenseLineChargeReversedDomainEvent)] = (e, c, u) => Plain(Build((DispenseLineChargeReversedDomainEvent)e, c, u)),
+        [typeof(DischargeMedicationStatusChangedDomainEvent)] = (e, c, u) => Plain(Build((DischargeMedicationStatusChangedDomainEvent)e, c, u)),
         [typeof(RecallFollowUpCreatedDomainEvent)] = (e, c, u) => Build((RecallFollowUpCreatedDomainEvent)e, c, u),
         [typeof(RestrictedAntimicrobialRequestedDomainEvent)] = (e, c, u) => Build((RestrictedAntimicrobialRequestedDomainEvent)e, c, u),
         [typeof(MedicationShortageDeclaredDomainEvent)] = (e, c, u) => Build((MedicationShortageDeclaredDomainEvent)e, c, u),
@@ -149,6 +150,22 @@ public static class PharmacyIntegrationEnvelopes
     /// The credit event Billing consumes (spec §28, §41). References the original dispense line, so a
     /// credit matches the charge it reverses -- Pharmacy never edits an invoice.
     /// </summary>
+    // ---- Discharge medication (spec §30; HIS-095) -------------------------------------------
+
+    // The counts travel with the status so discharge planning can say "3 of 4 ready" rather than
+    // only "not ready" -- the difference between a ward that can plan and a ward that has to ring.
+    private static IntegrationEvent Build(DischargeMedicationStatusChangedDomainEvent e, ICorrelationContext correlation, ICurrentUserService currentUser) =>
+        PharmacyEnvelope.Build(PharmacyEventTypes.DischargeMedicationStatus, "PharmacyDischargePlan", e.DischargePlanId, e.OccurredOn,
+            new Dictionary<string, string>
+            {
+                ["patientId"] = e.PatientId.ToString(),
+                ["encounterId"] = e.EncounterId.ToString(),
+                ["status"] = e.Status,
+                ["lineCount"] = e.LineCount.ToString(CultureInfo.InvariantCulture),
+                ["suppliedCount"] = e.SuppliedCount.ToString(CultureInfo.InvariantCulture),
+            },
+            correlation, currentUser);
+
     private static IntegrationEvent Build(MedicationReturnedDomainEvent e, ICorrelationContext correlation, ICurrentUserService currentUser) =>
         PharmacyEnvelope.Build(PharmacyEventTypes.MedicationReturned, "PharmacyReturn", e.PharmacyReturnId, e.OccurredOn,
             new Dictionary<string, string>
