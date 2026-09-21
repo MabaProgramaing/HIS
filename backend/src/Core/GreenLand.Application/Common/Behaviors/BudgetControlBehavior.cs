@@ -20,8 +20,9 @@ namespace GreenLand.Application.Common.Behaviors;
 /// everywhere a spec lists more modes/scopes than are actually modeled (e.g. <see cref="Budget"/>
 /// itself only ever creates the <see cref="BudgetVersion.Original"/> version). Scoped to whichever
 /// commands implement <see cref="IBudgetControlledCommand"/> -- currently just
-/// <c>PostJournalEntryCommand</c>, not every other auto-posting command (Deposits, Payments,
-/// Cheques, ...) this codebase has.</summary>
+/// <c>PostJournalEntryCommand</c>. Document postings that build their own entry call
+/// <see cref="BudgetControlCheck"/> directly (purchase invoices do); the other auto-posting commands
+/// (Deposits, Payments, Cheques, ...) do not yet.</summary>
 public sealed class BudgetControlBehavior<TRequest, TResponse>(IApplicationDbContext dbContext)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -41,70 +42,8 @@ public sealed class BudgetControlBehavior<TRequest, TResponse>(IApplicationDbCon
         if (journalEntry is null)
             return await next(cancellationToken);
 
-        var violation = await FindFirstViolationAsync(journalEntry, cancellationToken);
+        var violation = await BudgetControlCheck.FindFirstViolationAsync(dbContext, journalEntry, cancellationToken);
 
         return violation is not null ? ResultFactory.CreateFailure<TResponse>(violation) : await next(cancellationToken);
-    }
-
-    private async Task<Error?> FindFirstViolationAsync(JournalEntry journalEntry, CancellationToken cancellationToken)
-    {
-        var resolution = await PeriodToDateActivity.ResolvePeriodAsync(dbContext, journalEntry.FiscalPeriodId, cancellationToken);
-
-        if (resolution is null)
-            return null;
-
-        var periodIdsInYearToDate = await dbContext.FiscalPeriods.AsNoTracking()
-            .Where(p => p.FiscalYearId == resolution.FiscalYear.Id && p.EndDate <= resolution.Period.EndDate)
-            .Select(p => p.Id)
-            .ToListAsync(cancellationToken);
-
-        var touchedAccountIds = journalEntry.Lines.Select(l => l.AccountId).Distinct().ToList();
-
-        var budgetedByKey = (await dbContext.BudgetLines.AsNoTracking()
-                .Where(l => touchedAccountIds.Contains(l.AccountId) && periodIdsInYearToDate.Contains(l.FiscalPeriodId))
-                .ToListAsync(cancellationToken))
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
-            .ToDictionary(g => g.Key, g => g.Sum(l => l.BudgetedAmount));
-
-        // Nothing this entry touches is budgeted at all -- the common case, and cheapest to bail
-        // out of before running the two heavier queries below.
-        if (budgetedByKey.Count == 0)
-            return null;
-
-        var actualByKey = (await dbContext.JournalEntryLines.AsNoTracking()
-                .Where(l => touchedAccountIds.Contains(l.AccountId) && resolution.PostedEntryIds.Contains(l.JournalEntryId))
-                .Select(l => new { l.AccountId, l.CostCenterId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
-                .ToListAsync(cancellationToken))
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
-            .ToDictionary(g => g.Key, g => (Debit: g.Sum(l => l.BaseCurrencyDebitAmount), Credit: g.Sum(l => l.BaseCurrencyCreditAmount)));
-
-        var thisEntryByKey = journalEntry.Lines
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
-            .ToDictionary(g => g.Key, g => (Debit: g.Sum(l => l.BaseCurrencyDebitAmount), Credit: g.Sum(l => l.BaseCurrencyCreditAmount)));
-
-        var accountsById = await dbContext.Accounts.AsNoTracking()
-            .Where(a => touchedAccountIds.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, cancellationToken);
-
-        foreach (var (key, budgetedAmount) in budgetedByKey)
-        {
-            var account = accountsById[key.AccountId];
-            var actual = actualByKey.GetValueOrDefault(key);
-            var thisEntry = thisEntryByKey.GetValueOrDefault(key);
-
-            var projectedActual = account.NormalBalance == NormalBalance.Debit
-                ? actual.Debit + thisEntry.Debit - actual.Credit - thisEntry.Credit
-                : actual.Credit + thisEntry.Credit - actual.Debit - thisEntry.Debit;
-
-            if (projectedActual > budgetedAmount)
-            {
-                return Error.Validation(
-                    "JournalEntry.BudgetExceeded",
-                    $"Posting this entry would bring {account.Code}'s fiscal-year-to-date activity to {projectedActual:0.####}, " +
-                    $"exceeding its budgeted {budgetedAmount:0.####}.");
-            }
-        }
-
-        return null;
     }
 }

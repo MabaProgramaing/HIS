@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -73,6 +74,11 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
                 invoice.ExpenseAccountId, invoice.Amount, 0m, baseCurrency.Code, 1m, invoice.Amount, 0m));
             journalEntry.AddLine(JournalEntryLine.Create(
                 invoice.PayableAccountId, 0m, invoice.Amount, baseCurrency.Code, 1m, 0m, invoice.Amount));
+
+            // The pipeline's Budget Control (spec §54) only sees entries someone posts by hand; this one is built here, so
+            // without this an invoice could push a budgeted expense account past its budget unchallenged.
+            if (await BudgetControlCheck.FindFirstViolationAsync(dbContext, journalEntry, cancellationToken) is { } budgetViolation)
+                return Result.Failure(budgetViolation);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
