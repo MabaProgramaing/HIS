@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { BillingAlertsService } from '../alerts/alerts.service';
 
 /**
  * Billing module navigation. Thirty links in one strip is a wall, so they are grouped the way an
@@ -10,10 +11,14 @@ import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
   selector: 'his-billing-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items" />`,
+  template: `<gl-module-nav [items]="items()" />`,
 })
 export class BillingNavComponent {
-  protected readonly items: ModuleNavItem[] = [
+  private readonly alerts = inject(BillingAlertsService);
+
+  protected readonly items = computed<ModuleNavItem[]>(() => [
+    { label: 'Alerts', icon: 'pi-bell', routerLink: '/alerts', group: 'Overview', badge: this.alerts.total() },
+
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts', group: 'General Ledger' },
     { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
     { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
@@ -60,5 +65,9 @@ export class BillingNavComponent {
     { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
     { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
     { label: 'Tax Reconciliation', icon: 'pi-check-circle', routerLink: '/tax-reconciliation' },
-  ];
+  ]);
+
+  constructor() {
+    this.alerts.refreshBadge();
+  }
 }
