@@ -85,7 +85,28 @@ public interface IInventoryStockGateway
     /// </summary>
     Task<Result<DepartmentRequisitionHandle>> CreateDepartmentRequisitionAsync(
         DepartmentRequisitionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Holds stock nobody should use, as Inventory's own quarantine does (HIS-077; spec §21): the
+    /// paired ledger legs out of <paramref name="request"/>'s current status and into
+    /// <see cref="StockStatus.Quarantine"/>, under the item/warehouse advisory lock. Returns the
+    /// inbound leg's transaction id so the caller can point its own record at the movement. Releasing
+    /// it again is Inventory's <c>ReleaseQuarantinedStockCommand</c> and its own permission -- undoing
+    /// a quality hold is not something the raising module should be able to do by itself.
+    /// </summary>
+    Task<Result<Guid>> QuarantineAsync(StockQuarantineRequest request, CancellationToken cancellationToken);
 }
+
+/// <param name="FromStatus">Where the quantity is now; only stock that is actually there can be held.</param>
+public sealed record StockQuarantineRequest(
+    Guid ItemId,
+    Guid WarehouseId,
+    decimal Quantity,
+    string ReasonCode,
+    Guid? StockLotId = null,
+    Guid? LocationId = null,
+    StockStatus FromStatus = StockStatus.Available,
+    string? ReferenceNumber = null);
 
 /// <summary>What the requesting department wants of one item, and the constraints it attaches (spec §11).</summary>
 public sealed record DepartmentRequisitionLineRequest(
@@ -190,6 +211,63 @@ public sealed class InventoryStockGateway(
     IDateTimeProvider clock,
     IDocumentNumberGenerator documentNumberGenerator) : IInventoryStockGateway
 {
+    public async Task<Result<Guid>> QuarantineAsync(StockQuarantineRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Quantity <= 0)
+            return Result.Failure<Guid>(Error.Validation("Stock.InvalidQuantity", "Quarantined quantity must be positive."));
+
+        if (request.FromStatus is StockStatus.Quarantine)
+            return Result.Failure<Guid>(Error.Validation("Stock.AlreadyQuarantined", "That stock is already quarantined."));
+
+        await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
+
+        var onHand = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.ItemId == request.ItemId
+                        && b.WarehouseId == request.WarehouseId
+                        && b.LocationId == request.LocationId
+                        && b.StockLotId == request.StockLotId
+                        && b.StockStatus == request.FromStatus)
+            .SumAsync(b => b.QuantityOnHand, cancellationToken);
+
+        if (onHand <= 0)
+        {
+            // Nothing left to hold: already issued, already held, or never landed. The caller's own
+            // record still stands -- the decision was made -- so this is reported, not thrown.
+            return Result.Failure<Guid>(Error.Conflict(
+                "Stock.NothingToQuarantine",
+                $"No {request.FromStatus} stock of that lot remains in this store to quarantine."));
+        }
+
+        var quantity = Math.Min(onHand, request.Quantity);
+
+        var lotNumber = request.StockLotId is { } lotId
+            ? await dbContext.StockLots.AsNoTracking().Where(l => l.Id == lotId).Select(l => l.LotNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        // The same pair Inventory posts when a quality decision moves stock between statuses
+        // (QualityInspectionFeature): out of the bucket it is in, into the one it earned. The
+        // Quarantine* types read the other way round -- QuarantineIn is the outbound leg of a
+        // release -- so using them here would subtract from the bucket this is meant to fill.
+        var outLeg = InventoryTransaction.Create(
+            InventoryTransactionType.StatusChangeOut, request.ItemId, request.WarehouseId, quantity,
+            locationId: request.LocationId, referenceNumber: request.ReferenceNumber, reasonCode: request.ReasonCode,
+            lotNumber: lotNumber, stockLotId: request.StockLotId, stockStatus: request.FromStatus);
+
+        var inLeg = InventoryTransaction.Create(
+            InventoryTransactionType.StatusChangeIn, request.ItemId, request.WarehouseId, quantity,
+            locationId: request.LocationId, referenceNumber: request.ReferenceNumber, reasonCode: request.ReasonCode,
+            lotNumber: lotNumber, stockLotId: request.StockLotId, stockStatus: StockStatus.Quarantine);
+
+        foreach (var transaction in new[] { outLeg, inLeg })
+        {
+            dbContext.InventoryTransactions.Add(transaction);
+            await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+            await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        }
+
+        return Result.Success(inLeg.Id);
+    }
+
     public async Task<Result<DepartmentRequisitionHandle>> CreateDepartmentRequisitionAsync(
         DepartmentRequisitionRequest request, CancellationToken cancellationToken)
     {

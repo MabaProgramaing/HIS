@@ -2,6 +2,7 @@ using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Features.Pharmacy.Shortages;
@@ -41,7 +42,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
     private GetShortageBoardQueryHandler ShortageBoard() => new(_fixture.DbContext, Gateway());
 
     private LotSelectionService LotSelection() =>
-        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), _clock);
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(

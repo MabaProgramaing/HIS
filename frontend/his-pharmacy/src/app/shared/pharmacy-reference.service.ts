@@ -32,6 +32,7 @@ export type PharmacyLookupCatalog =
   | 'reason-pharmacy-return'
   | 'reason-controlled-discrepancy'
   | 'reason-preparation-rejection'
+  | 'reason-acceptance-rejection'
   | 'preparation-safety-check'
   | 'bsa-formula'
   | 'nutrition-component-type'

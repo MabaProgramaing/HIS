@@ -65,6 +65,7 @@ public static class PharmacyLookupCatalogs
         "reason-medication-shortage",
         "reason-medication-substitution",
         "reason-lot-override",
+        "reason-acceptance-rejection",
         "bsa-formula",
         "nutrition-component-type",
     };

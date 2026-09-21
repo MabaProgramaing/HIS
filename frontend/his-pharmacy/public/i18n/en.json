@@ -55,7 +55,8 @@
     "nearExpiry": "Near expiry",
     "stockOut": "Stock-outs",
     "dispensingPolicies": "Dispensing policies",
-    "replenishment": "Replenishment"
+    "replenishment": "Replenishment",
+    "acceptance": "Acceptance"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1520,5 +1521,41 @@
     },
     "none": "Nothing at this pharmacy is under its reorder point today.",
     "loadError": "The replenishment recommendations could not be loaded."
+  },
+  "acceptance": {
+    "title": "Pharmaceutical acceptance",
+    "subtitle": "Medication lots that have arrived and need a pharmacist before they can be dispensed.",
+    "includeDecided": "Show decided lots",
+    "receipt": "Receipt",
+    "received": "Received",
+    "manufacturer": "Manufacturer",
+    "evidence": "Evidence required",
+    "expectedManufacturer": "Approved: {{name}}",
+    "coldChainRequired": "Cold chain",
+    "coaRequired": "Certificate of analysis",
+    "review": "Review",
+    "dialogTitle": "Accept or reject this lot",
+    "accept": "Accept",
+    "reject": "Reject",
+    "rejectionReason": "Rejection reason",
+    "rejectionReasonHint": "Required to reject",
+    "comments": "Notes",
+    "required": "required",
+    "checks": {
+      "manufacturer": "The manufacturer is the approved one",
+      "legible": "Lot number and expiry are legible",
+      "coldChain": "Cold-chain evidence on arrival was seen",
+      "coa": "A certificate of analysis was seen"
+    },
+    "outcomes": {
+      "Pending": "Awaiting pharmacist",
+      "Accepted": "Accepted",
+      "Rejected": "Rejected"
+    },
+    "acceptedToast": "The lot was accepted and can now be dispensed.",
+    "rejectedToast": "The lot was rejected and Inventory was asked to quarantine it.",
+    "decisionError": "The decision could not be recorded.",
+    "loadError": "The acceptance queue could not be loaded.",
+    "none": "No medication lot is waiting for acceptance."
   }
 }

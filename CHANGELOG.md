@@ -3,6 +3,58 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-077 · Pharmaceutical acceptance: a pharmacist signs for a received medication lot before it can be dispensed · 2026-09-21
+
+- **A received lot waits for a pharmacist when policy says so.** When a goods receipt is posted,
+  every medication line the facility's `PharmaceuticalAcceptancePolicy` covers raises a pending
+  acceptance carrying what arrived: lot, expiry, quantity, the manufacturer the delivery actually
+  came from, and the manufacturer the pharmacy approved for that product (HIS-076). The default scope
+  is controlled and high-alert products — requiring a signature on every carton of paracetamol makes
+  the queue long enough that the signature stops meaning anything — and a facility can widen it to
+  cold-chain or to every medication, or turn it off.
+- **The gate is at dispensing, not a second hold on the stock.** Inventory already receives into
+  `PendingInspection` and its own quality inspection is what releases stock to Available. Putting a
+  second hold on the same units would give two modules two release paths over one number, which is
+  how balances drift. Instead, while an acceptance is pending or rejected, lot selection (HIS-073)
+  refuses that lot with the new `LotBlockReason.PendingPharmaceuticalAcceptance`, and no policy
+  override reaches it — the point of the check is that nobody dispenses the lot until it is signed
+  for.
+- **The checks are facts, not a comment box.** Manufacturer approved, lot and expiry legible,
+  cold-chain evidence seen on arrival, certificate of analysis seen — four booleans recorded as
+  found, so the record answers "what was actually verified" years later. Accepting while declaring a
+  check the policy demanded as unseen is refused, naming the missing one, rather than quietly stored.
+  A rejection needs a coded reason from the new `reason-acceptance-rejection` catalogue (cold chain
+  broken, manufacturer not approved, packaging damaged, …), never free text.
+- **A rejection takes the stock off the shelf.** The decision asks Inventory to quarantine what
+  arrived, through `IInventoryStockGateway.QuarantineAsync` — the same paired status-move legs
+  Inventory's own quality decisions post, under the item/warehouse advisory lock. Releasing it again
+  is Inventory's own command under its own permission: undoing a quality hold is not something the
+  module that raised it should do alone. If the stock has already moved and cannot be held, the
+  refusal still stands and still blocks dispensing; what could not be done is logged rather than
+  failing the pharmacist's decision.
+- **Where it shows.** A pharmacy Acceptance page lists the waiting lots with the manufacturer
+  mismatch called out, and a dialog that records the four checks; the Inventory goods-receipt detail
+  gains a read-only "Pharmaceutical acceptance" tab with a pending count, so a storekeeper can see
+  that some of what arrived is not dispensable yet and why. en/ar throughout.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PharmaceuticalAcceptance,PharmaceuticalAcceptancePolicy}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Acceptance/PharmaceuticalAcceptanceFeature.cs`;
+  `.../Features/Pharmacy/Dispensing/LotSelectionFeature.cs`;
+  `.../Features/Inventory/Common/InventoryStockGateway.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmaceuticalAcceptanceConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmaceuticalAcceptanceController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmaceuticalAcceptanceTests.cs`;
+  `frontend/his-pharmacy/src/app/acceptance/*`, routes, nav, en+ar i18n;
+  `frontend/his-inventory/src/app/goods-receipts/{goods-receipt-detail.page.ts,pharmaceutical-acceptance.service.ts}`, en+ar i18n.
+- Permissions: `pharmacy:acceptance:read` (Pharmacist, Technician, Manager),
+  `pharmacy:acceptance:record` (Pharmacist, Manager) and `pharmacy:acceptance:govern` (Manager) — a
+  technician sees the queue but does not sign for a lot.
+- Migration: `20260921100451_AddPharmaceuticalAcceptance`.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet test --filter
+  "FullyQualifiedName~PharmaceuticalAcceptance|FullyQualifiedName~QualityInspection"` 20/20 passed;
+  `npx nx run-many -t lint test build -p his-pharmacy his-inventory --configuration=production`
+  green (his-pharmacy 54, his-inventory 101).
+
 ## HIS-101 · Every workflow job runs on the self-hosted runner, and a test keeps it that way · 2026-09-21
 
 - **No job asks for a runner this account cannot use.** All six jobs across `ci.yml`, `deploy.yml` and

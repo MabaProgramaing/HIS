@@ -840,6 +840,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<PharmacyReplenishmentRecommendation> PharmacyReplenishmentRecommendations => Set<PharmacyReplenishmentRecommendation>();
 
+    public DbSet<PharmaceuticalAcceptance> PharmaceuticalAcceptances => Set<PharmaceuticalAcceptance>();
+
+    public DbSet<PharmaceuticalAcceptancePolicy> PharmaceuticalAcceptancePolicies => Set<PharmaceuticalAcceptancePolicy>();
+
     public DbSet<LotSelectionPolicy> LotSelectionPolicies => Set<LotSelectionPolicy>();
 
     public DbSet<PharmacyReservationPolicy> PharmacyReservationPolicies => Set<PharmacyReservationPolicy>();

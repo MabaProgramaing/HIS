@@ -796,7 +796,16 @@
       "pendingInspectionNotice": "هذه البضاعة بانتظار الفحص وليست متاحة للصرف بعد.",
       "openDiscrepanciesNotice": "يوجد في هذا التسليم ملاحظات غير معالجة.",
       "notFound": "لم يُعثر على سند الاستلام.",
-      "loadError": "تعذر تحميل سند الاستلام."
+      "loadError": "تعذر تحميل سند الاستلام.",
+      "pharmaceuticalAcceptance": "الاستلام الصيدلاني",
+      "noPharmaceuticalAcceptance": "لا يوجد سطر دواء في هذا السند يحتاج استلامًا صيدلانيًا.",
+      "pharmaceuticalAcceptanceHint": "يقبل الصيدلي هذه الدفعات أو يرفضها من وحدة الصيدلية؛ ولا يمكن صرف الدفعة قبل ذلك.",
+      "decidedBy": "القرار من"
+    },
+    "pharmaceuticalAcceptance": {
+      "Pending": "بانتظار الصيدلي",
+      "Accepted": "مقبولة",
+      "Rejected": "مرفوضة"
     }
   },
   "warehouseShortages": {

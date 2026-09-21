@@ -796,7 +796,16 @@
       "pendingInspectionNotice": "This stock is pending inspection and is not yet available for issue.",
       "openDiscrepanciesNotice": "This delivery has unresolved discrepancies.",
       "notFound": "This goods receipt was not found.",
-      "loadError": "Could not load the goods receipt."
+      "loadError": "Could not load the goods receipt.",
+      "pharmaceuticalAcceptance": "Pharmaceutical acceptance",
+      "noPharmaceuticalAcceptance": "No medication line on this receipt needs pharmaceutical acceptance.",
+      "pharmaceuticalAcceptanceHint": "A pharmacist accepts or rejects these lots in the Pharmacy module; a lot is not dispensable until they do.",
+      "decidedBy": "Decided by"
+    },
+    "pharmaceuticalAcceptance": {
+      "Pending": "Awaiting pharmacist",
+      "Accepted": "Accepted",
+      "Rejected": "Rejected"
     }
   },
   "warehouseShortages": {

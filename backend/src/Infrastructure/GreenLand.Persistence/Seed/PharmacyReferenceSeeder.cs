@@ -148,6 +148,17 @@ public static class PharmacyReferenceSeeder
                 ("CLINICAL-TRIAL", "Trial or study batch required", "مطلوب دفعة تجربة أو دراسة"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
             }),
+            ("reason-acceptance-rejection", "Acceptance Rejection Reasons", "أسباب رفض الاستلام الصيدلاني", new (string, string, string?)[]
+            {
+                ("COLD-CHAIN-BREACH", "Cold chain broken in transit", "انقطاع سلسلة التبريد أثناء النقل"),
+                ("MANUFACTURER-NOT-APPROVED", "Manufacturer is not the approved one", "الشركة المصنّعة ليست المعتمدة"),
+                ("SHORT-SHELF-LIFE", "Remaining shelf life too short on arrival", "الصلاحية المتبقية قصيرة عند الوصول"),
+                ("LOT-ILLEGIBLE", "Lot number or expiry not legible", "رقم الدفعة أو تاريخ الانتهاء غير مقروء"),
+                ("PACKAGING-DAMAGED", "Primary packaging damaged", "العبوة الأولية تالفة"),
+                ("NO-CERTIFICATE", "Certificate of analysis missing", "شهادة التحليل مفقودة"),
+                ("WRONG-PRODUCT", "Delivered product does not match the order", "المنتج المسلّم لا يطابق الطلب"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
             ("reason-medication-substitution", "Substitution Reasons", "أسباب الاستبدال", new (string, string, string?)[]
             {
                 ("SHORTAGE", "Ordered medication is short", "الدواء المطلوب غير متوفر"),

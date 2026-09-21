@@ -83,6 +83,14 @@ public static class DependencyInjection
         // while Pharmacy (and any future consumer) initiates movements under its own permission.
         services.AddScoped<IInventoryStockGateway, InventoryStockGateway>();
 
+        // Pharmaceutical acceptance (HIS-077): the policy resolver and the gate lot selection reads.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Acceptance.IPharmaceuticalAcceptancePolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Acceptance.PharmaceuticalAcceptancePolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Acceptance.IPharmaceuticalAcceptanceGate,
+            GreenLand.Application.Features.Pharmacy.Acceptance.PharmaceuticalAcceptanceGate>();
+
         // The controlled-drug register posts inside the dispense/return transaction, so it is a
         // scoped collaborator rather than a background projector.
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();

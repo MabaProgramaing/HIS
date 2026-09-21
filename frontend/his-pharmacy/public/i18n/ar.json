@@ -55,7 +55,8 @@
     "nearExpiry": "قرب انتهاء الصلاحية",
     "stockOut": "نفاد المخزون",
     "dispensingPolicies": "سياسات الصرف",
-    "replenishment": "إعادة التزويد"
+    "replenishment": "إعادة التزويد",
+    "acceptance": "الاستلام الصيدلاني"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1520,5 +1521,41 @@
     },
     "none": "لا يوجد في هذه الصيدلية ما هو دون نقطة إعادة الطلب اليوم.",
     "loadError": "تعذّر تحميل توصيات إعادة التزويد."
+  },
+  "acceptance": {
+    "title": "الاستلام الصيدلاني",
+    "subtitle": "دفعات الأدوية التي وصلت وتحتاج موافقة صيدلي قبل صرفها.",
+    "includeDecided": "إظهار الدفعات المبتوت فيها",
+    "receipt": "سند الاستلام",
+    "received": "الكمية الواردة",
+    "manufacturer": "الشركة المصنّعة",
+    "evidence": "الإثبات المطلوب",
+    "expectedManufacturer": "المعتمدة: {{name}}",
+    "coldChainRequired": "سلسلة تبريد",
+    "coaRequired": "شهادة تحليل",
+    "review": "مراجعة",
+    "dialogTitle": "قبول الدفعة أو رفضها",
+    "accept": "قبول",
+    "reject": "رفض",
+    "rejectionReason": "سبب الرفض",
+    "rejectionReasonHint": "مطلوب للرفض",
+    "comments": "ملاحظات",
+    "required": "مطلوب",
+    "checks": {
+      "manufacturer": "الشركة المصنّعة هي المعتمدة",
+      "legible": "رقم الدفعة وتاريخ الانتهاء مقروءان",
+      "coldChain": "تمت معاينة إثبات سلسلة التبريد عند الوصول",
+      "coa": "تمت معاينة شهادة التحليل"
+    },
+    "outcomes": {
+      "Pending": "بانتظار الصيدلي",
+      "Accepted": "مقبولة",
+      "Rejected": "مرفوضة"
+    },
+    "acceptedToast": "قُبلت الدفعة ويمكن صرفها الآن.",
+    "rejectedToast": "رُفضت الدفعة وطُلب من المخزون عزلها.",
+    "decisionError": "تعذّر تسجيل القرار.",
+    "loadError": "تعذّر تحميل قائمة الاستلام.",
+    "none": "لا توجد دفعة دواء بانتظار الاستلام."
   }
 }
