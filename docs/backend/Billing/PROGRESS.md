@@ -4703,3 +4703,23 @@ own documented "Inventory doesn't own posting state" design).
   posting) or Write-Off/Adjustment-Variance postings wired up on Billing's side (the account-map
   purposes exist; `InventoryCostToJournalHandler` consumes Received and Issued movements only --
   an earlier version of this note wrongly said Received only).
+
+### 2026-09-21
+- Added regression tests for both GL-bridge fixes from 2026-09-14 (`UnitOfWorkTransactionTests`,
+  two `InventoryCostToJournalHandlerTests` cases) and confirmed they bite: with both source fixes
+  temporarily reverted, three of them fail. Corrected two stale statements in this file (Step 18's
+  "seven real screens" -> 37 routed pages; the bridge consumes Received *and* Issued movements).
+- **Open defect found, not fixed -- crosses into Inventory's costing code, so left for a decision.**
+  `Inventory.Cost.Posted.v1` carries only `direction` (Received/Issued/Absorbed), no reason. Every
+  outbound movement therefore books as consumption (Dr Consumption Expense / Cr Inventory Asset), but
+  several outbound movements are not consumption. Reproduced live: receive 10 units at 7.00 (posts
+  Dr Asset 70 / Cr GRNI 70), then void that goods receipt. The void is an `Issue` transaction, so the
+  bridge booked Dr Office Supplies Expense 39.4456 / Cr Inventory Asset 39.4456 -- wrong account,
+  the *weighted-average* cost instead of the receipt's own 7.00/unit, and the 70 GRNI credit is never
+  reversed, so GRNI stays overstated forever. The same misclassification applies to disposals/write-offs
+  (should hit WriteOffExpense), count adjustments (AdjustmentVariance) and returns to supplier
+  (should reverse GRNI/AP). Also seen: while ConsumptionExpense is unmapped, an Issued movement is
+  skipped silently and, because the outbox row is already Published, is never retried once mapped.
+  Fixing it properly needs a reason on the cost event and, for voids, costing at the receipt's cost --
+  both in Inventory's `ItemCostState`/`InventoryCostProjector`. Dev database now has a
+  ConsumptionExpense map row (-> account 5000) and one such mis-booked entry from this reproduction.
