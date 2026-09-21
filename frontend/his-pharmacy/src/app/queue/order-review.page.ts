@@ -826,6 +826,12 @@ interface IssueRow {
                             · {{ 'reversal.witnessedBy' | translate: { witness: dispense.reversalWitnessName } }}
                           }
                         </div>
+                      } @else if (dispense.status === 'StockIssuePending') {
+                        <p-tag severity="danger" [value]="'review.stockIssuePending' | translate" />
+                        <div class="review__meta">
+                          {{ dispense.stockCommitError }}
+                          · {{ 'review.stockIssueAttempts' | translate: { count: dispense.stockIssueAttemptCount } }}
+                        </div>
                       } @else {
                         {{ dispense.status }}
                       }
@@ -841,6 +847,16 @@ interface IssueRow {
                       }
                     </td>
                     <td>
+                      @if (dispense.status === 'StockIssuePending' && canDispense()) {
+                        <p-button
+                          [text]="true"
+                          severity="danger"
+                          icon="pi pi-replay"
+                          [label]="'review.retryStockIssue' | translate"
+                          [disabled]="retryingIssue()"
+                          (onClick)="retryStockIssue(dispense)"
+                        />
+                      }
                       @if (!dispense.deliveredAt && canDeliver()) {
                         <p-button [text]="true" [label]="'fulfilment.markDelivered' | translate" (onClick)="openDelivery(dispense)" />
                       }
@@ -1549,6 +1565,29 @@ export class OrderReviewPage {
     });
   }
 
+  protected readonly retryingIssue = signal(false);
+
+  /** Re-sends the refused lines under the same idempotency keys; the answer is the dispense as it now stands (HIS-075). */
+  protected retryStockIssue(dispense: Dispense): void {
+    this.retryingIssue.set(true);
+    this.queueService.retryStockIssue(dispense.id).subscribe({
+      next: (updated) => {
+        this.retryingIssue.set(false);
+        if (updated.status === 'StockIssuePending') {
+          this.toastService.warning(this.translate.instant('review.stockIssuePendingToast', { error: updated.stockCommitError ?? '' }));
+        } else {
+          this.toastService.success(this.translate.instant('review.stockIssueRetried'));
+        }
+        this.availabilityRefresh.update((n) => n + 1);
+        this.load();
+      },
+      error: (error: { message?: string }) => {
+        this.retryingIssue.set(false);
+        this.toastService.error(error?.message || this.translate.instant('review.stockIssueRetryError'));
+      },
+    });
+  }
+
   protected openReversal(dispense: Dispense): void {
     this.resetReversal();
     this.reversingDispenseId.set(dispense.id);
@@ -1875,8 +1914,16 @@ export class OrderReviewPage {
         crypto.randomUUID(),
       )
       .subscribe({
-        next: () => {
-          this.toastService.success(this.translate.instant('review.dispensedToast'));
+        next: ({ id }) => {
+          // A refusal by Inventory is not a failure of the command (spec §24; HIS-075): the dispense
+          // is on record, pending, and the pharmacist is told so rather than shown "dispensed".
+          this.queueService.dispense(id).subscribe({
+            next: (dispense) =>
+              dispense.status === 'StockIssuePending'
+                ? this.toastService.warning(this.translate.instant('review.stockIssuePendingToast', { error: dispense.stockCommitError ?? '' }))
+                : this.toastService.success(this.translate.instant('review.dispensedToast')),
+            error: () => this.toastService.success(this.translate.instant('review.dispensedToast')),
+          });
           this.dispensing.set(false);
           this.quantity.set(null);
           this.selectedLotId.set(null);

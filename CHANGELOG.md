@@ -3,6 +3,51 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-075 · A refused stock issue no longer loses the dispense: pending state, retry under the same keys, and a dispensed-vs-issued report · 2026-09-21
+
+- **Inventory refusing a line stops being a dead end.** Finalizing a dispense used to fail the whole
+  command when Inventory would not issue — and because the command failed, `TransactionBehavior`
+  rolled back the dispense along with the reason it was refused, leaving the pharmacist with an error
+  message and no record. A dispense now issues line by line through one shared `StockIssuer`, stops
+  at the first refusal, keeps the transactions of the lines that did issue, and comes to rest in the
+  new `DispenseStatus.StockIssuePending` carrying the refusal (`StockCommitError`), the number of
+  attempts (`StockIssueAttemptCount`) and when the last one was (`LastStockIssueAttemptAt`). The
+  command returns Success so that state survives the transaction; the screen says "pending", not
+  "dispensed". `StockIssuePending` supersedes `FailedStockCommit`, which no path reaches any more.
+- **"Retry issue" re-sends only what is still unissued.** `RetryStockIssueCommand`
+  (`POST /pharmacy/dispenses/{id}/retry-stock-issue`, `pharmacy:dispensing:dispense`) rebuilds the
+  reservation hold and the already-issued lines, runs the same `StockIssuer`, and is a no-op on a
+  dispense that is not pending. Every issue keeps its per-line idempotency key, so a retry after a
+  partial success cannot double-issue: Inventory recognises the keys it has already seen. A retry
+  that succeeds finalizes the dispense, registers the controlled-drug entries and raises the charge
+  events for the lines issued at that attempt — never twice for a line issued earlier.
+- **What is dispensed but not issued is now findable.** `DispenseIssueReconciliationQuery`
+  (`GET /pharmacy/dispenses/issue-reconciliation`, `pharmacy:dispensing:read`, date window +
+  location) reports every line whose Inventory issue is missing (`MissingIssue`), whose ledger entry
+  has gone (`IssueNotFound`), or whose issued quantity differs from the line's stock quantity
+  (`QuantityMismatch`). It is a report, not a repair: a pending dispense is retried from the order,
+  a mismatch is a person's decision. Listed in the reports hub as
+  `pharmacy.dispense-issue-reconciliation`.
+- **The pharmacist sees it where the work is.** The order review's dispense history shows a
+  "Stock issue pending" tag with the refusal text and the attempt count, plus a "Retry issue" button;
+  finalizing a dispense that came back pending toasts the refusal instead of "dispensed"; the queue
+  board card carries the same tag and action (`stockIssuePendingDispenseId` on the queue item and the
+  board card); and `/reports/dispense-issue-reconciliation` is the report screen. en/ar throughout.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{Dispense,DispenseStatus}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Dispensing/DispenseFeature.cs`;
+  `.../Features/Pharmacy/Orders/{PharmacyQueueFeature,PharmacyQueueBoardFeature}.cs`;
+  `.../Features/Reports/ReportsHub.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyDispensingController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/{RetryStockIssueTests,DispensingPipelineTests}.cs`;
+  `frontend/his-pharmacy/src/app/queue/{queue.models.ts,queue.service.ts,order-review.page.ts,queue-board.page.ts}`,
+  `frontend/his-pharmacy/src/app/reports/dispense-issue-reconciliation.page.{ts,scss}`,
+  `frontend/his-pharmacy/src/app/app.routes.ts`, `frontend/his-pharmacy/public/i18n/{en,ar}.json`.
+- Migration: `20260920212411_AddDispenseStockIssueAttempts` (two columns on `pharmacy."Dispenses"`).
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter FullyQualifiedName~Pharmacy`
+  248/248 passed; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production
+  --skip-nx-cache` green (54 specs).
+
 ## HIS-074 · Patient-specific stock reservation: hold at verification, convert at dispense, release on cancel/expiry, reserved-for-whom on the panel · 2026-09-20
 
 - **A verified order claims its stock.** `PharmacyReservationService` decides *whether* from the

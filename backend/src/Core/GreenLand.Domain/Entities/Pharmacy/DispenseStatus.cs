@@ -15,6 +15,15 @@ public enum DispenseStatus
     PartiallyFinalized = 5,
     Cancelled = 6,
     Reversed = 7,
+
+    /// <summary>
+    /// The controlled recovery state spec §24 asks for (HIS-075): Inventory refused one or more of the
+    /// lines' issues, the attempt is on record with its reason, the lines that did issue stand, and
+    /// "Retry issue" re-sends the rest under the same idempotency keys. The dispense is not final and
+    /// not dispensed until every line carries an Inventory transaction. Supersedes
+    /// <see cref="FailedStockCommit"/>, which no code path reaches any more.
+    /// </summary>
+    StockIssuePending = 8,
 }
 
 public static class DispenseStatuses

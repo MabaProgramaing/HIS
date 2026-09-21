@@ -254,6 +254,9 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
                       @if (card.stockReservationId) {
                         <p-tag severity="info" [value]="'queue.reserved' | translate" />
                       }
+                      @if (card.stockIssuePendingDispenseId) {
+                        <p-tag severity="danger" [value]="'queue.stockIssuePending' | translate" />
+                      }
                       @if (card.isHighAlert) {
                         <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
                       }
@@ -264,6 +267,17 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
 
                     <div class="board__card-actions">
                       <p-button icon="pi pi-search" [text]="true" size="small" [label]="'queue.review' | translate" [routerLink]="['/queue', card.id]" />
+                      @if (card.stockIssuePendingDispenseId && canDispense()) {
+                        <p-button
+                          icon="pi pi-replay"
+                          [text]="true"
+                          size="small"
+                          severity="danger"
+                          [label]="'queue.retryStockIssue' | translate"
+                          [disabled]="busy()"
+                          (onClick)="retryStockIssue(card.stockIssuePendingDispenseId)"
+                        />
+                      }
                       @if (canProgress()) {
                         @for (target of allowedTargets(card.stage); track target) {
                           <p-button
@@ -306,6 +320,7 @@ export class QueueBoardPage {
   protected readonly canProgress = computed(() => this.permissionService.hasPermission('pharmacy:orders:progress'));
   protected readonly canPrintLabels = computed(() => this.permissionService.hasPermission('pharmacy:dispense:label'));
   protected readonly canSeeStock = computed(() => this.permissionService.hasPermission('pharmacy:stock:read'));
+  protected readonly canDispense = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:dispense'));
 
   protected readonly board = signal<QueueBoard | null>(null);
   protected readonly loading = signal(false);
@@ -399,6 +414,26 @@ export class QueueBoardPage {
   protected selectedCards(): QueueBoardCard[] {
     const ids = this.selectedIds();
     return this.columns().flatMap((c) => c.cards).filter((c) => ids.has(c.id));
+  }
+
+  /** Re-sends a refused dispense's unissued lines to Inventory (HIS-075); the board reloads either way. */
+  protected retryStockIssue(dispenseId: string): void {
+    this.busy.set(true);
+    this.queueService.retryStockIssue(dispenseId).subscribe({
+      next: (dispense) => {
+        this.busy.set(false);
+        if (dispense.status === 'StockIssuePending') {
+          this.toastService.warning(this.translate.instant('review.stockIssuePendingToast', { error: dispense.stockCommitError ?? '' }));
+        } else {
+          this.toastService.success(this.translate.instant('review.stockIssueRetried'));
+        }
+        this.load(true);
+      },
+      error: (error: { message?: string }) => {
+        this.busy.set(false);
+        this.toastService.error(error?.message || this.translate.instant('review.stockIssueRetryError'));
+      },
+    });
   }
 
   protected move(ids: string[], target: QueueStage): void {

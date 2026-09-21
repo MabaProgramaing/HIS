@@ -42,7 +42,9 @@ public sealed record PharmacyQueueItemDto(
     bool RequiresFormularyApproval,
     bool IsVerifiedForCurrentVersion,
     int OpenClarificationCount,
-    string? Instructions);
+    string? Instructions,
+    /* HIS-075: a dispense of this order that Inventory refused and that awaits "Retry issue". */
+    Guid? StockIssuePendingDispenseId = null);
 
 // ---- Shared projection -----------------------------------------------------------------------
 
@@ -86,6 +88,10 @@ internal static class PharmacyQueueProjection
                          && (v.Outcome == VerificationOutcome.Verified || v.Outcome == VerificationOutcome.VerifiedWithIntervention)),
                 OpenClarifications = dbContext.PrescriberClarifications
                     .Count(c => c.PharmacyOrderId == o.Id && c.Status == ClarificationStatus.Open),
+                StockIssuePendingDispenseId = dbContext.Dispenses
+                    .Where(d => d.PharmacyOrderId == o.Id && d.Status == DispenseStatus.StockIssuePending)
+                    .Select(d => (Guid?)d.Id)
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
@@ -120,7 +126,8 @@ internal static class PharmacyQueueProjection
             r.Formulary?.RequiresApproval ?? false,
             r.IsVerified,
             r.OpenClarifications,
-            r.Order.Instructions)).ToList();
+            r.Order.Instructions,
+            r.StockIssuePendingDispenseId)).ToList();
     }
 }
 

@@ -381,7 +381,9 @@
     "view": "عرض قائمة الانتظار",
     "viewBoard": "لوحة",
     "viewTable": "جدول",
-    "reserved": "مخزون محجوز"
+    "reserved": "مخزون محجوز",
+    "stockIssuePending": "إخراج المخزون معلّق",
+    "retryStockIssue": "إعادة محاولة الإخراج"
   },
   "review": {
     "title": "مراجعة الطلب",
@@ -505,7 +507,13 @@
     "lotOverrideReason": "السبب",
     "lotOverrideComment": "تعليق (اختياري)",
     "confirmLotOverride": "استخدام هذه الدفعة",
-    "reserved": "مخزون محجوز: {{quantity}}"
+    "reserved": "مخزون محجوز: {{quantity}}",
+    "stockIssuePending": "إخراج المخزون معلّق",
+    "stockIssueAttempts": "{{count}} محاولة",
+    "retryStockIssue": "إعادة محاولة الإخراج",
+    "stockIssuePendingToast": "رفض المخزون عملية الإخراج: {{error}}. الصرف مسجّل ويمكن إعادة المحاولة.",
+    "stockIssueRetried": "تم إخراج المخزون؛ اكتمل الصرف.",
+    "stockIssueRetryError": "تعذّرت إعادة محاولة إخراج المخزون."
   },
   "fulfilment": {
     "title": "الإنجاز",
@@ -1454,5 +1462,22 @@
     "savedToast": "تم حفظ السياسة.",
     "saveError": "تعذّر حفظ السياسة.",
     "loadError": "تعذّر تحميل السياسات."
+  },
+  "reconciliation": {
+    "title": "المصروف مقابل المُخرَج من المخزون",
+    "subtitle": "سطور الصرف التي يغيب إخراجها من المخزون، أو لا أثر لها في السجل، أو تختلف كميتها.",
+    "allLocations": "كل المواقع",
+    "patient": "المريض",
+    "dispensed": "المصروف",
+    "issued": "المُخرَج",
+    "kind": "نوع الفرق",
+    "kinds": {
+      "MissingIssue": "لا إخراج مسجّل",
+      "QuantityMismatch": "الكمية مختلفة",
+      "IssueNotFound": "قيد السجل مفقود"
+    },
+    "clean": "كل سطور الصرف في هذه الفترة لها إخراج من المخزون.",
+    "prompt": "اختر فترة وشغّل التقرير.",
+    "loadError": "تعذّر تحميل تقرير المطابقة."
   }
 }

@@ -5,6 +5,7 @@ import {
   CycleFillManifest,
   CycleFillProposal,
   Dispense,
+  DispenseIssueDiscrepancy,
   DispenseLabelSheet,
   DispenseReversal,
   ExecuteCycleFillRequest,
@@ -201,6 +202,21 @@ export class QueueService {
 
   finalizeDispense(request: FinalizeDispenseRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/dispenses', request, idempotencyKey);
+  }
+
+  /** Sends the unissued lines of a StockIssuePending dispense to Inventory again under the same keys (HIS-075). */
+  retryStockIssue(dispenseId: string): Observable<Dispense> {
+    return this.apiClient.post<Dispense>(`/pharmacy/dispenses/${dispenseId}/retry-stock-issue`, {});
+  }
+
+  /** Dispensed-versus-issued reconciliation (spec §8.1; HIS-075). */
+  issueReconciliation(options: { from?: string | null; to?: string | null; pharmacyLocationId?: string | null; limit?: number } = {}): Observable<DispenseIssueDiscrepancy[]> {
+    return this.apiClient.get<DispenseIssueDiscrepancy[]>('/pharmacy/dispenses/issue-reconciliation', {
+      from: options.from ?? undefined,
+      to: options.to ?? undefined,
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      limit: options.limit ?? undefined,
+    });
   }
 
   markDelivered(dispenseId: string, receivedByUserId: string, notes: string | null): Observable<void> {

@@ -123,7 +123,7 @@ public class DispensingPipelineTests : IDisposable
     }
 
     [Fact]
-    public async Task Finalize_MoreThanIsOnHand_IsRefusedAndNothingIsCommitted()
+    public async Task Finalize_MoreThanIsOnHand_LeavesTheDispensePendingAndCommitsNothing()
     {
         var world = await BuildWorldAsync(onHandQuantity: 5m);
         await VerifyAsync(world);
@@ -132,8 +132,16 @@ public class DispensingPipelineTests : IDisposable
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
-        Assert.True(result.IsFailure);
-        Assert.Equal("Stock.InsufficientStock", result.FirstError.Code);
+        // Since HIS-075 a refusal by Inventory is not a failure of the command: rolling the
+        // transaction back would throw the dispense away along with the reason it was refused.
+        // The dispense is recorded, pending, with the refusal on it, and "Retry issue" re-sends it.
+        Assert.True(result.IsSuccess);
+
+        var dispense = await _fixture.DbContext.Dispenses.AsNoTracking().SingleAsync(d => d.Id == result.Value);
+
+        Assert.Equal(DispenseStatus.StockIssuePending, dispense.Status);
+        Assert.Contains("Stock.InsufficientStock", dispense.StockCommitError);
+        Assert.Equal(1, dispense.StockIssueAttemptCount);
 
         var issued = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
             .AnyAsync(t => t.Type == InventoryTransactionType.Issue);

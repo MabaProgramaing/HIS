@@ -381,7 +381,9 @@
     "view": "Queue view",
     "viewBoard": "Board",
     "viewTable": "Table",
-    "reserved": "Stock held"
+    "reserved": "Stock held",
+    "stockIssuePending": "Stock issue pending",
+    "retryStockIssue": "Retry issue"
   },
   "review": {
     "title": "Order review",
@@ -505,7 +507,13 @@
     "lotOverrideReason": "Reason",
     "lotOverrideComment": "Comment (optional)",
     "confirmLotOverride": "Use this lot",
-    "reserved": "Stock held: {{quantity}}"
+    "reserved": "Stock held: {{quantity}}",
+    "stockIssuePending": "Stock issue pending",
+    "stockIssueAttempts": "{{count}} attempt(s)",
+    "retryStockIssue": "Retry issue",
+    "stockIssuePendingToast": "Inventory refused the stock issue: {{error}}. The dispense is on record and can be retried.",
+    "stockIssueRetried": "The stock was issued; the dispense is finalized.",
+    "stockIssueRetryError": "The stock issue could not be retried."
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -1454,5 +1462,22 @@
     "savedToast": "Policy saved.",
     "saveError": "Could not save the policy.",
     "loadError": "Could not load the policies."
+  },
+  "reconciliation": {
+    "title": "Dispensed vs issued",
+    "subtitle": "Dispense lines whose Inventory issue is missing, absent from the ledger, or of a different quantity.",
+    "allLocations": "All locations",
+    "patient": "Patient",
+    "dispensed": "Dispensed",
+    "issued": "Issued",
+    "kind": "Discrepancy",
+    "kinds": {
+      "MissingIssue": "No issue recorded",
+      "QuantityMismatch": "Quantity differs",
+      "IssueNotFound": "Ledger entry missing"
+    },
+    "clean": "Every dispense line in this window has its Inventory issue.",
+    "prompt": "Choose a window and run the report.",
+    "loadError": "The reconciliation could not be loaded."
   }
 }

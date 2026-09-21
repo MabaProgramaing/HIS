@@ -41,6 +41,11 @@ public sealed class Dispense : AuditableEntity
     /// <summary>Set when the Inventory call failed, so the recovery worklist can explain why (spec §51, §52.5).</summary>
     public string? StockCommitError { get; private set; }
 
+    /// <summary>How many times the stock issue was attempted (the finalize plus every retry) -- the record spec §24 wants of each attempt.</summary>
+    public int StockIssueAttemptCount { get; private set; }
+
+    public DateTimeOffset? LastStockIssueAttemptAt { get; private set; }
+
     /// <summary>The dispense this one reverses, for an append-only correction chain (spec §28).</summary>
     public Guid? ReversalOfDispenseId { get; private set; }
 
@@ -117,9 +122,29 @@ public sealed class Dispense : AuditableEntity
         };
     }
 
-    /// <summary>Marks the dispense as awaiting its Inventory movements. Nothing may be added after this point.</summary>
-    public void BeginStockCommit() => TransitionTo(
-        DispenseStatus.PendingStockCommit, DispenseStatus.Draft, DispenseStatus.FailedStockCommit);
+    /// <summary>Marks the dispense as awaiting its Inventory movements. Nothing may be added after this point. Each call is one attempt.</summary>
+    public void BeginStockCommit(DateTimeOffset? attemptedAt = null)
+    {
+        TransitionTo(DispenseStatus.PendingStockCommit, DispenseStatus.Draft, DispenseStatus.FailedStockCommit, DispenseStatus.StockIssuePending);
+        StockIssueAttemptCount++;
+        LastStockIssueAttemptAt = attemptedAt ?? LastStockIssueAttemptAt;
+    }
+
+    /// <summary>
+    /// Inventory refused at least one line (spec §24; HIS-075): the dispense stays on record, not
+    /// final, with the refusal, until a retry issues the rest. Lines that already issued keep their
+    /// transactions -- the ledger does not un-move stock because a later line was short.
+    /// </summary>
+    public void MarkStockIssuePending(string error)
+    {
+        if (Status is not DispenseStatus.PendingStockCommit)
+            throw new InvalidOperationException($"A dispense in status '{Status}' cannot be left pending a stock issue.");
+
+        Status = DispenseStatus.StockIssuePending;
+        StockCommitError = string.IsNullOrWhiteSpace(error) ? "Stock issue refused." : error.Trim();
+    }
+
+    public bool IsStockIssuePending => Status is DispenseStatus.StockIssuePending;
 
     /// <summary>
     /// Completes the dispense once every line carries an Inventory transaction id.
@@ -189,7 +214,7 @@ public sealed class Dispense : AuditableEntity
     /// <summary>Abandons a dispense that never moved stock.</summary>
     public void Cancel()
     {
-        if (Status is not (DispenseStatus.Draft or DispenseStatus.FailedStockCommit))
+        if (Status is not (DispenseStatus.Draft or DispenseStatus.FailedStockCommit or DispenseStatus.StockIssuePending))
             throw new InvalidOperationException($"A dispense in status '{Status}' cannot be cancelled.");
 
         Status = DispenseStatus.Cancelled;

@@ -53,6 +53,8 @@ export interface PharmacyQueueItem {
   /** The Inventory hold placed at verification (HIS-074), while it lives. */
   stockReservationId: string | null;
   reservedStockQuantity: number | null;
+  /** A dispense of this order that Inventory refused and that awaits "Retry issue" (HIS-075). */
+  stockIssuePendingDispenseId: string | null;
   pharmacyLocationId: string | null;
   pharmacyLocationName: string | null;
   isControlled: boolean;
@@ -266,7 +268,9 @@ export type DispenseStatus =
   | 'Finalized'
   | 'PartiallyFinalized'
   | 'Cancelled'
-  | 'Reversed';
+  | 'Reversed'
+  /** Inventory refused a line; the attempt is on record and "Retry issue" re-sends the rest (HIS-075). */
+  | 'StockIssuePending';
 
 export interface DispensableLot {
   stockLotId: string;
@@ -369,6 +373,8 @@ export interface Dispense {
   finalizedAt: string | null;
   notes: string | null;
   stockCommitError: string | null;
+  stockIssueAttemptCount: number;
+  lastStockIssueAttemptAt: string | null;
   reversalOfDispenseId: string | null;
   reversedAt: string | null;
   reversedByUserId: string | null;
@@ -801,6 +807,36 @@ export interface QueueBoardCard {
   remainingQuantity: number | null;
   /** The Inventory hold placed at verification (HIS-074), while it lives. */
   stockReservationId: string | null;
+  /** A dispense of this order that Inventory refused and that awaits "Retry issue" (HIS-075). */
+  stockIssuePendingDispenseId: string | null;
+}
+
+export type DispenseIssueDiscrepancyKind = 'MissingIssue' | 'QuantityMismatch' | 'IssueNotFound';
+
+/** One dispense line whose Inventory issue is missing, absent from the ledger, or of a different quantity (spec §8.1; HIS-075). */
+export interface DispenseIssueDiscrepancy {
+  dispenseId: string;
+  dispenseNumber: string;
+  dispenseStatus: DispenseStatus;
+  dispenseCreatedAt: string;
+  pharmacyOrderId: string | null;
+  patientId: string;
+  patientName: string;
+  pharmacyLocationId: string;
+  locationName: string;
+  dispenseLineId: string;
+  medicationProductId: string;
+  productCode: string;
+  brandNameEn: string;
+  medicationGenericName: string;
+  dispensedQuantity: number;
+  dispensedStockQuantity: number | null;
+  inventoryTransactionId: string | null;
+  issuedQuantity: number | null;
+  kind: DispenseIssueDiscrepancyKind;
+  stockCommitError: string | null;
+  stockIssueAttemptCount: number;
+  lastStockIssueAttemptAt: string | null;
 }
 
 export interface QueueBoardStage {

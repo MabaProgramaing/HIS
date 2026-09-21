@@ -125,6 +125,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
       },
       {
+        path: 'reports/dispense-issue-reconciliation',
+        loadComponent: () =>
+          import('./reports/dispense-issue-reconciliation.page').then((m) => m.DispenseIssueReconciliationPage),
+      },
+      {
         path: 'settings/dispensing',
         loadComponent: () => import('./settings/dispensing-policies.page').then((m) => m.DispensingPoliciesPage),
       },
