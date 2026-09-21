@@ -36056,6 +36056,81 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("PharmacyOrders", "pharmacy");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyPermissionSuspension", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AppUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("CredentialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LiftNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset?>("LiftedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LiftedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CredentialId");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("LiftedByUserId");
+
+                    b.HasIndex("AppUserId", "LiftedAt", "EffectiveFrom");
+
+                    b.ToTable("PharmacyPermissionSuspensions", "pharmacy");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyReconciliationItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -47471,6 +47546,30 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.PharmacyOrder", null)
                         .WithMany()
                         .HasForeignKey("SupersedesPharmacyOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Pharmacy.PharmacyPermissionSuspension", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Credential", null)
+                        .WithMany()
+                        .HasForeignKey("CredentialId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("LiftedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

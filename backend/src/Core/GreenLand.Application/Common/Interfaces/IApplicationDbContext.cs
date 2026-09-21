@@ -919,6 +919,8 @@ public interface IApplicationDbContext
 
     DbSet<SubstitutionAcknowledgement> SubstitutionAcknowledgements { get; }
 
+    DbSet<PharmacyPermissionSuspension> PharmacyPermissionSuspensions { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

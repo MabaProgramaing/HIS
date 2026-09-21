@@ -3,6 +3,56 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-098 · A licence, not a job title, is what makes dispensing lawful · 2026-09-22
+
+- **Permissions never asked whether the person still held a licence.** HR has known all along —
+  `Credential`, its category and its verification status — and pharmacy never looked. Verification and
+  dispensing now check, at the moment of the act rather than at login, because a licence can expire
+  between the two.
+- **The date beats the status nobody updated.** A licence marked Verified whose expiry passed last
+  week does not permit work. That case — the record HR has not touched since it lapsed — is the one
+  this gate exists for.
+- **Effective-dated, so a late notice still covers the lapse.** An expiry event that arrives three
+  days after the expiry raises a suspension dated from the **expiry**, not from the day the message
+  was processed. The alternative quietly blesses three days of work nobody was licensed for.
+- **Expiring is a warning, not a block.** Stopping a pharmacist a month before their licence runs out
+  is its own kind of harm. The board shows the month; the gate lets them work.
+- **Two things deliberately do not block.** A user with no HR employee record, and an employee with
+  no licence on file. Pharmacy does not own the employment register, and refusing everybody HR has
+  not linked yet would stop the pharmacy working on the morning this deploys. Both appear on the
+  credentials board, so the gap gets closed rather than hidden.
+- **Only a licence gates.** A degree and a BLS card are real credentials and neither is what makes
+  dispensing lawful, so only `ProfessionalLicense` is consulted.
+- **A suspension is lifted with a reason, and a bad licence is not lifted here at all** — that is
+  fixed in HR. A block removed with no explanation is the audit question nobody can answer a year later.
+- **The other half of this task was not built, and that is the finding.** §41 asks for payer
+  authorization status on the order. **There is no patient coverage, payer, claim or prior-authorization
+  model anywhere in this codebase** — verified by search, not assumed: Billing's 74 entities are a
+  general ledger (Account, Accrual, Bank\*, Budget…), and the only `Insurance*` entities in the whole
+  domain are HR's `InsuranceEnrollment`, `InsurancePlan` and `InsuranceProvider`, which are **employee
+  benefits** — the hospital's staff health cover. Putting those on a patient's pharmacy order would be
+  wrong and a privacy breach. So nothing ships for it: no placeholder field, no "authorization:
+  unknown" badge, no stub entity. A screen that shows an authorization status the system cannot know
+  is worse than one that does not mention authorization. The missing model is a module, not a task.
+
+Backend: new `Domain/Entities/Pharmacy/PharmacyCredentialGate.cs` (`PharmacyPermissionSuspension`,
+`PharmacySuspensionReason`, and the `PharmacyCredentialRules` pure functions); new
+`Application/Features/Pharmacy/Credentials/PharmacyCredentialFeature.cs` (the gate, the board, the
+two HR event handlers, suspend and lift); `Features/Pharmacy/Verification/VerificationFeature.cs` and
+`Dispensing/DispenseFeature.cs` (the gate at both acts); new
+`Persistence/Configurations/Pharmacy/PharmacyPermissionSuspensionConfiguration.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (`pharmacy:credentials:read`, `pharmacy:credentials:govern`);
+new `API/Controllers/Pharmacy/PharmacyCredentialsController.cs`; tests. Migration
+`20260921205229_AddPharmacyCredentialGating`.
+
+Frontend: new `his-pharmacy/src/app/credentials/*` (models with the board's three states, service,
+page, spec); `shared/pharmacy-nav.component.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~BillingAuthorization|FullyQualifiedName~PharmacistCredential"`
+13/13, the whole `~Pharmacy` suite 491/491, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (100 specs).
+
 ## HIS-097 · Substitution rules: what the hospital allows, and an agreement somebody actually gave · 2026-09-21
 
 - **A behaviour change worth reading twice.** Naming a user in `SubstitutionApprovedByUserId` no

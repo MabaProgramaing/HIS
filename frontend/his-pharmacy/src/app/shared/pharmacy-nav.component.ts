@@ -95,6 +95,7 @@ export class PharmacyNavComponent {
     { key: 'nav.formulary', icon: 'pi-verified', routerLink: '/formulary' },
     { key: 'nav.alternatives', icon: 'pi-arrow-right-arrow-left', routerLink: '/alternatives' },
     { key: 'nav.substitutionRules', icon: 'pi-sliders-v', routerLink: '/settings/substitution' },
+    { key: 'nav.credentials', icon: 'pi-id-card', routerLink: '/settings/credentials' },
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },

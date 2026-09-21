@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.Credentials;
 using GreenLand.Application.Features.Pharmacy.HighAlert;
 using GreenLand.Application.Features.Pharmacy.Outpatient;
 using GreenLand.Application.Features.Pharmacy.Substitution;
@@ -373,6 +374,14 @@ public sealed class FinalizeDispenseCommandHandler(
     {
         if (currentUser.UserId is not { } pharmacistId)
             return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        // Same gate as verification (spec §42; HIS-098): the licence is what makes the act lawful.
+        if (await PharmacyCredentialGate.CheckAsync(
+                dbContext, pharmacistId, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), cancellationToken)
+            is { } credentialBlock)
+        {
+            return Result.Failure<Guid>(credentialBlock);
+        }
 
         var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
 

@@ -36,6 +36,7 @@
     "formulary": "Formulary",
     "alternatives": "Alternatives",
     "substitutionRules": "Substitution rules",
+    "credentials": "Who may dispense",
     "locations": "Pharmacy locations",
     "searchPlaceholder": "Search menu",
     "searchNoResults": "No matching pages",
@@ -2449,6 +2450,38 @@
       "Pending": "Waiting",
       "Acknowledged": "Agreed",
       "Declined": "Declined"
+    }
+  },
+  "credentials": {
+    "title": "Who may dispense",
+    "subtitle": "A permission says what a job title may do. A licence says whether this person still may.",
+    "notice": "Read from HR. An expiring licence is a month’s warning, not a block. A licence HR has not recorded does not block either — it is a gap somebody should close.",
+    "blockedOnly": "Show only who is blocked",
+    "person": "Pharmacist",
+    "licence": "Licence",
+    "expiry": "Expires",
+    "noLicence": "None on file",
+    "empty": "Nobody holds pharmacy verification permissions.",
+    "suspend": "Suspend",
+    "suspendReason": "Why are they suspended?",
+    "suspended": "Suspended from pharmacy work.",
+    "lift": "Lift",
+    "liftReason": "Why is the block being lifted?",
+    "lifted": "Suspension lifted.",
+    "fixInHr": "Fixed in HR",
+    "loadFailed": "The credentials board could not be loaded.",
+    "saveFailed": "The change could not be saved.",
+    "states": {
+      "blocked": "Blocked",
+      "expiring": "Expiring",
+      "missing": "No licence on file",
+      "clear": "Clear"
+    },
+    "reasons": {
+      "CredentialExpired": "Licence expired or unverified",
+      "CredentialWithdrawn": "Licence suspended or revoked",
+      "EmploymentEnded": "Employment ended",
+      "Manual": "Suspended by a manager"
     }
   }
 }

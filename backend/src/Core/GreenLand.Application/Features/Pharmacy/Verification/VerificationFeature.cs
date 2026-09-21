@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Pharmacy.Authorization;
 using GreenLand.Application.Features.Pharmacy.Cds;
+using GreenLand.Application.Features.Pharmacy.Credentials;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.DoseSafety;
 using GreenLand.Application.Features.Pharmacy.Routing;
@@ -506,6 +507,15 @@ public sealed class VerifyPharmacyOrderCommandHandler(
     {
         if (currentUser.UserId is not { } pharmacistId)
             return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        // A licence, not a job title, is what makes verifying lawful (spec §42; HIS-098). Checked at
+        // the act rather than at login, because a licence can expire between the two.
+        if (await PharmacyCredentialGate.CheckAsync(
+                dbContext, pharmacistId, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), cancellationToken)
+            is { } credentialBlock)
+        {
+            return Result.Failure<Guid>(credentialBlock);
+        }
 
         var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
 
