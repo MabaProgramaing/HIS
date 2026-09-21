@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-090 · Controlled-drug custody completion: an authorization matrix the register enforces, a destruction chain with two witnesses, and an audit that records reads · 2026-09-21
+
+- **A matrix, not a permission.** `pharmacy:controlled:*` answers "may this person use the
+  controlled-drug screens". It cannot answer "is this person authorized for schedule II at the
+  theatre satellite this month", which is what a regulator asks and where a diversion investigation
+  starts. `ControlledAuthorization` is role × location × schedule × dates; answering the same
+  question with permissions would mean a permission per location per schedule.
+- **Enforced at the one place every register write passes through.** `ControlledDrugRegistrar` now
+  returns a `Result`, checks the matrix before it posts anything, and every caller — dispense,
+  dispense reversal, return, floor-stock issue, kit consumption — stops on a refusal. A gate on the
+  screens is a gate with an endpoint around it, and a partial post followed by a failure would be
+  worse than either.
+- **An empty matrix authorizes everyone, and says so on the screen.** This ships into hospitals that
+  are already running; a feature that locks the controlled cupboard on the morning it deploys is a
+  feature that gets reverted at two a.m. It binds from the moment somebody grants the first row.
+- **The destruction chain is three states because the gap between them is real.** Collected → held in
+  the destruction store → destroyed. Stock collected for destruction has left the working shelf and
+  has not been destroyed; without that state it is either still counted where it no longer is, or
+  written off while it is still in the building. Collection is what moves the stock in Inventory —
+  into quarantine, which is precisely "exists, nobody may use it" — and the register records a
+  transfer out, not a destruction that has not happened.
+- **Two witnesses, not one signature twice.** The collection witness saw it leave the shelf; the
+  destruction witness watched it happen. One person who collected a drug and later says it was
+  destroyed is the exact gap the chain exists to close, so the destruction refuses a witness who is
+  the collector. The method is coded (a regulator counts methods) and the certificate reference is
+  recorded.
+- **Corrections still never edit.** The register had no mutator for a posted quantity before this
+  task and still has none; a correction is a `ReversalAdjustment` that names the entry it reverses,
+  and one that does not name it is refused. That is now covered by a test rather than only by a
+  comment.
+- **The audit records reads.** An export is not a mutation, so the ordinary action audit never sees
+  it — and an export is the event an investigation wants: who pulled the whole register for last
+  March, how many rows, in what format. `ControlledAccessRecord` records exports and patient-history
+  views, written by the handler that serves them rather than by the client reporting itself, and
+  exporting takes its own permission because it is a disclosure decision, not a read.
+- **The custody chain names both parties.** `CounterpartyUserId` on a register entry, and
+  `ReturnedByUserId` on a pharmacy return: a chain with one name per link records who moved the
+  stock and not who they moved it to or from.
+- **Screens.** A custody page with the matrix, the destruction chain and the access log; an Export
+  button on the register page where the location, product and period are already chosen.
+- **Files.** `Domain/Entities/Pharmacy/{ControlledCustody,ControlledDrugRegisterEntry,PharmacyReturn}.cs`;
+  `Application/Features/Pharmacy/ControlledDrugs/{ControlledAuthorizationFeature,ControlledDestructionFeature,ControlledAccessAuditFeature,ControlledDrugRegistrar}.cs`;
+  the five registrar callers; `Persistence/Configurations/Pharmacy/{ControlledCustodyConfigurations,ControlledDrugConfigurations}.cs`;
+  `Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`; `API/Controllers/Pharmacy/ControlledCustodyController.cs`;
+  `frontend/his-pharmacy/src/app/controlled/*`, en/ar catalogues.
+  Migration `20260921170210_AddControlledCustodyChain`.
+- **Permissions.** `pharmacy:controlled:authorize`, `pharmacy:controlled:destroy`,
+  `pharmacy:controlled:export`.
+- **Verified.** Release build clean; no pending model changes; `~Controlled` green at 36; whole
+  `~Pharmacy` filter green at 395; `nx run-many -t lint test build -p his-pharmacy` green.
+- **Not built, deliberately.** The destruction does not post the Inventory write-off itself: the
+  collection posts the quarantine leg that takes the quantity out of dispensable stock, and the
+  physical write-off stays Inventory's own disposal command — adding a disposal method to
+  `IInventoryStockGateway` is an Inventory change this task did not make, and pharmacy writing off
+  ledger quantity by itself is what that boundary exists to prevent. The certificate is a reference
+  string until HIS-092's attachment store exists. The custody screens read: granting an
+  authorization, collecting, holding and destroying all have endpoints, permissions and tests, but no
+  form yet, so today they are API-level actions. A ward return with no originating dispense still has
+  no path — the return flow requires one, and the returning nurse is now recorded on the returns that
+  do.
+
 ## HIS-089 · Antimicrobial stewardship: a rounds worklist that names one question per patient, courses that survive an amended order, and a gate that is a stewardship decision rather than a formulary one · 2026-09-21
 
 - **A course, not an order.** `AntimicrobialCourse` holds the clinical context §23 asks for —

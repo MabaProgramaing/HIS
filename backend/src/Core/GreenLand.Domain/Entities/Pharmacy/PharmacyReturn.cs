@@ -32,6 +32,13 @@ public sealed class PharmacyReturn : AuditableEntity
     /// </summary>
     public Guid? WitnessUserId { get; private set; }
 
+    /// <summary>
+    /// The nurse or patient representative who handed the medication back (spec §22; HIS-090).
+    /// <see cref="ReceivedByUserId"/> is the pharmacy side of the same handover; a custody record
+    /// that names only the receiving pharmacist cannot say where the quantity came from.
+    /// </summary>
+    public Guid? ReturnedByUserId { get; private set; }
+
     /// <summary>Coded return reason ("reason-pharmacy-return" catalog, structured-data policy).</summary>
     public Guid? ReasonItemId { get; private set; }
 
@@ -101,6 +108,9 @@ public sealed class PharmacyReturn : AuditableEntity
 
         Status = PharmacyReturnStatus.PendingStockCommit;
     }
+
+    /// <summary>Names the person who handed the medication back (HIS-090).</summary>
+    public void SetReturnedBy(Guid? returnedByUserId) => ReturnedByUserId = returnedByUserId;
 
     public void CompleteStockCommit(DateTimeOffset completedAt)
     {

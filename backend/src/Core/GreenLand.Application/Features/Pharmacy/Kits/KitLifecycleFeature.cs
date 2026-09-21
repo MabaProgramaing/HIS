@@ -364,7 +364,7 @@ public sealed class ReconcileKitCommandHandler(
 
         if (used.Count > 0)
         {
-            await controlledDrugRegistrar.RecordKitConsumptionAsync(
+            var registered = await controlledDrugRegistrar.RecordKitConsumptionAsync(
                 kit.PharmacyLocationId,
                 kit.PatientId,
                 kit.ProcedureReference,
@@ -373,6 +373,9 @@ public sealed class ReconcileKitCommandHandler(
                 request.WitnessUserId,
                 clock.UtcNow,
                 cancellationToken);
+
+            if (registered.IsFailure)
+                return Result.Failure<Guid>(registered.FirstError);
         }
 
         kit.ClearConsumedComponents();

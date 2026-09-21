@@ -172,6 +172,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./cds/cds-rules.page').then((m) => m.CdsRulesPage),
       },
       {
+        path: 'controlled/custody',
+        loadComponent: () =>
+          import('./controlled/controlled-custody.page').then((m) => m.ControlledCustodyPage),
+      },
+      {
         path: 'stewardship',
         loadComponent: () => import('./stewardship/stewardship.page').then((m) => m.StewardshipPage),
       },

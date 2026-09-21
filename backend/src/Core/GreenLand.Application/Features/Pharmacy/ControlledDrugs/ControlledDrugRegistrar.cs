@@ -1,8 +1,17 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Pharmacy;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+
+/// <summary>
+/// Thrown when the custody matrix refuses a register write from inside a pipeline stage that has no
+/// way to return a failure (HIS-090). Caught by the dispense handler and turned into a refusal --
+/// the alternative, letting the stage report success, would move controlled stock with nothing in
+/// the register to account for it.
+/// </summary>
+public sealed class ControlledCustodyRefusedException(string message) : Exception(message);
 
 /// <summary>
 /// Keeps the perpetual controlled-drug register in step with dispensing and returns (spec §22).
@@ -18,7 +27,7 @@ namespace GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 public interface IControlledDrugRegistrar
 {
     /// <summary>Posts issue entries for whichever dispensed lines are controlled. Returns how many were posted.</summary>
-    Task<int> RecordDispenseAsync(
+    Task<Result<int>> RecordDispenseAsync(
         Guid pharmacyLocationId,
         Guid? patientId,
         Guid pharmacyOrderId,
@@ -34,7 +43,7 @@ public interface IControlledDrugRegistrar
     /// door: stock that leaves the pharmacy for a trolley is still the pharmacy's to account for
     /// until the ward's signature is on it. Returns how many were posted.
     /// </summary>
-    Task<int> RecordFloorStockIssueAsync(
+    Task<Result<int>> RecordFloorStockIssueAsync(
         Guid pharmacyLocationId,
         Guid wardId,
         IReadOnlyList<FloorStockReplenishmentLine> lines,
@@ -48,7 +57,7 @@ public interface IControlledDrugRegistrar
     /// spec §14, §22). The stock left the shelf when the kit was assembled; this is the entry that
     /// says where it went, against the patient and the procedure. Returns how many were posted.
     /// </summary>
-    Task<int> RecordKitConsumptionAsync(
+    Task<Result<int>> RecordKitConsumptionAsync(
         Guid pharmacyLocationId,
         Guid? patientId,
         string? procedureReference,
@@ -59,20 +68,21 @@ public interface IControlledDrugRegistrar
         CancellationToken cancellationToken);
 
     /// <summary>Posts return, waste and quarantine entries for whichever returned lines are controlled.</summary>
-    Task<int> RecordReturnAsync(
+    Task<Result<int>> RecordReturnAsync(
         Guid pharmacyLocationId,
         IReadOnlyList<PharmacyReturnLine> lines,
         Guid performedByUserId,
         Guid? witnessUserId,
         DateTimeOffset occurredAt,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? returnedByUserId = null);
 
     /// <summary>
     /// Posts the custody entries for a dispense reversed as a correction (HIS-056): quantity back
     /// into the pharmacy's holding, each entry linked to the issue it undoes. Controlled lines only;
     /// returns how many were posted.
     /// </summary>
-    Task<int> RecordDispenseReversalAsync(
+    Task<Result<int>> RecordDispenseReversalAsync(
         Guid pharmacyLocationId,
         IReadOnlyList<DispenseLine> lines,
         IReadOnlyDictionary<Guid, Guid> reversalTransactionsByLine,
@@ -84,7 +94,7 @@ public interface IControlledDrugRegistrar
 
 public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : IControlledDrugRegistrar
 {
-    public async Task<int> RecordDispenseAsync(
+    public async Task<Result<int>> RecordDispenseAsync(
         Guid pharmacyLocationId,
         Guid? patientId,
         Guid pharmacyOrderId,
@@ -95,6 +105,11 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
         CancellationToken cancellationToken)
     {
         var controlled = await ControlledConceptsAsync(lines.Select(l => l.MedicationConceptId), cancellationToken);
+
+        var authorized = await EnsureAuthorizedAsync(pharmacyLocationId, controlled, performedByUserId, occurredAt, cancellationToken);
+
+        if (authorized.IsFailure)
+            return Result.Failure<int>(authorized.FirstError);
 
         var posted = 0;
 
@@ -120,10 +135,10 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
             posted++;
         }
 
-        return posted;
+        return Result.Success(posted);
     }
 
-    public async Task<int> RecordFloorStockIssueAsync(
+    public async Task<Result<int>> RecordFloorStockIssueAsync(
         Guid pharmacyLocationId,
         Guid wardId,
         IReadOnlyList<FloorStockReplenishmentLine> lines,
@@ -133,7 +148,7 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
         CancellationToken cancellationToken)
     {
         if (lines.Count == 0)
-            return 0;
+            return Result.Success(0);
 
         var productIds = lines.Select(l => l.MedicationProductId).Distinct().ToList();
 
@@ -144,6 +159,11 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
 
         var conceptByProduct = products.ToDictionary(p => p.Id, p => p.MedicationConceptId);
         var controlled = await ControlledConceptsAsync(conceptByProduct.Values, cancellationToken);
+
+        var authorized = await EnsureAuthorizedAsync(pharmacyLocationId, controlled, performedByUserId, occurredAt, cancellationToken);
+
+        if (authorized.IsFailure)
+            return Result.Failure<int>(authorized.FirstError);
 
         var posted = 0;
 
@@ -168,10 +188,10 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
             posted++;
         }
 
-        return posted;
+        return Result.Success(posted);
     }
 
-    public async Task<int> RecordKitConsumptionAsync(
+    public async Task<Result<int>> RecordKitConsumptionAsync(
         Guid pharmacyLocationId,
         Guid? patientId,
         string? procedureReference,
@@ -182,7 +202,7 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
         CancellationToken cancellationToken)
     {
         if (components.Count == 0)
-            return 0;
+            return Result.Success(0);
 
         var productIds = components.Select(c => c.MedicationProductId).Distinct().ToList();
 
@@ -193,6 +213,11 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
 
         var conceptByProduct = products.ToDictionary(p => p.Id, p => p.MedicationConceptId);
         var controlled = await ControlledConceptsAsync(conceptByProduct.Values, cancellationToken);
+
+        var authorized = await EnsureAuthorizedAsync(pharmacyLocationId, controlled, performedByUserId, occurredAt, cancellationToken);
+
+        if (authorized.IsFailure)
+            return Result.Failure<int>(authorized.FirstError);
 
         var posted = 0;
 
@@ -217,18 +242,24 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
             posted++;
         }
 
-        return posted;
+        return Result.Success(posted);
     }
 
-    public async Task<int> RecordReturnAsync(
+    public async Task<Result<int>> RecordReturnAsync(
         Guid pharmacyLocationId,
         IReadOnlyList<PharmacyReturnLine> lines,
         Guid performedByUserId,
         Guid? witnessUserId,
         DateTimeOffset occurredAt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? returnedByUserId = null)
     {
         var controlled = await ControlledConceptsAsync(lines.Select(l => l.MedicationConceptId), cancellationToken);
+
+        var authorized = await EnsureAuthorizedAsync(pharmacyLocationId, controlled, performedByUserId, occurredAt, cancellationToken);
+
+        if (authorized.IsFailure)
+            return Result.Failure<int>(authorized.FirstError);
 
         var posted = 0;
 
@@ -256,15 +287,16 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
                 witnessUserId,
                 pharmacyReturnLineId: line.Id,
                 inventoryTransactionId: line.InventoryTransactionId,
-                reasonItemId: line.DispositionReasonItemId));
+                reasonItemId: line.DispositionReasonItemId,
+                counterpartyUserId: returnedByUserId));
 
             posted++;
         }
 
-        return posted;
+        return Result.Success(posted);
     }
 
-    public async Task<int> RecordDispenseReversalAsync(
+    public async Task<Result<int>> RecordDispenseReversalAsync(
         Guid pharmacyLocationId,
         IReadOnlyList<DispenseLine> lines,
         IReadOnlyDictionary<Guid, Guid> reversalTransactionsByLine,
@@ -277,7 +309,14 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
         var controlledLines = lines.Where(l => controlled.Contains(l.MedicationConceptId)).ToList();
 
         if (controlledLines.Count == 0)
-            return 0;
+            return Result.Success(0);
+
+        var authorized = await EnsureAuthorizedAsync(
+            pharmacyLocationId, controlledLines.Select(l => l.MedicationConceptId).Distinct().ToList(),
+            performedByUserId, occurredAt, cancellationToken);
+
+        if (authorized.IsFailure)
+            return Result.Failure<int>(authorized.FirstError);
 
         var lineIds = controlledLines.Select(l => l.Id).ToList();
         var issueEntries = await dbContext.ControlledDrugRegisterEntries.AsNoTracking()
@@ -314,7 +353,46 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
             posted++;
         }
 
-        return posted;
+        return Result.Success(posted);
+    }
+
+    /// <summary>
+    /// The custody gate (spec §22; HIS-090). Checked here because this is the one place every
+    /// register write passes through: a gate on the screens is a gate with an endpoint around it.
+    ///
+    /// An empty matrix authorizes everybody — this ships into hospitals that are already running,
+    /// and a feature that locks the controlled cupboard the moment it deploys is a feature that gets
+    /// reverted at two in the morning. It binds from the moment somebody grants the first row.
+    /// </summary>
+    private async Task<Result> EnsureAuthorizedAsync(
+        Guid pharmacyLocationId,
+        IReadOnlyCollection<Guid> controlledConceptIds,
+        Guid performedByUserId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken)
+    {
+        if (controlledConceptIds.Count == 0)
+            return Result.Success();
+
+        if (!await ControlledAuthorizationGate.IsConfiguredAsync(dbContext, cancellationToken))
+            return Result.Success();
+
+        var onDate = DateOnly.FromDateTime(occurredAt.UtcDateTime);
+
+        foreach (var conceptId in controlledConceptIds)
+        {
+            var schedule = await ControlledAuthorizationGate.ScheduleOfAsync(dbContext, conceptId, cancellationToken);
+
+            if (!await ControlledAuthorizationGate.IsAuthorizedAsync(
+                    dbContext, performedByUserId, pharmacyLocationId, schedule, onDate, cancellationToken))
+            {
+                return Result.Failure(Error.Forbidden(
+                    "ControlledAuthorization.NotAuthorized",
+                    "You are not authorized for controlled drugs of this schedule at this location."));
+            }
+        }
+
+        return Result.Success();
     }
 
     private async Task<HashSet<Guid>> ControlledConceptsAsync(

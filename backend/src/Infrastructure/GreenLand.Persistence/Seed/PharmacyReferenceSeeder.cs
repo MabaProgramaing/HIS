@@ -201,6 +201,15 @@ public static class PharmacyReferenceSeeder
                 ("DISPOSAL", "Disposing of what is left over", "التخلص من المتبقي"),
                 ("WHEN-TO-SEEK-HELP", "When to come back or seek help", "متى يعود أو يطلب المساعدة"),
             }),
+            // A regulator counts destruction methods, so the method is a coded item (spec §22).
+            ("controlled-destruction-method", "Controlled Destruction Methods", "طرق إتلاف المواد الخاضعة للرقابة", new (string, string, string?)[]
+            {
+                ("DENATURING-KIT", "Denaturing kit", "عدة تعطيل الفعالية"),
+                ("INCINERATION", "Incineration by a licensed contractor", "الترميد عبر متعهد مرخص"),
+                ("CHEMICAL-NEUTRALISATION", "Chemical neutralisation", "التعطيل الكيميائي"),
+                ("REGULATOR-COLLECTION", "Collected by the regulator", "تسليم للجهة الرقابية"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
             // §23 counts indications, so the indication is a coded item and never a note. The list
             // is the usual syndromic one a stewardship programme reports by; a hospital adds its own.
             ("antimicrobial-indication", "Antimicrobial Indications", "دواعي استعمال مضادات الميكروبات", new (string, string, string?)[]

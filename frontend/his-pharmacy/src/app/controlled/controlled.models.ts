@@ -116,3 +116,145 @@ export interface RecordReconciliationRequest {
   stockLotId: string | null;
   notes: string | null;
 }
+
+// ---- Custody completion (spec §22, §47; HIS-090) ------------------------------------------------
+
+/** Where a quantity is in the destruction chain. */
+export type ControlledDestructionStatus = 'Collected' | 'HeldInDestructionStore' | 'Destroyed' | 'Cancelled';
+
+/** What somebody did with controlled records — a read that leaves the building is an event too. */
+export type ControlledAccessKind = 'RegisterExport' | 'PatientHistoryView';
+
+/**
+ * One row of the custody matrix. A null location means every location and a null schedule means
+ * every schedule; both null is the enterprise-wide grant a small hospital uses.
+ */
+export interface ControlledAuthorization {
+  id: string;
+  pharmacyLocationId: string | null;
+  pharmacyLocationName: string | null;
+  roleId: string;
+  roleName: string;
+  controlledCategoryItemId: string | null;
+  controlledCategoryName: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  isActive: boolean;
+  notes: string | null;
+}
+
+export interface GrantControlledAuthorizationRequest {
+  roleId: string;
+  effectiveFrom: string;
+  pharmacyLocationId?: string | null;
+  controlledCategoryItemId?: string | null;
+  effectiveTo?: string | null;
+  notes?: string | null;
+}
+
+export interface ControlledDestruction {
+  id: string;
+  pharmacyLocationId: string;
+  pharmacyLocationName: string | null;
+  medicationConceptId: string;
+  medicationName: string;
+  medicationProductId: string;
+  stockLotId: string | null;
+  quantity: number;
+  status: ControlledDestructionStatus;
+  collectedAt: string;
+  collectedByUserId: string;
+  collectedByName: string;
+  collectionWitnessUserId: string;
+  collectionWitnessName: string;
+  heldAt: string | null;
+  destructionStoreReference: string | null;
+  destroyedAt: string | null;
+  destroyedByUserId: string | null;
+  destroyedByName: string | null;
+  destructionWitnessUserId: string | null;
+  destructionWitnessName: string | null;
+  methodItemId: string | null;
+  methodName: string | null;
+  certificateReference: string | null;
+  isWitnessedEndToEnd: boolean;
+  notes: string | null;
+}
+
+export interface CollectForDestructionRequest {
+  pharmacyLocationId: string;
+  medicationProductId: string;
+  quantity: number;
+  witnessUserId: string;
+  reasonItemId: string;
+  stockLotId?: string | null;
+  notes?: string | null;
+}
+
+export interface ControlledAccessRecord {
+  id: string;
+  kind: ControlledAccessKind;
+  userId: string;
+  userName: string;
+  accessedAt: string;
+  pharmacyLocationId: string | null;
+  pharmacyLocationName: string | null;
+  patientId: string | null;
+  patientName: string | null;
+  fromDate: string | null;
+  toDate: string | null;
+  rowCount: number;
+  format: string | null;
+}
+
+export interface ControlledRegisterExport {
+  pharmacyLocationId: string;
+  periodStart: string;
+  periodEnd: string;
+  format: string;
+  rowCount: number;
+  rows: ControlledRegisterExportRow[];
+}
+
+export interface ControlledRegisterExportRow {
+  occurredAt: string;
+  medicationName: string;
+  productName: string | null;
+  lotNumber: string | null;
+  entryType: ControlledRegisterEntryType;
+  quantity: number;
+  performedByName: string;
+  witnessName: string | null;
+  patientName: string | null;
+  reasonName: string | null;
+  notes: string | null;
+}
+
+/** Green once the chain is complete end to end, amber while it is still in the building. */
+export function destructionTone(status: ControlledDestructionStatus): 'success' | 'warn' | 'danger' | 'secondary' {
+  switch (status) {
+    case 'Destroyed':
+      return 'success';
+    case 'Cancelled':
+      return 'secondary';
+    case 'HeldInDestructionStore':
+      return 'warn';
+    default:
+      return 'danger';
+  }
+}
+
+/**
+ * What still has to happen to this quantity. A chain with nothing outstanding says so rather than
+ * repeating its status back at the reader.
+ */
+export function destructionNextStep(destruction: ControlledDestruction): string | null {
+  switch (destruction.status) {
+    case 'Collected':
+      return 'moveToStore';
+    case 'HeldInDestructionStore':
+      return 'destroy';
+    default:
+      return null;
+  }
+}

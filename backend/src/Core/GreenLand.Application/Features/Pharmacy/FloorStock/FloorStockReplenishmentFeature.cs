@@ -227,7 +227,7 @@ public sealed class ConfirmFloorStockReceiptCommandHandler(
         // The custody chain follows the stock onto the ward (spec §22, §38): whichever lines are
         // controlled are posted to the register as IssueToWard, witnessed by the same person who
         // signed at the ward door.
-        await controlledDrugRegistrar.RecordFloorStockIssueAsync(
+        var registered = await controlledDrugRegistrar.RecordFloorStockIssueAsync(
             replenishment.PharmacyLocationId,
             replenishment.WardId,
             [.. replenishment.Lines],
@@ -235,6 +235,9 @@ public sealed class ConfirmFloorStockReceiptCommandHandler(
             replenishment.WitnessUserId,
             clock.UtcNow,
             cancellationToken);
+
+        if (registered.IsFailure)
+            return Result.Failure(registered.FirstError);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

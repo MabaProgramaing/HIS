@@ -884,6 +884,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AntimicrobialPolicy> AntimicrobialPolicies => Set<AntimicrobialPolicy>();
 
+    public DbSet<ControlledAuthorization> ControlledAuthorizations => Set<ControlledAuthorization>();
+
+    public DbSet<ControlledDestruction> ControlledDestructions => Set<ControlledDestruction>();
+
+    public DbSet<ControlledAccessRecord> ControlledAccessRecords => Set<ControlledAccessRecord>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 

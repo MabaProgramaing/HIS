@@ -312,7 +312,9 @@ public sealed record RecordPharmacyReturnCommand(
     IReadOnlyList<PharmacyReturnLineInput> Lines,
     Guid? WitnessUserId = null,
     Guid? ReasonItemId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null,
+    /// <summary>The nurse or patient representative handing it back (spec §22; HIS-090).</summary>
+    Guid? ReturnedByUserId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:returns:record";
 
@@ -479,9 +481,14 @@ public sealed class RecordPharmacyReturnCommandHandler(
         }
 
         pharmacyReturn.CompleteStockCommit(now);
+        pharmacyReturn.SetReturnedBy(request.ReturnedByUserId);
 
-        await controlledDrugRegistrar.RecordReturnAsync(
-            dispense.PharmacyLocationId, returnLines, pharmacistId, request.WitnessUserId, now, cancellationToken);
+        var registered = await controlledDrugRegistrar.RecordReturnAsync(
+            dispense.PharmacyLocationId, returnLines, pharmacistId, request.WitnessUserId, now, cancellationToken,
+            request.ReturnedByUserId);
+
+        if (registered.IsFailure)
+            return Result.Failure<Guid>(registered.FirstError);
 
         foreach (var line in returnLines)
         {

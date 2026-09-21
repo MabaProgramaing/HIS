@@ -548,10 +548,20 @@ public sealed class FinalizeDispenseCommandHandler(
         }
 
         var codes = products.ToDictionary(p => p.Key, p => p.Value.MedicationCode);
-        var issued = await StockIssuer.IssueAsync(
-            new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
-            dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
-            pharmacistId, request.CheckedByUserId, codes, cancellationToken);
+
+        try
+        {
+            await StockIssuer.IssueAsync(
+                new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
+                dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
+                pharmacistId, request.CheckedByUserId, codes, cancellationToken);
+        }
+        catch (ControlledCustodyRefusedException ex)
+        {
+            // The custody matrix refused this person for this schedule here (spec §22; HIS-090).
+            // Nothing is saved: the stock issue and its register entry are one decision.
+            return Result.Failure<Guid>(Error.Forbidden("ControlledAuthorization.NotAuthorized", ex.Message));
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -1024,8 +1034,13 @@ internal static class StockIssuer
         // lag behind the shelf would be worse than none (spec §22). Only for what moved.
         if (issuedNow.Count > 0)
         {
-            await context.ControlledDrugRegistrar.RecordDispenseAsync(
+            var registered = await context.ControlledDrugRegistrar.RecordDispenseAsync(
                 dispense.PharmacyLocationId, order.PatientId, order.Id, issuedNow, pharmacistId, checkedByUserId, now, cancellationToken);
+
+            // The custody matrix refused this person for this schedule here (HIS-090). The dispense
+            // does not proceed: a controlled movement nobody may account for must not happen.
+            if (registered.IsFailure)
+                throw new ControlledCustodyRefusedException(registered.FirstError.Message);
         }
 
         // One chargeable fact per issued line, keyed by the line, so Billing dedupes on source
@@ -1143,10 +1158,17 @@ public sealed class RetryStockIssueCommandHandler(
 
         dispense.BeginStockCommit(clock.UtcNow);
 
-        await StockIssuer.IssueAsync(
-            new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
-            dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
-            pharmacistId, dispense.CheckedByUserId, codes, cancellationToken);
+        try
+        {
+            await StockIssuer.IssueAsync(
+                new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
+                dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
+                pharmacistId, dispense.CheckedByUserId, codes, cancellationToken);
+        }
+        catch (ControlledCustodyRefusedException ex)
+        {
+            return Result.Failure<DispenseDto>(Error.Forbidden("ControlledAuthorization.NotAuthorized", ex.Message));
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -227,10 +227,18 @@ public sealed class ReverseDispenseCommandHandler(
 
         // ---- Register, status, events ---------------------------------------------------------
 
-        var controlledEntries = hasControlled
-            ? await controlledDrugRegistrar.RecordDispenseReversalAsync(
-                dispense.PharmacyLocationId, lines, reversalByLine, pharmacistId, request.WitnessUserId!.Value, now, cancellationToken)
-            : 0;
+        var controlledEntries = 0;
+
+        if (hasControlled)
+        {
+            var registered = await controlledDrugRegistrar.RecordDispenseReversalAsync(
+                dispense.PharmacyLocationId, lines, reversalByLine, pharmacistId, request.WitnessUserId!.Value, now, cancellationToken);
+
+            if (registered.IsFailure)
+                return Result.Failure<DispenseReversalDto>(registered.FirstError);
+
+            controlledEntries = registered.Value;
+        }
 
         try
         {

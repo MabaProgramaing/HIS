@@ -887,6 +887,12 @@ public interface IApplicationDbContext
 
     DbSet<AntimicrobialPolicy> AntimicrobialPolicies { get; }
 
+    DbSet<ControlledAuthorization> ControlledAuthorizations { get; }
+
+    DbSet<ControlledDestruction> ControlledDestructions { get; }
+
+    DbSet<ControlledAccessRecord> ControlledAccessRecords { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

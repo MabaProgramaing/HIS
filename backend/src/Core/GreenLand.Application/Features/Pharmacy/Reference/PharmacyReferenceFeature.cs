@@ -72,6 +72,7 @@ public static class PharmacyLookupCatalogs
         "reason-counseling-not-given",
         "counseling-topic",
         "antimicrobial-indication",
+        "controlled-destruction-method",
         "reason-antimicrobial-stop",
         "identification-type",
         "patient-relationship",

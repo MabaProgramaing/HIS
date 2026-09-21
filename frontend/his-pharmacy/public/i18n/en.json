@@ -67,7 +67,8 @@
     "highAlert": "High-alert & look-alike",
     "decisionSupport": "Decision support",
     "parameterPolicies": "Parameter freshness",
-    "stewardship": "Stewardship"
+    "stewardship": "Stewardship",
+    "custody": "Controlled custody"
   },
   "navGroup": {
     "overview": "Overview",
@@ -728,7 +729,10 @@
       "UnderInvestigation": "Under investigation",
       "Escalated": "Escalated",
       "Resolved": "Resolved"
-    }
+    },
+    "export": "Export register",
+    "exported": "Exported {{rows}} rows. The export is recorded in the access log.",
+    "exportError": "The register could not be exported."
   },
   "compounding": {
     "title": "Compounding",
@@ -2099,5 +2103,56 @@
     "saveCourse": "Save course",
     "courseSaved": "The course was recorded.",
     "courseSaveError": "The course could not be recorded."
+  },
+  "custody": {
+    "title": "Controlled-drug custody",
+    "subtitle": "Who is authorized where, where every quantity awaiting destruction is, and who has been reading the register.",
+    "matrixTab": "Authorization matrix",
+    "destructionsTab": "Destruction chain",
+    "accessTab": "Access log",
+    "matrixEmpty": "The matrix is empty, so everyone with the controlled-drug permissions is authorized. It binds from the moment the first row is granted — a feature that locked the cupboard on the day it deployed would be reverted at two in the morning.",
+    "matrixInForce": "The matrix is in force: a register write is refused unless one of the acting person’s roles is authorized for that schedule at that location today.",
+    "role": "Role",
+    "location": "Location",
+    "schedule": "Schedule",
+    "everyLocation": "Every location",
+    "everySchedule": "Every schedule",
+    "effectiveFrom": "From",
+    "effectiveTo": "To",
+    "openEnded": "Open-ended",
+    "withdraw": "Withdraw",
+    "withdrawn": "The authorization was withdrawn.",
+    "withdrawError": "The authorization could not be withdrawn.",
+    "noAuthorizations": "Nobody has been granted controlled custody yet.",
+    "medication": "Medication",
+    "quantity": "Quantity",
+    "status": "Status",
+    "collected": "Collected",
+    "destroyed": "Destroyed",
+    "certificate": "Certificate",
+    "witnessed": "witnessed by",
+    "noDestructions": "Nothing is awaiting destruction.",
+    "accessNotice": "Exports and patient-history reads are recorded here. The ordinary audit records changes; taking the register home is not a change, and it is the event an investigation starts from.",
+    "when": "When",
+    "who": "Who",
+    "what": "What",
+    "range": "Range",
+    "rows": "Rows",
+    "noAccess": "Nobody has exported or opened a controlled record yet.",
+    "loadError": "The custody records could not be loaded.",
+    "statuses": {
+      "Collected": "Collected",
+      "HeldInDestructionStore": "In the destruction store",
+      "Destroyed": "Destroyed",
+      "Cancelled": "Cancelled"
+    },
+    "nextSteps": {
+      "moveToStore": "Move to the store",
+      "destroy": "Destroy with a second witness"
+    },
+    "kinds": {
+      "RegisterExport": "Register export",
+      "PatientHistoryView": "Patient history opened"
+    }
   }
 }
