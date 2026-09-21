@@ -2192,5 +2192,32 @@
       "ControlledRegisterWrite": "Controlled register write",
       "Other": "Other"
     }
+  },
+  "attachments": {
+    "title": "Documents",
+    "upload": "Attach a document",
+    "replace": "Replace",
+    "download": "Download",
+    "empty": "Nothing is attached to this record.",
+    "file": "File",
+    "kind": "Kind",
+    "version": "Version",
+    "uploaded": "Uploaded",
+    "superseded": "Superseded",
+    "notScanned": "Not scanned",
+    "infected": "Infected",
+    "uploadError": "The document could not be attached.",
+    "downloadError": "The document could not be downloaded.",
+    "classifications": {
+      "FormularyDecision": "Formulary decision",
+      "CompoundingWorksheet": "Compounding worksheet",
+      "ControlledEvidence": "Controlled-drug evidence",
+      "DestructionCertificate": "Destruction certificate",
+      "ExternalPrescription": "External prescription",
+      "CounselingMaterial": "Counselling material",
+      "AcceptanceEvidence": "Acceptance evidence",
+      "Other": "Other"
+    },
+    "uploadedToast": "The document was attached."
   }
 }

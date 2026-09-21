@@ -896,6 +896,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AfterHoursEvent> AfterHoursEvents => Set<AfterHoursEvent>();
 
+    public DbSet<PharmacyAttachment> PharmacyAttachments => Set<PharmacyAttachment>();
+
+    public DbSet<PharmacyAttachmentDownload> PharmacyAttachmentDownloads => Set<PharmacyAttachmentDownload>();
+
 
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 

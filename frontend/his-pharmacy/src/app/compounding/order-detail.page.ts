@@ -1,7 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  AttachmentsComponent,
+  GlAttachment,
+  GlAttachmentUpload,
+  PermissionService,
+  ToastService,
+} from '@greenland/his-shared';
+import { PharmacyAttachment, PharmacyAttachmentService } from '../attachments/attachments.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -49,6 +57,7 @@ interface NutritionComponentRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    AttachmentsComponent,
     DatePipe,
     FormsModule,
     PharmacyNavComponent,
@@ -454,6 +463,29 @@ interface NutritionComponentRow {
             </div>
           </div>
         </p-dialog>
+        <!-- The batch record a technician actually worked from (spec §44; HIS-092). Replacing one
+             keeps the old version, because that is the one the question is about later. -->
+        <section class="order-detail__section">
+          <gl-attachments
+            [attachments]="attachmentRows()"
+            [canUpload]="canAttach()"
+            [error]="attachmentError()"
+            [heading]="'attachments.title' | translate"
+            [uploadLabel]="'attachments.upload' | translate"
+            [replaceLabel]="'attachments.replace' | translate"
+            [downloadLabel]="'attachments.download' | translate"
+            [emptyLabel]="'attachments.empty' | translate"
+            [fileLabel]="'attachments.file' | translate"
+            [kindLabel]="'attachments.kind' | translate"
+            [versionLabel]="'attachments.version' | translate"
+            [uploadedLabel]="'attachments.uploaded' | translate"
+            [supersededLabel]="'attachments.superseded' | translate"
+            [notScannedLabel]="'attachments.notScanned' | translate"
+            [infectedLabel]="'attachments.infected' | translate"
+            (upload)="onAttachmentUpload($event)"
+            (download)="onAttachmentDownload($event)"
+          />
+        </section>
       </div>
     </gl-app-shell-layout>
   `,
@@ -465,8 +497,75 @@ export class CompoundingOrderDetailPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly attachmentService = inject(PharmacyAttachmentService);
 
   readonly id = input.required<string>();
+
+  // ---- Attachments (spec §44; HIS-092) ----------------------------------------------------------
+
+  protected readonly attachments = signal<PharmacyAttachment[]>([]);
+
+  protected readonly attachmentError = signal<string | null>(null);
+
+  protected readonly canAttach = computed(() =>
+    this.permissionService.hasPermission('pharmacy:attachments:write')
+    && this.permissionService.hasPermission('pharmacy:compounding:prepare'));
+
+  /** The shared panel speaks in files and versions; the classification label is ours to translate. */
+  protected readonly attachmentRows = computed<GlAttachment[]>(() =>
+    this.attachments().map((a) => ({
+      id: a.id,
+      fileName: a.fileName,
+      contentType: a.contentType,
+      fileSizeBytes: a.fileSizeBytes,
+      version: a.version,
+      isCurrent: a.isCurrent,
+      classificationLabel: this.translate.instant('attachments.classifications.' + a.classification),
+      uploadedAt: a.uploadedAt,
+      uploadedByName: a.uploadedByName,
+      effectiveDate: a.effectiveDate,
+      description: a.description,
+      scanStatus: a.scanStatus,
+    })));
+
+  protected loadAttachments(): void {
+    this.attachmentService.list('CompoundingOrder', this.id(), true).subscribe({
+      next: (rows) => this.attachments.set(rows),
+      error: () => this.attachments.set([]),
+    });
+  }
+
+  protected onAttachmentUpload(event: GlAttachmentUpload): void {
+    this.attachmentError.set(null);
+
+    this.attachmentService
+      .upload('CompoundingOrder', this.id(), 'CompoundingWorksheet', event.file, event.replacesAttachmentId)
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('attachments.uploadedToast'));
+          this.loadAttachments();
+        },
+        error: (error: { message?: string }) =>
+          this.attachmentError.set(error?.message || this.translate.instant('attachments.uploadError')),
+      });
+  }
+
+  protected onAttachmentDownload(attachment: GlAttachment): void {
+    this.attachmentService.download(attachment.id).subscribe({
+      next: (blob) => {
+        // Handed to the browser rather than opened in a tab: a worksheet is a file somebody keeps,
+        // and the server has already recorded that it left.
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = attachment.fileName;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (error: { message?: string }) =>
+        this.attachmentError.set(error?.message || this.translate.instant('attachments.downloadError')),
+    });
+  }
 
   protected readonly order = signal<CompoundingOrder | null>(null);
   protected readonly parameters = signal<PreparationClinicalContext | null>(null);
@@ -506,7 +605,10 @@ export class CompoundingOrderDetailPage {
   protected readonly chartAvailable = computed(() => this.chartVitalSignsId() !== null || this.chartLabValues().length > 0);
 
   constructor() {
-    queueMicrotask(() => this.load());
+    queueMicrotask(() => {
+      this.load();
+      this.loadAttachments();
+    });
   }
 
   protected safetyTone(status: SafetyCheckStatus): 'success' | 'warn' | 'secondary' {

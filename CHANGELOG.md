@@ -3,6 +3,61 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-092 · Documents on pharmacy records: metadata here, bytes in the shared store, versioned by supersession and gated by what kind of document it is · 2026-09-21
+
+- **Metadata in pharmacy tables, bytes in the shared store.** `PharmacyAttachment` holds the file
+  name, content type, size, SHA-256, the storage provider and an opaque storage key —
+  never a path. The store is `IFileStorageService`, the same one EMR's clinical documents and HR's
+  candidate documents already use. *(The task block guessed `IDocumentStore`; the name in this
+  codebase is `IFileStorageService` and it is the same idea.)*
+- **Versioned by supersession, never by overwrite.** Replacing a compounding worksheet writes a new
+  row at the next version and points the old one at it; the old bytes stay. The question asked later
+  is "what did the technician actually have in front of them", and an overwritten file cannot answer
+  it. A version that has already been replaced cannot be replaced again, and a replacement must
+  belong to the same record as the version it replaces.
+- **The classification decides who may look, not only the attachment permission.** A destruction
+  certificate is a controlled-drug record whatever table it is filed under, so reading one takes
+  `pharmacy:controlled:read` on top of `pharmacy:attachments:read`, and attaching one takes
+  `pharmacy:controlled:destroy`. Seven classifications map to the permission their subject already
+  uses, so there is one answer to "who may see a formulary decision" rather than two.
+- **A restricted document is left out of the list, not made into an error.** A panel that refused the
+  whole record because one document on it is restricted would hide the six the reader is entitled
+  to.
+- **Hashed on the way out.** Every download re-hashes the bytes and compares them with what was
+  stored, and the answer is recorded with the download. A file that changed under its record is worth
+  knowing about at the moment somebody relies on it, not at the next audit — and the bytes are still
+  served, because a mismatch is a fact about the store rather than a reason to withhold what may be
+  the only copy of a certificate.
+- **Every download is recorded**, for the same reason as the controlled-drug access log: a download
+  is a read, so the mutation audit never sees it, and "who took a copy of this" is the question asked
+  afterwards.
+- **Nothing scanned it, and the record says so.** `ScanStatus` defaults to `NotScanned` rather than
+  implying clean; an attachment marked `Infected` is refused on download whatever the permissions
+  say. A scanner, when the platform has one, sets the status.
+- **What may be attached is a short list** — PDF, JPEG, PNG, TIFF, plain text, Word and Excel, at most
+  25 MB. Everything else would be somebody using the attachment store as a file share.
+- **`gl-attachments` in his-shared**, presentational: the host owns the HTTP, the permissions and the
+  classification vocabulary and hands it a list and two outputs, which is what lets Inventory reuse
+  it later without pharmacy leaking into the shared library. Wired on the compounding order.
+- **Files.** `Domain/Entities/Pharmacy/PharmacyAttachment.cs` (entity, download record and the
+  access map); `Application/Features/Pharmacy/Attachments/PharmacyAttachmentFeature.cs`;
+  `Persistence/Configurations/Pharmacy/PharmacyAttachmentConfigurations.cs`; `Seed/IdentitySeeder.cs`;
+  `API/Controllers/Pharmacy/PharmacyAttachmentsController.cs`;
+  `frontend/his-shared/src/lib/ui/attachments/*`, `his-pharmacy/src/app/attachments/attachments.service.ts`,
+  `compounding/order-detail.page.ts`, en/ar catalogues.
+  Migration `20260921180625_AddPharmacyAttachments`.
+- **Permissions.** `pharmacy:attachments:read`, `pharmacy:attachments:write`.
+- **Verified.** Release build clean; no pending model changes; `~PharmacyAttachment` green at 10;
+  whole `~Pharmacy` filter green; `nx run-many -t lint test -p his-shared his-pharmacy` green at 111
+  and 71; production build green.
+- **Not built, deliberately.** Malware scanning is the platform's, as the task says: there is no
+  scanner to call here, so the status is `NotScanned` and honest rather than assumed. The panel is
+  wired on the compounding order only — the other five owners have the entity, the endpoints, the
+  permissions and the tests, and each needs a panel on its own page, which is the same shape again
+  five times. And the attachment table has no foreign key to its owner, deliberately: the owner is
+  one of seven tables, and seven nullable columns with seven constraints would make adding the eighth
+  a migration on every attachment row.
+
 ## HIS-091 · Service routing: rules that decide which pharmacy an order belongs to, hours a location can actually keep, a STAT lane, and a record of what happened overnight · 2026-09-21
 
 - **Hours a hospital can actually state.** One pair of times for the whole week could not say "the

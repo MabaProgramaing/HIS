@@ -94,6 +94,7 @@ export * from './lib/ui/reports/reports-hub.component';
 export * from './lib/ui/reports/report-toolbar.component';
 export * from './lib/http/language.interceptor';
 export * from './lib/ui/printable-document/printable-document.component';
+export * from './lib/ui/attachments/attachments.component';
 export * from './lib/ui/status-badge.util';
 
 // Theme

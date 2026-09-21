@@ -899,6 +899,10 @@ public interface IApplicationDbContext
 
     DbSet<AfterHoursEvent> AfterHoursEvents { get; }
 
+    DbSet<PharmacyAttachment> PharmacyAttachments { get; }
+
+    DbSet<PharmacyAttachmentDownload> PharmacyAttachmentDownloads { get; }
+
 
     DbSet<ColdChainReview> ColdChainReviews { get; }
 

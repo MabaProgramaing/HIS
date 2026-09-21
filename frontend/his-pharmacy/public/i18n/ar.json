@@ -2192,5 +2192,32 @@
       "ControlledRegisterWrite": "قيد في سجل الرقابة",
       "Other": "أخرى"
     }
+  },
+  "attachments": {
+    "title": "المستندات",
+    "upload": "إرفاق مستند",
+    "replace": "استبدال",
+    "download": "تنزيل",
+    "empty": "لا مستندات مرفقة بهذا السجل.",
+    "file": "الملف",
+    "kind": "النوع",
+    "version": "الإصدار",
+    "uploaded": "تاريخ الرفع",
+    "superseded": "مُستبدل",
+    "notScanned": "لم يُفحص",
+    "infected": "مصاب",
+    "uploadError": "تعذّر إرفاق المستند.",
+    "downloadError": "تعذّر تنزيل المستند.",
+    "classifications": {
+      "FormularyDecision": "قرار لجنة الأدوية",
+      "CompoundingWorksheet": "ورقة عمل التحضير",
+      "ControlledEvidence": "إثبات مواد خاضعة للرقابة",
+      "DestructionCertificate": "شهادة إتلاف",
+      "ExternalPrescription": "وصفة خارجية",
+      "CounselingMaterial": "مادة إرشادية",
+      "AcceptanceEvidence": "إثبات القبول",
+      "Other": "أخرى"
+    },
+    "uploadedToast": "تم إرفاق المستند."
   }
 }
