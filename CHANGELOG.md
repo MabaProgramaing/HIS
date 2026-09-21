@@ -3,6 +3,51 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-080 · Cold chain reaches dispensing: a warm fridge holds its lots, a pharmacist judges them, and an outpatient hand-off is recorded · 2026-09-21
+
+- **An excursion now stops the stock.** An Inventory temperature excursion raises a `ColdChainReview`
+  naming the refrigerated medication lots that were in that fridge, what was on hand, and how many
+  dispenses of each already went out — the first question anyone asks is who received stock from a
+  warm fridge. Until a pharmacist judges them, lot selection (HIS-073) refuses those lots with the
+  new `LotBlockReason.ColdChainExcursion`, and no policy override reaches it: whether a vaccine
+  survived is a stability assessment, not a preference.
+- **The judgement is the pharmacy's, and it is asymmetric on purpose.** Releasing needs the
+  pharmacist's name; withdrawing stock needs the assessment that justifies it, because that is the
+  record somebody reads in a year. Quarantining or destroying asks Inventory to hold the quantity
+  through the same gateway the rest of pharmacy moves stock with; destruction itself stays Inventory's.
+  A second decision on the same review is refused — changing one's mind about stability is a new
+  assessment, not an edit.
+- **The hand-off is where the chain leaves the hospital.** Dispensing a refrigerated product from an
+  outpatient pharmacy records a `ColdChainHandoff`: packaging (insulated bag, validated shipper, the
+  patient's own box, or none with a short transit), minutes already out of storage, the product's own
+  transit allowance, and that the patient was counselled — which the domain requires, not the UI. A
+  hand-off beyond the allowance is flagged rather than refused: the medicine has already gone, and
+  pretending otherwise would just stop it being recorded.
+- **Storage rules are structured.** `MedicationConcept` gained light protection, controlled ambient
+  and a transit allowance in minutes, so a storage rule can reach a label and a pick list instead of
+  living in a free-text note.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{ColdChainReview,ColdChainHandoff,MedicationConcept}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/ColdChain/{ColdChainFeature,ColdChainHandoffFeature}.cs`;
+  `.../Features/Pharmacy/Dispensing/LotSelectionFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/ColdChainConfigurations.cs`,
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/ColdChainController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/ColdChainTests.cs`;
+  `frontend/his-pharmacy/src/app/cold-chain/*`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:cold-chain:read` (Pharmacist, Technician, Manager) and
+  `pharmacy:cold-chain:decide` (Pharmacist, Manager).
+- Migration: `20260921112915_AddPharmacyColdChain`.
+- Not built, stated rather than implied: the task also asks for the storage instruction to print on
+  the label (that is HIS-081's template work) and for the special-storage flags to show on the
+  medication form and pick list. The flags are modelled and exposed, but no form or label surface was
+  changed here. The hand-off is recorded through its own endpoint; `FinalizeDispenseCommand` does not
+  yet refuse an outpatient refrigerated dispense that has none — `ColdChainRules.RequiresHandoffAsync`
+  exists and is tested, but nothing calls it from the finalize path.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~ColdChain|FullyQualifiedName~SuggestLots"` 41/41 passed; whole `~Pharmacy`
+  filter 291/291; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production`
+  green (54 specs).
+
 ## HIS-079 · Emergency carts and procedure kits: sealed, lot-traceable, opened on the record and counted back in · 2026-09-21
 
 - **A sealed cart is no longer a hole in the ledger.** A `MedicationKitTemplate` agrees the standard

@@ -58,6 +58,18 @@ public sealed class MedicationConcept : AuditableEntity
     public bool RequiresRefrigeration { get; private set; }
 
     /// <summary>
+    /// Special storage beyond the fridge (spec §37; HIS-080). Structured, because these belong on a
+    /// label and a pick list, and a storage rule buried in a free-text note reaches neither.
+    /// </summary>
+    public bool RequiresLightProtection { get; private set; }
+
+    /// <summary>Must be kept within a controlled ambient range -- not refrigerated, but not "room temperature, whatever that is" either.</summary>
+    public bool RequiresControlledAmbient { get; private set; }
+
+    /// <summary>How long this product tolerates being out of its storage on the way home; null means no stated limit.</summary>
+    public int? MaxTransitMinutes { get; private set; }
+
+    /// <summary>
     /// How lots of this medication are suggested at dispense (spec §10; HIS-073): FEFO unless a
     /// medication-specific policy says otherwise. Set on its own, not through Create/Update, because
     /// it is a governance decision made after the concept exists.
@@ -206,6 +218,20 @@ public sealed class MedicationConcept : AuditableEntity
             dosingNotes, medicationDefinitionId, standardCode, codingSystem, effectiveFrom, effectiveTo);
 
     public void LinkToPrescribingCatalog(Guid medicationDefinitionId) => MedicationDefinitionId = medicationDefinitionId;
+
+    /// <summary>
+    /// The storage rules that travel with the medicine rather than with a batch (HIS-080): light
+    /// protection, a controlled ambient range, and how long it may be out of storage in transit.
+    /// </summary>
+    public void SetStorageRules(bool requiresLightProtection, bool requiresControlledAmbient, int? maxTransitMinutes)
+    {
+        if (maxTransitMinutes is { } minutes and (< 1 or > 1440))
+            throw new ArgumentOutOfRangeException(nameof(maxTransitMinutes), "The transit allowance is between 1 and 1440 minutes.");
+
+        RequiresLightProtection = requiresLightProtection;
+        RequiresControlledAmbient = requiresControlledAmbient;
+        MaxTransitMinutes = maxTransitMinutes;
+    }
 
     public void SetLotSelectionRule(LotSelectionRule rule)
     {

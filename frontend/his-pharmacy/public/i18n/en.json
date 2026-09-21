@@ -58,7 +58,8 @@
     "replenishment": "Replenishment",
     "acceptance": "Acceptance",
     "floorStock": "Ward floor stock",
-    "kits": "Carts and kits"
+    "kits": "Carts and kits",
+    "coldChain": "Cold chain"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1645,5 +1646,40 @@
     "refillError": "The kit could not be refilled.",
     "loadError": "The kit board could not be loaded.",
     "none": "No cart or kit has been assembled yet."
+  },
+  "coldChain": {
+    "title": "Cold chain",
+    "subtitle": "Temperature excursions waiting on a stability judgement, and the lots they are holding out of use.",
+    "includeDecided": "Show judged excursions",
+    "excursion": "Excursion",
+    "where": "Fridge",
+    "peak": "Peak",
+    "allowed": "Allowed",
+    "lotsAtRisk": "Lots",
+    "dispensed": "Dispensed",
+    "atRisk": "At risk",
+    "judge": "Judge the stock",
+    "assessment": "Stability assessment",
+    "assessmentHint": "Required to withdraw stock: the manufacturer's guidance against what was measured.",
+    "release": "Release",
+    "quarantine": "Quarantine",
+    "withdraw": "Withdraw and destroy",
+    "decisions": {
+      "Pending": "Awaiting pharmacist",
+      "Released": "Released",
+      "Quarantined": "Quarantined",
+      "Destroyed": "Withdrawn"
+    },
+    "packaging": {
+      "InsulatedBagWithGelPack": "Insulated bag with gel pack",
+      "ValidatedShipper": "Validated shipper",
+      "PatientSuppliedCoolBox": "Patient's own cool box",
+      "NoneShortTransit": "None (short transit)"
+    },
+    "releasedToast": "The stock was released and can be dispensed again.",
+    "withdrawnToast": "The stock was withdrawn from use and Inventory was asked to hold it.",
+    "decisionError": "The decision could not be recorded.",
+    "loadError": "The cold-chain reviews could not be loaded.",
+    "none": "No temperature excursion is waiting on a decision."
   }
 }

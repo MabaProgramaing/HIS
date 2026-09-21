@@ -91,6 +91,11 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Acceptance.IPharmaceuticalAcceptanceGate,
             GreenLand.Application.Features.Pharmacy.Acceptance.PharmaceuticalAcceptanceGate>();
 
+        // Cold chain (HIS-080): the gate lot selection reads for lots held by an excursion review.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.ColdChain.IColdChainGate,
+            GreenLand.Application.Features.Pharmacy.ColdChain.ColdChainGate>();
+
         // The controlled-drug register posts inside the dispense/return transaction, so it is a
         // scoped collaborator rather than a background projector.
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();

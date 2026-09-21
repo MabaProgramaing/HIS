@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Common.Interfaces;
@@ -37,7 +38,7 @@ internal static class PharmacyTestData
             new InventoryStockGateway(db, concurrencyLock, clock, documentNumberGenerator),
             new PharmacyReservationPolicyResolver(db),
             new PharmacyUnitConversionService(db),
-            new LotSelectionService(db, new PharmacyUnitConversionService(db), new LotSelectionPolicyResolver(db), new PharmaceuticalAcceptanceGate(db), clock),
+            new LotSelectionService(db, new PharmacyUnitConversionService(db), new LotSelectionPolicyResolver(db), new PharmaceuticalAcceptanceGate(db), new ColdChainGate(db), clock),
             clock,
             NullLogger<PharmacyReservationService>.Instance);
 

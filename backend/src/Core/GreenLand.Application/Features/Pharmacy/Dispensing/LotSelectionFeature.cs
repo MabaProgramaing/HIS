@@ -1,6 +1,7 @@
 using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
@@ -142,6 +143,13 @@ public enum LotBlockReason
     /// the lot until the acceptance is recorded.
     /// </summary>
     PendingPharmaceuticalAcceptance = 2,
+
+    /// <summary>
+    /// The lot sat through a temperature excursion nobody has judged yet, or one judged to have
+    /// compromised it (HIS-080). No override reaches this either: whether a vaccine survived a warm
+    /// fridge is a stability assessment, not a preference.
+    /// </summary>
+    ColdChainExcursion = 3,
 }
 
 public sealed record LotSuggestionDto(
@@ -213,6 +221,7 @@ public sealed class LotSelectionService(
     IPharmacyUnitConversionService unitConversions,
     ILotSelectionPolicyResolver policyResolver,
     IPharmaceuticalAcceptanceGate acceptanceGate,
+    IColdChainGate coldChainGate,
     IDateTimeProvider clock) : ILotSelectionService
 {
     public async Task<Result<LotSuggestionsDto>> EvaluateAsync(
@@ -295,8 +304,11 @@ public sealed class LotSelectionService(
 
         // Lots a pharmacist has not accepted (HIS-077). Checked here rather than in each caller so
         // suggestion, dispensing and the availability panel cannot disagree about what is usable.
-        var awaitingAcceptance = await acceptanceGate.BlockedLotsAsync(
-            ordered.Select(c => c.Lot.Id).ToList(), cancellationToken);
+        var candidateLotIds = ordered.Select(c => c.Lot.Id).ToList();
+        var awaitingAcceptance = await acceptanceGate.BlockedLotsAsync(candidateLotIds, cancellationToken);
+
+        // Lots held by an unresolved (or adverse) cold-chain review (HIS-080).
+        var coldChainHeld = await coldChainGate.BlockedLotsAsync(candidateLotIds, cancellationToken);
 
         var rows = new List<LotSuggestionDto>(ordered.Count);
         Guid? suggested = null;
@@ -306,7 +318,8 @@ public sealed class LotSelectionService(
             var (lot, quantity) = ordered[index];
             int? remaining = lot.ExpiryDate is { } expiry ? expiry.DayNumber - today.DayNumber : null;
             var pendingAcceptance = awaitingAcceptance.Contains(lot.Id);
-            var blocked = pendingAcceptance || (remaining is { } days && days < requiredShelfLife);
+            var coldChainBlocked = coldChainHeld.Contains(lot.Id);
+            var blocked = pendingAcceptance || coldChainBlocked || (remaining is { } days && days < requiredShelfLife);
 
             var isSuggested = !blocked && suggested is null && product.LotSelectionRule != LotSelectionRule.SpecificLotRequired;
             if (isSuggested)
@@ -320,7 +333,9 @@ public sealed class LotSelectionService(
                 index + 1, isSuggested, IsEligible: !blocked,
                 pendingAcceptance
                     ? LotBlockReason.PendingPharmaceuticalAcceptance
-                    : blocked ? LotBlockReason.RemainingShelfLifeTooShort : LotBlockReason.None,
+                    : coldChainBlocked
+                        ? LotBlockReason.ColdChainExcursion
+                        : blocked ? LotBlockReason.RemainingShelfLifeTooShort : LotBlockReason.None,
                 remaining));
         }
 

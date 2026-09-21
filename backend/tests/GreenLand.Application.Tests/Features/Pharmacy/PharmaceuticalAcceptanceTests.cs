@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Tests.TestDoubles;
@@ -47,6 +48,7 @@ public class PharmaceuticalAcceptanceTests : IDisposable
             new PharmacyUnitConversionService(_fixture.DbContext),
             new LotSelectionPolicyResolver(_fixture.DbContext),
             new PharmaceuticalAcceptanceGate(_fixture.DbContext),
+            new ColdChainGate(_fixture.DbContext),
             _clock);
 
     [Fact]
