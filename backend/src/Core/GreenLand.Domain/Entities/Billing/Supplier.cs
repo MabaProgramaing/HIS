@@ -28,6 +28,13 @@ public sealed class Supplier : AuditableEntity
 
     public DateTimeOffset? ProcurementStatusChangedAt { get; private set; }
 
+    /// <summary>
+    /// The most the business is willing to owe this supplier at any one time (spec §122 Purchase Limits): posting an
+    /// invoice that would take the open payable past it is refused. Null means no limit -- the same "absence of a rule
+    /// means no constraint" precedent as a customer's credit limit.
+    /// </summary>
+    public decimal? PurchaseLimit { get; private set; }
+
     /// <summary>Whether new invoices may be raised against, and payments made to, this supplier.</summary>
     public bool CanTransact => IsActive && ProcurementStatus == SupplierProcurementStatus.Approved;
 
@@ -70,6 +77,15 @@ public sealed class Supplier : AuditableEntity
         ProcurementStatus = status;
         ProcurementStatusReason = status == SupplierProcurementStatus.Approved ? null : reason!.Trim();
         ProcurementStatusChangedAt = at;
+    }
+
+    /// <summary>Sets the limit on what may be owed to this supplier, or removes it with null.</summary>
+    public void SetPurchaseLimit(decimal? limit)
+    {
+        if (limit is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(limit), "A purchase limit must be greater than zero; remove it instead of setting zero.");
+
+        PurchaseLimit = limit;
     }
 
     public void Deactivate() => IsActive = false;

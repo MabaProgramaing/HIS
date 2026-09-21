@@ -33,6 +33,27 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
                 $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
         }
 
+        // Purchase limit (spec §122): what is already owed to this supplier plus this invoice may not pass the limit. Checked
+        // for every supplier that has one, the same way a customer's credit limit is checked when a sales invoice posts.
+        if (supplier?.PurchaseLimit is { } purchaseLimit)
+        {
+            var alreadyOwed = (await dbContext.PurchaseInvoices.AsNoTracking()
+                    .Where(i => i.SupplierId == invoice.SupplierId && i.Id != invoice.Id
+                        && (i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid))
+                    .Select(i => i.Amount - i.AmountPaid - i.AmountCredited)
+                    .ToListAsync(cancellationToken))
+                .Sum();
+
+            var projected = alreadyOwed + invoice.Amount;
+
+            if (projected > purchaseLimit)
+            {
+                return Result.Failure(Error.Validation(
+                    "PurchaseInvoice.PurchaseLimitExceeded",
+                    $"Posting invoice '{invoice.Number}' would bring what is owed to {supplier.Name} to {projected:0.##}, exceeding their purchase limit of {purchaseLimit:0.##}."));
+            }
+        }
+
         var reference = invoice.PurchaseInvoiceReferenceId is { } referenceId
             ? await dbContext.PurchaseInvoiceReferences.AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == referenceId, cancellationToken)

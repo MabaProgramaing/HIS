@@ -7,6 +7,10 @@ export interface Supplier {
   isActive: boolean;
   procurementStatus: SupplierProcurementStatus;
   procurementStatusReason: string | null;
+  /** The most that may be owed to this supplier at once (spec §122); null means no limit. */
+  purchaseLimit: number | null;
+  /** What is owed to this supplier right now, to read against the limit. */
+  openPayables: number;
 }
 
 /** Whether the business is currently willing to buy from, and pay, a supplier (spec §122). */

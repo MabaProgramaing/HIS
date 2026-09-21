@@ -544,6 +544,7 @@ public static class IdentitySeeder
         ("integrations:webhooks:write", "Create, change, switch on/off and test webhooks, rotate their signing secrets and retry failed deliveries."),
         ("billing:purchase-invoices:override-match", "Accept a three-way-match variance so a purchase invoice may post."),
         ("billing:suppliers:set-status", "Approve, hold or blacklist a supplier."),
+        ("billing:suppliers:set-limit", "Set or remove the most that may be owed to a supplier at once."),
         ("billing:inventory-posting:read", "View inventory movements that have not reached the general ledger."),
         ("billing:inventory-posting:write", "Replay skipped inventory movements into the general ledger."),
         ("billing:tax-codes:read", "View tax codes and their rates."),

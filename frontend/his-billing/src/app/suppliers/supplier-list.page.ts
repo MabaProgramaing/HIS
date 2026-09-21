@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
@@ -23,6 +24,7 @@ import { SupplierService } from './supplier.service';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DecimalPipe,
     DialogModule,
     InputTextModule,
     TableModule,
@@ -95,6 +97,7 @@ import { SupplierService } from './supplier.service';
                     <th>Status</th>
                     <th>Procurement</th>
                     <th>Invoice accuracy</th>
+                    <th>Owed / limit</th>
                     <th class="supp-page__actions-col">Actions</th>
                   </tr>
                 </ng-template>
@@ -113,6 +116,14 @@ import { SupplierService } from './supplier.service';
                       />
                     </td>
                     <td>{{ accuracyLabel(supplier.id) }}</td>
+                    <td [class.supp-page__over]="supplier.purchaseLimit !== null && supplier.openPayables > supplier.purchaseLimit">
+                      {{ supplier.openPayables | number: '1.2-2' }}
+                      @if (supplier.purchaseLimit !== null) {
+                        / {{ supplier.purchaseLimit | number: '1.2-2' }}
+                      } @else {
+                        <span class="supp-page__muted">(no limit)</span>
+                      }
+                    </td>
                     <td class="supp-page__actions-col">
                       @if (supplier.procurementStatus !== 'Approved') {
                         <p-button severity="secondary" [text]="true" label="Approve" (onClick)="approve(supplier)" />
@@ -123,6 +134,7 @@ import { SupplierService } from './supplier.service';
                       @if (supplier.procurementStatus !== 'Blacklisted') {
                         <p-button severity="danger" [text]="true" label="Blacklist" (onClick)="openStatus(supplier, 'Blacklisted')" />
                       }
+                      <p-button severity="secondary" [text]="true" label="Limit" (onClick)="openLimit(supplier)" />
                       <p-button severity="secondary" [text]="true" [label]="supplier.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(supplier)" />
                     </td>
                   </tr>
@@ -159,6 +171,29 @@ import { SupplierService } from './supplier.service';
           </div>
         }
       </p-dialog>
+
+      <p-dialog
+        header="Purchase limit"
+        [modal]="true"
+        [visible]="limitTarget() !== null"
+        (visibleChange)="!$event && closeLimit()"
+        [style]="{ width: '30rem' }"
+      >
+        @if (limitTarget(); as supplier) {
+          <p class="supp-page__dialog-note">
+            The most that may be owed to {{ supplier.name }} at once. An invoice that would take what is owed past it cannot be posted.
+            Currently owed: {{ supplier.openPayables | number: '1.2-2' }}. Leave blank for no limit.
+          </p>
+          <label class="supp-page__field">
+            Limit
+            <input pInputText type="number" min="0.01" step="0.01" [value]="limitValue()" (input)="limitValue.set($any($event.target).value)" />
+          </label>
+          <div class="supp-page__form-actions">
+            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeLimit()" />
+            <p-button label="Save" [disabled]="limitValue().trim() !== '' && !(+limitValue() > 0)" (onClick)="confirmLimit()" />
+          </div>
+        }
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './supplier-list.page.scss',
@@ -175,6 +210,8 @@ export class SupplierListPage {
   protected readonly accuracy = signal<Record<string, SupplierInvoiceAccuracy>>({});
   protected readonly statusTarget = signal<{ supplier: Supplier; status: SupplierProcurementStatus } | null>(null);
   protected readonly statusReason = signal('');
+  protected readonly limitTarget = signal<Supplier | null>(null);
+  protected readonly limitValue = signal('');
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -275,6 +312,35 @@ export class SupplierListPage {
     }
 
     this.applyStatus(target.supplier, target.status, reason, () => this.closeStatus());
+  }
+
+  protected openLimit(supplier: Supplier): void {
+    this.limitValue.set(supplier.purchaseLimit === null ? '' : String(supplier.purchaseLimit));
+    this.limitTarget.set(supplier);
+  }
+
+  protected closeLimit(): void {
+    this.limitTarget.set(null);
+  }
+
+  protected confirmLimit(): void {
+    const target = this.limitTarget();
+
+    if (!target) {
+      return;
+    }
+
+    const raw = this.limitValue().trim();
+    const limit = raw === '' ? null : Number(raw);
+
+    this.supplierService.setPurchaseLimit(target.id, limit).subscribe({
+      next: () => {
+        this.toastService.success(limit === null ? 'Purchase limit removed.' : 'Purchase limit set.');
+        this.closeLimit();
+        this.loadSuppliers();
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
   }
 
   protected approve(supplier: Supplier): void {

@@ -3,6 +3,7 @@ using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.CreateSupplier;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierActive;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierProcurementStatus;
+using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierPurchaseLimit;
 using GreenLand.Application.Features.Billing.Suppliers.Queries.ListSupplierInvoiceAccuracy;
 using GreenLand.Application.Features.Billing.Suppliers.Queries.ListSuppliers;
 using GreenLand.Domain.Entities.Billing;
@@ -53,6 +54,17 @@ public sealed class SuppliersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Sets, or with a null limit removes, the most that may be owed to a supplier at once (spec §122).</summary>
+    [HttpPut("{id:guid}/purchase-limit")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> SetPurchaseLimit(Guid id, [FromBody] SetPurchaseLimitRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetSupplierPurchaseLimitCommand(id, request.Limit), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>Approves, holds or blacklists a supplier. Holding or blacklisting needs a reason.</summary>
     [HttpPut("{id:guid}/procurement-status")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -77,4 +89,6 @@ public sealed class SuppliersController(ISender sender) : ControllerBase
     public sealed record SetActiveRequest(bool IsActive);
 
     public sealed record SetProcurementStatusRequest(SupplierProcurementStatus Status, string? Reason);
+
+    public sealed record SetPurchaseLimitRequest(decimal? Limit);
 }
