@@ -53,6 +53,9 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | **Done** |
 | 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | **Done** (device adapters deferred — see gaps) |
 | 9 — Analytics | Dashboards, KPIs, read models | **Done** |
+| 15 — Spec completion (HIS-071…100) | The spec sections phases 0–9 left shallow: catalogue depth, queue/board, cycle fill, floor stock, kits, cold chain, labels, order amendment, outpatient, pickup/counselling, authorization workflow, LASA/high-alert, CDS, dose safety, stewardship, controlled custody, routing/after-hours, attachments, return eligibility, dose disposition, reconciliation/discharge, recall closure, substitution rules, credential gating, SoD/break-glass/concurrency, and the §46 report set | **Done** |
+
+Phase 16 (HIS-103…132) is planned separately and is not covered by this document.
 
 ## Delivered in phases 0–1
 
@@ -612,8 +615,74 @@ is reported once rather than divided between locations on a guess.
 - **Restricted-antimicrobial authorization (§23).** The level is visible; routing the authorization
   through the shared workflow platform is not wired yet.
 
+## Delivered in phase 15 (HIS-071…100)
+
+Thirty tasks, each one spec section deep rather than one screen wide. What is worth carrying forward
+rather than re-deriving:
+
+### The gates are static, and that was a decision
+
+`PharmacyAuthorizationGate`, `HighAlertEnforcement`, `LasaGate`, `DoseCalculationService`,
+`AntimicrobialStewardshipGate`, `ControlledAuthorizationGate`, `AfterHoursStamp`,
+`ReturnEligibilityReader`, `SubstitutionGate`, `PharmacyCredentialGate` and `BreakGlassGate` are all
+static entry points taking `IApplicationDbContext` rather than injected services. The dispense and
+verification pipelines already take a long list of collaborators, and every test call site that a new
+constructor parameter would break is a test about something else. Follow the pattern.
+
+### Defaults ship permissive; the strict setting is what a facility opts into
+
+HIS-093 learned this the hard way: `RequirePackagingIntact` started `true` and failed five existing
+tests, because the returns flow has never asked about packaging — every restock would have been
+refused on the morning it deployed. The same rule shaped HIS-097 (with no substitution rule written,
+the alternative row's own flag still decides) and HIS-098 (a user with no HR record, or no licence on
+file, is not blocked). **A new policy's built-in default must leave existing flows working.**
+
+The exception, taken deliberately, is where the loose behaviour was a hole rather than a working
+flow: HIS-097 stopped accepting a user id in the dispense request as proof of the prescriber's
+agreement, and HIS-099 stopped letting a requester approve their own request or a counter close their
+own discrepancy. Each of those broke existing tests whose fixtures used one person for every role,
+and in each case the fixture was what was wrong.
+
+### Two findings that changed what the tasks could be
+
+- **HIS-098: there is no patient coverage or prior-authorization model anywhere in this codebase.**
+  Billing is a general ledger; the only `Insurance*` entities are HR's *employee benefits*. The payer
+  half of §41/§42 was not built and must not be faked from those. It is a module, not a task.
+- **HIS-099: there were never per-feature inboxes.** One shared `inbox.InboxMessages` and one
+  `IInboxGuard` serve every pharmacy subscription, keyed on (messageId, source) with sources `emr`,
+  `hr` and `workflow`. What was missing was visibility, not consolidation.
+
+### Concurrency (HIS-099)
+
+Every table in the `pharmacy` schema now carries an optimistic-concurrency token, and
+`PharmacyConcurrencyTokenTests` is a reflection guard rather than a list — three tables had been
+missed in HIS-095/097/098 precisely because a list goes stale. `GlobalExceptionHandler` maps
+`DbUpdateConcurrencyException` to a 409; **nothing yet proves that under parallel load.**
+
+### The §46 report set (HIS-100)
+
+The audit found §46.1 was eight tiles of nine (near-expiry/recalled lots was missing) and §46.2 six
+figures of eight (reconciliation completion was missing; near-miss records are not a thing pharmacy
+owns). §46.4's dispense register and returns/waste/destruction report did not exist and now do; the
+narcotic register is the dispense register narrowed rather than a second report that could disagree
+with it. Localised CSV export was never the gap — `CsvExportResultFilter` already turns any
+`/pharmacy/` list into one — the gap was that every pharmacy catalogue entry had `exportPath: null`.
+
 ## What the next phases have to establish
 
-All nine phases are delivered. What remains is listed under **Known gaps and deferrals** above — each
-one is a deliberate stop, not an oversight, and most wait on something outside pharmacy: an EMR field,
-a device contract, a workflow routing decision, or a clinical-governance project.
+Phases 0–9 and 15 are delivered. What remains is listed under **Known gaps and deferrals** above and
+in the phase-15 notes — each one is a deliberate stop, not an oversight, and most wait on something
+outside pharmacy: an EMR field, a device contract, a workflow routing decision, a payer model that
+does not exist, or a clinical-governance project.
+
+Still open after phase 15, in the order they block something:
+
+- **Patient coverage / prior authorization (§41).** No model exists. Blocks the payer half of §41/§42.
+- **A 409 proof under parallel load (§51).** The tokens and the mapping are in; the demonstration is not.
+- **Near-miss / medication-error records (§46.2).** The dashboard figure has no source because
+  pharmacy owns no such record type.
+- **Expiry and waste *value*, and stock cover in days (§46.3).** Both need data pharmacy does not own
+  (prices; consumption rate and lead time).
+- **Screens for policies that are API-level today.** Return eligibility (HIS-093), the narrower
+  substitution rules (HIS-097), break-glass from the patient profile (HIS-099), and the several
+  attachment panels HIS-092 left on one owner of six.

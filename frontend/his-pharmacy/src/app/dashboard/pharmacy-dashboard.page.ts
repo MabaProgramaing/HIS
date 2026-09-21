@@ -93,6 +93,20 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
               <div class="pharmacy-kpi-card__value">{{ operations.preparationsAwaitingCheck }}</div>
             </article>
 
+            <!-- A shortage says what cannot be given; this says what is about to be lost (spec §46.1). -->
+            <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
+              <div class="pharmacy-kpi-card__label">
+                <span class="pharmacy-kpi-card__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
+                {{ 'dashboard.nearExpiryLots' | translate }}
+              </div>
+              <div class="pharmacy-kpi-card__value">{{ operations.nearExpiryLots }}</div>
+              @if (operations.recalledLots > 0) {
+                <div class="pharmacy-dashboard__meta">
+                  {{ operations.recalledLots }} {{ 'dashboard.recalledLots' | translate }}
+                </div>
+              }
+            </article>
+
             <article class="pharmacy-kpi-card pharmacy-kpi-card--danger">
               <div class="pharmacy-kpi-card__label">
                 <span class="pharmacy-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -172,6 +186,19 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
             <article class="pharmacy-kpi-card">
               <div class="pharmacy-kpi-card__label">{{ 'dashboard.stewardship' | translate }}</div>
               <div class="pharmacy-kpi-card__value">{{ safetyBoard.stewardshipInterventions }}</div>
+            </article>
+
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">{{ 'dashboard.reconciliation' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">
+                {{ safetyBoard.reconciliationCompletionRate !== null ? safetyBoard.reconciliationCompletionRate + '%' : '—' }}
+              </div>
+              <div class="pharmacy-dashboard__meta">
+                {{ safetyBoard.reconciliationsCompleted }} / {{ safetyBoard.reconciliationsCompleted + safetyBoard.reconciliationsOutstanding }}
+                @if (safetyBoard.reconciliationDiscrepanciesOpen > 0) {
+                  · {{ safetyBoard.reconciliationDiscrepanciesOpen }} {{ 'dashboard.awaitingPrescriber' | translate }}
+                }
+              </div>
             </article>
           </div>
 

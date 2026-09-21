@@ -114,7 +114,11 @@
     "criticalClarifications": "استفسارات حرجة معلّقة",
     "highAlertDispenses": "صرف أدوية عالية الخطورة",
     "stewardship": "تدخلات ترشيد المضادات",
-    "degradedDecisionSupport": "مراجعات تمت أثناء تعطّل دعم القرار"
+    "degradedDecisionSupport": "مراجعات تمت أثناء تعطّل دعم القرار",
+    "nearExpiryLots": "دفعات قريبة الانتهاء",
+    "recalledLots": "مسحوبة",
+    "reconciliation": "اكتمال المطابقة",
+    "awaitingPrescriber": "بانتظار الطبيب"
   },
   "medications": {
     "title": "دليل الأدوية",

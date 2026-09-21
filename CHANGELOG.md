@@ -3,6 +3,63 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-100 · The §46 report set, audited against the spec rather than against the task · 2026-09-22
+
+This was an audit, and most of what the task asked for already existed. What follows is what was
+actually found and what was actually added.
+
+- **§46.1 operational: eight tiles of nine were already there.** The missing one is **near-expiry and
+  recalled/quarantined lots**, now on the dashboard and scoped to the pharmacy's own shelves — a
+  shortage tile says what cannot be given; this says what is about to be lost. Ninety days ahead:
+  long enough to move stock to a ward that will use it, short enough that the tile is not
+  permanently lit.
+- **§46.2 safety: six figures of eight.** **Medication reconciliation completion** is now reported —
+  HIS-095 made it measurable five tasks ago and nothing surfaced it — as a rate that is **null rather
+  than zero** when there is nothing to reconcile, for the same reason the intervention acceptance
+  rate is. The eighth, near-miss/medication-error references, **has no source**: pharmacy owns no
+  such record type, so nothing was invented for it.
+- **§46.3 consumption was already served** by `GetConsumptionReportQuery`. Its two gaps stay open and
+  were already reasoned about: waste *value* needs prices (§41, not pharmacy's), and stock cover in
+  days needs Inventory's consumption rate and lead time.
+- **§46.4: two reports genuinely did not exist.** The **dispense register** — every line that left
+  over a period, with lot, patient and who dispensed it — and **returns, waste and destruction**,
+  which keeps restocked and wasted apart rather than netting them, because netting is how a waste
+  figure disappears. The **narcotic register is the dispense register narrowed to controlled lines**,
+  not a second report that could disagree with the first.
+- **Nine §46.4 reports existed as screens and were never in the hub's catalogue** — the medication
+  master, formulary and restrictions, antimicrobial utilisation, compounding batches, patient
+  medication history and near-expiry stock among them. Registered.
+- **The localised export was not the gap anybody expected.** `CsvExportResultFilter` has always
+  accepted `/pharmacy/` paths, writes UTF-8 with a BOM so Excel reads Arabic, and audits every
+  export. But it writes headers from an **export column map**, and **no pharmacy DTO has one**; it
+  also only unwraps a list or a paged result, and both new registers answer an envelope (totals plus
+  rows). So an export path on a pharmacy report would render a button that hands somebody an
+  English-headed or empty file. **The paths stay null**, the existing `ExportColumnMapGuardTests`
+  caught the attempt, and a new test says plainly what has to be built first: pharmacy export maps,
+  bilingual labels, and list-shaped endpoints.
+- **The implementation plan is updated** with phase 15 (HIS-071…100), the patterns worth carrying
+  into phase 16 — static gates, permissive defaults, the two exceptions where the loose behaviour was
+  a hole — and the two findings that changed what tasks could be: there is **no patient coverage or
+  prior-authorization model anywhere in this codebase**, and there were **never per-feature inboxes**.
+
+Backend: `Features/Pharmacy/Analytics/PharmacyDashboardFeature.cs` (the two missing figures);
+new `Features/Pharmacy/Analytics/PharmacyRegistersFeature.cs` (the dispense register and the disposal
+report, with `DisposalKind`); `Features/Reports/ReportsHub.cs` (nine new catalogue entries);
+`API/Controllers/Pharmacy/PharmacyAnalyticsController.cs`; new
+`tests/.../PharmacyReportQueryShapeTests.cs`. No migration — every figure is computed from records
+that already exist.
+
+Frontend: `his-pharmacy/src/app/analytics/analytics.models.ts`,
+`dashboard/pharmacy-dashboard.page.ts`, `public/i18n/{en,ar}.json`.
+
+Docs: `docs/backend/Pharmacy/PHARMACY_IMPLEMENTATION_PLAN.md` — phase table, a phase-15 section, and
+a rewritten "what the next phases have to establish".
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~PharmacyAnalytics|FullyQualifiedName~ReportQueryShape|FullyQualifiedName~Report"`
+252/252, the whole `~Pharmacy` suite 513/513, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (105 specs).
+
 ## HIS-099 · Nobody checks their own work, nobody reads a chart unwatched, and every table can say it changed · 2026-09-22
 
 - **Writing the segregation-of-duties matrix as a test found two pairs nothing enforced.** A

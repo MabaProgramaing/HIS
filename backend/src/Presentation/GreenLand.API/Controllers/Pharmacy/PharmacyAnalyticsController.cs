@@ -79,4 +79,41 @@ public sealed class PharmacyAnalyticsController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetWorkloadReportQuery(fromDate, toDate, byStaff), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// The dispense register (spec §46.4): every line that left over a period. With
+    /// <c>controlledOnly</c> it is the narcotic register, which is the same question narrowed rather
+    /// than a second report that could disagree with this one.
+    /// </summary>
+    [HttpGet("dispense-register")]
+    public async Task<IActionResult> DispenseRegister(
+        [FromQuery] DateOnly fromDate,
+        [FromQuery] DateOnly toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] bool controlledOnly,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new DispenseRegisterQuery(fromDate, toDate, pharmacyLocationId, controlledOnly, limit == 0 ? 1000 : limit),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Returns, waste and witnessed destruction over a period (spec §46.4).</summary>
+    [HttpGet("disposals")]
+    public async Task<IActionResult> Disposals(
+        [FromQuery] DateOnly fromDate,
+        [FromQuery] DateOnly toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new DisposalReportQuery(fromDate, toDate, pharmacyLocationId, limit == 0 ? 1000 : limit),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
 }

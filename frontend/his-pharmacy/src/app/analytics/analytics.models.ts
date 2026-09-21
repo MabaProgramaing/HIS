@@ -12,6 +12,10 @@ export interface OperationalDashboard {
   openRecallFollowUps: number;
   compoundingQueue: number;
   overdueCompounding: number;
+  /** Lots on the pharmacy’s own shelves within the near-expiry window (spec §46.1; HIS-100). */
+  nearExpiryLots: number;
+  /** Lots under an active recall, swept or not. */
+  recalledLots: number;
 }
 
 export interface SafetyDashboard {
@@ -27,6 +31,12 @@ export interface SafetyDashboard {
   highAlertDispenses: number;
   criticalClarificationsPending: number;
   degradedDecisionSupportVerifications: number;
+  /** Reconciliation completion (spec §46.2; the figure HIS-095 made measurable). */
+  reconciliationsCompleted: number;
+  reconciliationsOutstanding: number;
+  /** Null rather than zero when there is nothing to reconcile. */
+  reconciliationCompletionRate: number | null;
+  reconciliationDiscrepanciesOpen: number;
 }
 
 export interface ConsumptionRow {

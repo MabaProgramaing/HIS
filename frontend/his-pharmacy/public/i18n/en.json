@@ -114,7 +114,11 @@
     "criticalClarifications": "Critical clarifications pending",
     "highAlertDispenses": "High-alert dispenses",
     "stewardship": "Stewardship interventions",
-    "degradedDecisionSupport": "Verifications made while decision support was degraded"
+    "degradedDecisionSupport": "Verifications made while decision support was degraded",
+    "nearExpiryLots": "Near-expiry lots",
+    "recalledLots": "recalled",
+    "reconciliation": "Reconciliation complete",
+    "awaitingPrescriber": "awaiting a prescriber"
   },
   "medications": {
     "title": "Medication master",

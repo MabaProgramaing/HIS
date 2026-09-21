@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -27,7 +28,15 @@ public sealed record OperationalDashboardDto(
     int CriticalShortages,
     int OpenRecallFollowUps,
     int CompoundingQueue,
-    int OverdueCompounding);
+    int OverdueCompounding,
+    /// <summary>
+    /// Lots on the pharmacy's own shelves within the near-expiry window (spec §46.1). The ninth
+    /// tile, and the one that was missing: a shortage tells a pharmacist what they cannot give, and
+    /// this tells them what they are about to lose.
+    /// </summary>
+    int NearExpiryLots,
+    /// <summary>Lots under an active recall, whether or not they have been swept (spec §46.1, §39).</summary>
+    int RecalledLots);
 
 /// <summary>
 /// The clinical safety picture (spec §46.2). The acceptance rate is null rather than zero when nothing
@@ -44,7 +53,18 @@ public sealed record SafetyDashboardDto(
     int EscalatedControlledDiscrepancies,
     int HighAlertDispenses,
     int CriticalClarificationsPending,
-    int DegradedDecisionSupportVerifications);
+    int DegradedDecisionSupportVerifications,
+    /// <summary>Reconciliation reviews a pharmacist has signed off (spec §46.2; HIS-095).</summary>
+    int ReconciliationsCompleted,
+    /// <summary>Reviews still open. The denominator that makes the completion figure mean something.</summary>
+    int ReconciliationsOutstanding,
+    /// <summary>
+    /// Completed over total, or null when there is nothing to reconcile. Null rather than zero for
+    /// the same reason the acceptance rate is: an empty denominator is not a failure.
+    /// </summary>
+    decimal? ReconciliationCompletionRate,
+    /// <summary>Medicines still waiting on a prescriber across every open review (spec §46.2).</summary>
+    int ReconciliationDiscrepanciesOpen);
 
 // ---- Operational -------------------------------------------------------------------------------
 
@@ -113,6 +133,45 @@ public sealed class GetOperationalDashboardQueryHandler(IApplicationDbContext db
             .Select(s => s.Severity)
             .ToListAsync(cancellationToken);
 
+        // The pharmacy's own shelves: a near-expiry warning about another department's store is not
+        // this pharmacist's to act on.
+        var pharmacyWarehouseIds = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.IsActive && (request.PharmacyLocationId == null || l.Id == request.PharmacyLocationId))
+            .Select(l => l.WarehouseId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var horizon = DateOnly.FromDateTime(now.UtcDateTime).AddDays(NearExpiryWindowDays);
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+        var lotsOnHand = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.StockLotId != null
+                        && b.QuantityOnHand > 0
+                        && pharmacyWarehouseIds.Contains(b.WarehouseId))
+            .Select(b => b.StockLotId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var nearExpiryLots = lotsOnHand.Count == 0
+            ? 0
+            : await dbContext.StockLots.AsNoTracking()
+                .CountAsync(
+                    l => lotsOnHand.Contains(l.Id)
+                         && l.ExpiryDate != null
+                         && l.ExpiryDate >= today
+                         && l.ExpiryDate <= horizon,
+                    cancellationToken);
+
+        // Under an active recall, whether or not the sweep has reached them (HIS-096).
+        var recalledLots = lotsOnHand.Count == 0
+            ? 0
+            : await dbContext.ProductRecallLots.AsNoTracking()
+                .Where(l => lotsOnHand.Contains(l.StockLotId))
+                .Where(l => dbContext.ProductRecalls.Any(r => r.Id == l.ProductRecallId && r.Status == ProductRecallStatus.Active))
+                .Select(l => l.StockLotId)
+                .Distinct()
+                .CountAsync(cancellationToken);
+
         var openFollowUps = await dbContext.RecallFollowUps.AsNoTracking()
             .CountAsync(
                 f => f.Status != RecallFollowUpStatus.Returned
@@ -133,8 +192,16 @@ public sealed class GetOperationalDashboardQueryHandler(IApplicationDbContext db
             shortages.Count(s => s is ShortageSeverity.Critical or ShortageSeverity.Unavailable),
             openFollowUps,
             compoundingOrders.Count,
-            compoundingOrders.Count(o => o.RequiredBy is { } due && due < now)));
+            compoundingOrders.Count(o => o.RequiredBy is { } due && due < now),
+            nearExpiryLots,
+            recalledLots));
     }
+
+    /// <summary>
+    /// How far ahead the near-expiry tile looks. Ninety days is long enough to move stock to a ward
+    /// that will use it and short enough that the tile is not permanently lit.
+    /// </summary>
+    internal const int NearExpiryWindowDays = 90;
 
     private async Task<int> ReadyForDeliveryCountAsync(Guid? pharmacyLocationId, CancellationToken cancellationToken)
     {
@@ -214,6 +281,18 @@ public sealed class GetSafetyDashboardQueryHandler(IApplicationDbContext dbConte
                          || c.IssueType == VerificationIssueType.HighAlertMedication),
                 cancellationToken);
 
+        // Reconciliation completion (spec §46.2; the figure HIS-095 made measurable). Counted over
+        // every review rather than over the window, because a review left open in May is exactly
+        // what the figure is meant to surface in June.
+        var reviews = await dbContext.PharmacyReconciliationReviews.AsNoTracking()
+            .Select(r => new { r.Status })
+            .ToListAsync(cancellationToken);
+
+        var completedReviews = reviews.Count(r => r.Status == PharmacyReconciliationStatus.Completed);
+
+        var openDiscrepancies = await dbContext.PharmacyReconciliationItems.AsNoTracking()
+            .CountAsync(i => i.Action == ReconciliationAction.NeedsClarification, cancellationToken);
+
         return Result.Success(new SafetyDashboardDto(
             issues.Count,
             issues.Count(i => i.IsOverridden),
@@ -225,7 +304,11 @@ public sealed class GetSafetyDashboardQueryHandler(IApplicationDbContext dbConte
             discrepancies.Count(s => s is ControlledDiscrepancyStatus.Escalated),
             highAlertDispenses,
             criticalClarifications,
-            inWindow.Count(v => v.DecisionSupportDegraded)));
+            inWindow.Count(v => v.DecisionSupportDegraded),
+            completedReviews,
+            reviews.Count - completedReviews,
+            reviews.Count == 0 ? null : decimal.Round(completedReviews * 100m / reviews.Count, 1),
+            openDiscrepancies));
     }
 
     private async Task<int> HighAlertDispenseCountAsync(DateWindow window, CancellationToken cancellationToken)
