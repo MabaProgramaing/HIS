@@ -21,8 +21,9 @@ namespace GreenLand.Application.Common.Behaviors;
 /// itself only ever creates the <see cref="BudgetVersion.Original"/> version). Scoped to whichever
 /// commands implement <see cref="IBudgetControlledCommand"/> -- currently just
 /// <c>PostJournalEntryCommand</c>. Document postings that build their own entry call
-/// <see cref="BudgetControlCheck"/> directly (purchase invoices do); the other auto-posting commands
-/// (Deposits, Payments, Cheques, ...) do not yet.</summary>
+/// <see cref="BudgetControlCheck"/> directly (purchase invoices and outgoing cheques do). Deliberately only
+/// the decisions that commit money: recording what has already happened (a bank withdrawal, an accrual, petty cash
+/// replenishment) is not gated, because refusing to record it would not stop the spending, only make the books wrong.</summary>
 public sealed class BudgetControlBehavior<TRequest, TResponse>(IApplicationDbContext dbContext)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
