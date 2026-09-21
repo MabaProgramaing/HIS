@@ -52,6 +52,15 @@ free RAM, is the headroom.
 Because one box runs jobs serially, every workflow declares a `concurrency` group so a queue of
 stale runs cannot block it, and any job that starts a container removes it in an `if: always()` step.
 
+**What the deploy tells you** (HIS-102). The two migration scripts are applied unconditionally — there
+is no switch that skips them, so an image can never ship against a database that has not caught up —
+and the step now prints the `__EFMigrationsHistory` row count and last migration id before and after,
+plus one line saying whether anything migrated. A script that trips `ON_ERROR_STOP` fails the step
+with a single line naming the script and the psql error rather than a wall of output. The health
+checks run as the condition of a retry loop, which `set -e` deliberately does not kill, so a transient
+refusal retries instead of aborting the deploy. The job finishes by writing a summary — commit,
+images with their build time and size, and the checks that ran — to the run's summary page.
+
 The build contexts are source-only (`backend/.dockerignore`, `frontend/.dockerignore`): a checkout
 that has been built locally must not send its `bin/`, `obj/`, `node_modules/` or `dist/` to the
 daemon.

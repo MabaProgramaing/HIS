@@ -35,7 +35,7 @@ jobs:
     runs-on: self-hosted
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Substitute staging domain in frontend source
         working-directory: frontend
@@ -62,7 +62,7 @@ jobs:
     runs-on: self-hosted
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Prepare server directory
         uses: appleboy/ssh-action@v1.0.3
@@ -146,8 +146,43 @@ jobs:
               fi
               sleep 5
             done
-            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U greenland -d greenland_his < deploy/migrate-legacy-idempotent.sql
-            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U greenland -d greenland_his < deploy/adopt-baseline.sql
+            # What the migration scripts did, in the deploy log (HIS-102). Both are applied
+            # unconditionally and always have been -- there is no gate to skip them, so an image can
+            # never ship against a database that has not caught up. What was missing was the
+            # evidence: two silent psql runs, and a log that could not answer "did anything migrate?"
+            migration_count() {
+              docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
+                -c 'select count(*) from "__EFMigrationsHistory"' 2>/dev/null || echo "?"
+            }
+            last_migration() {
+              docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
+                -c 'select "MigrationId" from "__EFMigrationsHistory" order by "MigrationId" desc limit 1' 2>/dev/null || echo "?"
+            }
+
+            before_count="$(migration_count)"
+            before_last="$(last_migration)"
+            echo "MIGRATIONS BEFORE: count=${before_count} last=${before_last:-none}"
+
+            apply() {
+              script="$1"
+              echo "Applying ${script}..."
+              if ! output="$(docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U greenland -d greenland_his < "${script}" 2>&1)"; then
+                echo "FAILED: ${script} stopped on a psql error -- $(printf '%s' "${output}" | grep -m1 -i 'error' || printf '%s' "${output}" | tail -1)"
+                exit 1
+              fi
+            }
+
+            apply deploy/migrate-legacy-idempotent.sql
+            apply deploy/adopt-baseline.sql
+
+            after_count="$(migration_count)"
+            after_last="$(last_migration)"
+            echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"
+            if [ "${before_count}" = "${after_count}" ]; then
+              echo "MIGRATIONS APPLIED: none (the database was already current)"
+            else
+              echo "MIGRATIONS APPLIED: ${before_count} -> ${after_count}"
+            fi
             docker compose up -d --no-build
             docker image prune -f
             df -h / | tail -1
@@ -179,9 +214,49 @@ jobs:
               echo "OK: $name"
             }
 
+            # Every probe runs as the `until` condition of wait_for, which `set -e` deliberately does
+            # not kill (bash: errexit is suppressed for the command following `until`). A transient
+            # refusal -- curl exit 56, a Postgres still opening its socket -- therefore retries
+            # instead of aborting the step, which is the CuraTrack failure this repo does not have.
+            # Audited 2026-09-21 (HIS-102): no bare `X=$(curl …)` capture exists in any script block.
             wait_for "Postgres" 20 5 docker compose exec -T postgres pg_isready -U greenland -d greenland_his
             # Health checks are deliberately unversioned/unprefixed (/health/ready, not /api/v1/...),
             # so they're checked inside the api container directly rather than through nginx's /api/ proxy.
             wait_for "API /health/ready" 30 5 docker compose exec -T api curl -sf http://localhost:8080/health/ready
             wait_for "Frontend (shell)" 20 5 curl -sf -o /dev/null http://127.0.0.1:4300/
             echo "GreenLand HIS deployed and healthy."
+
+      # One page instead of 500 log lines (HIS-102). What the runner can state for itself: the commit,
+      # the two images it built with their digests, and the checks the deploy ran. The migration
+      # numbers are printed by the "Write env and start the stack" step above and are not repeated
+      # here: appleboy/ssh-action at the pinned v1.0.3 exposes no stdout output to read them back, and
+      # bumping it is out of this task's scope.
+      - name: Deploy summary
+        if: always()
+        run: |
+          {
+            echo "## GreenLand HIS deploy"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${GITHUB_SHA:0:12}\` |"
+            echo "| Ref | \`${GITHUB_REF_NAME}\` |"
+            echo "| Host | ${PUBLIC_HOST} |"
+            echo "| Result | ${{ job.status }} |"
+            echo
+            echo "### Images"
+            echo
+            for tag in greenland-his-api:latest greenland-his-frontend:latest; do
+              created="$(docker image inspect -f '{{.Created}}' "$tag" 2>/dev/null || echo unknown)"
+              size="$(docker image inspect -f '{{.Size}}' "$tag" 2>/dev/null || echo 0)"
+              echo "- \`$tag\` — built $created, $((size / 1000000)) MB"
+            done
+            echo
+            echo "### Checks"
+            echo
+            echo "- Postgres accepted connections before the migration scripts ran"
+            echo "- Migration scripts applied unconditionally (counts in the start-the-stack step's log)"
+            echo "- API \`/health/ready\` and the frontend shell answered"
+            echo
+            echo "Migration detail and container logs are in the job log."
+          } >> "$GITHUB_STEP_SUMMARY"

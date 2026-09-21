@@ -64,16 +64,16 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # setup-dotnet installs into the runner's own tool cache, so it works on the box exactly as it
       # does on a hosted image -- the first run downloads the SDK, later runs find it cached.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj') }}
@@ -119,7 +119,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
           path: backend/TestResults/*.trx
@@ -133,11 +133,11 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
       # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -161,7 +161,7 @@ jobs:
     needs: [backend, frontend]
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # deploy.yml rewrites the baked-in domain before building; the same step with a throwaway
       # host keeps the build path identical without pretending to be the staging box.
@@ -196,13 +196,22 @@ jobs:
       - name: Smoke · the API image refuses to start without configuration
         run: |
           docker run -d --name api-smoke -e ASPNETCORE_ENVIRONMENT=Production greenland-his-api:ci
+
+          # Every capture defaults explicitly (HIS-102): `docker inspect` on a container that has
+          # been removed exits non-zero and prints nothing, and an empty string read as a state is
+          # how a probe silently decides the wrong thing. "unknown" is not "false", so an inspect
+          # that fails keeps the loop waiting rather than declaring the container stopped.
+          running() { docker inspect -f '{{.State.Running}}' api-smoke 2>/dev/null || echo unknown; }
+
           for i in $(seq 1 30); do
-            [ "$(docker inspect -f '{{.State.Running}}' api-smoke)" = "false" ] && break
+            if [ "$(running)" = "false" ]; then
+              break
+            fi
             sleep 2
           done
           echo "--- container log ---"
           docker logs api-smoke 2>&1 | tail -40
-          if [ "$(docker inspect -f '{{.State.Running}}' api-smoke)" != "false" ]; then
+          if [ "$(running)" != "false" ]; then
             echo "::error::the API kept running for 60 s with no connection string"
             docker rm -f api-smoke
             exit 1

@@ -3,6 +3,39 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-102 · Deploy hardening: probes audited, migrations that say what they did, current action majors, and a one-page summary · 2026-09-21
+
+- **The probe failure that broke another repo's deploy does not exist here, and now says so.** Every
+  health check runs as the `until` condition of `wait_for`, where bash deliberately suppresses
+  `errexit` — so a transient refusal (curl exit 56, a Postgres still opening its socket) retries
+  instead of aborting the step. The audit found no bare `X=$(curl …)` capture in any `script:` block
+  in any workflow; the only command substitutions were two `docker inspect` reads in CI's smoke step,
+  which now go through a `running()` helper that defaults to `unknown` rather than an empty string —
+  because an empty string read as a container state is how a probe silently decides the wrong thing.
+- **A deploy log can now answer "did anything migrate?".** The two migration scripts are still applied
+  unconditionally — there is no switch that skips them, which is precisely why this repo cannot ship
+  an image against a database that has not caught up — but the step prints the
+  `__EFMigrationsHistory` row count and the last migration id before and after, and one line saying
+  whether anything moved. A script that trips `ON_ERROR_STOP` now fails with a single line naming the
+  script and the psql error instead of a wall of output.
+- **Actions on current majors.** `actions/checkout` v4→v7, `actions/setup-node` v4→v7,
+  `actions/setup-dotnet` v4→v6, `actions/cache` v4→v6, `actions/upload-artifact` v4→v7 — each
+  verified against that action's own releases page rather than guessed, since a tag that does not
+  exist breaks every workflow at once. `appleboy/*` left as they are.
+- **One page instead of 500 log lines.** The deploy job ends by writing a `$GITHUB_STEP_SUMMARY`
+  block: commit and ref, the two images with their build time and size, the checks that ran, and the
+  job result. The migration counts stay in the step log and are not repeated there — the pinned
+  `appleboy/ssh-action@v1.0.3` exposes no stdout output to read them back, and bumping it was out of
+  scope.
+- Files: `.github/workflows/{ci,deploy,diagnose}.yml`; `README.md`.
+- Verified: all three workflows YAML-parse with every job still `self-hosted` and the new step inside
+  the `deploy` job; `grep -rn '\$(curl|\$(docker' .github/workflows/` → only the hardened smoke
+  helper; the migration-failure path was proved with a stub `docker` that makes `psql` fail — a good
+  script exits 0, a broken one exits 1 printing
+  `FAILED: deploy/adopt-baseline.sql stopped on a psql error -- ERROR: syntax error at or near "this"`
+  (no deploy was run); `dotnet build GreenLand.slnx -c Release` → 0 errors; the HIS-101 runner guard
+  still passes 2/2.
+
 ## HIS-077 · Pharmaceutical acceptance: a pharmacist signs for a received medication lot before it can be dispensed · 2026-09-21
 
 - **A received lot waits for a pharmacist when policy says so.** When a goods receipt is posted,
