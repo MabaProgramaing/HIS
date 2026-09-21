@@ -1,3 +1,4 @@
+import { ParameterRiskClass, RenalFunctionMethod } from '../dose-safety/dose-safety.models';
 import { MedicationAlternativeType } from '../formulary/formulary.models';
 import { FormularyStatus } from '../medications/medication.models';
 
@@ -245,6 +246,8 @@ export interface VerificationContext {
 
 export type ParameterKind = 'Weight' | 'Height' | 'Creatinine' | 'HepaticFunction';
 
+export type { ParameterRiskClass, RenalFunctionMethod };
+
 export type ParameterFreshness = 'Fresh' | 'Stale' | 'Missing';
 
 export interface PatientParameter {
@@ -287,6 +290,14 @@ export interface PatientParameters {
   verificationBlocked: boolean;
   blockingReasons: string[];
   policy: ParameterMaxAgePolicy;
+  /** Which equation produced the estimate (HIS-088); the number is never shown without it. */
+  renalMethod?: RenalFunctionMethod;
+  renalMethodVersion?: string | null;
+  serumCreatinineMgDl?: number | null;
+  reportedClearanceMlMin?: number | null;
+  riskClass?: ParameterRiskClass;
+  /** False means this class refuses a stale parameter outright: no override is offered. */
+  staleOverrideAllowed?: boolean;
 }
 
 export interface VerificationIssueInput {

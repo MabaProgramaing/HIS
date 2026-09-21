@@ -65,7 +65,8 @@
     "pickup": "نافذة الاستلام",
     "authorizations": "طلبات التفويض",
     "highAlert": "الأدوية عالية الخطورة والمتشابهة",
-    "decisionSupport": "دعم القرار"
+    "decisionSupport": "دعم القرار",
+    "parameterPolicies": "حداثة القياسات"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -1980,6 +1981,62 @@
       "Formulary": "القائمة الدوائية",
       "Controlled": "مراقب",
       "LookAlike": "متشابه"
+    }
+  },
+  "doseSafety": {
+    "title": "سلامة الجرعة",
+    "policyTitle": "حداثة القياسات",
+    "policySubtitle": "كم يمكن أن يمضي على الوزن أو نتيجة المختبر هنا، حسب فئة الخطورة، وهل يجوز التوقيع رغم قِدَمها.",
+    "policyNotice": "الصف غير المضبوط يعود إلى صف المؤسسة ثم إلى الإعداد الافتراضي. في الأوامر عالية الخطورة وأوامر الأطفال يُرفض التجاوز افتراضياً: فالرقم الناقص هو الجرعة نفسها.",
+    "riskClass": "فئة الخطورة",
+    "weightDays": "الوزن (أيام)",
+    "creatinineDays": "الكلى (أيام)",
+    "hepaticDays": "الكبد (أيام)",
+    "renalMethod": "معادلة وظيفة الكلى",
+    "allowStaleOverride": "يسمح بتجاوز القياس القديم",
+    "saved": "تم حفظ قاعدة الحداثة.",
+    "saveError": "تعذّر حفظ قاعدة الحداثة.",
+    "loadError": "تعذّر تحميل قواعد الحداثة.",
+    "overrideRefused": "فئة خطورة هذا الأمر لا تسمح بتجاوز قياس قديم أو ناقص. سجّل القياس قبل التحقق.",
+    "dosesPerDay": "عدد الجرعات يومياً",
+    "totalVolume": "الحجم الكلي (مل)",
+    "duration": "خلال (دقائق)",
+    "calculate": "احسب",
+    "calculateError": "تعذّر تسجيل الحساب.",
+    "renalFunction": "وظيفة الكلى",
+    "notCalculated": "لم تُحسب",
+    "inputsStale": "المدخلات قديمة",
+    "doseCheck": "الجرعة مقابل القواعد",
+    "limitPerKg": "الحد {{limit}} /كغ",
+    "perDay": "{{value}} /كغ يومياً",
+    "perBsa": "{{value}} /م²",
+    "infusionRate": "معدل التسريب",
+    "concentration": "{{value}} ملغ/مل",
+    "over": "خلال {{minutes}} دقيقة",
+    "inputs": "محسوبة من",
+    "inputSummary": "العمر {{age}} · {{weight}} كغ · {{height}} سم · الكرياتينين {{creatinine}} ملغ/دل · مساحة الجسم {{bsa}} م²",
+    "noneYet": "لم يُحسب شيء لهذا الأمر بعد.",
+    "recordIntervention": "سجّل تدخلاً",
+    "interventionRecorded": "تم تسجيل التدخل.",
+    "interventionError": "تعذّر تسجيل التدخل.",
+    "interventionRecommendation": "سلامة الجرعة: {{perKg}} /كغ مقابل حد {{limit}} /كغ؛ وظيفة الكلى {{renal}} مل/دقيقة. راجع الجرعة.",
+    "methods": {
+      "CockcroftGault": "كوكروفت-غولت",
+      "CkdEpi2021": "معادلة CKD-EPI 2021",
+      "ReportedByLaboratory": "حسب تقرير المختبر"
+    },
+    "riskClasses": {
+      "Standard": "اعتيادي",
+      "HepaticAdjusted": "يُطرح كبدياً",
+      "RenalAdjusted": "يُطرح كلوياً",
+      "Paediatric": "أطفال",
+      "HighAlert": "عالي الخطورة"
+    },
+    "outcomes": {
+      "NotApplicable": "لا قاعدة",
+      "Within": "ضمن الحدود",
+      "Exceeded": "يتجاوز حداً",
+      "CannotEvaluate": "تعذّر التحقق"
     }
   }
 }

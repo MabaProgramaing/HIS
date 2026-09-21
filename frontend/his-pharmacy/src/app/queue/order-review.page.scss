@@ -1,5 +1,18 @@
 @use '../shared/pharmacy-page' as page;
 
+.review__dose-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+
+  label {
+    align-self: center;
+    font-size: 0.85rem;
+  }
+}
+
 .review {
   @include page.shell;
 }

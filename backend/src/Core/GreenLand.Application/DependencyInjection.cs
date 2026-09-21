@@ -106,6 +106,16 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Cds.IDecisionSupportGateway,
             GreenLand.Application.Features.Pharmacy.Cds.DecisionSupportGateway>();
 
+        // Dose safety (HIS-088): how old a parameter may be here, per risk class, and the chart
+        // evaluated against that -- one answer, used by the verification gate and by the card the
+        // pharmacist reads, so the two cannot disagree about whether a weight is usable.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterEvaluator,
+            GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterEvaluator>();
+
         // High-alert and LASA governance (HIS-086): what a facility asks for before a risky
         // medicine leaves the counter, and how a look-alike is written on screen.
         services.AddScoped<

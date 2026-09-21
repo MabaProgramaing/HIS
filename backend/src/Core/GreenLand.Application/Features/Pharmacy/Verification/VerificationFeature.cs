@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Pharmacy.Authorization;
 using GreenLand.Application.Features.Pharmacy.Cds;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Pharmacy.DoseSafety;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -203,9 +204,8 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
         var clarifications = await VerificationReader.ClarificationsAsync(
             dbContext, order.Id, openOnly: true, cancellationToken);
 
-        var parameters = await PatientParametersReader.ReadAsync(
-            dbContext, order.PatientId, concept?.RequiresRenalAdjustment ?? false, concept?.RequiresHepaticAdjustment ?? false,
-            clock.UtcNow, options.Value.ParameterMaxAge, cancellationToken);
+        var parameters = await PatientParameterEvaluation.ForOrderAsync(
+            dbContext, options.Value, order, clock.UtcNow, cancellationToken);
 
         return Result.Success(new VerificationContextDto(
             order.Id,
@@ -543,39 +543,45 @@ public sealed class VerifyPharmacyOrderCommandHandler(
                 "This medicine is restricted or off formulary. Raise an authorization request, or record an emergency override, before verifying it."));
         }
 
-        // The staleness policy (spec §35): a renal- or hepatic-flagged medication, or a child, is not
-        // verified against a weight or a lab that is missing or older than the configured limit. A
-        // clarification, a hold or a rejection is not a signature and is not gated.
+        // The staleness policy (spec §20, §35): a renal- or hepatic-flagged medication, or a child,
+        // is not verified against a weight or a lab that is missing or older than the facility's
+        // limit for this order's risk class. A clarification, a hold or a rejection is not a
+        // signature and is not gated.
+        //
+        // HIS-088 made the answer depend on the class. For an ordinary order a stale parameter is a
+        // block with a documented override behind it, which is right: the alternative is a
+        // pharmacist who works around the system. For a high-alert or paediatric order it is a
+        // refusal, because there the missing number is the dose.
         var staleOverride = new List<string>();
+        var parameters = await PatientParameterEvaluation.ForOrderAsync(
+            dbContext, options.Value, order, now, cancellationToken);
 
-        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention
+            && parameters.VerificationBlocked)
         {
-            var concept = await dbContext.MedicationConcepts.AsNoTracking()
-                .Where(c => c.Id == order.MedicationConceptId)
-                .Select(c => new { c.RequiresRenalAdjustment, c.RequiresHepaticAdjustment })
-                .FirstOrDefaultAsync(cancellationToken);
-
-            var parameters = await PatientParametersReader.ReadAsync(
-                dbContext, order.PatientId, concept?.RequiresRenalAdjustment ?? false, concept?.RequiresHepaticAdjustment ?? false,
-                now, options.Value.ParameterMaxAge, cancellationToken);
-
-            if (parameters.VerificationBlocked)
+            if (!parameters.StaleOverrideAllowed)
             {
-                var allowed = request.OverrideStaleParameters
-                    && currentUser.HasPermission(VerifyPharmacyOrderCommand.OverrideStaleParametersPermissionCode)
-                    && !string.IsNullOrWhiteSpace(request.StaleParameterOverrideReason);
-
-                if (!allowed)
-                {
-                    return Result.Failure<Guid>(Error.Conflict(
-                        "PharmacyVerification.ParametersStale",
-                        "The patient parameters this medication needs are missing or too old to verify against: "
-                        + string.Join(" ", parameters.BlockingReasons)
-                        + " Update the chart, or override with the stale-parameter permission and a reason."));
-                }
-
-                staleOverride.AddRange(parameters.BlockingReasons);
+                return Result.Failure<Guid>(Error.Conflict(
+                    "PharmacyVerification.ParametersRefused",
+                    $"This is a {parameters.RiskClass} order, where a missing or stale parameter cannot be overridden: "
+                    + string.Join(" ", parameters.BlockingReasons)
+                    + " Record the measurement before verifying."));
             }
+
+            var allowed = request.OverrideStaleParameters
+                && currentUser.HasPermission(VerifyPharmacyOrderCommand.OverrideStaleParametersPermissionCode)
+                && !string.IsNullOrWhiteSpace(request.StaleParameterOverrideReason);
+
+            if (!allowed)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "PharmacyVerification.ParametersStale",
+                    "The patient parameters this medication needs are missing or too old to verify against: "
+                    + string.Join(" ", parameters.BlockingReasons)
+                    + " Update the chart, or override with the stale-parameter permission and a reason."));
+            }
+
+            staleOverride.AddRange(parameters.BlockingReasons);
         }
 
         // What the knowledge source actually said, asked here rather than taken from the client
@@ -584,7 +590,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         var decisionSupport = await decisionSupportGateway.EvaluateAsync(order, cancellationToken);
 
         var governedRules = await cdsRules.ResolveAllAsync(
-            await FacilityOfAsync(dbContext, order.PharmacyLocationId, cancellationToken),
+            await PharmacyFacilityLocator.OfLocationAsync(dbContext, order.PharmacyLocationId, cancellationToken),
             DateOnly.FromDateTime(now.UtcDateTime),
             cancellationToken);
 
@@ -646,6 +652,15 @@ public sealed class VerifyPharmacyOrderCommandHandler(
                 finding.RuleVersion));
         }
 
+        // The dose arithmetic as it stood at the signature (spec §20; HIS-088). Kept whatever the
+        // outcome: a rejection explained by a dose four times the paediatric limit is exactly the
+        // record worth having, and recomputing it later would recompute it against a chart that has
+        // since moved.
+        var calculation = await DoseCalculationService.ComputeAsync(
+            dbContext, order, parameters, new DoseCalculationInputs(), pharmacistId, now, cancellationToken);
+        calculation.AttachToVerification(verification.Id);
+        dbContext.DoseCalculations.Add(calculation);
+
         ApplyOutcomeToOrder(order, request.Outcome, now);
         verification.RaiseVerified(order.PatientId);
 
@@ -661,16 +676,6 @@ public sealed class VerifyPharmacyOrderCommandHandler(
 
         return Result.Success(verification.Id);
     }
-
-    /// <summary>The facility an order's pharmacy location belongs to, for the governed rule lookup.</summary>
-    private static Task<Guid?> FacilityOfAsync(
-        IApplicationDbContext dbContext, Guid? pharmacyLocationId, CancellationToken cancellationToken) =>
-        pharmacyLocationId is not { } locationId
-            ? Task.FromResult<Guid?>(null)
-            : dbContext.PharmacyLocations.AsNoTracking()
-                .Where(l => l.Id == locationId)
-                .Select(l => dbContext.Warehouses.Where(w => w.Id == l.WarehouseId).Select(w => w.FacilityId).FirstOrDefault())
-                .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Moves the fulfilment queue in step with the clinical decision. The decision itself lives on the

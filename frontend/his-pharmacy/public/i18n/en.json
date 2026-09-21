@@ -65,7 +65,8 @@
     "pickup": "Pickup counter",
     "authorizations": "Authorizations",
     "highAlert": "High-alert & look-alike",
-    "decisionSupport": "Decision support"
+    "decisionSupport": "Decision support",
+    "parameterPolicies": "Parameter freshness"
   },
   "navGroup": {
     "overview": "Overview",
@@ -1980,6 +1981,62 @@
       "Formulary": "Formulary",
       "Controlled": "Controlled",
       "LookAlike": "Look-alike"
+    }
+  },
+  "doseSafety": {
+    "title": "Dose safety",
+    "policyTitle": "Parameter freshness",
+    "policySubtitle": "How old a weight or a laboratory result may be here, per risk class, and whether a stale one may be signed past.",
+    "policyNotice": "A row that is not set falls back to the enterprise row, and then to the configured default. For a high-alert or paediatric order the stale override is refused by default: there the missing number is the dose.",
+    "riskClass": "Risk class",
+    "weightDays": "Weight (days)",
+    "creatinineDays": "Renal (days)",
+    "hepaticDays": "Hepatic (days)",
+    "renalMethod": "Renal equation",
+    "allowStaleOverride": "Stale may be overridden",
+    "saved": "The freshness rule was saved.",
+    "saveError": "The freshness rule could not be saved.",
+    "loadError": "The freshness rules could not be loaded.",
+    "overrideRefused": "This order’s risk class does not allow a stale parameter to be overridden. Record the measurement before verifying.",
+    "dosesPerDay": "Doses a day",
+    "totalVolume": "Total volume (mL)",
+    "duration": "Over (minutes)",
+    "calculate": "Calculate",
+    "calculateError": "The calculation could not be recorded.",
+    "renalFunction": "Renal function",
+    "notCalculated": "Not calculated",
+    "inputsStale": "Inputs stale",
+    "doseCheck": "Dose against the rules",
+    "limitPerKg": "Limit {{limit}} /kg",
+    "perDay": "{{value}} /kg a day",
+    "perBsa": "{{value}} /m²",
+    "infusionRate": "Infusion rate",
+    "concentration": "{{value}} mg/mL",
+    "over": "over {{minutes}} minutes",
+    "inputs": "Calculated from",
+    "inputSummary": "Age {{age}} · {{weight}} kg · {{height}} cm · creatinine {{creatinine}} mg/dL · BSA {{bsa}} m²",
+    "noneYet": "Nothing has been calculated for this order yet.",
+    "recordIntervention": "Record an intervention",
+    "interventionRecorded": "The intervention was recorded.",
+    "interventionError": "The intervention could not be recorded.",
+    "interventionRecommendation": "Dose safety: {{perKg}} /kg against a limit of {{limit}} /kg; renal function {{renal}} mL/min. Review the dose.",
+    "methods": {
+      "CockcroftGault": "Cockcroft-Gault",
+      "CkdEpi2021": "CKD-EPI 2021",
+      "ReportedByLaboratory": "Reported by the laboratory"
+    },
+    "riskClasses": {
+      "Standard": "Standard",
+      "HepaticAdjusted": "Hepatically cleared",
+      "RenalAdjusted": "Renally cleared",
+      "Paediatric": "Paediatric",
+      "HighAlert": "High alert"
+    },
+    "outcomes": {
+      "NotApplicable": "No rule",
+      "Within": "Within limits",
+      "Exceeded": "Over a limit",
+      "CannotEvaluate": "Could not be checked"
     }
   }
 }

@@ -48,6 +48,8 @@ import {
   PatientParameter,
 } from './queue.models';
 import { AllergyClarification } from '../cds/cds.models';
+import { DoseCalculation, outcomeTone } from '../dose-safety/dose-safety.models';
+import { DoseSafetyService } from '../dose-safety/dose-safety.service';
 import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
@@ -323,7 +325,12 @@ interface IssueRow {
               }
               @if (params.estimatedCreatinineClearanceMlMin !== null) {
                 · {{ 'parameters.crcl' | translate }} {{ params.estimatedCreatinineClearanceMlMin }} mL/min
-                <span class="review__meta">({{ 'parameters.crclEstimate' | translate }})</span>
+                <span class="review__meta">
+                  ({{ 'doseSafety.methods.' + (params.renalMethod ?? 'CockcroftGault') | translate }})
+                </span>
+              }
+              @if (params.riskClass) {
+                · {{ 'doseSafety.riskClasses.' + params.riskClass | translate }}
               }
             </p>
             <div class="review__parameter-grid">
@@ -368,7 +375,11 @@ interface IssueRow {
                     <li>{{ reason }}</li>
                   }
                 </ul>
-                @if (staleOverrideReason(); as reason) {
+                @if (params.staleOverrideAllowed === false) {
+                  <!-- The class refuses (spec §20; HIS-088): no override is offered, because here the
+                       missing number is the dose. -->
+                  <div>{{ 'doseSafety.overrideRefused' | translate }}</div>
+                } @else if (staleOverrideReason(); as reason) {
                   <div>{{ 'parameters.overrideArmed' | translate }}: {{ reason }}</div>
                 } @else if (canOverrideStale()) {
                   <p-button [text]="true" [label]="'parameters.override' | translate" (onClick)="openStaleOverride()" />
@@ -376,6 +387,110 @@ interface IssueRow {
                   <div>{{ 'parameters.noOverridePermission' | translate }}</div>
                 }
               </p-message>
+            }
+          </section>
+
+          <!-- Dose safety (spec §20; HIS-088): the arithmetic done once, with the inputs beside the
+               answer, and the pharmacist's own frequency and infusion figures that the order cannot
+               state. -->
+          <section class="review__section">
+            <h2>{{ 'doseSafety.title' | translate }}</h2>
+
+            <div class="review__dose-inputs">
+              <label for="doses-per-day">{{ 'doseSafety.dosesPerDay' | translate }}</label>
+              <p-inputnumber inputId="doses-per-day" [(ngModel)]="dosesPerDay" [min]="1" [max]="48" [ngModelOptions]="{ standalone: true }" />
+
+              <label for="total-volume">{{ 'doseSafety.totalVolume' | translate }}</label>
+              <p-inputnumber inputId="total-volume" [(ngModel)]="totalVolumeMl" [min]="1" [max]="10000" [ngModelOptions]="{ standalone: true }" />
+
+              <label for="duration-minutes">{{ 'doseSafety.duration' | translate }}</label>
+              <p-inputnumber inputId="duration-minutes" [(ngModel)]="durationMinutes" [min]="1" [max]="1440" [ngModelOptions]="{ standalone: true }" />
+
+              <p-button
+                [label]="'doseSafety.calculate' | translate"
+                icon="pi pi-calculator"
+                [loading]="calculating()"
+                [disabled]="!canCalculate()"
+                (onClick)="calculate()"
+              />
+            </div>
+
+            @if (latestCalculation(); as calc) {
+              <div class="review__parameter-grid">
+                <div class="review__parameter">
+                  <span class="review__label">{{ 'doseSafety.renalFunction' | translate }}</span>
+                  <strong>
+                    @if (calc.renalFunctionMlMin !== null) {
+                      {{ calc.renalFunctionMlMin }} mL/min
+                    } @else {
+                      {{ 'doseSafety.notCalculated' | translate }}
+                    }
+                  </strong>
+                  <span class="review__meta">
+                    {{ 'doseSafety.methods.' + (calc.renalMethod ?? 'CockcroftGault') | translate }}
+                    @if (calc.renalMethodVersion) {
+                      ({{ calc.renalMethodVersion }})
+                    }
+                  </span>
+                  @if (!calc.inputsFresh) {
+                    <p-tag severity="warn" [value]="'doseSafety.inputsStale' | translate" />
+                  }
+                </div>
+
+                <div class="review__parameter">
+                  <span class="review__label">{{ 'doseSafety.doseCheck' | translate }}</span>
+                  <strong>
+                    @if (calc.dosePerKg !== null) {
+                      {{ calc.dosePerKg }} /kg
+                    } @else {
+                      —
+                    }
+                  </strong>
+                  <p-tag [severity]="outcomeTone(calc.paediatricOutcome)" [value]="'doseSafety.outcomes.' + calc.paediatricOutcome | translate" />
+                  @if (calc.maxDosePerKg !== null) {
+                    <span class="review__meta">{{ 'doseSafety.limitPerKg' | translate: { limit: calc.maxDosePerKg } }}</span>
+                  }
+                  @if (calc.dosePerKgPerDay !== null) {
+                    <span class="review__meta">{{ 'doseSafety.perDay' | translate: { value: calc.dosePerKgPerDay } }}</span>
+                  }
+                  @if (calc.dosePerBsa !== null) {
+                    <span class="review__meta">{{ 'doseSafety.perBsa' | translate: { value: calc.dosePerBsa } }}</span>
+                  }
+                </div>
+
+                @if (calc.rateMlPerHour !== null) {
+                  <div class="review__parameter">
+                    <span class="review__label">{{ 'doseSafety.infusionRate' | translate }}</span>
+                    <strong>{{ calc.rateMlPerHour }} mL/h</strong>
+                    @if (calc.concentrationMgPerMl !== null) {
+                      <span class="review__meta">{{ 'doseSafety.concentration' | translate: { value: calc.concentrationMgPerMl } }}</span>
+                    }
+                    <span class="review__meta">{{ 'doseSafety.over' | translate: { minutes: calc.durationMinutes } }}</span>
+                  </div>
+                }
+
+                <div class="review__parameter">
+                  <span class="review__label">{{ 'doseSafety.inputs' | translate }}</span>
+                  <span class="review__meta">{{ 'doseSafety.inputSummary' | translate: inputSummary(calc) }}</span>
+                  <span class="review__meta">{{ calc.calculatedAt | date: 'yyyy-MM-dd HH:mm' }} · {{ calc.calculatedByName }}</span>
+                </div>
+              </div>
+
+              @if (calc.notes) {
+                <p class="review__meta">{{ calc.notes }}</p>
+              }
+
+              @if (calc.paediatricOutcome === 'Exceeded' || calc.paediatricOutcome === 'CannotEvaluate') {
+                <p-button
+                  [text]="true"
+                  icon="pi pi-flag"
+                  [label]="'doseSafety.recordIntervention' | translate"
+                  [disabled]="!canRecordIntervention() || interventionRecorded()"
+                  (onClick)="recordDoseIntervention(calc)"
+                />
+              }
+            } @else {
+              <p class="review__meta">{{ 'doseSafety.noneYet' | translate }}</p>
             }
           </section>
 
@@ -1260,6 +1375,7 @@ export class OrderReviewPage {
   private readonly queueService = inject(QueueService);
   private readonly authorizationService = inject(PharmacyAuthorizationService);
   private readonly cdsService = inject(CdsService);
+  private readonly doseSafetyService = inject(DoseSafetyService);
   private readonly productService = inject(ProductService);
   private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
@@ -1280,6 +1396,105 @@ export class OrderReviewPage {
 
   /** Allergy clarifications raised on this order (spec §19; HIS-087). */
   protected readonly allergyClarifications = signal<AllergyClarification[]>([]);
+
+  // ---- Dose safety (spec §20; HIS-088) ----------------------------------------------------------
+
+  /** The calculations kept against this order, newest first. */
+  protected readonly calculations = signal<DoseCalculation[]>([]);
+
+  protected readonly latestCalculation = computed(() => this.calculations()[0] ?? null);
+
+  protected readonly calculating = signal(false);
+
+  protected readonly interventionRecorded = signal(false);
+
+  /**
+   * The three figures the order cannot state: a prescription's frequency is free text, and an
+   * infusion's volume and duration are decisions somebody makes at the counter.
+   */
+  protected dosesPerDay: number | null = null;
+  protected totalVolumeMl: number | null = null;
+  protected durationMinutes: number | null = null;
+
+  protected readonly canCalculate = computed(() => this.permissionService.hasPermission('pharmacy:dose-calculations:record'));
+
+  protected readonly canRecordIntervention = computed(() => this.permissionService.hasPermission('pharmacy:interventions:record'));
+
+  protected readonly outcomeTone = outcomeTone;
+
+  protected inputSummary(calc: DoseCalculation): Record<string, unknown> {
+    return {
+      weight: calc.weightKg ?? '—',
+      height: calc.heightCm ?? '—',
+      creatinine: calc.serumCreatinineMgDl ?? '—',
+      bsa: calc.bodySurfaceAreaM2 ?? '—',
+      age: calc.ageYears ?? '—',
+    };
+  }
+
+  protected calculate(): void {
+    this.calculating.set(true);
+
+    this.doseSafetyService
+      .record({
+        pharmacyOrderId: this.orderId,
+        dosesPerDay: this.dosesPerDay,
+        totalVolumeMl: this.totalVolumeMl,
+        durationMinutes: this.durationMinutes,
+      })
+      .subscribe({
+        next: (calculation) => {
+          this.calculations.update((rows) => [calculation, ...rows]);
+          this.interventionRecorded.set(false);
+          this.calculating.set(false);
+        },
+        error: (error: { message?: string }) => {
+          this.toastService.error(error?.message || this.translate.instant('doseSafety.calculateError'));
+          this.calculating.set(false);
+        },
+      });
+  }
+
+  /**
+   * Raises the intervention from the calculation that prompted it, with the numbers already in the
+   * recommendation -- the pharmacist should not have to retype what the screen just worked out.
+   */
+  protected recordDoseIntervention(calculation: DoseCalculation): void {
+    const order = this.order();
+
+    if (!order) {
+      return;
+    }
+
+    const recommendation = this.translate.instant('doseSafety.interventionRecommendation', {
+      perKg: calculation.dosePerKg ?? '—',
+      limit: calculation.maxDosePerKg ?? '—',
+      renal: calculation.renalFunctionMlMin ?? '—',
+    });
+
+    this.queueService
+      .recordIntervention(
+        {
+          patientId: order.patientId,
+          interventionType: calculation.renalFunctionMlMin !== null ? 'RenalAdjustment' : 'DoseAdjustment',
+          severity: 'Significant',
+          recommendation,
+          encounterId: order.encounterId ?? null,
+          pharmacyOrderId: order.id,
+          medicationConceptId: order.medicationConceptId ?? null,
+          notes: calculation.notes,
+        },
+        `dose-intervention-${calculation.id}`,
+      )
+      .subscribe({
+        next: () => {
+          this.interventionRecorded.set(true);
+          this.toastService.success(this.translate.instant('doseSafety.interventionRecorded'));
+        },
+        error: (error: { message?: string }) =>
+          this.toastService.error(error?.message || this.translate.instant('doseSafety.interventionError')),
+      });
+  }
 
   /** Authorization requests raised against this order (spec §6; HIS-085). */
   protected readonly authorizations = signal<PharmacyAuthorizationRequest[]>([]);
@@ -2099,6 +2314,11 @@ export class OrderReviewPage {
     this.cdsService.allergyClarifications(this.orderId).subscribe({
       next: (rows) => this.allergyClarifications.set(rows),
       error: () => this.allergyClarifications.set([]),
+    });
+
+    this.doseSafetyService.calculations(this.orderId).subscribe({
+      next: (rows) => this.calculations.set(rows),
+      error: () => this.calculations.set([]),
     });
 
     this.queueService.get(this.orderId).subscribe({

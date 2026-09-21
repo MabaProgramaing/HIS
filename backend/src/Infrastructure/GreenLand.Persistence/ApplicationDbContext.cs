@@ -876,6 +876,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations => Set<VerificationRuleEvaluation>();
 
+    public DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies => Set<PatientParameterFreshnessPolicy>();
+
+    public DbSet<DoseCalculation> DoseCalculations => Set<DoseCalculation>();
+
     public DbSet<ColdChainReview> ColdChainReviews => Set<ColdChainReview>();
 
     public DbSet<ColdChainReviewLot> ColdChainReviewLots => Set<ColdChainReviewLot>();

@@ -3,6 +3,64 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-088 · Dose safety: renal function by the facility's chosen equation, paediatric and infusion checks, and a freshness policy that refuses rather than warns · 2026-09-21
+
+- **The arithmetic is kept, not just shown.** `DoseCalculation` stores what was computed *and* what
+  it was computed from: age, sex, weight, height, serum creatinine normalised to mg/dL, body surface
+  area, the equation and its version, and the moment. A creatinine clearance is worth nothing without
+  those — a year later, asked why a dose was reduced, "the system calculated 38 mL/min" is not an
+  answer unless the inputs are beside it. Every verification now writes one, whatever its outcome: a
+  rejection explained by a dose four times the paediatric limit is exactly the record worth having.
+- **The equation is a local decision, and the record says which one ran.** Cockcroft-Gault (1976) is
+  what most drug-dosing references are written against; the 2021 race-free CKD-EPI equation is what
+  most laboratories now report; a laboratory's own reported clearance beats both where it exists. For
+  the same 60-year-old man at 1.0 mg/dL the first says 77.8 mL/min and the second 86.2 — far enough
+  apart to change a dosing band — so the number is never displayed or stored without its method.
+- **A freshness policy per facility, per risk class.** `PatientParameterFreshnessPolicy` sets how old
+  a weight, a creatinine and a liver result may be for each of Standard, HepaticAdjusted,
+  RenalAdjusted, Paediatric and HighAlert; an order that is several at once is governed by the
+  strictest. The resolver takes the facility's row, then the enterprise row, then the figure from
+  configuration — so a facility that configures nothing behaves exactly as it did before.
+- **And for the two classes that matter, a refusal rather than a warning.** Until now a missing or
+  stale parameter was a block with a documented override behind it, for every order alike. That stays
+  right for an ordinary adult order — a block people learn to route around records nothing — and is
+  wrong for chemotherapy dosed by body surface area or a child dosed by weight, where the missing
+  number *is* the dose. High-alert and paediatric orders now refuse: the permission and the reason
+  are both present and neither helps.
+- **Paediatric limits from the EMR's own dose rules.** `MedicationDoseRule` gained a daily
+  per-kilogram limit and a per-square-metre limit beside the existing per-kilogram and absolute
+  ceilings, and pharmacy reads them rather than keeping a second copy that could disagree. Where two
+  applicable rules differ the lower ceiling stands. A dose can be reasonable on its own and wrong
+  four times a day, so the day's total is checked separately — and a limit that could not be checked
+  reports *CannotEvaluate*, never a quiet pass.
+- **Infusions.** Total volume and duration give the pump rate in mL/hour, and the dose over the volume
+  gives the concentration in mg/mL. None of the three can be read off a prescription — frequency is
+  free text, and an infusion's volume and duration are decisions made at the counter — so the
+  pharmacist supplies them on the card and the server records what it was given.
+- **On the order review**, a dose-safety card shows the renal estimate with its equation, the dose
+  against the rules with the limit that applied, the infusion rate, and the inputs the whole thing
+  rests on; from there a pharmacist raises an intervention with those numbers already written into
+  the recommendation. A new **Parameter freshness** settings page governs the policy.
+- **Files.** `Domain/Entities/Pharmacy/{DoseCalculation,PatientParameterFreshnessPolicy}.cs`;
+  `Domain/Entities/Emr/DecisionSupportRules.cs`;
+  `Application/Features/Pharmacy/DoseSafety/{DoseCalculationFeature,ParameterPolicyResolver}.cs`;
+  `Application/Features/Pharmacy/Verification/{PatientParameterPolicy,VerificationFeature}.cs`;
+  `Persistence/Configurations/Pharmacy/DoseSafetyConfigurations.cs`; `Persistence/Seed/IdentitySeeder.cs`;
+  `API/Controllers/Pharmacy/PharmacyDoseSafetyController.cs`;
+  `frontend/his-pharmacy/src/app/dose-safety/*`, `queue/order-review.page.ts`, `queue/queue.models.ts`,
+  en/ar catalogues. Migration `20260921154733_AddDoseSafetyCalculations`.
+- **Permissions.** `pharmacy:dose-calculations:read`, `pharmacy:dose-calculations:record`,
+  `pharmacy:parameter-policy:govern`.
+- **Verified.** Release build clean; no pending model changes; `~DoseCalculation|~PatientParameter`
+  green at 23 including Cockcroft-Gault and CKD-EPI against their published equations, the mg/kg and
+  per-day breaches, the BSA breach, the infusion arithmetic and the high-alert refusal; whole
+  `~Pharmacy` filter green at 372; `nx run-many -t lint test build -p his-pharmacy` green at 59 specs.
+- **Not built, deliberately.** Pregnancy prohibition logic stays a flag, as the task says. The
+  paediatric limits are checked for adults too, because a rule that applies is a rule that applies;
+  the field keeps the spec's name. Frequency is still free text on the prescription, so the day's
+  total can only be checked when a pharmacist supplies the number of doses — a structured frequency
+  on the order would close that, and is not this task.
+
 ## HIS-087 · Governed decision support: a versioned presentation catalogue, rules recorded on every signature, and a degraded check that is never silently clean · 2026-09-21
 
 - **Pharmacy governs presentation, not clinical content.** `CdsRule` sets, per facility and per kind

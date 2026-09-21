@@ -113,8 +113,10 @@ public sealed record PatientParameterDto(
 
 public sealed record HepaticFlagDto(string TestName, decimal? Value, string? Unit, DateTimeOffset? ResultedAt, bool IsAbnormal);
 
-/// <param name="EstimatedCreatinineClearanceMlMin">Cockcroft-Gault from age, weight, sex and serum creatinine, only when all four are present and the weight and creatinine are fresh; null otherwise. An estimate for the pharmacist's eye, not a dose.</param>
-/// <param name="VerificationBlocked">A required parameter is missing or stale: verification needs the override permission and a reason.</param>
+/// <param name="EstimatedCreatinineClearanceMlMin">Renal function by the configured method, only when its inputs are present and fresh; null otherwise. An estimate for the pharmacist's eye, not a dose.</param>
+/// <param name="RenalMethod">Which equation produced it. Cockcroft-Gault and CKD-EPI disagree by enough to change a dose, so the number is never shown without its method.</param>
+/// <param name="VerificationBlocked">A required parameter is missing or stale.</param>
+/// <param name="StaleOverrideAllowed">Whether this risk class lets a pharmacist sign past a stale parameter at all (HIS-088). False means refuse: get the number.</param>
 public sealed record PatientParametersDto(
     int? AgeYears,
     bool IsPaediatric,
@@ -127,7 +129,13 @@ public sealed record PatientParametersDto(
     IReadOnlyList<HepaticFlagDto> HepaticFlags,
     bool VerificationBlocked,
     IReadOnlyList<string> BlockingReasons,
-    ParameterMaxAgeOptions Policy);
+    ParameterMaxAgeOptions Policy,
+    RenalFunctionMethod RenalMethod = RenalFunctionMethod.CockcroftGault,
+    string? RenalMethodVersion = null,
+    decimal? SerumCreatinineMgDl = null,
+    decimal? ReportedClearanceMlMin = null,
+    ParameterRiskClass RiskClass = ParameterRiskClass.Standard,
+    bool StaleOverrideAllowed = true);
 
 /// <summary>What the chart holds, before any policy is applied.</summary>
 public sealed record ChartSnapshot(
@@ -154,7 +162,10 @@ public static class PatientParameterPolicy
         bool requiresRenalAdjustment,
         bool requiresHepaticAdjustment,
         DateTimeOffset now,
-        ParameterMaxAgeOptions policy)
+        ParameterMaxAgeOptions policy,
+        RenalFunctionMethod renalMethod = RenalFunctionMethod.CockcroftGault,
+        ParameterRiskClass riskClass = ParameterRiskClass.Standard,
+        bool staleOverrideAllowed = true)
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         int? age = chart.DateOfBirth is { } dob ? AgeYears(dob, today) : null;
@@ -185,9 +196,28 @@ public static class PatientParameterPolicy
                 : $"{Describe(p.Kind)} is {(now - p.MeasuredAt!.Value).TotalDays:0} days old; the limit is {p.MaxAgeDays}.")
             .ToList();
 
-        var bsa = chart.WeightKg is { } w && chart.HeightCm is { } h && w > 0 && h > 0
-            ? Math.Round((decimal)Math.Sqrt((double)(w * h) / 3600d), 2)
-            : (decimal?)null;
+        var bsa = DoseCalculationFormulas.BodySurfaceArea(chart.WeightKg, chart.HeightCm);
+
+        var serumMgDl = DoseCalculationFormulas.ToMgPerDl(chart.SerumCreatinine, chart.SerumCreatinineUnit);
+        var inputsFresh = weight.Freshness == ParameterFreshness.Fresh && creatinine.Freshness == ParameterFreshness.Fresh;
+
+        // A laboratory's own clearance beats any estimate, and is the only answer where a facility
+        // has configured that method. Otherwise the configured equation runs on fresh inputs or not
+        // at all -- an estimate from a month-old creatinine is worse than no estimate, because it
+        // looks like a measurement.
+        var (renalValue, renalVersion) = renalMethod switch
+        {
+            RenalFunctionMethod.ReportedByLaboratory => (chart.ReportedClearanceMlMin, "Laboratory"),
+            RenalFunctionMethod.CkdEpi2021 => (
+                chart.ReportedClearanceMlMin
+                ?? (inputsFresh ? DoseCalculationFormulas.CkdEpi2021(age, chart.Sex == BiologicalSex.Female, serumMgDl) : null),
+                DoseCalculationFormulas.CkdEpi2021Version),
+            _ => (
+                chart.ReportedClearanceMlMin is not null
+                    ? null
+                    : inputsFresh ? DoseCalculationFormulas.CockcroftGault(age, chart.Sex == BiologicalSex.Female, chart.WeightKg, serumMgDl) : null,
+                DoseCalculationFormulas.CockcroftGaultVersion),
+        };
 
         return new PatientParametersDto(
             age,
@@ -196,13 +226,18 @@ public static class PatientParameterPolicy
             chart.WeightKg,
             chart.HeightCm,
             bsa,
-            CockcroftGault(age, chart.Sex, chart.WeightKg, chart.SerumCreatinine, chart.SerumCreatinineUnit,
-                weight.Freshness == ParameterFreshness.Fresh && chart.ReportedClearanceMlMin is null && creatinine.Freshness == ParameterFreshness.Fresh),
+            renalValue,
             parameters,
             chart.HepaticResults,
             reasons.Count > 0,
             reasons,
-            policy);
+            policy,
+            renalMethod,
+            renalVersion,
+            serumMgDl,
+            chart.ReportedClearanceMlMin,
+            riskClass,
+            staleOverrideAllowed);
     }
 
     public static bool IsHepaticTest(string testName) =>
@@ -244,27 +279,6 @@ public static class PatientParameterPolicy
             years--;
         return Math.Max(years, 0);
     }
-
-    /// <summary>
-    /// (140 − age) × weight / (72 × serum creatinine in mg/dL), × 0.85 for a female patient. A serum
-    /// creatinine in µmol/L is divided by 88.4 first. Shown as an estimate; the pharmacist decides.
-    /// </summary>
-    private static decimal? CockcroftGault(int? age, BiologicalSex? sex, decimal? weightKg, decimal? creatinine, string? unit, bool inputsFresh)
-    {
-        if (!inputsFresh || age is not { } years || sex is null || weightKg is not { } weight || creatinine is not { } value || value <= 0 || weight <= 0)
-            return null;
-
-        var mgPerDl = unit is not null && (unit.Contains("mol", StringComparison.OrdinalIgnoreCase))
-            ? value / 88.4m
-            : value;
-
-        var clearance = (140 - years) * weight / (72m * mgPerDl);
-
-        if (sex == BiologicalSex.Female)
-            clearance *= 0.85m;
-
-        return Math.Round(clearance, 1);
-    }
 }
 
 /// <summary>The chart read for one patient: latest weight and height from vital signs, the renal and hepatic results from the final laboratory results.</summary>
@@ -277,7 +291,10 @@ public static class PatientParametersReader
         bool requiresHepaticAdjustment,
         DateTimeOffset now,
         ParameterMaxAgeOptions policy,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        RenalFunctionMethod renalMethod = RenalFunctionMethod.CockcroftGault,
+        ParameterRiskClass riskClass = ParameterRiskClass.Standard,
+        bool staleOverrideAllowed = true)
     {
         var patient = await dbContext.Patients.AsNoTracking()
             .Where(p => p.Id == patientId)
@@ -325,6 +342,8 @@ public static class PatientParametersReader
             clearance?.ResultedAt,
             hepatic);
 
-        return PatientParameterPolicy.Evaluate(snapshot, requiresRenalAdjustment, requiresHepaticAdjustment, now, policy);
+        return PatientParameterPolicy.Evaluate(
+            snapshot, requiresRenalAdjustment, requiresHepaticAdjustment, now, policy,
+            renalMethod, riskClass, staleOverrideAllowed);
     }
 }

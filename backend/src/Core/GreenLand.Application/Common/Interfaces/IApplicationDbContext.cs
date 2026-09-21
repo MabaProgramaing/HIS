@@ -879,6 +879,10 @@ public interface IApplicationDbContext
 
     DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations { get; }
 
+    DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies { get; }
+
+    DbSet<DoseCalculation> DoseCalculations { get; }
+
     DbSet<ColdChainReview> ColdChainReviews { get; }
 
     DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }
