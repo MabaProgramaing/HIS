@@ -3,6 +3,56 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-103 · The label template finally decides what the label says · 2026-09-22
+
+- **HIS-081 built the template and said so itself:** "a configured template validates and audits, it
+  does not change what prints". A pharmacy could turn the counselling line off and watch it keep
+  printing, because the dispense label query returned every field it could find and the screen laid
+  them out in a fixed order.
+- **There are two template tables and they now own different things.** Inventory's `LabelTemplate`
+  owns the **stock**: geometry and symbology, because that table also prints shelf labels and is what
+  the printer is configured against. Pharmacy's `PharmacyLabelTemplate` owns the **content**: which
+  blocks a label of this class carries and which language leads. They are **not merged** — a shelf
+  label has no patient and a patient label has no bin location — and the split is written into the
+  handler's own documentation so the next person does not merge them by accident.
+- **The class follows the medicine, not the person printing.** Hazardous from the concept or the
+  compounding formula, IV admixture and compounded from the compounding order, controlled from the
+  concept, outpatient from the prescription. A cytotoxic dose gets a hazardous label whoever presses
+  the button.
+- **The renderer is a pure function**, so the rules are assertions about text rather than about a
+  printer driver: blocks render in a stable order however the switches were toggled, a block with
+  nothing to say is left off (a "Lot:" with nothing beside it reads as a missing lot), the hazard
+  warning prints only for something actually hazardous (crying wolf on an ordinary label is its own
+  harm), and Arabic-first puts the Arabic line first while the MRN — which is not a language — stays
+  last either way.
+- **The fallback is a decision, not an accident.** No pharmacy template for a class renders every
+  block the data supports, exactly as the query did before, and says so on the label DTO
+  (`UsedFallback`).
+- **An honest adjustment to the task's own test list.** The block asks for a test that an unapproved
+  or incomplete template never renders. Writing it showed the entity already closes that from both
+  ends: `Create` seeds the class's mandatory set and `Update` refuses to drop any of it, so **no
+  template the API can produce can fail the check**. Rather than fake a broken one through reflection,
+  the test asserts that invariant across all seven classes. The render-time check stays for the one
+  case it genuinely guards — a row written before the rule, or a class whose mandatory set grows
+  later — and the query refuses to print rather than dropping the block quietly.
+- **The screen prints the blocks.** `dispense-labels.page.ts` renders `label.blocks` instead of the
+  fixed HIS-053 layout, right-to-left when the template leads in Arabic. The high-alert, LASA and
+  controlled markers stay unconditional: they are not template blocks, and a high-alert flag is not a
+  formatting preference.
+
+Backend: new `Features/Pharmacy/Labels/PharmacyLabelRenderer.cs` (`LabelContent`,
+`RenderedLabelBlockDto`, the render and the mandatory-block check);
+`Features/Pharmacy/Dispensing/DispenseLabelFeature.cs` (resolves the pharmacy template per class and
+facility, derives the class, renders, and refuses on a missing mandatory block); new
+`tests/.../PharmacyLabelRenderTests.cs`. No migration — the template and the resolver already existed.
+
+Frontend: `queue/queue.models.ts` (the rendered blocks, class and language order),
+`queue/dispense-labels.page.{ts,scss}`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Label"` 35/35, the whole `~Pharmacy` suite 523/523, and
+`nx run-many -t lint test build -p his-pharmacy --configuration=production` green (105 specs).
+
 ## HIS-100 · The §46 report set, audited against the spec rather than against the task · 2026-09-22
 
 This was an audit, and most of what the task asked for already existed. What follows is what was

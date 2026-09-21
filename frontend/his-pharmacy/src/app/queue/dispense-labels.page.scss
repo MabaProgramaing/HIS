@@ -199,3 +199,14 @@
     break-after: page;
   }
 }
+
+/* A label whose template leads in Arabic reads right-to-left (spec §26; HIS-103). */
+.label__patient--rtl,
+.label__text--rtl {
+  direction: rtl;
+  text-align: right;
+}
+
+.label__block {
+  margin-bottom: 0.15rem;
+}

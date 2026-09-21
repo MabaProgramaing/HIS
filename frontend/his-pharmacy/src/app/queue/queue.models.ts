@@ -758,6 +758,44 @@ export interface DispenseLabel {
   gtin: string | null;
   gs1ElementString: string;
   gs1Payload: string;
+  /** Derived from the medicine and where it is going, never chosen by whoever prints (spec §26; HIS-103). */
+  labelClass: PharmacyLabelClass;
+  /** The pharmacy template this rendered through; null when none is configured for the class. */
+  pharmacyTemplateId: string | null;
+  pharmacyTemplateCode: string | null;
+  languageOrder: LabelLanguageOrder;
+  /** True when no pharmacy template exists for the class and every block was rendered. */
+  usedFallback: boolean;
+  /** What will actually print, in order, already in the template’s language order. */
+  blocks: RenderedLabelBlock[];
+}
+
+export type PharmacyLabelClass =
+  | 'InpatientUnitDose'
+  | 'OutpatientPrescription'
+  | 'Compounded'
+  | 'IvAdmixture'
+  | 'Hazardous'
+  | 'Repackaged'
+  | 'Controlled';
+
+export type LabelLanguageOrder = 'EnglishFirst' | 'ArabicFirst';
+
+export type LabelBlock =
+  | 'PatientIdentifiers'
+  | 'Barcode'
+  | 'LotAndExpiry'
+  | 'BeyondUseDate'
+  | 'StorageLine'
+  | 'HazardWarning'
+  | 'PharmacyIdentity'
+  | 'Directions'
+  | 'CounselingLine';
+
+/** One block of a rendered label, already in the template’s language order (HIS-103). */
+export interface RenderedLabelBlock {
+  block: LabelBlock;
+  lines: string[];
 }
 
 export interface DispenseLabelSheet {

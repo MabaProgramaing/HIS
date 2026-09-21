@@ -13,7 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { renderGs1DataMatrixSvg } from './dispense-label-code';
-import { Dispense, DispenseLabel, DispenseLabelSheet } from './queue.models';
+import { Dispense, DispenseLabel, DispenseLabelSheet, RenderedLabelBlock } from './queue.models';
 import { QueueService } from './queue.service';
 
 function parseNext(raw: string | null): string[] {
@@ -147,46 +147,26 @@ function parseNext(raw: string | null): string[] {
                 [style.width.mm]="sheet.template.widthMm"
                 [style.height.mm]="sheet.template.heightMm"
               >
-                <header class="label__patient">
-                  <strong>{{ label.patientName }}</strong>
-                  @if (label.patientMrn) {
-                    <span>{{ label.patientMrn }}</span>
-                  }
-                </header>
-                <div class="label__body">
-                  <div class="label__text">
-                    <div class="label__medication">
-                      <strong>{{ label.medicationGenericName }}</strong>
-                      @if (label.strengthDisplay) {
-                        {{ label.strengthDisplay }}
-                      }
-                      @if (label.doseFormName) {
-                        <span class="label__muted">{{ label.doseFormName }}</span>
-                      }
-                    </div>
-                    @if (label.brandName && label.brandName !== label.medicationGenericName) {
-                      <div class="label__muted">{{ label.brandName }}</div>
+                <!-- Every block below comes from the label's pharmacy template (spec §26; HIS-103):
+                     which blocks, in which order, and which language leads. The safety markers after
+                     them are not template blocks and stay unconditionally — a high-alert flag is not
+                     a formatting preference. -->
+                @if (headerBlock(label); as header) {
+                  <header class="label__patient" [class.label__patient--rtl]="isArabicFirst(label)">
+                    @for (line of header.lines; track line) {
+                      <strong>{{ line }}</strong>
                     }
-                    @if (label.doseInstruction || label.frequencyInstruction || label.routeDisplay) {
-                      <div class="label__instruction">
-                        {{ label.doseInstruction }} {{ label.frequencyInstruction }} {{ label.routeDisplay }}
+                  </header>
+                }
+                <div class="label__body">
+                  <div class="label__text" [class.label__text--rtl]="isArabicFirst(label)">
+                    @for (block of bodyBlocks(label); track block.block) {
+                      <div class="label__block" [attr.data-block]="block.block">
+                        @for (line of block.lines; track line) {
+                          <div>{{ line }}</div>
+                        }
                       </div>
                     }
-                    @if (label.instructions) {
-                      <div class="label__instruction label__muted">{{ label.instructions }}</div>
-                    }
-                    <div class="label__facts">
-                      <span>{{ 'labels.qty' | translate }} {{ label.quantity | number }}</span>
-                      @if (label.lotNumber) {
-                        <span>{{ 'labels.lot' | translate }} {{ label.lotNumber }}</span>
-                      }
-                      @if (label.expiryDate) {
-                        <span>{{ 'labels.exp' | translate }} {{ label.expiryDate | date: 'yyyy-MM-dd' }}</span>
-                      }
-                      @if (label.beyondUseDate) {
-                        <span class="label__bud">{{ 'labels.bud' | translate }} {{ label.beyondUseDate | date: 'yyyy-MM-dd HH:mm' }}</span>
-                      }
-                    </div>
                     <div class="label__markers">
                       @if (label.isHighAlert) {
                         <span class="label__marker label__marker--alert">{{ 'labels.highAlert' | translate }}</span>
@@ -302,6 +282,23 @@ export class DispenseLabelsPage {
   }
 
   /** The DataMatrix as inline SVG, drawn once per line from the GS1 element string. */
+  /** The patient block, which prints as the label's header when the template carries it. */
+  protected headerBlock(label: DispenseLabel): RenderedLabelBlock | null {
+    return label.blocks.find((b) => b.block === 'PatientIdentifiers') ?? null;
+  }
+
+  /**
+   * Everything else the template carries, in the order the renderer produced. The barcode block is
+   * left out here: it prints as the scannable code rather than as a line of text.
+   */
+  protected bodyBlocks(label: DispenseLabel): RenderedLabelBlock[] {
+    return label.blocks.filter((b) => b.block !== 'PatientIdentifiers' && b.block !== 'Barcode');
+  }
+
+  protected isArabicFirst(label: DispenseLabel): boolean {
+    return label.languageOrder === 'ArabicFirst';
+  }
+
   protected codeFor(label: DispenseLabel): SafeHtml {
     const cached = this.codes.get(label.dispenseLineId);
     if (cached) {

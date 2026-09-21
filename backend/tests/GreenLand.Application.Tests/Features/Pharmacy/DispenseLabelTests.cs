@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Pharmacy.Labels;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
@@ -18,7 +19,8 @@ public class DispenseLabelTests : IDisposable
     private readonly SqliteInMemoryFixture _fixture = new();
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero));
 
-    private GetDispenseLabelsQueryHandler Labels() => new(_fixture.DbContext);
+    private GetDispenseLabelsQueryHandler Labels() =>
+        new(_fixture.DbContext, new PharmacyLabelTemplateResolver(_fixture.DbContext));
 
     private ResolveDispenseScanQueryHandler Scan() => new(_fixture.DbContext, _clock);
 
