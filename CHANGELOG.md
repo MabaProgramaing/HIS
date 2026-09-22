@@ -3,6 +3,75 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-118 · An interchange that says what the dose becomes · 2026-09-22
+
+- **Built on HIS-097, not beside it.** The decision comes from `SubstitutionGate.ResolveAsync`, so
+  "most specific wins" is resolved in **exactly one place** — a second, differently-ordered resolution
+  would have been the worst outcome of this task. The prescriber's agreement is HIS-097's
+  `SubstitutionAcknowledgement`, raised through its own `Request`; there is no second acknowledgement
+  path.
+- **No parallel aggregate.** `MedicationAlternativeType.TherapeuticInterchange` already named this
+  concept, so the protocol hangs off the `MedicationAlternative` row: conditions, dose mappings and
+  an application record, all keyed to the relationship the hospital already approved. One record of
+  which swaps are permitted, not two that can disagree.
+- **The dose mapping is the point.** Pantoprazole 40 mg and omeprazole 20 mg are the same clinical
+  decision and different numbers on the label, so an interchange without one is an invitation to
+  dispense the ordered number of the wrong molecule. **Explicit pairs**, because real interchange
+  tables are written as pairs and the equivalences are rarely linear — with a linear factor on the
+  relationship as the fallback, and **the pair beating the factor**, deliberately mirroring HIS-097's
+  own precedence.
+- **No mapping and no factor invents nothing.** The evaluation reports the ordered dose and a null
+  mapped dose: a visible gap rather than a silent one-for-one.
+- **An unmet condition does not refuse the interchange — it prices it.** A pharmacist may have a
+  reason the protocol's author did not foresee, so applying it anyway requires a written one and the
+  record says `WasOutsideProtocol`. A forbidding rule *does* refuse, and a rule requiring the
+  prescriber's agreement raises the request and waits. Three refusals with three different remedies,
+  kept apart because they are different facts.
+- **An unknown fact does not satisfy a condition.** A protocol whose age limit passes because nobody
+  recorded a date of birth is worse than no protocol. Asserted on the entity rather than through the
+  database, and **the test says why**: a pharmacy order requires a patient and a patient requires a
+  date of birth, so the current shapes cannot produce the case — but the guarantee is what a later
+  caller with looser data will rely on.
+- **Conditions are a deliberately small, closed set** — minimum age, maximum age, same route. A
+  condition this system could record but never check would read as a control and be none.
+- **"Same route" is asked of the two concepts, not of the order.** The order carries a
+  `MedicationRoute` enum and a concept carries a "route" catalog id, with no mapping between them; and
+  a therapeutic interchange is a concept-level swap, so "does this change the route" is properly a
+  question about the two medications.
+- **The record keeps ordered versus dispensed at concept level**, which is the sentence a pharmacist,
+  a prescriber and an auditor all need and which **is not derivable from a product code** — a dispense
+  already says which product left the shelf, not that the molecule changed.
+
+Backend: new `Domain/Entities/Pharmacy/TherapeuticInterchange.cs` (`InterchangeCondition`,
+`InterchangeDoseMapping`, `InterchangeApplication`, `InterchangeConditionType`);
+`MedicationAlternative.DoseConversionFactor`; new
+`Features/Pharmacy/Substitution/TherapeuticInterchangeFeature.cs` (the gate over HIS-097's, the apply
+command, protocol governance, three queries); new
+`Configurations/Pharmacy/TherapeuticInterchangeConfigurations.cs` with unique indexes so one
+interchange has one answer per condition kind and per ordered dose; five endpoints on
+`PharmacySubstitutionController`. Migration `AddTherapeuticInterchangeProtocol`.
+
+Tests: new `TherapeuticInterchangeTests` — fifteen, covering the explicit pair, the pair beating the
+factor, the factor as fallback, no mapping inventing nothing, an unmet condition requiring a reason
+and being recorded, a met condition passing cleanly, the unknown-fact guarantee, a forbidding rule,
+the acknowledgement being raised once and waited on, the interchange applying once the prescriber
+agrees, ordered-versus-dispensed at concept level, an unapproved swap, a generic alternative refusing
+a protocol, and a re-save replacing rather than accumulating.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Interchange|FullyQualifiedName~Substitution"` **27/27 on the first run**
+(12 before this task), and the whole `GreenLand.Application.Tests` suite **2797/2800**.
+
+**One of those three is new and is this task’s doing, reported rather than absorbed.**
+`MigrationBaselineTests.MigrationsFolder_StaysUnderTheLineBudget` now fails: the folder holds
+**636,958 lines across 23 files against HIS-135’s 600,000 budget**, and this task’s migration is what
+crossed it (HIS-117’s run was clean). The guard’s own message says what it means — *“a routine squash
+becoming due, not a fault”* — and the remedy is a new baseline, which is its own task with its own
+adopt-script chain (HIS-060, HIS-134). It is escalated in STATUS and the LOG rather than fixed here,
+because squashing the history is nowhere in this task’s Scope. The other two are the familiar
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since HIS-029) and the
+`NotificationCentreTests.Inbox_…` ordering flake.
+
 ## HIS-117 · Somebody now runs the committee · 2026-09-22
 
 - **The shared committee model was reused, not copied.** As the controller's amendment said: a

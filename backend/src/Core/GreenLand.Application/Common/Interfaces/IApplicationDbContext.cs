@@ -1005,6 +1005,12 @@ public interface IApplicationDbContext
 
     DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
 
+    DbSet<InterchangeCondition> InterchangeConditions { get; }
+
+    DbSet<InterchangeDoseMapping> InterchangeDoseMappings { get; }
+
+    DbSet<InterchangeApplication> InterchangeApplications { get; }
+
     DbSet<PharmacyDevice> PharmacyDevices { get; }
 
     DbSet<PharmacyDeviceCommand> PharmacyDeviceCommands { get; }
