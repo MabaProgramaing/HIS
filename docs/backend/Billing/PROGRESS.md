@@ -51,7 +51,7 @@ Confirmed by direct codebase inventory:
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines; §83's Accounting Rules Engine now real: a `PostingRule` configures which Debit/Credit/Tax accounts a business event posts to, resolved by `CreateSalesInvoiceCommand`/`CreatePurchaseInvoiceCommand` whenever a caller leaves an account unspecified (an explicit account always overrides it) -- admin-managed data instead of a hardcoded handler; §84 Posting Profiles (mapping by Customer Group/Item Category/Tax Code/Payment Method, so the same event resolves differently per transaction) and wiring the remaining auto-posting commands (payments, cheques, deposits, depreciation, ...) into the same engine are not part of this slice |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; §165-167's own Financial Events/Outbox Pattern is real and already load-bearing, not theoretical -- `InventoryCostToJournalHandler` subscribes to Inventory's own outbox-published `Inventory.Cost.Posted.v1` event and posts a real system Journal Entry via `PostSystemJournalEntryCommand` (no billing permission required of the triggering caller), guarded against redelivery by `IInboxGuard` (§166) and versioned by its own "v1" suffix (§167) -- this row previously read "no Financial Events/Outbox Pattern... only manual JE creation exists", which was stale the moment that Inventory-integration slice shipped (see Step 10's own row) and had simply not been corrected here. What is still genuinely missing: only Inventory triggers a posting this way today -- no other module (HR payroll, Pharmacy, ...) has its own event wired to this same pathway yet, and there is no generic "any module can define a posting rule for its own event" self-service mechanism, only this one purpose-built handler |
 | 6 | Financial Dimensions | §7, §8, §9 | **Done** — every dimension spec §7 lists now exists and is wired into `JournalEntryLine`, validated, and returned on reads: Cost Center (hierarchical) and Profit Center from before, plus Company, Branch, Department, Project, Business Unit, Employee (Billing's own, distinct from HR's), Sales Channel, Region, Contract and Custom Dimension, each its own reference table with its own admin CRUD (create, activate/deactivate, list) and permission pair, matching the Cost/Profit Center pattern exactly |
-| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist is now real -- a `PeriodClosingChecklist` seeds a fiscal period with the exact twelve fixed tasks spec §116 lists, in order, each a pointer to the screen that already does the actual work (Bank Reconciliation, AR/AP Aging, Run Depreciation, Currency Revaluation, Tax Summary, Trial Balance, ...); the checklist itself performs none of them, only tracks that a person did, and refuses to check Period Close until every other task already is |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
 | 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; a payment cannot reuse a bank/wire reference or cheque number already recorded for the same customer or supplier (spec §102 Duplicate Payment; a cancelled payment frees its reference); a `PurchaseInvoice` can now also link to one of Inventory's own `PurchaseInvoiceReference` three-way-match records and clear the GRNI liability that record's receipt accrued (see Step 10's own row and the "GRNI Clearing" vertical slice below); still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
@@ -309,6 +309,74 @@ booked via a manual Journal Entry, ...).
   ledger records, left in place by design, the same as every other posted transaction in this
   codebase). Confirmed the identical history rendering correctly in a real browser session at
   `localhost:8090/billing/currency-revaluation` after logging in as `admin`.
+
+## Vertical slice done end-to-end: Period-End Closing Checklist (spec §116)
+
+Closes the one remaining gap the Fiscal Periods step's own row had flagged since it was written:
+spec §116's Period-End Closing Checklist -- the broader procedural month-end workflow across Bank
+Rec/AR/AP/Inventory/Depreciation/Accruals/Prepayments/FX/Tax/Trial Balance review, distinct from the
+GL mechanics those individual screens already perform. Every one of those eleven underlying
+procedures already existed by the time this slice started (the last of them, FX Revaluation, shipped
+immediately before this one); this slice's whole job is tying them together into one trackable list.
+
+- **The checklist performs none of the underlying work itself** -- it is deliberately a thin
+  tracking layer, not a re-implementation of Bank Reconciliation, Depreciation, or any of the other
+  eleven screens. Checking a task off only records that a person went and did it (who, when, and an
+  optional note); the actual work still happens on that task's own dedicated screen, exactly as spec
+  §116 frames it ("a Workflow or Checklist", not "an engine that performs the close").
+- **`PeriodClosingChecklist`/`PeriodClosingChecklistItem`** (mirrors `TaxGroup`/`TaxGroupMember`'s
+  owned-collection shape): one checklist per fiscal period (`CreateForPeriod` seeds exactly the
+  twelve fixed tasks spec §116 lists, in that order, all uncompleted) -- a unique index on
+  `FiscalPeriodId` blocks a second checklist for the same period, the same guard `TaxGroup.Code`'s
+  own uniqueness provides at the database level.
+- **`PeriodClosingTaskType.PeriodClose` is gated behind every other task** -- `CompleteItem` refuses
+  it while any sibling task is still open, so a real closing procedure can't be short-circuited by
+  jumping straight to the last step. It still doesn't perform the close itself; a person does that
+  afterward with the existing Fiscal Period Soft-Close/Close actions this codebase already had.
+- **Reopening is gated the other way**: reopening any earlier task while Period Close is already
+  checked is refused first (it would leave "everything is done" standing on a task that no longer
+  is) -- `PeriodClose` must be reopened before an earlier task can be.
+- **Named "PeriodClosing" as the feature folder, not "PeriodClosingChecklist"** -- a folder (and so
+  namespace segment) with the exact same name as the domain type it contains risks the same class of
+  problem this session's own `PurchaseOrder` naming collision caused on 2026-08-28, so it was
+  side-stepped from the start rather than hit and fixed after the fact.
+- **`InventoryValuation`/`InventoryReconciliation` point outside Billing entirely** -- Inventory owns
+  both (the same "Billing enforces, Inventory owns the workflow" boundary the Purchasing step already
+  draws), so their checklist entries have no linked screen in this frontend, only the task itself to
+  check off once a person has gone and verified them wherever Inventory exposes that.
+- **API**: `Controllers/Billing/PeriodClosingChecklistsController` — `GET/POST /api/v1/billing/period-closing-checklists`, `PUT .../{id}/items/{taskType}/complete`, `PUT .../{id}/items/{taskType}/reopen`.
+- **Permissions**: `billing:period-closing-checklist:{read,write}` (new pair).
+- **Frontend**: a new Period Closing Checklist screen -- a fiscal-period picker, a "Create Checklist"
+  prompt when none exists yet, and the twelve-task list itself, each with an "open" link to its own
+  screen where one exists, a notes field on completion, and a Reopen action once checked.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 6 new
+  `PeriodClosingChecklistLifecycleTests` (seeding all twelve tasks in exact spec order; a duplicate
+  checklist for the same period rejected; Period Close rejected before the other eleven are done;
+  the full happy path -- eleven tasks then Period Close -- succeeding and reporting fully complete
+  with the right notes/completedBy; double-completing one task rejected; and the reopen gate --
+  reopening an earlier task while Period Close is checked rejected until Period Close itself is
+  reopened first). Migration `AddPeriodClosingChecklist` (two new tables) applied to the live
+  database. `nx run his-billing:build:production` clean, new `period-closing-page` lazy chunk. Full
+  Application regression suite: 2678/2679 passing (the one pre-existing, already-flagged EMR
+  failure). Live end-to-end against the running API: created a real fiscal year/period, confirmed
+  getting its checklist before creation 404s, created one, confirmed a second create for the same
+  period is rejected as a conflict, confirmed all twelve tasks seed uncompleted in spec order,
+  confirmed completing Period Close first is rejected, completed the other eleven with real notes,
+  confirmed Period Close then succeeds and the checklist reports fully complete with the exact
+  notes/completedBy recorded, then confirmed reopening an earlier task while Period Close was still
+  checked was rejected until Period Close itself was reopened first. The fiscal year/period created
+  for this test were left in place afterward -- unlike most of this session's other test data,
+  neither has a deactivate or delete action anywhere in this codebase (by design: a fiscal year is
+  permanent reference data once created, the same reasoning Journal Entries are never deleted).
+  Confirmed the identical checklist state rendering correctly in a real browser session at
+  `localhost:8090/billing/period-closing` after logging in as `admin`.
+
+**Not** part of this slice: the checklist doesn't auto-detect whether a task is genuinely done (e.g.
+checking Bank Reconciliation against whether an actual `BankReconciliation` record exists for that
+period) -- it's an honesty-based manual sign-off, the same as a paper closing checklist a real
+accounting team would use, not a validation engine. Auto-detection would need bespoke logic per task
+type against eleven structurally unrelated subledgers, a much larger and more brittle undertaking
+for a feature spec §116 itself describes as a checklist, not an auditor.
 
 ## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
 
@@ -5730,4 +5798,14 @@ entity (reachable via the API only, matching this session's other supporting-dim
   dedicated three-run regression test before touching the live API. Full Application regression suite:
   2672/2673 passing (the one pre-existing EMR failure; the previously-flagged flaky Webhook ordering test
   did not recur this run).
+- **Step 7 gap closed: Period-End Closing Checklist (§116)** -- see "Period-End Closing Checklist" above,
+  picked as the next target (continuing the "you pick the next target" delegation) because every one of the
+  eleven underlying procedures it references was already built by this point in the session, most recently
+  FX Revaluation moments earlier -- this was purely the tying-together layer, not new subledger work.
+  Deliberately named the feature folder `PeriodClosing`, not `PeriodClosingChecklist`, up front to avoid the
+  exact class of namespace/type-name collision this session's own `PurchaseOrder` incident (2026-08-28)
+  caused, rather than hitting and fixing it after the fact. The one real piece of logic -- Period Close
+  gated behind every other task, and reopening an earlier task gated behind Period Close being reopened
+  first -- was proven with a dedicated regression test covering both directions before touching the live
+  API. Full Application regression suite: 2678/2679 passing (the one pre-existing EMR failure, unrelated).
 

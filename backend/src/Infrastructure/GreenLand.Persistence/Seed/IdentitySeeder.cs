@@ -493,6 +493,8 @@ public static class IdentitySeeder
         ("billing:fiscal-periods:read", "View fiscal periods."),
         ("billing:fiscal-periods:write", "Create fiscal periods and soft-close/close/lock them."),
         ("billing:fiscal-periods:reopen", "Reopen a closed fiscal period -- a distinct, high-trust grant from routine close/lock."),
+        ("billing:period-closing-checklist:read", "View a fiscal period's month-end closing checklist."),
+        ("billing:period-closing-checklist:write", "Create a fiscal period's closing checklist and check off / reopen its tasks."),
         ("billing:journal-entries:read", "View journal entries."),
         ("billing:journal-entries:write", "Create draft journal entries, submit them for approval, and cancel them."),
         ("billing:journal-entries:approve", "Approve and post journal entries -- the checker side of maker-checker, distinct from drafting."),

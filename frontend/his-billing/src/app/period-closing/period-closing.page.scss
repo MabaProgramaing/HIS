@@ -1,0 +1,92 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.closing-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.closing-page__header {
+  @include page.page-header;
+}
+
+.closing-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.closing-page__empty {
+  @include page.empty-state;
+}
+
+.closing-page__period-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+  max-width: 22rem;
+
+  p-select {
+    width: 100%;
+  }
+}
+
+.closing-page__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.closing-page__item {
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+
+  &--done {
+    background: var(--gl-color-surface-subtle, transparent);
+  }
+}
+
+.closing-page__item-main {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.closing-page__item-label {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.closing-page__item-link {
+  font-size: var(--gl-font-size-xs);
+  font-weight: 500;
+  color: var(--gl-color-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.closing-page__notes-input {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.closing-page__item-notes {
+  margin: var(--gl-space-2) 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

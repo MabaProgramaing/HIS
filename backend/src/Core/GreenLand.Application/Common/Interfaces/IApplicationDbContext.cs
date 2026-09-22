@@ -651,6 +651,10 @@ public interface IApplicationDbContext
 
     DbSet<FiscalPeriod> FiscalPeriods { get; }
 
+    DbSet<PeriodClosingChecklist> PeriodClosingChecklists { get; }
+
+    DbSet<PeriodClosingChecklistItem> PeriodClosingChecklistItems { get; }
+
     DbSet<JournalEntry> JournalEntries { get; }
 
     DbSet<JournalEntryLine> JournalEntryLines { get; }

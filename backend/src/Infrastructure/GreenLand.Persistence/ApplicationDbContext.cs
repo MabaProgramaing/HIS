@@ -645,6 +645,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
 
+    public DbSet<PeriodClosingChecklist> PeriodClosingChecklists => Set<PeriodClosingChecklist>();
+
+    public DbSet<PeriodClosingChecklistItem> PeriodClosingChecklistItems => Set<PeriodClosingChecklistItem>();
+
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
 
     public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
