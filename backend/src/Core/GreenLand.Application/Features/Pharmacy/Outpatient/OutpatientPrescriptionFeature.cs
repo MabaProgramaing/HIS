@@ -517,7 +517,13 @@ public sealed record EnterExternalPrescriptionCommand(
     int? DaysSupply = null,
     DateOnly? ValidFrom = null,
     DateOnly? ValidUntil = null,
-    string? Instructions = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Instructions = null,
+    /// <summary>
+    /// The unit <see cref="QuantityPerFill"/> is counted in (spec §5.2; HIS-110). Null keeps the old
+    /// behaviour exactly — the product's default unit — and puts the prescription on the
+    /// unmapped-quantity report until somebody says which unit a prescriber meant.
+    /// </summary>
+    Guid? QuantityUnitOfMeasureId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:outpatient:enter-external";
 
@@ -651,7 +657,8 @@ public sealed class EnterExternalPrescriptionCommandHandler(
                 frequencyDisplay: request.Frequency,
                 endDate: validUntil,
                 requestedQuantity: request.QuantityPerFill,
-                instructions: request.Instructions);
+                instructions: request.Instructions,
+                quantityUnitOfMeasureId: request.QuantityUnitOfMeasureId);
 
             pharmacyOrder.AssignToLocation(request.PharmacyLocationId);
             dbContext.PharmacyOrders.Add(pharmacyOrder);

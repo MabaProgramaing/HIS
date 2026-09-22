@@ -228,7 +228,11 @@ public sealed class PharmacyReservationService(
         if (profile.IsFailure)
             return NotReserved(profile.FirstError.Message);
 
-        var stockQuantity = unitConversions.ToStockUnits(profile.Value, requested, null);
+        // The order's own unit, not "whatever the product's default is" (HIS-110). Passing null here
+        // was the convention that made an order for 30 tablets and an order for 30 boxes look
+        // identical to the shelf; a null unit still falls back to the default, so orders written
+        // before the unit was recorded hold exactly what they always held.
+        var stockQuantity = unitConversions.ToStockUnits(profile.Value, requested, order.QuantityUnitOfMeasureId);
         if (stockQuantity.IsFailure)
             return NotReserved(stockQuantity.FirstError.Message);
 

@@ -3,6 +3,57 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-110 · A pharmacy quantity says what it counts · 2026-09-22
+
+- **The assumption this ends.** `PharmacyOrder.RequestedQuantity` was documented as "in dispensing
+  units" and `CompoundingIngredientUse.Quantity` as nothing at all. **"30" against a ten-tablet box
+  is 30 tablets to a prescriber and 30 boxes to a storeman**, and nothing in either row said which.
+  Both now carry `QuantityUnitOfMeasureId`, following the precedent `DispenseLine` already set.
+- **The sharpest proof is a pair of tests on the same order.** Counted in boxes, "3" holds **3
+  boxes**; counted in tablets, "30" holds **3 boxes** too — the same shelf movement from numbers that
+  differ tenfold, because the conversion is now doing the work the convention used to.
+  `PharmacyReservationFeature` passed `null` as the unit — literally "assume the default" — and now
+  passes the order's own.
+- **Nothing was converted; only recorded.** The migration infers what each existing quantity already
+  means: an ingredient use takes the item's **base unit**, because its number goes straight to
+  `StockIssueRequest` and has therefore always *been* stock units; an order takes the dispensing unit
+  of the single preferred active product for its medication. **No number changes.** A row whose unit
+  cannot be inferred is left null and behaves exactly as it did, which the third test asserts
+  directly.
+- **A null unit is not broken, it is assumed** — and that is why the report exists. The readers still
+  fall back to the product's default, so nothing announces itself; the assumption is right nearly
+  always and silently wrong the once. `UnitlessQuantitiesQuery` lists what is left **and names the
+  unit each row is currently being treated as**, which is the difference between a visible gap and a
+  silent guess.
+- **The report reports what the readers actually assume**, not the tidier thing: preferred product
+  first, then any active product, because "no preferred product" is the commonest reason a unit could
+  not be inferred in the first place, and a report that went blank in exactly that case would be
+  useless.
+- **The ingredient input deliberately did not gain a unit.** Its number goes straight to the ledger,
+  so letting a caller supply a different unit would change issue quantities without the caller
+  knowing. Recording the truth about what the number already is makes a later change **explicit
+  rather than inherited**; the field is there when somebody wants it.
+- **The outpatient prescription can now say which unit a prescriber meant** (`QuantityUnitOfMeasureId`
+  on `EnterExternalPrescriptionCommand`, defaulting to null), which is the one place a mixed-unit
+  quantity enters the system from outside.
+
+Backend: `Domain/Entities/Pharmacy/PharmacyOrder.cs` and `CompoundingIngredientUse.cs` (the field,
+carried through `Create` and `Amend`); `Features/Pharmacy/Dispensing/PharmacyReservationFeature.cs`
+(sizes the hold from the order's unit); `Features/Pharmacy/Compounding/CompoundingProductionFeature.cs`
+(records the item's base unit on every new use); `Features/Pharmacy/Outpatient/OutpatientPrescriptionFeature.cs`;
+new `Features/Pharmacy/MedicationCatalog/UnitlessQuantityFeature.cs`. Migration
+`AddPharmacyQuantityUnits`, with both inference backfills.
+
+Tests: `MedicationProductUnitConversionTests` gains six — boxes vs tablets on the same order, the
+null-unit order still holding what it always held, a stock-unit round trip, and the report both
+listing an unmapped row with its assumed unit and leaving a mapped one alone.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~UnitConversion|FullyQualifiedName~PharmacyOrder"` **35/35**, and the
+whole `GreenLand.Application.Tests` suite **2704/2705** — the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029. Migrations
+folder 281,927 lines against HIS-135's 600,000 budget.
+
 ## HIS-109 · Verification says what it did to the stock · 2026-09-22
 
 - **One discarded return value was the whole defect.** `VerificationFeature.cs` called

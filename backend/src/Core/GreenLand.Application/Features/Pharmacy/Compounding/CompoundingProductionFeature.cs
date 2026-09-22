@@ -747,6 +747,15 @@ public sealed class RecordPreparationCommandHandler(
 
         var uses = new List<CompoundingIngredientUse>();
 
+        // The unit an ingredient quantity is counted in (HIS-110). It is the item's stock unit, and
+        // saying so is the whole change: the number below goes straight to StockIssueRequest, so it
+        // has always BEEN stock units and nothing in the row said so. Recording it changes no
+        // arithmetic and makes the next reader's assumption checkable instead of inherited.
+        var stockUnits = await dbContext.Items.AsNoTracking()
+            .Where(i => request.Ingredients.Select(x => products[x.MedicationProductId].InventoryItemId).Contains(i.Id))
+            .Select(i => new { i.Id, i.BaseUomId })
+            .ToDictionaryAsync(i => i.Id, i => (Guid?)i.BaseUomId, cancellationToken);
+
         foreach (var input in request.Ingredients)
         {
             var product = products[input.MedicationProductId];
@@ -758,7 +767,8 @@ public sealed class RecordPreparationCommandHandler(
 
             uses.Add(CompoundingIngredientUse.Create(
                 preparation.Id, product.MedicationConceptId, product.Id, product.InventoryItemId,
-                input.Quantity, input.StockLotId, planned));
+                input.Quantity, input.StockLotId, planned,
+                stockUnits.GetValueOrDefault(product.InventoryItemId)));
         }
 
         foreach (var use in uses)

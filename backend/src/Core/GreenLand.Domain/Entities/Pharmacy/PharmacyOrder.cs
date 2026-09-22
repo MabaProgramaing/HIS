@@ -99,8 +99,24 @@ public sealed class PharmacyOrder : AuditableEntity
     /// </summary>
     public DateTimeOffset StatusChangedAt { get; private set; }
 
-    /// <summary>Quantity requested in dispensing units, when the order expresses one.</summary>
+    /// <summary>Quantity requested, counted in <see cref="QuantityUnitOfMeasureId"/>.</summary>
     public decimal? RequestedQuantity { get; private set; }
+
+    /// <summary>
+    /// The unit <see cref="RequestedQuantity"/> is counted in (spec §5.2; HIS-110).
+    ///
+    /// <para>
+    /// Null means the unit is not recorded, and the readers fall back to the product's default unit
+    /// — which is the convention this field exists to end, kept only so that orders written before
+    /// HIS-110 still behave exactly as they did. The unmapped-quantity report lists them.
+    /// </para>
+    ///
+    /// <para>
+    /// A bare number is only safe while everyone agrees what it counts. "30" against a 10-tablet box
+    /// is 30 tablets to a prescriber and 30 boxes to a storeman, and nothing in the row says which.
+    /// </para>
+    /// </summary>
+    public Guid? QuantityUnitOfMeasureId { get; private set; }
 
     /// <summary>Sum of finalized dispense line quantities; drives the partial-fill remainder (spec §12, §13).</summary>
     public decimal DispensedQuantity { get; private set; }
@@ -128,7 +144,8 @@ public sealed class PharmacyOrder : AuditableEntity
         OrderPriority priority = OrderPriority.Routine,
         decimal? requestedQuantity = null,
         string? instructions = null,
-        Guid? frequencyItemId = null)
+        Guid? frequencyItemId = null,
+        Guid? quantityUnitOfMeasureId = null)
     {
         if (medicationOrderId == Guid.Empty)
             throw new ArgumentException("A clinical medication order is required.", nameof(medicationOrderId));
@@ -164,6 +181,7 @@ public sealed class PharmacyOrder : AuditableEntity
             ReceivedAt = receivedAt,
             StatusChangedAt = receivedAt,
             RequestedQuantity = requestedQuantity,
+            QuantityUnitOfMeasureId = quantityUnitOfMeasureId,
             Instructions = Trimmed(instructions),
         };
     }
@@ -195,7 +213,8 @@ public sealed class PharmacyOrder : AuditableEntity
         string? instructions,
         string? amendmentReason = null,
         decimal? requestedQuantity = null,
-        Guid? frequencyItemId = null)
+        Guid? frequencyItemId = null,
+        Guid? quantityUnitOfMeasureId = null)
     {
         if (string.IsNullOrWhiteSpace(medicationDisplay))
             throw new ArgumentException("A medication description is required.", nameof(medicationDisplay));
@@ -220,7 +239,9 @@ public sealed class PharmacyOrder : AuditableEntity
             priority,
             requestedQuantity ?? RequestedQuantity,
             instructions,
-            frequencyItemId);
+            frequencyItemId,
+            // An amendment that does not restate the quantity keeps the unit it was counted in.
+            quantityUnitOfMeasureId ?? QuantityUnitOfMeasureId);
 
         next.OrderVersion = OrderVersion + 1;
         next.SupersedesPharmacyOrderId = Id;
