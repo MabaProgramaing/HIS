@@ -3,6 +3,64 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-114 · A TPN number nobody acted on now refuses the bag · 2026-09-22
+
+- **The calculations already existed and were not rewritten.** `NutritionFeature.cs` computes volume,
+  calories, milliosmoles and osmolarity from the governed component profiles, and already reports what
+  it cannot calculate rather than filling a number in. This task is the safety half: **a computed
+  number nobody acts on is not a safety control.**
+- **The block assumed something the system did not have.** "A configured osmolarity ceiling for a
+  peripheral line" needs the system to know which vein the bag is for — and `Peripheral` matched
+  **nothing** in `backend/src` except an unrelated neuropathy seed entry. `CompoundingOrder` now
+  carries `NutritionAccessRoute`, because **1,875 mOsm/L is routine down a central line and causes
+  thrombophlebitis in a peripheral one**. Two tests make exactly that point: the same bag, the same
+  numbers, refused peripherally and made centrally.
+- **The refusal is at the moment somebody would make the bag, not at release.** A precipitating
+  admixture that has already been compounded is waste and a near miss, not a save. `RecordPreparation`
+  refuses with the breached limit named and the actual figures in the message.
+- **Calcium-phosphate roles are governed, not matched on a name.** `NutritionComponentProfile` gains a
+  `Role` and a `PrecipitationFactorPerUnit`; a hospital that renames "calcium gluconate 10%" would
+  otherwise silently stop being checked. A factor without a role is refused at configuration time,
+  because a number the check never reads is worse than absent — it looks configured.
+- **Three things that deliberately do not refuse**, each reported instead: a bag with **no access
+  route** (the ceilings were never applicable to it), a bag with an **unconfigured component** (the
+  osmolarity could not be computed), and a calcium or phosphate component with **no precipitation
+  factor**. "Could not tell" is a different statement from "unsafe", and a system that blocked every
+  bag it could not fully evaluate would be switched off within a week. A bag with **calcium but no
+  phosphate** is not unevaluable at all — it takes both to precipitate.
+- **The factors are snapshotted onto the batch.** A profile is edited in place, so "which version was
+  in force" has no answer to read back; what somebody actually asks about a bag made last month is
+  "what numbers produced these totals". `PreparationNutritionFactor` keeps them, and a test changes
+  the governed dextrose figure afterwards to prove the batch record does not move with it.
+- **The vectors are the published constants, not the code's own output** — dextrose monohydrate
+  3.4 kcal/g and 5.5 mOsm/g, crystalline amino acids 4 kcal/g and 10 mOsm/g. 250 g plus 50 g in one
+  litre is 1,050 kcal and 1,875 mOsm/L, and the test asserts those figures, so a pass says the code
+  agrees with the pharmacopoeia rather than with itself.
+- **The worksheet already showed the totals** (checked before building, as the block asked). What it
+  gains is the access-route picker and one message per limit, coloured by verdict.
+
+Backend: new `Domain/Entities/Pharmacy/NutritionSafety.cs` (`NutritionAccessRoute`,
+`NutritionComponentRole`, `NutritionSafetyLimitType`, `NutritionSafetyLimit`,
+`PreparationNutritionFactor`); new `Features/Pharmacy/Compounding/NutritionSafetyFeature.cs`
+(evaluator, limit configuration, access route, query, factor snapshot);
+`NutritionComponentProfile` gains `Role` and `PrecipitationFactorPerUnit`;
+`CompoundingOrder.NutritionAccessRoute`; `RecordPreparationCommandHandler` refuses a breach and
+captures the snapshot; new `Configurations/Pharmacy/NutritionSafetyConfigurations.cs`; five endpoints
+on `CompoundingController`. Migration `AddNutritionSafetyLimits`.
+
+Frontend: `compounding.models.ts` and `compounding.service.ts` gain the safety types and calls; the
+compounding **order detail** gains the access-route picker and the limit verdicts under the totals it
+already displayed; en/ar strings.
+
+Tests: new `NutritionSafetyTests` — eleven, covering the published vectors, the peripheral refusal and
+the central pass on the same bag, the missing route, the unconfigured component, the precipitation
+breach, calcium without phosphate, the unconfigured precipitation factor, both configuration-time
+refusals, and the factor snapshot surviving a change to the governance.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Nutrition|FullyQualifiedName~Tpn"` **26/26 on the first run**,
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
 ## HIS-113 · A chemotherapy dose now has something to be measured against · 2026-09-22
 
 - **There was no regimen library at all.** `Regimen` appeared **zero** times in `backend/src`, and

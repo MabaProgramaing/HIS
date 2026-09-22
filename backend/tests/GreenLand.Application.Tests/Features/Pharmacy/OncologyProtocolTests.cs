@@ -43,7 +43,7 @@ public class OncologyProtocolTests : IDisposable
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     private RecordPreparationCommandHandler RecordPreparation() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock, new NutritionSafetyEvaluator(_fixture.DbContext));
 
     private RecordPreparationParametersCommandHandler RecordParameters() =>
         new(_fixture.UnitOfWork, _fixture.DbContext);

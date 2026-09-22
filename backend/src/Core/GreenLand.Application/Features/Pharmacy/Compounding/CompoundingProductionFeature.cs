@@ -34,6 +34,7 @@ public sealed record CompoundingOrderDto(
     DateTimeOffset RequestedAt,
     DateTimeOffset? RequiredBy,
     bool IsOverdue,
+    NutritionAccessRoute? NutritionAccessRoute,
     string? Notes);
 
 public sealed record IngredientUseDto(
@@ -170,6 +171,7 @@ internal static class CompoundingOrderReader
                 o.RequiredBy is { } due
                     && due < asOf
                     && o.Status is CompoundingOrderStatus.Requested or CompoundingOrderStatus.InPreparation,
+                o.NutritionAccessRoute,
                 o.Notes);
         }).ToList();
     }
@@ -650,7 +652,8 @@ public sealed class RecordPreparationCommandHandler(
     IInventoryStockGateway stockGateway,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IRequestHandler<RecordPreparationCommand, Result<Guid>>
+    IDateTimeProvider clock,
+    INutritionSafetyEvaluator nutritionSafetyEvaluator) : IRequestHandler<RecordPreparationCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RecordPreparationCommand request, CancellationToken cancellationToken)
     {
@@ -699,6 +702,21 @@ public sealed class RecordPreparationCommandHandler(
         if (hazardGuard is not null)
             return Result.Failure<Guid>(hazardGuard);
 
+        // A breached hard limit refuses the bag outright and names the limit (spec §36). Refused here,
+        // at the moment somebody would physically make it, rather than at release: a precipitating
+        // admixture that has already been compounded is waste and a near miss, not a save.
+        if (formula.CompoundingType is CompoundingType.ParenteralNutrition)
+        {
+            var safety = await nutritionSafetyEvaluator.EvaluateAsync(order.Id, cancellationToken);
+
+            if (!safety.IsSafe)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "CompoundedPreparation.NutritionLimitBreached",
+                    string.Join(" ", safety.Breaches.Select(b => b.Message))));
+            }
+        }
+
         var recipe = await dbContext.CompoundingFormulaIngredients.AsNoTracking()
             .Where(i => i.CompoundingFormulaVersionId == version.Id)
             .ToListAsync(cancellationToken);
@@ -746,6 +764,12 @@ public sealed class RecordPreparationCommandHandler(
             var nutrition = await NutritionCalculator.CalculateAsync(dbContext, order.Id, cancellationToken);
             preparation.RecordNutritionTotals(
                 nutrition.TotalVolumeMl, nutrition.TotalKilocalories, nutrition.OsmolarityMOsmPerL);
+
+            // The factors that produced those totals, as they stood right now. A profile is edited in
+            // place, so without this a bag made last month can be explained only with this month's
+            // numbers (spec §36).
+            foreach (var factor in await NutritionFactorSnapshot.CaptureAsync(dbContext, order.Id, preparation.Id, cancellationToken))
+                dbContext.PreparationNutritionFactors.Add(factor);
         }
 
         var uses = new List<CompoundingIngredientUse>();

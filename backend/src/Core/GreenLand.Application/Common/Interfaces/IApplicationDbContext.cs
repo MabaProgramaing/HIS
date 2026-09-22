@@ -1003,6 +1003,10 @@ public interface IApplicationDbContext
 
     DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
 
+    DbSet<NutritionSafetyLimit> NutritionSafetyLimits { get; }
+
+    DbSet<PreparationNutritionFactor> PreparationNutritionFactors { get; }
+
     DbSet<OncologyProtocol> OncologyProtocols { get; }
 
     DbSet<OncologyProtocolVersion> OncologyProtocolVersions { get; }

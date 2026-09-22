@@ -29,7 +29,7 @@ public class HazardousAndNutritionTests : IDisposable
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     private RecordPreparationCommandHandler RecordPreparation() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock, new NutritionSafetyEvaluator(_fixture.DbContext));
 
     private PreparationLifecycleHandler PreparationLifecycle() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, new EnvironmentalReleaseGate(_fixture.DbContext), new OncologyProtocolReleaseGate(_fixture.DbContext));

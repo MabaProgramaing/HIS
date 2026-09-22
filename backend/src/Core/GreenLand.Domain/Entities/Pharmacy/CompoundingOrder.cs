@@ -67,6 +67,22 @@ public sealed class CompoundingOrder : AuditableEntity
     /// <summary>Which day of that cycle — "day 8". 1-based, inside the version's cycle length.</summary>
     public int? ProtocolDayNumber { get; private set; }
 
+    /// <summary>
+    /// Which vein a parenteral nutrition bag is destined for (spec §36). Null for anything that is not
+    /// nutrition, and null on a nutrition order nobody has said yet — in which case an osmolarity
+    /// ceiling cannot be applied, and the preparation says so rather than passing.
+    /// </summary>
+    public NutritionAccessRoute? NutritionAccessRoute { get; private set; }
+
+    /// <summary>Records the access route. Separate from creation because it is a nutrition-only fact.</summary>
+    public void SetNutritionAccessRoute(NutritionAccessRoute? route)
+    {
+        if (Status is CompoundingOrderStatus.Completed or CompoundingOrderStatus.Cancelled)
+            throw new InvalidOperationException($"An order in status '{Status}' no longer accepts an access route.");
+
+        NutritionAccessRoute = route;
+    }
+
     /// <summary>True once all three are set: a protocol placement is only meaningful whole.</summary>
     public bool IsOnProtocol => OncologyProtocolVersionId is not null && CycleNumber is not null && ProtocolDayNumber is not null;
 

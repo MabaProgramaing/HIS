@@ -943,7 +943,13 @@
       "osmolarity": "Osmolarity (mOsm/L)",
       "cannotCalculate": "Nothing is calculated while a component has no governed profile:",
       "empty": "No components have been ordered yet.",
-      "savedToast": "Nutrition components saved."
+      "savedToast": "Nutrition components saved.",
+      "accessRoute": "Access route",
+      "accessRouteHint": "Which vein this bag is for",
+      "routes": {
+        "Peripheral": "Peripheral line",
+        "Central": "Central line"
+      }
     },
     "profiles": {
       "title": "Nutrition configuration",

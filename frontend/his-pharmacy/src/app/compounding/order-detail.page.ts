@@ -27,7 +27,9 @@ import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   CompoundingOrder,
+  NutritionAccessRoute,
   NutritionOrder,
+  NutritionSafety,
   PreparationClinicalContext,
   PreparationLabValue,
   PreparationSafetyCheck,
@@ -350,6 +352,31 @@ interface NutritionComponentRow {
                       <div class="pharmacy-kpi-card__value">{{ nutritionOrder.calculation.osmolarityMOsmPerL ?? '—' }}</div>
                     </article>
                   </div>
+                }
+
+                <label class="order-detail__field" for="nutrition-access-route">
+                  {{ 'compounding.nutrition.accessRoute' | translate }}
+                  <p-select
+                    inputId="nutrition-access-route"
+                    [options]="accessRoutes"
+                    [ngModel]="accessRoute()"
+                    (ngModelChange)="onAccessRouteChange($event)"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    [disabled]="!canPrepare()"
+                    appendTo="body"
+                    [placeholder]="'compounding.nutrition.accessRouteHint' | translate"
+                  />
+                </label>
+
+                @for (check of nutritionSafety()?.checks ?? []; track check.limitType + (check.accessRoute ?? '')) {
+                  <p-message [severity]="limitSeverity(check.outcome)" [closable]="false">
+                    {{ check.message }}
+                    @if (check.reference) {
+                      <span class="order-detail__meta"> · {{ check.reference }}</span>
+                    }
+                  </p-message>
                 }
               }
             </section>
@@ -743,6 +770,15 @@ export class CompoundingOrderDetailPage {
   protected readonly componentAmount = signal<number | null>(null);
   protected readonly componentProductId = signal<string | null>(null);
 
+  // TPN hard limits (HIS-114). The vein the bag is for, and what the governed ceilings make of it.
+  protected readonly nutritionSafety = signal<NutritionSafety | null>(null);
+  protected readonly accessRoute = signal<NutritionAccessRoute | null>(null);
+
+  protected readonly accessRoutes = [
+    { value: 'Peripheral' as NutritionAccessRoute, label: this.translate.instant('compounding.nutrition.routes.Peripheral') },
+    { value: 'Central' as NutritionAccessRoute, label: this.translate.instant('compounding.nutrition.routes.Central') },
+  ];
+
   // Oncology protocols (HIS-113). The placement and the dose verdicts it produces.
   protected readonly protocols = signal<OncologyProtocol[]>([]);
   protected readonly doseChecks = signal<OncologyDoseBandCheck[]>([]);
@@ -777,6 +813,37 @@ export class CompoundingOrderDetailPage {
     queueMicrotask(() => {
       this.load();
       this.loadAttachments();
+    });
+  }
+
+  protected limitSeverity(outcome: string): 'success' | 'error' | 'warn' | 'info' {
+    switch (outcome) {
+      case 'WithinLimit':
+        return 'success';
+      case 'Breached':
+        return 'error';
+      case 'CannotEvaluate':
+        return 'warn';
+      default:
+        return 'info';
+    }
+  }
+
+  protected onAccessRouteChange(route: NutritionAccessRoute | null): void {
+    this.accessRoute.set(route);
+
+    this.compoundingService.setNutritionAccessRoute(this.id(), route).subscribe({
+      // Re-read rather than guess: the ceiling that applies changed, so the verdicts did too.
+      next: () => this.loadNutritionSafety(),
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('compounding.saveError')),
+    });
+  }
+
+  private loadNutritionSafety(): void {
+    this.compoundingService.nutritionSafety(this.id()).subscribe({
+      next: (safety) => this.nutritionSafety.set(safety),
+      error: () => this.nutritionSafety.set(null),
     });
   }
 
@@ -1105,6 +1172,8 @@ export class CompoundingOrderDetailPage {
 
         if (found?.compoundingType === 'ParenteralNutrition') {
           this.loadNutrition();
+          this.loadNutritionSafety();
+          this.accessRoute.set(found.nutritionAccessRoute ?? null);
         }
       },
       error: () => this.toastService.error(this.translate.instant('compounding.loadError')),

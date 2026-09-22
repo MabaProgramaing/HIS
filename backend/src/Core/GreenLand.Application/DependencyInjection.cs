@@ -156,6 +156,12 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientRefillGate,
             GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientRefillGate>();
 
+        // TPN hard limits (HIS-114): one evaluator, so the worksheet's preview and the refusal that
+        // stops a bag being made cannot disagree about whether it is safe.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Compounding.INutritionSafetyEvaluator,
+            GreenLand.Application.Features.Pharmacy.Compounding.NutritionSafetyEvaluator>();
+
         // Oncology protocols (HIS-113): the band evaluator the placement runs, and the gate a
         // chemotherapy release asks about unresolved off-protocol doses.
         services.AddScoped<
