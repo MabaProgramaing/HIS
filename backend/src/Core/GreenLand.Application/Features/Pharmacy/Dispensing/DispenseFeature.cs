@@ -455,6 +455,7 @@ public sealed class FinalizeDispenseCommandHandler(
         await unitOfWork.Repository<Dispense>().AddAsync(dispense, cancellationToken);
 
         var lines = new List<DispenseLine>();
+        var allocations = new List<LotAllocation>();
         var heldLineIds = new HashSet<Guid>();
 
         var alternativeTypes = await LoadAlternativeTypesAsync(order, products.Values, cancellationToken);
@@ -497,9 +498,15 @@ public sealed class FinalizeDispenseCommandHandler(
                               && (input.StockLotId is null || input.StockLotId == hold.StockLotId)
                               && stockQuantity.Value <= hold.RemainingQuantity;
 
+            // A held line's lot is the hold's lot and its quantity is already reserved, so there is
+            // nothing to spread: one share, as before.
             var lotDecision = drawsOnHold
-                ? Result.Success(new LotDecision(hold!.StockLotId ?? Guid.Empty, IsOverride: false))
-                : await DecideLotAsync(product.Id, request.PharmacyLocationId, order.Id, input, cancellationToken);
+                ? Result.Success(LotDecision.Single(hold!.StockLotId ?? Guid.Empty, isOverride: false) with
+                {
+                    Shares = [new LotShare(hold!.StockLotId ?? Guid.Empty, stockQuantity.Value, 1, null, null)],
+                })
+                : await DecideLotAsync(
+                    product.Id, request.PharmacyLocationId, order.Id, input, stockQuantity.Value, cancellationToken);
             if (lotDecision.IsFailure)
                 return Result.Failure<Guid>(lotDecision.FirstError);
 
@@ -509,7 +516,7 @@ public sealed class FinalizeDispenseCommandHandler(
                 product.Id,
                 product.InventoryItemId,
                 dispensingQuantity.Value,
-                lotDecision.Value.StockLotId == Guid.Empty ? null : lotDecision.Value.StockLotId,
+                lotDecision.Value.PrimaryStockLotId == Guid.Empty ? null : lotDecision.Value.PrimaryStockLotId,
                 isLotOverride: lotDecision.Value.IsOverride,
                 lotOverrideReasonItemId: lotDecision.Value.IsOverride ? input.LotOverrideReasonItemId : null,
                 lotOverrideComment: lotDecision.Value.IsOverride ? input.LotOverrideComment : null,
@@ -519,6 +526,12 @@ public sealed class FinalizeDispenseCommandHandler(
                 substitutionApprovedByUserId: isSubstitution ? input.SubstitutionApprovedByUserId : null);
 
             line.SetUnits(profile.Value.DefaultUnitOfMeasureId, stockQuantity.Value);
+
+            // The split is recorded on the line before the stock is committed, so the issue loop has
+            // one row to post against per lot and a retry reconciles to the same rows (HIS-106).
+            if (lotDecision.Value.PrimaryStockLotId != Guid.Empty)
+                allocations.AddRange(line.AllocateLots(lotDecision.Value.Shares));
+
             lines.Add(line);
 
             if (drawsOnHold)
@@ -527,6 +540,11 @@ public sealed class FinalizeDispenseCommandHandler(
 
         dispense.BeginStockCommit(clock.UtcNow);
         dbContext.DispenseLines.AddRange(lines);
+
+        // Children of lines that are themselves Added cascade, but these are added explicitly for the
+        // same reason every other child in this codebase is: the Id is assigned in the entity, so a
+        // line that is already tracked would have its allocations inferred Modified (HIS-104).
+        dbContext.DispenseLineLotAllocations.AddRange(allocations);
 
         foreach (var taken in controls.Overrides)
         {
@@ -749,7 +767,18 @@ public sealed class FinalizeDispenseCommandHandler(
         return null;
     }
 
-    private sealed record LotDecision(Guid StockLotId, bool IsOverride);
+    /// <summary>
+    /// Which lots this line draws on, in the policy's own order. One share is the ordinary case; more
+    /// than one happens when no single eligible lot covers the quantity (HIS-106).
+    /// </summary>
+    private sealed record LotDecision(IReadOnlyList<LotShare> Shares, bool IsOverride)
+    {
+        public static LotDecision Single(Guid stockLotId, bool isOverride, string? lotNumber = null, DateOnly? expiry = null) =>
+            new([new LotShare(stockLotId, 0m, 1, lotNumber, expiry)], isOverride);
+
+        /// <summary>The primary lot, for the line's own snapshot columns.</summary>
+        public Guid PrimaryStockLotId => Shares.Count > 0 ? Shares[0].StockLotId : Guid.Empty;
+    }
 
     /// <summary>
     /// Turns the pharmacist's lot input into the lot that will be issued (spec §10). No lot named:
@@ -759,7 +788,7 @@ public sealed class FinalizeDispenseCommandHandler(
     /// policy must allow lot overrides; either way a coded reason is required.
     /// </summary>
     private async Task<Result<LotDecision>> DecideLotAsync(
-        Guid productId, Guid locationId, Guid orderId, DispenseLineInput input, CancellationToken cancellationToken)
+        Guid productId, Guid locationId, Guid orderId, DispenseLineInput input, decimal stockQuantity, CancellationToken cancellationToken)
     {
         var evaluation = await lotSelection.EvaluateAsync(productId, locationId, orderId, cancellationToken);
         if (evaluation.IsFailure)
@@ -775,11 +804,35 @@ public sealed class FinalizeDispenseCommandHandler(
                     "Dispense.LotRequired", "This medication requires the pharmacist to name the lot; no lot is suggested for it."));
             }
 
-            return suggestions.SuggestedStockLotId is { } suggested
-                ? Result.Success(new LotDecision(suggested, IsOverride: false))
-                : Result.Failure<LotDecision>(Error.Validation(
+            if (suggestions.SuggestedStockLotId is null)
+            {
+                return Result.Failure<LotDecision>(Error.Validation(
                     "Dispense.NoEligibleLot",
                     $"No lot at this location keeps {suggestions.RequiredShelfLifeDays} days of shelf life for this order; choose a lot with a reason if policy allows, or transfer stock."));
+            }
+
+            // Nobody named a lot, so the policy's ranking decides -- and when the first lot is short
+            // the quantity carries on into the next one rather than being refused (HIS-106). This is
+            // the only path that spreads: a named lot means that lot.
+            var eligible = suggestions.Lots
+                .Where(l => l.IsEligible && l.AvailableQuantity > 0)
+                .Select(l => new LotCandidate(l.StockLotId, l.AvailableQuantity, l.Rank, l.LotNumber, l.ExpiryDate))
+                .ToList();
+
+            var allocation = LotAllocator.Allocate(eligible, stockQuantity);
+
+            if (!allocation.IsComplete)
+            {
+                // The numbers are in the message on purpose: "3 short of 30 across 2 lots" tells a
+                // pharmacist whether to wait for a delivery, and "insufficient stock" does not.
+                return Result.Failure<LotDecision>(Error.Conflict(
+                    "Dispense.LotsCannotCoverQuantity",
+                    $"The eligible lots at this location hold {stockQuantity - allocation.Shortfall} of the {stockQuantity} needed "
+                    + $"({allocation.Shortfall} short across {allocation.Shares.Count} lot(s)). Nothing has been dispensed; "
+                    + "transfer stock, or dispense a smaller quantity."));
+            }
+
+            return Result.Success(new LotDecision(allocation.Shares, IsOverride: false));
         }
 
         var chosen = suggestions.Lots.FirstOrDefault(l => l.StockLotId == input.StockLotId);
@@ -826,7 +879,17 @@ public sealed class FinalizeDispenseCommandHandler(
                 return Result.Failure<LotDecision>(Error.Validation("Dispense.InvalidLotOverrideReason", "The lot override reason does not exist."));
         }
 
-        return Result.Success(new LotDecision(chosen.StockLotId, isOverride));
+        // A named lot is a named lot: it is not topped up from the next one, because the pharmacist
+        // asked for this stock specifically. It is also NOT refused here when it is short -- that
+        // path belongs to Inventory, and HIS-075 settled what happens: the refusal comes back as
+        // Stock.InsufficientStock, the dispense is recorded StockIssuePending with the reason on it,
+        // and "Retry issue" re-sends the same line under the same key once the stock arrives.
+        // Refusing the command here instead would throw the dispense away along with its reason, and
+        // leave nothing to retry. (An earlier draft of HIS-106 did exactly that and broke four tests
+        // that exist to protect this behaviour.)
+        return Result.Success(new LotDecision(
+            [new LotShare(chosen.StockLotId, stockQuantity, chosen.Rank, chosen.LotNumber, chosen.ExpiryDate)],
+            isOverride));
     }
 
     /// <summary>
@@ -1022,23 +1085,70 @@ internal static class StockIssuer
 
         foreach (var line in lines.Where(l => l.InventoryTransactionId is null))
         {
-            var issue = heldLineIds.Contains(line.Id) && hold is not null
-                ? await context.StockGateway.ConvertReservationToIssueAsync(
+            if (heldLineIds.Contains(line.Id) && hold is not null)
+            {
+                var held = await context.StockGateway.ConvertReservationToIssueAsync(
                     new ReservationIssueRequest(hold.Id, line.StockQuantity ?? line.Quantity, line.StockSourceKey, ReasonCode: "PHARMACY-DISPENSE"),
-                    cancellationToken)
-                : await context.StockGateway.IssueAsync(
-                    new StockIssueRequest(
-                        line.InventoryItemId, warehouseId, line.StockQuantity ?? line.Quantity, line.StockSourceKey,
-                        ReasonCode: "PHARMACY-DISPENSE", StockLotId: line.StockLotId, LocationId: warehouseLocationId),
                     cancellationToken);
 
-            if (issue.IsFailure)
-            {
-                refusal = issue.FirstError;
-                break;
+                if (held.IsFailure)
+                {
+                    refusal = held.FirstError;
+                    break;
+                }
+
+                line.AttachInventoryTransaction(held.Value);
+
+                foreach (var allocation in line.Allocations.Where(a => a.InventoryTransactionId is null))
+                    allocation.AttachInventoryTransaction(held.Value);
+
+                issuedNow.Add(line);
+                continue;
             }
 
-            line.AttachInventoryTransaction(issue.Value);
+            // One movement per lot (HIS-106). The ledger never records a blended issue: a recall five
+            // years from now has to be able to say how much of THIS lot went to this patient, and an
+            // issue that averaged two lots cannot answer that.
+            //
+            // The source key is suffixed per lot so each movement keeps its own idempotency: a
+            // retried finalize reconciles lot by lot instead of seeing one key already used and
+            // skipping the rest.
+            var parts = line.Allocations.Where(a => a.InventoryTransactionId is null).OrderBy(a => a.Rank).ToList();
+
+            var requests = parts.Count > 0
+                ? parts.Select(a => (Allocation: (LotAllocation?)a, Quantity: a.Quantity, Lot: (Guid?)a.StockLotId,
+                    Key: line.Allocations.Count > 1 ? $"{line.StockSourceKey}-L{a.Rank}" : line.StockSourceKey)).ToList()
+                // A line with no allocation at all (no lot tracking on this item) issues as it always did.
+                : [(null, line.StockQuantity ?? line.Quantity, line.StockLotId, line.StockSourceKey)];
+
+            Guid? firstTransaction = null;
+
+            foreach (var (allocation, quantity, lot, key) in requests)
+            {
+                var issue = await context.StockGateway.IssueAsync(
+                    new StockIssueRequest(
+                        line.InventoryItemId, warehouseId, quantity, key,
+                        ReasonCode: "PHARMACY-DISPENSE", StockLotId: lot, LocationId: warehouseLocationId),
+                    cancellationToken);
+
+                if (issue.IsFailure)
+                {
+                    refusal = issue.FirstError;
+                    break;
+                }
+
+                allocation?.AttachInventoryTransaction(issue.Value);
+                firstTransaction ??= issue.Value;
+            }
+
+            if (refusal is not null)
+                break;
+
+            // The line's own column points at the primary lot's movement, so every reader written
+            // before allocations existed still finds a transaction; the per-lot ones are on the rows.
+            if (firstTransaction is { } transactionId)
+                line.AttachInventoryTransaction(transactionId);
+
             issuedNow.Add(line);
         }
 
@@ -1097,7 +1207,15 @@ internal static class DispenseLotStamper
 {
     internal static async Task StampAsync(IApplicationDbContext dbContext, IReadOnlyList<DispenseLine> lines, CancellationToken cancellationToken)
     {
-        var lotIds = lines.Where(l => l.StockLotId != null).Select(l => l.StockLotId!.Value).Distinct().ToList();
+        // Every lot the lines touched, allocations included -- a multi-lot line's second lot is only
+        // on its allocation rows, and an unstamped allocation is a recall lookup that comes back
+        // blank (HIS-106).
+        var lotIds = lines
+            .SelectMany(l => l.Allocations.Select(a => (Guid?)a.StockLotId).Append(l.StockLotId))
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
 
         if (lotIds.Count == 0)
             return;
@@ -1111,6 +1229,12 @@ internal static class DispenseLotStamper
         {
             if (line.StockLotId is { } lotId && lots.TryGetValue(lotId, out var lot))
                 line.StampLot(lot.LotNumber, lot.ExpiryDate);
+
+            foreach (var allocation in line.Allocations)
+            {
+                if (lots.TryGetValue(allocation.StockLotId, out var allocated))
+                    allocation.StampLot(allocated.LotNumber, allocated.ExpiryDate);
+            }
         }
     }
 }

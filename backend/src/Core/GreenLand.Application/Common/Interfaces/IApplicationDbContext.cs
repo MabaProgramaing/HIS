@@ -971,6 +971,8 @@ public interface IApplicationDbContext
     DbSet<Dispense> Dispenses { get; }
 
     DbSet<DispenseLine> DispenseLines { get; }
+
+    DbSet<LotAllocation> DispenseLineLotAllocations { get; }
     DbSet<PharmacyReturn> PharmacyReturns { get; }
 
     DbSet<PharmacyReturnLine> PharmacyReturnLines { get; }

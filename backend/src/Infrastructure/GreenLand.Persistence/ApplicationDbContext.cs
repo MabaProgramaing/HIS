@@ -979,6 +979,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Dispense> Dispenses => Set<Dispense>();
 
     public DbSet<DispenseLine> DispenseLines => Set<DispenseLine>();
+
+    public DbSet<LotAllocation> DispenseLineLotAllocations => Set<LotAllocation>();
     public DbSet<PharmacyReturn> PharmacyReturns => Set<PharmacyReturn>();
 
     public DbSet<PharmacyReturnLine> PharmacyReturnLines => Set<PharmacyReturnLine>();

@@ -353,10 +353,16 @@ public sealed class GenerateRecallFollowUpsCommandHandler(IUnitOfWork unitOfWork
                 "Recall.NoLots", "This recall names no lots yet, so there is nothing to trace."));
         }
 
-        var existingLineIds = await dbContext.RecallFollowUps.AsNoTracking()
+        // Keyed on the line AND the lot, not the line alone (HIS-106): one dispense line can draw on
+        // two recalled lots, and that is two exposures to chase, not one already-seen line.
+        var existingLineLots = await dbContext.RecallFollowUps.AsNoTracking()
             .Where(f => f.ProductRecallId == recall.Id && f.DispenseLineId != null)
-            .Select(f => f.DispenseLineId!.Value)
+            .Select(f => new { LineId = f.DispenseLineId!.Value, f.StockLotId })
             .ToListAsync(cancellationToken);
+
+        var seenLineLots = existingLineLots
+            .Select(x => (x.LineId, x.StockLotId))
+            .ToHashSet();
 
         var existingPreparationIds = await dbContext.RecallFollowUps.AsNoTracking()
             .Where(f => f.ProductRecallId == recall.Id && f.CompoundedPreparationId != null)
@@ -373,17 +379,48 @@ public sealed class GenerateRecallFollowUpsCommandHandler(IUnitOfWork unitOfWork
             .Select(f => f.FloorStockReplenishmentLineId!.Value)
             .ToListAsync(cancellationToken);
 
-        // Dispensed doses: the lot is on the line, which is why it is indexed by lot (spec §39).
-        var lines = await dbContext.DispenseLines.AsNoTracking()
-            .Where(l => l.StockLotId != null && lotIds.Contains(l.StockLotId.Value) && !existingLineIds.Contains(l.Id))
-            .Select(l => new
+        // Dispensed doses, read through the ALLOCATIONS rather than the line's own lot column
+        // (HIS-106). A line that drew 20 from the recalled lot and 10 from another keeps only the
+        // primary lot on itself, so a recall on the second lot would have found nothing here, and a
+        // recall on the first would have claimed all 30 doses were exposed. Both are wrong in ways
+        // nobody would notice until somebody tried to retrieve the stock.
+        var allocated = await dbContext.DispenseLineLotAllocations.AsNoTracking()
+            .Where(a => lotIds.Contains(a.StockLotId))
+            .Select(a => new
             {
-                l.Id,
-                StockLotId = l.StockLotId!.Value,
-                l.Quantity,
-                PatientId = dbContext.Dispenses.Where(d => d.Id == l.DispenseId).Select(d => (Guid?)d.PatientId).FirstOrDefault(),
+                LineId = a.DispenseLineId,
+                a.StockLotId,
+                AllocatedQuantity = a.Quantity,
+                Line = dbContext.DispenseLines.Where(l => l.Id == a.DispenseLineId)
+                    .Select(l => new { l.Quantity, l.StockQuantity, l.DispenseId })
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
+
+        var dispenseIds = allocated.Where(a => a.Line != null).Select(a => a.Line!.DispenseId).Distinct().ToList();
+
+        var patientByDispense = dispenseIds.Count == 0
+            ? []
+            : await dbContext.Dispenses.AsNoTracking()
+                .Where(d => dispenseIds.Contains(d.Id))
+                .Select(d => new { d.Id, d.PatientId })
+                .ToDictionaryAsync(d => d.Id, d => (Guid?)d.PatientId, cancellationToken);
+
+        var lines = allocated
+            .Where(a => a.Line != null && !seenLineLots.Contains((a.LineId, a.StockLotId)))
+            .Select(a => new
+            {
+                Id = a.LineId,
+                a.StockLotId,
+                // The exposure is this lot's share expressed in the units the line was dispensed in.
+                // For a single-lot line the allocation is the whole stock quantity, so this is exactly
+                // the line quantity and nothing changes.
+                Quantity = a.Line!.StockQuantity is { } stock && stock > 0
+                    ? Math.Round(a.Line.Quantity * (a.AllocatedQuantity / stock), 4)
+                    : a.Line.Quantity,
+                PatientId = patientByDispense.GetValueOrDefault(a.Line.DispenseId),
+            })
+            .ToList();
 
         // The ward the patient was on: a recall is chased ward by ward, because the person who can
         // walk to the cupboard is a charge nurse and not a pharmacist.

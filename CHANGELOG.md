@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-106 · A dispense line can draw on more than one lot · 2026-09-22
+
+- **What was wrong.** A line drew from exactly one lot, so 30 tablets with 20 in the soonest-expiring
+  lot and 10 in the next was refused outright. The pharmacist's options were to split the line by
+  hand or to reach past the oldest stock and break FEFO. Neither is what a pharmacy does with a short
+  lot.
+- **The allocator is deliberately dull.** Take from the lots in the order the policy already ranked
+  them, as much from each as it has, until the quantity is met. FEFO is not re-decided here — the
+  ranking arrives carrying the facility's lot-selection policy, its shelf-life margin and its
+  eligibility blocks, and the allocator only respects that order.
+- **A shortfall is reported, never a partial fill.** The refusal carries the numbers, because
+  "3 short of 30 across 2 lots" tells a pharmacist whether to wait for a delivery and "insufficient
+  stock" does not. Handing back the partial shares as a success is the one thing it must not do: a
+  line that quietly dispenses 27 of 30 is a missed dose nobody was told about.
+- **A named lot is not topped up from the next one** — naming a lot is asking for that stock
+  specifically, and the pharmacist would not expect two lots in the bag. It is also **not** refused
+  early: that path belongs to Inventory, and HIS-075 settled it. The refusal comes back as
+  `Stock.InsufficientStock`, the dispense is recorded pending with the reason, and "Retry issue"
+  re-sends it when stock arrives. An earlier draft of this task refused up front and broke four tests
+  that exist to protect exactly that; the code now says so where somebody would be tempted again.
+- **One Inventory movement per lot, each with its own idempotency key** (`<lineKey>-L<rank>`). The
+  ledger never records a blended issue: a recall has to be able to say how much of *this* lot a
+  patient received, and an issue that averaged two lots cannot answer that. Per-lot keys mean a
+  retried finalize reconciles lot by lot instead of seeing one key already used and skipping the rest.
+- **Recall exposure was wrong in two directions and is now right.** It read the line's own lot
+  column, so a recall on a line's *second* lot found nothing at all, and a recall on its first claimed
+  the whole line quantity had been exposed. It now reads the allocations and apportions the quantity
+  into the units the line was dispensed in. **Cold-chain exposure had the same blind spot** and would
+  have told a ward that excursed stock was never given out.
+- **The migration backfills every existing line**, and that is not optional. Exposure is now read from
+  the allocations, and every dispense line already in a database has none — so without the backfill a
+  recall run the day after this deploys would trace nothing at all, with every dose ever dispensed
+  looking untraceable. One row per existing line that has a lot, rank 1, carrying the line's own
+  snapshot and its movement.
+- **The line keeps its lot columns as the primary lot's snapshot**, so the readers not swept here
+  (controlled register, returns, dashboard, acceptance, cycle fill) still see a real lot rather than a
+  null. That is a deliberate partial answer for multi-lot lines and it is recorded as such, not
+  presented as a finished sweep.
+
+Backend: new `Domain/Entities/Pharmacy/LotAllocation.cs` (the entity, `LotAllocator`, and the
+candidate/share/result records); `Domain/Entities/Pharmacy/DispenseLine.cs` (`Allocations`,
+`AllocateLots`, `DrewFromSeveralLots`); `Features/Pharmacy/Dispensing/DispenseFeature.cs` (the
+decision carries a split, one issue per lot, the stamper covers allocations);
+`Features/Pharmacy/Recalls/RecallFollowUpFeature.cs` and `Features/Pharmacy/ColdChain/ColdChainFeature.cs`
+(exposure through allocations); `Configurations/Pharmacy/PharmacyDispensingConfigurations.cs`,
+`IApplicationDbContext`, `ApplicationDbContext`. Migration
+`20260922043226_AddDispenseLotAllocations`, with the backfill.
+
+Tests: `LotSelectionTests` gains the allocator's arithmetic, the spread across two lots with a
+movement each, the shortfall refusal that issues nothing, and the named-short-lot case that waits for
+stock; `ShortageAndRecallPipelineTests` gains a recall on the lot the line does **not** carry on its
+own column, asserting ten of the thirty doses are traced and not all thirty; `ColdChainTests`'
+fixture now writes the allocation alongside the line it fabricates.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~LotSelection|FullyQualifiedName~FinalizeDispense"` 13/13,
+`~ShortageAndRecall|~RecallClosure` 23/23 against real PostgreSQL 18, and the whole
+`GreenLand.Application.Tests` suite 2694/2695 — the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029.
+
 ## HIS-135 · The migration budget now protects the compiler instead of a habit · 2026-09-22
 
 - **The budget is 600,000 lines, up from 200,000**, and it is derived from three measured numbers

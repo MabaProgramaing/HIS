@@ -231,5 +231,40 @@ public sealed class DispenseLineConfiguration : IEntityTypeConfiguration<Dispens
         builder.HasIndex(x => x.StockLotId);
         builder.HasIndex(x => x.DispenseId);
         builder.HasIndex(x => x.StockSourceKey).IsUnique().HasFilter("\"IsDeleted\" = false");
+
+        builder.HasMany(x => x.Allocations).WithOne()
+            .HasForeignKey(a => a.DispenseLineId).OnDelete(DeleteBehavior.Cascade);
+        builder.Ignore(x => x.DrewFromSeveralLots);
+    }
+}
+
+/// <summary>
+/// One lot's share of a dispense line (HIS-106). The lot leads the index, because the question these
+/// rows exist to answer is the recall question -- "who received this lot" -- and a multi-lot line's
+/// second lot appears nowhere else.
+/// </summary>
+public sealed class LotAllocationConfiguration : IEntityTypeConfiguration<LotAllocation>
+{
+    public void Configure(EntityTypeBuilder<LotAllocation> builder)
+    {
+        builder.ToTable("DispenseLineLotAllocations", "pharmacy");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Quantity).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.LotNumber).HasMaxLength(64);
+        builder.Property(x => x.Rank).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<StockLot>().WithMany().HasForeignKey(x => x.StockLotId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryTransaction>().WithMany()
+            .HasForeignKey(x => x.InventoryTransactionId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.StockLotId);
+        builder.HasIndex(x => x.DispenseLineId);
+
+        // One share per lot per line: two rows for the same lot would be a double issue of the same
+        // stock, and the allocator never produces them.
+        builder.HasIndex(x => new { x.DispenseLineId, x.StockLotId }).IsUnique().HasFilter("\"IsDeleted\" = false");
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

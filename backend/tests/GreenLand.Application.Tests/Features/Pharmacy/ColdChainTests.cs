@@ -410,7 +410,17 @@ public class ColdChainTests : IDisposable
         db.Dispenses.Add(dispense);
         await db.SaveChangesAsync();
 
-        db.DispenseLines.Add(DispenseLine.Create(dispense.Id, conceptId, productId, itemId, 1m, lotId));
+        var line = DispenseLine.Create(dispense.Id, conceptId, productId, itemId, 1m, lotId);
+
+        // This fixture writes the line straight to the table instead of going through the dispense
+        // pipeline, so it has to write the lot allocation too (HIS-106): exposure is read from the
+        // allocations, and a line without one is a dose that never happened as far as a recall or a
+        // cold-chain review is concerned. Real rows written before HIS-106 get theirs from the
+        // migration's backfill.
+        line.AllocateLots([new LotShare(lotId, 1m, 1, null, null)]);
+
+        db.DispenseLines.Add(line);
+        db.DispenseLineLotAllocations.AddRange(line.Allocations);
         await db.SaveChangesAsync();
 
         return dispense.Id;

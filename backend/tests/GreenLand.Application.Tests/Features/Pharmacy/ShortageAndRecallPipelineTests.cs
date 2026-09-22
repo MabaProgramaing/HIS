@@ -373,6 +373,62 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.NotNull(followUp.PatientId);
     }
 
+    /// <summary>
+    /// The exposure a recall would have missed entirely before HIS-106.
+    ///
+    /// A line that draws from two lots keeps only the <em>primary</em> one on its own column, so a
+    /// recall on the second lot found nothing at all — and a recall on the first claimed the whole
+    /// line quantity had been exposed. Neither is something anybody would notice until they tried to
+    /// retrieve the stock from a ward.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task GenerateFollowUps_ReachesALotThatWasOnlyPartOfTheLine()
+    {
+        // The first lot holds 20 of the 30 wanted, so the line spreads onto a second lot.
+        var world = await BuildWorldAsync(onHandQuantity: 20m);
+
+        var secondLot = StockLot.Create(world.ItemId, "LOT-SECOND", new DateOnly(2028, 6, 30));
+        _fixture.DbContext.StockLots.Add(secondLot);
+        _fixture.DbContext.StockBalances.Add(
+            StockBalance.Create(world.ItemId, world.WarehouseId, null, secondLot.Id, StockStatus.Available, 50m));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await VerifyAsync(world);
+
+        var dispensed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 30m)]),
+            CancellationToken.None);
+
+        Assert.True(dispensed.IsSuccess, dispensed.IsFailure ? dispensed.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var line = await _fixture.DbContext.DispenseLines.AsNoTracking().SingleAsync();
+        var allocations = await _fixture.DbContext.DispenseLineLotAllocations.AsNoTracking()
+            .Where(a => a.DispenseLineId == line.Id).OrderBy(a => a.Rank).ToListAsync();
+
+        Assert.Equal(2, allocations.Count);
+        Assert.NotEqual(secondLot.Id, line.StockLotId);
+
+        // Recall the lot the line does NOT carry on its own column.
+        var recallId = await RecallLotAsync(secondLot.Id, world.ItemId);
+
+        var generated = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+
+        Assert.True(generated.IsSuccess, generated.IsFailure ? generated.FirstError.Message : null);
+        Assert.Equal(1, generated.Value);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var followUp = await _fixture.DbContext.RecallFollowUps.AsNoTracking().SingleAsync(f => f.ProductRecallId == recallId);
+
+        Assert.Equal(secondLot.Id, followUp.StockLotId);
+
+        // Ten of the thirty came from this lot, and the exposure says ten -- not the whole line.
+        Assert.Equal(10m, followUp.Quantity);
+        Assert.NotNull(followUp.PatientId);
+    }
+
     [RequiresPostgresFact]
     public async Task GenerateFollowUps_RunTwice_DoesNotDuplicateWork()
     {

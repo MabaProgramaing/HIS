@@ -153,11 +153,15 @@ public sealed class TemperatureExcursionColdChainProjector(
         // Dispense lines of those lots since the excursion began. SQLite cannot compare a
         // DateTimeOffset in SQL, so the window is applied after materialisation -- the standing
         // convention for every dated read in this codebase.
+        // Through the allocations, not the line's own lot column (HIS-106): a line that drew part of
+        // its quantity from an excursed lot carries that lot only on its allocation row, and a
+        // cold-chain review that missed it would be telling a ward the stock was never given out.
         var dispensed = await (
-            from line in dbContext.DispenseLines.AsNoTracking()
+            from allocation in dbContext.DispenseLineLotAllocations.AsNoTracking()
+            join line in dbContext.DispenseLines.AsNoTracking() on allocation.DispenseLineId equals line.Id
             join dispense in dbContext.Dispenses.AsNoTracking() on line.DispenseId equals dispense.Id
-            where line.StockLotId != null && lotIds.Contains(line.StockLotId.Value)
-            select new { StockLotId = line.StockLotId!.Value, dispense.CreatedAt })
+            where lotIds.Contains(allocation.StockLotId)
+            select new { allocation.StockLotId, dispense.CreatedAt })
             .ToListAsync(cancellationToken);
 
         var dispensesByLot = dispensed
