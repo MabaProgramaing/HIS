@@ -171,6 +171,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./clean-room/clean-room.page').then((m) => m.CleanRoomPage),
       },
       {
+        path: 'protocols',
+        loadComponent: () => import('./compounding/protocols.page').then((m) => m.OncologyProtocolsPage),
+      },
+      {
         path: 'kits',
         loadComponent: () => import('./kits/kits.page').then((m) => m.MedicationKitsPage),
       },

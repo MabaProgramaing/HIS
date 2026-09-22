@@ -127,6 +127,20 @@ public static class PharmacyReferenceSeeder
                 ("EXPIRED-INGREDIENT", "Expired ingredient used", "استخدام مكوّن منتهي"),
                 ("ENVIRONMENTAL-EXCURSION", "Environmental excursion", "خروج عن الظروف البيئية"),
             }),
+            // Why a chemotherapy dose differs from the approved regimen (HIS-113, spec §35). Coded
+            // because "dose reduced" and "reduced for neutropenia" are different facts, and only the
+            // second one answers a question a year later.
+            ("oncology-dose-deviation", "Oncology Dose Deviation Reasons", "أسباب انحراف جرعة العلاج الكيماوي", new (string, string, string?)[]
+            {
+                ("HAEMATOLOGIC-TOXICITY", "Reduced for haematologic toxicity", "خُفّضت لسمية دموية"),
+                ("ORGAN-DYSFUNCTION", "Reduced for renal or hepatic dysfunction", "خُفّضت لقصور كلوي أو كبدي"),
+                ("PERFORMANCE-STATUS", "Reduced for performance status or age", "خُفّضت للحالة العامة أو العمر"),
+                ("PRIOR-REACTION", "Reduced after a previous reaction", "خُفّضت بعد تفاعل سابق"),
+                ("TUMOUR-BOARD", "Tumour board decision", "قرار مجلس الأورام"),
+                ("CLINICAL-TRIAL", "Trial protocol requires it", "يقتضيه بروتوكول دراسة"),
+                ("ROUNDING-TO-VIAL", "Rounded to a whole vial", "تقريب إلى فيال كامل"),
+                ("PRESCRIBER-DIRECTION", "Prescriber directed, documented", "توجيه الواصف موثَّق"),
+            }),
             ("reason-medication-shortage", "Shortage Reasons", "أسباب النقص", new (string, string, string?)[]
             {
                 ("MANUFACTURING", "Manufacturing problem", "مشكلة في التصنيع"),

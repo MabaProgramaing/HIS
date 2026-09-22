@@ -1011,6 +1011,16 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
 
+    public DbSet<OncologyProtocol> OncologyProtocols => Set<OncologyProtocol>();
+
+    public DbSet<OncologyProtocolVersion> OncologyProtocolVersions => Set<OncologyProtocolVersion>();
+
+    public DbSet<OncologyProtocolDay> OncologyProtocolDays => Set<OncologyProtocolDay>();
+
+    public DbSet<OncologyProtocolDoseBand> OncologyProtocolDoseBands => Set<OncologyProtocolDoseBand>();
+
+    public DbSet<OncologyDoseBandCheck> OncologyDoseBandChecks => Set<OncologyDoseBandCheck>();
+
     public DbSet<CleanRoomWorkArea> CleanRoomWorkAreas => Set<CleanRoomWorkArea>();
 
     public DbSet<EnvironmentalLimit> EnvironmentalLimits => Set<EnvironmentalLimit>();

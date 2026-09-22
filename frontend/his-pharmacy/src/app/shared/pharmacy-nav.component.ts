@@ -104,6 +104,9 @@ export class PharmacyNavComponent {
     { key: 'nav.credentials', icon: 'pi-id-card', routerLink: '/settings/credentials' },
     { key: 'nav.governance', icon: 'pi-shield', routerLink: '/settings/governance' },
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
+    // Beside the master formulas because it is the same kind of thing (HIS-113): an approved,
+    // versioned document a preparation is made against.
+    { key: 'nav.protocols', icon: 'pi-sitemap', routerLink: '/protocols' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
     // One way in to everything below it (HIS-107); the individual pages keep their own entries so a

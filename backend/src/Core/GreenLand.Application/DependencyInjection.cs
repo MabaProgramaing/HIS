@@ -156,6 +156,15 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientRefillGate,
             GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientRefillGate>();
 
+        // Oncology protocols (HIS-113): the band evaluator the placement runs, and the gate a
+        // chemotherapy release asks about unresolved off-protocol doses.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Oncology.IOncologyDoseBandEvaluator,
+            GreenLand.Application.Features.Pharmacy.Oncology.OncologyDoseBandEvaluator>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Oncology.IOncologyProtocolReleaseGate,
+            GreenLand.Application.Features.Pharmacy.Oncology.OncologyProtocolReleaseGate>();
+
         // Environmental monitoring (HIS-112): the gate a preparation release asks about the room it
         // was compounded in.
         services.AddScoped<

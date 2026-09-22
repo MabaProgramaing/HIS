@@ -1003,6 +1003,16 @@ public interface IApplicationDbContext
 
     DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
 
+    DbSet<OncologyProtocol> OncologyProtocols { get; }
+
+    DbSet<OncologyProtocolVersion> OncologyProtocolVersions { get; }
+
+    DbSet<OncologyProtocolDay> OncologyProtocolDays { get; }
+
+    DbSet<OncologyProtocolDoseBand> OncologyProtocolDoseBands { get; }
+
+    DbSet<OncologyDoseBandCheck> OncologyDoseBandChecks { get; }
+
     DbSet<CleanRoomWorkArea> CleanRoomWorkAreas { get; }
 
     DbSet<EnvironmentalLimit> EnvironmentalLimits { get; }

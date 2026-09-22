@@ -62,6 +62,7 @@ public static class PharmacyLookupCatalogs
         "reason-controlled-discrepancy",
         "reason-preparation-rejection",
         "preparation-safety-check",
+        "oncology-dose-deviation",
         "reason-medication-shortage",
         "reason-medication-substitution",
         "reason-lot-override",

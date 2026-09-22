@@ -34,6 +34,7 @@ export type PharmacyLookupCatalog =
   | 'reason-preparation-rejection'
   | 'reason-acceptance-rejection'
   | 'preparation-safety-check'
+  | 'oncology-dose-deviation'
   | 'bsa-formula'
   | 'nutrition-component-type'
   | 'reason-medication-shortage'

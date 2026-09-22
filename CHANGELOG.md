@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-113 · A chemotherapy dose now has something to be measured against · 2026-09-22
+
+- **There was no regimen library at all.** `Regimen` appeared **zero** times in `backend/src`, and
+  `CompoundingOrder` carried a formula version, a patient and a quantity but **no protocol, cycle or
+  day**. A chemotherapy batch could say what recipe it followed and not what treatment it was part of,
+  so there was nothing for a dose to be judged against.
+- **Modelled on the formula library on purpose, not merely similarly.** `OncologyProtocol` +
+  `OncologyProtocolVersion` is `CompoundingFormula` + `CompoundingFormulaVersion`'s split, sharing its
+  `FormulaVersionStatus` and its rule: a published version is immutable and the way to change a
+  regimen is to draft the next one. That is what lets a course given last year still explain the dose
+  it used.
+- **A band is a range to judge against, never a dose to calculate.** `PreparationClinicalContext`
+  already states outright that the system does not compute body surface area, because dose formulas
+  are clinical policy (§35). Nothing here changes that: the band check reads a BSA a pharmacist
+  verified, with its governed formula named, and scales an **approved range** by it. **The test suite
+  ran straight into that rule** — the entity refused a BSA that did not name the formula behind it,
+  which is exactly the guard working.
+- **"75" means nothing without a basis.** `OncologyDoseBasis` says whether a number is flat, per m² or
+  per kg. **AUC dosing is recorded and deliberately not evaluated**: Calvert-style dosing needs renal
+  function and a governed formula, so the band reads correctly in the library and the judgement stays
+  with the pharmacist.
+- **The dose judged is what actually goes in the bag** — the recipe's quantity scaled from the
+  version's expected yield to the batch requested. No second "ordered dose" field to drift out of step
+  with the number that reaches the ledger.
+- **Five verdicts, and two of them are refusals to guess.** `NoBandForThisDay` is a drug the regimen
+  does not call for on that day; `CannotEvaluate` is a band that could not be applied — no verified
+  BSA, a unit mismatch, or an AUC basis — **named, rather than passed**. Comparing two numbers in
+  different units is how a tenfold error survives a check, so a unit mismatch is reported instead of
+  judged.
+- **An off-protocol dose is not refused; it is made impossible to do silently.** Reducing a cytotoxic
+  for toxicity is ordinary oncology. What the system insists on is a **coded reason and a second
+  pharmacist**, and until both are there `ReleasePreparationCommand` will not release the batch. The
+  entity refuses a self-check, and recording a new reason **clears any second check already given** —
+  the second pharmacist agreed with the reason they read.
+- **Re-placing an order clears its verdicts and their deviations.** A reason given for yesterday's
+  cycle and day does not justify today's.
+- **The gate is permissive by default.** An order in no regimen has no checks and releases exactly as
+  before, so this can never become a reason a nutrition bag cannot be released.
+
+Backend: new `Domain/Entities/Pharmacy/OncologyProtocol.cs` (`OncologyProtocol`,
+`OncologyProtocolVersion`, `OncologyProtocolDay`, `OncologyProtocolDoseBand`, `OncologyDoseBandCheck`,
+`OncologyDoseBasis`, `OncologyDoseVerdict`); new
+`Features/Pharmacy/Oncology/OncologyProtocolFeature.cs` (library commands, placement + evaluation,
+deviation and second check, the release gate, three queries);
+`CompoundingOrder.OncologyProtocolVersionId`/`CycleNumber`/`ProtocolDayNumber` with `PlaceInProtocol`;
+`CompoundingProductionFeature` asks the new gate beside the environmental one; new
+`Configurations/Pharmacy/OncologyProtocolConfigurations.cs`; new
+`Controllers/Pharmacy/OncologyProtocolsController.cs`; four permissions
+(`pharmacy:oncology-protocols:read|author|publish|deviate`), with the **second check deliberately on
+`pharmacy:compounding:release`** so the person who deviates is not the one who confirms it; a seeded
+`oncology-dose-deviation` catalog. Migration `AddOncologyProtocols`.
+
+Frontend: new `compounding/protocols.page` (the library, beside `formulas.page`), `oncology.models.ts`
+and `oncology.service.ts`; the compounding **order detail** gains the placement picker and the dose
+verdict table with the deviation and second-check actions. Routed at `/protocols` with a nav entry
+next to the master formulas, en/ar strings for every key.
+
+Tests: new `OncologyProtocolTests` — fourteen, covering the published version's immutability, a draft
+refusing to be treated under, a day outside the cycle, all five verdicts, the per-m² band scaling by a
+verified BSA and refusing to guess without one, the unit mismatch, the deviation needing both halves
+(including the self-check refusal), a re-placement clearing the old verdicts, and an order in no
+regimen releasing as before.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Protocol|FullyQualifiedName~Preparation"` **22/22**,
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
 ## HIS-112 · The IV room is a control, and now it can say so · 2026-09-22
 
 - **Nothing existed.** No environmental entity of any kind, and the only trace of a work area was

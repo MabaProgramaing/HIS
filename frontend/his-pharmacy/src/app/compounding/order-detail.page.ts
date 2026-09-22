@@ -34,6 +34,8 @@ import {
   SafetyCheckStatus,
 } from './compounding.models';
 import { CompoundingService } from './compounding.service';
+import { OncologyDoseBandCheck, OncologyDoseVerdict, OncologyProtocol } from './oncology.models';
+import { OncologyProtocolService } from './oncology.service';
 
 interface NutritionComponentRow {
   nutritionComponentItemId: string;
@@ -165,6 +167,65 @@ interface NutritionComponentRow {
               }
             } @else {
               <p-message severity="info" [closable]="false">{{ 'compounding.parameters.none' | translate }}</p-message>
+            }
+          </section>
+
+          <section class="order-detail__section">
+            <div class="order-detail__section-header">
+              <h2>{{ 'protocols.orderSection' | translate }}</h2>
+              @if (canPrepare()) {
+                <p-button [text]="true" [label]="'protocols.place' | translate" (onClick)="openPlacement()" />
+              }
+            </div>
+            <p class="order-detail__hint">{{ 'protocols.orderHint' | translate }}</p>
+
+            @if (doseChecks().length > 0) {
+              <p-table [value]="doseChecks()" dataKey="id" styleClass="pharmacy-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'products.medication' | translate }}</th>
+                    <th class="order-detail__num">{{ 'protocols.ordered' | translate }}</th>
+                    <th class="order-detail__num">{{ 'protocols.allowed' | translate }}</th>
+                    <th>{{ 'protocols.verdict' | translate }}</th>
+                    <th>{{ 'common.actions' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-check>
+                  <tr>
+                    <td>{{ check.medicationName }}</td>
+                    <td class="order-detail__num">{{ check.orderedDose }} {{ check.doseUnitCode ?? '' }}</td>
+                    <td class="order-detail__num">
+                      @if (check.allowedMinimum !== null || check.allowedMaximum !== null) {
+                        {{ check.allowedMinimum ?? '—' }}–{{ check.allowedMaximum ?? '—' }}
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td>
+                      <p-tag [severity]="verdictTone(check.verdict)" [value]="'protocols.verdicts.' + check.verdict | translate" />
+                      @if (check.explanation) {
+                        <div class="order-detail__meta">{{ check.explanation }}</div>
+                      }
+                      @if (check.overrideReasonName) {
+                        <div class="order-detail__meta">{{ check.overrideReasonName }} · {{ check.overriddenByName }}</div>
+                      }
+                      @if (check.secondCheckByName) {
+                        <div class="order-detail__meta">{{ 'protocols.secondCheckedBy' | translate }} {{ check.secondCheckByName }}</div>
+                      }
+                    </td>
+                    <td>
+                      @if (check.isOffProtocol && !check.overrideReasonName && canPrepare()) {
+                        <p-button [text]="true" [label]="'protocols.explain' | translate" (onClick)="openDeviation(check)" />
+                      }
+                      @if (check.isOffProtocol && check.overrideReasonName && !check.secondCheckByName && canRelease()) {
+                        <p-button [text]="true" [label]="'protocols.secondCheck' | translate" (onClick)="secondCheck(check)" />
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            } @else {
+              <p-message severity="info" [closable]="false">{{ 'protocols.notPlaced' | translate }}</p-message>
             }
           </section>
 
@@ -463,6 +524,86 @@ interface NutritionComponentRow {
             </div>
           </div>
         </p-dialog>
+
+        <p-dialog
+          [visible]="placementVisible()"
+          (visibleChange)="$event ? null : placementVisible.set(false)"
+          [modal]="true"
+          [style]="{ width: '34rem' }"
+          [header]="'protocols.place' | translate"
+        >
+          <div class="order-detail__form">
+            <p-message severity="info" [closable]="false">{{ 'protocols.placeHint' | translate }}</p-message>
+
+            <label class="order-detail__field" for="placement-version">
+              {{ 'protocols.protocol' | translate }} <span aria-hidden="true">*</span>
+              <p-select
+                inputId="placement-version"
+                [options]="versionOptions()"
+                [ngModel]="placementVersionId()"
+                (ngModelChange)="placementVersionId.set($event)"
+                optionLabel="label"
+                optionValue="id"
+                [filter]="true"
+                filterBy="label"
+                appendTo="body"
+                [placeholder]="'protocols.selectProtocol' | translate"
+              />
+            </label>
+
+            <label class="order-detail__field" for="placement-cycle">
+              {{ 'protocols.cycleNumber' | translate }} <span aria-hidden="true">*</span>
+              <p-inputnumber inputId="placement-cycle" [ngModel]="placementCycle()" (ngModelChange)="placementCycle.set($event)" [min]="1" />
+            </label>
+
+            <label class="order-detail__field" for="placement-day">
+              {{ 'protocols.dayNumber' | translate }} <span aria-hidden="true">*</span>
+              <p-inputnumber inputId="placement-day" [ngModel]="placementDay()" (ngModelChange)="placementDay.set($event)" [min]="1" />
+            </label>
+
+            @if (protocolError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+
+            <div class="order-detail__actions">
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="placementVisible.set(false)" />
+              <p-button [disabled]="placementVersionId() === null" [label]="'common.save' | translate" (onClick)="savePlacement()" />
+            </div>
+          </div>
+        </p-dialog>
+
+        <p-dialog
+          [visible]="deviationVisible()"
+          (visibleChange)="$event ? null : deviationVisible.set(false)"
+          [modal]="true"
+          [style]="{ width: '34rem' }"
+          [header]="'protocols.explain' | translate"
+        >
+          <div class="order-detail__form">
+            <p class="order-detail__hint">{{ 'protocols.explainHint' | translate }}</p>
+
+            <his-pharmacy-lookup
+              catalog="oncology-dose-deviation"
+              [label]="'protocols.deviationReason' | translate"
+              [required]="true"
+              [(selected)]="deviationReason"
+            />
+
+            <label class="order-detail__field" for="deviation-notes">
+              {{ 'common.notes' | translate }}
+              <textarea pTextarea id="deviation-notes" rows="3" [ngModel]="deviationNotes()" (ngModelChange)="deviationNotes.set($event)"></textarea>
+            </label>
+
+            @if (protocolError(); as message) {
+              <p-message severity="error" [closable]="false">{{ message }}</p-message>
+            }
+
+            <div class="order-detail__actions">
+              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="deviationVisible.set(false)" />
+              <p-button [disabled]="deviationReason() === null" [label]="'common.save' | translate" (onClick)="saveDeviation()" />
+            </div>
+          </div>
+        </p-dialog>
         <!-- The batch record a technician actually worked from (spec §44; HIS-092). Replacing one
              keeps the old version, because that is the one the question is about later. -->
         <section class="order-detail__section">
@@ -493,6 +634,7 @@ interface NutritionComponentRow {
 })
 export class CompoundingOrderDetailPage {
   private readonly compoundingService = inject(CompoundingService);
+  private readonly protocolService = inject(OncologyProtocolService);
   private readonly productService = inject(ProductService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
@@ -601,13 +743,148 @@ export class CompoundingOrderDetailPage {
   protected readonly componentAmount = signal<number | null>(null);
   protected readonly componentProductId = signal<string | null>(null);
 
+  // Oncology protocols (HIS-113). The placement and the dose verdicts it produces.
+  protected readonly protocols = signal<OncologyProtocol[]>([]);
+  protected readonly doseChecks = signal<OncologyDoseBandCheck[]>([]);
+  protected readonly placementVisible = signal(false);
+  protected readonly placementVersionId = signal<string | null>(null);
+  protected readonly placementCycle = signal<number>(1);
+  protected readonly placementDay = signal<number>(1);
+  protected readonly deviationVisible = signal(false);
+  protected readonly deviationCheckId = signal<string | null>(null);
+  protected readonly deviationReason = signal<PharmacyLookupItem | null>(null);
+  protected readonly deviationNotes = signal('');
+  protected readonly protocolError = signal<string | null>(null);
+
+  /** Only published versions are offered: a draft regimen is a proposal, and the server refuses it anyway. */
+  protected readonly versionOptions = computed(() =>
+    this.protocols().flatMap((protocol) =>
+      protocol.versions
+        .filter((version) => version.status === 'Published')
+        .map((version) => ({
+          id: version.id,
+          label: `${protocol.code} · v${version.version} · ${version.cycleLengthDays}d`,
+        })),
+    ),
+  );
+
   protected readonly canPrepare = computed(() => this.permissionService.hasPermission('pharmacy:compounding:prepare'));
+
+  protected readonly canRelease = computed(() => this.permissionService.hasPermission('pharmacy:compounding:release'));
   protected readonly chartAvailable = computed(() => this.chartVitalSignsId() !== null || this.chartLabValues().length > 0);
 
   constructor() {
     queueMicrotask(() => {
       this.load();
       this.loadAttachments();
+    });
+  }
+
+  protected verdictTone(verdict: OncologyDoseVerdict): 'success' | 'danger' | 'warn' | 'secondary' {
+    switch (verdict) {
+      case 'WithinBand':
+        return 'success';
+      case 'BelowBand':
+      case 'AboveBand':
+        return 'danger';
+      case 'NoBandForThisDay':
+        return 'warn';
+      default:
+        return 'secondary';
+    }
+  }
+
+  protected openPlacement(): void {
+    this.protocolError.set(null);
+    this.placementVisible.set(true);
+
+    if (this.protocols().length === 0) {
+      this.protocolService.protocols({ publishedVersionsOnly: true }).subscribe({
+        next: (rows) => this.protocols.set(rows),
+        error: () => this.protocols.set([]),
+      });
+    }
+  }
+
+  protected savePlacement(): void {
+    const versionId = this.placementVersionId();
+
+    if (!versionId) {
+      return;
+    }
+
+    this.protocolError.set(null);
+
+    this.protocolService
+      .place(this.id(), {
+        oncologyProtocolVersionId: versionId,
+        cycleNumber: this.placementCycle(),
+        dayNumber: this.placementDay(),
+      })
+      .subscribe({
+        next: (checks) => {
+          this.doseChecks.set(checks);
+          this.placementVisible.set(false);
+
+          // The toast says what the regimen made of the doses, not merely that the placement saved:
+          // a cytotoxic outside its band is the whole reason for placing the order.
+          const off = checks.filter((check) => check.isOffProtocol).length;
+
+          if (off > 0) {
+            this.toastService.warning(this.translate.instant('protocols.offProtocolToast', { count: off }));
+          } else {
+            this.toastService.success(this.translate.instant('protocols.placedToast'));
+          }
+        },
+        error: (error: { message?: string }) =>
+          this.protocolError.set(error?.message || this.translate.instant('protocols.placeError')),
+      });
+  }
+
+  protected openDeviation(check: OncologyDoseBandCheck): void {
+    this.protocolError.set(null);
+    this.deviationCheckId.set(check.id);
+    this.deviationReason.set(null);
+    this.deviationNotes.set('');
+    this.deviationVisible.set(true);
+  }
+
+  protected saveDeviation(): void {
+    const checkId = this.deviationCheckId();
+    const reason = this.deviationReason();
+
+    if (!checkId || !reason) {
+      return;
+    }
+
+    this.protocolError.set(null);
+
+    this.protocolService.recordDeviation(checkId, { reasonItemId: reason.id, notes: this.deviationNotes() || null }).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('protocols.deviationToast'));
+        this.deviationVisible.set(false);
+        this.loadDoseChecks();
+      },
+      error: (error: { message?: string }) =>
+        this.protocolError.set(error?.message || this.translate.instant('protocols.deviationError')),
+    });
+  }
+
+  protected secondCheck(check: OncologyDoseBandCheck): void {
+    this.protocolService.secondCheck(check.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('protocols.secondCheckToast'));
+        this.loadDoseChecks();
+      },
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('protocols.deviationError')),
+    });
+  }
+
+  private loadDoseChecks(): void {
+    this.protocolService.doseChecks(this.id()).subscribe({
+      next: (rows) => this.doseChecks.set(rows),
+      error: () => this.doseChecks.set([]),
     });
   }
 
@@ -842,6 +1119,8 @@ export class CompoundingOrderDetailPage {
       next: (rows) => this.products.set(rows),
       error: () => this.products.set([]),
     });
+
+    this.loadDoseChecks();
   }
 
   private loadSafetyChecks(): void {

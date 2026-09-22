@@ -962,7 +962,8 @@ public sealed class PreparationLifecycleHandler(
     IApplicationDbContext dbContext,
     ICurrentUserService currentUser,
     IDateTimeProvider clock,
-    GreenLand.Application.Features.Pharmacy.Environment.IEnvironmentalReleaseGate environmentalReleaseGate)
+    GreenLand.Application.Features.Pharmacy.Environment.IEnvironmentalReleaseGate environmentalReleaseGate,
+    GreenLand.Application.Features.Pharmacy.Oncology.IOncologyProtocolReleaseGate oncologyReleaseGate)
     : IRequestHandler<ReleasePreparationCommand, Result>,
         IRequestHandler<RejectPreparationCommand, Result>,
         IRequestHandler<QuarantinePreparationCommand, Result>,
@@ -1005,6 +1006,14 @@ public sealed class PreparationLifecycleHandler(
                 $"CompoundedPreparation.{environment.Refusal}",
                 environment.Message ?? "The clean-room conditions for this batch could not be confirmed."));
         }
+
+        // A chemotherapy dose the regimen does not account for is not refused -- reducing a cytotoxic
+        // for toxicity is ordinary practice -- but it may not be silent. Until the coded reason and
+        // the second pharmacist are both there, the batch stays where it is (spec §35).
+        var protocol = await oncologyReleaseGate.EvaluateAsync(preparation.CompoundingOrderId, cancellationToken);
+
+        if (protocol.IsFailure)
+            return protocol;
 
         try
         {
