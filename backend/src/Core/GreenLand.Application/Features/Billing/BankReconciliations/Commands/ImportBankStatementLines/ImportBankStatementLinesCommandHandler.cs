@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.BankReconciliations.Commands.ImportBankStatementLines;
 
-public sealed class ImportBankStatementLinesCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IBankStatementParser parser)
+public sealed class ImportBankStatementLinesCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IEnumerable<IBankStatementParser> parsers)
     : IRequestHandler<ImportBankStatementLinesCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(ImportBankStatementLinesCommand request, CancellationToken cancellationToken)
@@ -19,11 +19,16 @@ public sealed class ImportBankStatementLinesCommandHandler(IApplicationDbContext
         if (reconciliation is null)
             return Result.Failure<int>(Error.NotFound("BankStatementImport.NotFound", $"Bank reconciliation '{request.BankReconciliationId}' was not found."));
 
+        var parser = parsers.FirstOrDefault(p => string.Equals(p.Format, request.Format, StringComparison.OrdinalIgnoreCase));
+
+        if (parser is null)
+            return Result.Failure<int>(Error.Validation("BankStatementImport.UnknownFormat", $"'{request.Format}' is not a supported import format."));
+
         IReadOnlyList<ParsedBankStatementLine> parsedLines;
 
         try
         {
-            parsedLines = parser.Parse(request.CsvContent);
+            parsedLines = parser.Parse(request.Content);
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException)
         {

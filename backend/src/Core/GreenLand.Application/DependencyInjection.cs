@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();
 
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
+        services.AddSingleton<IBankStatementParser, ExcelBankStatementParser>();
 
         // Hangfire's AspNetCore job activator can construct an unregistered concrete type via its
         // constructor anyway, but registering these explicitly keeps them discoverable here alongside

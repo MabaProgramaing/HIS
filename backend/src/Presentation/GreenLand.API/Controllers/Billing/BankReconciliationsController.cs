@@ -80,11 +80,12 @@ public sealed class BankReconciliationsController(ISender sender) : ControllerBa
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> ImportStatementLines(Guid id, [FromBody] ImportBankStatementLinesRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ImportBankStatementLinesCommand(id, request.CsvContent), cancellationToken);
+        var result = await sender.Send(new ImportBankStatementLinesCommand(id, request.Content, request.Format ?? "CSV"), cancellationToken);
         return result.IsSuccess ? Ok(new { imported = result.Value }) : result.ToActionResult(this);
     }
 
-    public sealed record ImportBankStatementLinesRequest(string CsvContent);
+    /// <param name="Format">"CSV" (default) or "Excel".</param>
+    public sealed record ImportBankStatementLinesRequest(string Content, string? Format = null);
 
     /// <summary>Links a statement line to the matching bank transaction.</summary>
     [HttpPost("{id:guid}/statement-lines/{lineId:guid}/match")]

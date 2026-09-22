@@ -7,13 +7,17 @@ namespace GreenLand.Application.Features.Billing.BankReconciliations.Import;
 public sealed record ParsedBankStatementLine(DateOnly TransactionDate, string? Description, decimal Amount, string? ReferenceNumber);
 
 /// <summary>A pluggable bank statement file format parser (spec §35's own "design an extensible
-/// parser" instruction) -- <see cref="CsvBankStatementParser"/> is the only implementation this
-/// slice; Excel, OFX, QIF, and live Bank API import are spec-listed but not built, each a
-/// straightforward new <see cref="IBankStatementParser"/> implementation to add later without
-/// touching <c>ImportBankStatementLinesCommandHandler</c> at all.</summary>
+/// parser" instruction) -- <see cref="CsvBankStatementParser"/> and <see cref="ExcelBankStatementParser"/>
+/// are the implementations so far; OFX, QIF, and live Bank API import are spec-listed but not built,
+/// each a straightforward new <see cref="IBankStatementParser"/> implementation, resolved by
+/// <see cref="Format"/> from <c>IEnumerable&lt;IBankStatementParser&gt;</c> the way the other two
+/// already are, so <c>ImportBankStatementLinesCommandHandler</c>'s own logic never changes.</summary>
 public interface IBankStatementParser
 {
     string Format { get; }
 
+    /// <summary>For a text format (CSV) this is the file's own text; for a binary format (Excel) it
+    /// is the file's bytes, Base64-encoded -- <see cref="IBankStatementParser"/> stays a single
+    /// string-in-rows-out seam regardless of the underlying file shape.</summary>
     IReadOnlyList<ParsedBankStatementLine> Parse(string content);
 }

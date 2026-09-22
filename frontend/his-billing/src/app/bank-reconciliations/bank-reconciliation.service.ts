@@ -28,8 +28,9 @@ export class BankReconciliationService {
     return this.apiClient.post<{ id: string }>(`/billing/bank-reconciliations/${reconciliationId}/statement-lines`, request, idempotencyKey);
   }
 
-  importStatementLines(reconciliationId: string, csvContent: string, idempotencyKey: string): Observable<{ imported: number }> {
-    return this.apiClient.post<{ imported: number }>(`/billing/bank-reconciliations/${reconciliationId}/statement-lines/import`, { csvContent }, idempotencyKey);
+  /** @param format 'CSV' (plain text content) or 'Excel' (content is the file's bytes, Base64-encoded). */
+  importStatementLines(reconciliationId: string, content: string, format: 'CSV' | 'Excel', idempotencyKey: string): Observable<{ imported: number }> {
+    return this.apiClient.post<{ imported: number }>(`/billing/bank-reconciliations/${reconciliationId}/statement-lines/import`, { content, format }, idempotencyKey);
   }
 
   match(reconciliationId: string, lineId: string, bankTransactionIds: string[], idempotencyKey: string): Observable<void> {
