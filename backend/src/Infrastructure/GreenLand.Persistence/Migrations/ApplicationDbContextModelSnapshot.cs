@@ -6289,6 +6289,70 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("FollowUps", "emr");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Emr.FrequencyDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AdministrationsPerCycle")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ClinicalCatalogItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("CycleDaysOff")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CycleDaysOn")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CycleHours")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsAsNeeded")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("MaxAdministrationsPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicalCatalogItemId")
+                        .IsUnique();
+
+                    b.HasIndex("IsDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("FrequencyDefinitions", "emr");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.GrowthReference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -36032,6 +36096,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("FrequencyItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Instructions")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -36129,6 +36196,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("DoseUnitItemId");
 
                     b.HasIndex("EncounterId");
+
+                    b.HasIndex("FrequencyItemId");
 
                     b.HasIndex("MedicationConceptId");
 
@@ -41551,6 +41620,17 @@ namespace GreenLand.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SpecialtyItemId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Emr.FrequencyDefinition", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", "CatalogItem")
+                        .WithMany()
+                        .HasForeignKey("ClinicalCatalogItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CatalogItem");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.ImagingStudy", b =>
@@ -47648,6 +47728,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("EncounterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("FrequencyItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Pharmacy.MedicationConcept", null)
                         .WithMany()

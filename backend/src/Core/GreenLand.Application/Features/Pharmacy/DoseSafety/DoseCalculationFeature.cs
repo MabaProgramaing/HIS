@@ -21,10 +21,16 @@ namespace GreenLand.Application.Features.Pharmacy.DoseSafety;
 // reduced, "the system calculated 38 mL/min" is not an answer unless the inputs are beside it.
 
 /// <summary>
-/// What the pharmacist supplies that the order does not say (spec §20). Frequency is free text on a
-/// prescription, and an infusion's volume and duration are made-up decisions, so none of the three
-/// can be read off the order; each is left null rather than guessed, and a limit that needs one it
-/// does not have reports that it could not be evaluated.
+/// What the pharmacist supplies that the order does not say (spec §20). An infusion's volume and
+/// duration are made-up decisions and cannot be read off the order, so they are left null rather
+/// than guessed, and a limit that needs one it does not have reports that it could not be evaluated.
+///
+/// <para>
+/// <see cref="DosesPerDay"/> is no longer in that category (HIS-105). The order's frequency
+/// catalogue item now carries its own dosing semantics, so the day's administrations are resolved
+/// from the catalogue and this field is an <em>override</em> for the case the catalogue cannot
+/// describe. Supplying it wins; leaving it null is the normal path.
+/// </para>
 /// </summary>
 public sealed record DoseCalculationInputs(
     int? DosesPerDay = null,
@@ -71,6 +77,26 @@ public sealed record DoseCalculationDto(
 /// </summary>
 public static class DoseCalculationService
 {
+    /// <summary>
+    /// The day's administrations as the frequency catalogue defines them, or null when the order has
+    /// no frequency item, the item has no definition, or the definition is PRN without a ceiling.
+    /// Every one of those three is a gap the unmapped-frequency report lists rather than a number to
+    /// invent: a silently assumed "once daily" turns a missing check into a passing one.
+    /// </summary>
+    public static async Task<decimal?> DosesPerDayFromFrequencyAsync(
+        IApplicationDbContext dbContext,
+        PharmacyOrder order,
+        CancellationToken cancellationToken)
+    {
+        if (order.FrequencyItemId is not { } itemId)
+            return null;
+
+        var definition = await dbContext.FrequencyDefinitions.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.ClinicalCatalogItemId == itemId, cancellationToken);
+
+        return definition?.AdministrationsPerDay;
+    }
+
     public static async Task<DoseCalculation> ComputeAsync(
         IApplicationDbContext dbContext,
         PharmacyOrder order,
@@ -103,10 +129,16 @@ public static class DoseCalculationService
 
         var limits = await LimitsForAsync(dbContext, order, parameters.AgeYears, cancellationToken);
 
+        // The whole point of HIS-105: the day's administrations come from the frequency the
+        // prescriber chose, not from whatever a pharmacist types into the request. An explicit value
+        // still wins, because a catalogue cannot describe every regimen; null on both sides leaves
+        // the per-day limit reporting CannotEvaluate, which is the honest answer and not "once daily".
+        var dosesPerDay = inputs.DosesPerDay ?? await DosesPerDayFromFrequencyAsync(dbContext, order, cancellationToken);
+
         var check = DoseCalculationFormulas.PaediatricCheck(
             order.DoseValue,
             parameters.WeightKg,
-            inputs.DosesPerDay,
+            dosesPerDay,
             limits.MaxPerKg,
             limits.MaxPerKgPerDay,
             limits.MaxSingleDose,

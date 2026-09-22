@@ -18,6 +18,12 @@ public sealed class PharmacyOrderConfiguration : IEntityTypeConfiguration<Pharma
     {
         builder.ToTable("PharmacyOrders", "pharmacy");
         builder.Property(x => x.ReservedStockQuantity).HasPrecision(18, 4);
+        // Pharmacy resolves the frequency's dosing semantics through this (HIS-105); Restrict because a
+        // catalogue item must not be deletable out from under an order that cites it.
+        builder.HasOne<GreenLand.Domain.Entities.Emr.ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(o => o.FrequencyItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => o.FrequencyItemId);
+
         builder.HasIndex(x => x.StockReservationId);
 
         builder.HasKey(x => x.Id);

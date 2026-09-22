@@ -213,7 +213,7 @@ public class MigrationBaselineTests
             await context.Database.MigrateAsync();
 
             Assert.Empty(await context.Database.GetPendingMigrationsAsync());
-            Assert.Equal(new[] { BaselineId }, await context.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(AllMigrations(), await context.Database.GetAppliedMigrationsAsync());
         }
 
         // The other database is built the long way round -- every legacy migration, then every
@@ -222,6 +222,14 @@ public class MigrationBaselineTests
         await CarryAlongTheChainAsync(fromLegacy);
 
         Assert.Equal(new[] { BaselineId }, await fromLegacy.HistoryAsync());
+
+        // The chain ends at the baseline; anything a later task added on top is applied the ordinary
+        // way, and has to be, or the two schemas would differ by exactly those migrations.
+        await using (var carried = fromLegacy.CreateContext())
+        {
+            await carried.Database.MigrateAsync();
+            Assert.Equal(AllMigrations(), await carried.Database.GetAppliedMigrationsAsync());
+        }
 
         var expected = await fromLegacy.SchemaAsync();
         var actual = await fromBaseline.SchemaAsync();
@@ -271,11 +279,13 @@ public class MigrationBaselineTests
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
-        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
 
-        // The application's boot-time Migrate() must now be a no-op, not a second CREATE TABLE.
+        // Pending is whatever came after the baseline, and the point is that it is ONLY that: the
+        // baseline's own CREATE TABLEs must not be queued again against a schema that has them.
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
+
         await context.Database.MigrateAsync();
-        Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
+        Assert.Equal(AllMigrations(), await database.HistoryAsync());
     }
 
     /// <summary>
@@ -307,7 +317,7 @@ public class MigrationBaselineTests
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
-        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
     }
 
     [RequiresPostgresFact]
@@ -337,7 +347,7 @@ public class MigrationBaselineTests
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
-        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
     }
 
     [RequiresPostgresFact]
@@ -354,8 +364,16 @@ public class MigrationBaselineTests
         await using var context = database.CreateContext();
         await context.Database.MigrateAsync();
 
-        Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
+        Assert.Equal(AllMigrations(), await database.HistoryAsync());
     }
+
+    /// <summary>
+    /// Everything the assembly holds, in order. The baseline stopped being the only migration the
+    /// moment a task added one after it (HIS-105 was the first), so "the history after a full
+    /// migrate" is this and not the baseline alone. Asserting the baseline by itself over-fits to a
+    /// repository that has just been squashed and breaks on the next ordinary piece of work.
+    /// </summary>
+    private static string[] AllMigrations() => MigrationsInAssembly().ToArray();
 
     private static IReadOnlyList<string> MigrationsInAssembly()
     {

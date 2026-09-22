@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-105 · The per-day dose limit stops being decorative · 2026-09-22
+
+- **What was wrong.** HIS-088 built the paediatric dose check — dose per kg, the day's total per kg,
+  and an absolute ceiling — and the middle one could never fire. The day's total needs to know how
+  many administrations a day, and frequency reached pharmacy as text: "BD", "Q8H", "as needed". The
+  limit sat in the code looking enforced.
+- **What was already there, and what was not.** `MedicationOrder.FrequencyItemId` already pointed at
+  the frequency catalogue, with the text kept beside it as a snapshot. What was missing was meaning:
+  `ClinicalCatalogItem` is the generic row for every clinical coded list and carries no dosing
+  fields at all, so "TID" told a dose check nothing.
+- **A `FrequencyDefinition` beside the catalogue item, not fields on it.** That row is shared by
+  routes, dose units, cancellation reasons and a dozen more lists; "administrations per cycle" is
+  meaningless for all of them but one. Columns there would be null for every other catalogue and
+  would invite the next one to add its own. One definition per item, uniquely keyed so "what does BID
+  mean" cannot have two answers.
+- **Administrations per cycle, per cycle hours — not "times per day".** It is the only shape the
+  seeded catalogue fits without a special case: `TID` is 3 per 24 h and `Q8H` is 1 per 8 h (the same
+  arithmetic, and a pharmacist means different things by them), while `WEEKLY` is 1 per 168 h, which
+  no times-per-day integer holds.
+- **So the check now takes a decimal, and that matters more than it sounds.** A weekly order is a
+  seventh of a day's worth. Rounding it up to 1 would overstate the daily total sevenfold — "safe"
+  and wrong, because a limit that fires on every methotrexate order is a limit nobody reads.
+- **Pharmacy carries the item, not only its text.** `PharmacyOrder.FrequencyItemId` is new and the
+  intake fills it, so a dose check resolves semantics instead of re-parsing a string. A changed
+  frequency *item* is now a clinically significant amendment in its own right: the text can stay the
+  same while the coded meaning changes.
+- **An order whose frequency cannot be read is neither refused nor waved through.** It reports
+  `CannotEvaluate` — the outcome HIS-088 already had for "a limit with no input to check it against"
+  — and appears on a new report. **Assuming "once daily" was the one option that could hurt somebody:
+  it turns a missing check into a passing one.** Prescribing was not made stricter either; requiring a
+  catalogue item would have stopped prescribers working on the morning this deploys.
+- **The report names three causes, because each is a different person's job.** No catalogue item (the
+  prescribing screen or the EMR feed), no definition (an administrator, once, and every order citing
+  that item becomes checkable), and as-needed with no ceiling (a clinical decision, since the safe
+  maximum depends on the medicine).
+- **Two of the twelve seeded frequencies are deliberately left undefined**, and that is the honest
+  answer rather than a gap. `AC` ("before meals") is three times a day in a hospital serving three
+  meals and twice in one serving two — the number belongs to the facility, not to a seeder. `PRN` has
+  no ceiling for the same kind of reason. Both show up on the report until somebody who knows fills
+  them in, which is what the report is for.
+- **A test of my own from an hour earlier had to be corrected.** HIS-134's baseline tests asserted the
+  migration history is *exactly* the baseline with nothing pending — true only in the window between
+  a squash and the next migration, and this task added one. They now assert against every migration
+  in the assembly, and the sharper claim: pending after adopting a baseline must be **only** what came
+  after it, so the baseline's own `CREATE TABLE`s are never queued against a schema that has them.
+  A `~Frequency|~DoseCalculation` filter would never have run them; the whole-suite rule HIS-134 wrote
+  down caught it on its first outing.
+
+Backend: new `Domain/Entities/Emr/FrequencyDefinition.cs`, new
+`Features/Pharmacy/DoseSafety/UnmappedFrequencyFeature.cs`; `Domain/Entities/Pharmacy/PharmacyOrder.cs`
+(+`FrequencyItemId`), `Domain/Entities/Pharmacy/DoseCalculation.cs` (`dosesPerDay` widened to decimal),
+`Features/Pharmacy/DoseSafety/DoseCalculationFeature.cs` (resolves the day's administrations from the
+catalogue; an explicit figure still overrides), `Features/Pharmacy/Orders/PharmacyOrderIntake.cs`,
+`Configurations/Emr/ClinicalReferenceConfigurations.cs`, `Configurations/Pharmacy/PharmacyDispensingConfigurations.cs`,
+`Seed/ClinicalReferenceSeeder.cs` (ten of the twelve frequencies defined), `IApplicationDbContext`,
+`ApplicationDbContext`. Migration `20260922...AddFrequencyDefinitions`.
+
+Tests: new `Features/Pharmacy/FrequencyDefinitionTests.cs` (11) — the arithmetic where a wrong answer
+would come from, the per-day limit firing on four times a day and not on twice, the three
+unevaluable cases, and the report naming each cause; `MigrationBaselineTests` generalised off "the
+baseline is the only migration".
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Frequency|FullyQualifiedName~DoseCalculation"` 23/23, and the whole
+`GreenLand.Application.Tests` suite 2688/2689 — the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029.
+
 ## HIS-134 · The migration history is squashed again, and this time the guard is somewhere that runs · 2026-09-22
 
 - **What was wrong.** HIS-060 squashed 188 migrations into one baseline because the compiler needed

@@ -742,6 +742,8 @@ public interface IApplicationDbContext
 
     DbSet<ClinicalCatalogItem> ClinicalCatalogItems { get; }
 
+    DbSet<FrequencyDefinition> FrequencyDefinitions { get; }
+
     DbSet<DiagnosisDefinition> DiagnosisDefinitions { get; }
 
     DbSet<MedicationDefinition> MedicationDefinitions { get; }

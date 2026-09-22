@@ -323,7 +323,10 @@ public static class DoseCalculationFormulas
     public static DoseCheckResult PaediatricCheck(
         decimal? doseMg,
         decimal? weightKg,
-        int? dosesPerDay,
+        // Decimal, not int (HIS-105): a weekly frequency is 1/7 of a day's worth, and rounding that
+        // up to 1 would overstate the day's total sevenfold. Being wrong in the "safe" direction
+        // still means a limit that fires on every weekly order, which is a limit nobody reads.
+        decimal? dosesPerDay,
         decimal? maxPerKg,
         decimal? maxPerKgPerDay,
         decimal? maxSingleDose,

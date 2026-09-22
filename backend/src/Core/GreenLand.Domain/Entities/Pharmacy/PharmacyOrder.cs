@@ -41,6 +41,15 @@ public sealed class PharmacyOrder : AuditableEntity
 
     public string? FrequencyDisplay { get; private set; }
 
+    /// <summary>
+    /// The frequency catalogue item the prescriber chose, carried across from the clinical order so
+    /// pharmacy can read its dosing semantics instead of re-parsing <see cref="FrequencyDisplay"/>
+    /// (HIS-105). Null when the order was written with frequency text and no catalogue item, which
+    /// the unmapped-frequency report exists to surface: a per-day dose limit cannot be evaluated for
+    /// such an order, and guessing "once daily" would be worse than saying so.
+    /// </summary>
+    public Guid? FrequencyItemId { get; private set; }
+
     public DateOnly StartDate { get; private set; }
 
     public DateOnly? EndDate { get; private set; }
@@ -118,7 +127,8 @@ public sealed class PharmacyOrder : AuditableEntity
         DateOnly? endDate = null,
         OrderPriority priority = OrderPriority.Routine,
         decimal? requestedQuantity = null,
-        string? instructions = null)
+        string? instructions = null,
+        Guid? frequencyItemId = null)
     {
         if (medicationOrderId == Guid.Empty)
             throw new ArgumentException("A clinical medication order is required.", nameof(medicationOrderId));
@@ -144,6 +154,7 @@ public sealed class PharmacyOrder : AuditableEntity
             DoseUnitItemId = doseUnitItemId,
             Route = route,
             FrequencyDisplay = Trimmed(frequencyDisplay),
+            FrequencyItemId = frequencyItemId,
             StartDate = startDate,
             EndDate = endDate,
             Priority = priority,
@@ -183,7 +194,8 @@ public sealed class PharmacyOrder : AuditableEntity
         OrderPriority priority,
         string? instructions,
         string? amendmentReason = null,
-        decimal? requestedQuantity = null)
+        decimal? requestedQuantity = null,
+        Guid? frequencyItemId = null)
     {
         if (string.IsNullOrWhiteSpace(medicationDisplay))
             throw new ArgumentException("A medication description is required.", nameof(medicationDisplay));
@@ -207,7 +219,8 @@ public sealed class PharmacyOrder : AuditableEntity
             endDate,
             priority,
             requestedQuantity ?? RequestedQuantity,
-            instructions);
+            instructions,
+            frequencyItemId);
 
         next.OrderVersion = OrderVersion + 1;
         next.SupersedesPharmacyOrderId = Id;

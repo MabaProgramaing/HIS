@@ -103,7 +103,10 @@ internal static class PharmacyOrderIntake
                 order.DoseUnitItemId,
                 order.Frequency,
                 order.EndDate,
-                instructions: order.Instructions);
+                instructions: order.Instructions,
+                // The catalogue item, not only its text: pharmacy's dose checks read dosing
+                // semantics off it rather than re-parsing the string (HIS-105).
+                frequencyItemId: order.FrequencyItemId);
 
             // Stewardship hears about a restricted antimicrobial the moment it enters the queue (spec §23).
             if (antimicrobialLevel is { } level)
@@ -190,7 +193,8 @@ internal static class PharmacyOrderIntake
             existing.Priority,
             order.Instructions,
             // The EMR order carries no amendment reason field; pharmacy does not invent one.
-            amendmentReason: null);
+            amendmentReason: null,
+            frequencyItemId: order.FrequencyItemId);
 
         if (antimicrobialLevel is { } amendedLevel && conceptId is not null)
             next.RaiseRestrictedAntimicrobialRequested(amendedLevel);
@@ -247,6 +251,7 @@ internal static class PharmacyOrderIntake
         || existing.DoseValue != order.DoseValue
         || existing.DoseUnitItemId != order.DoseUnitItemId
         || !string.Equals(existing.DoseDisplay, order.Dose, StringComparison.Ordinal)
+        || existing.FrequencyItemId != order.FrequencyItemId
         || !string.Equals(existing.FrequencyDisplay, order.Frequency, StringComparison.Ordinal)
         || existing.StartDate != order.StartDate
         || existing.EndDate != order.EndDate;

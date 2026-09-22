@@ -750,6 +750,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<ClinicalCatalogItem> ClinicalCatalogItems => Set<ClinicalCatalogItem>();
 
+    public DbSet<FrequencyDefinition> FrequencyDefinitions => Set<FrequencyDefinition>();
+
     public DbSet<DiagnosisDefinition> DiagnosisDefinitions => Set<DiagnosisDefinition>();
 
     public DbSet<MedicationDefinition> MedicationDefinitions => Set<MedicationDefinition>();
