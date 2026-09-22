@@ -132,6 +132,11 @@ interface AllocationRow {
               </label>
             </div>
             <label class="cpay-page__field">
+              Reference (bank/wire ref. or cheque no.)
+              <input pInputText formControlName="paymentReference" maxlength="64" />
+              <span class="cpay-page__hint">The same reference cannot be recorded twice for this customer.</span>
+            </label>
+            <label class="cpay-page__field">
               Description
               <input pInputText formControlName="description" />
             </label>
@@ -159,6 +164,10 @@ interface AllocationRow {
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                 </label>
               </div>
+              <label class="cpay-page__field">
+                Reference (bank/wire ref. or cheque no.)
+                <input pInputText formControlName="paymentReference" maxlength="64" />
+              </label>
               <label class="cpay-page__field">
                 Description
                 <input pInputText formControlName="description" />
@@ -242,6 +251,7 @@ interface AllocationRow {
               <ng-template #header>
                 <tr>
                   <th>Number</th>
+                  <th>Reference</th>
                   <th>Customer</th>
                   <th>Invoices</th>
                   <th>Date</th>
@@ -253,6 +263,7 @@ interface AllocationRow {
               <ng-template #body let-payment>
                 <tr>
                   <td class="cpay-page__number">{{ payment.number }}</td>
+                  <td>{{ payment.paymentReference ?? '—' }}</td>
                   <td>{{ payment.customerCode }} -- {{ payment.customerName }}</td>
                   <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? 'On account' : '') }}</td>
                   <td>{{ payment.paymentDate }}</td>
@@ -309,6 +320,7 @@ export class CustomerPaymentListPage {
     fiscalPeriodId: [null as string | null, Validators.required],
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
+    paymentReference: [''],
     description: [''],
   });
 
@@ -317,6 +329,7 @@ export class CustomerPaymentListPage {
   protected readonly advanceForm = this.formBuilder.nonNullable.group({
     advanceAccountId: [null as string | null, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    paymentReference: [''],
     description: [''],
   });
 
@@ -450,13 +463,14 @@ export class CustomerPaymentListPage {
           cashAccountId: value.cashAccountId,
           description: value.description || null,
           allocations: selected.map((r) => ({ salesInvoiceId: r.invoice.id, amount: r.amount })),
+          paymentReference: value.paymentReference || null,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Payment recorded.');
-          this.form.patchValue({ description: '' });
+          this.form.patchValue({ description: '', paymentReference: '' });
           this.recording.set(false);
           this.loadPayments();
           this.onCustomerChange(customerId);
@@ -495,13 +509,14 @@ export class CustomerPaymentListPage {
           advanceAccountId: value.advanceAccountId,
           amount: value.amount,
           description: value.description || null,
+          paymentReference: value.paymentReference || null,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Advance recorded.');
-          this.advanceForm.reset({ advanceAccountId: null, amount: null, description: '' });
+          this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '' });
           this.recordingAdvance.set(false);
           this.loadPayments();
         },

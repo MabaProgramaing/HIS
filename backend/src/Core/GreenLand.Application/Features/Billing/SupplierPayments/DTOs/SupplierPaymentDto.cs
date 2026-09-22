@@ -17,4 +17,5 @@ public sealed record SupplierPaymentDto(
     decimal RemainingCredit,
     Guid JournalEntryId,
     string Status,
-    IReadOnlyList<SupplierPaymentAllocationDto> Allocations);
+    IReadOnlyList<SupplierPaymentAllocationDto> Allocations,
+    string? PaymentReference);

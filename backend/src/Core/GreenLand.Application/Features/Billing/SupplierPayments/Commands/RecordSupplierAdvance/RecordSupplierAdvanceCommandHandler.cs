@@ -64,6 +64,23 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
             sourceType: "SupplierAdvance",
             sourceId: null);
 
+        // The same external reference cannot be recorded twice for the same supplier (spec §102 duplicate payment).
+        // Only a live payment counts: a cancelled one was undone, so its reference is free to reuse.
+        if (GreenLand.Domain.Common.ExternalReferenceKey.Normalize(request.PaymentReference) is { } referenceKey)
+        {
+            var existing = await dbContext.SupplierPayments.AsNoTracking()
+                .Where(p => p.SupplierId == request.SupplierId && p.PaymentReferenceKey == referenceKey && p.Status != SupplierPaymentStatus.Cancelled)
+                .Select(p => p.Number)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (existing is not null)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "SupplierAdvance.DuplicatePaymentReference",
+                    $"Reference '{request.PaymentReference!.Trim()}' is already recorded as {existing}."));
+            }
+        }
+
         SupplierPayment payment;
 
         try
@@ -78,7 +95,8 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId);
+                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId,
+                paymentReference: request.PaymentReference);
         }
         catch (InvalidOperationException ex)
         {

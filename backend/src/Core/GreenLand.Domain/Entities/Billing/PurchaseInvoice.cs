@@ -129,16 +129,8 @@ public sealed class PurchaseInvoice : AuditableEntity
         return invoice;
     }
 
-    /// <summary>The comparison form of a supplier's invoice number: letters and digits only, upper-cased. Null when nothing is left.</summary>
-    public static string? NormalizeSupplierInvoiceNumber(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        var key = new string(value.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
-
-        return key.Length == 0 ? null : key;
-    }
+    /// <summary>The comparison form of a supplier's invoice number (spec §102 duplicate detection).</summary>
+    public static string? NormalizeSupplierInvoiceNumber(string? value) => GreenLand.Domain.Common.ExternalReferenceKey.Normalize(value);
 
     /// <summary>Repoints <see cref="ExpenseAccountId"/> at the Goods-Received-Not-Invoiced account
     /// and records which Inventory-side three-way-match record this invoice clears (spec §6.10) --

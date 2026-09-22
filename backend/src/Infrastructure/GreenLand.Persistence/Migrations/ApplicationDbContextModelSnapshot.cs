@@ -1348,6 +1348,14 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<DateOnly>("PaymentDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PaymentReferenceKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1374,12 +1382,14 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("CashAccountId");
 
-                    b.HasIndex("CustomerId");
-
                     b.HasIndex("JournalEntryId");
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("CustomerId", "PaymentReferenceKey")
+                        .IsUnique()
+                        .HasFilter("\"PaymentReferenceKey\" IS NOT NULL AND \"Status\" <> 'Cancelled'");
 
                     b.ToTable("CustomerPayments", "billing");
                 });
@@ -3136,6 +3146,14 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<DateOnly>("PaymentDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PaymentReferenceKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -3170,7 +3188,9 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
-                    b.HasIndex("SupplierId");
+                    b.HasIndex("SupplierId", "PaymentReferenceKey")
+                        .IsUnique()
+                        .HasFilter("\"PaymentReferenceKey\" IS NOT NULL AND \"Status\" <> 'Cancelled'");
 
                     b.ToTable("SupplierPayments", "billing");
                 });

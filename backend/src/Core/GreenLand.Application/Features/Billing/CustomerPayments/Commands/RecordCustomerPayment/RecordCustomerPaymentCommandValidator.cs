@@ -21,5 +21,6 @@ public sealed class RecordCustomerPaymentCommandValidator : AbstractValidator<Re
             .Must(allocations => allocations.Select(a => a.SalesInvoiceId).Distinct().Count() == allocations.Count)
             .WithMessage("Each invoice can only appear once per payment.")
             .When(x => x.Allocations.Count > 0);
+        RuleFor(x => x.PaymentReference).MaximumLength(64);
     }
 }

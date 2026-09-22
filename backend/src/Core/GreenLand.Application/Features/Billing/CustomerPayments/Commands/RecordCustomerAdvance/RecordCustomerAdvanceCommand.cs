@@ -18,7 +18,8 @@ public sealed record RecordCustomerAdvanceCommand(
     Guid CashAccountId,
     Guid AdvanceAccountId,
     decimal Amount,
-    string? Description)
+    string? Description,
+    string? PaymentReference = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:customer-payments:write";

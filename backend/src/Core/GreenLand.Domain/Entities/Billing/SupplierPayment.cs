@@ -32,6 +32,13 @@ public sealed class SupplierPayment : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    /// <summary>The external number this payment was recorded from -- a bank/wire reference or a cheque number -- as keyed
+    /// (spec §102 duplicate detection). Optional: not every payment method carries one.</summary>
+    public string? PaymentReference { get; private set; }
+
+    /// <summary><see cref="PaymentReference"/> reduced to its letters and digits, upper-cased. Uniqueness is enforced on this, per supplier.</summary>
+    public string? PaymentReferenceKey { get; private set; }
+
     public SupplierPaymentStatus Status { get; private set; }
 
     private readonly List<SupplierPaymentAllocation> _allocations = [];
@@ -64,7 +71,8 @@ public sealed class SupplierPayment : AuditableEntity
         Guid journalEntryId,
         string? description = null,
         decimal unappliedAmount = 0m,
-        Guid? advanceAccountId = null)
+        Guid? advanceAccountId = null,
+        string? paymentReference = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -86,6 +94,11 @@ public sealed class SupplierPayment : AuditableEntity
         if (unappliedAmount > 0 && (advanceAccountId is null || advanceAccountId == Guid.Empty))
             throw new ArgumentException("Advance account is required when there is an unapplied amount.", nameof(advanceAccountId));
 
+        var referenceKey = ExternalReferenceKey.Normalize(paymentReference);
+
+        if (!string.IsNullOrWhiteSpace(paymentReference) && referenceKey is null)
+            throw new ArgumentException("The payment reference must contain at least one letter or digit.", nameof(paymentReference));
+
         var payment = new SupplierPayment
         {
             SupplierId = supplierId,
@@ -97,6 +110,8 @@ public sealed class SupplierPayment : AuditableEntity
             Amount = unappliedAmount,
             UnappliedAmount = unappliedAmount,
             AdvanceAccountId = advanceAccountId,
+            PaymentReference = referenceKey is null ? null : paymentReference!.Trim(),
+            PaymentReferenceKey = referenceKey,
             Status = SupplierPaymentStatus.Posted
         };
 
