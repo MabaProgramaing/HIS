@@ -5,6 +5,10 @@ export interface FixedAsset {
   serialNumber: string | null;
   costCenterId: string | null;
   costCenterCode: string | null;
+  assetCategoryId: string | null;
+  assetCategoryCode: string | null;
+  assetClassId: string | null;
+  assetClassCode: string | null;
   assetAccountId: string;
   assetAccountCode: string;
   accumulatedDepreciationAccountId: string;
@@ -53,6 +57,8 @@ export interface CreateFixedAssetRequest {
   depreciationStartDate: string;
   depreciationMethod: DepreciationMethod;
   totalExpectedUnits: number | null;
+  assetCategoryId: string | null;
+  assetClassId: string | null;
 }
 
 export interface DepreciationEntry {

@@ -45,6 +45,14 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
         var costCentersById = await dbContext.BillingCostCenters.AsNoTracking()
             .Where(c => costCenterIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
 
+        var categoryIds = assets.Where(a => a.AssetCategoryId is not null).Select(a => a.AssetCategoryId!.Value).Distinct().ToList();
+        var categoriesById = await dbContext.AssetCategories.AsNoTracking()
+            .Where(c => categoryIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
+        var classIds = assets.Where(a => a.AssetClassId is not null).Select(a => a.AssetClassId!.Value).Distinct().ToList();
+        var classesById = await dbContext.AssetClasses.AsNoTracking()
+            .Where(c => classIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
         var dtos = assets.Select(a =>
         {
             var accumulated = accumulatedByAsset.GetValueOrDefault(a.Id);
@@ -52,6 +60,8 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
             return new FixedAssetDto(
                 a.Id, a.Code, a.Name, a.SerialNumber,
                 a.CostCenterId, a.CostCenterId is { } costCenterId ? costCentersById[costCenterId] : null,
+                a.AssetCategoryId, a.AssetCategoryId is { } categoryId ? categoriesById[categoryId] : null,
+                a.AssetClassId, a.AssetClassId is { } classId ? classesById[classId] : null,
                 a.AssetAccountId, accountsById[a.AssetAccountId],
                 a.AccumulatedDepreciationAccountId, accountsById[a.AccumulatedDepreciationAccountId],
                 a.DepreciationExpenseAccountId, accountsById[a.DepreciationExpenseAccountId],

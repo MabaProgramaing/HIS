@@ -46,6 +46,13 @@ public sealed class FixedAsset : AuditableEntity
 
     public Guid? CostCenterId { get; private set; }
 
+    /// <summary>Spec §36 Asset Categories/Classes -- set at registration, unlike <see cref="CostCenterId"/>
+    /// which is only ever assigned after the fact via <see cref="TransferToCostCenter"/>. A category is
+    /// intrinsic to what the asset is, not where it currently sits.</summary>
+    public Guid? AssetCategoryId { get; private set; }
+
+    public Guid? AssetClassId { get; private set; }
+
     public Guid AssetAccountId { get; private set; }
 
     public Guid AccumulatedDepreciationAccountId { get; private set; }
@@ -95,7 +102,9 @@ public sealed class FixedAsset : AuditableEntity
         string? serialNumber = null,
         Guid? splitFromFixedAssetId = null,
         DepreciationMethod depreciationMethod = DepreciationMethod.StraightLine,
-        decimal? totalExpectedUnits = null)
+        decimal? totalExpectedUnits = null,
+        Guid? assetCategoryId = null,
+        Guid? assetClassId = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Asset code is required.", nameof(code));
@@ -146,7 +155,9 @@ public sealed class FixedAsset : AuditableEntity
             TotalExpectedUnits = totalExpectedUnits,
             DepreciationStartDate = depreciationStartDate,
             Status = FixedAssetStatus.Active,
-            SplitFromFixedAssetId = splitFromFixedAssetId
+            SplitFromFixedAssetId = splitFromFixedAssetId,
+            AssetCategoryId = assetCategoryId,
+            AssetClassId = assetClassId
         };
     }
 

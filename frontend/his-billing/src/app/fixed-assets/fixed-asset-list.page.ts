@@ -10,6 +10,10 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { AssetCategory } from '../asset-categories/asset-category.models';
+import { AssetCategoryService } from '../asset-categories/asset-category.service';
+import { AssetClass } from '../asset-classes/asset-class.models';
+import { AssetClassService } from '../asset-classes/asset-class.service';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
@@ -68,6 +72,14 @@ function today(): string {
               <label class="fa-page__field">
                 Serial Number
                 <input pInputText formControlName="serialNumber" />
+              </label>
+              <label class="fa-page__field">
+                Asset Category
+                <p-select formControlName="assetCategoryId" [options]="assetCategories()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" (onChange)="onAssetCategoryChanged()" />
+              </label>
+              <label class="fa-page__field">
+                Asset Class
+                <p-select formControlName="assetClassId" [options]="assetClassOptions()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
               </label>
               <label class="fa-page__field">
                 Asset Account <span class="fa-page__required" aria-hidden="true">*</span>
@@ -516,6 +528,8 @@ export class FixedAssetListPage {
   private readonly fixedAssetService = inject(FixedAssetService);
   private readonly accountService = inject(AccountService);
   private readonly costCenterService = inject(CostCenterService);
+  private readonly assetCategoryService = inject(AssetCategoryService);
+  private readonly assetClassService = inject(AssetClassService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -525,6 +539,13 @@ export class FixedAssetListPage {
   protected readonly accounts = signal<Account[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly costCenterOptions = computed(() => this.costCenters().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
+  protected readonly assetCategories = signal<AssetCategory[]>([]);
+  protected readonly assetClasses = signal<AssetClass[]>([]);
+  private readonly selectedCreateCategoryId = signal<string | null>(null);
+  protected readonly assetClassOptions = computed(() => {
+    const categoryId = this.selectedCreateCategoryId();
+    return categoryId ? this.assetClasses().filter((c) => c.assetCategoryId === categoryId) : this.assetClasses();
+  });
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedAsset = signal<FixedAsset | null>(null);
@@ -592,6 +613,8 @@ export class FixedAssetListPage {
     code: ['', Validators.required],
     name: ['', Validators.required],
     serialNumber: [''],
+    assetCategoryId: [null as string | null],
+    assetClassId: [null as string | null],
     assetAccountId: [null as string | null, Validators.required],
     accumulatedDepreciationAccountId: [null as string | null, Validators.required],
     depreciationExpenseAccountId: [null as string | null, Validators.required],
@@ -612,6 +635,8 @@ export class FixedAssetListPage {
     this.loadAssets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.costCenterService.list().subscribe((costCenters) => this.costCenters.set(costCenters));
+    this.assetCategoryService.list(false).subscribe((categories) => this.assetCategories.set(categories));
+    this.assetClassService.list(false).subscribe((classes) => this.assetClasses.set(classes));
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);
       if (years.length > 0) {
@@ -622,6 +647,19 @@ export class FixedAssetListPage {
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  /** A class from a different category than the one just picked would be silently wrong -- clear it. */
+  protected onAssetCategoryChanged(): void {
+    const categoryId = this.createForm.controls.assetCategoryId.value;
+    this.selectedCreateCategoryId.set(categoryId);
+
+    const currentClassId = this.createForm.controls.assetClassId.value;
+    const currentClass = currentClassId ? this.assetClasses().find((c) => c.id === currentClassId) : null;
+
+    if (currentClass && currentClass.assetCategoryId !== categoryId) {
+      this.createForm.controls.assetClassId.setValue(null);
+    }
   }
 
   protected assetLabel(asset: FixedAsset | undefined): string {
@@ -675,6 +713,8 @@ export class FixedAssetListPage {
           depreciationStartDate: value.depreciationStartDate,
           depreciationMethod: value.depreciationMethod,
           totalExpectedUnits: value.depreciationMethod === 'UnitsOfProduction' ? value.totalExpectedUnits : null,
+          assetCategoryId: value.assetCategoryId,
+          assetClassId: value.assetClassId,
         },
         crypto.randomUUID(),
       )
@@ -685,6 +725,8 @@ export class FixedAssetListPage {
             code: '',
             name: '',
             serialNumber: '',
+            assetCategoryId: null,
+            assetClassId: null,
             assetAccountId: null,
             accumulatedDepreciationAccountId: null,
             depreciationExpenseAccountId: null,
@@ -696,6 +738,7 @@ export class FixedAssetListPage {
             totalExpectedUnits: null,
             depreciationStartDate: today(),
           });
+          this.selectedCreateCategoryId.set(null);
           this.creating.set(false);
           this.loadAssets();
         },

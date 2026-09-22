@@ -556,6 +556,10 @@ public interface IApplicationDbContext
 
     DbSet<PostingRule> PostingRules { get; }
 
+    DbSet<AssetCategory> AssetCategories { get; }
+
+    DbSet<AssetClass> AssetClasses { get; }
+
     DbSet<Company> Companies { get; }
 
     DbSet<Branch> Branches { get; }
