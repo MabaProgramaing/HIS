@@ -84,6 +84,9 @@ export class PharmacyNavComponent {
     { key: 'nav.floorStockLists', icon: 'pi-list-check', routerLink: '/floor-stock/lists' },
     { key: 'nav.kits', icon: 'pi-briefcase', routerLink: '/kits' },
     { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain' },
+    // The room rather than the fridge (HIS-112): clean-room readings and the excursions they raise
+    // over the batches compounded in them.
+    { key: 'nav.cleanRoom', icon: 'pi-cloud', routerLink: '/clean-room' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.custody', icon: 'pi-lock', routerLink: '/controlled/custody' },
     { key: 'nav.reconciliation', icon: 'pi-sync', routerLink: '/reconciliation' },

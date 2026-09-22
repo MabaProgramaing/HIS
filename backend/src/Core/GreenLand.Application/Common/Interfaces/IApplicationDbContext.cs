@@ -1003,6 +1003,18 @@ public interface IApplicationDbContext
 
     DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
 
+    DbSet<CleanRoomWorkArea> CleanRoomWorkAreas { get; }
+
+    DbSet<EnvironmentalLimit> EnvironmentalLimits { get; }
+
+    DbSet<EnvironmentalReading> EnvironmentalReadings { get; }
+
+    DbSet<EnvironmentalReadingValue> EnvironmentalReadingValues { get; }
+
+    DbSet<EnvironmentalExcursion> EnvironmentalExcursions { get; }
+
+    DbSet<EnvironmentalExcursionPreparation> EnvironmentalExcursionPreparations { get; }
+
     DbSet<NutritionComponentProfile> NutritionComponentProfiles { get; }
 
     DbSet<NutritionOrderComponent> NutritionOrderComponents { get; }

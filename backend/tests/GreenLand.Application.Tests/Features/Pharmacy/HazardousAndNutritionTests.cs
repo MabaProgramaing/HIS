@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.Compounding;
+using GreenLand.Application.Features.Pharmacy.Environment;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
@@ -30,7 +31,7 @@ public class HazardousAndNutritionTests : IDisposable
         new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), _fixture.DocumentNumberGenerator, _currentUser, _clock);
 
     private PreparationLifecycleHandler PreparationLifecycle() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, new EnvironmentalReleaseGate(_fixture.DbContext));
 
     private RecordPreparationParametersCommandHandler RecordParameters() =>
         new(_fixture.UnitOfWork, _fixture.DbContext);

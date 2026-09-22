@@ -76,6 +76,7 @@ public sealed record CompoundedPreparationDto(
     DateTimeOffset? BeyondUseDate,
     bool IsDispensable,
     string? WorkAreaReference,
+    Guid? CleanRoomWorkAreaId,
     Guid? RejectionReasonItemId,
     string? RejectionReasonName,
     string? RejectionNotes,
@@ -509,6 +510,7 @@ internal static class PreparationReader
                 p.BeyondUseDate,
                 p.IsDispensableOn(asOf),
                 p.WorkAreaReference,
+                p.CleanRoomWorkAreaId,
                 p.RejectionReasonItemId,
                 p.RejectionReasonItemId is { } reason ? reasons.GetValueOrDefault(reason) : null,
                 p.RejectionNotes,
@@ -614,6 +616,7 @@ public sealed record RecordPreparationCommand(
     decimal ActualYield,
     IReadOnlyList<PreparationIngredientInput> Ingredients,
     string? WorkAreaReference = null,
+    Guid? CleanRoomWorkAreaId = null,
     bool YieldVarianceAcknowledged = false,
     string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
@@ -727,7 +730,7 @@ public sealed class RecordPreparationCommandHandler(
             preparation = CompoundedPreparation.Create(
                 batchNumber, order.Id, version.Id, order.PharmacyLocationId, preparerId, clock.UtcNow,
                 request.ActualYield, version.ExpectedYield, order.PatientId, version.BeyondUseHours,
-                request.WorkAreaReference, request.Notes);
+                request.WorkAreaReference, request.CleanRoomWorkAreaId, request.Notes);
         }
         catch (ArgumentException ex)
         {
@@ -955,7 +958,11 @@ public sealed class QuarantinePreparationCommandValidator : AbstractValidator<Qu
 /// asking.
 /// </summary>
 public sealed class PreparationLifecycleHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    ICurrentUserService currentUser,
+    IDateTimeProvider clock,
+    GreenLand.Application.Features.Pharmacy.Environment.IEnvironmentalReleaseGate environmentalReleaseGate)
     : IRequestHandler<ReleasePreparationCommand, Result>,
         IRequestHandler<RejectPreparationCommand, Result>,
         IRequestHandler<QuarantinePreparationCommand, Result>,
@@ -984,6 +991,19 @@ public sealed class PreparationLifecycleHandler(
             return Result.Failure(Error.Validation(
                 "CompoundedPreparation.DoubleCheckIncomplete",
                 "Releasing a hazardous preparation requires confirming the drug, dose, patient, diluent, concentration and calculated volume."));
+        }
+
+        // The room is a control like the second pharmacist is (spec §34): a sterile batch compounded
+        // in an area nobody can vouch for has not been made under the conditions its formula assumes.
+        // Asked of the gate rather than derived here, so the dispensing side and this side cannot
+        // drift apart about what "a valid reading" means.
+        var environment = await environmentalReleaseGate.EvaluateAsync(preparation.Id, cancellationToken);
+
+        if (!environment.IsAllowed)
+        {
+            return Result.Failure(Error.Conflict(
+                $"CompoundedPreparation.{environment.Refusal}",
+                environment.Message ?? "The clean-room conditions for this batch could not be confirmed."));
         }
 
         try

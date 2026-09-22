@@ -49,6 +49,20 @@ public sealed class CompoundedPreparation : AuditableEntity
     public string? WorkAreaReference { get; private set; }
 
     /// <summary>
+    /// The monitored clean-room area this batch was compounded in (spec §34). Structured, because the
+    /// environmental release gate and the excursion sweep both ask "which area", and a free-text
+    /// reference cannot answer that: "ISO5 Hood A", "Hood A" and "hood a" are the same hood to a
+    /// pharmacist and three different rooms to a query.
+    ///
+    /// <para>
+    /// Nullable, and <see cref="WorkAreaReference"/> stays: a non-sterile preparation made on an open
+    /// bench has no monitored area, and batches recorded before monitoring existed keep the note
+    /// somebody actually wrote rather than being assigned an area nobody chose.
+    /// </para>
+    /// </summary>
+    public Guid? CleanRoomWorkAreaId { get; private set; }
+
+    /// <summary>
     /// Nutrition values calculated for this batch from the governed component profiles (spec §36),
     /// snapshotted so the batch record stays readable after the configuration moves on. Null when the
     /// preparation is not a nutrition compound or the configuration could not supply them.
@@ -82,6 +96,7 @@ public sealed class CompoundedPreparation : AuditableEntity
         Guid? patientId = null,
         int? beyondUseHours = null,
         string? workAreaReference = null,
+        Guid? cleanRoomWorkAreaId = null,
         string? notes = null)
     {
         if (string.IsNullOrWhiteSpace(batchNumber))
@@ -112,6 +127,7 @@ public sealed class CompoundedPreparation : AuditableEntity
             YieldVariance = actualYield - expectedYield,
             BeyondUseDate = beyondUseHours is { } hours ? preparedAt.AddHours(hours) : null,
             WorkAreaReference = Trimmed(workAreaReference),
+            CleanRoomWorkAreaId = cleanRoomWorkAreaId,
             Notes = Trimmed(notes),
             Status = PreparationStatus.AwaitingCheck,
         };

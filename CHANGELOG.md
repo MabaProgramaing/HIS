@@ -3,6 +3,82 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-112 · The IV room is a control, and now it can say so · 2026-09-22
+
+- **Nothing existed.** No environmental entity of any kind, and the only trace of a work area was
+  `CompoundedPreparation.WorkAreaReference` — **a free-text string**. "ISO5 Hood A", "Hood A" and
+  "hood a" are one hood to a pharmacist and three rooms to a query, so no release gate and no
+  excursion sweep could have been written against it. `CleanRoomWorkAreaId` is now the structured
+  relation; the free-text note stays for batches recorded before any of this, rather than being
+  assigned an area nobody chose.
+- **A reading is an event, not a row of nullable columns.** `EnvironmentalReading` groups what the
+  gauges said at one moment; `EnvironmentalReadingValue` is one gauge. An ante-room with no particle
+  counter has **no particle reading, not a null one**, and a parameter the area has no limit for is
+  recorded and **does not judge** — reporting the number beats inventing a specification for it.
+  `IsWithinLimits` is computed at recording and stored, so a limit edited later cannot rewrite
+  history.
+- **The excursion window starts at the last GOOD reading, not at the bad one.** All the room can tell
+  anyone is that it was in specification at 07:15 and out of it at 13:40; everything compounded in
+  between was made in conditions nobody can vouch for. Starting at the breach would sweep only what
+  came after the alarm and **quietly release the hours actually in question**.
+- **The sweep runs again when the excursion closes**, and is idempotent for that reason: a batch
+  compounded after the alarm and before the room recovered is exactly what a one-shot sweep at
+  opening time would miss. `AGoodReading_ClosesTheExcursion_AndTheSweepCatchesWhatWasMadeAfterTheAlarm`
+  pins both halves.
+- **The release gate is permissive by default** (HIS-093's rule). A batch with no monitored area, and
+  an area nobody has asked to gate, release exactly as they did before this shipped — switching
+  `BlocksReleaseWithoutReading` on is the facility's deliberate act, not something that stops the IV
+  room the morning the feature lands. Where it does gate, it refuses two ways: **an excursion covering
+  the batch has not been judged**, or **no within-limits reading covers it**.
+- **There is deliberately no third refusal for "a reading covers it but the room was bad".** Every
+  out-of-limits reading opens or joins an excursion, so the excursion is the single place that
+  judgement lives; a separate refusal on the raw reading could only **overrule a pharmacist who had
+  already released that excursion on the same evidence**. For the same reason a *released* excursion
+  counts as cover in its own right — otherwise a batch made before the area ever gave a within-limits
+  reading would stay refused forever however the excursion was judged.
+- **The gate lives beside the hazardous double-check, not inside the entity.** `CompoundedPreparation`
+  cannot see readings, and `IEnvironmentalReleaseGate` is asked the same way `IColdChainGate` and
+  `IOutpatientRefillGate` are — one service, so nothing re-derives what "a valid reading" means.
+- **Releasing an excursion does not release the batches.** It lifts the environmental hold and leaves
+  each batch to its own independent second check, which is a different control belonging to a
+  different pharmacist. `Releasing_LiftsTheHold_AndLeavesEachBatchToItsOwnCheck` asserts the batch is
+  still `AwaitingCheck` afterwards.
+- **No `Destroyed` decision, deliberately.** It mirrors `ColdChainDecision` minus that one: destroying
+  a batch is already its own command against one preparation and carries its own judgement, and a
+  sweep-wide destroy would be a blunt instrument applied to work somebody may still salvage.
+  Quarantine holds them; destruction stays a decision per batch. Holding also **leaves a rejected or
+  destroyed batch alone**, because overwriting a pharmacist's specific coded reason with "the room was
+  out of specification" replaces a better record with a worse one.
+- **The HIS-104 guard caught this task's own defect.** The first sweep hung new
+  `EnvironmentalExcursionPreparation` rows off an excursion read back from the database, so their
+  inserts would have become updates of rows nothing ever wrote. The interceptor refused the save with
+  the exact message HIS-104 wrote for it. Both that and the limits-on-update path now say `Add`
+  outright.
+
+Backend: new `Domain/Entities/Pharmacy/CleanRoomMonitoring.cs` (`CleanRoomWorkArea`,
+`EnvironmentalLimit`, `EnvironmentalReading`, `EnvironmentalReadingValue`, `EnvironmentalExcursion`,
+`EnvironmentalExcursionPreparation`, `EnvironmentalParameter`, `EnvironmentalExcursionDecision`); new
+`Features/Pharmacy/Environment/EnvironmentalMonitoringFeature.cs` (govern, record, decide, three
+queries and the gate); `CompoundedPreparation.CleanRoomWorkAreaId`; `CompoundingProductionFeature`
+carries it and asks the gate on release; new `Configurations/Pharmacy/EnvironmentalMonitoringConfigurations.cs`
+with a partial unique index that allows **one open excursion per area**; new
+`Controllers/Pharmacy/CleanRoomController.cs`; four permissions in `IdentitySeeder`
+(`pharmacy:environment:read|record|decide|govern`) split so the technician who takes the readings is
+not the pharmacist who judges them. Migration `AddCleanRoomEnvironmentalMonitoring`.
+
+Frontend: new `his-pharmacy/src/app/clean-room/` (models, service, page, styles), routed at
+`/clean-room` with a nav entry, en/ar strings for every key.
+
+Tests: new `EnvironmentalMonitoringTests` — fourteen, covering every gate outcome, the window
+starting at the last good reading, the closing sweep, a second breach joining the open excursion, an
+unlimited parameter not judging, quarantine holding the swept batches, release leaving them to their
+own check, a decided excursion refusing a second decision, and the list saying when each area was last
+read, and a released excursion covering a batch that no good reading ever did.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Environmental|FullyQualifiedName~Preparation"` **22/22**,
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
 ## HIS-111 · A shortage appears when the demand appears · 2026-09-22
 
 - **The gap was documented in the code that had it.** `PharmacyStockWorklistProjector`'s own comment:

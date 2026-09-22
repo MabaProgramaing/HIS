@@ -1011,6 +1011,18 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
 
+    public DbSet<CleanRoomWorkArea> CleanRoomWorkAreas => Set<CleanRoomWorkArea>();
+
+    public DbSet<EnvironmentalLimit> EnvironmentalLimits => Set<EnvironmentalLimit>();
+
+    public DbSet<EnvironmentalReading> EnvironmentalReadings => Set<EnvironmentalReading>();
+
+    public DbSet<EnvironmentalReadingValue> EnvironmentalReadingValues => Set<EnvironmentalReadingValue>();
+
+    public DbSet<EnvironmentalExcursion> EnvironmentalExcursions => Set<EnvironmentalExcursion>();
+
+    public DbSet<EnvironmentalExcursionPreparation> EnvironmentalExcursionPreparations => Set<EnvironmentalExcursionPreparation>();
+
     public DbSet<NutritionComponentProfile> NutritionComponentProfiles => Set<NutritionComponentProfile>();
 
     public DbSet<NutritionOrderComponent> NutritionOrderComponents => Set<NutritionOrderComponent>();

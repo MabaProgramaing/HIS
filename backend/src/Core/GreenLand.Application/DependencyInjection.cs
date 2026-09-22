@@ -156,6 +156,12 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientRefillGate,
             GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientRefillGate>();
 
+        // Environmental monitoring (HIS-112): the gate a preparation release asks about the room it
+        // was compounded in.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Environment.IEnvironmentalReleaseGate,
+            GreenLand.Application.Features.Pharmacy.Environment.EnvironmentalReleaseGate>();
+
         // Cold chain (HIS-080): the gate lot selection reads for lots held by an excursion review.
         services.AddScoped<
             GreenLand.Application.Features.Pharmacy.ColdChain.IColdChainGate,
