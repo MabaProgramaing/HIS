@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Integrations.Webhooks.Commands.CreateWebhookSubscription;
+using GreenLand.Application.Features.Integrations.Webhooks.Commands.PruneWebhookDeliveries;
 using GreenLand.Application.Features.Integrations.Webhooks.Commands.RequeueWebhookDelivery;
 using GreenLand.Application.Features.Integrations.Webhooks.Commands.RotateWebhookSecret;
 using GreenLand.Application.Features.Integrations.Webhooks.Commands.SendTestWebhook;
@@ -87,6 +88,12 @@ public sealed class WebhooksController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> Requeue(Guid id, Guid deliveryId, CancellationToken cancellationToken) =>
         (await sender.Send(new RequeueWebhookDeliveryCommand(id, deliveryId), cancellationToken)).ToActionResult(this);
+
+    /// <summary>Runs the delivery-history cleanup now instead of waiting for the daily run.</summary>
+    [HttpPost("deliveries/prune")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> PruneDeliveries(CancellationToken cancellationToken) =>
+        (await sender.Send(new PruneWebhookDeliveriesCommand(), cancellationToken)).ToActionResult(this);
 
     public sealed record UpdateRequest(string Url, string? Description, IReadOnlyList<string> EventTypes);
 

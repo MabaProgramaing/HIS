@@ -50,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<GreenLand.Application.Features.Billing.Alerts.BillingAlertsBuilder>();
         services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationSender>();
         services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationDispatcher>();
+        services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDeliveryCleaner>();
+        services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDeliveryCleanupJob>();
         // SMS, WhatsApp and push need a provider account. Until one is registered these say so instead of pretending to send;
         // a real provider replaces them (services.Replace) without touching the engine.
         services.TryAddSingleton<GreenLand.Application.Features.Billing.Notifications.ISmsProvider, GreenLand.Application.Features.Billing.Notifications.UnconfiguredSmsProvider>();
