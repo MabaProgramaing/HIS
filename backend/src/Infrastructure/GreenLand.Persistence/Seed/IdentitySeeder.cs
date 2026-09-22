@@ -640,7 +640,7 @@ public static class IdentitySeeder
         ("pharmacy:pickup:handover", "Hand a dispense over at the counter, recording who took it and how they were identified."),
         ("pharmacy:counseling:read", "View counselling records and whether a dispense needs counselling."),
         ("pharmacy:counseling:record", "Record a counselling episode, or that the patient declined it."),
-        ("pharmacy:counseling:govern", "Set when counselling is required and whether it blocks a hand-over."),
+        ("pharmacy:counseling:govern", "Set when counselling is required, and write and publish patient leaflets."),
         ("pharmacy:outpatient:read", "View outpatient prescriptions: quantity, refills used and left, validity window and refill history."),
         ("pharmacy:outpatient:manage", "Turn an outpatient order into a prescription -- quantity per fill, repeats and validity -- and void one."),
         ("pharmacy:outpatient:enter-external", "Enter a prescription written outside this hospital from paper, where the facility's policy allows it."),

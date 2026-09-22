@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-119 · The leaflet the patient was handed, named · 2026-09-22
+
+- **A governed leaflet is not the instruction sheet §13 already prints.** That one
+  (`MedicationInstructionsFeature`) is rendered from the structured order and the catalogue every
+  time it is asked for, and has no version to record. §31 asks for something else: a document the
+  hospital wrote, approved and version-controlled, so that **"which leaflet did this patient get"
+  has an answer months later**. Both now exist, and the difference is written into the class doc of
+  each so the next reader does not collapse them.
+- **The counselling record names the version, not the leaflet.** Revising a leaflet must not
+  retroactively change what a patient was handed, so `CounselingRecord.PatientLeafletVersionId`
+  points at an immutable published revision. The handler checks it is published rather than trusting
+  the client: the whole value of the field is that it is still true in three years.
+- **A missing leaflet is visible, not silent.** The selection never comes back empty-handed. It
+  returns one of four outcomes, and the three failures are **kept apart because their remedies
+  differ**: nobody has written one (`NoLeafletAtAll`), one exists but not in this language
+  (`NoLeafletInThatLanguage`, and the message names the languages that do exist), or one exists in
+  this language with nothing published yet (`NoPublishedVersion`). Collapsing those three would send
+  a pharmacist to write a leaflet that is already sitting in draft.
+- **The medicine's own leaflet beats its class's**, and within a leaflet the newest published version
+  wins — deliberately the same specificity ordering HIS-097's substitution rules use, for the same
+  reason. A class leaflet is still handed over when there is no specific one: general beats none.
+- **An interpreted conversation has no leaflet.** `CounselingLanguage.Interpreted` describes how a
+  conversation happened, not a language a document is written in, so a leaflet cannot be created in
+  it and selecting for it says so. Handing over the English leaflet because the interpreter spoke
+  English would give the patient a document they cannot read and let the record claim otherwise.
+- **A version with no document cannot be published**, which is the one check that stops a pharmacist
+  "handing over" nothing; and **a published version is frozen** — a revision is a new version.
+- **A counselling that did not happen cannot have handed over a leaflet.** Recording one against a
+  refusal would make the refusal read as a partial success and the counter would stop chasing it.
+  Enforced on the entity as well as in the validator, so it does not live only where a caller can
+  skip it.
+- **A retired version is retired, never deleted**, and the foreign key is `Restrict` for the same
+  reason: a patient was handed it, and that record has to keep resolving.
+
+Backend: new `Domain/Entities/Pharmacy/PatientLeaflet.cs` (`PatientLeaflet`,
+`PatientLeafletVersion`); `CounselingRecord.PatientLeafletVersionId` with its guard;
+`PharmacyAttachmentOwner.PatientLeafletVersion`; new
+`Features/Pharmacy/Pickup/PatientLeafletFeature.cs` (`PatientLeafletSelector`, the per-dispense
+selection, leaflet and version governance, the library query); new
+`Configurations/Pharmacy/PatientLeafletConfigurations.cs` with one leaflet per subject per language;
+seven endpoints on `PharmacyPickupController`. Migration `AddPatientLeaflets`.
+
+Frontend: new `leaflets/leaflets.page.ts` — the leaflet library with its whole version history,
+draft/attach/publish/retire, and a subject picked from the medication catalogue or the
+`therapeutic-class` catalog, never typed. The document is an ordinary HIS-092 attachment classified
+`CounselingMaterial`. English and Arabic.
+
+Tests: new `PatientLeafletTests` — twelve, covering the subject rule, the interpreted refusal, the
+unpublishable empty version, version numbering, the wrong document classification, the duplicate
+subject, all three kinds of missing, specificity, supersession and retirement. Four more in
+`PickupAndCounselingTests` for the hand-over link: the record naming the exact version, the refusal
+that cannot carry one, the draft that cannot be handed over, and a dispense reporting its gaps per
+medication.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Counseling|FullyQualifiedName~Leaflet"` — **25/25** (12 before this task).
+`npx nx run-many -t lint test build -p his-pharmacy` green.
+
 ## HIS-118 · An interchange that says what the dose becomes · 2026-09-22
 
 - **Built on HIS-097, not beside it.** The decision comes from `SubstitutionGate.ResolveAsync`, so

@@ -119,6 +119,8 @@ export class PharmacyNavComponent {
     { key: 'nav.dispensingPolicies', icon: 'pi-sliders-h', routerLink: '/settings/dispensing' },
     { key: 'nav.receivingPolicies', icon: 'pi-inbox', routerLink: '/settings/receiving' },
     { key: 'nav.counterPolicies', icon: 'pi-comments', routerLink: '/settings/counter' },
+    // The documents the counter hands over (HIS-119), beside the policy that says when it must.
+    { key: 'nav.patientLeaflets', icon: 'pi-file', routerLink: '/pickup/leaflets' },
     { key: 'nav.labelTemplates', icon: 'pi-tag', routerLink: '/settings/label-templates' },
     { key: 'nav.highAlert', icon: 'pi-exclamation-triangle', routerLink: '/settings/high-alert' },
     { key: 'nav.decisionSupport', icon: 'pi-shield', routerLink: '/settings/decision-support' },

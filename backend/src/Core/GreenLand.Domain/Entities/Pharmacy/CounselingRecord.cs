@@ -53,6 +53,14 @@ public sealed class CounselingRecord : AuditableEntity
 
     public DateTimeOffset CounseledAt { get; private set; }
 
+    /// <summary>
+    /// The exact leaflet version handed over (spec §31; HIS-119). Null when none was — which is a
+    /// real and common case (a refusal, a language with no leaflet) and is why this is nullable rather
+    /// than required. What it is not is <b>unknowable</b>: the selection says plainly when there is no
+    /// leaflet to hand over, so a null here means "none", never "nobody looked".
+    /// </summary>
+    public Guid? PatientLeafletVersionId { get; private set; }
+
     /// <summary>Genuine narrative: what the patient asked, what worried them. Not a substitute for the topics.</summary>
     public string? Notes { get; private set; }
 
@@ -71,7 +79,8 @@ public sealed class CounselingRecord : AuditableEntity
         CounselingLanguage language,
         DateTimeOffset counseledAt,
         Guid? reasonItemId = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? patientLeafletVersionId = null)
     {
         if (dispenseId == Guid.Empty)
             throw new ArgumentException("A dispense is required.", nameof(dispenseId));
@@ -85,6 +94,15 @@ public sealed class CounselingRecord : AuditableEntity
         if (status is not CounselingStatus.Done && reasonItemId is null)
             throw new ArgumentException("A refusal or an inability is recorded with its reason.", nameof(reasonItemId));
 
+        // A patient who refused counselling did not take a leaflet either. Recording one would make
+        // the refusal read as a partial success.
+        if (status is not CounselingStatus.Done && patientLeafletVersionId is not null)
+        {
+            throw new ArgumentException(
+                "A counselling that did not happen cannot have handed over a leaflet.",
+                nameof(patientLeafletVersionId));
+        }
+
         return new CounselingRecord
         {
             DispenseId = dispenseId,
@@ -93,6 +111,7 @@ public sealed class CounselingRecord : AuditableEntity
             Status = status,
             Language = language,
             ReasonItemId = status is CounselingStatus.Done ? null : reasonItemId,
+            PatientLeafletVersionId = patientLeafletVersionId,
             CounseledAt = counseledAt,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };

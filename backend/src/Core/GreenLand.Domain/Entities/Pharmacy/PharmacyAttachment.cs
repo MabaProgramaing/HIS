@@ -24,6 +24,13 @@ public enum PharmacyAttachmentOwner
     /// formulary committee’s decision, minutes or evidence review".
     /// </summary>
     CommitteeMeeting = 8,
+
+    /// <summary>
+    /// A governed patient leaflet's version, for the document itself (HIS-119). Classified
+    /// <see cref="PharmacyAttachmentClassification.CounselingMaterial"/>, which already said "a
+    /// leaflet or instruction sheet given to a patient".
+    /// </summary>
+    PatientLeafletVersion = 9,
 }
 
 /// <summary>

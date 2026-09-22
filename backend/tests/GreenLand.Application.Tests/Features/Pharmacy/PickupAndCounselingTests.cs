@@ -65,6 +65,12 @@ public class PickupAndCounselingTests : IDisposable
 
     private GetMedicationInstructionsQueryHandler InstructionsHandler() => new(_fixture.DbContext);
 
+    private SavePatientLeafletCommandHandler SaveLeafletHandler() => new(_fixture.DbContext, _fixture.UnitOfWork);
+
+    private SavePatientLeafletVersionCommandHandler SaveLeafletVersionHandler() => new(_fixture.DbContext, _fixture.UnitOfWork);
+
+    private DispenseLeafletsQueryHandler DispenseLeafletsHandler() => new(_fixture.DbContext);
+
     // ---- The nine statuses --------------------------------------------------------------------
 
     [Fact]
@@ -309,6 +315,107 @@ public class PickupAndCounselingTests : IDisposable
         Assert.NotEqual(Guid.Empty, reasonId);
     }
 
+    // ---- The leaflet handed over (spec §31; HIS-119) -----------------------------------------
+
+    [Fact]
+    public async Task TheCounsellingRecord_NamesTheExactLeafletVersionHandedOver()
+    {
+        var world = await BuildWorldAsync();
+        var dispenseId = await FinalizeAsync(world);
+        var (_, topicId) = await SeedCounselingCatalogsAsync();
+        var versionId = await PublishedLeafletAsync(world);
+
+        var done = await CounselingHandler().Handle(
+            new RecordCounselingCommand(
+                dispenseId, CounselingStatus.Done, CounselingLanguage.English,
+                TopicItemIds: [topicId], PatientLeafletVersionId: versionId),
+            CancellationToken.None);
+
+        Assert.True(done.IsSuccess, done.IsFailure ? done.FirstError.Message : null);
+
+        var record = (await CounselingQueryHandler().Handle(
+            new GetCounselingForDispenseQuery(dispenseId), CancellationToken.None)).Value.Record;
+
+        // The version, not the leaflet: which words the patient was handed is the question somebody
+        // asks afterwards, and revising the leaflet must not change the answer.
+        Assert.NotNull(record);
+        Assert.Equal(versionId, record!.PatientLeafletVersionId);
+        Assert.Equal("Warfarin", record.PatientLeafletTitle);
+        Assert.Equal(1, record.PatientLeafletVersion);
+    }
+
+    [Fact]
+    public async Task ACounsellingThatDidNotHappen_CannotHaveHandedOverALeaflet()
+    {
+        var world = await BuildWorldAsync();
+        var dispenseId = await FinalizeAsync(world);
+        var (reasonId, _) = await SeedCounselingCatalogsAsync();
+        var versionId = await PublishedLeafletAsync(world);
+
+        // Recording a leaflet against a refusal would make the refusal read as a partial success,
+        // and the counter would stop chasing it.
+        var invalid = new RecordCounselingCommandValidator().Validate(
+            new RecordCounselingCommand(
+                dispenseId, CounselingStatus.Refused, CounselingLanguage.English,
+                ReasonItemId: reasonId, PatientLeafletVersionId: versionId));
+
+        Assert.False(invalid.IsValid);
+
+        // The entity refuses it too, so the rule does not live only in a validator a caller can skip.
+        Assert.Throws<ArgumentException>(() => CounselingRecord.Create(
+            dispenseId, world.PatientId, world.PharmacistId, CounselingStatus.Refused,
+            CounselingLanguage.English, _clock.UtcNow, reasonId, null, versionId));
+    }
+
+    [Fact]
+    public async Task ADraftLeaflet_CannotBeHandedOver()
+    {
+        var world = await BuildWorldAsync();
+        var dispenseId = await FinalizeAsync(world);
+        var (_, topicId) = await SeedCounselingCatalogsAsync();
+
+        var leaflet = await SaveLeafletHandler().Handle(
+            new SavePatientLeafletCommand(null, CounselingLanguage.English, "Warfarin", world.ConceptId),
+            CancellationToken.None);
+
+        var draft = await SaveLeafletVersionHandler().Handle(
+            new SavePatientLeafletVersionCommand(leaflet.Value, null), CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CounselingHandler().Handle(
+            new RecordCounselingCommand(
+                dispenseId, CounselingStatus.Done, CounselingLanguage.English,
+                TopicItemIds: [topicId], PatientLeafletVersionId: draft.Value),
+            CancellationToken.None);
+
+        // Checked by the handler rather than trusted from the client: the field's whole value is
+        // that it is still true years later.
+        Assert.True(result.IsFailure);
+        Assert.Equal("Counseling.LeafletNotPublished", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task ADispenseWithNoLeaflet_SaysSoPerMedication_RatherThanReturningNothing()
+    {
+        var world = await BuildWorldAsync();
+        var dispenseId = await FinalizeAsync(world);
+
+        var before = await DispenseLeafletsHandler().Handle(
+            new DispenseLeafletsQuery(dispenseId, CounselingLanguage.English), CancellationToken.None);
+
+        var missing = Assert.Single(before.Value);
+        Assert.Equal("Amoxicillin 500 mg", missing.MedicationName);
+        Assert.Equal(LeafletSelectionOutcome.NoLeafletAtAll, missing.Selection.Outcome);
+
+        await PublishedLeafletAsync(world);
+
+        var after = await DispenseLeafletsHandler().Handle(
+            new DispenseLeafletsQuery(dispenseId, CounselingLanguage.English), CancellationToken.None);
+
+        Assert.True(Assert.Single(after.Value).Selection.HasLeaflet);
+    }
+
     [Fact]
     public async Task ThePickupQueue_ShowsTheTicketTheStatusAndWhetherCounselingIsOutstanding()
     {
@@ -545,6 +652,40 @@ public class PickupAndCounselingTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         return (reason.Id, topic.Id);
+    }
+
+    /// <summary>A published English leaflet for the world's medication, and the version id to hand over.</summary>
+    private async Task<Guid> PublishedLeafletAsync(World world)
+    {
+        var leaflet = await SaveLeafletHandler().Handle(
+            new SavePatientLeafletCommand(null, CounselingLanguage.English, "Warfarin", world.ConceptId),
+            CancellationToken.None);
+
+        Assert.True(leaflet.IsSuccess, leaflet.IsFailure ? leaflet.FirstError.Message : null);
+
+        var attachment = PharmacyAttachment.Create(
+            PharmacyAttachmentOwner.PatientLeafletVersion, leaflet.Value,
+            PharmacyAttachmentClassification.CounselingMaterial, "warfarin.pdf", "application/pdf", 2048,
+            new string('a', 64), "local", "leaflets/warfarin.pdf", world.PharmacistId, _clock.UtcNow);
+
+        _fixture.DbContext.PharmacyAttachments.Add(attachment);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var version = await SaveLeafletVersionHandler().Handle(
+            new SavePatientLeafletVersionCommand(leaflet.Value, null, attachment.Id), CancellationToken.None);
+
+        Assert.True(version.IsSuccess, version.IsFailure ? version.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var published = await new PatientLeafletVersionLifecycleHandler(
+                _fixture.DbContext, _fixture.UnitOfWork, _currentUser, _clock)
+            .Handle(new PublishPatientLeafletVersionCommand(version.Value), CancellationToken.None);
+
+        Assert.True(published.IsSuccess, published.IsFailure ? published.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return version.Value;
     }
 
     private async Task<(Guid IdentificationId, Guid RelationshipId)> SeedIdentificationAsync()

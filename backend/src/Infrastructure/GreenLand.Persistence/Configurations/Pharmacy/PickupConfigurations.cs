@@ -78,6 +78,11 @@ public sealed class CounselingRecordConfiguration : IEntityTypeConfiguration<Cou
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.ReasonItemId).OnDelete(DeleteBehavior.Restrict);
 
+        // Restrict, not SetNull: the whole point of naming the version is that the record still
+        // resolves years later. A retired leaflet version is retired, never removed (HIS-119).
+        builder.HasOne<PatientLeafletVersion>().WithMany()
+            .HasForeignKey(x => x.PatientLeafletVersionId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(x => x.Topics).WithOne()
             .HasForeignKey(t => t.CounselingRecordId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(x => x.Topics).HasField("_topics").UsePropertyAccessMode(PropertyAccessMode.Field);

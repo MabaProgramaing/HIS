@@ -81,6 +81,7 @@
     "pharmacySettings": "Pharmacy settings",
     "receivingPolicies": "Receiving and returns",
     "counterPolicies": "At the counter",
+    "patientLeaflets": "Patient leaflets",
     "floorStockLists": "Ward floor-stock lists",
     "cleanRoom": "Clean room",
     "protocols": "Chemo regimens",
@@ -2900,5 +2901,49 @@
     "loadError": "The committee could not be loaded.",
     "agendaError": "The agenda could not be built.",
     "decisionError": "The decision could not be recorded."
+  },
+  "leaflets": {
+    "title": "Patient leaflets",
+    "subtitle": "Governed education documents, versioned and language-aware. Not the instruction sheet the counter renders from the order.",
+    "newButton": "New leaflet",
+    "newTitle": "New leaflet",
+    "newVersion": "New version",
+    "medication": "Medication",
+    "therapeuticClass": "Therapeutic class",
+    "subjectHint": "A leaflet is about one medication or one class, never both. A class leaflet already covers its medicines.",
+    "language": "Language",
+    "languageHint": "A leaflet is written in a language. An interpreted conversation has no written leaflet of its own.",
+    "titleField": "Title",
+    "classLeaflet": "Class leaflet",
+    "version": "Version",
+    "status": "Status",
+    "document": "Document",
+    "publishedBy": "Published by",
+    "summary": "What changed",
+    "versionHint": "A published version never changes. Revising a leaflet means a new version, so an old record still resolves.",
+    "attach": "Attach document",
+    "publish": "Publish",
+    "retire": "Retire",
+    "noDocument": "No document yet",
+    "noVersions": "No versions have been drafted yet.",
+    "none": "No patient leaflets have been written.",
+    "savedToast": "Leaflet saved.",
+    "versionSavedToast": "Draft version created.",
+    "attachedToast": "Document attached.",
+    "publishedToast": "Version published.",
+    "retiredToast": "Version retired.",
+    "loadError": "The leaflets could not be loaded.",
+    "saveError": "The leaflet could not be saved.",
+    "uploadError": "The document could not be uploaded.",
+    "languages": {
+      "English": "English",
+      "Arabic": "Arabic",
+      "Interpreted": "Interpreted"
+    },
+    "statuses": {
+      "Draft": "Draft",
+      "Published": "Published",
+      "Retired": "Retired"
+    }
   }
 }

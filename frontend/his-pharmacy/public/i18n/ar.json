@@ -81,6 +81,7 @@
     "pharmacySettings": "إعدادات الصيدلية",
     "receivingPolicies": "الاستلام والمرتجعات",
     "counterPolicies": "عند الصرف",
+    "patientLeaflets": "نشرات المرضى",
     "floorStockLists": "قوائم مخزون الأجنحة",
     "cleanRoom": "الغرفة النظيفة",
     "protocols": "بروتوكولات الكيماوي",
@@ -2900,5 +2901,49 @@
     "loadError": "تعذّر تحميل اللجنة.",
     "agendaError": "تعذّر بناء جدول الأعمال.",
     "decisionError": "تعذّر تسجيل القرار."
+  },
+  "leaflets": {
+    "title": "نشرات المرضى",
+    "subtitle": "وثائق تثقيفية معتمدة، مُصدّرة وحسب اللغة. ليست ورقة التعليمات التي يُنشئها الشباك من الطلب.",
+    "newButton": "نشرة جديدة",
+    "newTitle": "نشرة جديدة",
+    "newVersion": "إصدار جديد",
+    "medication": "الدواء",
+    "therapeuticClass": "الفئة العلاجية",
+    "subjectHint": "النشرة عن دواء واحد أو عن فئة واحدة، وليس عن الاثنين. نشرة الفئة تغطي أدويتها أصلا.",
+    "language": "اللغة",
+    "languageHint": "النشرة مكتوبة بلغة معينة؛ الجلسة عبر مترجم لا تملك نشرة خاصة بها.",
+    "titleField": "العنوان",
+    "classLeaflet": "نشرة فئة",
+    "version": "الإصدار",
+    "status": "الحالة",
+    "document": "الوثيقة",
+    "publishedBy": "نُشرت بواسطة",
+    "summary": "ما الذي تغير",
+    "versionHint": "الإصدار المنشور لا يتغير؛ التعديل يعني إصدارا جديدا حتى يبقى السجل القديم صحيحا.",
+    "attach": "إرفاق وثيقة",
+    "publish": "نشر",
+    "retire": "سحب",
+    "noDocument": "لا توجد وثيقة بعد",
+    "noVersions": "لم تُنشأ أي إصدارات بعد.",
+    "none": "لم تُكتب أي نشرات للمرضى.",
+    "savedToast": "تم حفظ النشرة.",
+    "versionSavedToast": "تم إنشاء مسودة إصدار.",
+    "attachedToast": "تم إرفاق الوثيقة.",
+    "publishedToast": "تم نشر الإصدار.",
+    "retiredToast": "تم سحب الإصدار.",
+    "loadError": "تعذر تحميل النشرات.",
+    "saveError": "تعذر حفظ النشرة.",
+    "uploadError": "تعذر رفع الوثيقة.",
+    "languages": {
+      "English": "الإنجليزية",
+      "Arabic": "العربية",
+      "Interpreted": "عبر مترجم"
+    },
+    "statuses": {
+      "Draft": "مسودة",
+      "Published": "منشور",
+      "Retired": "مسحوب"
+    }
   }
 }

@@ -97,6 +97,10 @@ export interface CounselingRecord {
   counseledAt: string;
   notes: string | null;
   topics: CounselingTopic[];
+  /** The exact leaflet version handed over (spec §31; HIS-119). Null means none was, not "unknown". */
+  patientLeafletVersionId: string | null;
+  patientLeafletTitle: string | null;
+  patientLeafletVersion: number | null;
 }
 
 /** Whether this dispense needs counselling, why, and what has been recorded so far. */
@@ -118,6 +122,7 @@ export interface RecordCounselingRequest {
   topicItemIds?: string[] | null;
   reasonItemId?: string | null;
   notes?: string | null;
+  patientLeafletVersionId?: string | null;
 }
 
 /** One medicine on the patient's leaflet. */
@@ -150,6 +155,77 @@ export interface MedicationInstructionSheet {
   dispensedAt: string | null;
   lines: MedicationInstructionLine[];
   generalAdvice: string[];
+}
+
+/** A governed patient education document (spec §31; HIS-119) — not the sheet §13 renders. */
+export type PatientLeafletVersionStatus = 'Draft' | 'Published' | 'Retired';
+
+export interface PatientLeafletVersion {
+  id: string;
+  version: number;
+  status: PatientLeafletVersionStatus;
+  pharmacyAttachmentId: string | null;
+  attachmentFileName: string | null;
+  summary: string | null;
+  publishedByUserId: string | null;
+  publishedByName: string | null;
+  publishedAt: string | null;
+  retiredAt: string | null;
+}
+
+export interface PatientLeaflet {
+  id: string;
+  medicationConceptId: string | null;
+  medicationName: string | null;
+  therapeuticClassItemId: string | null;
+  therapeuticClassName: string | null;
+  language: CounselingLanguage;
+  title: string;
+  isActive: boolean;
+  versions: PatientLeafletVersion[];
+}
+
+/**
+ * Why no leaflet could be selected. The three failures are kept apart because their remedies
+ * differ: nobody has written one, somebody must translate it, or somebody must publish the draft.
+ */
+export type LeafletSelectionOutcome =
+  | 'Selected'
+  | 'NoLeafletAtAll'
+  | 'NoLeafletInThatLanguage'
+  | 'NoPublishedVersion';
+
+export interface LeafletSelection {
+  outcome: LeafletSelectionOutcome;
+  patientLeafletId: string | null;
+  patientLeafletVersionId: string | null;
+  version: number | null;
+  title: string | null;
+  pharmacyAttachmentId: string | null;
+  language: CounselingLanguage | null;
+  isClassLeaflet: boolean;
+  message: string;
+}
+
+export interface DispenseLeaflet {
+  medicationConceptId: string;
+  medicationName: string;
+  selection: LeafletSelection;
+}
+
+export interface SavePatientLeafletRequest {
+  id?: string | null;
+  language: CounselingLanguage;
+  title: string;
+  medicationConceptId?: string | null;
+  therapeuticClassItemId?: string | null;
+}
+
+export interface SavePatientLeafletVersionRequest {
+  patientLeafletId: string;
+  versionId?: string | null;
+  pharmacyAttachmentId?: string | null;
+  summary?: string | null;
 }
 
 export interface CounselingPolicy {

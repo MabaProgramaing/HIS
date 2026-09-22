@@ -10,7 +10,9 @@ export type PharmacyAttachmentOwner =
   | 'ControlledDestruction'
   | 'OutpatientPrescription'
   | 'CounselingRecord'
-  | 'PharmaceuticalAcceptance';
+  | 'PharmaceuticalAcceptance'
+  | 'CommitteeMeeting'
+  | 'PatientLeafletVersion';
 
 /** What kind of document it is — which is what decides who may see it. */
 export type PharmacyAttachmentClassification =

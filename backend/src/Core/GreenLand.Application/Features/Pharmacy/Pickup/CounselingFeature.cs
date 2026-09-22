@@ -214,7 +214,10 @@ public sealed record CounselingRecordDto(
     string? ReasonName,
     DateTimeOffset CounseledAt,
     string? Notes,
-    IReadOnlyList<CounselingTopicDto> Topics);
+    IReadOnlyList<CounselingTopicDto> Topics,
+    Guid? PatientLeafletVersionId = null,
+    string? PatientLeafletTitle = null,
+    int? PatientLeafletVersion = null);
 
 public sealed record CounselingRequirementDto(
     Guid DispenseId,
@@ -269,6 +272,16 @@ internal static class CounselingReader
                 ReasonName = c.ReasonItemId == null
                     ? null
                     : dbContext.ClinicalCatalogItems.Where(i => i.Id == c.ReasonItemId).Select(i => i.NameEn).FirstOrDefault(),
+                Leaflet = c.PatientLeafletVersionId == null
+                    ? null
+                    : dbContext.PatientLeafletVersions.Where(v => v.Id == c.PatientLeafletVersionId)
+                        .Select(v => new
+                        {
+                            v.Version,
+                            Title = dbContext.PatientLeaflets.Where(l => l.Id == v.PatientLeafletId)
+                                .Select(l => l.Title).FirstOrDefault(),
+                        })
+                        .FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -299,7 +312,10 @@ internal static class CounselingReader
             row.Record.Notes,
             topics
                 .Select(t => new CounselingTopicDto(t.TopicItemId, t.Item?.Code ?? string.Empty, t.Item?.NameEn ?? string.Empty, t.Item?.NameAr))
-                .ToList());
+                .ToList(),
+            row.Record.PatientLeafletVersionId,
+            row.Leaflet?.Title,
+            row.Leaflet?.Version);
     }
 }
 
@@ -316,7 +332,8 @@ public sealed record RecordCounselingCommand(
     CounselingLanguage Language,
     IReadOnlyList<Guid>? TopicItemIds = null,
     Guid? ReasonItemId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null,
+    Guid? PatientLeafletVersionId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     /// <summary>The coded reasons a counselling did not happen.</summary>
     public const string ReasonCatalog = "reason-counseling-not-given";
@@ -347,6 +364,9 @@ public sealed class RecordCounselingCommandValidator : AbstractValidator<RecordC
         RuleFor(x => x.TopicItemIds).NotEmpty()
             .When(x => x.Status is CounselingStatus.Done)
             .WithMessage("A counselling that happened covered at least one topic.");
+        RuleFor(x => x.PatientLeafletVersionId).Empty()
+            .When(x => x.Status is not CounselingStatus.Done)
+            .WithMessage("A counselling that did not happen cannot have handed over a leaflet.");
     }
 }
 
@@ -386,6 +406,30 @@ public sealed class RecordCounselingCommandHandler(
                 "Counseling.InvalidReason", "Choose a reason from the counselling reason catalogue."));
         }
 
+        // Only a published version may be handed over, and it has to be a version of a leaflet the
+        // hospital still uses. Both are checked here rather than trusted from the client, because the
+        // whole value of the field is that it is true years later (HIS-119).
+        if (request.PatientLeafletVersionId is { } leafletVersionId)
+        {
+            var version = await dbContext.PatientLeafletVersions.AsNoTracking()
+                .Where(v => v.Id == leafletVersionId)
+                .Select(v => new { v.Status })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (version is null)
+            {
+                return Result.Failure<Guid>(Error.NotFound(
+                    "Counseling.LeafletNotFound", "That leaflet version does not exist."));
+            }
+
+            if (version.Status is not FormulaVersionStatus.Published)
+            {
+                return Result.Failure<Guid>(Error.Validation(
+                    "Counseling.LeafletNotPublished",
+                    "Only a published leaflet version may be handed over."));
+            }
+        }
+
         var topicIds = (request.TopicItemIds ?? []).Distinct().ToList();
 
         foreach (var topicId in topicIds)
@@ -403,7 +447,7 @@ public sealed class RecordCounselingCommandHandler(
         {
             record = CounselingRecord.Create(
                 dispense.Id, dispense.PatientId, pharmacistId, request.Status, request.Language,
-                clock.UtcNow, request.ReasonItemId, request.Notes);
+                clock.UtcNow, request.ReasonItemId, request.Notes, request.PatientLeafletVersionId);
 
             dbContext.CounselingRecords.Add(record);
 

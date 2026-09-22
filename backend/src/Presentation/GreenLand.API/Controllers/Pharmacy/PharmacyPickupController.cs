@@ -101,4 +101,74 @@ public sealed class PharmacyPickupController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
+
+    // ---- Governed patient leaflets (spec §31; HIS-119) -------------------------------------------
+
+    /// <summary>The leaflet library: what exists, in which languages, and which versions are published.</summary>
+    [HttpGet("leaflets")]
+    public async Task<IActionResult> Leaflets(
+        [FromQuery] Guid? medicationConceptId,
+        [FromQuery] CounselingLanguage? language,
+        [FromQuery] bool includeInactive,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new PatientLeafletsQuery(medicationConceptId, language, includeInactive), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Which leaflet to hand over for one medication in one language — or plainly why there is none.
+    /// Never 404s for "no leaflet": that is an answer, not a missing resource.
+    /// </summary>
+    [HttpGet("leaflets/selection")]
+    public async Task<IActionResult> SelectLeaflet(
+        [FromQuery] Guid medicationConceptId,
+        [FromQuery] CounselingLanguage language,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SelectPatientLeafletQuery(medicationConceptId, language), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Every leaflet this dispense's counselling should hand over, with the gaps named.</summary>
+    [HttpGet("counseling/{dispenseId:guid}/leaflets")]
+    public async Task<IActionResult> DispenseLeaflets(
+        Guid dispenseId, [FromQuery] CounselingLanguage language, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DispenseLeafletsQuery(dispenseId, language), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("leaflets")]
+    public async Task<IActionResult> SaveLeaflet(SavePatientLeafletCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("leaflets/versions")]
+    public async Task<IActionResult> SaveLeafletVersion(
+        SavePatientLeafletVersionCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("leaflets/versions/{id:guid}/publish")]
+    public async Task<IActionResult> PublishLeafletVersion(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new PublishPatientLeafletVersionCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("leaflets/versions/{id:guid}/retire")]
+    public async Task<IActionResult> RetireLeafletVersion(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RetirePatientLeafletVersionCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }

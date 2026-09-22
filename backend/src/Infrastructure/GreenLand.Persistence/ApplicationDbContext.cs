@@ -1013,6 +1013,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
 
+    public DbSet<PatientLeaflet> PatientLeaflets => Set<PatientLeaflet>();
+
+    public DbSet<PatientLeafletVersion> PatientLeafletVersions => Set<PatientLeafletVersion>();
+
     public DbSet<InterchangeCondition> InterchangeConditions => Set<InterchangeCondition>();
 
     public DbSet<InterchangeDoseMapping> InterchangeDoseMappings => Set<InterchangeDoseMapping>();

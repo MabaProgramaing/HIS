@@ -51,6 +51,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./pickup/pickup-board.page').then((m) => m.PickupBoardPage),
       },
       {
+        // The leaflet library (HIS-119): governed documents, not the sheet the counter renders.
+        path: 'pickup/leaflets',
+        loadComponent: () => import('./leaflets/leaflets.page').then((m) => m.PatientLeafletsPage),
+      },
+      {
         path: 'outpatient',
         loadComponent: () => import('./outpatient/outpatient.page').then((m) => m.OutpatientPage),
       },
