@@ -20,6 +20,10 @@ export interface ClientApplication {
   isActive: boolean;
   scopes: string[];
   keys: ApiKeySummary[];
+  /** Canonical CIDR ranges the application may call from; empty means from anywhere. */
+  allowedIpRanges: string[];
+  /** Requests a minute all its keys share; null means the server default (600). */
+  rateLimitPerMinute: number | null;
 }
 
 /** A permission an external application may be granted: Billing only, never the human-in-the-loop ones. */

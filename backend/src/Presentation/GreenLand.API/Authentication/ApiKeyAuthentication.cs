@@ -18,6 +18,7 @@ public static class ApiKeyAuthenticationDefaults
     public const string AuthMethodClaim = "auth_method";
     public const string AuthMethodValue = "apikey";
     public const string ClientApplicationClaim = "client_application_id";
+    public const string RateLimitClaim = "api_rate_limit";
 }
 
 public static class ApiKeyAuthenticationExtensions
@@ -73,6 +74,9 @@ public sealed class ApiKeyAuthenticationHandler(
             new(ApiKeyAuthenticationDefaults.AuthMethodClaim, ApiKeyAuthenticationDefaults.AuthMethodValue),
             new(ApiKeyAuthenticationDefaults.ClientApplicationClaim, result.ClientApplicationId.ToString()),
         };
+
+        if (result.RateLimitPerMinute is { } limit)
+            claims.Add(new Claim(ApiKeyAuthenticationDefaults.RateLimitClaim, limit.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
         claims.AddRange(result.Scopes.Select(scope => new Claim(GreenLandClaimTypes.Permission, scope)));
 

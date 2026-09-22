@@ -23,7 +23,8 @@ public sealed class ListClientApplicationsQueryHandler(IApplicationDbContext dbC
                     .Select(k => new ApiKeySummaryDto(
                         k.Id, k.KeyPrefix, k.Label, k.IssuedAt, k.ExpiresAt, k.RevokedAt, k.RevokedReason, k.LastUsedAt,
                         k.IsRevoked ? "Revoked" : k.IsUsable(now) ? "Active" : "Expired"))
-                    .ToList()))
+                    .ToList(),
+                a.AllowedIpRanges, a.RateLimitPerMinute))
             .ToList();
 
         return Result.Success<IReadOnlyList<ClientApplicationDto>>(result);

@@ -22,6 +22,44 @@ public sealed class ClientApplication : AuditableEntity
 
     public IReadOnlyList<string> Scopes => ScopeList.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>Comma-separated canonical address ranges the application may call from; empty means from anywhere.</summary>
+    public string AllowedIpRangeList { get; private set; } = string.Empty;
+
+    public IReadOnlyList<string> AllowedIpRanges => AllowedIpRangeList.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Most requests a minute the application's keys may make in total; null means the server default.</summary>
+    public int? RateLimitPerMinute { get; private set; }
+
+    /// <summary>The highest limit that can be set, so a typo cannot mean "no limit" by another name.</summary>
+    public const int MaxRateLimitPerMinute = 100_000;
+
+    /// <summary>Whether a request from <paramref name="address"/> is allowed: always, when no ranges are set.</summary>
+    public bool AllowsAddress(string? address) => AllowedIpRanges.Count == 0 || IpAllowList.Contains(AllowedIpRanges, address);
+
+    /// <summary>Replaces the allow-list (an empty list means from anywhere) and the rate limit (null means the server default).</summary>
+    public void SetAccessLimits(IEnumerable<string> ipRanges, int? rateLimitPerMinute)
+    {
+        var normalized = new List<string>();
+
+        foreach (var entry in ipRanges.Where(e => !string.IsNullOrWhiteSpace(e)))
+        {
+            var range = IpAllowList.Normalize(entry)
+                ?? throw new ArgumentException($"'{entry.Trim()}' is not an IP address or CIDR range.", nameof(ipRanges));
+
+            if (!normalized.Contains(range))
+                normalized.Add(range);
+        }
+
+        if (normalized.Count > 50)
+            throw new ArgumentException("At most 50 address ranges can be listed.", nameof(ipRanges));
+
+        if (rateLimitPerMinute is < 1 or > MaxRateLimitPerMinute)
+            throw new ArgumentOutOfRangeException(nameof(rateLimitPerMinute), $"The rate limit must be between 1 and {MaxRateLimitPerMinute} a minute.");
+
+        AllowedIpRangeList = string.Join(',', normalized.OrderBy(r => r, StringComparer.Ordinal));
+        RateLimitPerMinute = rateLimitPerMinute;
+    }
+
     private ClientApplication()
     {
     }

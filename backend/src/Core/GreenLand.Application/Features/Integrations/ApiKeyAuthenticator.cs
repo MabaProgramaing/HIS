@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Integrations;
 
 public sealed record ApiKeyAuthenticationResult(
-    bool Succeeded, Guid ClientApplicationId, string ApplicationName, IReadOnlyList<string> Scopes)
+    bool Succeeded, Guid ClientApplicationId, string ApplicationName, IReadOnlyList<string> Scopes, int? RateLimitPerMinute = null)
 {
     public static ApiKeyAuthenticationResult Failed { get; } = new(false, Guid.Empty, string.Empty, []);
 }
@@ -61,6 +61,13 @@ public sealed class ApiKeyAuthenticator(IApplicationDbContext dbContext, IDateTi
             return ApiKeyAuthenticationResult.Failed;
         }
 
+        // A stolen key is useless from anywhere but where the application is known to call from.
+        if (!application.AllowsAddress(ipAddress))
+        {
+            await AuditFailureAsync(key, "source address not allowed", now, ipAddress, cancellationToken);
+            return ApiKeyAuthenticationResult.Failed;
+        }
+
         if (key.LastUsedAt is null || now - key.LastUsedAt > UseRecordingInterval)
         {
             key.RecordUse(now);
@@ -71,7 +78,7 @@ public sealed class ApiKeyAuthenticator(IApplicationDbContext dbContext, IDateTi
         // not be able to carry a person-only permission.
         var scopes = application.Scopes.Where(IntegrationScopes.IsGrantable).ToList();
 
-        return new ApiKeyAuthenticationResult(true, application.Id, application.Name, scopes);
+        return new ApiKeyAuthenticationResult(true, application.Id, application.Name, scopes, application.RateLimitPerMinute);
     }
 
     private async Task AuditFailureAsync(

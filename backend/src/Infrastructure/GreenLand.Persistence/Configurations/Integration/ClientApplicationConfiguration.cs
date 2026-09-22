@@ -17,6 +17,8 @@ public sealed class ClientApplicationConfiguration : IEntityTypeConfiguration<Cl
         builder.Property(a => a.IsActive).IsRequired();
         builder.Property(a => a.ScopeList).HasMaxLength(4000).IsRequired();
         builder.Ignore(a => a.Scopes);
+        builder.Property(a => a.AllowedIpRangeList).HasMaxLength(4000).IsRequired().HasDefaultValue(string.Empty);
+        builder.Ignore(a => a.AllowedIpRanges);
 
         builder.Property(a => a.CreatedAt).IsRequired();
         builder.Property(a => a.RowVersion).IsConcurrencyToken();

@@ -72,6 +72,8 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
     builder.Services.AddApiKeyAuthentication();
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<GreenLand.API.Middleware.ApiKeyRateLimiter>();
 
     // Outbound webhooks (spec §98). The signing key comes from configuration; with none set the feature stays off
     // rather than signing with a default anyone could guess.
@@ -311,6 +313,7 @@ try
 
     app.UseAuthentication();
     app.UseMiddleware<GreenLand.API.Middleware.ApiKeyContainmentMiddleware>();
+    app.UseMiddleware<GreenLand.API.Middleware.ApiKeyRateLimitMiddleware>();
     app.UseAuthorization();
 
     if (app.Environment.IsDevelopment())

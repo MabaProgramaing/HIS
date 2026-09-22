@@ -36,6 +36,10 @@ export class IntegrationService {
     return this.apiClient.put<void>(`${BASE}/${id}`, request);
   }
 
+  setAccessLimits(id: string, allowedIpRanges: string[], rateLimitPerMinute: number | null): Observable<void> {
+    return this.apiClient.put<void>(`${BASE}/${id}/access-limits`, { allowedIpRanges, rateLimitPerMinute });
+  }
+
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`${BASE}/${id}/active`, { isActive });
   }

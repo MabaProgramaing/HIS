@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Integrations.ApiKeys.Commands.IssueApiKey;
 using GreenLand.Application.Features.Integrations.ApiKeys.Commands.RevokeApiKey;
 using GreenLand.Application.Features.Integrations.ApiKeys.Commands.RotateApiKey;
 using GreenLand.Application.Features.Integrations.ClientApplications.Commands.CreateClientApplication;
+using GreenLand.Application.Features.Integrations.ClientApplications.Commands.SetClientApplicationAccessLimits;
 using GreenLand.Application.Features.Integrations.ClientApplications.Commands.SetClientApplicationActive;
 using GreenLand.Application.Features.Integrations.ClientApplications.Commands.UpdateClientApplication;
 using GreenLand.Application.Features.Integrations.ClientApplications.Queries.ListClientApplications;
@@ -60,6 +61,14 @@ public sealed class ClientApplicationsController(ISender sender) : ControllerBas
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRequest request, CancellationToken cancellationToken) =>
         (await sender.Send(new UpdateClientApplicationCommand(id, request.Description, request.Scopes), cancellationToken)).ToActionResult(this);
 
+    /// <summary>Where the application may call from and how fast; both limit what a stolen or runaway key can do.</summary>
+    [HttpPut("{id:guid}/access-limits")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> SetAccessLimits(Guid id, [FromBody] AccessLimitsRequest request, CancellationToken cancellationToken) =>
+        (await sender.Send(new SetClientApplicationAccessLimitsCommand(id, request.AllowedIpRanges, request.RateLimitPerMinute), cancellationToken)).ToActionResult(this);
+
     [HttpPut("{id:guid}/active")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
@@ -94,6 +103,8 @@ public sealed class ClientApplicationsController(ISender sender) : ControllerBas
     public sealed record UpdateRequest(string? Description, IReadOnlyList<string> Scopes);
 
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record AccessLimitsRequest(IReadOnlyList<string> AllowedIpRanges, int? RateLimitPerMinute);
 
     public sealed record IssueKeyRequest(string? Label, int? ExpiresInDays);
 

@@ -115,6 +115,11 @@ type KeyDialog =
                   }
                 </div>
 
+                <p class="int-page__limits">
+                  <span><strong>Calls from:</strong> {{ application.allowedIpRanges.length === 0 ? 'anywhere' : application.allowedIpRanges.join(', ') }}</span>
+                  <span><strong>Rate limit:</strong> {{ application.rateLimitPerMinute ?? 600 }} a minute{{ application.rateLimitPerMinute === null ? ' (default)' : '' }}</span>
+                </p>
+
                 @if (application.keys.length === 0) {
                   <p class="int-page__no-keys">No keys issued.</p>
                 } @else {
@@ -162,6 +167,7 @@ type KeyDialog =
                     (onClick)="openKeyDialog({ kind: 'issue', application })"
                   />
                   <p-button severity="secondary" [text]="true" label="Edit scopes" (onClick)="openEdit(application)" />
+                  <p-button severity="secondary" [text]="true" label="Access limits" (onClick)="openLimits(application)" />
                   <p-button
                     [severity]="application.isActive ? 'danger' : 'secondary'"
                     [text]="true"
@@ -284,6 +290,33 @@ type KeyDialog =
         }
       </p-dialog>
 
+      <!-- Where the application may call from, and how fast -->
+      <p-dialog
+        header="Access limits"
+        [modal]="true"
+        [visible]="limitsTarget() !== null"
+        (visibleChange)="!$event && closeLimits()"
+        [style]="{ width: '34rem' }"
+      >
+        @if (limitsTarget(); as target) {
+          <p class="int-page__dialog-note">
+            Narrow what a stolen or runaway key of {{ target.name }} can do. Applies to all of its keys straight away.
+          </p>
+          <label class="int-page__field">
+            Allowed addresses (one per line; an address or a range such as 203.0.113.0/24; blank means anywhere)
+            <textarea pInputText rows="4" [value]="limitsRanges()" (input)="limitsRanges.set($any($event.target).value)"></textarea>
+          </label>
+          <label class="int-page__field">
+            Requests a minute for all keys together (blank for the default of 600)
+            <input pInputText type="number" min="1" max="100000" [value]="limitsRate()" (input)="limitsRate.set($any($event.target).value)" />
+          </label>
+          <div class="int-page__form-actions">
+            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeLimits()" />
+            <p-button label="Save" [loading]="dialogBusy()" (onClick)="saveLimits()" />
+          </div>
+        }
+      </p-dialog>
+
       <!-- Edit description and scopes -->
       <p-dialog
         header="Edit client application"
@@ -335,6 +368,10 @@ export class IntegrationListPage {
 
   protected readonly issuedKey = signal<IssuedApiKey | null>(null);
   protected readonly copied = signal(false);
+
+  protected readonly limitsTarget = signal<ClientApplication | null>(null);
+  protected readonly limitsRanges = signal('');
+  protected readonly limitsRate = signal('');
 
   protected readonly editTarget = signal<ClientApplication | null>(null);
   protected readonly editDescription = signal('');
@@ -507,6 +544,45 @@ export class IntegrationListPage {
   }
 
   // ---------------------------------------------------------------- edit
+
+  protected openLimits(application: ClientApplication): void {
+    this.limitsRanges.set(application.allowedIpRanges.join('\n'));
+    this.limitsRate.set(application.rateLimitPerMinute === null ? '' : String(application.rateLimitPerMinute));
+    this.limitsTarget.set(application);
+  }
+
+  protected closeLimits(): void {
+    this.limitsTarget.set(null);
+  }
+
+  protected saveLimits(): void {
+    const target = this.limitsTarget();
+
+    if (!target) {
+      return;
+    }
+
+    const ranges = this.limitsRanges()
+      .split(/[\n,;]+/)
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== '');
+    const rate = this.limitsRate().trim();
+
+    this.dialogBusy.set(true);
+
+    this.integrationService.setAccessLimits(target.id, ranges, rate === '' ? null : Number(rate)).subscribe({
+      next: () => {
+        this.toastService.success('Access limits saved.');
+        this.dialogBusy.set(false);
+        this.closeLimits();
+        this.load();
+      },
+      error: (err: AppError) => {
+        this.toastService.error(err.detail);
+        this.dialogBusy.set(false);
+      },
+    });
+  }
 
   protected openEdit(application: ClientApplication): void {
     this.editDescription.set(application.description ?? '');

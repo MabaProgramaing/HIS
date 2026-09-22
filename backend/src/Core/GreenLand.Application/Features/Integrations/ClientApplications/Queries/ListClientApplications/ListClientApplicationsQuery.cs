@@ -9,7 +9,8 @@ public sealed record ApiKeySummaryDto(
     DateTimeOffset? RevokedAt, string? RevokedReason, DateTimeOffset? LastUsedAt, string Status);
 
 public sealed record ClientApplicationDto(
-    Guid Id, string Name, string? Description, bool IsActive, IReadOnlyList<string> Scopes, IReadOnlyList<ApiKeySummaryDto> Keys);
+    Guid Id, string Name, string? Description, bool IsActive, IReadOnlyList<string> Scopes, IReadOnlyList<ApiKeySummaryDto> Keys,
+    IReadOnlyList<string> AllowedIpRanges, int? RateLimitPerMinute);
 
 public sealed record ListClientApplicationsQuery : IQuery<Result<IReadOnlyList<ClientApplicationDto>>>, IRequirePermission
 {
