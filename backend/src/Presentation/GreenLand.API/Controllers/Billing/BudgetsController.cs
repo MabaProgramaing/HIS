@@ -55,8 +55,8 @@ public sealed class BudgetsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    /// <summary>Adds one planned amount for an account (optionally a cost center) in one fiscal
-    /// period.</summary>
+    /// <summary>Adds one planned amount for an account (optionally scoped by cost center, department,
+    /// branch and/or project) in one fiscal period.</summary>
     [HttpPost("{id:guid}/lines")]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -65,11 +65,16 @@ public sealed class BudgetsController(ISender sender) : ControllerBase
     public async Task<IActionResult> AddLine(Guid id, [FromBody] AddBudgetLineRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new AddBudgetLineCommand(id, request.AccountId, request.CostCenterId, request.FiscalPeriodId, request.BudgetedAmount), cancellationToken);
+            new AddBudgetLineCommand(
+                id, request.AccountId, request.CostCenterId, request.FiscalPeriodId, request.BudgetedAmount,
+                request.DepartmentId, request.BranchId, request.ProjectId),
+            cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
-    public sealed record AddBudgetLineRequest(Guid AccountId, Guid? CostCenterId, Guid FiscalPeriodId, decimal BudgetedAmount);
+    public sealed record AddBudgetLineRequest(
+        Guid AccountId, Guid? CostCenterId, Guid FiscalPeriodId, decimal BudgetedAmount,
+        Guid? DepartmentId = null, Guid? BranchId = null, Guid? ProjectId = null);
 
     /// <summary>Makes a revision (which replaces this budget) or a forecast (an estimate that never controls) from it, copying its lines.</summary>
     [HttpPost("{id:guid}/versions")]

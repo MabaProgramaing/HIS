@@ -3,13 +3,11 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>A named budget for one fiscal year (spec §51-54), holding one planned amount per
-/// account (optionally further split by <see cref="CostCenter"/>) per fiscal period via
-/// <see cref="Lines"/> -- the finest grain spec §51 lists (Monthly Budget), with Quarterly/Annual
-/// figures derived by summing the relevant periods' lines at query time rather than stored
-/// separately, the same "derive, don't store" precedent this session's other roll-up figures
-/// already follow. Department/Branch/Project Budget (spec §51's other listed scopes) are not
-/// modeled since those dimensions don't exist anywhere in this codebase yet (only Cost Center and
-/// Profit Center do -- see <see cref="JournalEntryLine"/>'s own remarks).</summary>
+/// account (optionally further split by <see cref="CostCenter"/>, Department, Branch and/or
+/// Project -- spec §51's other listed scopes) per fiscal period via <see cref="Lines"/> -- the
+/// finest grain spec §51 lists (Monthly Budget), with Quarterly/Annual figures derived by summing
+/// the relevant periods' lines at query time rather than stored separately, the same
+/// "derive, don't store" precedent this session's other roll-up figures already follow.</summary>
 public sealed class Budget : AuditableEntity
 {
     public string Code { get; private set; } = null!;
@@ -74,7 +72,7 @@ public sealed class Budget : AuditableEntity
         budget.SourceBudgetId = source.Id;
 
         foreach (var line in source.Lines)
-            budget.AddLine(line.AccountId, line.CostCenterId, line.FiscalPeriodId, line.BudgetedAmount);
+            budget.AddLine(line.AccountId, line.CostCenterId, line.FiscalPeriodId, line.BudgetedAmount, line.DepartmentId, line.BranchId, line.ProjectId);
 
         return budget;
     }
@@ -95,9 +93,11 @@ public sealed class Budget : AuditableEntity
         line.SetAmount(budgetedAmount);
     }
 
-    public BudgetLine AddLine(Guid accountId, Guid? costCenterId, Guid fiscalPeriodId, decimal budgetedAmount)
+    public BudgetLine AddLine(
+        Guid accountId, Guid? costCenterId, Guid fiscalPeriodId, decimal budgetedAmount,
+        Guid? departmentId = null, Guid? branchId = null, Guid? projectId = null)
     {
-        var line = BudgetLine.Create(accountId, costCenterId, fiscalPeriodId, budgetedAmount);
+        var line = BudgetLine.Create(accountId, costCenterId, fiscalPeriodId, budgetedAmount, departmentId, branchId, projectId);
         line.AssignToBudget(Id);
         _lines.Add(line);
         return line;

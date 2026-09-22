@@ -880,6 +880,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("BudgetId")
                         .HasColumnType("uuid");
 
@@ -902,11 +905,17 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("FiscalPeriodId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -923,17 +932,17 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("AccountId");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CostCenterId");
+
+                    b.HasIndex("DepartmentId");
 
                     b.HasIndex("FiscalPeriodId");
 
-                    b.HasIndex("BudgetId", "AccountId", "FiscalPeriodId")
-                        .IsUnique()
-                        .HasFilter("\"CostCenterId\" IS NULL");
+                    b.HasIndex("ProjectId");
 
-                    b.HasIndex("BudgetId", "AccountId", "CostCenterId", "FiscalPeriodId")
-                        .IsUnique()
-                        .HasFilter("\"CostCenterId\" IS NOT NULL");
+                    b.HasIndex("BudgetId", "AccountId", "FiscalPeriodId");
 
                     b.ToTable("BudgetLines", "billing");
                 });
@@ -36249,6 +36258,11 @@ namespace GreenLand.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GreenLand.Domain.Entities.Billing.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Billing.Budget", null)
                         .WithMany("Lines")
                         .HasForeignKey("BudgetId")
@@ -36260,11 +36274,21 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("CostCenterId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("GreenLand.Domain.Entities.Billing.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Billing.FiscalPeriod", null)
                         .WithMany()
                         .HasForeignKey("FiscalPeriodId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.Cheque", b =>

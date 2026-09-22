@@ -36,6 +36,12 @@ export interface BudgetLine {
   fiscalPeriodId: string;
   fiscalPeriodName: string;
   budgetedAmount: number;
+  departmentId: string | null;
+  departmentCode: string | null;
+  branchId: string | null;
+  branchCode: string | null;
+  projectId: string | null;
+  projectCode: string | null;
 }
 
 export interface AddBudgetLineRequest {
@@ -43,6 +49,9 @@ export interface AddBudgetLineRequest {
   costCenterId: string | null;
   fiscalPeriodId: string;
   budgetedAmount: number;
+  departmentId: string | null;
+  branchId: string | null;
+  projectId: string | null;
 }
 
 export interface BudgetVsActualLine {
@@ -55,4 +64,10 @@ export interface BudgetVsActualLine {
   actualAmount: number;
   varianceAmount: number;
   variancePercentage: number | null;
+  departmentId: string | null;
+  departmentCode: string | null;
+  branchId: string | null;
+  branchCode: string | null;
+  projectId: string | null;
+  projectCode: string | null;
 }

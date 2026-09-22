@@ -15,7 +15,13 @@ public sealed record BudgetLineDto(
     string? CostCenterCode,
     Guid FiscalPeriodId,
     string FiscalPeriodName,
-    decimal BudgetedAmount);
+    decimal BudgetedAmount,
+    Guid? DepartmentId,
+    string? DepartmentCode,
+    Guid? BranchId,
+    string? BranchCode,
+    Guid? ProjectId,
+    string? ProjectCode);
 
 public sealed record BudgetVsActualLineDto(
     Guid AccountId,
@@ -26,4 +32,10 @@ public sealed record BudgetVsActualLineDto(
     decimal BudgetedAmount,
     decimal ActualAmount,
     decimal VarianceAmount,
-    decimal? VariancePercentage);
+    decimal? VariancePercentage,
+    Guid? DepartmentId,
+    string? DepartmentCode,
+    Guid? BranchId,
+    string? BranchCode,
+    Guid? ProjectId,
+    string? ProjectCode);

@@ -197,6 +197,59 @@ public class BudgetLifecycleTests : IDisposable
         Assert.Equal("BudgetLine.InvalidFiscalPeriod", result.FirstError.Code);
     }
 
+    /// <summary>Department represents the other two spec §51 scopes added alongside Cost Center
+    /// (Branch, Project) -- each follows the identical scoped-grouping path in
+    /// <c>GetBudgetVsActualQueryHandler</c>/<c>BudgetControlCheck</c>, so one representative case
+    /// here is real coverage of the mechanism without three near-identical copies of the Cost
+    /// Center test above.</summary>
+    [Fact]
+    public async Task AddBudgetLine_SameAccountDifferentDepartments_BothLinesCoexistAndReportSeparately()
+    {
+        var department = Department.Create("SUPPORT", "Support");
+        _fixture.DbContext.Departments.Add(department);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var budgetId = (await CreateBudgetHandler().Handle(new CreateBudgetCommand("BUD7", "Dept-Scoped Budget 2026", _fiscalYearId), CancellationToken.None)).Value;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var noDepartmentLine = await AddLineHandler().Handle(new AddBudgetLineCommand(budgetId, _itExpenseId, null, _januaryId, 1000m), CancellationToken.None);
+        Assert.True(noDepartmentLine.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var departmentLine = await AddLineHandler().Handle(
+            new AddBudgetLineCommand(budgetId, _itExpenseId, null, _januaryId, 2000m, DepartmentId: department.Id), CancellationToken.None);
+        Assert.True(departmentLine.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        PostExpenseWithDepartment(new DateOnly(2026, 1, 5), 500m, departmentId: null);
+        PostExpenseWithDepartment(new DateOnly(2026, 1, 6), 800m, departmentId: department.Id);
+
+        var vsActual = (await VsActualHandler().Handle(new GetBudgetVsActualQuery(budgetId, _januaryId), CancellationToken.None)).Value;
+        Assert.Equal(2, vsActual.Count);
+
+        var untagged = vsActual.Single(l => l.DepartmentId is null);
+        Assert.Equal(1000m, untagged.BudgetedAmount);
+        Assert.Equal(500m, untagged.ActualAmount);
+
+        var tagged = vsActual.Single(l => l.DepartmentId == department.Id);
+        Assert.Equal(2000m, tagged.BudgetedAmount);
+        Assert.Equal(800m, tagged.ActualAmount);
+        Assert.Equal("SUPPORT", tagged.DepartmentCode);
+    }
+
+    private void PostExpenseWithDepartment(DateOnly date, decimal amount, Guid? departmentId)
+    {
+        var entry = JournalEntry.Create(id => $"JE-{id:N}", _januaryId, date);
+        entry.AddLine(JournalEntryLine.Create(_itExpenseId, amount, 0m, "USD", 1m, amount, 0m, departmentId: departmentId));
+        entry.AddLine(JournalEntryLine.Create(_bankId, 0m, amount, "USD", 1m, 0m, amount));
+        entry.SubmitForApproval();
+        entry.Approve();
+        entry.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(entry);
+        _fixture.DbContext.SaveChanges();
+    }
+
     [Fact]
     public async Task CreateBudget_DuplicateCode_ReturnsConflict()
     {

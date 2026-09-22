@@ -62,7 +62,7 @@ Confirmed by direct codebase inventory:
 | **Phase 3 — Advanced Finance** | | | |
 | 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with four depreciation methods (§38): straight-line, declining balance (150%), double declining balance (200%) and units of production, all through one calculator that never takes an asset below its residual value (the declining methods switch to straight-line over the remaining months, so the asset reaches its residual value exactly at the end of its life); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
-| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, at three versions (§52): `Original` (fixed once approved), `Revised` (replaces the budget it revises for control and reporting, copying its lines as a starting point) and `Forecast` (an estimate that never controls spending, also copied from a source); Latest Estimate and Scenario A/B not modeled -- the spec lists them alongside Forecast with no described difference, and Forecast already covers "an estimate that isn't the plan"; Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet); Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/cost-center combination past its fiscal-year-to-date budgeted amount, summed across every *controlling* budget that targets it -- a revision replaces the budget it revises rather than adding to it, and a forecast is never summed -- and applied to purchase invoice posting and outgoing cheques as well as hand-posted entries; warning and requiring-approval (the spec's other two listed modes) not built, and the other auto-posting commands (deposits, payments, accruals, ...) are deliberately not gated, since they record what has already happened |
+| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center, department, branch and/or project) planned amounts via `BudgetLine`, at three versions (§52): `Original` (fixed once approved), `Revised` (replaces the budget it revises for control and reporting, copying its lines as a starting point) and `Forecast` (an estimate that never controls spending, also copied from a source); Latest Estimate and Scenario A/B not modeled -- the spec lists them alongside Forecast with no described difference, and Forecast already covers "an estimate that isn't the plan"; Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost-center/department/branch/project combination), and period comparison (call again with a different period) all satisfied; Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/dimension-scope combination past its fiscal-year-to-date budgeted amount, summed across every *controlling* budget that targets it -- a revision replaces the budget it revises rather than adding to it, and a forecast is never summed -- and applied to purchase invoice posting and outgoing cheques as well as hand-posted entries; warning and requiring-approval (the spec's other two listed modes) not built, and the other auto-posting commands (deposits, payments, accruals, ...) are deliberately not gated, since they record what has already happened |
 | **Phase 4 — Analytics + Automation** | | | |
 | 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
@@ -3518,6 +3518,60 @@ wiring these into Budget scoping, Fixed Asset assignment, or report drill-down b
 itself -- Budget's own Department/Branch/Project scopes (spec §51, Step 16) are the next natural consumer now
 that the dimensions they need finally exist.
 
+## Vertical slice done end-to-end: Budget Department/Branch/Project Scopes (spec §51)
+
+The remaining piece of spec §51's scope list, unblocked the moment the Financial Dimensions slice above
+landed. `BudgetLine` now carries the same optional Department/Branch/Project ids `JournalEntryLine` does, and
+every consumer that already grouped by `(AccountId, CostCenterId)` -- `GetBudgetVsActualQueryHandler` and
+`BudgetControlCheck` -- now groups by all five (`AccountId, CostCenterId, DepartmentId, BranchId, ProjectId`)
+instead, so a department-scoped line, a branch-scoped line and an unscoped line for the same account and
+period are tracked, reported and controlled completely independently.
+
+- **A real bug caught by a real test, not shipped.** The existing filtered-unique-index pair on `BudgetLines`
+  (one for `CostCenterId IS NULL`, one for `IS NOT NULL`) only ever discriminated on Cost Center. The moment a
+  second optional scope existed, two legitimate lines sharing no Cost Center but different Departments
+  collided on that index and failed to save -- caught immediately by the first new test written, before this
+  ever reached the API. Fixed by dropping both filtered indexes: correctly extending them to all four optional
+  scopes would need one filtered index per null/not-null combination (2⁴ = 16) for a genuine NULL-safe
+  guarantee, disproportionate for a low-concurrency admin action. `AddBudgetLineCommandHandler`'s own
+  duplicate check (equality across all four scope ids, not just Cost Center) is the real guarantee now, backed
+  by a plain (non-unique) index for lookups.
+- **A second real bug caught live, not by a unit test.** `BudgetsController.AddLine`'s own request DTO never
+  had Department/Branch/Project fields at all -- every test used the command/handler directly, so nothing
+  caught that the HTTP layer would silently drop them. Live curl testing against the real running API is what
+  surfaced it: a "department-scoped" line came back as an exact duplicate of the unscoped one, because the
+  department id never left the controller. Fixed by adding the three fields to `AddBudgetLineRequest` and
+  threading them through to the command.
+- **Frontend.** Minimal `Department`/`Branch`/`Project` Angular services (list/create/setActive, matching
+  `CostCenterService`'s own shape) were added purely to power three new optional dropdowns and three new
+  table columns on the existing Add Budget Line form, Budget Lines table and Budget vs Actual table --
+  dedicated admin list/create pages for these three (and the other seven from the Financial Dimensions slice)
+  are not part of this slice; they're reachable via the API today and a natural follow-up.
+- **Verified for real.** 2 new representative tests (one in `BudgetLifecycleTests` proving a Department-scoped
+  line and an unscoped line for the same account/period coexist and report their own budgeted/actual amounts
+  separately; one in `BudgetControlBehaviorTests` proving a Department-scoped budget only controls entries
+  tagged with that same department, not unscoped activity on the same account) -- Branch and Project follow
+  the identical grouping-key mechanism, so this is coverage of the mechanism itself, not three repeats of the
+  same scenario. Full Application suite 2641/2642 (the one pre-existing EMR failure, unrelated and already
+  flagged, unchanged). Migration `AddBudgetLineDimensionScopes` (three new nullable FK columns, the two
+  flawed filtered indexes dropped, one plain index added). `nx run his-billing:build:production` clean.
+  **Live end-to-end** against the running API and real Postgres: created a real Department, a budget with an
+  unscoped line (1000) and a Department-scoped line (2000) for the same account and period, then posted two
+  real journal entries -- one unscoped, one tagged with that Department. Budget Control evaluated each key
+  independently: the unscoped posting was refused (its own key's cumulative activity, pre-existing plus new,
+  exceeded 1000) while the Department-scoped posting succeeded (its own key had room within 2000) --
+  definitive proof the two scopes are tracked, not conflated. Budget vs Actual then reported both lines
+  separately with the exact right actual amounts. **In the browser:** logged in, opened the existing live
+  budget, and confirmed the new Department/Branch/Project dropdowns and table columns render on the Add
+  Budget Line form, the Budget Lines table and the Budget vs Actual table. The posted entry was reversed and
+  the unposted one deleted directly (its own state machine refuses `Cancel` once `Approved`, a pre-existing
+  rule this slice didn't touch), then the budget, its lines and the test Department were removed.
+
+**Not** part of this slice: dedicated admin management UI for any of the eleven non-Cost-Center dimensions
+(reachable via the API only); a DB-level uniqueness guarantee spanning all four optional scopes (documented
+trade-off above, application-layer enforced instead); wiring these three dimensions into Fixed Asset
+assignment or the Financial Statement reports.
+
 ## Session log
 
 ### 2026-08-25
@@ -5420,4 +5474,11 @@ that the dimensions they need finally exist.
   the shape of the work by roughly 10x. This is the first of a larger backlog the user asked to work through
   step by step; Budget's Department/Branch/Project scopes (Step 16) are the immediate next item, now that
   the dimensions they depend on exist.
+- **Step 16 completed: Budget's Department/Branch/Project scopes (§51)** -- see "Budget Department/Branch/
+  Project Scopes" above. Two real bugs caught and fixed on the way: a filtered-unique-index pair on
+  `BudgetLines` that only ever discriminated on Cost Center (caught by the first new test, before it ever
+  reached the API), and `BudgetsController.AddLine`'s own request DTO silently dropping the three new fields
+  (caught by live curl testing against the real API, not by any unit test, since every test used the
+  command/handler directly). Both fixed before this shipped. Next in the user's step-by-step list: Step 4
+  (configurable Accounting Rules Engine / Posting Profiles).
 

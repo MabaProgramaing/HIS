@@ -11,8 +11,14 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { Branch } from '../branches/branch.models';
+import { BranchService } from '../branches/branch.service';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
+import { Department } from '../departments/department.models';
+import { DepartmentService } from '../departments/department.service';
+import { Project } from '../projects/project.models';
+import { ProjectService } from '../projects/project.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -145,6 +151,18 @@ import { BudgetService } from './budget.service';
                   <p-select formControlName="costCenterId" [options]="costCenters()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
                 </label>
                 <label class="bud-page__field">
+                  Department
+                  <p-select formControlName="departmentId" [options]="departments()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                </label>
+                <label class="bud-page__field">
+                  Branch
+                  <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                </label>
+                <label class="bud-page__field">
+                  Project
+                  <p-select formControlName="projectId" [options]="projects()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                </label>
+                <label class="bud-page__field">
                   Fiscal Period <span class="bud-page__required" aria-hidden="true">*</span>
                   <p-select formControlName="fiscalPeriodId" [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
                 </label>
@@ -175,6 +193,9 @@ import { BudgetService } from './budget.service';
                     <th>Period</th>
                     <th>Account</th>
                     <th>Cost Center</th>
+                    <th>Department</th>
+                    <th>Branch</th>
+                    <th>Project</th>
                     <th class="bud-page__amount-col">Budgeted</th>
                     @if (isEditable(selectedBudget()!)) {
                       <th class="bud-page__actions-col">Actions</th>
@@ -186,6 +207,9 @@ import { BudgetService } from './budget.service';
                     <td>{{ line.fiscalPeriodName }}</td>
                     <td class="bud-page__code">{{ line.accountCode }}</td>
                     <td>{{ line.costCenterCode || '—' }}</td>
+                    <td>{{ line.departmentCode || '—' }}</td>
+                    <td>{{ line.branchCode || '—' }}</td>
+                    <td>{{ line.projectCode || '—' }}</td>
                     <td class="bud-page__amount-col">
                       @if (isEditable(selectedBudget()!)) {
                         <input
@@ -233,6 +257,9 @@ import { BudgetService } from './budget.service';
                   <tr>
                     <th>Account</th>
                     <th>Cost Center</th>
+                    <th>Department</th>
+                    <th>Branch</th>
+                    <th>Project</th>
                     <th class="bud-page__amount-col">Budgeted</th>
                     <th class="bud-page__amount-col">Actual</th>
                     <th class="bud-page__amount-col">Variance</th>
@@ -243,6 +270,9 @@ import { BudgetService } from './budget.service';
                   <tr>
                     <td class="bud-page__code">{{ line.accountCode }} -- {{ line.accountName }}</td>
                     <td>{{ line.costCenterCode || '—' }}</td>
+                    <td>{{ line.departmentCode || '—' }}</td>
+                    <td>{{ line.branchCode || '—' }}</td>
+                    <td>{{ line.projectCode || '—' }}</td>
                     <td class="bud-page__amount-col">{{ line.budgetedAmount | number: '1.2-2' }}</td>
                     <td class="bud-page__amount-col">{{ line.actualAmount | number: '1.2-2' }}</td>
                     <td class="bud-page__amount-col">
@@ -301,6 +331,9 @@ export class BudgetListPage {
   private readonly budgetService = inject(BudgetService);
   private readonly accountService = inject(AccountService);
   private readonly costCenterService = inject(CostCenterService);
+  private readonly departmentService = inject(DepartmentService);
+  private readonly branchService = inject(BranchService);
+  private readonly projectService = inject(ProjectService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
@@ -308,6 +341,9 @@ export class BudgetListPage {
   protected readonly budgets = signal<Budget[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly departments = signal<Department[]>([]);
+  protected readonly branches = signal<Branch[]>([]);
+  protected readonly projects = signal<Project[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly lineFiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedBudget = signal<Budget | null>(null);
@@ -336,6 +372,9 @@ export class BudgetListPage {
   protected readonly lineForm = this.formBuilder.nonNullable.group({
     accountId: [null as string | null, Validators.required],
     costCenterId: [null as string | null],
+    departmentId: [null as string | null],
+    branchId: [null as string | null],
+    projectId: [null as string | null],
     fiscalPeriodId: [null as string | null, Validators.required],
     budgetedAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
   });
@@ -344,6 +383,9 @@ export class BudgetListPage {
     this.loadBudgets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.costCenterService.list(false).subscribe((costCenters) => this.costCenters.set(costCenters));
+    this.departmentService.list(false).subscribe((departments) => this.departments.set(departments));
+    this.branchService.list(false).subscribe((branches) => this.branches.set(branches));
+    this.projectService.list(false).subscribe((projects) => this.projects.set(projects));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -528,11 +570,23 @@ export class BudgetListPage {
     this.addingLine.set(true);
 
     this.budgetService
-      .addLine(budget.id, { accountId: value.accountId, costCenterId: value.costCenterId, fiscalPeriodId: value.fiscalPeriodId, budgetedAmount: value.budgetedAmount }, crypto.randomUUID())
+      .addLine(
+        budget.id,
+        {
+          accountId: value.accountId,
+          costCenterId: value.costCenterId,
+          departmentId: value.departmentId,
+          branchId: value.branchId,
+          projectId: value.projectId,
+          fiscalPeriodId: value.fiscalPeriodId,
+          budgetedAmount: value.budgetedAmount,
+        },
+        crypto.randomUUID(),
+      )
       .subscribe({
         next: () => {
           this.toastService.success('Budget line added.');
-          this.lineForm.reset({ accountId: null, costCenterId: null, fiscalPeriodId: null, budgetedAmount: null });
+          this.lineForm.reset({ accountId: null, costCenterId: null, departmentId: null, branchId: null, projectId: null, fiscalPeriodId: null, budgetedAmount: null });
           this.addingLine.set(false);
           this.loadLines(budget.id);
         },

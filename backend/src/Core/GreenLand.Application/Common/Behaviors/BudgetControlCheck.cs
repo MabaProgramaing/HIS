@@ -36,7 +36,7 @@ public static class BudgetControlCheck
         var budgetedByKey = (await dbContext.BudgetLines.AsNoTracking()
                 .Where(l => controllingBudgetIds.Contains(l.BudgetId) && touchedAccountIds.Contains(l.AccountId) && periodIdsInYearToDate.Contains(l.FiscalPeriodId))
                 .ToListAsync(cancellationToken))
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
+            .GroupBy(l => (l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId))
             .ToDictionary(g => g.Key, g => g.Sum(l => l.BudgetedAmount));
 
         // Nothing this entry touches is budgeted at all -- the common case, and cheapest to bail
@@ -46,13 +46,13 @@ public static class BudgetControlCheck
 
         var actualByKey = (await dbContext.JournalEntryLines.AsNoTracking()
                 .Where(l => touchedAccountIds.Contains(l.AccountId) && resolution.PostedEntryIds.Contains(l.JournalEntryId))
-                .Select(l => new { l.AccountId, l.CostCenterId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
+                .Select(l => new { l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
                 .ToListAsync(cancellationToken))
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
+            .GroupBy(l => (l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId))
             .ToDictionary(g => g.Key, g => (Debit: g.Sum(l => l.BaseCurrencyDebitAmount), Credit: g.Sum(l => l.BaseCurrencyCreditAmount)));
 
         var thisEntryByKey = journalEntry.Lines
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
+            .GroupBy(l => (l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId))
             .ToDictionary(g => g.Key, g => (Debit: g.Sum(l => l.BaseCurrencyDebitAmount), Credit: g.Sum(l => l.BaseCurrencyCreditAmount)));
 
         var accountsById = await dbContext.Accounts.AsNoTracking()
