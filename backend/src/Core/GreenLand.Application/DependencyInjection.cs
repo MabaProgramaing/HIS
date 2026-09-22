@@ -70,6 +70,9 @@ public static class DependencyInjection
         // CSV column maps (HIS-051/069): the API's export filter asks the registry for the row type's map.
         foreach (var map in Features.Inventory.Exports.InventoryExportMaps.All())
             services.AddSingleton(map);
+
+        foreach (var map in Features.Pharmacy.Exports.PharmacyExportMaps.All())
+            services.AddSingleton(map);
         services.AddSingleton<Common.Export.IExportColumnMapRegistry, Common.Export.ExportColumnMapRegistry>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();

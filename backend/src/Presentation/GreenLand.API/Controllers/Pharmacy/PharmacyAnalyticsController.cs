@@ -74,9 +74,12 @@ public sealed class PharmacyAnalyticsController(ISender sender) : ControllerBase
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
         [FromQuery] bool byStaff,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] Guid? userId,
         CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetWorkloadReportQuery(fromDate, toDate, byStaff), cancellationToken);
+        var result = await sender.Send(
+            new GetWorkloadReportQuery(fromDate, toDate, byStaff, pharmacyLocationId, userId), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -198,6 +201,50 @@ public sealed class PharmacyAnalyticsController(ISender sender) : ControllerBase
         [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetRecallExposureQuery(fromDate, toDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    // ---- Turnaround at the tail, and the outpatient journey (spec §46.4; HIS-122) -----------------
+
+    /// <summary>
+    /// Verification and dispense turnaround with p50, p90 and p99 beside the mean, and the volume
+    /// behind each. Filtered by period, location and pharmacist.
+    /// </summary>
+    [HttpGet("turnaround/percentiles")]
+    public async Task<IActionResult> TurnaroundPercentiles(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] Guid? pharmacistUserId,
+        [FromQuery] int targetMinutes,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetTurnaroundPercentilesQuery(
+                fromDate, toDate, pharmacyLocationId, pharmacistUserId, targetMinutes == 0 ? 60 : targetMinutes),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// The outpatient prescription's journey: received, filled, collected. A different report from
+    /// the order turnaround above, because the wait at the counter is a step no order-level figure
+    /// measures.
+    /// </summary>
+    [HttpGet("turnaround/outpatient")]
+    public async Task<IActionResult> OutpatientTurnaround(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] int targetMinutes,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetOutpatientTurnaroundQuery(
+                fromDate, toDate, pharmacyLocationId, targetMinutes == 0 ? 30 : targetMinutes),
+            cancellationToken);
+
         return result.ToActionResult(this);
     }
 }

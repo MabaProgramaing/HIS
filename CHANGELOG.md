@@ -3,6 +3,62 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-122 · Turnaround at the tail, and the journey a patient actually waits · 2026-09-23
+
+**The amendment asked which of its five items were already done. Answer: none of them — only the
+base reports existed.** `GetTurnaroundReportQuery` and `WorkloadRowDto` are real, exactly as the
+amendment says, and both are left in place; p90/p99, the outpatient journey, the staff and location
+filters, the localised export and the percentile tests were all missing.
+
+- **p90 and p99 sit beside the mean and the median, not instead of them.** Three numbers answering
+  three questions: the mean moves when any value moves, the median says what a typical order did,
+  and the tail is what actually breaks a turnaround target. HIS-100's report keeps its mean and
+  median untouched, and a test asserts the new p50 equals its median for the same orders.
+- **Nearest-rank percentiles, deliberately.** The answer is always a value somebody actually waited.
+  Interpolating between two orders produces a number no order experienced, and a manager reading
+  "p90 = 47.5 minutes" is entitled to assume some order took about 47.5 minutes.
+- **An empty sample is null, never zero.** "Nothing happened" and "everything was instant" are
+  opposite facts, and a chart cannot tell them apart once both are 0.
+- **Every step carries the volume behind it.** A p99 over four orders is a different claim from a
+  p99 over four thousand, and the percentile cannot be read safely without the count.
+- **The outpatient journey is its own report**, not a column on the order turnaround: received,
+  filled, collected. Three steps rather than one total, because the remedies differ — a slow fill is
+  a pharmacy problem and a slow collection is a patient who has not come to the counter, and one
+  combined number hides which is happening. **The collection step is the part a patient experiences
+  and no order-level figure measures it at all.**
+- **The clock starts where the pharmacy's knowledge starts, and the doc says so.**
+  `OutpatientPrescription` keeps `ValidFrom` as a **date** and has no prescribed-at instant, so a
+  minutes-level "written to filled" is not measurable. The order's `ReceivedAt` is a real business
+  instant and is the earliest honest anchor; using the row's audit `CreatedAt` would look like an
+  answer and be an artefact of when a record happened to be saved — the same mistake HIS-121 caught
+  in its recall window.
+- **An intervention has no location, so a location-scoped workload drops it rather than guessing.** A
+  count that silently means "everywhere" inside a report the reader has scoped to one pharmacy is
+  worse than an absent one.
+- **Pharmacy CSV exports have Arabic headers for the first time.** HIS-051's export machinery has
+  existed since then, but **only Inventory had column maps** — a pharmacy list asked for as CSV came
+  back with whatever the serializer chose. The new maps are reflected from the row DTO, so the
+  file's columns are the page's columns in the page's order, and the guard fails if a new column has
+  no label. Adding them immediately surfaced nineteen unlabelled columns, which is the guard working.
+
+Backend: new `Features/Pharmacy/Analytics/TurnaroundPercentilesFeature.cs` (`PercentileMath`,
+`TurnaroundStepDto`, `GetTurnaroundPercentilesQuery`, `GetOutpatientTurnaroundQuery`,
+`TurnaroundSteps`); new `Features/Pharmacy/Exports/PharmacyExportMaps.cs` registered in DI;
+nineteen new labels in `ExportLabels`; `GetWorkloadReportQuery` gains `PharmacyLocationId` and
+`UserId`; two endpoints on `PharmacyAnalyticsController` and two filters on its workload endpoint.
+No migration — every figure reads what is already recorded.
+
+Tests: new `TurnaroundPercentileMathTests` (6, known inputs worked out by hand) and
+`TurnaroundAndWorkloadExportMapTests` (2), plus six in `PharmacyAnalyticsTests` for the percentile
+report agreeing with the report beside it, an empty period reporting no steps rather than zeroes,
+the pharmacist and location filters, a backwards period refused, and the workload filters.
+**The test names were chosen to fall inside this task's own Verify filter** — the first draft did
+not, so the acceptance gate ran five fewer tests than it appeared to.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Turnaround|FullyQualifiedName~Workload"` — **19/19** (5 before this task).
+
 ## HIS-121 · Consumption, cut the other four ways · 2026-09-23
 
 - **HIS-100's consumption report is untouched.** It already answers §46.3 per medication concept,

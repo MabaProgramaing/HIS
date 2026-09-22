@@ -39,6 +39,8 @@ public class PharmacyAnalyticsTests : IDisposable
 
     private GetWorkloadReportQueryHandler Workload() => new(_fixture.DbContext, _clock);
 
+    private GetTurnaroundPercentilesQueryHandler Percentiles() => new(_fixture.DbContext, _clock);
+
     private LotSelectionService LotSelection() =>
         new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
 
@@ -294,6 +296,121 @@ public class PharmacyAnalyticsTests : IDisposable
 
         Assert.True(result.IsSuccess);
         _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    // ---- Percentiles and filters (spec §46.4; HIS-122) --------------------------------------------
+
+    [Fact]
+    public async Task TurnaroundPercentiles_ReportTheSameVolumeAsTheReportBesideThem_AndAddTheTail()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAndDispenseAsync(world);
+
+        var existing = await Turnaround().Handle(new GetTurnaroundReportQuery(), CancellationToken.None);
+        var percentiles = await Percentiles().Handle(new GetTurnaroundPercentilesQuery(), CancellationToken.None);
+
+        Assert.True(percentiles.IsSuccess, percentiles.IsFailure ? percentiles.FirstError.Message : null);
+
+        // The two reports must agree about how many orders they are talking about, or a manager
+        // reading them side by side has no way to tell which one is wrong.
+        Assert.Equal(existing.Value.OrdersReceived, percentiles.Value.OrdersReceived);
+
+        var verification = Assert.Single(percentiles.Value.Steps, s => s.Step == TurnaroundSteps.Verification);
+        Assert.Equal(existing.Value.OrdersVerified, verification.Count);
+
+        // One order, so every percentile is that order — and p50 is the existing median.
+        Assert.Equal(existing.Value.MedianVerificationMinutes, verification.P50Minutes);
+        Assert.Equal(verification.P50Minutes, verification.P90Minutes);
+        Assert.Equal(verification.P90Minutes, verification.P99Minutes);
+    }
+
+    [Fact]
+    public async Task TurnaroundPercentiles_WithNothingInThePeriod_ReportNoStepsRatherThanZeroes()
+    {
+        await BuildWorldAsync();
+
+        var report = await Percentiles().Handle(
+            new GetTurnaroundPercentilesQuery(new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 31)),
+            CancellationToken.None);
+
+        Assert.True(report.IsSuccess);
+        Assert.Equal(0, report.Value.OrdersReceived);
+        Assert.Empty(report.Value.Steps);
+    }
+
+    [Fact]
+    public async Task TurnaroundPercentiles_FilterByPharmacist_AndSomebodyElsesWorkIsNotCounted()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAndDispenseAsync(world);
+
+        var mine = await Percentiles().Handle(
+            new GetTurnaroundPercentilesQuery(PharmacistUserId: world.PharmacistId), CancellationToken.None);
+
+        Assert.Equal(1, Assert.Single(mine.Value.Steps, s => s.Step == TurnaroundSteps.Verification).Count);
+
+        // The orders are still received in the period -- that is not a pharmacist's doing -- but
+        // nobody else verified any of them.
+        var somebodyElse = await Percentiles().Handle(
+            new GetTurnaroundPercentilesQuery(PharmacistUserId: Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Equal(mine.Value.OrdersReceived, somebodyElse.Value.OrdersReceived);
+        Assert.Equal(0, Assert.Single(somebodyElse.Value.Steps, s => s.Step == TurnaroundSteps.Verification).Count);
+        Assert.Null(Assert.Single(somebodyElse.Value.Steps, s => s.Step == TurnaroundSteps.Verification).P90Minutes);
+    }
+
+    [Fact]
+    public async Task TurnaroundPercentiles_ScopedToAnotherLocation_SeeNothing()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAndDispenseAsync(world);
+
+        var elsewhere = await Percentiles().Handle(
+            new GetTurnaroundPercentilesQuery(PharmacyLocationId: Guid.NewGuid()), CancellationToken.None);
+
+        Assert.True(elsewhere.IsSuccess);
+        Assert.Equal(0, elsewhere.Value.OrdersReceived);
+    }
+
+    [Fact]
+    public async Task TurnaroundPercentiles_APeriodThatEndsBeforeItStarts_IsRefused_RatherThanReturningNothingQuietly()
+    {
+        await BuildWorldAsync();
+
+        var backwards = await Percentiles().Handle(
+            new GetTurnaroundPercentilesQuery(new DateOnly(2026, 6, 30), new DateOnly(2026, 6, 1)),
+            CancellationToken.None);
+
+        // An empty report and an impossible question look identical to a reader.
+        Assert.True(backwards.IsFailure);
+        Assert.Equal("Turnaround.BadPeriod", backwards.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Workload_FiltersByLocationAndByStaffMember()
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAndDispenseAsync(world);
+
+        var here = await Workload().Handle(
+            new GetWorkloadReportQuery(PharmacyLocationId: world.LocationId), CancellationToken.None);
+
+        Assert.Equal(1, Assert.Single(here.Value).VerificationCount);
+
+        var elsewhere = await Workload().Handle(
+            new GetWorkloadReportQuery(PharmacyLocationId: Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Empty(elsewhere.Value);
+
+        var mine = await Workload().Handle(
+            new GetWorkloadReportQuery(ByStaff: true, UserId: world.PharmacistId), CancellationToken.None);
+
+        Assert.Equal(world.PharmacistId, Assert.Single(mine.Value).UserId);
+
+        var somebodyElse = await Workload().Handle(
+            new GetWorkloadReportQuery(ByStaff: true, UserId: Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Empty(somebodyElse.Value);
     }
 
     private async Task VerifyAndDispenseAsync(World world)
