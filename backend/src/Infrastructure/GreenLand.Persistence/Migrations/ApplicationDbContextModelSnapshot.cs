@@ -11764,6 +11764,82 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("Committees", "hr");
                 });
 
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.CommitteeAgendaItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaseReferenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CaseReferenceType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("CommitteeDecisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommitteeMeetingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommitteeDecisionId");
+
+                    b.HasIndex("CaseReferenceType", "CaseReferenceId");
+
+                    b.HasIndex("CommitteeMeetingId", "CaseReferenceType", "CaseReferenceId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("CommitteeAgendaItems", "hr");
+                });
+
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.CommitteeDecision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -43989,6 +44065,20 @@ namespace GreenLand.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TargetPositionId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Hr.CommitteeAgendaItem", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Hr.CommitteeDecision", null)
+                        .WithMany()
+                        .HasForeignKey("CommitteeDecisionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Hr.CommitteeMeeting", null)
+                        .WithMany()
+                        .HasForeignKey("CommitteeMeetingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Hr.CommitteeDecision", b =>

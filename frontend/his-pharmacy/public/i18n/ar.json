@@ -84,7 +84,8 @@
     "floorStockLists": "قوائم مخزون الأجنحة",
     "cleanRoom": "الغرفة النظيفة",
     "protocols": "بروتوكولات الكيماوي",
-    "controlledStatement": "بيان المراقبة"
+    "controlledStatement": "بيان المراقبة",
+    "formularyCommittee": "لجنة الدليل"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -2850,5 +2851,54 @@
     "exportedToast": "تم تصدير البيان وتسجيل عملية التصدير.",
     "loadError": "تعذّر إنتاج البيان.",
     "exportError": "تعذّر تصدير البيان."
+  },
+  "committee": {
+    "title": "لجنة الدليل الدوائي",
+    "subtitle": "الاجتماعات، وجدول الأعمال المبني من الطلبات المفتوحة، والقرار الذي يكتب مدخل الدليل.",
+    "quorum": "النصاب",
+    "items": "بند",
+    "open": "مفتوح",
+    "buildAgenda": "بناء جدول الأعمال",
+    "minutesAttached": "المحضر مرفق",
+    "noMinutes": "لا يوجد محضر",
+    "item": "البند",
+    "requested": "المطلوب",
+    "decision": "القرار",
+    "decide": "تسجيل القرار",
+    "withdraw": "سحب",
+    "noItems": "لم يُدرَج شيء بعد.",
+    "none": "لا توجد اجتماعات لها جدول أعمال دوائي.",
+    "decideHint": "الموافقة تكتب مدخل الدليل بتاريخ السريان أدناه. الرفض أو التأجيل لا يغير الدليل.",
+    "outcome": "النتيجة",
+    "summary": "ملخص القرار",
+    "newStatus": "تصبح حالة الدليل",
+    "effectiveFrom": "يسري من",
+    "effectiveFromHint": "يُغلق القرار السابق قبل هذا التاريخ بيوم، فيبقى للطلب الأقدم الوضع الذي كان ساريًا حينها.",
+    "requiresApproval": "يتطلب موافقة للوصف",
+    "reviewDate": "يُراجَع بحلول",
+    "rationale": "المبرر",
+    "statuses": {
+      "Scheduled": "مجدول",
+      "Held": "عُقد",
+      "Cancelled": "ملغى"
+    },
+    "itemStatuses": {
+      "Pending": "قيد النظر",
+      "Decided": "تم البت",
+      "Deferred": "مؤجّل",
+      "Withdrawn": "مسحوب"
+    },
+    "outcomes": {
+      "Approved": "موافقة",
+      "ConditionallyApproved": "موافقة مشروطة",
+      "Rejected": "رفض",
+      "Deferred": "تأجيل"
+    },
+    "agendaBuilt": "تم إدراج {{count}} طلب.",
+    "decidedToast": "تم تسجيل القرار وتحديث الدليل.",
+    "withdrawnToast": "تم سحب البند من جدول الأعمال.",
+    "loadError": "تعذّر تحميل اللجنة.",
+    "agendaError": "تعذّر بناء جدول الأعمال.",
+    "decisionError": "تعذّر تسجيل القرار."
   }
 }

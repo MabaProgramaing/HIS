@@ -670,6 +670,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<CommitteeDecision> CommitteeDecisions => Set<CommitteeDecision>();
 
+    public DbSet<CommitteeAgendaItem> CommitteeAgendaItems => Set<CommitteeAgendaItem>();
+
     public DbSet<Survey> Surveys => Set<Survey>();
 
     public DbSet<SurveyQuestion> SurveyQuestions => Set<SurveyQuestion>();

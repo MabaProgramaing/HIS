@@ -662,6 +662,8 @@ public interface IApplicationDbContext
 
     DbSet<CommitteeDecision> CommitteeDecisions { get; }
 
+    DbSet<CommitteeAgendaItem> CommitteeAgendaItems { get; }
+
     DbSet<Survey> Surveys { get; }
 
     DbSet<SurveyQuestion> SurveyQuestions { get; }

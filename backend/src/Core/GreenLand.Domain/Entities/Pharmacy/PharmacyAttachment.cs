@@ -16,6 +16,14 @@ public enum PharmacyAttachmentOwner
     OutpatientPrescription = 5,
     CounselingRecord = 6,
     PharmaceuticalAcceptance = 7,
+
+    /// <summary>
+    /// A formulary committee meeting, for its minutes (HIS-117). The meeting itself is the shared
+    /// <c>CommitteeMeeting</c> in HR; only the document is pharmacy’s, and it is classified
+    /// <see cref="PharmacyAttachmentClassification.FormularyDecision"/>, which already says "a
+    /// formulary committee’s decision, minutes or evidence review".
+    /// </summary>
+    CommitteeMeeting = 8,
 }
 
 /// <summary>

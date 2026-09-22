@@ -3,6 +3,69 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-117 · Somebody now runs the committee · 2026-09-22
+
+- **The shared committee model was reused, not copied.** As the controller's amendment said: a
+  Pharmacy &amp; Therapeutics committee is a `Committee` row in HR and its meetings are
+  `CommitteeMeeting` rows. No `FormularyCommittee`, no `FormularyMeeting`, no parallel decision type.
+  `CommitteeDecision`'s `CaseReferenceType`/`CaseReferenceId` generic link already pointed wherever it
+  was needed, so a formulary decision points at a `PharmacyAuthorizationRequest` with **no extension
+  at all**.
+- **One thing the shared model genuinely lacked, so it was added where it lives:** an agenda.
+  `CommitteeAgendaItem` is now in `Domain/Entities/Hr/`, using the same generic-link convention for the
+  same reason — **every** committee has an agenda, and a credentialing committee works through
+  privilege requests exactly as this one works through formulary requests. Putting it in Pharmacy
+  would have meant HR building the same table again.
+- **The decision writes the formulary entry, in one act.** A committee decision that did not change
+  the formulary would be minutes nobody acted on; a formulary entry with no decision behind it is what
+  §6's governance requirement exists to stop. Both are written in one unit of work, so a status in
+  force always has a meeting behind it. The effective dating is the repo's existing
+  `FormularyEntry.SupersedeWith`, which closes the previous decision **the day before** the new one
+  takes effect — so an order placed earlier keeps the status that was in force then.
+- **The agenda is built from the requests rather than typed.** A request that never reached an agenda
+  is the failure this exists to prevent: HIS-085 routed a request, and nobody ran the committee it was
+  routed to. Building it again adds only what is new.
+- **A patient-level request is not tabled.** A non-formulary request for one patient is a clinical
+  authorization HIS-085 already routes; tabling it would put a single patient's prescription in front
+  of a governance committee.
+- **Deferring is a real outcome, not a failure to decide.** The request stays open and the item can be
+  tabled at the next meeting — which is why `CommitteeDecisionOutcome` has four members and not two,
+  as its own doc comment already argued.
+- **Two domain rules caught the test world, and both were respected rather than worked around.** The
+  requester and the decider had to become different people, because `PharmacyAuthorizationRequest`
+  refuses to let the person who raised a request decide it — a committee chair deciding their own
+  submission is exactly what that rule exists to stop. And a committee decision is attributed to an
+  **employee**, not a user account, so an account with no employee record is told so rather than
+  having the decision recorded anonymously. There is a test for that refusal.
+- **The minutes needed one small extension to HIS-092:** `PharmacyAttachmentOwner` gains
+  `CommitteeMeeting`. The classification did not need one — `FormularyDecision` already said "a
+  formulary committee's decision, minutes or evidence review".
+
+Backend: new `Domain/Entities/Hr/CommitteeAgendaItem.cs` and its EF configuration (with a unique index
+so one case appears once on one agenda); new
+`Features/Pharmacy/Formulary/FormularyCommitteeFeature.cs` (agenda build, decision, defer/withdraw,
+meetings query); `PharmacyAttachmentOwner.CommitteeMeeting`; four endpoints on `FormularyController`.
+Migration `AddCommitteeAgendaItems`.
+
+Frontend: new `formulary/committee.page` at `/formulary/committee` with a nav entry beside the
+formulary itself; `formulary.models.ts` and `formulary.service.ts` gain the committee types and calls;
+en/ar strings. The decision dialog mirrors the server rule — the status and effective-date fields
+appear only for an approval, because only an approval changes the formulary.
+
+Tests: new `FormularyCommitteeTests` — eleven, covering the agenda built from open requests, an
+already-decided request not being re-tabled, a held meeting taking no more items, rebuilding adding
+only what is new, the approval writing the entry, the supersession closing the previous one the day
+before, rejection and deferral each leaving the formulary alone, the validator refusing an approval
+with no status or date, the double decision, the account with no employee record, and a meeting
+reporting its minutes.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Formulary|FullyQualifiedName~Committee"` **23/23** (12 before this task), the
+whole `GreenLand.Application.Tests` suite **2783/2785** (the two are
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029, and the known
+`NotificationCentreTests.Inbox_…` ordering flake), and
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
 ## HIS-116 · A statement a regulator can check · 2026-09-22
 
 - **One correction to the block's premise, verified before building.** It says HIS-090 "adds the

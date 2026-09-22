@@ -41,6 +41,63 @@ public sealed class FormularyController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// The formulary committee's meetings, each with the agenda built from open formulary requests
+    /// (spec §6; HIS-117). Only meetings that actually have a formulary agenda appear -- a
+    /// credentialing committee's meeting is not a pharmacy screen.
+    /// </summary>
+    [HttpGet("committee/meetings")]
+    public async Task<IActionResult> CommitteeMeetings(
+        [FromQuery] Guid? committeeId = null,
+        [FromQuery] bool scheduledOnly = false,
+        [FromQuery] int limit = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(
+            new FormularyCommitteeMeetingsQuery(committeeId, scheduledOnly, limit), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Tables every open formulary request on the meeting's agenda. Returns how many were added;
+    /// running it again adds only what is new.
+    /// </summary>
+    [HttpPost("committee/meetings/{id:guid}/agenda")]
+    public async Task<IActionResult> BuildAgenda(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new BuildFormularyAgendaCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Records what the committee decided about one agenda item and <b>writes the formulary entry</b>
+    /// with its effective date, in one act.
+    /// </summary>
+    [HttpPost("committee/agenda-items/{id:guid}/decision")]
+    public async Task<IActionResult> DecideAgendaItem(
+        Guid id, [FromBody] CommitteeDecisionRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new RecordFormularyCommitteeDecisionCommand(
+                id, request.Outcome, request.DecisionSummary, request.Status, request.EffectiveFrom,
+                request.RequiresApproval, request.ReviewDate, request.RationaleNotes),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Carries an item to a later meeting, or takes it off the agenda entirely.</summary>
+    [HttpPut("committee/agenda-items/{id:guid}/status")]
+    public async Task<IActionResult> SetAgendaItemStatus(
+        Guid id, [FromBody] AgendaItemStatusRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SetFormularyAgendaItemStatusCommand(id, request.Withdraw, request.Notes), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
     [HttpPost("decisions")]
     public async Task<IActionResult> RecordDecision(RecordFormularyDecisionCommand command, CancellationToken cancellationToken)
     {
@@ -99,3 +156,14 @@ public sealed class MedicationAlternativesController(ISender sender) : Controlle
         return result.ToActionResult(this);
     }
 }
+
+public sealed record CommitteeDecisionRequest(
+    GreenLand.Domain.Entities.Hr.CommitteeDecisionOutcome Outcome,
+    string DecisionSummary,
+    GreenLand.Domain.Entities.Pharmacy.FormularyStatus? Status = null,
+    DateOnly? EffectiveFrom = null,
+    bool RequiresApproval = false,
+    DateOnly? ReviewDate = null,
+    string? RationaleNotes = null);
+
+public sealed record AgendaItemStatusRequest(bool Withdraw, string? Notes = null);

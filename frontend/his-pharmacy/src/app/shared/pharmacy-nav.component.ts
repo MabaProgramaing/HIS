@@ -101,6 +101,8 @@ export class PharmacyNavComponent {
     { key: 'nav.medications', icon: 'pi-book', routerLink: '/medications', groupKey: 'navGroup.catalog' },
     { key: 'nav.products', icon: 'pi-box', routerLink: '/products' },
     { key: 'nav.formulary', icon: 'pi-verified', routerLink: '/formulary' },
+    // The governance half (HIS-117): the committee that decides what the formulary above says.
+    { key: 'nav.formularyCommittee', icon: 'pi-users', routerLink: '/formulary/committee' },
     { key: 'nav.alternatives', icon: 'pi-arrow-right-arrow-left', routerLink: '/alternatives' },
     { key: 'nav.substitutionRules', icon: 'pi-sliders-v', routerLink: '/settings/substitution' },
     { key: 'nav.credentials', icon: 'pi-id-card', routerLink: '/settings/credentials' },

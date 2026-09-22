@@ -84,7 +84,8 @@
     "floorStockLists": "Ward floor-stock lists",
     "cleanRoom": "Clean room",
     "protocols": "Chemo regimens",
-    "controlledStatement": "CD statement"
+    "controlledStatement": "CD statement",
+    "formularyCommittee": "P&T committee"
   },
   "navGroup": {
     "overview": "Overview",
@@ -2850,5 +2851,54 @@
     "exportedToast": "The statement was exported and the export recorded.",
     "loadError": "The statement could not be produced.",
     "exportError": "The statement could not be exported."
+  },
+  "committee": {
+    "title": "Formulary committee",
+    "subtitle": "Meetings, the agenda built from open formulary requests, and the decision that writes the formulary entry.",
+    "quorum": "quorum",
+    "items": "items",
+    "open": "open",
+    "buildAgenda": "Build agenda",
+    "minutesAttached": "Minutes attached",
+    "noMinutes": "No minutes",
+    "item": "Item",
+    "requested": "Requested",
+    "decision": "Decision",
+    "decide": "Record decision",
+    "withdraw": "Withdraw",
+    "noItems": "Nothing is tabled for this meeting yet.",
+    "none": "No committee meetings have a formulary agenda.",
+    "decideHint": "An approval writes the formulary entry with the effective date below. A rejection or a deferral leaves the formulary alone.",
+    "outcome": "Outcome",
+    "summary": "Decision summary",
+    "newStatus": "Formulary status becomes",
+    "effectiveFrom": "Takes effect from",
+    "effectiveFromHint": "The previous decision closes the day before this date, so an order placed earlier keeps the status that was in force then.",
+    "requiresApproval": "Requires approval to prescribe",
+    "reviewDate": "Review by",
+    "rationale": "Rationale",
+    "statuses": {
+      "Scheduled": "Scheduled",
+      "Held": "Held",
+      "Cancelled": "Cancelled"
+    },
+    "itemStatuses": {
+      "Pending": "Pending",
+      "Decided": "Decided",
+      "Deferred": "Deferred",
+      "Withdrawn": "Withdrawn"
+    },
+    "outcomes": {
+      "Approved": "Approved",
+      "ConditionallyApproved": "Approved with conditions",
+      "Rejected": "Rejected",
+      "Deferred": "Deferred"
+    },
+    "agendaBuilt": "{{count}} request(s) tabled.",
+    "decidedToast": "The decision was recorded and the formulary updated.",
+    "withdrawnToast": "The item was taken off the agenda.",
+    "loadError": "The committee could not be loaded.",
+    "agendaError": "The agenda could not be built.",
+    "decisionError": "The decision could not be recorded."
   }
 }

@@ -1,0 +1,57 @@
+@use '../shared/pharmacy-page' as page;
+
+.committee {
+  @include page.shell;
+}
+
+.committee__header {
+  @include page.page-header;
+}
+
+.committee__subtitle {
+  @include page.page-subtitle;
+}
+
+.committee__card {
+  @include page.card;
+}
+
+.committee__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+.committee__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.committee__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.committee__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.committee__hint {
+  @include page.field-hint;
+}
+
+.committee__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.committee__empty {
+  @include page.empty-state;
+}
