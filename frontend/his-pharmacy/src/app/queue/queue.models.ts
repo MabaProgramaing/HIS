@@ -1019,6 +1019,28 @@ export interface QueueBoardActionResult {
  * may be out of storage and still go back on the shelf, how long after a dispense a return is
  * accepted at all, and whether intact packaging is required.
  */
+/**
+ * What the hold did, reported back to the pharmacist who signed (spec §8.1; HIS-109).
+ *
+ * Absent when the outcome was not a verification that claims stock — a rejection gives any earlier
+ * hold back and has nothing to report about placing one.
+ *
+ * There is no partial hold: the reservation is all-or-nothing, so either `held` is true and
+ * `heldStockQuantity` says how much, or `reason` says which specific thing stopped it.
+ */
+export interface VerificationReservation {
+  held: boolean;
+  reservationId: string | null;
+  /** Stock units, not dispensing units: what Inventory moved off the shelf. */
+  heldStockQuantity: number | null;
+  reason: string;
+}
+
+export interface VerificationResult {
+  id: string;
+  reservation: VerificationReservation | null;
+}
+
 export interface ReturnEligibilityPolicy {
   id: string | null;
   facilityId: string | null;

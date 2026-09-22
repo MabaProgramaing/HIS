@@ -557,7 +557,9 @@
       "frequency": "Frequency",
       "changed": "Changed",
       "dispensed": "Dispensed (fills)"
-    }
+    },
+    "stockHeld": "Stock held: {{quantity}} for this order.",
+    "stockNotHeld": "No stock was held — {{reason}} The order is verified; the dispense goes on as before."
   },
   "fulfilment": {
     "title": "Fulfilment",

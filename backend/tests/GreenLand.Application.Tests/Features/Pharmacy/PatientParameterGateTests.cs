@@ -185,7 +185,7 @@ public class VerificationParameterGateTests : IDisposable
         Assert.Contains(reason, command.Summary);
 
         _fixture.DbContext.ChangeTracker.Clear();
-        var issue = await _fixture.DbContext.VerificationIssues.SingleAsync(i => i.PharmacyVerificationId == overridden.Value);
+        var issue = await _fixture.DbContext.VerificationIssues.SingleAsync(i => i.PharmacyVerificationId == overridden.Value.Id);
         Assert.True(issue.IsOverridden);
         Assert.Equal(reason, issue.OverrideNotes);
         Assert.Contains("5 days old", issue.Detail);

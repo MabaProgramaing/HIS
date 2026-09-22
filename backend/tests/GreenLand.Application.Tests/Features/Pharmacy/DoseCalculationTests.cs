@@ -299,7 +299,7 @@ public class DoseCalculationRecordingTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
         var calculation = await _fixture.DbContext.DoseCalculations.SingleAsync(c => c.PharmacyOrderId == world.OrderId);
 
-        Assert.Equal(result.Value, calculation.PharmacyVerificationId);
+        Assert.Equal(result.Value.Id, calculation.PharmacyVerificationId);
         Assert.True(calculation.InputsFresh);
         Assert.Equal(70m, calculation.WeightKg);
         Assert.Equal(46, calculation.AgeYears);

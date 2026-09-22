@@ -26,6 +26,7 @@ import {
   RecordReturnRequest,
   ReturnableLine,
   ReturnEligibilityPolicy,
+  VerificationResult,
   OrderPriority,
   PharmacyOrderStatus,
   PharmacyOrderVersion,
@@ -119,8 +120,8 @@ export class QueueService {
     return this.apiClient.get<PharmacyVerification[]>(`/pharmacy/verification/orders/${pharmacyOrderId}`);
   }
 
-  verify(request: VerifyOrderRequest, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/pharmacy/verification', request, idempotencyKey);
+  verify(request: VerifyOrderRequest, idempotencyKey: string): Observable<VerificationResult> {
+    return this.apiClient.post<VerificationResult>('/pharmacy/verification', request, idempotencyKey);
   }
 
   raiseClarification(

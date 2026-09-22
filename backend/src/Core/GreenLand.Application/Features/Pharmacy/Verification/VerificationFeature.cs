@@ -447,6 +447,34 @@ public sealed record VerificationIssueInput(
 /// nobody read (spec §53.5 "stale order modification cannot overwrite a newer verified order").
 /// </summary>
 /// <param name="OverrideStaleParameters">Verify although a required patient parameter is missing or stale (spec §35). Needs <see cref="OverrideStaleParametersPermissionCode"/> and a reason; the override is recorded as an overridden finding.</param>
+/// <summary>
+/// What the hold did, carried back to the pharmacist who signed (spec §8.1; HIS-109).
+///
+/// <para>
+/// The reservation service has always produced this and the verification handler has always thrown
+/// it away, so a pharmacist signed an order and was told nothing about whether its stock had been
+/// claimed. The one thing that must not change while making it visible: <b>verification never fails
+/// for want of stock</b>. A hold that cannot be placed is reported as not placed and the dispense
+/// goes on exactly as before.
+/// </para>
+///
+/// <para>
+/// There is no "held 2 of 3": <c>StockGateway.ReserveAsync</c> is all-or-nothing, so either the
+/// whole quantity is held or none of it is and <see cref="Reason"/> says which of about ten specific
+/// things stopped it — "No eligible lot to hold at this location" being the nearest thing to a short
+/// lot. A partial hold would be a multi-lot reservation, which does not exist.
+/// </para>
+/// </summary>
+public sealed record VerificationReservationDto(
+    bool Held,
+    Guid? ReservationId,
+    /// <summary>Stock units held, null when nothing was held. Stock units, not dispensing units: this is what Inventory took off the shelf.</summary>
+    decimal? HeldStockQuantity,
+    string Reason);
+
+/// <summary>The signature, and what it did to the stock (HIS-109).</summary>
+public sealed record VerificationResultDto(Guid Id, VerificationReservationDto? Reservation);
+
 public sealed record VerifyPharmacyOrderCommand(
     Guid PharmacyOrderId,
     int OrderVersion,
@@ -457,7 +485,7 @@ public sealed record VerifyPharmacyOrderCommand(
     bool OverrideStaleParameters = false,
     string? StaleParameterOverrideReason = null,
     /// <summary>The coded reason for working out of hours, where the location asks for one (spec §14; HIS-091).</summary>
-    Guid? AfterHoursReasonItemId = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    Guid? AfterHoursReasonItemId = null) : ICommand<Result<VerificationResultDto>>, IRequirePermission, IAuditableAction
 {
     /// <summary>Seeded to no role: an override of the staleness policy is granted per person and audited, never bundled into a job title.</summary>
     public const string OverrideStaleParametersPermissionCode = "pharmacy:verify:override-stale-parameters";
@@ -501,12 +529,12 @@ public sealed class VerifyPharmacyOrderCommandHandler(
     IPharmacyReservationService reservations,
     IDecisionSupportGateway decisionSupportGateway,
     ICdsRuleResolver cdsRules)
-    : IRequestHandler<VerifyPharmacyOrderCommand, Result<Guid>>
+    : IRequestHandler<VerifyPharmacyOrderCommand, Result<VerificationResultDto>>
 {
-    public async Task<Result<Guid>> Handle(VerifyPharmacyOrderCommand request, CancellationToken cancellationToken)
+    public async Task<Result<VerificationResultDto>> Handle(VerifyPharmacyOrderCommand request, CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } pharmacistId)
-            return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+            return Result.Failure<VerificationResultDto>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
 
         // A licence, not a job title, is what makes verifying lawful (spec §42; HIS-098). Checked at
         // the act rather than at login, because a licence can expire between the two.
@@ -514,29 +542,29 @@ public sealed class VerifyPharmacyOrderCommandHandler(
                 dbContext, pharmacistId, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), cancellationToken)
             is { } credentialBlock)
         {
-            return Result.Failure<Guid>(credentialBlock);
+            return Result.Failure<VerificationResultDto>(credentialBlock);
         }
 
         var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
 
         if (order is null)
-            return Result.Failure<Guid>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
+            return Result.Failure<VerificationResultDto>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
 
         if (order.OrderVersion != request.OrderVersion)
         {
-            return Result.Failure<Guid>(Error.Conflict(
+            return Result.Failure<VerificationResultDto>(Error.Conflict(
                 "PharmacyOrder.VersionChanged",
                 "This order was amended while you were reviewing it. Reload and review the current version."));
         }
 
         if (order.IsClosed)
-            return Result.Failure<Guid>(Error.Conflict("PharmacyOrder.Closed", $"An order in status '{order.Status}' can no longer be verified."));
+            return Result.Failure<VerificationResultDto>(Error.Conflict("PharmacyOrder.Closed", $"An order in status '{order.Status}' can no longer be verified."));
 
         // A medication that has not been mapped to the catalog cannot be checked against formulary,
         // interactions or stock -- verifying it would be a signature on an unknown (spec §15).
         if (order.MedicationConceptId is null)
         {
-            return Result.Failure<Guid>(Error.Conflict(
+            return Result.Failure<VerificationResultDto>(Error.Conflict(
                 "PharmacyOrder.MedicationUnresolved",
                 "Map this order to a catalog medication before verifying it."));
         }
@@ -552,7 +580,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
                 dbContext, order.MedicationConceptId, DateOnly.FromDateTime(now.UtcDateTime), cancellationToken)
             && !await PharmacyAuthorizationGate.IsAuthorizedAsync(dbContext, order.Id, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.Conflict(
+            return Result.Failure<VerificationResultDto>(Error.Conflict(
                 "PharmacyOrder.AuthorizationRequired",
                 "This medicine is restricted or off formulary. Raise an authorization request, or record an emergency override, before verifying it."));
         }
@@ -573,7 +601,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
             if (AntimicrobialStewardshipGate.RequiresAuthorization(level, stewardship.AuthorizationThreshold)
                 && !await PharmacyAuthorizationGate.IsAuthorizedAsync(dbContext, order.Id, cancellationToken))
             {
-                return Result.Failure<Guid>(Error.Conflict(
+                return Result.Failure<VerificationResultDto>(Error.Conflict(
                     "PharmacyOrder.StewardshipAuthorizationRequired",
                     $"This antimicrobial is {level} and this hospital requires stewardship approval at {stewardship.AuthorizationThreshold} and above. "
                     + "Raise an authorization request, or record an emergency override, before verifying it."));
@@ -598,7 +626,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         {
             if (!parameters.StaleOverrideAllowed)
             {
-                return Result.Failure<Guid>(Error.Conflict(
+                return Result.Failure<VerificationResultDto>(Error.Conflict(
                     "PharmacyVerification.ParametersRefused",
                     $"This is a {parameters.RiskClass} order, where a missing or stale parameter cannot be overridden: "
                     + string.Join(" ", parameters.BlockingReasons)
@@ -611,7 +639,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
 
             if (!allowed)
             {
-                return Result.Failure<Guid>(Error.Conflict(
+                return Result.Failure<VerificationResultDto>(Error.Conflict(
                     "PharmacyVerification.ParametersStale",
                     "The patient parameters this medication needs are missing or too old to verify against: "
                     + string.Join(" ", parameters.BlockingReasons)
@@ -646,13 +674,13 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         }
         catch (ArgumentException ex)
         {
-            return Result.Failure<Guid>(Error.Validation("PharmacyVerification.InvalidRequest", ex.Message));
+            return Result.Failure<VerificationResultDto>(Error.Validation("PharmacyVerification.InvalidRequest", ex.Message));
         }
 
         var issueResult = await BuildIssuesAsync(
             verification.Id, request.Issues, pharmacistId, now, governedRules, cancellationToken);
         if (issueResult.IsFailure)
-            return Result.Failure<Guid>(issueResult.FirstError);
+            return Result.Failure<VerificationResultDto>(issueResult.FirstError);
 
         var issues = issueResult.Value;
 
@@ -704,7 +732,7 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         if (await AfterHoursStamp.RequiresReasonAsync(dbContext, order.PharmacyLocationId, now, cancellationToken)
             && request.AfterHoursReasonItemId is null)
         {
-            return Result.Failure<Guid>(Error.Validation(
+            return Result.Failure<VerificationResultDto>(Error.Validation(
                 "PharmacyVerification.AfterHoursReasonRequired",
                 "This location is closed and requires a coded reason for working out of hours."));
         }
@@ -719,14 +747,21 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         // A verified order claims its stock when policy says so (spec §8.1; HIS-074), inside the
         // same transaction as the signature; a rejection gives any earlier hold back. Neither can
         // fail the verification: a hold that cannot be placed is simply not placed.
+        PharmacyReservationOutcome? reservation = null;
+
         if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
-            await reservations.ReserveForVerifiedOrderAsync(order, cancellationToken);
+            reservation = await reservations.ReserveForVerifiedOrderAsync(order, cancellationToken);
         else if (request.Outcome is VerificationOutcome.NotVerified)
             await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(verification.Id);
+        return Result.Success(new VerificationResultDto(
+            verification.Id,
+            reservation is null
+                ? null
+                : new VerificationReservationDto(
+                    reservation.Reserved, reservation.ReservationId, reservation.StockQuantity, reservation.Reason)));
     }
 
     /// <summary>

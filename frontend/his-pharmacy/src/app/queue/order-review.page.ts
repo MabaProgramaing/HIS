@@ -45,6 +45,7 @@ import {
   VerificationIssueInput,
   VerificationIssueSeverity,
   VerificationIssueType,
+  VerificationReservation,
   VerificationOutcome,
   PatientParameter,
 } from './queue.models';
@@ -709,6 +710,21 @@ interface IssueRow {
 
                 @if (verifyError(); as message) {
                   <p-message severity="error" [closable]="false">{{ message }}</p-message>
+                }
+
+                <!--
+                  What the signature did to the stock (spec §8.1; HIS-109). Never an error: a hold
+                  that could not be placed does not fail the verification, and saying so here is the
+                  difference between a pharmacist knowing now and finding out at the shelf.
+                -->
+                @if (reservationOutcome(); as reservation) {
+                  <p-message [severity]="reservation.held ? 'success' : 'info'" [closable]="false">
+                    @if (reservation.held) {
+                      {{ 'review.stockHeld' | translate: { quantity: reservation.heldStockQuantity } }}
+                    } @else {
+                      {{ 'review.stockNotHeld' | translate: { reason: reservation.reason } }}
+                    }
+                  </p-message>
                 }
 
                 <div class="review__actions">
@@ -1667,6 +1683,9 @@ export class OrderReviewPage {
   protected readonly verifying = signal(false);
   protected readonly dispensing = signal(false);
   protected readonly verifyError = signal<string | null>(null);
+
+  /** What the last verification did to the stock (HIS-109); null until one is signed. */
+  protected readonly reservationOutcome = signal<VerificationReservation | null>(null);
   protected readonly dispenseError = signal<string | null>(null);
   protected readonly clarifyVisible = signal(false);
   protected readonly answerVisible = signal(false);
@@ -2215,8 +2234,12 @@ export class OrderReviewPage {
         crypto.randomUUID(),
       )
       .subscribe({
-        next: () => {
+        next: (result) => {
           this.toastService.success(this.translate.instant('review.verifiedToast'));
+
+          // What the hold did (HIS-109). Verification never fails for want of stock, so a refused
+          // hold is not an error -- but a pharmacist who is not told finds out at the shelf.
+          this.reservationOutcome.set(result.reservation);
           this.verifying.set(false);
           this.issues.set([]);
           this.staleOverrideReason.set(null);

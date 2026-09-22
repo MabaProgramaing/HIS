@@ -135,7 +135,7 @@ public class CdsGovernanceTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         var evaluations = await EvaluationsHandler().Handle(
-            new VerificationRuleEvaluationsQuery(verified.Value), CancellationToken.None);
+            new VerificationRuleEvaluationsQuery(verified.Value.Id), CancellationToken.None);
 
         var evaluation = Assert.Single(evaluations.Value);
         Assert.Equal(CdsRuleKind.Interaction, evaluation.Kind);
@@ -149,7 +149,7 @@ public class CdsGovernanceTests : IDisposable
         Assert.True(evaluation.WasInterruptive);
 
         var verification = await _fixture.DbContext.PharmacyVerifications.AsNoTracking()
-            .SingleAsync(v => v.Id == verified.Value);
+            .SingleAsync(v => v.Id == verified.Value.Id);
 
         Assert.False(verification.DecisionSupportDegraded);
         Assert.Equal("7", verification.KnowledgeSourceVersion);
@@ -168,7 +168,7 @@ public class CdsGovernanceTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         var verification = await _fixture.DbContext.PharmacyVerifications.AsNoTracking()
-            .SingleAsync(v => v.Id == verified.Value);
+            .SingleAsync(v => v.Id == verified.Value.Id);
 
         Assert.True(verification.DecisionSupportDegraded);
         Assert.Contains("did not answer", verification.DegradedReason);
@@ -184,7 +184,7 @@ public class CdsGovernanceTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         Assert.False((await _fixture.DbContext.PharmacyVerifications.AsNoTracking()
-            .SingleAsync(v => v.Id == clean.Value)).DecisionSupportDegraded);
+            .SingleAsync(v => v.Id == clean.Value.Id)).DecisionSupportDegraded);
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public class CdsGovernanceTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         var issue = await _fixture.DbContext.VerificationIssues.AsNoTracking()
-            .SingleAsync(i => i.PharmacyVerificationId == accepted.Value);
+            .SingleAsync(i => i.PharmacyVerificationId == accepted.Value.Id);
 
         // Stored at the governed severity, with the rule that governed it named.
         Assert.Equal(VerificationIssueSeverity.Contraindicated, issue.Severity);

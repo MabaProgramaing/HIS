@@ -3,6 +3,55 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-109 · Verification says what it did to the stock · 2026-09-22
+
+- **One discarded return value was the whole defect.** `VerificationFeature.cs` called
+  `ReserveForVerifiedOrderAsync(order, …)` and threw the result away, so a pharmacist signed an order
+  and was told nothing about whether its stock had been claimed — and found out at the shelf. The
+  outcome type already carried everything needed; nothing had to be invented.
+- **The rule that must not change, and did not:** verification **never fails for want of stock**. A
+  hold that cannot be placed is reported as not placed and the dispense goes on exactly as before.
+  This task makes the outcome visible; it does not make verification stricter. There is a test that
+  the signature stands when the hold is refused.
+- **There is no "held 2 of 3", and the DTO says so.** `StockGateway.ReserveAsync` is all-or-nothing:
+  either the whole quantity is held or none of it is, and the reason names which of about ten
+  specific things stopped it — "No eligible lot to hold at this location" being the nearest thing to
+  a short lot. A partial hold would be a **multi-lot reservation**, which does not exist; the block's
+  example phrasing implied one. Recorded in the DTO's own doc comment so the next reader does not go
+  looking for a feature that was never built.
+- **The screen says which, in plain words.** "Stock held: 3 for this order", or "No stock was held —
+  Policy does not hold stock for this medication at this location. The order is verified; the
+  dispense goes on as before." Rendered as *success* or *info*, never as an error, because it is not
+  one.
+- **The re-size on amendment already worked; what was missing was proof.** Intake releases the
+  superseded version's hold when it supersedes it, and the new version claims its own when somebody
+  verifies it — two halves that existed separately and had never been tested together. The new test
+  drives the arithmetic in between: the first hold is genuinely **released** rather than left
+  occupying the shelf, the second is for the **new** quantity, and the shelf is short by the second
+  only.
+- **A rejected verification reports no hold at all**, rather than reporting a hold of nothing: it
+  gives any earlier hold back, which is a different act from failing to place one.
+
+Backend: `Features/Pharmacy/Verification/VerificationFeature.cs` — new `VerificationReservationDto`
+and `VerificationResultDto`, the command returns the latter instead of a bare `Guid`, and the handler
+keeps the outcome it used to discard. Nothing else changed: the reservation service, its outcome
+type and its ten reasons are all as they were.
+
+Frontend: `queue/queue.models.ts` (`VerificationReservation`, `VerificationResult`),
+`queue/queue.service.ts`, `queue/order-review.page.ts`, en/ar i18n.
+
+Tests: `PharmacyReservationTests` gains four — the outcome when a hold is placed, the outcome and
+the standing signature when it is refused, the empty outcome on a rejection, and the amendment
+re-size end to end. Five existing call sites updated for the richer return type (`.Value` →
+`.Value.Id`).
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors),
+`--filter "FullyQualifiedName~Reservation|FullyQualifiedName~Verify"` **34/34**, the whole
+`GreenLand.Application.Tests` suite **2697/2699**, and
+`nx run-many -t lint test build -p his-pharmacy --configuration=production` green (118 specs). The
+two suite failures are `ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since
+HIS-029) and the known `NotificationCentreTests.Inbox_…` ordering flake.
+
 ## HIS-108 · The ward floor-stock list a pharmacy manager could not edit · 2026-09-22
 
 - **One of the two screens the block asked for already existed, so only the other shipped.** The
