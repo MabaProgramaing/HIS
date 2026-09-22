@@ -3,6 +3,47 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-111 · A shortage appears when the demand appears · 2026-09-22
+
+- **The gap was documented in the code that had it.** `PharmacyStockWorklistProjector`'s own comment:
+  *"Pharmacy orders themselves (the 'open demand' half of a stock-out) are re-checked on the next
+  stock event for the item; a stock-out with no demand yet is not a worklist line until an order
+  arrives and stock moves."* A worklist line needs demand **and** a stock figure, and only Inventory
+  events triggered the check — so **an order written against an already-empty shelf moved nothing**
+  and the shortage stayed invisible until the next unrelated stock event for that item. On a
+  slow-moving medication, days.
+- **The event the block named did not exist.** `PharmacyOrder` raised exactly one domain event
+  (restricted antimicrobials) and nothing for being created or assigned, so
+  `PharmacyOrderQueuedDomainEvent` is new. Scope covers it: "event + projector subscription".
+- **Raised on assignment, not on creation**, because the worklist is per warehouse and an order with
+  no location yet has no shelf to be short in. `AssignToLocation` is the moment an order becomes
+  demand a particular pharmacy can fail to meet. Only a live, open version raises: a superseded
+  version is not demand any more.
+- **It evaluates every item the medication could be filled from**, not only the preferred product's.
+  A pharmacist who is out of the preferred brand and holding an alternative is **not** short, and a
+  worklist that said otherwise would be crying wolf.
+- **No inbox guard, and the test says why.** The evaluator recomputes a worklist entry's state rather
+  than applying a delta, so a redelivered event lands on the same row —the same reasoning the
+  Inventory-side projector already records for itself. `TheSameQueuedEventTwice_LeavesOneLine` pins
+  it.
+- **An order with no medication touches nothing.** It cannot be short of anything in particular and
+  belongs on the unmapped list, which is a different list.
+
+Backend: new `PharmacyOrderQueuedDomainEvent` in `Domain/Events/Pharmacy/PharmacyDomainEvents.cs`;
+`Domain/Entities/Pharmacy/PharmacyOrder.cs` (`AssignToLocation` raises it);
+`Features/Pharmacy/Stock/PharmacyWorklistFeature.cs` (new `PharmacyOrderStockWorklistProjector`).
+**No migration** — an event and a subscription, no schema.
+
+Tests: `PharmacyWorklistTests` gains three — the stock-out opening with no stock event at all, the
+duplicate event leaving one line, and the unmapped order touching nothing. The existing
+`StockOut_NeedsOpenDemand_AndCountsIt` still documents the Inventory-side path, unchanged.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors),
+`--filter "FullyQualifiedName~PharmacyWorklist"` **8/8**, and the whole
+`GreenLand.Application.Tests` suite **2706/2708** — the two are
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since HIS-029) and the known
+`NotificationCentreTests.Inbox_…` ordering flake.
+
 ## HIS-110 · A pharmacy quantity says what it counts · 2026-09-22
 
 - **The assumption this ends.** `PharmacyOrder.RequestedQuantity` was documented as "in dispensing

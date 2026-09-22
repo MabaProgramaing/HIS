@@ -3,6 +3,37 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Events.Pharmacy;
 
 /// <summary>
+/// An order has both a medication and a pharmacy to fill it from, which is the moment it becomes
+/// demand somebody can be short of (spec §9; HIS-111).
+///
+/// <para>
+/// The stock worklist is the "what is this pharmacy short of" list, and it is driven by Inventory
+/// events. That leaves one gap, which the projector's own comment named: a stock-out only becomes a
+/// worklist line when an order arrives <em>and</em> stock moves. If the shelf is already empty when
+/// the order is written, nothing moves, and the shortage stays invisible until the next unrelated
+/// stock event for that item — which could be days.
+/// </para>
+///
+/// <para>
+/// Raised on assignment rather than on creation because the worklist is per warehouse, and an order
+/// with no location yet has no warehouse to be short in.
+/// </para>
+/// </summary>
+public sealed class PharmacyOrderQueuedDomainEvent(
+    Guid pharmacyOrderId,
+    Guid? medicationConceptId,
+    Guid pharmacyLocationId) : IDomainEvent
+{
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// Raised once per finalized dispense (spec §49.2 <c>Pharmacy.Dispense.Finalized</c>). Header-level:
 /// the chargeable detail rides on <see cref="DispenseLineChargedDomainEvent"/>, one per line, because
 /// Billing dedupes charges by the line that produced them (§41).

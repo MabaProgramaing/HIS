@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Application.Features.Pharmacy.Stock;
@@ -7,6 +8,7 @@ using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
+using GreenLand.Domain.Events.Pharmacy;
 using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,6 +34,21 @@ public class PharmacyWorklistTests : IDisposable
             _cache, _fixture.DbContext, _fixture.UnitOfWork, NullLogger<PharmacyStockWorklistProjector>.Instance);
 
     private PharmacyWorklistsQueryHandler Query() => new(_fixture.DbContext, _clock);
+
+    private PharmacyOrderStockWorklistProjector OrderProjector() =>
+        new(
+            new PharmacyStockWorklistEvaluator(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions())),
+            _cache, _fixture.DbContext, _fixture.UnitOfWork, NullLogger<PharmacyOrderStockWorklistProjector>.Instance);
+
+    private async Task QueueAsync(Guid orderId, Guid conceptId, Guid locationId)
+    {
+        await OrderProjector().Handle(
+            new DomainEventNotification<PharmacyOrderQueuedDomainEvent>(
+                new PharmacyOrderQueuedDomainEvent(orderId, conceptId, locationId)),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
 
     [Fact]
     public async Task LowStock_OpensOnAStockEvent_WhenAvailableIsAtTheReorderPoint_AndResolvesWhenAReceiptLiftsIt()
@@ -93,6 +110,70 @@ public class PharmacyWorklistTests : IDisposable
         // Counts by kind, for the tiles.
         var counts = await new PharmacyWorklistCountsQueryHandler(_fixture.DbContext).Handle(new PharmacyWorklistCountsQuery(), CancellationToken.None);
         Assert.Equal(new PharmacyWorklistCountsDto(0, 0, 1), counts.Value);
+    }
+
+    // ---- Demand arriving on an empty shelf (spec §9; HIS-111) ----------------------------------
+    //
+    // A worklist line needs demand AND a stock figure, and the Inventory-side projector only runs
+    // when stock moves. An order written against an already-empty shelf moves nothing, so the
+    // shortage stayed invisible until the next unrelated stock event for that item — on a
+    // slow-moving medication, days.
+
+    [Fact]
+    public async Task AnOrderOnAnEmptyShelf_OpensTheStockOut_WithoutWaitingForStockToMove()
+    {
+        var world = await BuildWorldAsync();
+        await _fixture.DbContext.SaveChangesAsync();
+
+        // The shelf is empty and nothing has moved: no line yet, and no stock event is coming.
+        Assert.Empty((await Query().Handle(new PharmacyWorklistsQuery(PharmacyStockWorklistKind.StockOut), CancellationToken.None)).Value);
+
+        await AddOpenOrderAsync(world, world.LocationA, requestedQuantity: 30m);
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().FirstAsync();
+
+        await QueueAsync(order.Id, world.ConceptId, world.LocationA);
+
+        var line = Assert.Single((await Query().Handle(new PharmacyWorklistsQuery(PharmacyStockWorklistKind.StockOut), CancellationToken.None)).Value);
+
+        Assert.Equal(0m, line.AvailableQuantity);
+        Assert.Equal(1, line.OpenDemandCount);
+        Assert.Equal(30m, line.OpenDemandQuantity);
+    }
+
+    [Fact]
+    public async Task TheSameQueuedEventTwice_LeavesOneLine()
+    {
+        var world = await BuildWorldAsync();
+        await _fixture.DbContext.SaveChangesAsync();
+
+        await AddOpenOrderAsync(world, world.LocationA, requestedQuantity: 30m);
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().FirstAsync();
+
+        await QueueAsync(order.Id, world.ConceptId, world.LocationA);
+        await QueueAsync(order.Id, world.ConceptId, world.LocationA);
+
+        // No inbox guard, and none needed: the evaluator recomputes the entry rather than applying a
+        // delta, so a redelivered event lands on the same row.
+        var line = Assert.Single((await Query().Handle(new PharmacyWorklistsQuery(PharmacyStockWorklistKind.StockOut), CancellationToken.None)).Value);
+        Assert.Equal(1, line.OpenDemandCount);
+    }
+
+    [Fact]
+    public async Task AQueuedOrderWithNoMedication_TouchesNothing()
+    {
+        var world = await BuildWorldAsync();
+        await _fixture.DbContext.SaveChangesAsync();
+
+        await AddOpenOrderAsync(world, world.LocationA, requestedQuantity: 30m);
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().FirstAsync();
+
+        // An unmapped order cannot be short of anything in particular; it belongs to a different list.
+        await OrderProjector().Handle(
+            new DomainEventNotification<PharmacyOrderQueuedDomainEvent>(
+                new PharmacyOrderQueuedDomainEvent(order.Id, null, world.LocationA)),
+            CancellationToken.None);
+
+        Assert.Empty((await Query().Handle(new PharmacyWorklistsQuery(PharmacyStockWorklistKind.StockOut), CancellationToken.None)).Value);
     }
 
     [Fact]

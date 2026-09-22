@@ -312,7 +312,20 @@ public sealed class PharmacyOrder : AuditableEntity
         MedicationConceptId = medicationConceptId;
     }
 
-    public void AssignToLocation(Guid pharmacyLocationId) => PharmacyLocationId = pharmacyLocationId;
+    /// <summary>
+    /// Sends the order to the pharmacy that will fill it. This is where an order becomes demand a
+    /// particular shelf can be short of, so it is also where the stock worklist is told (HIS-111).
+    /// </summary>
+    public void AssignToLocation(Guid pharmacyLocationId)
+    {
+        PharmacyLocationId = pharmacyLocationId;
+
+        // Only a live version raises: a superseded one is not demand any more, and re-assigning the
+        // same order raises again on purpose -- the evaluator recomputes rather than accumulates, so
+        // a second look is free and a missed one is a shortage nobody sees.
+        if (IsCurrentVersion && !IsClosed)
+            AddDomainEvent(new PharmacyOrderQueuedDomainEvent(Id, MedicationConceptId, pharmacyLocationId));
+    }
 
     /// <summary>
     /// The rule that chose this order's location, and why, in words (spec §4; HIS-091). A pharmacist

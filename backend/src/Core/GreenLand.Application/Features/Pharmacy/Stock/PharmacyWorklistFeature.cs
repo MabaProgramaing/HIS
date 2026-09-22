@@ -6,8 +6,10 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Application.Features.Pharmacy.Orders;
 using GreenLand.Application.Features.Pharmacy.Verification;
+using GreenLand.Application.Common.Events;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
+using GreenLand.Domain.Events.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -450,5 +452,78 @@ public sealed class PharmacyStockWorklistProjector(
         }
 
         return ids;
+    }
+}
+
+/// <summary>
+/// The other half of a stock-out (spec §9; HIS-111).
+///
+/// <para>
+/// <see cref="PharmacyStockWorklistProjector"/> keeps the worklists current from Inventory events,
+/// and its own comment named what that leaves out: a worklist line needs demand <em>and</em> a stock
+/// figure, so a stock-out only appeared when an order existed and stock moved. An order written
+/// against an already-empty shelf moves nothing, so the shortage stayed invisible until the next
+/// unrelated stock event for that item — which on a slow-moving medication could be days.
+/// </para>
+///
+/// <para>
+/// This subscribes to the order side. The same evaluator runs, over the item the order would be
+/// filled from and the warehouse of the pharmacy it was sent to, so the entry appears when the
+/// demand appears.
+/// </para>
+///
+/// <para>
+/// <b>No inbox guard, deliberately.</b> The evaluator recomputes a worklist entry's state rather
+/// than applying a delta, so a redelivered event produces the same row — the same reasoning the
+/// Inventory-side projector records for itself.
+/// </para>
+/// </summary>
+public sealed class PharmacyOrderStockWorklistProjector(
+    IPharmacyStockWorklistEvaluator evaluator,
+    IPharmacyAvailabilityCache cache,
+    IApplicationDbContext dbContext,
+    IUnitOfWork unitOfWork,
+    ILogger<PharmacyOrderStockWorklistProjector> logger)
+    : INotificationHandler<DomainEventNotification<PharmacyOrderQueuedDomainEvent>>
+{
+    public async Task Handle(
+        DomainEventNotification<PharmacyOrderQueuedDomainEvent> notification, CancellationToken cancellationToken)
+    {
+        var queued = notification.DomainEvent;
+
+        // An order with no medication cannot be short of anything in particular; it sits on the
+        // unmapped worklist until somebody maps it, which is a different list.
+        if (queued.MedicationConceptId is not { } conceptId)
+            return;
+
+        var warehouseId = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == queued.PharmacyLocationId)
+            .Select(l => (Guid?)l.WarehouseId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (warehouseId is not { } warehouse)
+        {
+            logger.LogDebug(
+                "Pharmacy order {OrderId} was queued at location {LocationId}, which has no warehouse; worklists unchanged.",
+                queued.PharmacyOrderId, queued.PharmacyLocationId);
+            return;
+        }
+
+        // Every item this medication could be filled from, not only the preferred product: the
+        // shortage is of the medication, and a pharmacist who is out of the preferred brand and
+        // holding an alternative is not short.
+        var itemIds = await dbContext.MedicationProducts.AsNoTracking()
+            .Where(p => p.MedicationConceptId == conceptId && p.IsActive)
+            .Select(p => p.InventoryItemId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        if (itemIds.Count == 0)
+            return;
+
+        cache.Invalidate();
+
+        await evaluator.EvaluateAsync(itemIds, [warehouse], cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
