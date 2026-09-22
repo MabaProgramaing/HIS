@@ -362,7 +362,7 @@ export class JournalEntryListPage {
         this.toastService.success('Journal entry approved.');
         this.loadEntries();
       },
-      error: () => this.toastService.error('Failed to approve journal entry.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to approve journal entry.'),
     });
   }
 
