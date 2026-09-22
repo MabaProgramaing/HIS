@@ -3,6 +3,62 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-116 · A statement a regulator can check · 2026-09-22
+
+- **One correction to the block's premise, verified before building.** It says HIS-090 "adds the
+  matrix, not the reporting" — but a register **export already existed**, with an access record
+  capturing who, what range, what format and how many rows. What was genuinely missing is the three
+  things that make it *reportable*: a **hash**, a **statement that ties opening to closing**, and a
+  **mismatch against Inventory**.
+- **A row count says two exports were the same size; a digest says they were the same export.**
+  `ControlledAccessRecord` gains `ContentHash` — SHA-256 over the canonical rows, culture-invariant,
+  ordered, and **carrying no generation timestamp**, so re-running the same period for the same data
+  reproduces it. That is the whole meaning of "re-derivable", and there is a test that exports twice
+  three days apart and asserts the digests match, and another that changes one entry and asserts they
+  do not.
+- **The opening balance is derived, never stored.** Everything before the window, signed by entry
+  type. A stored opening would only ever be right for the periods somebody thought of in advance; a
+  derived one lets any period be produced at any time.
+- **The columns are kept apart rather than netted.** A line with 40 received and 40 wasted is not the
+  same fact as a line with nothing moving, and a regulator is asking about exactly that difference.
+  The statement still restates its own arithmetic — opening + inbound − outbound + adjustments =
+  closing — and a test asserts it the way a regulator would check it.
+- **Adjustments are summed signed.** A reversal and a count adjustment can go either way, and a
+  statement reporting their absolute value would not close.
+- **A disagreement with Inventory is listed, never netted.** Silently correcting the register to match
+  the shelf is how a diversion becomes a rounding difference. Both numbers and the difference are
+  reported, with different guidance each way: the register holding **more** than the shelf calls for a
+  count and an investigation; the shelf holding more says **find the movement** rather than adjust the
+  register. The statement reports itself as not reconciled and the page says it cannot be filed.
+- **The mismatches travel inside the exported content**, not in a separate file. An export that
+  dropped them would be a clean-looking document the register does not support.
+- **Per schedule, because a regulator asks for Schedule II and not for "everything at this
+  location".** The category lives on the medication concept, so the narrowing happens where the
+  concept is known rather than in the entry query.
+
+Backend: new `Features/Pharmacy/ControlledDrugs/ControlledPeriodStatementFeature.cs` (the statement
+query, the export command, a shared builder so both produce identical arithmetic, and a canonical
+renderer that is what gets hashed); `ControlledAccessRecord` gains `ContentHash` and
+`ControlledCategoryItemId`; two endpoints on `ControlledCustodyController`. Migration
+`AddControlledExportHash`.
+
+Frontend: new `controlled/controlled-statement.page` at `/controlled/statement` with a nav entry
+beside the custody chain; `controlled.models.ts` and `controlled.service.ts` gain the statement types
+and calls; en/ar strings. The digest is **shown** rather than hidden — a person filing the statement
+needs to be able to quote it.
+
+Tests: new `ControlledPeriodStatementTests` — eleven, covering the arithmetic closing with entries on
+both sides of the window, signed adjustments, a period with no movement carrying its opening through,
+the schedule narrowing, both directions of mismatch, a reconciled statement, the export record's
+fields, the digest reproducing across two runs, a different digest for different data, and the
+mismatches appearing in the exported content.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Controlled"` **48/48** (37 before this task), the whole
+`GreenLand.Application.Tests` suite **2771/2772** (the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029), and
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
 ## HIS-115 · Dispatched is not done · 2026-09-22
 
 - **The contract is the deliverable, and it deliberately guesses at no protocol.**

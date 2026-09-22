@@ -89,6 +89,8 @@ export class PharmacyNavComponent {
     { key: 'nav.cleanRoom', icon: 'pi-cloud', routerLink: '/clean-room' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
     { key: 'nav.custody', icon: 'pi-lock', routerLink: '/controlled/custody' },
+    // The legally required period statement (HIS-116), beside the custody chain it reports on.
+    { key: 'nav.controlledStatement', icon: 'pi-file-check', routerLink: '/controlled/statement' },
     { key: 'nav.reconciliation', icon: 'pi-sync', routerLink: '/reconciliation' },
     { key: 'nav.discharge', icon: 'pi-sign-out', routerLink: '/discharge' },
     { key: 'nav.doses', icon: 'pi-inbox', routerLink: '/doses' },

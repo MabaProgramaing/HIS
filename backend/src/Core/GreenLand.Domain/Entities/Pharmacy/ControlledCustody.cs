@@ -324,6 +324,21 @@ public sealed class ControlledAccessRecord : AuditableEntity
 
     public string? Format { get; private set; }
 
+    /// <summary>
+    /// A SHA-256 over the exported content (spec §22; HIS-116). A row count says two exports were the
+    /// same size; a hash says they were the same export. When a regulator produces a file and asks
+    /// whether it is the one this system issued, this is the only field that can answer — and
+    /// re-running the same period reproduces it, because the digest is taken over the canonical rows
+    /// rather than over a rendering.
+    /// </summary>
+    public string? ContentHash { get; private set; }
+
+    /// <summary>
+    /// Which schedule the export covered, when it was narrowed to one ("controlled-category"
+    /// catalog). A regulator asks for Schedule II, not for "everything at this location".
+    /// </summary>
+    public Guid? ControlledCategoryItemId { get; private set; }
+
     private ControlledAccessRecord()
     {
     }
@@ -337,7 +352,9 @@ public sealed class ControlledAccessRecord : AuditableEntity
         DateTimeOffset? fromDate = null,
         DateTimeOffset? toDate = null,
         int rowCount = 0,
-        string? format = null)
+        string? format = null,
+        string? contentHash = null,
+        Guid? controlledCategoryItemId = null)
     {
         if (userId == Guid.Empty)
             throw new ArgumentException("An accessing user is required.", nameof(userId));
@@ -353,6 +370,8 @@ public sealed class ControlledAccessRecord : AuditableEntity
             ToDate = toDate,
             RowCount = rowCount < 0 ? 0 : rowCount,
             Format = string.IsNullOrWhiteSpace(format) ? null : format.Trim(),
+            ContentHash = string.IsNullOrWhiteSpace(contentHash) ? null : contentHash.Trim(),
+            ControlledCategoryItemId = controlledCategoryItemId,
         };
     }
 }

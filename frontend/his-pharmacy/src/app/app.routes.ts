@@ -212,6 +212,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./routing/routing.page').then((m) => m.RoutingPage),
       },
       {
+        path: 'controlled/statement',
+        loadComponent: () =>
+          import('./controlled/controlled-statement.page').then((m) => m.ControlledStatementPage),
+      },
+      {
         path: 'controlled/custody',
         loadComponent: () =>
           import('./controlled/controlled-custody.page').then((m) => m.ControlledCustodyPage),

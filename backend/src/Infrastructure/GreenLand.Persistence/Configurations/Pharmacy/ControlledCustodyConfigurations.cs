@@ -74,13 +74,20 @@ public sealed class ControlledAccessRecordConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.AccessedAt).IsRequired();
         builder.Property(x => x.RowCount).IsRequired();
         builder.Property(x => x.Format).HasMaxLength(16);
+        // 64 hex characters of SHA-256 (HIS-116). Fixed length, so a truncated digest cannot be
+        // mistaken for a short one.
+        builder.Property(x => x.ContentHash).HasMaxLength(64);
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PharmacyLocation>().WithMany().HasForeignKey(x => x.PharmacyLocationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.ControlledCategoryItemId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.Kind, x.AccessedAt });
+        // "Has this exact file been issued before?" is the question a regulator asks.
+        builder.HasIndex(x => x.ContentHash);
         builder.HasIndex(x => x.PatientId);
         builder.HasIndex(x => x.UserId);
     }

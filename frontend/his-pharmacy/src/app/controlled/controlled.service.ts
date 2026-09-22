@@ -12,7 +12,9 @@ import {
   ControlledDiscrepancyStatus,
   ControlledReconciliation,
   ControlledRegister,
+  ControlledPeriodStatement,
   ControlledRegisterExport,
+  ControlledStatementExport,
   GrantControlledAuthorizationRequest,
   RecordReconciliationRequest,
 } from './controlled.models';
@@ -131,6 +133,44 @@ export class ControlledDrugService {
       witnessUserId,
       methodItemId,
       certificateReference,
+    });
+  }
+
+  /**
+   * The legally required period statement (spec §22; HIS-116). A GET: producing it on screen is not
+   * an export, and only an export is recorded.
+   */
+  periodStatement(
+    pharmacyLocationId: string,
+    periodStart: string,
+    periodEnd: string,
+    controlledCategoryItemId: string | null = null,
+  ): Observable<ControlledPeriodStatement> {
+    return this.apiClient.get<ControlledPeriodStatement>('/pharmacy/controlled/statement', {
+      pharmacyLocationId,
+      periodStart,
+      periodEnd,
+      controlledCategoryItemId: controlledCategoryItemId ?? undefined,
+    });
+  }
+
+  /**
+   * Sends the statement out of the building. Records who, what range, what format and a SHA-256 of
+   * the content — re-running the same period reproduces the digest.
+   */
+  exportPeriodStatement(
+    pharmacyLocationId: string,
+    periodStart: string,
+    periodEnd: string,
+    controlledCategoryItemId: string | null = null,
+    format = 'CSV',
+  ): Observable<ControlledStatementExport> {
+    return this.apiClient.post<ControlledStatementExport>('/pharmacy/controlled/statement/export', {
+      pharmacyLocationId,
+      periodStart,
+      periodEnd,
+      controlledCategoryItemId,
+      format,
     });
   }
 

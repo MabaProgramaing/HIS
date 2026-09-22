@@ -87,6 +87,39 @@ public sealed class ControlledCustodyController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// The legally required period statement: opening, movements and closing per product, with any
+    /// disagreement between the register and Inventory listed rather than netted away. Narrow it to
+    /// one schedule with <c>controlledCategoryItemId</c>.
+    /// </summary>
+    [HttpGet("statement")]
+    public async Task<IActionResult> Statement(
+        [FromQuery] Guid pharmacyLocationId,
+        [FromQuery] DateTimeOffset periodStart,
+        [FromQuery] DateTimeOffset periodEnd,
+        [FromQuery] Guid? controlledCategoryItemId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(
+            new ControlledPeriodStatementQuery(pharmacyLocationId, periodStart, periodEnd, controlledCategoryItemId),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Sends the period statement out of the building. Records who, what range, what format and a
+    /// SHA-256 of the content — re-running the same period reproduces the same digest, which is what
+    /// makes an export re-derivable.
+    /// </summary>
+    [HttpPost("statement/export")]
+    public async Task<IActionResult> ExportStatement(
+        ExportControlledPeriodStatementCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>A patient's controlled history. Reading it is recorded.</summary>
     [HttpGet("patients/{patientId:guid}/history")]
     public async Task<IActionResult> PatientHistory(Guid patientId, CancellationToken cancellationToken)

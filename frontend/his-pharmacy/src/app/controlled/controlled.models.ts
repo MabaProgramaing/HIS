@@ -207,6 +207,62 @@ export interface ControlledAccessRecord {
   format: string | null;
 }
 
+/** One product's movements over the period, and the arithmetic that has to close (spec §22; HIS-116). */
+export interface ControlledStatementLine {
+  medicationConceptId: string;
+  medicationName: string;
+  medicationProductId: string;
+  productName: string;
+  controlledCategoryItemId: string | null;
+  controlledCategoryName: string | null;
+  openingBalance: number;
+  received: number;
+  returnedIn: number;
+  transferredIn: number;
+  issuedToPatients: number;
+  issuedToWards: number;
+  wasted: number;
+  destroyed: number;
+  transferredOut: number;
+  adjustments: number;
+  closingBalance: number;
+  entryCount: number;
+  totalInbound: number;
+  totalOutbound: number;
+}
+
+/** A register closing Inventory does not agree with. Listed, never netted. */
+export interface ControlledStatementMismatch {
+  medicationProductId: string;
+  productName: string;
+  inventoryItemId: string;
+  registerClosingBalance: number;
+  inventoryOnHand: number;
+  difference: number;
+  explanation: string;
+}
+
+export interface ControlledPeriodStatement {
+  pharmacyLocationId: string;
+  pharmacyLocationName: string;
+  controlledCategoryItemId: string | null;
+  controlledCategoryName: string | null;
+  periodStart: string;
+  periodEnd: string;
+  generatedAt: string;
+  lines: ControlledStatementLine[];
+  mismatches: ControlledStatementMismatch[];
+  isReconciled: boolean;
+}
+
+/** What left the building, and the digest that identifies it. */
+export interface ControlledStatementExport {
+  statement: ControlledPeriodStatement;
+  format: string;
+  contentHash: string;
+  content: string;
+}
+
 export interface ControlledRegisterExport {
   pharmacyLocationId: string;
   periodStart: string;

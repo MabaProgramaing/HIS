@@ -83,7 +83,8 @@
     "counterPolicies": "At the counter",
     "floorStockLists": "Ward floor-stock lists",
     "cleanRoom": "Clean room",
-    "protocols": "Chemo regimens"
+    "protocols": "Chemo regimens",
+    "controlledStatement": "CD statement"
   },
   "navGroup": {
     "overview": "Overview",
@@ -2811,5 +2812,43 @@
     "secondCheckToast": "Confirmed.",
     "placeError": "The order could not be placed in that regimen.",
     "deviationError": "That could not be recorded."
+  },
+  "statement": {
+    "title": "Controlled-drug period statement",
+    "subtitle": "Opening, movements and closing for a period, per schedule. A disagreement with Inventory is listed, never netted away.",
+    "location": "Location",
+    "selectLocation": "Select a location",
+    "periodStart": "Period start",
+    "periodEnd": "Period end",
+    "schedule": "Schedule",
+    "run": "Produce statement",
+    "export": "Export",
+    "none": "Choose a location and a period, then produce the statement.",
+    "noLines": "No controlled movements in this period.",
+    "entries": "entries",
+    "opening": "Opening",
+    "inbound": "In",
+    "outbound": "Out",
+    "adjustments": "Adjustments",
+    "closing": "Closing",
+    "received": "Received",
+    "returned": "Returned",
+    "transferredIn": "Transferred in",
+    "issuedPatients": "To patients",
+    "issuedWards": "To wards",
+    "wasted": "Wasted",
+    "destroyed": "Destroyed",
+    "transferredOut": "Transferred out",
+    "reconciled": "The register and Inventory agree on every line.",
+    "notReconciled": "The register and Inventory disagree. This statement cannot be filed until each difference is explained.",
+    "mismatches": "Unexplained differences",
+    "mismatchesHint": "Listed rather than netted. Adjusting the register to match the shelf is how a diversion becomes a rounding difference.",
+    "register": "Register",
+    "onHand": "On hand",
+    "difference": "Difference",
+    "exported": "Exported. Content digest (SHA-256):",
+    "exportedToast": "The statement was exported and the export recorded.",
+    "loadError": "The statement could not be produced.",
+    "exportError": "The statement could not be exported."
   }
 }

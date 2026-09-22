@@ -83,7 +83,8 @@
     "counterPolicies": "عند الصرف",
     "floorStockLists": "قوائم مخزون الأجنحة",
     "cleanRoom": "الغرفة النظيفة",
-    "protocols": "بروتوكولات الكيماوي"
+    "protocols": "بروتوكولات الكيماوي",
+    "controlledStatement": "بيان المراقبة"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -2811,5 +2812,43 @@
     "secondCheckToast": "تم التأكيد.",
     "placeError": "تعذّر إسناد الطلب إلى ذلك البروتوكول.",
     "deviationError": "تعذّر تسجيل ذلك."
+  },
+  "statement": {
+    "title": "بيان الفترة للأدوية المراقبة",
+    "subtitle": "الرصيد الافتتاحي والحركات والرصيد الختامي لفترة، لكل جدول. أي اختلاف مع المخزون يُسرد ولا يُسوّى.",
+    "location": "الموقع",
+    "selectLocation": "اختر موقعًا",
+    "periodStart": "بداية الفترة",
+    "periodEnd": "نهاية الفترة",
+    "schedule": "الجدول",
+    "run": "إنتاج البيان",
+    "export": "تصدير",
+    "none": "اختر موقعًا وفترة، ثم أنتج البيان.",
+    "noLines": "لا توجد حركات في هذه الفترة.",
+    "entries": "قيد",
+    "opening": "الافتتاحي",
+    "inbound": "وارد",
+    "outbound": "منصرف",
+    "adjustments": "تسويات",
+    "closing": "الختامي",
+    "received": "مستلم",
+    "returned": "مرتجع",
+    "transferredIn": "محوّل وارد",
+    "issuedPatients": "للمرضى",
+    "issuedWards": "للأقسام",
+    "wasted": "مهدور",
+    "destroyed": "مُتلَف",
+    "transferredOut": "محوّل صادر",
+    "reconciled": "السجل والمخزون متطابقان في كل سطر.",
+    "notReconciled": "السجل والمخزون غير متطابقين. لا يُقدّم هذا البيان قبل تفسير كل فرق.",
+    "mismatches": "فروق غير مُفسّرة",
+    "mismatchesHint": "تُسرد ولا تُسوّى. تعديل السجل ليطابق الرف هو كيف يتحوّل التسرّب إلى فرق تقريب.",
+    "register": "السجل",
+    "onHand": "المتوفر",
+    "difference": "الفرق",
+    "exported": "تم التصدير. بصمة المحتوى (SHA-256):",
+    "exportedToast": "تم تصدير البيان وتسجيل عملية التصدير.",
+    "loadError": "تعذّر إنتاج البيان.",
+    "exportError": "تعذّر تصدير البيان."
   }
 }
