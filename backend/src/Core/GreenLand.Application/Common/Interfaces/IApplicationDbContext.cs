@@ -307,7 +307,7 @@ public interface IApplicationDbContext
 
     DbSet<Position> Positions { get; }
 
-    DbSet<Employee> Employees { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.Employee> Employees { get; }
 
     DbSet<EmploymentAssignment> EmploymentAssignments { get; }
 
@@ -553,6 +553,29 @@ public interface IApplicationDbContext
     DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters { get; }
 
     DbSet<ProfitCenter> ProfitCenters { get; }
+
+    DbSet<Company> Companies { get; }
+
+    DbSet<Branch> Branches { get; }
+
+    DbSet<Department> Departments { get; }
+
+    DbSet<Project> Projects { get; }
+
+    DbSet<BusinessUnit> BusinessUnits { get; }
+
+    // Named BillingEmployees, not Employees, because GreenLand.Domain.Entities.Hr.Employee already
+    // claims that DbSet name (see GreenLand.Domain.Entities.Billing.Employee's own doc comment for
+    // why they aren't unified), matching the BillingCostCenters precedent.
+    DbSet<GreenLand.Domain.Entities.Billing.Employee> BillingEmployees { get; }
+
+    DbSet<SalesChannel> SalesChannels { get; }
+
+    DbSet<Region> Regions { get; }
+
+    DbSet<Contract> Contracts { get; }
+
+    DbSet<CustomDimension> CustomDimensions { get; }
 
     DbSet<Customer> Customers { get; }
 

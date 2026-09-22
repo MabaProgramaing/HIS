@@ -112,6 +112,60 @@ internal static class JournalEntryBuilder
                 return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidProfitCenter", "One or more specified profit centers do not exist."));
         }
 
+        // The other ten spec §7 dimensions (Company/Branch/Department/Project/BusinessUnit/Employee/
+        // SalesChannel/Region/Contract/CustomDimension) -- same existence-only check as Cost/Profit
+        // Center above, just table after table rather than one shared helper, since each is its own
+        // reference table with its own DbSet (see IApplicationDbContext's own note on why).
+        var companyIds = lines.Where(l => l.CompanyId is not null).Select(l => l.CompanyId!.Value).Distinct().ToList();
+
+        if (companyIds.Count > 0 && await dbContext.Companies.AsNoTracking().CountAsync(x => companyIds.Contains(x.Id), cancellationToken) != companyIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidCompany", "One or more specified companies do not exist."));
+
+        var branchIds = lines.Where(l => l.BranchId is not null).Select(l => l.BranchId!.Value).Distinct().ToList();
+
+        if (branchIds.Count > 0 && await dbContext.Branches.AsNoTracking().CountAsync(x => branchIds.Contains(x.Id), cancellationToken) != branchIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidBranch", "One or more specified branches do not exist."));
+
+        var departmentIds = lines.Where(l => l.DepartmentId is not null).Select(l => l.DepartmentId!.Value).Distinct().ToList();
+
+        if (departmentIds.Count > 0 && await dbContext.Departments.AsNoTracking().CountAsync(x => departmentIds.Contains(x.Id), cancellationToken) != departmentIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidDepartment", "One or more specified departments do not exist."));
+
+        var projectIds = lines.Where(l => l.ProjectId is not null).Select(l => l.ProjectId!.Value).Distinct().ToList();
+
+        if (projectIds.Count > 0 && await dbContext.Projects.AsNoTracking().CountAsync(x => projectIds.Contains(x.Id), cancellationToken) != projectIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidProject", "One or more specified projects do not exist."));
+
+        var businessUnitIds = lines.Where(l => l.BusinessUnitId is not null).Select(l => l.BusinessUnitId!.Value).Distinct().ToList();
+
+        if (businessUnitIds.Count > 0 && await dbContext.BusinessUnits.AsNoTracking().CountAsync(x => businessUnitIds.Contains(x.Id), cancellationToken) != businessUnitIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidBusinessUnit", "One or more specified business units do not exist."));
+
+        var employeeIds = lines.Where(l => l.EmployeeId is not null).Select(l => l.EmployeeId!.Value).Distinct().ToList();
+
+        if (employeeIds.Count > 0 && await dbContext.BillingEmployees.AsNoTracking().CountAsync(x => employeeIds.Contains(x.Id), cancellationToken) != employeeIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidEmployee", "One or more specified employees do not exist."));
+
+        var salesChannelIds = lines.Where(l => l.SalesChannelId is not null).Select(l => l.SalesChannelId!.Value).Distinct().ToList();
+
+        if (salesChannelIds.Count > 0 && await dbContext.SalesChannels.AsNoTracking().CountAsync(x => salesChannelIds.Contains(x.Id), cancellationToken) != salesChannelIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidSalesChannel", "One or more specified sales channels do not exist."));
+
+        var regionIds = lines.Where(l => l.RegionId is not null).Select(l => l.RegionId!.Value).Distinct().ToList();
+
+        if (regionIds.Count > 0 && await dbContext.Regions.AsNoTracking().CountAsync(x => regionIds.Contains(x.Id), cancellationToken) != regionIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidRegion", "One or more specified regions do not exist."));
+
+        var contractIds = lines.Where(l => l.ContractId is not null).Select(l => l.ContractId!.Value).Distinct().ToList();
+
+        if (contractIds.Count > 0 && await dbContext.Contracts.AsNoTracking().CountAsync(x => contractIds.Contains(x.Id), cancellationToken) != contractIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidContract", "One or more specified contracts do not exist."));
+
+        var customDimensionIds = lines.Where(l => l.CustomDimensionId is not null).Select(l => l.CustomDimensionId!.Value).Distinct().ToList();
+
+        if (customDimensionIds.Count > 0 && await dbContext.CustomDimensions.AsNoTracking().CountAsync(x => customDimensionIds.Contains(x.Id), cancellationToken) != customDimensionIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidCustomDimension", "One or more specified custom dimension values do not exist."));
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             fiscalPeriodId,
@@ -143,7 +197,17 @@ internal static class JournalEntryBuilder
                     baseCurrencyCreditAmount: baseCredit,
                     line.Description,
                     line.CostCenterId,
-                    line.ProfitCenterId));
+                    line.ProfitCenterId,
+                    line.CompanyId,
+                    line.BranchId,
+                    line.DepartmentId,
+                    line.ProjectId,
+                    line.BusinessUnitId,
+                    line.EmployeeId,
+                    line.SalesChannelId,
+                    line.RegionId,
+                    line.ContractId,
+                    line.CustomDimensionId));
             }
             catch (ArgumentException ex)
             {

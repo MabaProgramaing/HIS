@@ -17,7 +17,27 @@ public sealed record JournalEntryLineDto(
     Guid? CostCenterId,
     string? CostCenterCode,
     Guid? ProfitCenterId,
-    string? ProfitCenterCode);
+    string? ProfitCenterCode,
+    Guid? CompanyId,
+    string? CompanyCode,
+    Guid? BranchId,
+    string? BranchCode,
+    Guid? DepartmentId,
+    string? DepartmentCode,
+    Guid? ProjectId,
+    string? ProjectCode,
+    Guid? BusinessUnitId,
+    string? BusinessUnitCode,
+    Guid? EmployeeId,
+    string? EmployeeCode,
+    Guid? SalesChannelId,
+    string? SalesChannelCode,
+    Guid? RegionId,
+    string? RegionCode,
+    Guid? ContractId,
+    string? ContractCode,
+    Guid? CustomDimensionId,
+    string? CustomDimensionCode);
 
 public sealed record JournalEntryDto(
     Guid Id,

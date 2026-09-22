@@ -13,6 +13,7 @@ public class CreateJournalEntryCommandHandlerTests : IDisposable
     private readonly Guid _postingAccountBId;
     private readonly Guid _headerAccountId;
     private readonly Guid _costCenterId;
+    private readonly Guid _companyId;
 
     public CreateJournalEntryCommandHandlerTests()
     {
@@ -23,12 +24,14 @@ public class CreateJournalEntryCommandHandlerTests : IDisposable
         var accountB = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
         var header = Account.Create("1000", "Assets", AccountType.Asset, isPostingAccount: false);
         var costCenter = CostCenter.Create("CC1", "Operations", null);
+        var company = Company.Create("CO1", "Head Office");
 
         _fixture.DbContext.Currencies.Add(currency);
         _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
         _fixture.DbContext.Accounts.AddRange(accountA, accountB, header);
         _fixture.DbContext.BillingCostCenters.Add(costCenter);
+        _fixture.DbContext.Companies.Add(company);
         _fixture.DbContext.SaveChanges();
 
         _fiscalPeriodId = fiscalPeriod.Id;
@@ -36,14 +39,16 @@ public class CreateJournalEntryCommandHandlerTests : IDisposable
         _postingAccountBId = accountB.Id;
         _headerAccountId = header.Id;
         _costCenterId = costCenter.Id;
+        _companyId = company.Id;
 
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
     private CreateJournalEntryCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
 
-    private static CreateJournalEntryLineInput Line(Guid accountId, decimal debit, decimal credit, string currency = "USD", Guid? costCenterId = null) =>
-        new(accountId, debit, credit, currency, null, costCenterId);
+    private static CreateJournalEntryLineInput Line(
+        Guid accountId, decimal debit, decimal credit, string currency = "USD", Guid? costCenterId = null, Guid? companyId = null) =>
+        new(accountId, debit, credit, currency, null, costCenterId, CompanyId: companyId);
 
     [Fact]
     public async Task Handle_ValidBalancedLines_CreatesDraftEntry()
@@ -133,6 +138,36 @@ public class CreateJournalEntryCommandHandlerTests : IDisposable
 
         var entry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).FirstAsync(e => e.Id == result.Value);
         Assert.Equal(_costCenterId, entry.Lines.Single(l => l.DebitAmount > 0).CostCenterId);
+    }
+
+    /// <summary>Company represents the other ten spec §7 dimensions added alongside Cost/Profit
+    /// Center -- each follows the identical existence-check-then-carry-through path in
+    /// <c>JournalEntryBuilder</c>, so one representative case here plus each dimension's own
+    /// domain/command-handler tests is real coverage without ten near-identical copies of this test.</summary>
+    [Fact]
+    public async Task Handle_InvalidCompany_FailsValidation()
+    {
+        var command = new CreateJournalEntryCommand(_fiscalPeriodId, new DateOnly(2026, 1, 10), null,
+            [Line(_postingAccountAId, 100m, 0m, companyId: Guid.NewGuid()), Line(_postingAccountBId, 0m, 100m)]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("JournalEntry.InvalidCompany", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_ValidCompany_IsCarriedOnLine()
+    {
+        var command = new CreateJournalEntryCommand(_fiscalPeriodId, new DateOnly(2026, 1, 10), null,
+            [Line(_postingAccountAId, 100m, 0m, companyId: _companyId), Line(_postingAccountBId, 0m, 100m)]);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+
+        var entry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).FirstAsync(e => e.Id == result.Value);
+        Assert.Equal(_companyId, entry.Lines.Single(l => l.DebitAmount > 0).CompanyId);
     }
 
     public void Dispose() => _fixture.Dispose();

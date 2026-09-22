@@ -50,7 +50,7 @@ Confirmed by direct codebase inventory:
 | 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 9 tables (6 Step-1 + `ExchangeRates` + `BillingCostCenters` + `ProfitCenters`) migrated (see below) |
 | 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
-| 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
+| 6 | Financial Dimensions | §7, §8, §9 | **Done** — every dimension spec §7 lists now exists and is wired into `JournalEntryLine`, validated, and returned on reads: Cost Center (hierarchical) and Profit Center from before, plus Company, Branch, Department, Project, Business Unit, Employee (Billing's own, distinct from HR's), Sales Channel, Region, Contract and Custom Dimension, each its own reference table with its own admin CRUD (create, activate/deactivate, list) and permission pair, matching the Cost/Profit Center pattern exactly |
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
@@ -3468,6 +3468,56 @@ bound; this closes that gap.
 **Not** part of this slice: per-subscription retention overrides; archiving a pruned delivery elsewhere before it ages
 out of the soft-delete window (nothing currently reads soft-deleted rows, so there is nowhere to archive to yet).
 
+## Vertical slice done end-to-end: The remaining Financial Dimensions (spec §7)
+
+Step 6 shipped with only Cost Center and Profit Center built; the other ten dimensions spec §7 lists were
+explicitly deferred. This closes that gap completely.
+
+- **Ten new reference tables, one design decision.** Two designs were considered: one dedicated entity per
+  dimension (matching Cost/Profit Center exactly -- ten tables, ten CRUD verticals, ten admin pages) versus
+  one generic `FinancialDimensionValue` table with a `Type` discriminator and a join table (far fewer files,
+  but a different shape from the two dimensions already shipped). Went with the dedicated-entity design to
+  match the established precedent exactly, at the cost of more files: `Company`, `Branch`, `Department`,
+  `Project`, `BusinessUnit`, `Employee` (Billing's own, distinct from HR's the same way `CostCenter` is kept
+  separate from HR's own -- see that entity's doc comment), `SalesChannel`, `Region`, `Contract`,
+  `CustomDimension` (the spec's own catch-all slot). Each is flat (Code/Name/IsActive, no parent) since only
+  Cost Center is described as hierarchical; each gets its own `Create`/`SetActive`/`List` CQRS trio, controller,
+  and permission pair (`billing:<dimension>:read`/`write`), identical in shape to Cost/Profit Center's own.
+- **`JournalEntryLine`** gained ten more nullable FK columns (`CompanyId`, `BranchId`, ... `CustomDimensionId`),
+  all optional so every existing line/caller keeps working unchanged. `JournalEntryBuilder` validates each the
+  same existence-only way Cost/Profit Center already were (one query per dimension actually referenced, not
+  ten unconditional ones), and `GetJournalEntryByIdQueryHandler`/`JournalEntryDto` resolve and return each
+  one's code the same lookup-by-id way Cost/Profit Center's own codes are resolved.
+- **Naming collisions, resolved the established way.** `Employee` collides with HR's own `Employee` type and
+  `Employee`s `DbSet` name; fixed by fully-qualifying HR's reference in `IApplicationDbContext`/
+  `ApplicationDbContext` (two lines) and aliasing Billing's own to `BillingEmployee` everywhere it's used,
+  the exact pattern `BillingCostCenters`/`BillingSuppliers` already established for the same kind of collision.
+  The route and permission are `dimension-employees`/`billing:dimension-employees:*` to avoid reading as HR's
+  own employee endpoints.
+- **Migration** `AddRemainingFinancialDimensions` (ten `CREATE TABLE`s, ten new nullable FK columns + indexes
+  on `JournalEntryLines`; nothing existing altered).
+- **Verified for real.** 30 new domain tests (three per dimension: starts active, deactivate/reactivate
+  toggles, empty name rejected) and 20 new Application tests (two per dimension: create succeeds, duplicate
+  code conflicts) -- all ten dimensions' own code paths individually covered. `JournalEntryBuilder`'s shared
+  validation/carry-through mechanism itself is covered by two new representative tests using Company (an
+  invalid-id rejection and a valid-id-carried-onto-the-line case) rather than duplicating that same test ten
+  times for a code path that is mechanically identical per dimension. Full Application suite: 2630/2640 (the
+  one pre-existing EMR failure already flagged separately, plus nine Inventory tests that failed only inside
+  the full 2640-test parallel run and passed cleanly -- 53/53 -- when re-run together in isolation, so treated
+  as this run's own resource contention rather than a regression: nothing in this slice touches Inventory
+  code, and the DbContext/permission-seeder changes it does touch are purely additive). No conflict with the
+  already-committed webhook-cleanup or Excel-import work earlier in this session. **Live:** created a real
+  value through all ten new endpoints, then a journal entry with one line tagging all ten at once -- the read
+  back showed every one of the ten codes resolved correctly, the untagged second line showed all ten as null,
+  and posting a line with a nonexistent region id was refused with `JournalEntry.InvalidRegion` before
+  anything was written. All test fixtures (the journal entry, its lines, and all ten seeded dimension values)
+  were deleted afterward.
+
+**Not** part of this slice: hierarchy for any of the new ten (only Cost Center is hierarchical per spec);
+wiring these into Budget scoping, Fixed Asset assignment, or report drill-down beyond the Journal Entry level
+itself -- Budget's own Department/Branch/Project scopes (spec §51, Step 16) are the next natural consumer now
+that the dimensions they need finally exist.
+
 ## Session log
 
 ### 2026-08-25
@@ -5364,4 +5414,10 @@ out of the soft-delete window (nothing currently reads soft-deleted rows, so the
   .VisitReasonSeed_CoversEveryDepartment`, missing seed coverage for INT-MED/GEN-SURG) -- confirmed
   pre-existing (reproduces with none of this session's changes applied) and out of scope for Billing, so it
   was flagged separately rather than fixed here.
+- **Step 6 completed: the remaining ten Financial Dimensions (§7)** -- see "The remaining Financial
+  Dimensions" above. User confirmed the design call (dedicated entity per dimension, matching Cost/Profit
+  Center, over a generic Type-discriminated table) before the ~90-file backend build-out, since it changed
+  the shape of the work by roughly 10x. This is the first of a larger backlog the user asked to work through
+  step by step; Budget's Department/Branch/Project scopes (Step 16) are the immediate next item, now that
+  the dimensions they depend on exist.
 

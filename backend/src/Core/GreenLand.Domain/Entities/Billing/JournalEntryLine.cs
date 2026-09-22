@@ -28,12 +28,36 @@ public sealed class JournalEntryLine : AuditableEntity
 
     public decimal BaseCurrencyCreditAmount { get; private set; }
 
-    /// <summary>Accounting dimensions (spec §7) -- optional so existing lines/callers keep working;
-    /// only Cost Center and Profit Center exist so far (spec §8-9). Company/Branch/Department/
-    /// Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom are not built yet.</summary>
+    /// <summary>Accounting dimensions (spec §7) -- all optional so existing lines/callers keep working.
+    /// Every dimension spec §7 lists now exists as its own reference table (see <see cref="CostCenter"/>,
+    /// <see cref="ProfitCenter"/>, <see cref="Billing.Company"/>, <see cref="Billing.Branch"/>,
+    /// <see cref="Billing.Department"/>, <see cref="Billing.Project"/>, <see cref="Billing.BusinessUnit"/>,
+    /// <see cref="Billing.Employee"/>, <see cref="Billing.SalesChannel"/>, <see cref="Billing.Region"/>,
+    /// <see cref="Billing.Contract"/>, <see cref="Billing.CustomDimension"/>); existence is validated at
+    /// the Application layer (<c>JournalEntryBuilder</c>) the same way Cost/Profit Center already were.</summary>
     public Guid? CostCenterId { get; private set; }
 
     public Guid? ProfitCenterId { get; private set; }
+
+    public Guid? CompanyId { get; private set; }
+
+    public Guid? BranchId { get; private set; }
+
+    public Guid? DepartmentId { get; private set; }
+
+    public Guid? ProjectId { get; private set; }
+
+    public Guid? BusinessUnitId { get; private set; }
+
+    public Guid? EmployeeId { get; private set; }
+
+    public Guid? SalesChannelId { get; private set; }
+
+    public Guid? RegionId { get; private set; }
+
+    public Guid? ContractId { get; private set; }
+
+    public Guid? CustomDimensionId { get; private set; }
 
     private JournalEntryLine()
     {
@@ -49,7 +73,17 @@ public sealed class JournalEntryLine : AuditableEntity
         decimal baseCurrencyCreditAmount,
         string? description = null,
         Guid? costCenterId = null,
-        Guid? profitCenterId = null)
+        Guid? profitCenterId = null,
+        Guid? companyId = null,
+        Guid? branchId = null,
+        Guid? departmentId = null,
+        Guid? projectId = null,
+        Guid? businessUnitId = null,
+        Guid? employeeId = null,
+        Guid? salesChannelId = null,
+        Guid? regionId = null,
+        Guid? contractId = null,
+        Guid? customDimensionId = null)
     {
         if (accountId == Guid.Empty)
             throw new ArgumentException("Account is required.", nameof(accountId));
@@ -80,7 +114,17 @@ public sealed class JournalEntryLine : AuditableEntity
             BaseCurrencyDebitAmount = baseCurrencyDebitAmount,
             BaseCurrencyCreditAmount = baseCurrencyCreditAmount,
             CostCenterId = costCenterId,
-            ProfitCenterId = profitCenterId
+            ProfitCenterId = profitCenterId,
+            CompanyId = companyId,
+            BranchId = branchId,
+            DepartmentId = departmentId,
+            ProjectId = projectId,
+            BusinessUnitId = businessUnitId,
+            EmployeeId = employeeId,
+            SalesChannelId = salesChannelId,
+            RegionId = regionId,
+            ContractId = contractId,
+            CustomDimensionId = customDimensionId
         };
     }
 

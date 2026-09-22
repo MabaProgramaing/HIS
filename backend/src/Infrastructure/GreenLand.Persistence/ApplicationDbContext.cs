@@ -311,7 +311,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Position> Positions => Set<Position>();
 
-    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<GreenLand.Domain.Entities.Hr.Employee> Employees => Set<GreenLand.Domain.Entities.Hr.Employee>();
 
     public DbSet<EmploymentAssignment> EmploymentAssignments => Set<EmploymentAssignment>();
 
@@ -554,6 +554,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters => Set<GreenLand.Domain.Entities.Billing.CostCenter>();
 
     public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
+
+    public DbSet<Company> Companies => Set<Company>();
+
+    public DbSet<Branch> Branches => Set<Branch>();
+
+    public DbSet<Department> Departments => Set<Department>();
+
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<BusinessUnit> BusinessUnits => Set<BusinessUnit>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.Employee> BillingEmployees => Set<GreenLand.Domain.Entities.Billing.Employee>();
+
+    public DbSet<SalesChannel> SalesChannels => Set<SalesChannel>();
+
+    public DbSet<Region> Regions => Set<Region>();
+
+    public DbSet<Contract> Contracts => Set<Contract>();
+
+    public DbSet<CustomDimension> CustomDimensions => Set<CustomDimension>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 
