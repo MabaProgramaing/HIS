@@ -47,18 +47,34 @@ public class MigrationBaselineTests
     private const int LegacyMigrationCount = 188;
 
     /// <summary>
-    /// The number that matters is compile memory, not lines: 188 migrations at 4.06 M lines put csc
-    /// past 3 GB and the production box OOM-killed it on every deploy (HIS-060). 200 k is a long way
-    /// short of that, deliberately, so that the squash happens while it is still cheap.
+    /// The budget protects the compiler, and it is derived from three measured numbers rather than
+    /// chosen for being round (HIS-135, deciding the question HIS-134 escalated):
     ///
-    /// Read the arithmetic before raising it. Baseline-2 is 134,550 lines, and the model has grown
-    /// enough that each new migration's Designer file is now a full ~45 k copy of it — so this budget
-    /// buys <b>one</b> migration, not the year HIS-060's note claimed. That is a real problem and it
-    /// is named in HIS-134's LOG for the owner: either squashes become routine and scheduled, or the
-    /// budget is re-derived from the compile-memory ceiling it is actually protecting. Quietly
-    /// raising the number is the one answer that throws the protection away.
+    /// <list type="number">
+    ///   <item><b>4.06 M lines</b> — where this actually broke. 188 migrations put Roslyn past 3 GB
+    ///   and the production box OOM-killed <c>csc</c> on every deploy (HIS-060). That is the ceiling;
+    ///   everything else is margin.</item>
+    ///   <item><b>~49 k lines per migration</b> — measured, not estimated: HIS-105's migration cost
+    ///   48,989 (48,880 of it the Designer file, which is a full copy of the model, plus 109 of
+    ///   actual schema change). It grows as the model grows.</item>
+    ///   <item><b>~8 migrations of headroom</b> — 600,000 less the 183,653 the folder holds after
+    ///   HIS-105, divided by that cost. Fewer later, since each Designer copy is bigger than the
+    ///   last.</item>
+    /// </list>
+    ///
+    /// 600,000 sits <b>6.8× below</b> the point where the compiler died, so it is a real margin, and
+    /// it makes a squash routine maintenance roughly twice a year instead of an incident every second
+    /// task. 200,000 meant a comfortable year when the baseline was 117 k and a migration cost ~2 k;
+    /// at ~49 k it meant <em>one</em>, and a guard that fires that often is one people learn to
+    /// silence — which is precisely how the last one sat failing, unrun behind a narrow filter, for
+    /// thirty tasks (HIS-134).
+    ///
+    /// When this trips it means "time for a routine squash", not "something is broken". The recipe is
+    /// in <c>docs/backend/Shared/migrations.md</c> and has been run twice. Raising the number again
+    /// without re-deriving it from the ceiling above is the one response that throws the protection
+    /// away.
     /// </summary>
-    private const int MaxMigrationsFolderLines = 200_000;
+    private const int MaxMigrationsFolderLines = 600_000;
 
     private static readonly Regex MigrationId = new(@"^\d{14}_\w+$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
@@ -90,7 +106,8 @@ public class MigrationBaselineTests
             lines < MaxMigrationsFolderLines,
             $"src/Infrastructure/GreenLand.Persistence/Migrations holds {lines:N0} lines across {files.Length} files; "
             + $"the budget is {MaxMigrationsFolderLines:N0}. Every migration's Designer file is a full copy of the model, "
-            + "and 188 of them put csc past 3 GB (HIS-060); Phase 15 rebuilt the problem and HIS-134 had to squash again. "
+            + "and 188 of them put csc past 3 GB (HIS-060). This is a routine squash becoming due, not a fault: "
+            + "the budget is ~8 migrations' worth and sits 6.8x below that compile ceiling (HIS-135). "
             + "Squash the history to a new baseline — see docs/backend/Shared/migrations.md.");
     }
 

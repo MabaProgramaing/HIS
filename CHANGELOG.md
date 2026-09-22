@@ -3,6 +3,45 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-135 · The migration budget now protects the compiler instead of a habit · 2026-09-22
+
+- **The budget is 600,000 lines, up from 200,000**, and it is derived from three measured numbers
+  rather than chosen for being round:
+
+  | Number | What it is |
+  |---|---|
+  | **4.06 M lines** | where this actually broke — 188 migrations, Roslyn past 3 GB, `csc` OOM-killed on every deploy (HIS-060). The ceiling; everything else is margin. |
+  | **48,989 lines per migration** | measured on HIS-105's, not estimated: 48,880 of it the Designer file (a full copy of the model) plus 109 of actual schema change. |
+  | **~8 migrations of headroom** | 600,000 less the 183,653 the folder holds today, over that cost. Fewer later, because each Designer copy is bigger than the last. |
+
+- **600,000 sits 6.8× below the point where the compiler died**, so the margin is real, and a squash
+  becomes routine maintenance roughly twice a year instead of an incident every second task.
+- **200,000 was not wrong when it was chosen** — the baseline was 117 k and a migration cost about
+  2 k lines, so it meant a comfortable year. At ~49 k a migration it had come to mean *one*: HIS-105
+  took the folder to 183,653 and the next migration would have tripped the guard.
+- **Why that matters more than the inconvenience.** A guard that fires every other task is one people
+  learn to work around, and that is not hypothetical here — the last one sat failing, unrun behind a
+  narrow `--filter`, for thirty tasks. Re-deriving the threshold from the thing it protects is what
+  keeps it meaning something.
+- **The guard is not weakened in any other way.** It still fails the test run, it still names the
+  count and the file total, and it is still in the standing-guards CI step that HIS-134 added. Its
+  message now says what tripping it means: **"a routine squash is becoming due, not a fault"** —
+  with the recipe, which has been run twice.
+- **What must not happen next time**, written into both the test and the doc: raising the number again
+  without re-deriving it from the compile ceiling. That is the one response that throws the
+  protection away, and it is why the three numbers above are recorded where the constant is rather
+  than in a commit message nobody will find.
+
+Backend: `tests/.../Common/Persistence/MigrationBaselineTests.cs` (the constant and its reasoning, and
+the failure message), `docs/backend/Shared/migrations.md` ("Where 600,000 comes from", and the
+per-migration cost where a reader adding a migration will see it). No source change, no migration,
+no schema change.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `MigrationBaselineTests` 13/13 against
+real PostgreSQL 18, and the whole `GreenLand.Application.Tests` suite — the number is in
+`.control/LOG.md`. The whole suite rather than the task's own filter, because HIS-134 wrote that rule
+down and a one-constant change is exactly the kind of edit that invites an exception to it.
+
 ## HIS-105 · The per-day dose limit stops being decorative · 2026-09-22
 
 - **What was wrong.** HIS-088 built the paediatric dose check — dose per kg, the day's total per kg,

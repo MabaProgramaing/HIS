@@ -27,29 +27,35 @@ the retired migrations did.
 Every migration's `.Designer.cs` is a full copy of the model. At 188 migrations the folder was
 4.06 M lines and Roslyn needed more than 3 GB to compile `GreenLand.Persistence` — the production
 box OOM-killed `csc` on every deploy, and no GC flag changes what the compiler's own bound trees
-weigh. `MigrationBaselineTests.MigrationsFolder_StaysUnderTheLineBudget` fails at 200 k lines so
-that this is caught while it is still cheap to fix.
+weigh. `MigrationBaselineTests.MigrationsFolder_StaysUnderTheLineBudget` fails at **600,000 lines**
+so that this is caught while it is still cheap to fix.
 
 **HIS-134 is the proof that the guard alone is not enough.** Phase 15 added 29 migrations, the
 folder went back to **1,454,829 lines across 61 files**, and the budget guard had been failing
 **unseen for thirty tasks** — because every task verified with a narrow `--filter` and never ran the
 class. The prevention is in "Evidence" below, and it matters as much as the squash.
 
-### Read this before raising the budget
+### Where 600,000 comes from
 
-Baseline-2 is **134,550 lines across 3 files**. The model has grown enough that each new migration's
-Designer file is a full **~45 k** copy of it, so the 200 k budget now buys **one** migration — not
-the year HIS-060's note claimed. That is a genuine problem with no good answer inside a single task,
-and it is recorded in HIS-134's LOG for the owner. The two honest options are:
+The budget is derived from three measured numbers, not chosen for being round (HIS-135):
 
-1. **Squash on a schedule** — accept that a squash is routine maintenance every few migrations, and
-   keep the budget where it is.
-2. **Re-derive the budget from the ceiling it actually protects** — the compile-memory limit, not a
-   round number. 4.06 M lines was the OOM point; something in the 600 k–1 M range would keep a real
-   margin and still give years of headroom.
+| Number | What it is |
+|---|---|
+| **4.06 M lines** | where this actually broke — 188 migrations, Roslyn past 3 GB, `csc` OOM-killed on every deploy (HIS-060). The ceiling; everything else is margin. |
+| **~49 k lines per migration** | measured: HIS-105's migration cost 48,989 lines — 48,880 of it the Designer file, a full copy of the model, plus 109 of actual schema change. It grows as the model grows. |
+| **~8 migrations of headroom** | 600,000 less the 183,653 the folder holds after HIS-105, over that cost. Fewer later, since each Designer copy is bigger than the last. |
 
-Quietly raising the number to whatever the folder currently holds is the one answer that throws the
-protection away, and it is what the guard exists to prevent.
+600,000 sits **6.8× below** the point where the compiler died, so the margin is real, and it makes a
+squash routine maintenance roughly twice a year rather than an incident every second task.
+
+**200,000 was not wrong when it was chosen** — the baseline was 117 k and a migration cost about 2 k
+lines, so it represented a comfortable year. At ~49 k a migration it came to mean *one*, and a guard
+that fires every other task is one people learn to work around. That is not hypothetical: the last
+one sat failing, unrun behind a narrow `--filter`, for thirty tasks (HIS-134).
+
+**When this guard trips it means "a routine squash is due", not "something is broken."** The recipe
+is below and has been run twice. What it must not mean is raising the number again without
+re-deriving it from the compile ceiling — that is the one response that throws the protection away.
 
 ## Which database is where
 
@@ -104,7 +110,8 @@ dotnet ef migrations add <Name> -p src/Infrastructure/GreenLand.Persistence -s s
 ```
 
 Never `--no-build`: the tool compiles the model it snapshots. Each new migration adds its own
-Designer file (a full model copy) — see the budget note above for how little room that leaves.
+Designer file (a full model copy), which currently costs about 49 k lines; see "Where 600,000 comes
+from" above for how many that leaves.
 
 ## Never re-bloat the Designer files
 
