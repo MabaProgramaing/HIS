@@ -16,6 +16,9 @@ public sealed class AddBudgetLineCommandHandler(IApplicationDbContext dbContext,
         if (budget is null)
             return Result.Failure<Guid>(Error.NotFound("BudgetLine.NotFound", $"Budget '{request.BudgetId}' was not found."));
 
+        if (await BudgetEditRules.IsSupersededAsync(dbContext, budget, cancellationToken))
+            return Result.Failure<Guid>(BudgetEditRules.SupersededError(budget));
+
         var account = await dbContext.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == request.AccountId, cancellationToken);
 
         if (account is null || !account.IsPostingAccount || !account.IsActive)

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Budgets;
 using GreenLand.Application.Features.Billing.Reports;
 using GreenLand.Domain.Entities.Billing;
 using Microsoft.EntityFrameworkCore;
@@ -29,8 +30,11 @@ public static class BudgetControlCheck
 
         var touchedAccountIds = journalEntry.Lines.Select(l => l.AccountId).Distinct().ToList();
 
+        // Only budgets that count: a revision replaces what it revises, and a forecast never controls.
+        var controllingBudgetIds = BudgetVersioning.ControllingIds(await dbContext.Budgets.AsNoTracking().ToListAsync(cancellationToken));
+
         var budgetedByKey = (await dbContext.BudgetLines.AsNoTracking()
-                .Where(l => touchedAccountIds.Contains(l.AccountId) && periodIdsInYearToDate.Contains(l.FiscalPeriodId))
+                .Where(l => controllingBudgetIds.Contains(l.BudgetId) && touchedAccountIds.Contains(l.AccountId) && periodIdsInYearToDate.Contains(l.FiscalPeriodId))
                 .ToListAsync(cancellationToken))
             .GroupBy(l => (l.AccountId, l.CostCenterId))
             .ToDictionary(g => g.Key, g => g.Sum(l => l.BudgetedAmount));

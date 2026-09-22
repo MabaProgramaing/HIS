@@ -1,6 +1,10 @@
 namespace GreenLand.Application.Features.Billing.Budgets.DTOs;
 
-public sealed record BudgetDto(Guid Id, string Code, string Name, Guid FiscalYearId, string FiscalYearCode, string Version);
+/// <param name="IsSuperseded">Replaced by a revision: history now, no longer changed and no longer counted.</param>
+/// <param name="IsControlling">Whether Budget Control adds this budget up: not a forecast and not superseded.</param>
+public sealed record BudgetDto(
+    Guid Id, string Code, string Name, Guid FiscalYearId, string FiscalYearCode, string Version,
+    Guid? SourceBudgetId, bool IsSuperseded, bool IsControlling);
 
 public sealed record BudgetLineDto(
     Guid Id,

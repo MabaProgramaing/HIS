@@ -21,6 +21,12 @@ public sealed class Budget : AuditableEntity
     /// <summary>Always <see cref="BudgetVersion.Original"/> this slice -- see that enum's remarks.</summary>
     public BudgetVersion Version { get; private set; }
 
+    /// <summary>The budget this one was made from: the one a revision replaces, or the one a forecast is an estimate against.</summary>
+    public Guid? SourceBudgetId { get; private set; }
+
+    /// <summary>An original is the record of what was approved; only revisions and forecasts have their lines changed.</summary>
+    public bool LinesAreEditable => Version != BudgetVersion.Original;
+
     private readonly List<BudgetLine> _lines = [];
 
     public IReadOnlyCollection<BudgetLine> Lines => _lines.AsReadOnly();
@@ -47,6 +53,46 @@ public sealed class Budget : AuditableEntity
             FiscalYearId = fiscalYearId,
             Version = BudgetVersion.Original
         };
+    }
+
+    /// <summary>
+    /// Makes a new budget from <paramref name="source"/>, copying every line so the revision or forecast starts from the plan it is
+    /// changing and only the differences need editing. A revision replaces its source; a forecast does not.
+    /// </summary>
+    public static Budget CreateVersion(string code, string name, Budget source, BudgetVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        if (version == BudgetVersion.Original)
+            throw new ArgumentException("A new version is a revision or a forecast, not another original.", nameof(version));
+
+        if (source.Version == BudgetVersion.Forecast)
+            throw new InvalidOperationException("A forecast cannot be the basis of another budget.");
+
+        var budget = Create(code, name, source.FiscalYearId);
+        budget.Version = version;
+        budget.SourceBudgetId = source.Id;
+
+        foreach (var line in source.Lines)
+            budget.AddLine(line.AccountId, line.CostCenterId, line.FiscalPeriodId, line.BudgetedAmount);
+
+        return budget;
+    }
+
+    public void EnsureLinesEditable()
+    {
+        if (!LinesAreEditable)
+            throw new InvalidOperationException("An original budget is fixed once approved; make a revision to change it.");
+    }
+
+    public void SetLineAmount(Guid lineId, decimal budgetedAmount)
+    {
+        EnsureLinesEditable();
+
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException("The budget has no such line.");
+
+        line.SetAmount(budgetedAmount);
     }
 
     public BudgetLine AddLine(Guid accountId, Guid? costCenterId, Guid fiscalPeriodId, decimal budgetedAmount)

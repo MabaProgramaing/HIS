@@ -1,9 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -15,7 +16,7 @@ import { CostCenterService } from '../cost-centers/cost-center.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { Budget, BudgetLine, BudgetVsActualLine } from './budget.models';
+import { Budget, BudgetLine, BudgetVersionKind, BudgetVsActualLine } from './budget.models';
 import { BudgetService } from './budget.service';
 
 @Component({
@@ -29,6 +30,7 @@ import { BudgetService } from './budget.service';
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DialogModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -44,7 +46,7 @@ import { BudgetService } from './budget.service';
         <header class="bud-page__header">
           <div>
             <h1>Budgets</h1>
-            <p class="bud-page__subtitle">Plan a monthly amount per account (optionally per cost center), then compare it against real posted activity (spec §51-54). Budgeted and Actual are both shown cumulatively from the fiscal year's start through the selected period. Budget Control (warning/blocking a transaction that exceeds budget) is not part of this slice -- this is planning and reporting only.</p>
+            <p class="bud-page__subtitle">Plan a monthly amount per account (optionally per cost center), then compare it against real posted activity (spec §51-54). Budgeted and Actual are both shown cumulatively from the fiscal year's start through the selected period. Posting a purchase invoice or an outgoing cheque past a budgeted amount is blocked; the current plan is the Original until it is revised, and a Forecast is always an estimate that never blocks anything.</p>
           </div>
         </header>
 
@@ -86,6 +88,8 @@ import { BudgetService } from './budget.service';
                   <th>Name</th>
                   <th>Fiscal Year</th>
                   <th>Version</th>
+                  <th>Controls spending</th>
+                  <th class="bud-page__actions-col">Actions</th>
                 </tr>
               </ng-template>
               <ng-template #body let-budget>
@@ -93,7 +97,32 @@ import { BudgetService } from './budget.service';
                   <td class="bud-page__code">{{ budget.code }}</td>
                   <td>{{ budget.name }}</td>
                   <td>{{ budget.fiscalYearCode }}</td>
-                  <td><p-tag severity="info" [value]="budget.version" /></td>
+                  <td>
+                    <p-tag [severity]="versionSeverity(budget)" [value]="budget.version" />
+                    @if (budget.isSuperseded) {
+                      <span class="bud-page__hint">replaced by a revision</span>
+                    }
+                    @if (budget.sourceBudgetId) {
+                      <span class="bud-page__hint">from {{ sourceCode(budget) }}</span>
+                    }
+                  </td>
+                  <td>{{ budget.isControlling ? 'Yes' : 'No' }}</td>
+                  <td class="bud-page__actions-col">
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      label="Revise"
+                      [disabled]="budget.version === 'Forecast' || budget.isSuperseded"
+                      (onClick)="openVersion(budget, 'Revised', $event)"
+                    />
+                    <p-button
+                      severity="secondary"
+                      [text]="true"
+                      label="Forecast"
+                      [disabled]="budget.version === 'Forecast'"
+                      (onClick)="openVersion(budget, 'Forecast', $event)"
+                    />
+                  </td>
                 </tr>
               </ng-template>
             </p-table>
@@ -132,6 +161,9 @@ import { BudgetService } from './budget.service';
           </p-card>
 
           <p-card [header]="'Budget Lines -- ' + selectedBudget()!.code">
+            @if (!isEditable(selectedBudget()!)) {
+              <p class="bud-page__hint bud-page__hint--block">An Original is fixed once approved -- use Revise above to change an amount.</p>
+            }
             @if (lines().length === 0) {
               <div class="bud-page__empty">
                 <p class="billing-empty__subtitle">No lines yet -- add one above.</p>
@@ -144,6 +176,9 @@ import { BudgetService } from './budget.service';
                     <th>Account</th>
                     <th>Cost Center</th>
                     <th class="bud-page__amount-col">Budgeted</th>
+                    @if (isEditable(selectedBudget()!)) {
+                      <th class="bud-page__actions-col">Actions</th>
+                    }
                   </tr>
                 </ng-template>
                 <ng-template #body let-line>
@@ -151,7 +186,29 @@ import { BudgetService } from './budget.service';
                     <td>{{ line.fiscalPeriodName }}</td>
                     <td class="bud-page__code">{{ line.accountCode }}</td>
                     <td>{{ line.costCenterCode || '—' }}</td>
-                    <td class="bud-page__amount-col">{{ line.budgetedAmount | number: '1.2-2' }}</td>
+                    <td class="bud-page__amount-col">
+                      @if (isEditable(selectedBudget()!)) {
+                        <input
+                          pInputText
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          class="bud-page__inline-amount"
+                          [value]="editedAmount(line)"
+                          (input)="onAmountEdited(line.id, $any($event.target).value)"
+                        />
+                      } @else {
+                        {{ line.budgetedAmount | number: '1.2-2' }}
+                      }
+                    </td>
+                    @if (isEditable(selectedBudget()!)) {
+                      <td class="bud-page__actions-col">
+                        @if (hasPendingEdit(line)) {
+                          <p-button severity="secondary" [text]="true" label="Save" (onClick)="saveAmount(line)" />
+                        }
+                        <p-button severity="danger" [text]="true" label="Remove" (onClick)="removeLine(line)" />
+                      </td>
+                    }
                   </tr>
                 </ng-template>
               </p-table>
@@ -205,6 +262,37 @@ import { BudgetService } from './budget.service';
           </p-card>
         }
       </div>
+
+      <p-dialog
+        [header]="versionTarget()?.kind === 'Forecast' ? 'New forecast' : 'New revision'"
+        [modal]="true"
+        [visible]="versionTarget() !== null"
+        (visibleChange)="!$event && closeVersion()"
+        [style]="{ width: '30rem' }"
+      >
+        @if (versionTarget(); as target) {
+          <p class="bud-page__dialog-note">
+            @if (target.kind === 'Revised') {
+              Starts from a copy of {{ target.budget.code }}'s lines. Once created, {{ target.budget.code }} is fixed and this
+              revision is what Budget Control uses instead.
+            } @else {
+              Starts from a copy of {{ target.budget.code }}'s lines. A forecast is only ever an estimate -- it never blocks a posting.
+            }
+          </p>
+          <label class="bud-page__field">
+            Code <span class="bud-page__required" aria-hidden="true">*</span>
+            <input pInputText [value]="versionCode()" (input)="versionCode.set($any($event.target).value)" />
+          </label>
+          <label class="bud-page__field">
+            Name <span class="bud-page__required" aria-hidden="true">*</span>
+            <input pInputText [value]="versionName()" (input)="versionName.set($any($event.target).value)" />
+          </label>
+          <div class="bud-page__form-actions">
+            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeVersion()" />
+            <p-button label="Create" [disabled]="!versionCode().trim() || !versionName().trim()" [loading]="creatingVersion()" (onClick)="confirmVersion()" />
+          </div>
+        }
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './budget-list.page.scss',
@@ -228,6 +316,14 @@ export class BudgetListPage {
   protected readonly vsActualPeriodId = signal<string | null>(null);
   protected readonly creating = signal(false);
   protected readonly addingLine = signal(false);
+
+  protected readonly versionTarget = signal<{ budget: Budget; kind: BudgetVersionKind } | null>(null);
+  protected readonly versionCode = signal('');
+  protected readonly versionName = signal('');
+  protected readonly creatingVersion = signal(false);
+
+  /** Pending, unsaved amount edits, keyed by line id, while a revision or forecast's lines are being changed. */
+  private readonly pendingAmounts = signal<Record<string, string>>({});
 
   protected readonly postingAccounts = () => this.accounts().filter((a) => a.isPostingAccount);
 
@@ -253,6 +349,107 @@ export class BudgetListPage {
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
+  }
+
+  protected versionSeverity(budget: Budget): 'success' | 'warn' | 'secondary' {
+    if (budget.isSuperseded) {
+      return 'secondary';
+    }
+    return budget.version === 'Forecast' ? 'warn' : 'success';
+  }
+
+  protected sourceCode(budget: Budget): string {
+    return this.budgets().find((b) => b.id === budget.sourceBudgetId)?.code ?? '?';
+  }
+
+  protected isEditable(budget: Budget): boolean {
+    return budget.version !== 'Original';
+  }
+
+  protected editedAmount(line: BudgetLine): string {
+    return this.pendingAmounts()[line.id] ?? String(line.budgetedAmount);
+  }
+
+  protected hasPendingEdit(line: BudgetLine): boolean {
+    const pending = this.pendingAmounts()[line.id];
+    return pending !== undefined && pending.trim() !== '' && Number(pending) !== line.budgetedAmount;
+  }
+
+  protected onAmountEdited(lineId: string, value: string): void {
+    this.pendingAmounts.update((current) => ({ ...current, [lineId]: value }));
+  }
+
+  protected saveAmount(line: BudgetLine): void {
+    const budget = this.selectedBudget();
+    const pending = this.pendingAmounts()[line.id];
+
+    if (!budget || pending === undefined || !(Number(pending) > 0)) {
+      return;
+    }
+
+    this.budgetService.setLineAmount(budget.id, line.id, Number(pending)).subscribe({
+      next: () => {
+        this.toastService.success('Budget line updated.');
+        this.pendingAmounts.update((current) => {
+          const { [line.id]: _removed, ...rest } = current;
+          return rest;
+        });
+        this.loadLines(budget.id);
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
+  }
+
+  protected removeLine(line: BudgetLine): void {
+    const budget = this.selectedBudget();
+
+    if (!budget) {
+      return;
+    }
+
+    this.budgetService.removeLine(budget.id, line.id).subscribe({
+      next: () => {
+        this.toastService.success('Budget line removed.');
+        this.loadLines(budget.id);
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
+  }
+
+  protected openVersion(budget: Budget, kind: BudgetVersionKind, event: Event): void {
+    event.stopPropagation();
+    this.versionCode.set('');
+    this.versionName.set('');
+    this.versionTarget.set({ budget, kind });
+  }
+
+  protected closeVersion(): void {
+    this.versionTarget.set(null);
+  }
+
+  protected confirmVersion(): void {
+    const target = this.versionTarget();
+    const code = this.versionCode().trim();
+    const name = this.versionName().trim();
+
+    if (!target || !code || !name || target.kind === 'Original') {
+      return;
+    }
+
+    this.creatingVersion.set(true);
+
+    this.budgetService.createVersion(target.budget.id, { version: target.kind, code, name }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success(target.kind === 'Revised' ? 'Revision created.' : 'Forecast created.');
+        this.creatingVersion.set(false);
+        this.closeVersion();
+        this.loadBudgets();
+      },
+      error: (err: AppError) => {
+        this.toastService.error(err.detail);
+        this.creatingVersion.set(false);
+      },
+    });
   }
 
   protected onCreateFormFiscalYearChange(fiscalYearId: string | null): void {

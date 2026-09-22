@@ -17,8 +17,8 @@ namespace GreenLand.Application.Common.Behaviors;
 /// constraint" precedent Customer Credit Limit Enforcement already follows (only checked when a
 /// limit is actually set). Blocking only, not warning or requiring-approval (the other two modes
 /// spec §54 lists) -- the simplest real version, the same deliberate narrowing this codebase applies
-/// everywhere a spec lists more modes/scopes than are actually modeled (e.g. <see cref="Budget"/>
-/// itself only ever creates the <see cref="BudgetVersion.Original"/> version). Scoped to whichever
+/// everywhere a spec lists more modes/scopes than are actually modeled. Only budgets that count are summed:
+/// a revision replaces the budget it revises and a forecast never controls (see <c>BudgetVersioning</c>). Scoped to whichever
 /// commands implement <see cref="IBudgetControlledCommand"/> -- currently just
 /// <c>PostJournalEntryCommand</c>. Document postings that build their own entry call
 /// <see cref="BudgetControlCheck"/> directly (purchase invoices and outgoing cheques do). Deliberately only

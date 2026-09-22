@@ -44,4 +44,12 @@ public sealed class BudgetLine : AuditableEntity
     }
 
     internal void AssignToBudget(Guid budgetId) => BudgetId = budgetId;
+
+    internal void SetAmount(decimal budgetedAmount)
+    {
+        if (budgetedAmount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(budgetedAmount), "Budgeted amount must be positive.");
+
+        BudgetedAmount = budgetedAmount;
+    }
 }

@@ -1,16 +1,29 @@
+export type BudgetVersionKind = 'Original' | 'Revised' | 'Forecast';
+
 export interface Budget {
   id: string;
   code: string;
   name: string;
   fiscalYearId: string;
   fiscalYearCode: string;
-  version: string;
+  version: BudgetVersionKind;
+  sourceBudgetId: string | null;
+  /** Replaced by a revision: history now, no longer changed and no longer counted by Budget Control. */
+  isSuperseded: boolean;
+  /** Whether Budget Control adds this budget's lines up: not a forecast and not superseded. */
+  isControlling: boolean;
 }
 
 export interface CreateBudgetRequest {
   code: string;
   name: string;
   fiscalYearId: string;
+}
+
+export interface CreateBudgetVersionRequest {
+  version: 'Revised' | 'Forecast';
+  code: string;
+  name: string;
 }
 
 export interface BudgetLine {

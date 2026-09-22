@@ -22,6 +22,10 @@ public sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
         builder.HasOne<FiscalYear>().WithMany().HasForeignKey(b => b.FiscalYearId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(b => b.Code).IsUnique();
+        builder.HasIndex(b => b.SourceBudgetId);
+
+        builder.HasOne<Budget>().WithMany().HasForeignKey(b => b.SourceBudgetId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(b => b.LinesAreEditable);
 
         builder.HasMany(b => b.Lines)
             .WithOne()
