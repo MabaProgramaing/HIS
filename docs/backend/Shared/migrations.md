@@ -1,13 +1,14 @@
-# Database migrations — the squashed baselines (HIS-060, HIS-134)
+# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141)
 
 `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` holds **one baseline migration**
-(`20260922012142_Baseline2`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
-whatever has been added after it. Everything before it has been squashed into it, in **two links**:
+(`20260922175616_Baseline3`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
+whatever has been added after it. Everything before it has been squashed into it, in **three links**:
 
 | Link | Retired by | What it retired |
 |---|---|---|
 | 1 | HIS-060 | the 188 migrations from `20260823084408_InitialCreate` to `20260914202859_AddUserUiPreferences`, into `20260920173243_Baseline` |
 | 2 | HIS-134 | that baseline plus Phase 15's 29 migrations, ending at `20260921212914_AddPharmacyBreakGlass`, into `20260922012142_Baseline2` |
+| 3 | HIS-141 | that baseline plus Phase 16's 11 migrations, ending at `20260922165600_AddPatientLeaflets`, into `20260922175616_Baseline3` |
 
 Each link leaves behind the same three artefacts, and **they stay in the repository forever**:
 together they are the only path from an old database to the current one, and the only record of what
@@ -21,6 +22,13 @@ the retired migrations did.
 | `deploy/baseline-1-migration-ids.txt` | 2 | the 30 retired ids (`Baseline` + Phase 15's 29), in order |
 | `deploy/migrate-baseline-1-idempotent.sql` | 2 | the same script over those 30, generated before they were deleted (no hand edit needed) |
 | `deploy/adopt-baseline-2.sql` | 2 | swaps those 30 history rows for the single `Baseline2` row |
+| `deploy/baseline-2-migration-ids.txt` | 3 | the 12 retired ids (`Baseline2` + Phase 16's 11), in order |
+| `deploy/migrate-baseline-2-idempotent.sql` | 3 | the same script over those 12, generated before they were deleted (no hand edit needed) |
+| `deploy/adopt-baseline-3.sql` | 3 | swaps those 12 history rows for the single `Baseline3` row |
+
+**A link costs two files in the deploy chain, not one** — an idempotent script and an adopt script,
+alternating. That is why the chain is now **six** scripts rather than four, and it is the number to
+check against `deploy.yml` whenever a link is added.
 
 ## Why
 
@@ -34,6 +42,12 @@ so that this is caught while it is still cheap to fix.
 folder went back to **1,454,829 lines across 61 files**, and the budget guard had been failing
 **unseen for thirty tasks** — because every task verified with a narrow `--filter` and never ran the
 class. The prevention is in "Evidence" below, and it matters as much as the squash.
+
+**HIS-141 is what it looks like when the guard is working.** Phase 16's eleven migrations took the
+folder to **688,287 lines across 25 files**; the whole-suite run at the end of HIS-118 caught it the
+day it crossed, the escalation named the remedy, and the squash to **140,571 lines across 3 files**
+was routine maintenance rather than an incident. That is the difference the "a task's evidence is the
+whole run" rule buys: this squash followed the breach by one task, the last one by thirty.
 
 ### Where 600,000 comes from
 
@@ -63,42 +77,49 @@ EF decides what to apply from `__EFMigrationsHistory`, not from the schema. A da
 point along the chain, and each step below is a no-op on one that is already past it — which is what
 lets the deploy run all four unconditionally.
 
-1. **Fresh** (no history table): all four scripts do nothing, and the application's boot-time
-   `Database.Migrate()` (in `Program.cs`) applies `Baseline2`. This is what CI and a new environment
+1. **Fresh** (no history table): all six scripts do nothing, and the application's boot-time
+   `Database.Migrate()` (in `Program.cs`) applies `Baseline3`. This is what CI and a new environment
    get.
-2. **Somewhere in the 188 legacy migrations**: `migrate-legacy-idempotent.sql` applies exactly the
-   missing ones, `adopt-baseline.sql` collapses them to the `Baseline` row,
-   `migrate-baseline-1-idempotent.sql` applies Phase 15, `adopt-baseline-2.sql` collapses to
-   `Baseline2`. `Migrate()` is then a no-op.
-3. **At `Baseline` but before Phase 15** (the state HIS-060 left, and what a box deployed during
-   Phase 15 will be at): the first two scripts are no-ops, the last two carry it to `Baseline2`.
+2. **Somewhere in the 188 legacy migrations**: each pair applies in turn —
+   `migrate-legacy-idempotent.sql` applies exactly the missing ones, `adopt-baseline.sql` collapses
+   them to the `Baseline` row, `migrate-baseline-1-idempotent.sql` applies Phase 15,
+   `adopt-baseline-2.sql` collapses to `Baseline2`, `migrate-baseline-2-idempotent.sql` applies
+   Phase 16, `adopt-baseline-3.sql` collapses to `Baseline3`. `Migrate()` is then a no-op.
+3. **At `Baseline` but before Phase 15** (the state HIS-060 left): the first two scripts are no-ops
+   and the remaining four carry it to `Baseline3`.
 4. **Mid-Phase-15**: `migrate-baseline-1-idempotent.sql` applies only the Phase 15 migrations it is
-   missing, then `adopt-baseline-2.sql`.
-5. **Fully migrated through Phase 15**: `adopt-baseline-2.sql` swaps the 30 rows for one.
+   missing, then `adopt-baseline-2.sql`, then link 3.
+5. **At `Baseline2` or mid-Phase-16** (the state HIS-134 left, and what a box deployed during
+   Phase 16 will be at): `migrate-baseline-2-idempotent.sql` applies only what it is missing, then
+   `adopt-baseline-3.sql` swaps the 12 rows for one.
 
-Both adopt scripts refuse to act on a history that has not reached their last retired id — a
-half-migrated database must not be told it is complete. Running either twice is a no-op.
+Every adopt script refuses to act on a history that has not reached its last retired id — a
+half-migrated database must not be told it is complete. Running any of them twice is a no-op.
 
-**The one ordering dependency worth naming:** `adopt-baseline.sql` must run *before*
-`migrate-baseline-1-idempotent.sql`. That script's first section is `Baseline`'s own `CREATE TABLE`s,
-guarded on `Baseline` being absent from the history — so it is the adopt script inserting that row
-that makes the section skip. In the other order, a legacy database would try to create a schema it
-already has.
+**The one ordering dependency worth naming**, and it now applies at every link:
+`adopt-baseline-N.sql` must run *before* `migrate-baseline-N-idempotent.sql`. That script's first
+section is baseline N's own `CREATE TABLE`s, guarded on baseline N being absent from the history — so
+it is the adopt script inserting that row that makes the section skip. In the other order, an older
+database would try to create a schema it already has.
 
 ## Deploy order
 
 ```
-psql -f backend/deploy/migrate-legacy-idempotent.sql    # 1. catch up any legacy database
-psql -f backend/deploy/adopt-baseline.sql               # 2. legacy history -> Baseline
-psql -f backend/deploy/migrate-baseline-1-idempotent.sql# 3. catch up Phase 15
-psql -f backend/deploy/adopt-baseline-2.sql             # 4. that history -> Baseline2
-dotnet ef migrations script --idempotent                # 5. anything after Baseline2 — or simply
-                                                        #    start the API, whose Migrate() does it
+psql -f backend/deploy/migrate-legacy-idempotent.sql     # 1. catch up any legacy database
+psql -f backend/deploy/adopt-baseline.sql                # 2. legacy history -> Baseline
+psql -f backend/deploy/migrate-baseline-1-idempotent.sql # 3. catch up Phase 15
+psql -f backend/deploy/adopt-baseline-2.sql              # 4. that history -> Baseline2
+psql -f backend/deploy/migrate-baseline-2-idempotent.sql # 5. catch up Phase 16
+psql -f backend/deploy/adopt-baseline-3.sql              # 6. that history -> Baseline3
+dotnet ef migrations script --idempotent                 # 7. anything after Baseline3 — or simply
+                                                         #    start the API, whose Migrate() does it
 ```
 
-`.github/workflows/deploy.yml` runs steps 1–4 with `psql` inside the `postgres` container before it
+`.github/workflows/deploy.yml` runs steps 1–6 with `psql` inside the `postgres` container before it
 starts the `api` container, and logs the history count before and after (HIS-102); the API's
-boot-time `Migrate()` is step 5.
+boot-time `Migrate()` is step 7. **The workflow names every script literally**, so a new link means
+editing both the `scp` source list and the `apply` calls — HIS-134's mid-task note was that
+forgetting one would adopt baseline 1 and then hand the API only `Baseline2`.
 
 ## Adding a migration from now on
 
@@ -126,7 +147,10 @@ from" above for how many that leaves.
      step that silently loses things;
   4. write `adopt-<newbaseline>.sql` keyed on the last id of the history being retired;
   5. extend `MigrationBaselineTests` with the new constants and a link in the chain, and add the two
-     new scripts to `deploy.yml`.
+     new scripts to `deploy.yml` — both the `scp` source list and the `apply` calls.
+
+  Run the first time (HIS-060) this took hours. The third time (HIS-141) it was one pass to green:
+  the recipe, the kept id lists and the schema-equivalence test are what make it routine.
 
 ## What a squash silently drops, and what caught it
 
@@ -137,9 +161,14 @@ an expression index with `gin_trgm_ops` cannot be expressed in the EF model. Wit
 medication picker's `lower(name) LIKE '%term%'` is a sequential scan of the whole catalogue, and
 nothing would have failed — the schema would simply have been slower.
 
-They are hand-added to `20260922012142_Baseline2.Up()` with a comment saying why. **This is the one
+They are hand-added to the current baseline's `Up()` with a comment saying why, and **every squash
+has to carry them again** — HIS-134 for `Baseline2`, HIS-141 for `Baseline3`. **This is the one
 legitimate hand edit to a generated migration**, and the only guard against forgetting it is
 `FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce`, which is what found it.
+
+HIS-141 asked the same question of the eleven migrations it retired: three carry raw SQL
+(`AddDispenseLotAllocations`, `AddPharmacyQuantityUnits` twice) and **all three are data backfills**,
+so none needed carrying. A database built from `Baseline3` has no rows for them to fix.
 
 Data-only raw SQL is *not* carried over: the substitution-group backfill in the same migration exists
 to fix rows that were already there, and a database built from the baseline has none.
@@ -170,7 +199,7 @@ the ones a feature-shaped filter misses.
 
 ## What proves a squash is faithful
 
-`backend/tests/GreenLand.Application.Tests/Common/Persistence/MigrationBaselineTests.cs`, 13 tests:
+`backend/tests/GreenLand.Application.Tests/Common/Persistence/MigrationBaselineTests.cs`, 17 tests:
 
 * `MigrationsFolder_StaysUnderTheLineBudget` — the reason this document exists.
 * `MigrationsAssembly_StartsAtTheBaseline_AndContainsNoLegacyId` — the assembly holds `Baseline2`

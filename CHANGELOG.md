@@ -3,6 +3,63 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-141 · Baseline3: the migration history is one file again · 2026-09-22
+
+- **688,287 lines across 25 files → 140,571 across 3.** Phase 16's eleven migrations took the folder
+  past HIS-135's 600,000-line budget, which exists because 188 Designer files once put Roslyn over
+  3 GB and the production box OOM-killed `csc` on every deploy. `Baseline3` retires
+  `Baseline2` and the eleven after it.
+- **This is what the guard working looks like.** HIS-118's whole-suite run caught the breach the day
+  it happened and the squash followed one task later. The previous one (HIS-134) followed its breach
+  by **thirty** tasks, because every task in between verified with a narrow `--filter` that never
+  touched `MigrationBaselineTests`. Same guard, same recipe; the difference is entirely the
+  standing rule that a task's evidence is the whole run.
+- **The six GIN indexes were carried by hand again.** A baseline is generated **from the model**, so
+  the `pg_trgm` expression indexes created by raw SQL in HIS-071 are not in it and every squash
+  drops them silently — nothing fails, the medication picker's `lower(name) LIKE '%term%'` just
+  becomes a sequential scan of the whole catalogue. They are hand-added to `Baseline3.Up()`/`Down()`
+  with the reason, and `FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce` is
+  what would have caught the omission, as it did in HIS-134.
+- **The other raw SQL was checked and deliberately not carried.** Three of the eleven retired
+  migrations run `migrationBuilder.Sql`, and all three are **data backfills** — a database built
+  from `Baseline3` has no rows for them to fix. Carrying them would have been wrong, not merely
+  unnecessary.
+- **The deploy chain is six scripts, not five.** The task block said five, quoting my own arithmetic
+  from the HIS-118 escalation; it was wrong. **Each link costs two files**, an idempotent script and
+  an adopt script, so a third link takes the chain from four to six. `deploy.yml` names every script
+  literally in two places — the `scp` source list and the `apply` calls — and both are updated,
+  which is the failure HIS-134's mid-task note warned about.
+- **The standing ordering trap holds at every link**: `adopt-baseline-N.sql` runs **before**
+  `migrate-baseline-N-idempotent.sql`, because that script's first section is baseline N's own
+  `CREATE TABLE`s guarded on baseline N being absent from the history.
+- **The budget is untouched.** HIS-135 derived 600,000 from the compile ceiling with evidence; a
+  squash that lands at 140,571 is a reason to leave it alone, not to raise it. That leaves roughly
+  **nine migrations** of headroom at the measured ~51 k a migration now costs.
+
+Backend: new migration `20260922175616_Baseline3` replacing `20260922012142_Baseline2` and the
+eleven after it; new `deploy/baseline-2-migration-ids.txt`, `deploy/migrate-baseline-2-idempotent.sql`
+and `deploy/adopt-baseline-3.sql`, all three kept forever; `.github/workflows/deploy.yml` uploads and
+applies six scripts in order, with a comment per link.
+
+Tests: `MigrationBaselineTests` gains a third link — **13 → 17 tests**. New: the Phase 16 id list is
+ordered, distinct, twelve, non-overlapping with the two earlier links and sorting before
+`Baseline3`; its idempotent script inserts exactly those twelve ids and not the new baseline;
+`adopt-baseline-3.sql`'s three constants match the assembly and the id list; and a database stopped
+**mid-Phase-16** is refused by the third adopt script until the idempotent script catches it up. The
+existing Postgres-backed chain tests now run all six steps, and the schema-equivalence test compares
+`Baseline3` against a database built by all 228 retired migrations in turn. The history assertions
+were already generalised to `AllMigrations()` / `.Skip(1)` in HIS-105, so they needed no change —
+which is what that generalisation was for.
+
+Docs: `docs/backend/Shared/migrations.md` — three links, the six-script deploy order, the "a link
+costs two files" rule, the five database states the chain handles, and what HIS-141 checked about
+raw SQL.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~MigrationBaseline"` — **17/17, 0 skipped**, so the Postgres-backed tests really
+ran. `has-pending-model-changes: none`.
+
 ## HIS-119 · The leaflet the patient was handed, named · 2026-09-22
 
 - **A governed leaflet is not the instruction sheet §13 already prints.** That one
