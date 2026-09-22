@@ -8,6 +8,7 @@ export const appRoutes: Route[] = [
     data: { permission: 'module:billing' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      { path: 'notifications', loadComponent: () => import('./notifications/notifications.page').then((m) => m.NotificationsPage) },
       { path: 'alerts', loadComponent: () => import('./alerts/alerts.page').then((m) => m.AlertsPage) },
       { path: 'accounts', loadComponent: () => import('./accounts/account-list.page').then((m) => m.AccountListPage) },
       { path: 'currencies', loadComponent: () => import('./currencies/currency-list.page').then((m) => m.CurrencyListPage) },

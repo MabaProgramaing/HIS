@@ -26,7 +26,7 @@ public class GetBillingAlertsQueryHandlerTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     private Task<BillingAlertsDto> AlertsAsync() =>
-        new GetBillingAlertsQueryHandler(_fixture.DbContext, _user, _clock).Handle(new GetBillingAlertsQuery(), CancellationToken.None)
+        new GetBillingAlertsQueryHandler(new BillingAlertsBuilder(_fixture.DbContext), _user, _clock).Handle(new GetBillingAlertsQuery(), CancellationToken.None)
             .ContinueWith(t => t.Result.Value);
 
     private Customer AddCustomer(string code, decimal creditLimit = 0m, int terms = 30)

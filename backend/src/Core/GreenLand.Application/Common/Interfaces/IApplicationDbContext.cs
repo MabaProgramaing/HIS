@@ -213,6 +213,12 @@ public interface IApplicationDbContext
 
     DbSet<WebhookDelivery> WebhookDeliveries { get; }
 
+    DbSet<BillingNotification> BillingNotifications { get; }
+
+    DbSet<BillingNotificationPreference> BillingNotificationPreferences { get; }
+
+    DbSet<BillingNotificationProfile> BillingNotificationProfiles { get; }
+
     DbSet<InboxMessage> InboxMessages { get; }
 
     DbSet<Patient> Patients { get; }

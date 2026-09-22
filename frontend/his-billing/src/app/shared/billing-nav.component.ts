@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 import { BillingAlertsService } from '../alerts/alerts.service';
+import { BillingNotificationsService } from '../notifications/notifications.service';
 
 /**
  * Billing module navigation. Thirty links in one strip is a wall, so they are grouped the way an
@@ -15,9 +16,11 @@ import { BillingAlertsService } from '../alerts/alerts.service';
 })
 export class BillingNavComponent {
   private readonly alerts = inject(BillingAlertsService);
+  private readonly notifications = inject(BillingNotificationsService);
 
   protected readonly items = computed<ModuleNavItem[]>(() => [
     { label: 'Alerts', icon: 'pi-bell', routerLink: '/alerts', group: 'Overview', badge: this.alerts.total() },
+    { label: 'Notifications', icon: 'pi-inbox', routerLink: '/notifications', badge: this.notifications.unread() },
 
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts', group: 'General Ledger' },
     { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
@@ -69,5 +72,6 @@ export class BillingNavComponent {
 
   constructor() {
     this.alerts.refreshBadge();
+    this.notifications.refreshBadge();
   }
 }

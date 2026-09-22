@@ -14,6 +14,7 @@ using GreenLand.Application.Features.Hr.Notifications.Jobs;
 using GreenLand.Application.Features.Hr.Privileges;
 using GreenLand.Application.Features.Workflow.Engine;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace GreenLand.Application;
 
@@ -46,6 +47,14 @@ public static class DependencyInjection
 
         services.AddScoped<GreenLand.Application.Features.Integrations.IApiKeyAuthenticator, GreenLand.Application.Features.Integrations.ApiKeyAuthenticator>();
         services.AddSingleton<GreenLand.Application.Features.Integrations.Webhooks.WebhookSigner>();
+        services.AddScoped<GreenLand.Application.Features.Billing.Alerts.BillingAlertsBuilder>();
+        services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationSender>();
+        services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationDispatcher>();
+        // SMS, WhatsApp and push need a provider account. Until one is registered these say so instead of pretending to send;
+        // a real provider replaces them (services.Replace) without touching the engine.
+        services.TryAddSingleton<GreenLand.Application.Features.Billing.Notifications.ISmsProvider, GreenLand.Application.Features.Billing.Notifications.UnconfiguredSmsProvider>();
+        services.TryAddSingleton<GreenLand.Application.Features.Billing.Notifications.IWhatsAppProvider, GreenLand.Application.Features.Billing.Notifications.UnconfiguredWhatsAppProvider>();
+        services.TryAddSingleton<GreenLand.Application.Features.Billing.Notifications.IPushProvider, GreenLand.Application.Features.Billing.Notifications.UnconfiguredPushProvider>();
         services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDispatcher>();
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
@@ -73,6 +82,7 @@ public static class DependencyInjection
         // every other Application-layer service instead of relying on that fallback behavior.
         services.AddScoped<CredentialExpiryNotificationJob>();
         services.AddScoped<ContractExpiryNotificationJob>();
+        services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationJob>();
         services.AddScoped<ProbationEndingNotificationJob>();
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();

@@ -266,6 +266,9 @@ try
         // Notification Engine scan jobs (spec §102) -- daily is the right cadence for expiry-horizon scans.
         recurringJobManager.AddOrUpdate<CredentialExpiryNotificationJob>(
             "hr-credential-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+        // Billing notification engine (spec §100-101): early morning, so the day's alerts are in the inbox when people arrive.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.Notifications.BillingNotificationJob>(
+            "billing-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily(6));
         recurringJobManager.AddOrUpdate<ContractExpiryNotificationJob>(
             "hr-contract-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
         recurringJobManager.AddOrUpdate<ProbationEndingNotificationJob>(

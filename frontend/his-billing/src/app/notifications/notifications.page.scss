@@ -1,0 +1,138 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.notif-page {
+  @include page.shell;
+  max-width: 60rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.notif-page__header {
+  @include page.page-header;
+  align-items: flex-start;
+}
+
+.notif-page__subtitle {
+  @include page.page-subtitle;
+  max-width: 44rem;
+}
+
+.notif-page__card-header {
+  @include layout.card-header;
+  gap: var(--gl-space-3);
+}
+
+.notif-page__card-title {
+  @include layout.card-title;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.notif-page__empty {
+  @include page.empty-state;
+}
+
+.notif-page__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    padding: var(--gl-space-3) 0;
+    border-top: 1px solid var(--gl-color-border);
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+}
+
+.notif-page__item--unread {
+  border-inline-start: 3px solid var(--gl-color-primary, #2563eb);
+  padding-inline-start: var(--gl-space-3);
+}
+
+.notif-page__item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.notif-page__when {
+  margin-inline-start: auto;
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  color: var(--gl-color-text-muted);
+}
+
+.notif-page__body {
+  margin: var(--gl-space-1) 0 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.notif-page__language {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  margin-bottom: var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}
+
+.notif-page__select {
+  padding: var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md, 0.375rem);
+  background: var(--gl-color-surface, transparent);
+  color: var(--gl-color-text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.notif-page__matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    text-align: center;
+    border-top: 1px solid var(--gl-color-border);
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: start;
+  }
+
+  thead th {
+    border-top: 0;
+  }
+}
+
+.notif-page__col--off {
+  color: var(--gl-color-text-muted);
+}
+
+.notif-page__hint {
+  display: block;
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
+}
+
+.notif-page__actions {
+  @include layout.form-actions;
+  margin-top: var(--gl-space-3);
+}

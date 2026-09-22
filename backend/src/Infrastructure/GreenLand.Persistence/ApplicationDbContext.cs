@@ -217,6 +217,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
+    public DbSet<BillingNotification> BillingNotifications => Set<BillingNotification>();
+
+    public DbSet<BillingNotificationPreference> BillingNotificationPreferences => Set<BillingNotificationPreference>();
+
+    public DbSet<BillingNotificationProfile> BillingNotificationProfiles => Set<BillingNotificationProfile>();
+
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbSet<Patient> Patients => Set<Patient>();
