@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -13,7 +14,7 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { TaxCode, TaxDirection, TaxSummary, TaxTransaction } from './tax.models';
+import { TaxCode, TaxDirection, TaxGroup, TaxSummary, TaxTransaction } from './tax.models';
 import { TaxService } from './tax.service';
 
 function today(): string {
@@ -31,6 +32,7 @@ function today(): string {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    CheckboxModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -224,6 +226,90 @@ function today(): string {
             </p-table>
           }
         </p-card>
+
+        <p-card header="New Tax Group">
+          <p class="tax-page__subtitle">A named bundle of tax codes applied together as one unit (spec §39 Tax Groups) -- e.g. a federal tax plus a local tax on the same sale.</p>
+          <form [formGroup]="createGroupForm" (ngSubmit)="createTaxGroup()" class="tax-page__form">
+            <div class="tax-page__row">
+              <label class="tax-page__field">
+                Code <span class="tax-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" placeholder="COMBO" />
+              </label>
+              <label class="tax-page__field">
+                Name <span class="tax-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" />
+              </label>
+            </div>
+            <div class="tax-page__form-actions">
+              <span></span>
+              <p-button type="submit" [loading]="creatingGroup()" [disabled]="createGroupForm.invalid" label="Add Tax Group" severity="secondary" />
+            </div>
+          </form>
+        </p-card>
+
+        <p-card header="Add Tax Group Member">
+          <p class="tax-page__subtitle">Appends a tax code to a group, after whatever members it already has -- the order compounding applies in.</p>
+          <form [formGroup]="addMemberForm" (ngSubmit)="addTaxGroupMember()" class="tax-page__form">
+            <div class="tax-page__row">
+              <label class="tax-page__field">
+                Tax Group <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="taxGroupId" [options]="taxGroups()" optionLabel="code" optionValue="id" placeholder="Select group..." />
+              </label>
+              <label class="tax-page__field">
+                Tax Code <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" placeholder="Select tax code...">
+                  <ng-template #selectedItem let-selected>{{ taxCodeLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ taxCodeLabel(option) }}</ng-template>
+                </p-select>
+              </label>
+              <label class="tax-page__field tax-page__field--checkbox">
+                <p-checkbox formControlName="isCompound" [binary]="true" inputId="tax-group-compound" />
+                <label for="tax-group-compound">Compound (tax on base + prior members' tax)</label>
+              </label>
+            </div>
+            <div class="tax-page__form-actions">
+              <span></span>
+              <p-button type="submit" [loading]="addingMember()" [disabled]="addMemberForm.invalid" label="Add Member" severity="secondary" />
+            </div>
+          </form>
+        </p-card>
+
+        <p-card header="Tax Groups">
+          @if (taxGroups().length === 0) {
+            <div class="tax-page__empty">
+              <p class="billing-empty__subtitle">No tax groups yet -- add one above.</p>
+            </div>
+          } @else {
+            <p-table [value]="taxGroups()" dataKey="id" styleClass="billing-table">
+              <ng-template #header>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Members</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-group>
+                <tr>
+                  <td class="tax-page__code">{{ group.code }}</td>
+                  <td>{{ group.name }}</td>
+                  <td>
+                    @for (member of group.members; track member.id) {
+                      <p-tag [severity]="member.isCompound ? 'warn' : 'secondary'" [value]="member.taxCodeCode + ' (' + member.taxCodeRate + '%)' + (member.isCompound ? ' compound' : '')" />
+                    } @empty {
+                      —
+                    }
+                  </td>
+                  <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="group.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td>
+                    <p-button severity="secondary" [text]="true" [label]="group.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleGroupActive(group)" />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </p-card>
       </div>
     </gl-app-shell-layout>
   `,
@@ -250,6 +336,9 @@ export class TaxListPage {
   protected readonly summaryPeriodId = signal<string | null>(null);
   protected readonly creatingCode = signal(false);
   protected readonly recording = signal(false);
+  protected readonly taxGroups = signal<TaxGroup[]>([]);
+  protected readonly creatingGroup = signal(false);
+  protected readonly addingMember = signal(false);
 
   protected readonly activeTaxCodes = computed(() => this.taxCodes().filter((t) => t.isActive));
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
@@ -272,9 +361,21 @@ export class TaxListPage {
     offsetAccountId: [null as string | null, Validators.required],
   });
 
+  protected readonly createGroupForm = this.formBuilder.nonNullable.group({
+    code: ['', Validators.required],
+    name: ['', Validators.required],
+  });
+
+  protected readonly addMemberForm = this.formBuilder.nonNullable.group({
+    taxGroupId: [null as string | null, Validators.required],
+    taxCodeId: [null as string | null, Validators.required],
+    isCompound: [false],
+  });
+
   constructor() {
     this.loadTaxCodes();
     this.loadTransactions();
+    this.loadTaxGroups();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);
@@ -405,11 +506,74 @@ export class TaxListPage {
       });
   }
 
+  protected createTaxGroup(): void {
+    if (this.createGroupForm.invalid) {
+      return;
+    }
+
+    const value = this.createGroupForm.getRawValue();
+    this.creatingGroup.set(true);
+
+    this.taxService.createGroup({ code: value.code, name: value.name }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Tax group created.');
+        this.createGroupForm.reset({ code: '', name: '' });
+        this.creatingGroup.set(false);
+        this.loadTaxGroups();
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to create tax group.');
+        this.creatingGroup.set(false);
+      },
+    });
+  }
+
+  protected addTaxGroupMember(): void {
+    if (this.addMemberForm.invalid) {
+      return;
+    }
+
+    const value = this.addMemberForm.getRawValue();
+
+    if (value.taxGroupId === null || value.taxCodeId === null) {
+      return;
+    }
+
+    this.addingMember.set(true);
+
+    this.taxService.addGroupMember(value.taxGroupId, { taxCodeId: value.taxCodeId, isCompound: value.isCompound }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Tax group member added.');
+        this.addMemberForm.reset({ taxGroupId: null, taxCodeId: null, isCompound: false });
+        this.addingMember.set(false);
+        this.loadTaxGroups();
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to add tax group member.');
+        this.addingMember.set(false);
+      },
+    });
+  }
+
+  protected toggleGroupActive(group: TaxGroup): void {
+    this.taxService.setGroupActive(group.id, !group.isActive).subscribe({
+      next: () => {
+        this.toastService.success(group.isActive ? 'Tax group deactivated.' : 'Tax group activated.');
+        this.loadTaxGroups();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update tax group.'),
+    });
+  }
+
   private loadTaxCodes(): void {
     this.taxService.listCodes(true).subscribe((taxCodes) => this.taxCodes.set(taxCodes));
   }
 
   private loadTransactions(): void {
     this.taxService.listTransactions().subscribe((transactions) => this.transactions.set(transactions));
+  }
+
+  private loadTaxGroups(): void {
+    this.taxService.listGroups(true).subscribe((taxGroups) => this.taxGroups.set(taxGroups));
   }
 }

@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.Tax.Commands.RecordTaxGroupTransaction;
 using GreenLand.Application.Features.Billing.Tax.Commands.RecordTaxTransaction;
 using GreenLand.Application.Features.Billing.Tax.Queries.GetTaxReconciliation;
 using GreenLand.Application.Features.Billing.Tax.Queries.GetTaxSummary;
@@ -40,6 +41,19 @@ public sealed class TaxTransactionsController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Applies every member of a tax group to one taxable amount (spec §39 Multiple Taxes/
+    /// Compound Taxes) -- each member posts its own independent journal entry, all committed together
+    /// or not at all.</summary>
+    [HttpPost("group")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RecordGroup(RecordTaxGroupTransactionCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { ids = result.Value }) : result.ToActionResult(this);
     }
 
     /// <summary>Total Output Tax, Total Input Tax, and Net Tax Payable, cumulative from the fiscal

@@ -60,7 +60,7 @@ Confirmed by direct codebase inventory:
 | 12 | Purchasing | §20-21, §122-123, §185 | **In Progress** -- Inventory owns the front half of the purchasing workflow (`PurchaseRequisition`, quotations, `PurchaseOrder` and its approval, goods receipt, the three-way-match data and tolerances, supplier scorecard), so Billing deliberately builds none of it (a Billing-namespaced `PurchaseOrder` collided at compile time on 2026-08-28 and was reverted). What Billing owns is enforcement and the money side, now built: **§21 three-way-match enforcement** -- a purchase invoice linked to a goods receipt cannot post while the match has a quantity/price variance, is unmatched, or was keyed for a different sum than the captured supplier invoice, unless a person with `billing:purchase-invoices:override-match` (a different person from whoever created the invoice) accepts it with a recorded reason; tolerances come from the reference itself. **§122 procurement controls** -- a supplier can be Approved / On hold / Blacklisted (reason required); anything other than Approved blocks new invoices, posting of drafts, payments and advances. **§123 invoice accuracy** -- per supplier, the share of goods-received invoices that matched cleanly. **§102 duplicate supplier invoice** -- a purchase invoice can carry the number printed on the supplier's own invoice, and the same one (however punctuated) cannot be entered twice for a supplier while the first is live; a cancelled or voided one does not block its corrected replacement. **§54 budget control on invoice posting** -- posting a purchase invoice now meets the same year-to-date budget rule as a hand-posted entry (refused whole, left a Draft). **§122 purchase limit** -- a supplier can carry the most that may be owed to it at once; posting an invoice that would take what is owed (posted and part-paid balances plus the invoice) past it is refused. Outgoing cheques are budget-controlled too (issuing is a decision); recording an already-happened withdrawal or accrual deliberately is not. Not built: §20's RFQ/quotation comparison and PO approval on the Billing side (Inventory's), approval limits (a limit on what one person may approve -- needs a decision on where those limits live), and §185 purchase-return accounting beyond what the inventory bridge already does (receipt void/supplier return reverse GRNI) -- no automatic debit note from a supplier return |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV or Excel (.xlsx) files through an extensible `IBankStatementParser` abstraction (multiple parsers registered, resolved by a `Format` field), reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; OFX/QIF/live Bank API import are spec-listed, not built (each a further `IBankStatementParser` implementation the same way Excel was added) |
 | **Phase 3 — Advanced Finance** | | | |
-| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
+| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; `TaxGroup` (§39 Multiple/Compound Taxes, Tax Groups) bundles several tax codes applied together, each posting its own Journal Entry (so Tax Reconciliation still resolves one account per member) with optional compounding (a later member's tax computed on the base plus every earlier compound member's tax); §39's Withholding Tax, Reverse Charge, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
 | 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with four depreciation methods (§38): straight-line, declining balance (150%), double declining balance (200%) and units of production, all through one calculator that never takes an asset below its residual value (the declining methods switch to straight-line over the remaining months, so the asset reaches its residual value exactly at the end of its life); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; §36's Asset Categories and Asset Classes now exist as their own reference entities (a class always belongs to one category), set on `FixedAsset` at registration -- a class alone is enough, its own category filled in automatically -- and validated against each other (a class from a different category than the one also specified is refused); not yet wired into `SplitFixedAsset`/`MergeFixedAssets`, which still don't propagate them to the assets they create |
 | 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center, department, branch and/or project) planned amounts via `BudgetLine`, at three versions (§52): `Original` (fixed once approved), `Revised` (replaces the budget it revises for control and reporting, copying its lines as a starting point) and `Forecast` (an estimate that never controls spending, also copied from a source); Latest Estimate and Scenario A/B not modeled -- the spec lists them alongside Forecast with no described difference, and Forecast already covers "an estimate that isn't the plan"; Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost-center/department/branch/project combination), and period comparison (call again with a different period) all satisfied; Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/dimension-scope combination past its fiscal-year-to-date budgeted amount, summed across every *controlling* budget that targets it -- a revision replaces the budget it revises rather than adding to it, and a forecast is never summed -- and applied to purchase invoice posting and outgoing cheques as well as hand-posted entries; warning and requiring-approval (the spec's other two listed modes) not built, and the other auto-posting commands (deposits, payments, accruals, ...) are deliberately not gated, since they record what has already happened |
 | **Phase 4 — Analytics + Automation** | | | |
@@ -1900,6 +1900,61 @@ Reconciliation already provides for Customer/Supplier balances.
 **Not** part of this slice: nothing further flagged -- this closes out every gap the Tax vertical
 slice's own "Not part of this slice" note left open except the tax-configurability and multi-tax
 items already explicitly out of scope there.
+
+## Vertical slice done end-to-end: Tax Groups (spec §39)
+
+Closes the "Multiple Taxes/Compound Taxes/Tax Groups" gap the Tax slice above deliberately left
+open: a named, reusable bundle of tax codes (e.g. a federal tax plus a local tax on the same sale)
+applied together as one unit, with compounding support (a later member's tax computed on the base
+*plus* every earlier compound member's tax, not just the raw base).
+
+- **`TaxGroup` is an aggregate owning an ordered `Members` collection** (`TaxGroupMember`: TaxCode,
+  SortOrder, IsCompound), the same owned-collection EF pattern `Budget`/`BudgetLine` already use.
+  `AddMember` is append-only (a member's position is fixed once added, matching how a real
+  federal/local/state tax stack is defined once and never reordered) and rejects a tax code already
+  in the group.
+- **One Journal Entry per group member, not one combined JE for the whole group** -- the load-
+  bearing design decision of this slice. `GetTaxReconciliationQueryHandler` (from the Tax
+  Reconciliation slice above) finds "the" tax account on a `TaxTransaction` by assuming its Journal
+  Entry has *exactly two lines*; a single JE covering a federal line, a local line, and one combined
+  offset would silently corrupt that lookup for every member but the first. Recording a group
+  transaction therefore posts one `TaxTransaction`/`JournalEntry` pair per member (reusing the exact
+  same two-line posting logic a lone tax code already used), and only commits after every member's
+  entry has been built successfully -- an all-or-nothing group posting, not a partial one.
+- **Extracted `TaxLegRecorder.BuildAsync`** out of `RecordTaxTransactionCommandHandler` so both the
+  single-tax-code and the group path share one real implementation instead of two copies drifting
+  apart -- validates the tax code and its account, builds the JE, and hands back an
+  unsaved `(JournalEntry, TaxTransaction)` pair for the caller to persist, rather than saving itself,
+  so a multi-member group can add all its legs to one transaction and call `SaveChangesAsync` once.
+- **Compounding**: `taxableBase = member.IsCompound ? (TaxableAmount + runningTax) : TaxableAmount`,
+  accumulated member-by-member in `SortOrder`. A federal tax at 10% on a 1000 base plus a compound
+  local tax at 5% therefore posts 100 (1000 x 10%) and 55 (1100 x 5%), not 50 (1000 x 5%).
+- **A group needs one account per member, not one shared account** -- `RecordTaxGroupTransaction`
+  takes a `MemberAccounts` list (`TaxCodeId -> TaxAccountId`) rather than a single tax account,
+  since a federal and a local tax post to two different liability accounts in real chart-of-accounts
+  setups; a member with no matching entry is rejected before anything is built.
+- **Not** part of this slice (same boundary the Tax slice above already drew, still not modeled by
+  Tax Groups): Withholding Tax, Reverse Charge, Tax Rules, and spec §40's Country/Company/Branch/
+  Customer/Supplier/Item/Item Category/Transaction Type tax configurability.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 15 Tax-
+  related Application tests passing (5 new `TaxGroupLifecycleTests`: create group, append members in
+  order, reject a duplicate member, record a two-member compound group transaction and assert the
+  exact compounded amounts on both resulting transactions, and -- the critical regression check --
+  confirm Tax Reconciliation reports each member's own account correctly in isolation rather than
+  mixing the two members' amounts together). Migration `AddTaxGroups` (two new tables, `TaxGroups`
+  and `TaxGroupMembers`) applied to the live database. `nx run his-billing:build:production` clean,
+  Tax Groups UI folded into the existing `tax-list-page` lazy chunk. Live end-to-end against the
+  running API: created two real tax codes (10% federal, 5% local), created a tax group, added both
+  as members (local marked compound), confirmed adding the federal code again was rejected as a
+  duplicate (409), recorded a real group transaction on a 1000 taxable base against two different GL
+  accounts and confirmed the federal leg posted exactly 100 and the compound local leg posted
+  exactly 55 (1100 x 5%), confirmed Tax Summary picked up both legs (155 total output tax), and
+  confirmed Tax Reconciliation reported each member's account with its own correct balance (-100 and
+  -55) rather than a corrupted combined figure -- then deactivated the tax group and both tax codes
+  afterward (the transactions and Journal Entries themselves are immutable ledger records, left in
+  place by design, the same as every other posted transaction in this codebase). Confirmed the
+  identical group, members, and Tax Groups table rendering correctly in a real browser session at
+  `localhost:8090/billing/tax` after logging in as `admin`.
 
 ## Vertical slice done end-to-end: Bank Statement Import
 
@@ -5578,4 +5633,18 @@ entity (reachable via the API only, matching this session's other supporting-dim
   rather than rebuilding something that already exists; the one genuinely open piece (only Inventory uses
   this pathway; no generic per-module self-service mechanism) is now stated accurately instead of the row
   claiming nothing exists at all.
+- **Step 14 gap closed: Tax Groups (§39 Multiple/Compound Taxes)** -- see "Tax Groups" above. The user
+  delegated picking the next target ("you pick the next target so we finish all steps"); this was chosen
+  over Sales Invoice "Overpaid"/"Refunded" statuses (§79) because that gap turned out to require reversing
+  an existing, deliberate, already-tested design decision (`SalesInvoice.ApplyPayment` rejects any payment
+  over the remaining balance outright, making overpayment structurally impossible today) rather than a pure
+  addition -- flagged as a genuine scope decision, not guessed at, and left for the user to decide later.
+  Extracted `TaxLegRecorder` out of the existing single-tax-code handler so both paths share one real
+  posting implementation. Deliberately kept one Journal Entry per group member rather than one combined
+  entry, because Tax Reconciliation's existing two-lines-per-entry assumption would otherwise silently
+  corrupt every member's balance but the first -- proven correct with a dedicated regression test using two
+  different tax accounts. In passing, a full Application test run surfaced one more pre-existing, unrelated
+  flaky failure (`WebhookCommandTests.Deliveries_AreNewestFirst_ScopedToOneWebhook_AndCarryNoPayload`,
+  orders by a UUIDv7 `Id` that can tie under parallel test load) -- confirmed it passes in isolation and is
+  unrelated to this change, and flagged it separately rather than fixed here.
 

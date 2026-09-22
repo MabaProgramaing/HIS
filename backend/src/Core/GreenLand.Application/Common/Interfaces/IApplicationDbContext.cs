@@ -739,6 +739,10 @@ public interface IApplicationDbContext
 
     DbSet<TaxTransaction> TaxTransactions { get; }
 
+    DbSet<TaxGroup> TaxGroups { get; }
+
+    DbSet<TaxGroupMember> TaxGroupMembers { get; }
+
     DbSet<SalesTarget> SalesTargets { get; }
 
     DbSet<CommissionRule> CommissionRules { get; }

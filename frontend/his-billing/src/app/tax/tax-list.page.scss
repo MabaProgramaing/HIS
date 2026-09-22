@@ -50,6 +50,13 @@
   }
 }
 
+.tax-page__field--checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+  justify-content: flex-start;
+}
+
 .tax-page__required {
   color: var(--gl-color-danger);
   margin-left: 0.15em;
