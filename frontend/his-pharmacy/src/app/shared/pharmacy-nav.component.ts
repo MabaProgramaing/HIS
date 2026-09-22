@@ -79,6 +79,9 @@ export class PharmacyNavComponent {
     { key: 'nav.authorizations', icon: 'pi-verified', routerLink: '/authorizations' },
     { key: 'nav.acceptance', icon: 'pi-check-square', routerLink: '/acceptance' },
     { key: 'nav.floorStock', icon: 'pi-th-large', routerLink: '/floor-stock' },
+    // The lists behind the ward worklist (HIS-108). Named for what it holds, not 'replenishment':
+    // HIS-076's replenishment page is the pharmacy restocking ITSELF, a different movement entirely.
+    { key: 'nav.floorStockLists', icon: 'pi-list-check', routerLink: '/floor-stock/lists' },
     { key: 'nav.kits', icon: 'pi-briefcase', routerLink: '/kits' },
     { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },

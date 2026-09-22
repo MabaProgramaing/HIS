@@ -3,6 +3,43 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-108 · The ward floor-stock list a pharmacy manager could not edit · 2026-09-22
+
+- **One of the two screens the block asked for already existed, so only the other shipped.** The
+  amendment told me to verify that against `floor-stock/floor-stock.page.ts` before building, and it
+  was right to: that page already shows the **run and its variance view** — on-hand against par and
+  max, the variance, what the ward consumed, and the suggested top-up per line — and it already
+  starts a run and confirms receipt with a witness. **The list behind it was the gap.**
+- **What was missing.** `saveList` existed on the service and **nothing in the app called it**. A ward
+  that needed its paracetamol par raised from 20 to 40 had to ask somebody who could reach the
+  endpoint.
+- **Named so the two runs cannot be confused**, as the amendment required: "Ward floor-stock lists",
+  routed at `/floor-stock/lists`. HIS-076's `replenishment/` page is a **pharmacy restocking itself**
+  from Inventory — a department requisition, where the pharmacy asks and Inventory fulfils. A ward
+  top-up is the opposite movement: pharmacy → ward, an Inventory transfer against this list. Nothing
+  was extended, renamed or merged, and a ward run still creates no requisition.
+- **The controlled, high-alert and witness flags are shown and never set.** The server derives them
+  from the medication catalogue when the list is saved, and drops products no longer approved — the
+  behaviour HIS-093 tested. Letting a ward set its own controlled flag would let a ward decide a drug
+  is not controlled, so the editor sends only the three fields the command accepts per line:
+  product, par, max.
+- **A maximum below its par is refused before saving, naming the product.** It reads as a typo and it
+  is one, but left in place it makes every run propose a top-up that its own ceiling immediately
+  refuses — a ward that quietly never gets restocked.
+- **The editor refills from what was stored, not from what was sent.** After a save the list is
+  re-read, so a product the server dropped as unapproved disappears from the editor instead of
+  lingering there looking saved.
+- A product already on the list is ignored rather than added twice: two par levels for one shelf is
+  not a thing a ward can have.
+
+Frontend: new `floor-stock/floor-stock-lists.page.{ts,scss}` and `floor-stock/floor-stock-lists.spec.ts`;
+`app.routes.ts`, `shared/pharmacy-nav.component.ts`, en/ar i18n. **No backend change and no new
+service method** — `FloorStockService.saveList` has existed since HIS-078 and simply had no caller.
+
+Verified: `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green —
+lint clean, **118 specs** (was 112), production build green, en/ar parity at 2,268 keys each. The new
+stylesheet is 1,939 bytes against the 4 kB warning budget.
+
 ## HIS-107 · The policies a pharmacy manager could not reach · 2026-09-22
 
 - **The block said every policy was endpoint-only; that was wrong, and checking shrank the task.**

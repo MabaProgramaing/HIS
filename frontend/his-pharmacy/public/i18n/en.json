@@ -80,7 +80,8 @@
     "routing": "Service routing",
     "pharmacySettings": "Pharmacy settings",
     "receivingPolicies": "Receiving and returns",
-    "counterPolicies": "At the counter"
+    "counterPolicies": "At the counter",
+    "floorStockLists": "Ward floor-stock lists"
   },
   "navGroup": {
     "overview": "Overview",
@@ -2632,5 +2633,34 @@
       "allowOverride": "A pharmacist may override an early refill, with a reason",
       "allowExternal": "Prescriptions written outside this hospital may be entered"
     }
+  },
+  "floorStockLists": {
+    "title": "Ward floor-stock lists",
+    "subtitle": "What each ward is approved to hold, and how much — the list the top-up run works from.",
+    "existing": "Lists",
+    "none": "No floor-stock lists yet.",
+    "pick": "Choose a list to edit, or start a new one.",
+    "newList": "New list",
+    "inactive": "Inactive",
+    "ward": "Ward",
+    "pharmacy": "Supplying pharmacy",
+    "destination": "The ward's stock location",
+    "destinationHint": "Where Inventory holds this ward's floor stock; a top-up transfers into it.",
+    "method": "How a top-up is worked out",
+    "methods": {
+      "ParLevel": "Back up to par",
+      "ConsumptionBased": "From what the ward used"
+    },
+    "consumptionHint": "Quantities come from what the ward actually used over the window below, not from the par level.",
+    "window": "Consumption window (days)",
+    "manager": "Responsible nurse manager",
+    "products": "Approved products",
+    "addProduct": "Add a product",
+    "product": "Product",
+    "noProducts": "No products on this list yet.",
+    "maxBelowPar": "The maximum for {{product}} is below its par level, so a top-up would be refused as soon as it was proposed.",
+    "savedToast": "Floor-stock list saved.",
+    "saveError": "Could not save the list.",
+    "loadError": "Could not load the floor-stock lists."
   }
 }
