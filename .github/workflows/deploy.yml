@@ -90,9 +90,10 @@ jobs:
           rm: false
           overwrite: true
 
-      # The migration history was squashed to one baseline (HIS-060, docs/backend/Shared/migrations.md).
-      # A database that predates the squash is carried over by these two scripts, run with psql
-      # before the API starts; on a database that is already current both are no-ops.
+      # The migration history has been squashed twice (HIS-060, then HIS-134 after Phase 15 put the
+      # folder back over its line budget). See docs/backend/Shared/migrations.md. A database at any
+      # point in that history is carried to the current baseline by these four scripts in order, run
+      # with psql before the API starts; on a database that is already current all four are no-ops.
       - name: Upload migration scripts
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -100,7 +101,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql"
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql"
           strip_components: 2
           target: "${{ env.APP_DIR }}/deploy"
           rm: false
@@ -132,9 +133,11 @@ jobs:
             # compose tags. Nothing is shipped or loaded any more; if they are missing, the build
             # did not produce what the compose file resolves and stopping here says so.
             docker image inspect greenland-his-api:latest greenland-his-frontend:latest >/dev/null
-            # Postgres first, so a pre-baseline database is brought onto the baseline before the
-            # API's boot-time Migrate() looks at the history table (order matters: legacy catch-up,
-            # then adopt-baseline, then the API applies anything newer than the baseline).
+            # Postgres first, so a database at any point in the history is brought onto the current
+            # baseline before the API's boot-time Migrate() looks at the history table. Order matters
+            # and each step is what makes the next one a no-op: catch up the legacy history, adopt
+            # Baseline-1 (which is what stops the next script re-creating a schema that is there),
+            # catch up Phase 15, adopt Baseline-2. The API then applies anything newer.
             docker compose up -d --no-build postgres
             i=0
             until docker compose exec -T postgres pg_isready -U greenland -d greenland_his >/dev/null 2>&1; do
@@ -146,10 +149,10 @@ jobs:
               fi
               sleep 5
             done
-            # What the migration scripts did, in the deploy log (HIS-102). Both are applied
+            # What the migration scripts did, in the deploy log (HIS-102). All of them are applied
             # unconditionally and always have been -- there is no gate to skip them, so an image can
             # never ship against a database that has not caught up. What was missing was the
-            # evidence: two silent psql runs, and a log that could not answer "did anything migrate?"
+            # evidence: silent psql runs, and a log that could not answer "did anything migrate?"
             migration_count() {
               docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
                 -c 'select count(*) from "__EFMigrationsHistory"' 2>/dev/null || echo "?"
@@ -174,6 +177,8 @@ jobs:
 
             apply deploy/migrate-legacy-idempotent.sql
             apply deploy/adopt-baseline.sql
+            apply deploy/migrate-baseline-1-idempotent.sql
+            apply deploy/adopt-baseline-2.sql
 
             after_count="$(migration_count)"
             after_last="$(last_migration)"

@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-134 · The migration history is squashed again, and this time the guard is somewhere that runs · 2026-09-22
+
+- **What was wrong.** HIS-060 squashed 188 migrations into one baseline because the compiler needed
+  more than 3 GB and the production box OOM-killed `csc` on every deploy. Phase 15's 29 migrations
+  put the folder back to **1,454,829 lines across 61 files** against a 200,000 budget, and
+  `MigrationBaselineTests` was **5 of 9 failing** — including the four that assert an old database can
+  still adopt the baseline. It had been failing for **thirty tasks**.
+- **Why nobody saw it, which is the more useful half.** Every worker task verified with a narrow
+  `--filter`, and CI's own backend step is filtered to `~Inventory` — `MigrationBaselineTests` lives
+  in `Common.Persistence`, so **nothing ran it on a push either**. The guard worked perfectly and was
+  never invoked.
+- **The fix: a second baseline, `20260922012142_Baseline2`.** The folder is back to **134,550 lines
+  across 3 files**. The chain is now two links, and each keeps its own three artefacts forever,
+  because together they are the only path from an old database to the current one: an id list, an
+  idempotent catch-up script generated *before* the migrations were deleted, and an adopt script that
+  swaps that history for one baseline row.
+- **Five database states, and what each does on the next deploy.** Fresh: all four scripts do
+  nothing and the API's `Migrate()` applies Baseline-2. Mid-legacy: catch up, adopt Baseline-1, catch
+  up Phase 15, adopt Baseline-2. At Baseline-1 (what a box deployed during Phase 15 is at): the first
+  two are no-ops, the last two carry it over. Mid-Phase-15: only the missing Phase 15 migrations,
+  then adopt. Fully migrated: 30 history rows become one. Both adopt scripts refuse a history that
+  has not reached their last retired id — a half-migrated database must not be told it is complete.
+- **A squash silently drops whatever the model cannot express, and it nearly did.** A new baseline is
+  generated from the model, so the six `pg_trgm` GIN indexes that HIS-071 created with raw SQL
+  (`gin_trgm_ops` on `lower(name)` — an expression index EF cannot model) were simply **not in it**.
+  Nothing would have failed: the medication picker's `lower(name) LIKE '%term%'` would have quietly
+  become a sequential scan of the whole catalogue. They are hand-added to `Baseline2.Up()` with a
+  comment saying why, and the schema-equivalence test is what caught them. The data-only raw SQL in
+  the same migration is deliberately *not* carried over: it backfills rows a fresh database has none of.
+- **The prevention, which the task rightly called as important as the fix.** A new CI step runs the
+  **standing guards** — the tests that exist to catch drift rather than to describe a feature, so
+  exactly the ones a feature-shaped filter misses: migration baseline, workflow runner, export column
+  maps, concurrency tokens, outbox-in-transaction, child-insert. **36 tests, 1 m 44 s.** It would have
+  caught this on the first Phase 15 push. The documented standing rule for a task's own evidence is
+  now the whole `GreenLand.Application.Tests` run, with the measured cost (29–33 min for ~2,675
+  tests) stated so the trade-off is visible rather than assumed.
+- **One thing the owner has to decide, and it is not hidden in a test constant.** Baseline-2 is
+  134,550 lines and the model has grown enough that each new migration's Designer file is a full
+  ~45 k copy — so the 200,000 budget now buys **one** migration, not the year HIS-060's note claimed.
+  Either squashes become scheduled maintenance, or the budget is re-derived from the compile-memory
+  ceiling it actually protects (4.06 M lines was the OOM point; 600 k–1 M would keep a real margin).
+  The budget was **not** quietly raised: doing that is the one answer that throws the protection away.
+
+Backend: retired 30 migrations into new `Migrations/20260922012142_Baseline2.cs` (+ Designer,
+snapshot); new `deploy/baseline-1-migration-ids.txt`, `deploy/migrate-baseline-1-idempotent.sql`,
+`deploy/adopt-baseline-2.sql`; `.github/workflows/deploy.yml` (uploads and applies all four scripts in
+order, with the ordering dependency written down); `.github/workflows/ci.yml` (the standing-guards
+step); `docs/backend/Shared/migrations.md` rewritten for a two-link chain.
+
+Tests: `MigrationBaselineTests` **9 → 13**, generalised from one baseline to a chain — new
+`RetiredIdList_…`, `RetiredScript_…`, `SecondAdoptScript_UsesTheSameConstants_…` and
+`SecondAdoptScript_OnADatabaseMidPhase15_DoesNothing_UntilTheRetiredScriptCatchesItUp`; the
+schema-equivalence test now diffs Baseline-2 against a database carried along the **entire** chain of
+217 retired migrations.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`MigrationBaselineTests` **13/13 against real PostgreSQL 18**, standing-guards filter 36/36, and the
+whole `GreenLand.Application.Tests` suite — the number is in `.control/LOG.md`.
+
 ## HIS-104 · A lost line now fails loudly instead of quietly · 2026-09-22
 
 - **The defect, stated once.** Every entity here assigns its own Id in its factory method. EF decides

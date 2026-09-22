@@ -111,6 +111,17 @@ jobs:
           --filter "FullyQualifiedName~Inventory"
           --logger "trx;LogFileName=application-inventory.trx" --results-directory TestResults
 
+      # HIS-134: the standing guards, which are the tests that exist to catch drift rather than to
+      # describe a feature -- and so are exactly the ones a feature-shaped filter misses. The
+      # migration line-budget guard had been failing for thirty tasks because every worker task
+      # verified with a narrow filter AND the step above is itself filtered to ~Inventory, so nothing
+      # ran it on a push. Seconds of runtime; it would have caught this on the first Phase 15 push.
+      - name: Application tests (standing guards)
+        run: >-
+          dotnet test tests/GreenLand.Application.Tests -c Release --no-build
+          --filter "FullyQualifiedName~MigrationBaseline|FullyQualifiedName~WorkflowRunnerGuard|FullyQualifiedName~ExportColumnMapGuard|FullyQualifiedName~ConcurrencyToken|FullyQualifiedName~OutboxInSameTransaction|FullyQualifiedName~ChildInsert"
+          --logger "trx;LogFileName=application-guards.trx" --results-directory TestResults
+
       - name: Application tests (whole suite, manual runs only)
         if: github.event_name == 'workflow_dispatch' && inputs.full_tests
         run: >-
