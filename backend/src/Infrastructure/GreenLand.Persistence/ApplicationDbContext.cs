@@ -555,6 +555,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
 
+    public DbSet<PostingRule> PostingRules => Set<PostingRule>();
+
     public DbSet<Company> Companies => Set<Company>();
 
     public DbSet<Branch> Branches => Set<Branch>();

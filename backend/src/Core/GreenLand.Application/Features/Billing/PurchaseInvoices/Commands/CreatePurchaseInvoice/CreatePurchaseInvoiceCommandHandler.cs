@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.PostingRules;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,16 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
         if (!fiscalPeriodExists)
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
 
-        var accountIds = new[] { request.PayableAccountId, request.ExpenseAccountId };
+        var resolved = await PostingRuleResolver.ResolveAsync(
+            dbContext, PostingRuleEvents.PurchaseInvoicePosted, request.ExpenseAccountId, request.PayableAccountId, cancellationToken);
+
+        if (resolved.MissingSide is not null)
+            return Result.Failure<Guid>(PostingRuleResolver.NoAccountError(resolved.MissingSide, PostingRuleEvents.PurchaseInvoicePosted));
+
+        var expenseAccountId = resolved.DebitAccountId!.Value;
+        var payableAccountId = resolved.CreditAccountId!.Value;
+
+        var accountIds = new[] { payableAccountId, expenseAccountId };
 
         var accounts = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))
@@ -77,8 +87,8 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
                 request.SupplierId,
                 request.FiscalPeriodId,
                 request.InvoiceDate,
-                request.PayableAccountId,
-                request.ExpenseAccountId,
+                payableAccountId,
+                expenseAccountId,
                 request.Amount,
                 request.Description,
                 request.SupplierInvoiceNumber);

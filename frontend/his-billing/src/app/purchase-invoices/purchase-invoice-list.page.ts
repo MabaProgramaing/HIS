@@ -90,15 +90,15 @@ function today(): string {
             </div>
             <div class="pinv-page__row">
               <label class="pinv-page__field">
-                Payable Account <span class="pinv-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="payableAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                Payable Account
+                <p-select formControlName="payableAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="(use posting rule)" [showClear]="true">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="pinv-page__field">
-                Expense Account <span class="pinv-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                Expense Account
+                <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="(use posting rule)" [showClear]="true">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
@@ -345,8 +345,8 @@ export class PurchaseInvoiceListPage {
     supplierId: [null as string | null, Validators.required],
     fiscalPeriodId: [null as string | null, Validators.required],
     invoiceDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
-    payableAccountId: [null as string | null, Validators.required],
-    expenseAccountId: [null as string | null, Validators.required],
+    payableAccountId: [null as string | null],
+    expenseAccountId: [null as string | null],
     amount: [0, [Validators.required, Validators.min(0.01)]],
     supplierInvoiceNumber: ['', [Validators.maxLength(64)]],
     description: [''],
@@ -442,7 +442,7 @@ export class PurchaseInvoiceListPage {
 
     const value = this.form.getRawValue();
 
-    if (value.supplierId === null || value.fiscalPeriodId === null || value.payableAccountId === null || value.expenseAccountId === null) {
+    if (value.supplierId === null || value.fiscalPeriodId === null) {
       return;
     }
 

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.PostingRules;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,16 @@ public sealed class CreateSalesInvoiceCommandHandler(
         if (!fiscalPeriodExists)
             return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
 
-        var accountIds = new[] { request.ReceivableAccountId, request.RevenueAccountId };
+        var resolved = await PostingRuleResolver.ResolveAsync(
+            dbContext, PostingRuleEvents.SalesInvoicePosted, request.ReceivableAccountId, request.RevenueAccountId, cancellationToken);
+
+        if (resolved.MissingSide is not null)
+            return Result.Failure<Guid>(PostingRuleResolver.NoAccountError(resolved.MissingSide, PostingRuleEvents.SalesInvoicePosted));
+
+        var receivableAccountId = resolved.DebitAccountId!.Value;
+        var revenueAccountId = resolved.CreditAccountId!.Value;
+
+        var accountIds = new[] { receivableAccountId, revenueAccountId };
 
         var accounts = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))
@@ -52,8 +62,8 @@ public sealed class CreateSalesInvoiceCommandHandler(
                 request.CustomerId,
                 request.FiscalPeriodId,
                 request.InvoiceDate,
-                request.ReceivableAccountId,
-                request.RevenueAccountId,
+                receivableAccountId,
+                revenueAccountId,
                 request.Amount,
                 request.Description);
         }

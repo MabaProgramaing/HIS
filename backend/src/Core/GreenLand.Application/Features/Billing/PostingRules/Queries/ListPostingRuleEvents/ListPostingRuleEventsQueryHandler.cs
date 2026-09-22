@@ -1,0 +1,19 @@
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.PostingRules.DTOs;
+using GreenLand.Domain.Entities.Billing;
+using MediatR;
+
+namespace GreenLand.Application.Features.Billing.PostingRules.Queries.ListPostingRuleEvents;
+
+public sealed class ListPostingRuleEventsQueryHandler : IRequestHandler<ListPostingRuleEventsQuery, Result<IReadOnlyList<PostingRuleEventDto>>>
+{
+    private static readonly IReadOnlyDictionary<string, string> Descriptions = new Dictionary<string, string>
+    {
+        [PostingRuleEvents.SalesInvoicePosted] = "Sales invoice created -- Debit is the customer receivable account, Credit is the sales revenue account.",
+        [PostingRuleEvents.PurchaseInvoicePosted] = "Purchase invoice created -- Debit is the expense account, Credit is the supplier payable account.",
+    };
+
+    public Task<Result<IReadOnlyList<PostingRuleEventDto>>> Handle(ListPostingRuleEventsQuery request, CancellationToken cancellationToken) =>
+        Task.FromResult(Result.Success<IReadOnlyList<PostingRuleEventDto>>(
+            PostingRuleEvents.All.Select(e => new PostingRuleEventDto(e, Descriptions[e])).ToList()));
+}

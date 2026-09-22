@@ -25,8 +25,9 @@ export interface CreateSalesInvoiceRequest {
   customerId: string;
   fiscalPeriodId: string;
   invoiceDate: string;
-  receivableAccountId: string;
-  revenueAccountId: string;
+  /** Left null, resolved from the "SalesInvoicePosted" posting rule (spec §83). */
+  receivableAccountId: string | null;
+  revenueAccountId: string | null;
   amount: number;
   description: string | null;
 }

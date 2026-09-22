@@ -8,8 +8,11 @@ public sealed class CreateSalesInvoiceCommandValidator : AbstractValidator<Creat
     {
         RuleFor(x => x.CustomerId).NotEmpty();
         RuleFor(x => x.FiscalPeriodId).NotEmpty();
-        RuleFor(x => x.ReceivableAccountId).NotEmpty();
-        RuleFor(x => x.RevenueAccountId).NotEmpty();
+        // Null means "resolve from the SalesInvoicePosted posting rule" (spec §83) -- only an
+        // explicitly-empty guid is rejected here; PostingRuleResolver enforces that a real account
+        // ends up available either way.
+        RuleFor(x => x.ReceivableAccountId).NotEqual(Guid.Empty).When(x => x.ReceivableAccountId is not null);
+        RuleFor(x => x.RevenueAccountId).NotEqual(Guid.Empty).When(x => x.RevenueAccountId is not null);
         RuleFor(x => x.Amount).GreaterThan(0m);
     }
 }

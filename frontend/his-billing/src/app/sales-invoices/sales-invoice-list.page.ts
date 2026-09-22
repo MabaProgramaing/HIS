@@ -84,15 +84,15 @@ function today(): string {
             </div>
             <div class="inv-page__row">
               <label class="inv-page__field">
-                Receivable Account <span class="inv-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="receivableAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                Receivable Account
+                <p-select formControlName="receivableAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="(use posting rule)" [showClear]="true">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="inv-page__field">
-                Revenue Account <span class="inv-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="revenueAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                Revenue Account
+                <p-select formControlName="revenueAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="(use posting rule)" [showClear]="true">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
@@ -262,8 +262,8 @@ export class SalesInvoiceListPage {
     customerId: [null as string | null, Validators.required],
     fiscalPeriodId: [null as string | null, Validators.required],
     invoiceDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
-    receivableAccountId: [null as string | null, Validators.required],
-    revenueAccountId: [null as string | null, Validators.required],
+    receivableAccountId: [null as string | null],
+    revenueAccountId: [null as string | null],
     amount: [0, [Validators.required, Validators.min(0.01)]],
     description: [''],
   });
@@ -331,7 +331,7 @@ export class SalesInvoiceListPage {
 
     const value = this.form.getRawValue();
 
-    if (value.customerId === null || value.fiscalPeriodId === null || value.receivableAccountId === null || value.revenueAccountId === null) {
+    if (value.customerId === null || value.fiscalPeriodId === null) {
       return;
     }
 

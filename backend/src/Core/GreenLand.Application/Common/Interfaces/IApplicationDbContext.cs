@@ -554,6 +554,8 @@ public interface IApplicationDbContext
 
     DbSet<ProfitCenter> ProfitCenters { get; }
 
+    DbSet<PostingRule> PostingRules { get; }
+
     DbSet<Company> Companies { get; }
 
     DbSet<Branch> Branches { get; }

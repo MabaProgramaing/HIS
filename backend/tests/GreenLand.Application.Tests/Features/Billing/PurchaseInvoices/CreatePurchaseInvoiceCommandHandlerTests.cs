@@ -80,5 +80,36 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
         Assert.Equal("PurchaseInvoice.InvalidAccount", result.FirstError.Code);
     }
 
+    /// <summary>Spec §83: a caller that leaves both accounts unspecified gets them from the
+    /// configured "PurchaseInvoicePosted" posting rule instead of failing.</summary>
+    [Fact]
+    public async Task Handle_AccountsOmitted_ResolvesFromConfiguredPostingRule()
+    {
+        var rule = PostingRule.Create(PostingRuleEvents.PurchaseInvoicePosted, _expenseAccountId, _payableAccountId, null);
+        _fixture.DbContext.PostingRules.Add(rule);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var command = new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 300m, null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var invoice = await _fixture.DbContext.PurchaseInvoices.FirstAsync(i => i.Id == result.Value);
+        Assert.Equal(_expenseAccountId, invoice.ExpenseAccountId);
+        Assert.Equal(_payableAccountId, invoice.PayableAccountId);
+    }
+
+    [Fact]
+    public async Task Handle_AccountsOmitted_NoRuleConfigured_FailsClearly()
+    {
+        var command = new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 300m, null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PostingRule.NoAccountConfigured", result.FirstError.Code);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

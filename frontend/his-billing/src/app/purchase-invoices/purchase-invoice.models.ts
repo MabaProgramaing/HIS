@@ -55,8 +55,9 @@ export interface CreatePurchaseInvoiceRequest {
   supplierId: string;
   fiscalPeriodId: string;
   invoiceDate: string;
-  payableAccountId: string;
-  expenseAccountId: string;
+  /** Left null, resolved from the "PurchaseInvoicePosted" posting rule (spec §83). */
+  payableAccountId: string | null;
+  expenseAccountId: string | null;
   amount: number;
   description: string | null;
   supplierInvoiceNumber: string | null;

@@ -80,5 +80,57 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
         Assert.Equal("SalesInvoice.InvalidAccount", result.FirstError.Code);
     }
 
+    /// <summary>Spec §83: a caller that leaves both accounts unspecified gets them from the
+    /// configured "SalesInvoicePosted" posting rule instead of failing.</summary>
+    [Fact]
+    public async Task Handle_AccountsOmitted_ResolvesFromConfiguredPostingRule()
+    {
+        var rule = PostingRule.Create(PostingRuleEvents.SalesInvoicePosted, _receivableAccountId, _revenueAccountId, null);
+        _fixture.DbContext.PostingRules.Add(rule);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 500m, null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var invoice = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == result.Value);
+        Assert.Equal(_receivableAccountId, invoice.ReceivableAccountId);
+        Assert.Equal(_revenueAccountId, invoice.RevenueAccountId);
+    }
+
+    [Fact]
+    public async Task Handle_AccountsOmitted_NoRuleConfigured_FailsClearly()
+    {
+        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 500m, null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PostingRule.NoAccountConfigured", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_OneAccountExplicit_OtherFromRule_BothAreUsed()
+    {
+        var otherRevenue = Account.Create("4100", "Other Revenue", AccountType.Revenue, isPostingAccount: true);
+        _fixture.DbContext.Accounts.Add(otherRevenue);
+        var rule = PostingRule.Create(PostingRuleEvents.SalesInvoicePosted, _receivableAccountId, otherRevenue.Id, null);
+        _fixture.DbContext.PostingRules.Add(rule);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // Explicit revenue account overrides the rule's own; receivable still comes from the rule.
+        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, _revenueAccountId, 500m, null);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var invoice = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == result.Value);
+        Assert.Equal(_receivableAccountId, invoice.ReceivableAccountId);
+        Assert.Equal(_revenueAccountId, invoice.RevenueAccountId);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

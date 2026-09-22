@@ -503,6 +503,8 @@ public static class IdentitySeeder
         ("billing:cost-centers:write", "Create cost centers and activate/deactivate them."),
         ("billing:profit-centers:read", "View profit centers."),
         ("billing:profit-centers:write", "Create profit centers and activate/deactivate them."),
+        ("billing:posting-rules:read", "View posting rules (which GL accounts a business event posts to)."),
+        ("billing:posting-rules:write", "Configure posting rules and activate/deactivate them."),
         ("billing:companies:read", "View the company GL accounting dimension."),
         ("billing:companies:write", "Create companies (GL dimension) and activate/deactivate them."),
         ("billing:branches:read", "View the branch GL accounting dimension."),

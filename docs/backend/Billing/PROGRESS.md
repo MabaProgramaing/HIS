@@ -48,7 +48,7 @@ Confirmed by direct codebase inventory:
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
 | 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements now has its first report (Trial Balance), the rest (Balance Sheet, P&L, Cash Flow, etc.) still not started; §7-9 Dimensions/Cost/Profit Centers only partly built |
 | 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 9 tables (6 Step-1 + `ExchangeRates` + `BillingCostCenters` + `ProfitCenters`) migrated (see below) |
-| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
+| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines; §83's Accounting Rules Engine now real: a `PostingRule` configures which Debit/Credit/Tax accounts a business event posts to, resolved by `CreateSalesInvoiceCommand`/`CreatePurchaseInvoiceCommand` whenever a caller leaves an account unspecified (an explicit account always overrides it) -- admin-managed data instead of a hardcoded handler; §84 Posting Profiles (mapping by Customer Group/Item Category/Tax Code/Payment Method, so the same event resolves differently per transaction) and wiring the remaining auto-posting commands (payments, cheques, deposits, depreciation, ...) into the same engine are not part of this slice |
 | 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
 | 6 | Financial Dimensions | §7, §8, §9 | **Done** — every dimension spec §7 lists now exists and is wired into `JournalEntryLine`, validated, and returned on reads: Cost Center (hierarchical) and Profit Center from before, plus Company, Branch, Department, Project, Business Unit, Employee (Billing's own, distinct from HR's), Sales Channel, Region, Contract and Custom Dimension, each its own reference table with its own admin CRUD (create, activate/deactivate, list) and permission pair, matching the Cost/Profit Center pattern exactly |
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
@@ -3572,6 +3572,57 @@ period are tracked, reported and controlled completely independently.
 trade-off above, application-layer enforced instead); wiring these three dimensions into Fixed Asset
 assignment or the Financial Statement reports.
 
+## Vertical slice done end-to-end: Accounting Rules Engine (spec §83)
+
+The spec's own literal example: "Event: SalesInvoicePosted / Debit: Customer Receivable Account / Credit:
+Sales Revenue Account" -- admin-configured data instead of a command handler hardcoding which accounts a
+business event posts to. Every existing caller (this session's own tests, the UI) already passed explicit
+accounts on every invoice; this makes that optional rather than replacing it.
+
+- **`PostingRule`** maps one of a fixed catalog of events (`SalesInvoicePosted`, `PurchaseInvoicePosted` --
+  a closed set a handler looks up by exact string, not free text an admin types in, the same reasoning
+  `WebhookEventTypes` already follows) to a Debit/Credit/Tax account, named generically rather than
+  "Receivable"/"Revenue" so the same shape serves every event (for `PurchaseInvoicePosted` the debit side is
+  the expense account, the credit side is payable). One row per event exists for the life of the system,
+  edited in place (`UpdatePostingRuleCommand`) rather than superseded by a new row the way this session's
+  other reference data revises -- a config value, not a history.
+- **`PostingRuleResolver`**, shared by both wired commands: if the caller already supplied both an account,
+  the rule is never even queried; otherwise it fills in whichever side (or both) is missing from the active
+  rule for that event. Neither `CreateSalesInvoiceCommand` nor `CreatePurchaseInvoiceCommand`'s own account
+  parameters changed meaning -- they are simply optional now, and an explicit value always wins over the
+  rule, so nothing that already worked changed behavior.
+- **A lesson applied from the slice above.** `AddBudgetLineCommand`'s controller silently dropped its new
+  fields because they lived on an intermediate request DTO the controller had to remember to forward. Sales
+  and Purchase Invoice's controllers bind `CreateSalesInvoiceCommand`/`CreatePurchaseInvoiceCommand` directly
+  from the request body with no such DTO in between, so there was no second place to forget to wire the new
+  optional parameters through -- confirmed live rather than assumed.
+- **Admin UI.** A Posting Rules page: pick an unconfigured event, set its Debit/Credit/Tax accounts, edit an
+  existing mapping in place, activate/deactivate. The Sales/Purchase Invoice creation forms' own account
+  pickers are now optional (placeholder "(use posting rule)"), clearable, with no other change to either page.
+- **Verified for real.** 7 new domain tests (`PostingRule`'s own validation, `SetAccounts` editing in place),
+  7 new Application tests (create/duplicate-event conflict/inactive-account rejection/update/activate/list
+  event catalog), and 5 new tests across the two invoice handlers (resolves from a configured rule, fails
+  clearly with none configured, an explicit override still wins over a configured rule) -- Purchase Invoice's
+  own two tests are the second-event proof that the mechanism generalizes, not a repeat of Sales Invoice's
+  scenarios. Full Application suite 2653/2654 (the one pre-existing EMR failure, unchanged). Migration
+  `AddPostingRules` (one new table; nothing existing altered). `nx run his-billing:build:production` clean.
+  **Live end-to-end** against the running API and real Postgres: creating a sales invoice with no accounts
+  specified and no rule configured was refused with `PostingRule.NoAccountConfigured`; configuring a
+  `SalesInvoicePosted` rule and retrying the identical request succeeded, with the created invoice's own
+  receivable/revenue accounts confirmed to be exactly the rule's; an explicit override with different
+  accounts still worked unchanged; deactivating the rule reverted to requiring explicit accounts again;
+  updating the rule's mapping and re-listing confirmed the edit landed on the same row, not a new one; the
+  identical resolve-then-post-then-verify sequence was repeated for `PurchaseInvoicePosted` as the second-event
+  proof. **In the browser:** the Posting Rules page listed both live-created rules with resolved account
+  codes, and the Sales Invoice page's account fields showed the new "(use posting rule)" placeholder. All
+  test invoices (still Draft, so no GL side effect) and both posting rules were removed afterward.
+
+**Not** part of this slice: spec §84 Posting Profiles (mapping by Customer Group/Item Category/Tax Code/
+Payment Method, so the same event resolves to different accounts depending on the transaction -- a real
+further step once a concrete need for per-transaction account variation shows up); wiring the remaining
+auto-posting commands (customer/supplier payments, deposits/withdrawals, cheques, depreciation, tax
+transactions, ...) into the same engine, each a mechanical repeat of this same pattern.
+
 ## Session log
 
 ### 2026-08-25
@@ -5481,4 +5532,9 @@ assignment or the Financial Statement reports.
   (caught by live curl testing against the real API, not by any unit test, since every test used the
   command/handler directly). Both fixed before this shipped. Next in the user's step-by-step list: Step 4
   (configurable Accounting Rules Engine / Posting Profiles).
+- **Step 4 completed: Accounting Rules Engine (§83)** -- see "Accounting Rules Engine" above, wired into
+  Sales and Purchase Invoice creation as the two proof-of-concept events. §84 Posting Profiles (the further
+  per-transaction-attribute mapping) and wiring the rest of the auto-posting commands into the same engine
+  are deliberately left for when a concrete need for either shows up, not guessed at. Continuing down the
+  user's step-by-step list next.
 

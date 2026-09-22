@@ -29,6 +29,7 @@ export class BillingNavComponent {
     { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },
     { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
     { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
+    { label: 'Posting Rules', icon: 'pi-cog', routerLink: '/posting-rules' },
 
     { label: 'Customers', icon: 'pi-users', routerLink: '/customers', group: 'Receivables' },
     { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
