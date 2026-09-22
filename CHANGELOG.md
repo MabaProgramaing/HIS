@@ -3,6 +3,58 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-107 · The policies a pharmacy manager could not reach · 2026-09-22
+
+- **The block said every policy was endpoint-only; that was wrong, and checking shrank the task.**
+  Already editable and left untouched: lot selection and reservation, label templates, high-alert and
+  look-alike governance, patient-parameter freshness, decision support, routing, substitution,
+  credentials, governance, and antimicrobial thresholds (edited inline on the stewardship worklist).
+  My own first pass wrongly reported patient parameters as missing — it has a full editor, and I
+  corrected that rather than build a second one that could disagree with it.
+- **Four policies genuinely had no editor**, and one of them had no HTTP surface at all:
+  - **Return eligibility** (§28) — the query and command have existed since HIS-093 with **no
+    controller route**, so the rule deciding whether a dispensed dose may go back on the shelf was
+    settable only by someone who could write to the database. `GET`/`PUT /pharmacy/returns/policy`
+    now exist.
+  - **Pharmaceutical acceptance** (§11) — endpoints and service methods existed; no page used them.
+  - **Counselling** (§31) — the app could read the policy and had no way to change it.
+  - **Outpatient dispensing** (§30) — the page read the policy to drive its behaviour and never
+    offered to edit it.
+- **Two pages, grouped by the question a manager is actually asking** rather than by which team built
+  what. *Receiving and returns*: what a delivery must bring before pharmacy accepts it, and what lets
+  a dose back on the shelf. *At the counter*: what must happen before a patient walks away, and what
+  a prescription may be refilled against.
+- **A "Pharmacy settings" hub that owns nothing.** Every card routes to the page that does the work,
+  so no policy grows a second editor that could disagree with the first. Cards a user has no grant
+  for are hidden rather than shown disabled, and a group whose cards are all hidden does not render
+  its heading.
+- **Each page shows where the value in force came from** — this facility's own row, the enterprise
+  default, or the built-in fallback — which is the provenance the dispensing-policies page
+  established and the thing a manager needs before diverging from a default.
+- **Saves send the whole policy, never a patch.** The commands replace, so a partial send would
+  silently drop the classes a pharmacy had already turned on; there is a test for that on both pages.
+  The acceptance scope is read back and returned unchanged, so editing the evidence rules cannot
+  re-scope the policy as a side effect.
+- **Audit was already complete and nothing was added.** All nine policy save commands already carry
+  `IAuditableAction`, so the block's third item was satisfied before this task started.
+- **Cold-chain settings are NOT built, and not because they were missed.** The amendment expected a
+  thresholds page, but there is no cold-chain policy in the domain at all — only excursion reviews
+  and decisions. Building one means designing a new policy aggregate (thresholds, excursion rules,
+  transit allowance), which is a backend feature in its own right and not something to invent inside
+  a frontend task. Recorded for the owner rather than guessed at.
+
+Backend: `Controllers/Pharmacy/PharmacyReturnsController.cs` — the two missing routes, and nothing
+else.
+
+Frontend: new `settings/pharmacy-settings.page.{ts,scss}`, `settings/receiving-policies.page.{ts,scss}`,
+`settings/counter-policies.page.{ts,scss}`, `settings/settings-policies.spec.ts`;
+`pickup/pickup.service.ts` (+`saveCounselingPolicy`), `queue/queue.service.ts` and `queue/queue.models.ts`
+(the return-eligibility policy), `app.routes.ts`, `shared/pharmacy-nav.component.ts`, en/ar i18n.
+
+Verified: `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green —
+lint clean, **112 specs** (was 105), production build green, en/ar parity at 2,242 keys each. The
+three new stylesheets are 944–1,076 bytes against the 4 kB warning budget.
+
 ## HIS-106 · A dispense line can draw on more than one lot · 2026-09-22
 
 - **What was wrong.** A line drew from exactly one lot, so 30 tablets with 20 in the soonest-expiring

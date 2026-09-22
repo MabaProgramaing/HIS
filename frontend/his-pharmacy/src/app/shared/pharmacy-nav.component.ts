@@ -100,7 +100,12 @@ export class PharmacyNavComponent {
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
+    // One way in to everything below it (HIS-107); the individual pages keep their own entries so a
+    // pharmacist who knows where they are going does not have to go via the hub.
+    { key: 'nav.pharmacySettings', icon: 'pi-cog', routerLink: '/settings' },
     { key: 'nav.dispensingPolicies', icon: 'pi-sliders-h', routerLink: '/settings/dispensing' },
+    { key: 'nav.receivingPolicies', icon: 'pi-inbox', routerLink: '/settings/receiving' },
+    { key: 'nav.counterPolicies', icon: 'pi-comments', routerLink: '/settings/counter' },
     { key: 'nav.labelTemplates', icon: 'pi-tag', routerLink: '/settings/label-templates' },
     { key: 'nav.highAlert', icon: 'pi-exclamation-triangle', routerLink: '/settings/high-alert' },
     { key: 'nav.decisionSupport', icon: 'pi-shield', routerLink: '/settings/decision-support' },

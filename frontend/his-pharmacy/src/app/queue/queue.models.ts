@@ -1013,3 +1013,18 @@ export interface QueueBoardActionResult {
   succeededCount: number;
   refusedCount: number;
 }
+
+/**
+ * The return-eligibility policy in force (spec §28; HIS-093, surfaced by HIS-107): how long a dose
+ * may be out of storage and still go back on the shelf, how long after a dispense a return is
+ * accepted at all, and whether intact packaging is required.
+ */
+export interface ReturnEligibilityPolicy {
+  id: string | null;
+  facilityId: string | null;
+  maxMinutesOutOfStorage: number;
+  returnWindowHours: number;
+  requirePackagingIntact: boolean;
+  /** 'Facility', 'Enterprise' or 'BuiltIn' — where the values in force came from. */
+  scopeSource: string;
+}

@@ -77,7 +77,10 @@
     "doses": "Doses not given",
     "stewardship": "Stewardship",
     "custody": "Controlled custody",
-    "routing": "Service routing"
+    "routing": "Service routing",
+    "pharmacySettings": "Pharmacy settings",
+    "receivingPolicies": "Receiving and returns",
+    "counterPolicies": "At the counter"
   },
   "navGroup": {
     "overview": "Overview",
@@ -2529,6 +2532,105 @@
       "success": "Healthy",
       "warn": "Backlog",
       "danger": "Failing"
+    }
+  },
+  "pharmacySettings": {
+    "title": "Pharmacy settings",
+    "subtitle": "Every rule this module enforces, in one place — each card opens the page that owns it.",
+    "noAccess": "You do not have access to any pharmacy settings.",
+    "groups": {
+      "dispensing": "Dispensing",
+      "counter": "At the counter",
+      "stock": "Stock in and out",
+      "safety": "Medication safety",
+      "governance": "Who may do what"
+    },
+    "entries": {
+      "dispensing": {
+        "title": "Dispensing policies",
+        "text": "How lots are chosen, and which verified orders hold their stock."
+      },
+      "labelTemplates": {
+        "title": "Label templates",
+        "text": "What a label of each class prints, and which language leads."
+      },
+      "parameterPolicies": {
+        "title": "Patient parameters",
+        "text": "How fresh a weight or creatinine must be before a dose is calculated from it."
+      },
+      "counter": {
+        "title": "Counselling and outpatient",
+        "text": "What must happen before a patient leaves, and what a prescription may be refilled against."
+      },
+      "receiving": {
+        "title": "Receiving and returns",
+        "text": "What a delivery must bring with it, and what lets a dispensed dose go back on the shelf."
+      },
+      "highAlert": {
+        "title": "High-alert and look-alike",
+        "text": "Confusable medicines, tall-man lettering, and what a risky one needs before it leaves."
+      },
+      "decisionSupport": {
+        "title": "Decision support",
+        "text": "Which interaction and duplicate checks run, and which stop a dispense."
+      },
+      "substitution": {
+        "title": "Substitution rules",
+        "text": "What may be swapped for what, and when the prescriber has to agree."
+      },
+      "credentials": {
+        "title": "Pharmacist credentials",
+        "text": "Which licences are in force, and what a lapsed one stops."
+      },
+      "governance": {
+        "title": "Governance",
+        "text": "Break-glass access, separation of duties, and the integration inbox."
+      },
+      "routing": {
+        "title": "Service routing",
+        "text": "Which pharmacy serves which ward, and what happens after hours."
+      }
+    }
+  },
+  "receivingPolicies": {
+    "title": "Receiving and returns",
+    "subtitle": "What a delivery must bring before pharmacy accepts it, and what lets a dispensed dose go back on the shelf.",
+    "acceptance": {
+      "title": "Pharmaceutical acceptance",
+      "hint": "Checked when a delivery is accepted into the pharmacy. A missing document is a reason to refuse, not a note to chase later.",
+      "coldChainEvidence": "A cold-chain product needs its temperature record before it is accepted",
+      "certificate": "A certificate of analysis is required"
+    },
+    "returns": {
+      "title": "Return eligibility",
+      "hint": "A dose that left the pharmacy may only go back on the shelf if it was never out of its storage conditions for long, and came back soon enough.",
+      "maxMinutes": "Longest a dose may be out of storage and still be restocked (minutes)",
+      "window": "A return is accepted up to this long after the dispense (hours)",
+      "packaging": "Packaging must be intact for a dose to be restocked"
+    }
+  },
+  "counterPolicies": {
+    "title": "At the counter",
+    "subtitle": "What has to happen before a patient walks away, and what an outpatient prescription may be refilled against.",
+    "counseling": {
+      "title": "Counselling",
+      "hint": "Which medicines a pharmacist must counsel the patient on before handing them over.",
+      "controlled": "Controlled medications",
+      "highAlert": "High-alert medications",
+      "hazardous": "Hazardous medications",
+      "firstFill": "The first time a patient receives a medicine",
+      "blocks": "Counselling must be recorded before the medicine can be handed over",
+      "blocksHint": "Leave this off to let a pharmacy record counselling after the fact; turning it on stops the hand-over until it is done."
+    },
+    "outpatient": {
+      "title": "Outpatient prescriptions",
+      "hint": "How long a prescription stays valid, how often it may be refilled, and how early.",
+      "validity": "A prescription stays valid for (days)",
+      "maxRefills": "Most refills a prescription may carry",
+      "tolerance": "A refill may be collected this much early (% of the interval)",
+      "duplicateWindow": "Warn about a duplicate prescription within (days)",
+      "allowOverride": "A pharmacist may override an early refill, with a reason",
+      "allowExternal": "Prescriptions written outside this hospital may be entered"
     }
   }
 }

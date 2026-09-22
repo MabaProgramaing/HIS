@@ -214,6 +214,18 @@ export const appRoutes: Route[] = [
           import('./dose-safety/parameter-policies.page').then((m) => m.ParameterPoliciesPage),
       },
       {
+        path: 'settings',
+        loadComponent: () => import('./settings/pharmacy-settings.page').then((m) => m.PharmacySettingsPage),
+      },
+      {
+        path: 'settings/receiving',
+        loadComponent: () => import('./settings/receiving-policies.page').then((m) => m.ReceivingPoliciesPage),
+      },
+      {
+        path: 'settings/counter',
+        loadComponent: () => import('./settings/counter-policies.page').then((m) => m.CounterPoliciesPage),
+      },
+      {
         path: 'settings/high-alert',
         loadComponent: () => import('./high-alert/high-alert.page').then((m) => m.HighAlertPage),
       },

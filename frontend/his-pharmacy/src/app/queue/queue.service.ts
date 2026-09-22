@@ -25,6 +25,7 @@ import {
   ReverseDispenseRequest,
   RecordReturnRequest,
   ReturnableLine,
+  ReturnEligibilityPolicy,
   OrderPriority,
   PharmacyOrderStatus,
   PharmacyOrderVersion,
@@ -254,6 +255,23 @@ export class QueueService {
 
   recordReturn(request: RecordReturnRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/returns', request, idempotencyKey);
+  }
+
+  /**
+   * The return-eligibility policy (spec §28; HIS-093). Its query and command have existed since
+   * HIS-093 and had no controller route until HIS-107, so the rule that decides whether a dose can
+   * go back on the shelf was settable only by writing to the database.
+   */
+  returnEligibilityPolicy(facilityId: string | null = null): Observable<ReturnEligibilityPolicy> {
+    return this.apiClient.get<ReturnEligibilityPolicy>('/pharmacy/returns/policy', {
+      facilityId: facilityId ?? undefined,
+    });
+  }
+
+  saveReturnEligibilityPolicy(
+    policy: Omit<ReturnEligibilityPolicy, 'id' | 'scopeSource'>,
+  ): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/returns/policy', policy);
   }
 
   fulfilment(pharmacyOrderId: string): Observable<OrderFulfilmentReconciliation> {

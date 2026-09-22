@@ -65,4 +65,9 @@ export class PickupService {
       facilityId: facilityId ?? undefined,
     });
   }
+
+  /** The endpoint has existed since HIS-084; until HIS-107 nothing in the app could reach it. */
+  saveCounselingPolicy(policy: Omit<CounselingPolicy, 'id' | 'source'>): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/pickup/counseling/policy', policy);
+  }
 }
