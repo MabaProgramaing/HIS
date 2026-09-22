@@ -551,6 +551,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
+    public DbSet<CurrencyRevaluationEntry> CurrencyRevaluationEntries => Set<CurrencyRevaluationEntry>();
+
     public DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters => Set<GreenLand.Domain.Entities.Billing.CostCenter>();
 
     public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();

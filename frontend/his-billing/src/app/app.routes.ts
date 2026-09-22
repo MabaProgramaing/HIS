@@ -13,6 +13,10 @@ export const appRoutes: Route[] = [
       { path: 'accounts', loadComponent: () => import('./accounts/account-list.page').then((m) => m.AccountListPage) },
       { path: 'currencies', loadComponent: () => import('./currencies/currency-list.page').then((m) => m.CurrencyListPage) },
       { path: 'exchange-rates', loadComponent: () => import('./exchange-rates/exchange-rate-list.page').then((m) => m.ExchangeRateListPage) },
+      {
+        path: 'currency-revaluation',
+        loadComponent: () => import('./currency-revaluation/currency-revaluation-list.page').then((m) => m.CurrencyRevaluationListPage),
+      },
       { path: 'fiscal-years', loadComponent: () => import('./fiscal-years/fiscal-year-list.page').then((m) => m.FiscalYearListPage) },
       { path: 'journal-entries', loadComponent: () => import('./journal-entries/journal-entry-list.page').then((m) => m.JournalEntryListPage) },
       { path: 'cost-centers', loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage) },

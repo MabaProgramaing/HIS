@@ -1,0 +1,16 @@
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+
+namespace GreenLand.Application.Features.Billing.CurrencyRevaluation.Commands.RunCurrencyRevaluation;
+
+/// <summary>Revalues one account's foreign-currency exposure as of a period end (spec §46 Period-End
+/// Currency Revaluation) and posts the Debit-minus-Credit change as either an Unrealized FX Gain or
+/// an Unrealized FX Loss -- whichever the sign calls for, never both. The caller names both accounts
+/// up front (like a Sales/Purchase Invoice's own explicit accounts) since Gain and Loss are
+/// conventionally two different P&amp;L accounts, not one shared "FX" account posted to on either side.</summary>
+public sealed record RunCurrencyRevaluationCommand(
+    Guid AccountId, string CurrencyCode, Guid FiscalPeriodId, DateOnly PeriodEndDate, Guid GainAccountId, Guid LossAccountId)
+    : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "billing:currency-revaluation:write";
+}

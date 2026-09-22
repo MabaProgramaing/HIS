@@ -27,6 +27,7 @@ export class BillingNavComponent {
     { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
     { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
     { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },
+    { label: 'Currency Revaluation', icon: 'pi-sync', routerLink: '/currency-revaluation' },
     { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
     { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
     { label: 'Posting Rules', icon: 'pi-cog', routerLink: '/posting-rules' },

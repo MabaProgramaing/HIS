@@ -499,6 +499,8 @@ public static class IdentitySeeder
         ("billing:journal-entries:reverse", "Reverse a posted journal entry."),
         ("billing:exchange-rates:read", "View exchange rates."),
         ("billing:exchange-rates:write", "Record new exchange rates."),
+        ("billing:currency-revaluation:read", "View period-end currency revaluation history."),
+        ("billing:currency-revaluation:write", "Run period-end currency revaluation, posting an Unrealized FX Gain or Loss."),
         ("billing:cost-centers:read", "View cost centers."),
         ("billing:cost-centers:write", "Create cost centers and activate/deactivate them."),
         ("billing:profit-centers:read", "View profit centers."),

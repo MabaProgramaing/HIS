@@ -547,6 +547,8 @@ public interface IApplicationDbContext
 
     DbSet<ExchangeRate> ExchangeRates { get; }
 
+    DbSet<CurrencyRevaluationEntry> CurrencyRevaluationEntries { get; }
+
     // Named BillingCostCenters, not CostCenters, because GreenLand.Domain.Entities.Hr.CostCenter
     // already claims that DbSet name below -- the two are deliberately separate entities (see
     // GreenLand.Domain.Entities.Billing.CostCenter's doc comment for why they aren't unified).

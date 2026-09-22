@@ -71,8 +71,11 @@ Confirmed by direct codebase inventory:
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
 "finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
-conversion now runs on every Journal Entry line, but no FX gain/loss (§46) or period-end
-revaluation yet), Multi-Company/Consolidation (§47-50), Discount
+conversion runs on every Journal Entry line, and §46's Period-End Currency Revaluation now posts a
+real Unrealized FX Gain or Loss for any account's own foreign-currency exposure, see the vertical
+slice below; realized gain/loss on an AR/AP invoice settled at a different rate than it was booked
+is still not modeled, since AR/AP itself carries no currency at all yet -- extending it would be an
+architecture decision touching every subledger, not a pure addition), Multi-Company/Consolidation (§47-50), Discount
 Engine (§42-43), Document Numbering (§65-67), Idempotency/Concurrency (§89-91), Money/DB Precision
 & Rounding (§92-94), Master Data Management (§105-111), Business Document State Machines (§112),
 Validation Engine (§113), Reconciliation Center (§115), Reference System (§159), Change History
@@ -241,6 +244,71 @@ The fifth slice, closing the "non-base currencies are rejected" gap called out a
 revaluation, buy/sell/average rate variants (only a single `Rate` per currency/date exists), and
 still no configurable Rounding Engine (spec §94) — rounding is a fixed `MidpointRounding.AwayFromZero`
 call in the handler, not a configurable policy.
+
+## Vertical slice done end-to-end: Period-End Currency Revaluation (spec §46)
+
+Closes the "FX gain/loss / period-end revaluation" gap the Exchange Rates slice above deliberately
+left open, and flagged as the next candidate across many session logs since. Revalues one account's
+own foreign-currency exposure against the current exchange rate and posts the Debit-minus-Credit
+change as an Unrealized FX Gain or Loss -- the standard month-end close procedure for a Balance
+Sheet account carrying a real foreign-currency balance (a foreign bank account, a foreign loan
+booked via a manual Journal Entry, ...).
+
+- **Scoped to the concrete, GL-native half of spec §46** -- Unrealized Gain, Unrealized Loss, and
+  Period-End Currency Revaluation. **Not** part of this slice: *Realized* FX Gain/Loss, which in a
+  real accounting system arises when a foreign-currency-denominated AR/AP invoice is settled at a
+  different rate than it was booked. Sales/Purchase Invoice and Customer/Supplier Payment carry no
+  currency field at all in this codebase today (every one of them is base-currency only) -- adding
+  one would be a genuine architecture decision touching invoice creation, payment matching, Budget
+  Control, Aging, and three-way-match all at once, not a pure addition, so it was deliberately not
+  guessed at here.
+- **`CurrencyRevaluationEntry`** (mirrors `DepreciationEntry`'s own "one immutable row per run"
+  shape): records `AccountId`, `CurrencyCode`, `PeriodEndDate`, the foreign balance revalued, the
+  rate used, and the signed `AdjustmentAmount` actually posted. A unique index on
+  `(AccountId, CurrencyCode, PeriodEndDate)` blocks re-running the same combination twice, the same
+  guard `RunDepreciationCommandHandler` already uses per `(FixedAssetId, PeriodEndDate)`.
+- **A later run nets against every prior one, not the original booking** -- the load-bearing
+  correctness property, proven by a dedicated regression test. `CurrentBookedBase` is the real
+  transaction lines' own base-currency total *plus* the running sum of every past
+  `AdjustmentAmount` for that (account, currency) pair; a prior revaluation is booked purely in the
+  base currency (it isn't a real currency movement) so it never shows up again as foreign-currency
+  activity, and would otherwise be double-counted or ignored by the next run.
+- **One universal sign rule, no branching on the account's own Debit-normal/Credit-normal type** --
+  every balance here is Debit-minus-Credit (the same convention `GetTaxReconciliationQueryHandler`
+  already established); a positive adjustment always means Debit the account / Credit the Gain
+  account, and negative always the reverse, and this is independently correct for both a
+  Debit-normal account (an asset genuinely became more valuable -- a gain) and a Credit-normal one
+  (a liability genuinely became cheaper to settle in base-currency terms -- also a gain), so
+  `Account.NormalBalance` never needs to be consulted.
+- **A run that finds nothing to adjust is rejected**, not silently skipped -- `CurrencyRevaluation
+  .NoAdjustmentNeeded` -- so the revaluation history table only ever holds real postings, mirroring
+  how `RunDepreciationCommandHandler` rejects rather than no-ops a fully-depreciated asset.
+- **API**: `Controllers/Billing/CurrencyRevaluationsController` — `GET/POST /api/v1/billing/currency-revaluations`.
+- **Permissions**: `billing:currency-revaluation:{read,write}` (new, not folded into the existing
+  Exchange Rates permission pair, matching how every other named sub-feature this session has
+  gotten its own pair).
+- **Frontend**: a new Currency Revaluation screen (run form -- account, currency, fiscal period,
+  period end date, and separate Gain/Loss accounts -- plus a history table tagging each run Gain or
+  Loss), linked from the nav next to Exchange Rates.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 5 new
+  `CurrencyRevaluationLifecycleTests` (a rate strengthening from 1.10 to 1.20 posts a +100 Gain;
+  re-running the identical period end is rejected; a second period's rate then weakening to 1.05
+  nets against the running total -- 1100 booked + 100 prior gain = 1200, so the correct loss is 150,
+  not 50 against the original 1100 booking; an unchanged rate is rejected as nothing to revalue; the
+  base currency itself is rejected outright). Migration `AddCurrencyRevaluationEntries` (one new
+  table) applied to the live database. `nx run his-billing:build:production` clean, new
+  `currency-revaluation-list-page` lazy chunk. Full Application regression suite: 2672/2673 passing
+  (the one pre-existing, already-flagged EMR seed-coverage failure, unrelated). Live end-to-end
+  against the running API: created a real foreign-currency posting account, posted a real manual
+  Journal Entry booking 1000 units of a test currency at 1.10 (1100 base), recorded a period-end
+  rate of 1.25, ran the revaluation and confirmed it posted exactly Dr the account 150 / Cr an
+  Unrealized Gain account 150 (1000 x 1.25 = 1250 target vs 1100 booked), confirmed re-running the
+  same period end was rejected as a duplicate, and confirmed the revaluation history endpoint
+  reported the one run with its exact +150 adjustment -- then deactivated the test account, gain/
+  loss accounts, and currency afterward (the two posted Journal Entries themselves are immutable
+  ledger records, left in place by design, the same as every other posted transaction in this
+  codebase). Confirmed the identical history rendering correctly in a real browser session at
+  `localhost:8090/billing/currency-revaluation` after logging in as `admin`.
 
 ## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
 
@@ -5647,4 +5715,19 @@ entity (reachable via the API only, matching this session's other supporting-dim
   flaky failure (`WebhookCommandTests.Deliveries_AreNewestFirst_ScopedToOneWebhook_AndCarryNoPayload`,
   orders by a UUIDv7 `Id` that can tie under parallel test load) -- confirmed it passes in isolation and is
   unrelated to this change, and flagged it separately rather than fixed here.
+- **Cross-cutting gap closed: Period-End Currency Revaluation (§46 FX Gain/Loss)** -- see "Period-End
+  Currency Revaluation" above, picked as the next target (again the user's "you pick the next target"
+  delegation) because it had been flagged as the standing next-session candidate across roughly a dozen
+  prior session-log entries, ever since the original Exchange Rates slice built real multi-currency Journal
+  Entry posting but deliberately left revaluation itself for later. Scoped to Unrealized Gain/Loss only --
+  Realized FX Gain/Loss was investigated and found to need Sales/Purchase Invoice and Customer/Supplier
+  Payment to carry a currency field at all, which none of them do today; extending every one of those
+  subledgers to be multi-currency-aware is a real architecture decision (it touches invoice creation,
+  payment matching, Budget Control, Aging, and three-way-match all at once), not a pure addition, so it was
+  flagged rather than guessed at, the same discipline applied to Tax Groups' own Overpaid/Refunded decision
+  two slices ago. The one subtle correctness property -- a second revaluation must net against the first
+  run's own adjustment, not the original booking, or it silently double-counts -- was proven with a
+  dedicated three-run regression test before touching the live API. Full Application regression suite:
+  2672/2673 passing (the one pre-existing EMR failure; the previously-flagged flaky Webhook ordering test
+  did not recur this run).
 
