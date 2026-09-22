@@ -25,10 +25,12 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
         if (alreadyRun)
             return Result.Failure<Guid>(Error.Conflict("Depreciation.AlreadyRun", $"Depreciation for '{asset.Code}' has already been run for {request.PeriodEndDate}."));
 
-        var accumulatedSoFar = await dbContext.DepreciationEntries.AsNoTracking()
+        var history = await dbContext.DepreciationEntries.AsNoTracking()
             .Where(e => e.FixedAssetId == request.FixedAssetId)
-            .Select(e => e.Amount)
-            .SumAsync(cancellationToken);
+            .Select(e => new { e.Amount, e.Units })
+            .ToListAsync(cancellationToken);
+
+        var accumulatedSoFar = history.Sum(e => e.Amount);
 
         var accumulatedImpairment = await dbContext.AssetImpairments.AsNoTracking()
             .Where(e => e.FixedAssetId == request.FixedAssetId)
@@ -44,7 +46,13 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
         if (remainingDepreciable <= 0)
             return Result.Failure<Guid>(Error.Validation("Depreciation.FullyDepreciated", $"Asset '{asset.Code}' is already fully depreciated down to its residual value."));
 
-        var amount = Math.Min(asset.MonthlyDepreciationAmount, remainingDepreciable);
+        var calculated = DepreciationCalculator.Next(
+            asset, accumulatedSoFar, accumulatedImpairment, history.Count, request.UnitsProduced, history.Sum(e => e.Units ?? 0m));
+
+        if (calculated.Problem is not null)
+            return Result.Failure<Guid>(Error.Validation("Depreciation.Invalid", calculated.Problem));
+
+        var amount = calculated.Amount;
 
         var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 
@@ -76,7 +84,9 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
             journalEntry.Approve();
             journalEntry.Post(dateTimeProvider.UtcNow);
 
-            entry = DepreciationEntry.Create(request.FixedAssetId, request.PeriodEndDate, amount, journalEntry.Id);
+            entry = DepreciationEntry.Create(
+                request.FixedAssetId, request.PeriodEndDate, amount, journalEntry.Id,
+                asset.DepreciationMethod == DepreciationMethod.UnitsOfProduction ? request.UnitsProduced : null);
         }
         catch (InvalidOperationException ex)
         {

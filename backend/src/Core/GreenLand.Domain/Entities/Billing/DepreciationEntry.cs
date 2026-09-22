@@ -16,11 +16,14 @@ public sealed class DepreciationEntry : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    /// <summary>Units the asset was used for in the period; only recorded for units-of-production.</summary>
+    public decimal? Units { get; private set; }
+
     private DepreciationEntry()
     {
     }
 
-    public static DepreciationEntry Create(Guid fixedAssetId, DateOnly periodEndDate, decimal amount, Guid journalEntryId)
+    public static DepreciationEntry Create(Guid fixedAssetId, DateOnly periodEndDate, decimal amount, Guid journalEntryId, decimal? units = null)
     {
         if (fixedAssetId == Guid.Empty)
             throw new ArgumentException("Fixed asset is required.", nameof(fixedAssetId));
@@ -36,7 +39,8 @@ public sealed class DepreciationEntry : AuditableEntity
             FixedAssetId = fixedAssetId,
             PeriodEndDate = periodEndDate,
             Amount = amount,
-            JournalEntryId = journalEntryId
+            JournalEntryId = journalEntryId,
+            Units = units
         };
     }
 }

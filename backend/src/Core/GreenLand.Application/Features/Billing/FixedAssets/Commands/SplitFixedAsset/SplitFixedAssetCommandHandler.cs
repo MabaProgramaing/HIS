@@ -29,6 +29,11 @@ public sealed class SplitFixedAssetCommandHandler(IApplicationDbContext dbContex
                 "FixedAsset.HasHistory",
                 $"Asset '{asset.Code}' already has depreciation, impairment, or revaluation history and can no longer be split."));
 
+        // Each part would need its own share of the expected units, which the split does not ask for.
+        if (asset.DepreciationMethod == DepreciationMethod.UnitsOfProduction)
+            return Result.Failure<IReadOnlyList<Guid>>(Error.Validation(
+                "FixedAsset.SplitUnitsOfProduction", $"Asset '{asset.Code}' depreciates by units of production and cannot be split."));
+
         var partsCostTotal = request.Parts.Sum(p => p.AcquisitionCost);
 
         if (partsCostTotal != asset.AcquisitionCost)
@@ -55,7 +60,7 @@ public sealed class SplitFixedAssetCommandHandler(IApplicationDbContext dbContex
                 var child = FixedAsset.Create(
                     part.Code, part.Name, asset.AssetAccountId, asset.AccumulatedDepreciationAccountId, asset.DepreciationExpenseAccountId,
                     asset.AcquisitionDate, part.AcquisitionCost, part.ResidualValue, part.UsefulLifeMonths, part.DepreciationStartDate,
-                    part.SerialNumber, splitFromFixedAssetId: asset.Id);
+                    part.SerialNumber, splitFromFixedAssetId: asset.Id, depreciationMethod: asset.DepreciationMethod);
 
                 if (asset.CostCenterId is { } costCenterId)
                     child.TransferToCostCenter(costCenterId);

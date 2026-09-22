@@ -15,7 +15,8 @@ import { CostCenterService } from '../cost-centers/cost-center.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { AssetImpairment, DepreciationEntry, FixedAsset, RevaluationEntry } from './fixed-asset.models';
+import { DialogModule } from 'primeng/dialog';
+import { AssetImpairment, DEPRECIATION_METHOD_OPTIONS, DepreciationEntry, DepreciationMethod, FixedAsset, RevaluationEntry } from './fixed-asset.models';
 import { FixedAssetService } from './fixed-asset.service';
 
 function today(): string {
@@ -35,6 +36,7 @@ function today(): string {
     CardModule,
     InputTextModule,
     SelectModule,
+    DialogModule,
     TableModule,
     TagModule,
   ],
@@ -105,6 +107,17 @@ function today(): string {
                 <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
               </label>
               <label class="fa-page__field">
+                Depreciation Method
+                <p-select formControlName="depreciationMethod" [options]="methodOptions" optionLabel="label" optionValue="value" />
+              </label>
+              @if (createForm.controls.depreciationMethod.value === 'UnitsOfProduction') {
+                <label class="fa-page__field">
+                  Expected total units <span class="fa-page__required" aria-hidden="true">*</span>
+                  <input pInputText type="number" min="0.0001" step="any" formControlName="totalExpectedUnits" />
+                  <span class="fa-page__hint">What the asset is expected to produce over its whole life (hours, kilometres, items).</span>
+                </label>
+              }
+              <label class="fa-page__field">
                 Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
               </label>
@@ -168,7 +181,8 @@ function today(): string {
                   <th>Name</th>
                   <th>Cost Center</th>
                   <th>Cost</th>
-                  <th>Monthly Dep.</th>
+                  <th>Method</th>
+                  <th>Next charge</th>
                   <th>Accum. Dep.</th>
                   <th>Accum. Impair.</th>
                   <th>Net Book Value</th>
@@ -182,7 +196,16 @@ function today(): string {
                   <td>{{ asset.name }}</td>
                   <td>{{ asset.costCenterCode || '—' }}</td>
                   <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
-                  <td class="fa-page__amount-col">{{ asset.monthlyDepreciationAmount | number: '1.2-2' }}</td>
+                  <td>{{ methodLabel(asset.depreciationMethod) }}</td>
+                  <td class="fa-page__amount-col">
+                    @if (asset.nextDepreciationAmount !== null) {
+                      {{ asset.nextDepreciationAmount | number: '1.2-2' }}
+                    } @else if (asset.status === 'Active') {
+                      <span class="fa-page__hint">by use</span>
+                    } @else {
+                      —
+                    }
+                  </td>
                   <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.accumulatedImpairment | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.netBookValue | number: '1.2-2' }}</td>
@@ -467,6 +490,24 @@ function today(): string {
           }
         }
       </div>
+          <p-dialog
+        header="Units used this period"
+        [modal]="true"
+        [visible]="unitsTarget() !== null"
+        (visibleChange)="!$event && closeUnits()"
+        [style]="{ width: '28rem' }"
+      >
+        @if (unitsTarget(); as target) {
+          <label class="fa-page__field">
+            How many units was {{ target.name }} used for? (expected over its life: {{ target.totalExpectedUnits | number: '1.0-4' }})
+            <input pInputText type="number" min="0.0001" step="any" [value]="unitsValue()" (input)="unitsValue.set($any($event.target).value)" />
+          </label>
+          <div class="fa-page__form-actions">
+            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeUnits()" />
+            <p-button label="Post depreciation" [disabled]="!(+unitsValue() > 0)" (onClick)="confirmUnits()" />
+          </div>
+        }
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './fixed-asset-list.page.scss',
@@ -558,8 +599,14 @@ export class FixedAssetListPage {
     acquisitionCost: [null as number | null, [Validators.required, Validators.min(0.01)]],
     residualValue: [null as number | null, [Validators.required, Validators.min(0)]],
     usefulLifeMonths: [null as number | null, [Validators.required, Validators.min(1)]],
+    depreciationMethod: ['StraightLine' as DepreciationMethod, Validators.required],
+    totalExpectedUnits: [null as number | null],
     depreciationStartDate: [today(), Validators.required],
   });
+
+  protected readonly methodOptions = DEPRECIATION_METHOD_OPTIONS;
+  protected readonly unitsTarget = signal<FixedAsset | null>(null);
+  protected readonly unitsValue = signal('');
 
   constructor() {
     this.loadAssets();
@@ -626,6 +673,8 @@ export class FixedAssetListPage {
           residualValue: value.residualValue,
           usefulLifeMonths: value.usefulLifeMonths,
           depreciationStartDate: value.depreciationStartDate,
+          depreciationMethod: value.depreciationMethod,
+          totalExpectedUnits: value.depreciationMethod === 'UnitsOfProduction' ? value.totalExpectedUnits : null,
         },
         crypto.randomUUID(),
       )
@@ -643,6 +692,8 @@ export class FixedAssetListPage {
             acquisitionCost: null,
             residualValue: null,
             usefulLifeMonths: null,
+            depreciationMethod: 'StraightLine',
+            totalExpectedUnits: null,
             depreciationStartDate: today(),
           });
           this.creating.set(false);
@@ -655,7 +706,37 @@ export class FixedAssetListPage {
       });
   }
 
+  protected methodLabel(method: string): string {
+    return DEPRECIATION_METHOD_OPTIONS.find((o) => o.value === method)?.label ?? method;
+  }
+
+  protected closeUnits(): void {
+    this.unitsTarget.set(null);
+  }
+
+  protected confirmUnits(): void {
+    const target = this.unitsTarget();
+    const units = Number(this.unitsValue());
+
+    if (!target || !(units > 0)) {
+      return;
+    }
+
+    this.postDepreciation(target, units);
+  }
+
   protected runDepreciation(asset: FixedAsset): void {
+    // A units-of-production asset is charged by how much it was used, so ask for that first.
+    if (asset.depreciationMethod === 'UnitsOfProduction') {
+      this.unitsValue.set('');
+      this.unitsTarget.set(asset);
+      return;
+    }
+
+    this.postDepreciation(asset, null);
+  }
+
+  private postDepreciation(asset: FixedAsset, unitsProduced: number | null): void {
     const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
 
     if (!fiscalPeriodId) {
@@ -663,8 +744,9 @@ export class FixedAssetListPage {
       return;
     }
 
-    this.fixedAssetService.runDepreciation(asset.id, { fiscalPeriodId, periodEndDate: today() }, crypto.randomUUID()).subscribe({
+    this.fixedAssetService.runDepreciation(asset.id, { fiscalPeriodId, periodEndDate: today(), unitsProduced }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.closeUnits();
         this.toastService.success('Depreciation posted.');
         this.loadAssets();
         if (this.selectedAsset()?.id === asset.id) {

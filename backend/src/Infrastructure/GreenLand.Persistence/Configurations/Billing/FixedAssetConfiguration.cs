@@ -22,6 +22,7 @@ public sealed class FixedAssetConfiguration : IEntityTypeConfiguration<FixedAsse
         builder.Property(a => a.DepreciationStartDate).IsRequired();
         builder.Property(a => a.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Ignore(a => a.MonthlyDepreciationAmount);
+        builder.Property(a => a.TotalExpectedUnits).HasPrecision(18, 4);
 
         builder.Property(a => a.CreatedAt).IsRequired();
         builder.Property(a => a.RowVersion).IsConcurrencyToken();

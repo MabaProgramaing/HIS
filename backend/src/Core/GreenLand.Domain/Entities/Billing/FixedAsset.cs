@@ -62,6 +62,9 @@ public sealed class FixedAsset : AuditableEntity
 
     public DepreciationMethod DepreciationMethod { get; private set; }
 
+    /// <summary>What the asset is expected to produce over its whole life (hours, kilometres, items). Only for units-of-production.</summary>
+    public decimal? TotalExpectedUnits { get; private set; }
+
     public DateOnly DepreciationStartDate { get; private set; }
 
     public FixedAssetStatus Status { get; private set; }
@@ -71,6 +74,7 @@ public sealed class FixedAsset : AuditableEntity
     public Guid? MergedIntoFixedAssetId { get; private set; }
 
     /// <summary>Straight-line only this slice -- see <see cref="DepreciationMethod"/>'s own remarks.</summary>
+    /// <summary>The straight-line monthly figure. Other methods vary by period -- see the depreciation calculator.</summary>
     public decimal MonthlyDepreciationAmount => Math.Round((AcquisitionCost - ResidualValue) / UsefulLifeMonths, 4);
 
     private FixedAsset()
@@ -89,7 +93,9 @@ public sealed class FixedAsset : AuditableEntity
         int usefulLifeMonths,
         DateOnly depreciationStartDate,
         string? serialNumber = null,
-        Guid? splitFromFixedAssetId = null)
+        Guid? splitFromFixedAssetId = null,
+        DepreciationMethod depreciationMethod = DepreciationMethod.StraightLine,
+        decimal? totalExpectedUnits = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Asset code is required.", nameof(code));
@@ -115,6 +121,15 @@ public sealed class FixedAsset : AuditableEntity
         if (depreciationStartDate < acquisitionDate)
             throw new ArgumentException("Depreciation cannot start before the acquisition date.", nameof(depreciationStartDate));
 
+        if (!Enum.IsDefined(depreciationMethod))
+            throw new ArgumentOutOfRangeException(nameof(depreciationMethod), "Unknown depreciation method.");
+
+        if (depreciationMethod == DepreciationMethod.UnitsOfProduction && totalExpectedUnits is not > 0)
+            throw new ArgumentException("Units-of-production depreciation needs the total units the asset is expected to produce.", nameof(totalExpectedUnits));
+
+        if (depreciationMethod != DepreciationMethod.UnitsOfProduction && totalExpectedUnits is not null)
+            throw new ArgumentException("Expected units apply only to units-of-production depreciation.", nameof(totalExpectedUnits));
+
         return new FixedAsset
         {
             Code = code.Trim().ToUpperInvariant(),
@@ -127,7 +142,8 @@ public sealed class FixedAsset : AuditableEntity
             AcquisitionCost = acquisitionCost,
             ResidualValue = residualValue,
             UsefulLifeMonths = usefulLifeMonths,
-            DepreciationMethod = DepreciationMethod.StraightLine,
+            DepreciationMethod = depreciationMethod,
+            TotalExpectedUnits = totalExpectedUnits,
             DepreciationStartDate = depreciationStartDate,
             Status = FixedAssetStatus.Active,
             SplitFromFixedAssetId = splitFromFixedAssetId

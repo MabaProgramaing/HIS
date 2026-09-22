@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.FixedAssets.DTOs;
+using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
             .Select(e => new { e.FixedAssetId, e.Amount })
             .ToListAsync(cancellationToken);
 
+        var periodsRunByAsset = entries.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Count());
+
         var accumulatedByAsset = entries.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
 
         var impairments = await dbContext.AssetImpairments.AsNoTracking()
@@ -55,7 +58,12 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
                 a.AcquisitionDate, a.AcquisitionCost, a.ResidualValue, a.UsefulLifeMonths,
                 a.DepreciationMethod.ToString(), a.DepreciationStartDate, a.Status.ToString(),
                 a.MonthlyDepreciationAmount, accumulated, impaired, a.AcquisitionCost - accumulated - impaired,
-                a.SplitFromFixedAssetId, a.MergedIntoFixedAssetId);
+                a.SplitFromFixedAssetId, a.MergedIntoFixedAssetId,
+                a.TotalExpectedUnits,
+                // What the next run would charge; unknowable for units-of-production, which depends on the period's use.
+                a.Status == FixedAssetStatus.Active && a.DepreciationMethod != DepreciationMethod.UnitsOfProduction
+                    ? DepreciationCalculator.Next(a, accumulated, impaired, periodsRunByAsset.GetValueOrDefault(a.Id)).Amount
+                    : null);
         }).ToList();
 
         return Result.Success<IReadOnlyList<FixedAssetDto>>(dtos);

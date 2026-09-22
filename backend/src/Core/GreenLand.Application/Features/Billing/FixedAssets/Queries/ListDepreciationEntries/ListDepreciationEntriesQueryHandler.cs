@@ -14,7 +14,7 @@ public sealed class ListDepreciationEntriesQueryHandler(IApplicationDbContext db
         var entries = await dbContext.DepreciationEntries.AsNoTracking()
             .Where(e => e.FixedAssetId == request.FixedAssetId)
             .OrderByDescending(e => e.PeriodEndDate)
-            .Select(e => new DepreciationEntryDto(e.Id, e.FixedAssetId, e.PeriodEndDate, e.Amount, e.JournalEntryId))
+            .Select(e => new DepreciationEntryDto(e.Id, e.FixedAssetId, e.PeriodEndDate, e.Amount, e.JournalEntryId, e.Units))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<DepreciationEntryDto>>(entries);

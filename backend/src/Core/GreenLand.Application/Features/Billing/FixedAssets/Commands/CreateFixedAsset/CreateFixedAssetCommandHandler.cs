@@ -34,7 +34,8 @@ public sealed class CreateFixedAssetCommandHandler(IUnitOfWork unitOfWork, IAppl
         {
             asset = FixedAsset.Create(
                 request.Code, request.Name, request.AssetAccountId, request.AccumulatedDepreciationAccountId, request.DepreciationExpenseAccountId,
-                request.AcquisitionDate, request.AcquisitionCost, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate, request.SerialNumber);
+                request.AcquisitionDate, request.AcquisitionCost, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate, request.SerialNumber,
+                depreciationMethod: request.DepreciationMethod, totalExpectedUnits: request.TotalExpectedUnits);
         }
         catch (ArgumentException ex)
         {
