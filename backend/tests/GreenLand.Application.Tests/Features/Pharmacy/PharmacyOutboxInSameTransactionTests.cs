@@ -261,7 +261,10 @@ public sealed class PharmacyOutboxInSameTransactionTests : IDisposable
             .ToHashSet();
 
         Assert.Equal(handled.OrderBy(t => t.Name), PharmacyIntegrationEnvelopes.MappedEventTypes.OrderBy(t => t.Name));
-        Assert.Equal(15, handled.Count);
+
+        // Sixteen since HIS-120 added FirstDoseOverdue. The number is asserted as well as the set
+        // because the set comparison alone passes when a handler and its envelope are BOTH missing.
+        Assert.Equal(16, handled.Count);
     }
 
     public void Dispose()

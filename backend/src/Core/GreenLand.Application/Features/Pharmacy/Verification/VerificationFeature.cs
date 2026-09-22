@@ -1,5 +1,6 @@
 using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Pharmacy.Doses;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Pharmacy.Authorization;
@@ -753,6 +754,13 @@ public sealed class VerifyPharmacyOrderCommandHandler(
             reservation = await reservations.ReserveForVerifiedOrderAsync(order, cancellationToken);
         else if (request.Outcome is VerificationOutcome.NotVerified)
             await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
+
+        // The first-dose clock starts here (spec §12; HIS-120): verification is the moment the ward
+        // can reasonably expect the medicine, and it is the last point at which pharmacy is
+        // unambiguously the one holding it. Inside the same transaction as the signature, so an
+        // order can never be verified without the clock starting.
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
+            await FirstDoseClock.StartAsync(dbContext, order, now, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

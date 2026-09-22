@@ -34,6 +34,9 @@ public static class PharmacyEventTypes
     public const string ShortageDeclared = "Pharmacy.Shortage.Declared.v1";
     public const string ControlledDrugDiscrepancyOpened = "Pharmacy.ControlledDrug.DiscrepancyOpened.v1";
 
+    /// <summary>A new order's first dose passed its SLA without reaching the patient (spec §12; HIS-120).</summary>
+    public const string FirstDoseOverdue = "Pharmacy.Order.FirstDoseOverdue.v1";
+
     public const int SchemaVersion = 1;
 }
 

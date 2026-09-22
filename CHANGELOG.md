@@ -3,6 +3,63 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-120 · The first dose nobody is waiting for any more · 2026-09-22
+
+- **The whole task is about silence, and that is why it is a sweep.** HIS-094 reconciles doses the
+  ward said something about — its inbox is driven by `MedicationAdministrationRecordedDomainEvent`,
+  which only fires from `RecordGiven`/`RecordNotGiven`. **A first dose that is verified, dispensed
+  and then simply never given raises no event at all**, so reconciliation is structurally blind to
+  it. Nothing woken by an event can catch that; the only way is to go and look, so the work is an
+  idempotent command run on a five-minute timer.
+- **The clock starts at verification**, in the same transaction as the pharmacist's signature — so
+  an order cannot be verified without the clock starting — and stops when the eMAR records the dose
+  given. `FirstDoseTracking` is a pharmacy-side row: **pharmacy does not write the MAR**, it reads
+  it, which three existing class docs say outright.
+- **The SLA is per priority and a whole journey**, verification to administration, not one board
+  stage. It reuses the queue board's convention that **a priority with no figure is never late**
+  rather than instantly late — a number a hospital has not set must not silently become zero and
+  paint every order red.
+- **Escalate exactly once, and the guard is on the row.** `Breach` and `Escalate` each return true
+  only on the transition, so a second sweep — or a second process running one — cannot tell anybody
+  again. An escalation that repeats every five minutes is one people learn to ignore, which is worse
+  than none.
+- **The escalation says whose problem it is.** `IsPharmacySide` distinguishes an order still
+  undispensed from one sitting on the ward untouched. "Late" without "whose" produces a list both
+  sides assume is the other's.
+- **Two closures that are decisions, not gaps.** A discontinued, cancelled or rejected order closes
+  the row **without a breach** — nobody is waiting for it — and so does a coded not-given outcome,
+  because at that point the ward has spoken and HIS-094 owns what happens to the medicine. Counting
+  either as late is how a worklist becomes something people close without reading.
+- **The missed-dose worklist is deliberately not HIS-094's list.** That one is doses the ward
+  recorded an outcome for; this one is scheduled doses nobody has touched. Different remedies, so
+  merging them would hide the one that needs chasing behind the one that needs accounting. Both
+  respect the same round window: a dose is not late the minute its time passes.
+- **No roster was invented.** The escalation is an `AlertCatalog` entry routed by the existing
+  role-based alert rules, exactly as the task's pre-check requires. HIS-091 hit the same wall for
+  STAT orders and shipped the lane with no notification; the difference here is that a role-based
+  recipient set already exists to send to.
+
+Backend: new `Domain/Entities/Pharmacy/FirstDoseTracking.cs` (`FirstDoseTracking`,
+`FirstDoseStage`, `FirstDoseRules`); new `FirstDoseOverdueDomainEvent`; new
+`Features/Pharmacy/Doses/FirstDoseFeature.cs` (the two worklists, `SweepFirstDosesCommand`,
+`FirstDoseClock`); `FirstDoseSlaOptions` on `PharmacyOptions` beside the queue board's;
+`FirstDoseClock.StartAsync` called from `VerificationFeature`; new
+`FirstDoseTrackingConfiguration`; new `Services/FirstDoseSweepHostedService.cs`; two endpoints on
+`PharmacyDosesController`; `PharmacyEventTypes.FirstDoseOverdue` with its outbox handler, envelope
+and `AlertCatalog` entry. Migration `AddFirstDoseTracking`.
+
+Tests: new `FirstDoseRulesTests` (6, pure) and `FirstDoseTests` (10) — the clock not restarting on
+re-verification, an outpatient order not starting one at all, a STAT breach escalating once and
+staying once, a routine order not being late at the hour a STAT one is, administration closing the
+row, a discontinued order and a ward refusal both closing it without a breach, the worklist naming
+the stage and who is holding it up, a silent scheduled dose reaching the missed list, and both a
+dose inside its round and one the ward answered staying off it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~FirstDose|FullyQualifiedName~DoseDisposition"` — **22/22 on the first run**
+(10 before this task).
+
 ## HIS-141 · Baseline3: the migration history is one file again · 2026-09-22
 
 - **688,287 lines across 25 files → 140,571 across 3.** Phase 16's eleven migrations took the folder

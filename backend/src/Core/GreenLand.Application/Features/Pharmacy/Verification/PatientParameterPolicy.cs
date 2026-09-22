@@ -40,6 +40,12 @@ public sealed class PharmacyOptions
     public QueueSlaOptions QueueSla { get; set; } = new();
 
     /// <summary>
+    /// How long a new order's first dose may take to reach the patient, per priority (spec §12;
+    /// HIS-120). A whole journey rather than one board stage: verification to administration.
+    /// </summary>
+    public FirstDoseSlaOptions FirstDoseSla { get; set; } = new();
+
+    /// <summary>
     /// How many refusals or misses on one order before a pharmacist should look at it (spec §27;
     /// HIS-094). Three is a pattern rather than an accident. Counted per order, because "this patient
     /// refuses things" is a conversation and "this order has been refused three times" is a
@@ -60,6 +66,31 @@ public sealed class QueueSlaOptions
     public StageSlaMinutes Urgent { get; set; } = new() { New = 15, Verifying = 30, Preparing = 45, Ready = 60 };
 
     public StageSlaMinutes Routine { get; set; } = new() { New = 60, Verifying = 120, Preparing = 240, Ready = 480 };
+}
+
+/// <summary>Minutes from verification to administration before a first dose is late, per priority (spec §12; HIS-120).</summary>
+public sealed class FirstDoseSlaOptions
+{
+    /// <summary>Null means this priority is never late — the same convention the queue board's stage SLAs use.</summary>
+    public int? Stat { get; set; } = FirstDoseRules.BuiltInStatMinutes;
+
+    public int? Urgent { get; set; } = FirstDoseRules.BuiltInUrgentMinutes;
+
+    public int? Routine { get; set; } = FirstDoseRules.BuiltInRoutineMinutes;
+
+    /// <summary>
+    /// How long after a scheduled eMAR time a still-untouched dose counts as a gap. Same argument as
+    /// HIS-094's window: wards give medicines in a round, and a worklist that starts chasing on the
+    /// minute is one nobody opens.
+    /// </summary>
+    public int SilentGapWindowMinutes { get; set; } = 60;
+
+    public int? For(OrderPriority priority) => priority switch
+    {
+        OrderPriority.Stat => Stat,
+        OrderPriority.Urgent => Urgent,
+        _ => Routine,
+    };
 }
 
 /// <summary>Minutes allowed per board stage; null means no limit.</summary>

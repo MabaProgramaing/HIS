@@ -542,3 +542,42 @@ public sealed class DischargeMedicationStatusChangedDomainEvent(
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// A new order's first dose passed its SLA without reaching the patient (spec §12; HIS-120).
+///
+/// <para>
+/// Raised once per order, by the sweep rather than by anybody's click, because the case it exists
+/// for is the one where nobody clicked anything.
+/// </para>
+/// </summary>
+public sealed class FirstDoseOverdueDomainEvent(
+    Guid firstDoseTrackingId,
+    Guid pharmacyOrderId,
+    Guid patientId,
+    Guid? pharmacyLocationId,
+    string priority,
+    string stage,
+    bool isPharmacySide,
+    int minutesLate) : IDomainEvent
+{
+    public Guid FirstDoseTrackingId { get; } = firstDoseTrackingId;
+
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public string Priority { get; } = priority;
+
+    /// <summary>Where it actually stopped. A breach with no stage tells the reader nothing they can act on.</summary>
+    public string Stage { get; } = stage;
+
+    /// <summary>Whether the pharmacy is the one holding it up, or the ward. Saying "late" without saying "whose" produces a list both sides assume is the other's.</summary>
+    public bool IsPharmacySide { get; } = isPharmacySide;
+
+    public int MinutesLate { get; } = minutesLate;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}

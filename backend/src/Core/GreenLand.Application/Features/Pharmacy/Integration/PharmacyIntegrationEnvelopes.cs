@@ -42,6 +42,7 @@ public static class PharmacyIntegrationEnvelopes
         [typeof(RestrictedAntimicrobialRequestedDomainEvent)] = (e, c, u) => Build((RestrictedAntimicrobialRequestedDomainEvent)e, c, u),
         [typeof(MedicationShortageDeclaredDomainEvent)] = (e, c, u) => Build((MedicationShortageDeclaredDomainEvent)e, c, u),
         [typeof(ControlledDrugDiscrepancyOpenedDomainEvent)] = (e, c, u) => Build((ControlledDrugDiscrepancyOpenedDomainEvent)e, c, u),
+        [typeof(FirstDoseOverdueDomainEvent)] = (e, c, u) => Build((FirstDoseOverdueDomainEvent)e, c, u),
     };
 
     /// <summary>Every domain event type that maps to an integration event.</summary>
@@ -311,6 +312,29 @@ public static class PharmacyIntegrationEnvelopes
             payload["expectedResolutionDate"] = expected.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         var envelope = PharmacyEnvelope.Build(PharmacyEventTypes.ShortageDeclared, "MedicationShortage", e.MedicationShortageId, e.OccurredOn,
+            payload, correlation, currentUser);
+
+        return new StagedIntegrationEvent(envelope, (db, ct) => PharmacyFacility.ForLocationAsync(db, e.PharmacyLocationId, ct));
+    }
+
+    private static StagedIntegrationEvent Build(FirstDoseOverdueDomainEvent e, ICorrelationContext correlation, ICurrentUserService currentUser)
+    {
+        var payload = new Dictionary<string, string>
+        {
+            ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
+            ["patientId"] = e.PatientId.ToString(),
+            ["priority"] = e.Priority,
+            ["stage"] = e.Stage,
+            // Whose problem it is. "Late" without "whose" produces a list both sides assume is the
+            // other's, which is the failure mode this field exists to prevent.
+            ["isPharmacySide"] = e.IsPharmacySide ? "true" : "false",
+            ["minutesLate"] = e.MinutesLate.ToString(CultureInfo.InvariantCulture),
+        };
+
+        if (e.PharmacyLocationId is { } location)
+            payload["pharmacyLocationId"] = location.ToString();
+
+        var envelope = PharmacyEnvelope.Build(PharmacyEventTypes.FirstDoseOverdue, "FirstDoseTracking", e.FirstDoseTrackingId, e.OccurredOn,
             payload, correlation, currentUser);
 
         return new StagedIntegrationEvent(envelope, (db, ct) => PharmacyFacility.ForLocationAsync(db, e.PharmacyLocationId, ct));

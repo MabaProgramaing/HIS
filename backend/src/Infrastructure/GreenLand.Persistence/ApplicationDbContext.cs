@@ -919,6 +919,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<DoseDisposition> DoseDispositions => Set<DoseDisposition>();
 
+    public DbSet<FirstDoseTracking> FirstDoseTrackings => Set<FirstDoseTracking>();
+
     public DbSet<PharmacyReconciliationReview> PharmacyReconciliationReviews => Set<PharmacyReconciliationReview>();
 
     public DbSet<PharmacyReconciliationItem> PharmacyReconciliationItems => Set<PharmacyReconciliationItem>();

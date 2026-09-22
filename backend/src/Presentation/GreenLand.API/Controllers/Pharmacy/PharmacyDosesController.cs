@@ -51,6 +51,39 @@ public sealed class PharmacyDosesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    // ---- The first dose of a new order (spec §12; HIS-120) --------------------------------------
+
+    /// <summary>
+    /// Every new order whose first dose has not reached the patient yet, most overdue first.
+    /// <paramref name="breachedOnly"/> narrows it to the ones already past their SLA.
+    /// </summary>
+    [HttpGet("first-dose")]
+    public async Task<IActionResult> FirstDose(
+        [FromQuery] Guid? wardId,
+        [FromQuery] bool breachedOnly,
+        [FromQuery] bool includeResolved,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new FirstDoseWorklistQuery(wardId, breachedOnly, includeResolved), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Scheduled doses nobody has said anything about. Deliberately not the same list as
+    /// <c>reconcile</c>: that one is doses the ward recorded an outcome for, this one is silence.
+    /// </summary>
+    [HttpGet("missed")]
+    public async Task<IActionResult> Missed(
+        [FromQuery] Guid? wardId, [FromQuery] int windowMinutes, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new MissedDoseWorklistQuery(wardId, windowMinutes <= 0 ? null : windowMinutes), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
     public sealed record RecordDispositionRequest(
         DoseDispositionAction Action,
         Guid? PharmacyReturnId,

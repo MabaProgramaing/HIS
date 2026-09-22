@@ -171,6 +171,7 @@ try
     builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.ReservationExpiryHostedService>();
+    builder.Services.AddHostedService<GreenLand.API.Services.FirstDoseSweepHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.StockExpiryHostedService>();
 

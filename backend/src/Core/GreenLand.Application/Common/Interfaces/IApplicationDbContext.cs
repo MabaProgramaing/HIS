@@ -911,6 +911,8 @@ public interface IApplicationDbContext
 
     DbSet<DoseDisposition> DoseDispositions { get; }
 
+    DbSet<FirstDoseTracking> FirstDoseTrackings { get; }
+
     DbSet<PharmacyReconciliationReview> PharmacyReconciliationReviews { get; }
 
     DbSet<PharmacyReconciliationItem> PharmacyReconciliationItems { get; }
