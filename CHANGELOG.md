@@ -3,6 +3,70 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-121 · Consumption, cut the other four ways · 2026-09-23
+
+- **HIS-100's consumption report is untouched.** It already answers §46.3 per medication concept,
+  with returned and wasted reported beside dispensed rather than folded into it, and the amendment
+  was right to say so. What was missing is the rest of the section.
+- **One reader behind every figure, and a test that proves it.** Each new cut goes through
+  `ConsumptionReader`, so a figure and its drill-through cannot disagree — and
+  `GroupedByMedication_IsTheSameArithmeticAsTheReportHis100AlreadyServes` asserts row for row that
+  the new per-medication grouping equals the existing report. Five independently written sums that
+  each decide for themselves what "dispensed in June" means is exactly how a total stops matching
+  the report next to it.
+- **Four cuts: medication, product, location, department.** Department comes from the encounter's
+  `DepartmentItemId` — the reference id, never the legacy free-text field beside it, because a
+  report grouped on typed names cannot be totalled.
+- **A dispense with no department gets its own row rather than vanishing.** "Unattributed" is an
+  awkward row; a report whose rows do not add up to its own total is worse.
+- **Movers are ranked once and read from both ends**, and only medicines that actually moved are
+  ranked. A medicine nobody dispensed is an absence, not a slow mover, and filling the slow list
+  with the catalogue's untouched half buries the ones that moved a little — which are the
+  interesting case. The slow end keeps its rank in the full ordering, so a reader sees "48 of 50"
+  rather than "1st slowest", which reads like the opposite of what it is.
+- **The drill uses the same reader and the same key function as the figure**, so "the rows behind
+  this number" is true by construction rather than by a second query somebody has to keep in step.
+
+**Two things §46.3 asks for that this repo cannot honestly answer, both reported rather than faked:**
+
+- **Stock-out frequency is not computable.** `PharmacyStockWorklistItem` keeps one row per location,
+  item and kind, and `Evaluate` reopens a resolved row by **overwriting** `DetectedAt` — so an item
+  that stocked out five times is indistinguishable from one that stocked out once. The ledger cannot
+  supply it either: `InventoryTransaction` stores the movement, not the balance after it, so
+  counting crossings to zero means replaying every transaction for every item rather than running
+  one grouped query. Shipped instead: **what is out now and how long each has been out**, with the
+  limitation stated in the DTO's own doc and on the screen. A "frequency" derived from one surviving
+  detection time would be a number that looks like an answer and is not one.
+- **There is no service line in this system.** No entity, no catalog, no field — the nearest thing is
+  the `specialty` catalog, and a specialty is not a service line. Inventing one is reference-data
+  design, not a query, so it is named as a gap rather than guessed at.
+
+- **Recall exposure is windowed on the recall's announcement date, not the follow-up row's
+  `CreatedAt`.** The first version used the audit stamp and a test caught it: that is infrastructure,
+  and a backfilled or regenerated follow-up would have moved a recall into a different month.
+
+Backend: new `Features/Pharmacy/Analytics/ConsumptionAnalyticsFeature.cs` — `ConsumptionDimension`,
+`ConsumptionReader`, `GetConsumptionByDimensionQuery`, `GetMedicationMoversQuery`,
+`GetConsumptionDrillQuery`, `GetStockOutExposureQuery`, `GetRecallExposureQuery`; five endpoints on
+`PharmacyAnalyticsController`. No migration — every figure reads what is already recorded.
+
+Frontend: the analytics page gains the grouped table with a dimension picker and a per-row drill
+dialog, the ranked movers, the stock-out list with its limitation written on it, and recall
+exposure by how the lot left. English and Arabic.
+
+Tests: new `ConsumptionAnalyticsShapeTests` — eleven, one per figure as the task asks, plus the
+agreement test above: the product cut splitting what the medication cut combines and both totalling
+the same, location and department reading structured ids, the unattributed row adding up, the window
+excluding May on every cut, a backwards period refused rather than quietly empty, movers ranking
+only what moved, the drill totalling to its figure, an empty drill being an answer rather than an
+error, stock-outs reporting only what is open, and recall exposure keeping retrieved apart from
+outstanding.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Consumption|FullyQualifiedName~ReportQueryShape"` — **73/73** (62 before this
+task). `npx nx run-many -t lint test build -p his-pharmacy` green.
+
 ## HIS-120 · The first dose nobody is waiting for any more · 2026-09-22
 
 - **The whole task is about silence, and that is why it is a sweep.** HIS-094 reconciles doses the

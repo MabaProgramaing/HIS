@@ -116,4 +116,88 @@ public sealed class PharmacyAnalyticsController(ISender sender) : ControllerBase
 
         return result.ToActionResult(this);
     }
+
+    // ---- The rest of §46.3 (HIS-121) --------------------------------------------------------------
+
+    /// <summary>
+    /// Consumption cut by medication, product, location or department. The same arithmetic as
+    /// <c>consumption</c>, grouped differently — not a second report that could disagree with it.
+    /// </summary>
+    [HttpGet("consumption/by")]
+    public async Task<IActionResult> ConsumptionBy(
+        [FromQuery] ConsumptionDimension dimension,
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] bool controlledOnly,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetConsumptionByDimensionQuery(
+                dimension == default ? ConsumptionDimension.Medication : dimension,
+                fromDate, toDate, pharmacyLocationId, controlledOnly, limit == 0 ? 50 : limit),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Fast and slow movers over the period, ranked once and read from both ends.</summary>
+    [HttpGet("consumption/movers")]
+    public async Task<IActionResult> Movers(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] int count,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetMedicationMoversQuery(fromDate, toDate, pharmacyLocationId, count == 0 ? 10 : count),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The dispensed lines behind one cell of a consumption figure.</summary>
+    [HttpGet("consumption/drill")]
+    public async Task<IActionResult> ConsumptionDrill(
+        [FromQuery] ConsumptionDimension dimension,
+        [FromQuery] Guid? groupId,
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? pharmacyLocationId,
+        [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetConsumptionDrillQuery(
+                dimension == default ? ConsumptionDimension.Medication : dimension,
+                groupId, fromDate, toDate, pharmacyLocationId, limit == 0 ? 200 : limit),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Stock-outs open now and how long each has lasted. Deliberately not a frequency — see
+    /// <see cref="StockOutExposureDto"/> for why that number is not computable from what is kept.
+    /// </summary>
+    [HttpGet("stock-outs")]
+    public async Task<IActionResult> StockOuts(
+        [FromQuery] Guid? pharmacyLocationId, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetStockOutExposureQuery(pharmacyLocationId, limit == 0 ? 100 : limit), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>What each recall reached, by the route it left through, and how much came back.</summary>
+    [HttpGet("recall-exposure")]
+    public async Task<IActionResult> RecallExposure(
+        [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetRecallExposureQuery(fromDate, toDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
