@@ -156,6 +156,22 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientRefillGate,
             GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientRefillGate>();
 
+        // Pharmacy devices (HIS-115). The adapters are registered as a set and resolved by transport,
+        // which is the whole extension point: a site integrating a new machine adds one more
+        // IPharmacyDeviceAdapter here and changes nothing else.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceDispatcher,
+            GreenLand.Application.Features.Pharmacy.Devices.PharmacyDeviceDispatcher>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceAdapter,
+            GreenLand.Application.Features.Pharmacy.Devices.FileDropPharmacyDeviceAdapter>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceAdapter,
+            GreenLand.Application.Features.Pharmacy.Devices.SimulatorPharmacyDeviceAdapter>();
+        // The HTTP adapter is registered in GreenLand.Infrastructure: it needs a pooled HttpClient,
+        // and an adapter in a different assembly from its contract is the point rather than an
+        // accident.
+
         // TPN hard limits (HIS-114): one evaluator, so the worksheet's preview and the refusal that
         // stops a bag being made cannot disagree about whether it is safe.
         services.AddScoped<

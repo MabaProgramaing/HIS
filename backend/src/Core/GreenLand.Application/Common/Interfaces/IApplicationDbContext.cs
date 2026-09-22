@@ -1003,6 +1003,10 @@ public interface IApplicationDbContext
 
     DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
 
+    DbSet<PharmacyDevice> PharmacyDevices { get; }
+
+    DbSet<PharmacyDeviceCommand> PharmacyDeviceCommands { get; }
+
     DbSet<NutritionSafetyLimit> NutritionSafetyLimits { get; }
 
     DbSet<PreparationNutritionFactor> PreparationNutritionFactors { get; }

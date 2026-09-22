@@ -649,6 +649,10 @@ public static class IdentitySeeder
         ("pharmacy:dispensing:retrospective-correction", "Record a dispense against an order the prescriber has discontinued -- for a dose that physically left the shelf before the stop arrived. Needs a coded reason and is meant to be rare."),
         ("pharmacy:label-templates:read", "View the label layouts configured for each class of pharmacy label."),
         ("pharmacy:label-templates:govern", "Create and edit label layouts: which blocks a class of label carries, its size and language order."),
+        ("pharmacy:devices:read", "See the registered pharmacy devices -- label printers, dispensing cabinets, carousels -- and what has been sent to each."),
+        ("pharmacy:devices:dispatch", "Send a command to a device, and run the reconciliation that times out one nobody acknowledged."),
+        ("pharmacy:devices:acknowledge", "Confirm, as a device or its middleware, that a command was carried out. Held by the integration account, not by a person."),
+        ("pharmacy:devices:govern", "Register a device, point it at an endpoint, and set how long it may take to answer."),
         ("pharmacy:oncology-protocols:read", "View the approved chemotherapy regimen library: protocols, their versions, treatment days and dose bands."),
         ("pharmacy:oncology-protocols:author", "Draft and edit a chemotherapy regimen version -- its cycle length, treatment days and dose bands."),
         ("pharmacy:oncology-protocols:publish", "Approve a chemotherapy regimen for treatment, or withdraw one -- only a published version may be treated under, so this is a governance grant."),
@@ -920,6 +924,7 @@ public static class IdentitySeeder
              "pharmacy:cold-chain:read", "pharmacy:cold-chain:decide",
              "pharmacy:environment:read", "pharmacy:environment:decide",
              "pharmacy:oncology-protocols:read", "pharmacy:oncology-protocols:deviate",
+             "pharmacy:devices:read", "pharmacy:devices:dispatch",
              "pharmacy:label-templates:read",
              "pharmacy:shortages:read", "pharmacy:recalls:read", "pharmacy:analytics:read",
              "pharmacy:alerts:read"]),
@@ -944,6 +949,7 @@ public static class IdentitySeeder
              "pharmacy:cold-chain:read", "pharmacy:label-templates:read",
              "pharmacy:environment:read", "pharmacy:environment:record",
              "pharmacy:oncology-protocols:read",
+             "pharmacy:devices:read", "pharmacy:devices:dispatch",
              "pharmacy:outpatient:read",
              "pharmacy:pickup:read", "pharmacy:pickup:board", "pharmacy:pickup:manage", "pharmacy:pickup:handover",
              "pharmacy:counseling:read", "pharmacy:high-alert:read", "pharmacy:cds:read",
@@ -978,6 +984,7 @@ public static class IdentitySeeder
              "pharmacy:cold-chain:read", "pharmacy:cold-chain:decide",
              "pharmacy:environment:read", "pharmacy:environment:govern", "pharmacy:environment:decide",
              "pharmacy:oncology-protocols:read", "pharmacy:oncology-protocols:author", "pharmacy:oncology-protocols:publish",
+             "pharmacy:devices:read", "pharmacy:devices:govern",
              "pharmacy:label-templates:read", "pharmacy:label-templates:govern",
              "pharmacy:outpatient:read", "pharmacy:outpatient:govern",
              "pharmacy:pickup:read", "pharmacy:pickup:board",
@@ -1023,6 +1030,11 @@ public static class IdentitySeeder
         // carries it -- the whole point of the record is that somebody outside pharmacy answered.
         // It belongs on the clinical roles, which are not pharmacy's to write.
         "pharmacy:substitution:acknowledge",
+        // Confirming that a device carried out a command (HIS-115) is the MACHINE's act, not a
+        // person's. It belongs to the integration account a printer or a cabinet authenticates as,
+        // and putting it on a job title would let a technician mark a label printed by hand -- which
+        // is precisely the "sent quietly means fine" failure the whole contract exists to prevent.
+        "pharmacy:devices:acknowledge",
     ];
 
     /// <summary>

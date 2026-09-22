@@ -1011,6 +1011,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<PreparationVerificationCheck> PreparationVerificationChecks => Set<PreparationVerificationCheck>();
 
+    public DbSet<PharmacyDevice> PharmacyDevices => Set<PharmacyDevice>();
+
+    public DbSet<PharmacyDeviceCommand> PharmacyDeviceCommands => Set<PharmacyDeviceCommand>();
+
     public DbSet<NutritionSafetyLimit> NutritionSafetyLimits => Set<NutritionSafetyLimit>();
 
     public DbSet<PreparationNutritionFactor> PreparationNutritionFactors => Set<PreparationNutritionFactor>();

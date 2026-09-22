@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-115 · Dispatched is not done · 2026-09-22
+
+- **The contract is the deliverable, and it deliberately guesses at no protocol.**
+  `IPharmacyDeviceAdapter` says: here is a transport you claim to serve, here is something to send,
+  tell me whether the device took it. It says nothing about ZPL, about a vendor's XML, or about how a
+  carousel numbers its totes — inventing any of that would produce an adapter that fits no real
+  machine. `Payload` is an opaque string and `CommandType` is free text, because the verbs are the
+  vendor's.
+- **The one rule everything else serves: an accepted command is not a finished one.** A printer may be
+  out of labels; a cabinet may have refused the drawer. `DeviceDispatchResult.Ok` means the device
+  *took* it. Only `Acknowledged` counts as done, and `IsComplete` is a property on the entity so
+  nobody has to remember.
+- **`TimedOut` is deliberately not `Failed`.** A failure knows what went wrong; a timeout means the
+  label may well have printed and **nobody knows**. Those are different things to tell a pharmacist,
+  so they are different statuses, and the reconciliation sweep exists to stop "sent" quietly becoming
+  "fine".
+- **A late acknowledgement is accepted and clears the timeout.** The machine did the thing, just
+  slowly, and a record that still said "timed out" would send somebody to look at a job that had
+  already finished.
+- **The replay guard is a database index, not just a read.** `(PharmacyDeviceId, CorrelationKey)` is
+  unique, so two callers retrying at once cannot both get past the dispatcher's check and print two
+  labels. The same key returns the first command; the device is never asked twice.
+- **The simulator does not acknowledge its own work.** It is not the device. A simulator that answered
+  on the machine's behalf would hide exactly the failure this contract exists to expose — so the test
+  that dispatches through it asserts the command is *not* complete.
+- **`VendorName` is free text, never an enum**, for the reason HR's `BiometricDevice` already records:
+  the moment a manufacturer becomes an enum member, integrating the next one becomes a code change.
+- **`pharmacy:devices:acknowledge` is granted to no job title, and the role-model guard made me say so.**
+  `PharmacyRoleModelTests` refuses a pharmacy permission that no baseline role grants unless it is listed as
+  deliberately unassigned with a reason. Confirming that a device carried out a command is the **machine’s** act:
+  putting it on a job title would let a technician mark a label printed by hand, which is precisely the
+  “sent quietly means fine” failure this whole contract exists to prevent.
+- **The HTTP adapter lives in `GreenLand.Infrastructure`, not in the Application layer.** It needs a
+  pooled `HttpClient` — and an adapter in a different assembly from its contract is the point rather
+  than an accident, which is what a vendor integration will be.
+
+Backend: new `Domain/Entities/Pharmacy/PharmacyDevice.cs` (`PharmacyDevice`, `PharmacyDeviceCommand`,
+kind/transport/status enums); new `Features/Pharmacy/Devices/PharmacyDeviceAdapter.cs` (the contract),
+`ReferenceAdapters.cs` (file-drop and simulator) and `PharmacyDeviceFeature.cs` (dispatcher, registry
+commands, acknowledgement, reconciliation, two queries); new
+`Infrastructure/Services/HttpPharmacyDeviceAdapter.cs`; new
+`Configurations/Pharmacy/PharmacyDeviceConfigurations.cs` with the unique replay index; new
+`Controllers/Pharmacy/PharmacyDevicesController.cs`; four permissions
+(`pharmacy:devices:read|dispatch|acknowledge|govern`), with **acknowledge held by the integration
+account rather than by a person**. Migration `AddPharmacyDeviceRegistry`.
+
+Docs: new `docs/backend/Pharmacy/DEVICE-ADAPTERS.md` — what to implement, what the contract
+deliberately leaves to the vendor, how to choose a correlation key that survives your own retries, and
+why returning success for a job you have not seen finish defeats the design.
+
+Tests: new `PharmacyDeviceTests` — fifteen, covering dispatched-is-not-done, the simulator declining
+to acknowledge, replay on the same key and on a different device, the timeout window from both sides,
+the late acknowledgement, the double acknowledgement, a refusing device, a transport with no adapter
+registered, an inactive device, a transport configured with no endpoint, and the real file-drop
+adapter writing to a scratch directory and containing a hostile correlation key.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Device"` **15/15** (1 before this task), and the whole
+`GreenLand.Application.Tests` suite **2759/2761** — the two are
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since HIS-029) and the known
+`NotificationCentreTests.Inbox_…` ordering flake.
+
 ## HIS-114 · A TPN number nobody acted on now refuses the bag · 2026-09-22
 
 - **The calculations already existed and were not rewritten.** `NutritionFeature.cs` computes volume,
