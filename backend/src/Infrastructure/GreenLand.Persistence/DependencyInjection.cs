@@ -15,6 +15,7 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Database")
             ?? throw new InvalidOperationException("Connection string 'Database' is not configured.");
 
+        services.AddScoped<ChildInsertGuardInterceptor>();
         services.AddScoped<AuditableEntitySaveChangesInterceptor>();
         services.AddScoped<OutboxSavingChangesInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
@@ -28,8 +29,13 @@ public static class DependencyInjection
             });
 
             // Order matters: the outbox interceptor stages rows in SavingChanges from the events the
-            // dispatch interceptor clears in SavedChanges (HIS-049).
+            // dispatch interceptor clears in SavedChanges (HIS-049). The child-insert guard goes
+            // first (HIS-104): it only reads the tracker, and it must read it as the handler left
+            // it, so a phantom row is refused before the audit interceptor stamps it and rotates a
+            // token on it and before the outbox stages a message announcing a change that will not
+            // happen.
             options.AddInterceptors(
+                sp.GetRequiredService<ChildInsertGuardInterceptor>(),
                 sp.GetRequiredService<AuditableEntitySaveChangesInterceptor>(),
                 sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
                 sp.GetRequiredService<DispatchDomainEventsInterceptor>());

@@ -34,6 +34,7 @@ public sealed class SqliteInMemoryFixture : IDisposable
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
             .AddInterceptors(
+                new ChildInsertGuardInterceptor(),
                 new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
                 new DispatchDomainEventsInterceptor(new NoOpPublisher()))
             .Options;

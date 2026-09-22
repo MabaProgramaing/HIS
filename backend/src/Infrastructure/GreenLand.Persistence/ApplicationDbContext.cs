@@ -9,13 +9,24 @@ using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
+using GreenLand.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Persistence;
 
-public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options), IApplicationDbContext
+public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 {
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options) => ChildInsertGuard.Watch(this);
+
+    /// <summary>
+    /// Records every entity that enters tracking already Modified without having been read, so
+    /// <see cref="ChildInsertGuardInterceptor"/> can refuse the save (HIS-104). It lives on the
+    /// context rather than in the interceptor because the evidence -- "nothing ever read this row" --
+    /// exists only at the moment of tracking; by SavingChanges every Modified entry looks alike.
+    /// </summary>
+    public ChildInsertGuard ChildInsertGuard { get; } = new();
+
     public DbSet<AppUser> AppUsers => Set<AppUser>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

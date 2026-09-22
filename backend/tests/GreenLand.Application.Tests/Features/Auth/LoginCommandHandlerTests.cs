@@ -19,13 +19,18 @@ public class LoginCommandHandlerTests : IDisposable
     private LoginCommandHandler CreateHandler() =>
         new(_fixture.UnitOfWork, _passwordHasher, _tokenIssuer, _cache, _audit, NullLogger<LoginCommandHandler>.Instance);
 
-    private AppUser SeedUser(string username, string password, bool isActive = true)
+    private AppUser SeedUser(string username, string password, bool isActive = true, Action<AppUser>? configure = null)
     {
         var user = AppUser.Create(
             username, _passwordHasher.Hash(password), PersonName.Create("Test", "User"), ContactInfo.Create($"{username}@test.local"));
 
         if (!isActive)
             user.Deactivate();
+
+        // Anything the test needs on the user is set before the insert. Seeding first and attaching
+        // a detached copy afterwards is the shape the child-insert guard exists to refuse (HIS-104),
+        // and here it was never necessary.
+        configure?.Invoke(user);
 
         _fixture.DbContext.AppUsers.Add(user);
         _fixture.DbContext.SaveChanges();
@@ -102,12 +107,11 @@ public class LoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithMfaEnabled_ReturnsChallengeInsteadOfIssuingTokens()
     {
-        var user = SeedUser("erin", "Correct1!");
-        user.BeginMfaSetup("SECRET");
-        user.EnableMfa();
-        _fixture.DbContext.AppUsers.Update(user);
-        _fixture.DbContext.SaveChanges();
-        _fixture.DbContext.ChangeTracker.Clear();
+        SeedUser("erin", "Correct1!", configure: u =>
+        {
+            u.BeginMfaSetup("SECRET");
+            u.EnableMfa();
+        });
 
         var result = await CreateHandler().Handle(new LoginCommand("erin", "Correct1!", "127.0.0.1", "test-agent"), CancellationToken.None);
 

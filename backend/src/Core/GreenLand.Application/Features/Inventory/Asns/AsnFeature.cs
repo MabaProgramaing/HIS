@@ -231,10 +231,17 @@ public sealed class AddAsnLineCommandHandler(IUnitOfWork unitOfWork, IApplicatio
         if (lineError is not null)
             return Result.Failure<Guid>(lineError);
 
+        var added = asn.Lines.Last();
+
+        // The notice already exists and is tracked, and the line carries an Id assigned in the
+        // entity, so EF infers Modified and the insert becomes an UPDATE of a row that was never
+        // written. Naming the set states the intent (HIS-104).
+        dbContext.AdvanceShippingNoticeLines.Add(added);
+
         unitOfWork.Repository<AdvanceShippingNotice>().Update(asn);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(asn.Lines.Last().Id);
+        return Result.Success(added.Id);
     }
 }
 

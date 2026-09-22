@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-104 · A lost line now fails loudly instead of quietly · 2026-09-22
+
+- **The defect, stated once.** Every entity here assigns its own Id in its factory method. EF decides
+  the state of an entity it finds through a navigation by looking at whether the key is set, so a
+  **new** child handed to a parent the tracker **already holds** is inferred `Modified`: the INSERT
+  goes out as an UPDATE of a row nobody wrote. Zero rows affected, reported as
+  `DbUpdateConcurrencyException` — blaming a collision that never happened, which is why it gets
+  misdiagnosed as locking — and the child is simply lost.
+- **Why it kept coming back.** The create path is correct and always was: a parent that is itself
+  `Added` cascades `Added` to its whole graph, and that is the path every feature has a test for.
+  Only the **second visit** to an aggregate is broken. HIS-079 found the first one when every kit
+  refill was broken; five more were found and fixed one at a time since.
+- **Four more were found, and all four were untested.** Adding a line to a shipping notice that
+  already exists, adding a component to a kit, adding a version to a procedure template and adding a
+  BOM line to that version. Nothing in the suite touched any of them, which is exactly how they
+  survived. All four now have one.
+- **It is now loud.** `ChildInsertGuardInterceptor` refuses the save and names the rows. It is
+  registered **first** of the four save interceptors, so it sees the change tracker as the handler
+  left it and refuses a phantom row before the audit interceptor stamps it and rotates a token on it
+  and before the outbox stages a message announcing a change that will not happen.
+- **The evidence is gathered where it exists.** By the time any interceptor runs, a `Modified` entry
+  looks the same whether it was loaded and edited or conjured out of a navigation. So the context
+  subscribes to `ChangeTracker.Tracked`, the one moment EF says whether an entity came from a query.
+  Suspicion is banked, not acted on, until `SavingChanges` — a handler that fixes the state
+  afterwards answers it.
+- **Telling it apart from an ordinary update was the hard part.** Specifications read `AsNoTracking`
+  by default, so `GenericRepository.Update` attaches a detached aggregate — root and existing
+  children alike — as `Modified`, none of it read by this context. Condemning that would condemn every
+  ordinary update in the codebase. The distinguishing fact is the **parent**: the defect is a child
+  handed to a parent *this context loaded*, so a row is refused only when it is the child end of a
+  collection navigation whose parent is tracked **and came from a query**. Under an attached root
+  nothing is, and that graph is taken at the developer's word.
+- **One case is left uncovered on purpose, and said so.** A genuinely new child added to a *detached*
+  root: EF marks it `Modified` exactly as it marks that root's existing children, and nothing at save
+  time tells them apart. Those call sites — Billing's bank reconciliation and budget handlers —
+  already add the child to its own set by hand.
+- **An ordering trap worth the comment it now carries.** `ChangeTracker.Entries()` is what *runs*
+  change detection, and change detection is what tracks the child at all. Checking the suspect set
+  before reading the entries finds it empty every time, and the guard sleeps through the exact case
+  it exists for.
+- **Four tests were doing it too**, seeding a row, clearing the tracker and attaching a detached copy.
+  The final guard does not refuse that, but it is still a smell, and all four got shorter written the
+  other way: put the entity in the state the test wants before the insert.
+- **The coverage half asks the model, not a list.** `EveryChildEntityInTheModel_CanBeAddedToItsOwnSet`
+  walks the EF model and fails when a child of a collection navigation has no `DbSet` — because
+  `dbContext.<Set>.Add(child)` is the only fix available at a call site, and a child that has no set
+  cannot be fixed at all. Following HIS-099's concurrency sweep, which caught fifteen tables a grep
+  had missed. It passes today: 61 of 62 child types already have one, and the 62nd is `IDomainEvent`.
+
+Backend: new `Persistence/Interceptors/ChildInsertGuard.cs` and
+`Persistence/Interceptors/ChildInsertGuardInterceptor.cs`; `Persistence/ApplicationDbContext.cs`
+(installs the watch), `Persistence/DependencyInjection.cs` (registers it first, with the reason),
+`Infrastructure/Repositories/GenericRepository.cs` (names a deliberate detached update). Fixes in
+`Features/Inventory/Asns/AsnFeature.cs`, `Features/Inventory/ProcedureTemplates/LogicalKitFeature.cs`
+and `.../ProcedureTemplateFeature.cs`. New `docs/backend/Shared/ef-tracking.md`. No migration: this
+changes which statement EF emits, not the schema.
+
+Tests: new `Features/Shared/EfChildInsertTrackingTests.cs`; regression tests in
+`Features/Inventory/Asns/AsnFeatureTests.cs` and
+`Features/Inventory/ProcedureTemplates/ProcedureDemandTests.cs`; detached updates rewritten in
+`LoginCommandHandlerTests`, `ListPurchaseOrdersQueryHandlerTests`,
+`SendContractForSignatureCommandHandlerTests` and `CreateOffboardingCaseCommandHandlerTests`; both test fixtures arm the guard, so every existing
+aggregate-family test — kit components, floor-stock lines, cold-chain review lots, controlled-register
+entries, dispense lines, dose calculations — now runs as a child-insert test as well.
+
 ## HIS-103 · The label template finally decides what the label says · 2026-09-22
 
 - **HIS-081 built the template and said so itself:** "a configured template validates and audits, it

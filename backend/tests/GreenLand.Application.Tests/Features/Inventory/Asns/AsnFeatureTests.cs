@@ -87,6 +87,33 @@ public class AsnFeatureTests : IDisposable
                 _fixture.UnitOfWork, _fixture.DbContext, _clock, _fixture.ConcurrencyLock,
                 _fixture.DocumentNumberGenerator, new FakeCurrentUserService { UserId = Guid.NewGuid() }));
 
+    /// <summary>
+    /// A second line on a notice that already exists actually reaches the table (HIS-104).
+    ///
+    /// It did not before: the notice is loaded and tracked, the line carries an Id assigned in the
+    /// entity, and EF reads a set key as "this row exists" -- so the INSERT went out as an UPDATE of
+    /// a row nobody had written. Nothing in the suite covered adding a line to an existing notice,
+    /// which is how it survived.
+    /// </summary>
+    [Fact]
+    public async Task AddLine_ToANoticeThatAlreadyExists_InsertsTheLine()
+    {
+        var asnId = await CreateAsync(new CreateAsnLineInput(_purchaseOrderLineId, 40m, ValidSscc, "LOT-A", new DateOnly(2027, 1, 31)));
+
+        var result = await new AddAsnLineCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new AddAsnLineCommand(asnId, _purchaseOrderLineId, 25m, LotNumber: "LOT-B"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var lines = await _fixture.DbContext.AdvanceShippingNoticeLines.AsNoTracking()
+            .Where(l => l.AdvanceShippingNoticeId == asnId)
+            .ToListAsync();
+
+        Assert.Equal(2, lines.Count);
+        Assert.Contains(lines, l => l.Id == result.Value && l.LotNumber == "LOT-B" && l.AnnouncedQuantity == 25m);
+    }
+
     [Fact]
     public async Task Create_DrawsANumberAndKeepsTheLines()
     {

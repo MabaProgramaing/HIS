@@ -291,6 +291,7 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(ConnectionString)
             .AddInterceptors(
+                new ChildInsertGuardInterceptor(),
                 new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
                 new DispatchDomainEventsInterceptor(new NoOpPublisher()))
             .Options;
