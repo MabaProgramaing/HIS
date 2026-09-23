@@ -278,6 +278,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./handheld/handheld-hub.page').then((m) => m.HandheldHubPage),
       },
       {
+        // The theatre count-back (HIS-126): one line at a time, thumb-sized controls.
+        path: 'handheld/case-supply/:surgeryCaseId',
+        loadComponent: () => import('./handheld/case-supply.page').then((m) => m.CaseSupplyPage),
+      },
+      {
         path: 'handheld/pick/:dispenseId',
         loadComponent: () => import('./handheld/dispense-pick.page').then((m) => m.DispensePickPage),
       },

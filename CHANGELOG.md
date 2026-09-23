@@ -3,6 +3,61 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-126 · What the theatre was given, and what came back · 2026-09-23
+
+**The load-bearing decision, and the one a later reader is most likely to undo:** the case supply
+record keeps its **own counted quantities**, deliberately duplicating what the anaesthetic chart
+already records — because `AnaesthesiaEvent.Dose` is a **string**, so it cannot be summed, and a
+variance report built by parsing free text would be confidently wrong in a record that ends in a
+controlled-drug register. The chart stays the clinical narrative and is never written from here.
+
+- **Where the two can be compared without arithmetic, they are.** A `MedicationGiven` event for a
+  medicine with no issued line is surfaced: a **presence check**, not a sum. It catches the real and
+  common case — something was given that the pharmacy never sent, so it came from somewhere nobody
+  has accounted for. The dose on that event is shown as written and never parsed.
+- **Linked to the EMR's `SurgeryCase`.** No pharmacy-side case entity: the theatre list already has
+  one, and two would disagree about when a case started.
+- **The four quantities are counted, never derived.** Issued, used, wasted, returned — and the
+  variance is what is left over. Inferring any one from the others would make the variance always
+  zero, which is the single thing this record must never do.
+- **A negative variance is still a discrepancy.** A theatre returning more than it was given is as
+  much a question as one returning less, so it is reported rather than clamped.
+- **Close is refused while any variance is unexplained.** A case that closes with medicine
+  unaccounted for is exactly what §14 exists to prevent, and for a controlled line it is what the
+  register exists to prevent.
+- **A second trip for the same product is more of the same line, not a second line.** The count at
+  the end is per product; two lines would make the anaesthetist count the same vial twice.
+- **The controlled half reuses HIS-090 rather than inventing a third attestation.** The anaesthetist
+  counts, a second person witnesses, they can never be the same person, and at close the used and
+  wasted quantities become a `ControlledDrugRegisterEntry`. What came back is not a register
+  movement here — it re-enters by the ordinary return path.
+- **Whether a medicine is controlled is copied onto the line at issue**, because that is what governs
+  this record: a concept reclassified next year must not change how last year's case was counted.
+
+Backend: new `Domain/Entities/Pharmacy/CaseSupply.cs` (`CaseSupply`, `CaseSupplyLine`,
+`CaseSupplyStatus`); new `Features/Pharmacy/CaseSupply/CaseSupplyFeature.cs` (open, issue, account,
+reconcile, close, and the read with the given-but-not-issued check); new
+`Configurations/Pharmacy/CaseSupplyConfiguration.cs`; new `PharmacyCaseSupplyController`; three
+seeded permissions. Migration `AddCaseSupply` — Migrations folder **295,559 lines across 9 files →
+347,946 across 11**, 58% of the 600,000 budget.
+
+Frontend: new handheld `case-supply.page.ts` — one line at a time with thumb-sized number pads, the
+variance shown the moment it appears with its reason required, the witness named where a controlled
+medicine was carried, and the chart's unissued medicines warned about at the top. English and Arabic.
+
+Tests: new `CaseSupplyRuleTests` (9) and `CaseSupplyTests` (7) — the variance arithmetic with
+nothing inferred, a negative variance, the second trip merging, two signatures that must differ, no
+witness needed without a controlled line, close refused then allowed, close before counting refused,
+nothing to explain on a balanced line, a closed record refusing both issue and cancel, the register
+entry carrying the count and the witness, an uncontrolled case writing nothing to the register, the
+witness requirement through the handler, the presence check firing and not firing, and one live
+supply record per case.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~CaseSupply|FullyQualifiedName~Controlled"` — **66/66 on the first run** (50
+before this task). `npx nx run-many -t lint test build -p his-pharmacy` green.
+
 ## HIS-125 · What will bite, and when · 2026-09-23
 
 - **A projection, not a second shortage record.** `MedicationShortage`'s own summary says it is "a

@@ -1531,6 +1531,24 @@
       "failed": "The count could not be recorded.",
       "note": "Handheld count at {{code}}",
       "register": "Register"
+    },
+    "caseSupply": {
+      "title": "Case supply",
+      "prompt": "Scan or enter the surgical case",
+      "issued": "Issued",
+      "issuedShort": "issued",
+      "used": "Used",
+      "wasted": "Wasted",
+      "returned": "Returned",
+      "variance": "Variance of {{variance}} — say why before the case can close.",
+      "varianceReason": "Why",
+      "reconcile": "Count back",
+      "close": "Close case",
+      "blocked": "{{count}} line(s) do not add up. The case cannot close until each is explained.",
+      "givenNotIssued": "{{count}} medicine(s) on the anaesthetic chart were never issued to this case. Check where they came from.",
+      "notFound": "This case has no supply record.",
+      "reconciledToast": "Counted back.",
+      "closedToast": "Case closed."
     }
   },
   "medicationPicker": {

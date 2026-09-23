@@ -622,6 +622,9 @@ public static class IdentitySeeder
         ("pharmacy:after-hours:read", "View the report of pharmacy actions taken while a location was closed."),
         ("pharmacy:controlled:authorize", "Grant or withdraw a role's authorization for controlled drugs of a schedule at a location -- the custody matrix, separate from using the screens."),
         ("pharmacy:controlled:destroy", "Collect controlled stock for destruction, move it to the destruction store, and record the witnessed destruction."),
+        ("pharmacy:case-supply:read", "View what was supplied to a surgical case and how it was accounted for."),
+        ("pharmacy:case-supply:write", "Open a case supply record and issue medicines to a theatre."),
+        ("pharmacy:case-supply:count", "Count a case back, reconcile it, and close it. A controlled line reaches the register here."),
         ("pharmacy:destruction:read", "View destruction batches for ordinary waste and the waste report."),
         ("pharmacy:destruction:write", "Open a destruction batch, add lines to it, and file its certificate."),
         ("pharmacy:destruction:authorise", "Authorise a destruction batch and carry it out. The stock leaves the ledger here and does not come back."),
@@ -921,6 +924,7 @@ public static class IdentitySeeder
              // Ordinary waste is a pharmacist's own work and deliberately does NOT need the
              // controlled-drug rights above it (HIS-124): requiring those to bin expired
              // paracetamol would push controlled-drug access at people who do not need it.
+             "pharmacy:case-supply:read", "pharmacy:case-supply:write", "pharmacy:case-supply:count",
              "pharmacy:destruction:read", "pharmacy:destruction:write", "pharmacy:destruction:authorise",
              "pharmacy:compounding:read", "pharmacy:compounding:release",
              "pharmacy:stock:read",

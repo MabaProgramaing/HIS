@@ -893,6 +893,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<CdsDemotionProposal> CdsDemotionProposals => Set<CdsDemotionProposal>();
 
+    public DbSet<CaseSupply> CaseSupplies => Set<CaseSupply>();
+
+    public DbSet<CaseSupplyLine> CaseSupplyLines => Set<CaseSupplyLine>();
+
     public DbSet<DestructionBatch> DestructionBatches => Set<DestructionBatch>();
 
     public DbSet<DestructionBatchLine> DestructionBatchLines => Set<DestructionBatchLine>();
