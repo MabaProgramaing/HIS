@@ -18,6 +18,21 @@ namespace GreenLand.Infrastructure.Services;
 /// the content type and the authentication are the vendor's concern — a site whose middleware wants
 /// a bearer token writes its own adapter rather than bending this one.
 /// </para>
+///
+/// <para>
+/// <b>This method's contract is that it does not throw</b> — a dispatch that cannot be made is a
+/// <see cref="DeviceDispatchResult.Rejected"/>, recorded against the command row. Two things broke that
+/// (HIS-166). The endpoint guard was scheme-agnostic, so a device saved with <c>file://</c> reached
+/// <c>HttpClient.SendAsync</c>, which raises <see cref="NotSupportedException"/> — <em>not</em> one of the two
+/// exception types this method caught. And the rejection text was <c>ex.Message</c> verbatim, which for an
+/// <see cref="HttpRequestException"/> carries the resolved host, the port and the socket error: internal
+/// network topology, returned to whoever asked the device to print a label.
+/// </para>
+///
+/// <para>
+/// So the rejection now says what happened and carries the correlation key, while the detail goes to the log.
+/// <b>The engineer reading the log gets the message; the caller gets the key that finds it.</b>
+/// </para>
 /// </summary>
 public sealed class HttpPharmacyDeviceAdapter(HttpClient httpClient, ILogger<HttpPharmacyDeviceAdapter> logger)
     : IPharmacyDeviceAdapter
@@ -26,8 +41,18 @@ public sealed class HttpPharmacyDeviceAdapter(HttpClient httpClient, ILogger<Htt
 
     public async Task<DeviceDispatchResult> SendAsync(PharmacyDeviceDispatch dispatch, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(dispatch.Endpoint) || !Uri.TryCreate(dispatch.Endpoint, UriKind.Absolute, out var uri))
-            return DeviceDispatchResult.Rejected("This device has no usable endpoint configured.");
+        // Applied here as well as in the validator, deliberately: an endpoint can reach this method from a
+        // row saved before that validation existed, from a restore, or from a direct database edit. The rule
+        // is shared so the two cannot disagree; the check is repeated so this one does not depend on the other
+        // having run.
+        if (!PharmacyDeviceEndpoint.TryParse(dispatch.Endpoint, out var uri, out var endpointError))
+        {
+            logger.LogWarning(
+                "Device {DeviceCode} has an unusable endpoint and command {CorrelationKey} was not sent: {Reason}",
+                dispatch.DeviceCode, dispatch.CorrelationKey, endpointError);
+
+            return DeviceDispatchResult.Rejected(endpointError!);
+        }
 
         try
         {
@@ -52,11 +77,22 @@ public sealed class HttpPharmacyDeviceAdapter(HttpClient httpClient, ILogger<Htt
 
             return DeviceDispatchResult.Ok(reference);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
+            or NotSupportedException or UriFormatException)
         {
-            logger.LogWarning(ex, "Could not reach device {DeviceCode} at {Endpoint}.", dispatch.DeviceCode, dispatch.Endpoint);
+            // NotSupportedException and UriFormatException are belt-and-braces: the endpoint guard above
+            // should already have refused anything that raises them, and if one still gets through, the
+            // contract that this method does not throw matters more than being right about which guard missed.
+            logger.LogWarning(
+                ex,
+                "Could not reach device {DeviceCode} at {Endpoint} for command {CorrelationKey}.",
+                dispatch.DeviceCode, dispatch.Endpoint, dispatch.CorrelationKey);
 
-            return DeviceDispatchResult.Rejected(ex.Message);
+            // Generic on purpose. ex.Message here carries the resolved host, the port and the socket error --
+            // internal network topology, in a string that is stored on the command row and shown to whoever
+            // asked for the dispatch. The correlation key is what turns the log line above into the answer.
+            return DeviceDispatchResult.Rejected(
+                $"The device could not be reached. Reference {dispatch.CorrelationKey} for the details.");
         }
     }
 }

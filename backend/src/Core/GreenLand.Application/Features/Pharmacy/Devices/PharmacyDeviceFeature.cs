@@ -181,7 +181,19 @@ public sealed class RegisterPharmacyDeviceCommandValidator : AbstractValidator<R
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(32);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Endpoint).MaximumLength(500);
+        // An endpoint is optional -- a simulator has none -- but one that is given has to be a URL this
+        // server can POST to (HIS-166). The rule is PharmacyDeviceEndpoint's, not a second opinion about it,
+        // so the save path and the dispatch path cannot disagree about what is dispatchable.
+        RuleFor(x => x.Endpoint)
+            .MaximumLength(PharmacyDeviceEndpoint.MaxLength)
+            .Custom((endpoint, context) =>
+            {
+                if (string.IsNullOrWhiteSpace(endpoint))
+                    return;
+
+                if (!PharmacyDeviceEndpoint.TryParse(endpoint, out _, out var error))
+                    context.AddFailure(nameof(RegisterPharmacyDeviceCommand.Endpoint), error!);
+            });
         RuleFor(x => x.VendorName).MaximumLength(200);
         RuleFor(x => x.AcknowledgementTimeoutSeconds).InclusiveBetween(1, 86400);
     }

@@ -3,6 +3,60 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-166 · A pharmacy device endpoint must be a URL this server can call, and one it cannot is refused politely · 2026-09-24
+
+The only validation on a device endpoint anywhere in the application was `MaximumLength(500)` — no scheme, no
+absolute-URI check. The HTTP adapter's own guard was `Uri.TryCreate(..., UriKind.Absolute, ...)`, which is
+scheme-**agnostic**. So `file://`, `ftp://` and `ws://` passed both gates, and `HttpClient.SendAsync` raises
+`NotSupportedException` on all three — **an exception out of a method whose entire contract is to return
+`Rejected`**, triggered by a device somebody saved months earlier.
+
+### Two defects, both fixed
+
+**The scheme is now pinned to http/https in the validator and in the adapter's guard.** The rule lives in one
+place, `PharmacyDeviceEndpoint`, so the save path and the dispatch path cannot disagree about what is
+dispatchable; the adapter still applies it at dispatch time rather than trusting a validator ran, because an
+endpoint can arrive from a row saved before this existed, a restore, or a direct database edit. The catch also
+takes `NotSupportedException` and `UriFormatException` as belt-and-braces: if one ever gets past the guard,
+the contract that this method does not throw matters more than being right about which guard missed.
+
+**The rejection no longer carries network detail.** `Rejected(ex.Message)` returned
+`HttpRequestException`'s text verbatim — resolved host, port and socket error, i.e. internal network topology,
+written onto the command row and shown to whoever asked for a label. The rejection now names the correlation
+key and the detail goes to the log: **the engineer reading the log gets the message, the caller gets the key
+that finds it.**
+
+### Hosts are deliberately NOT restricted, and this is where HIS differs from its siblings
+
+A sibling project refuses internal hosts because its webhook targets belong to customers, so a private address
+there is server-side request forgery. **Here the targets are dispensing cabinets, label printers and carousels,
+which live on the hospital's internal network by definition** — a private-range deny-list would refuse the
+primary use case and permit only the exotic one. So the shape chosen is an **allow-list by default, and the
+allow-list is the device registry itself**: a device row exists only because somebody holding
+`pharmacy:devices:govern` created it. This type's job is to check that what they typed is a URL this server can
+use, not to second-guess where their hardware is. Tests pin `10.4.2.17` and `localhost:9100` as **valid**.
+
+### One thing added beyond the two defects
+
+Credentials in the URL are refused. This endpoint is written into command rows and log lines by design, so
+`http://pharmacy:hunter2@cabinet-3/…` would put a password in exactly the log line this task adds — the fix
+for leaking detail into a rejection, undone by the endpoint itself.
+
+### Files
+
+`Features/Pharmacy/Devices/PharmacyDeviceEndpoint.cs` (new),
+`Features/Pharmacy/Devices/PharmacyDeviceFeature.cs`,
+`Infrastructure/Services/HttpPharmacyDeviceAdapter.cs`,
+`tests/.../Features/Pharmacy/PharmacyDeviceEndpointTests.cs` (new, 20 cases). **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~PharmacyDevice"` — **Failed: 0, Passed: 34, Skipped: 0** (14 before). The 14 existing
+device tests pass unchanged, including the one that registers a device with no endpoint at all: a simulator
+has none, and the adapter says so at dispatch time rather than the registry refusing to record the device.
+
 ## HIS-165 · The three background sweeps that could die silently now report a heartbeat, and `/health/ready` says so · 2026-09-24
 
 The risk was already written here in this codebase's own words. `OutboxHealthCheck`'s doc comment: health
