@@ -127,11 +127,25 @@ public sealed class ListMyNotificationsQueryHandler(IApplicationDbContext dbCont
         var total = await query.CountAsync(cancellationToken);
 
         var items = await query
-            // Ids are time-ordered (v7), so this is newest-first without a timestamp ORDER BY, which
-            // SQLite -- the provider the tests run on -- rejects outright for a DateTimeOffset. The
-            // ordering it gives is by millisecond: notifications written inside the same millisecond
-            // (one event fanning out) sort by the random tail of their ids, in no meaningful order.
-            .OrderByDescending(n => n.Id)
+            // "Newest first" means by the time it was created (HIS-147).
+            //
+            // It used to order by Id. Ids are v7 and so time-ordered, but only to the MILLISECOND and
+            // random below it, so notifications written inside one millisecond -- one event fanning
+            // out, any batch the outbox dispatches together -- sorted by the random tail of their ids,
+            // in no meaningful order, in a list that promises newest first.
+            //
+            // The comment that stood here described that accurately and still ordered by Id, because
+            // SQLite (the provider the tests run on) rejects a DateTimeOffset ORDER BY outright. That
+            // is true, and it is a fact about the test provider rather than about what the inbox owes
+            // a user: bending the production query to suit SQLite is what produced the defect. So the
+            // query is now correct for the database this ships on, and its ordering is asserted
+            // against PostgreSQL in NotificationCentreInboxOrderingTests.
+            .OrderByDescending(n => n.CreatedAt)
+            // Id as the tie-break, so rows sharing a CreatedAt have ONE defined order rather than
+            // whichever the provider happens to return. Below a millisecond nothing is meaningfully
+            // "newer"; what a paged list needs is determinism, so a row cannot appear on two pages or
+            // on neither.
+            .ThenByDescending(n => n.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(n => new NotificationDto(n.Id, n.Title, n.Body, n.Category, n.DeepLink, n.CreatedAt, n.ReadAt))

@@ -3,6 +3,97 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-147 · "Newest first" now means newest first · 2026-09-23
+
+The notification inbox ordered by `Id`. Ids are `Guid.CreateVersion7()`, which is time-ordered **to
+the millisecond and random below it** — so any two notifications created in the same millisecond came
+back in arbitrary order from a list that promises "newest first". That is not a rare case: it is
+**every fan-out and every batch the outbox dispatches together**.
+
+The visible symptom was `NotificationCentreTests` failing in roughly **two whole-suite runs in five**,
+which every task's LOG then had to explain away. The explaining-away was the real risk, because
+HIS-134's whole-suite evidence rule depends on a clean result meaning something.
+
+**The root cause is a workaround that leaked into production.** The old code said so itself:
+
+> *"Ids are time-ordered (v7), so this is newest-first without a timestamp ORDER BY, which the SQLite
+> provider the tests run on cannot translate for a DateTimeOffset."*
+
+The limitation is real — SQLite throws `NotSupportedException` outright, confirmed by experiment. But
+it is a fact about the **test provider**, not about what an inbox owes a user, and **bending the
+production query to suit it produced a user-facing defect**. This is the second such defect this
+session: HIS-143's reservation number overflowed a `varchar(32)` for the same underlying reason — a
+constraint SQLite does not enforce, so nobody saw it.
+
+**The fix.** `ListMyNotificationsQueryHandler` orders by `CreatedAt` descending, **with `Id`
+descending as the stated tie-break**. The tie-break is not pretend time ordering — nothing is, below a
+millisecond — it is there so a paged list has **one** defined order, because without it a row can
+appear on two pages or on neither.
+
+**The seed helper had been hiding it.** `Seed(..., createdAt)` accepted a timestamp and **silently
+discarded it**, so three rows the test believed were three minutes apart were really created
+microseconds apart, and the assertion was testing the random tail of a GUID. It now applies the
+timestamp it is given. A helper that quietly drops an argument is why this took ten whole-suite runs
+to pin down.
+
+**Proved by construction, not by repetition.** The controller's pre-check was right that consecutive
+passes prove little here — at two failures in five, three clean runs happen by luck about one time in
+four. So the collision is **built**: two rows whose id order and creation order deliberately disagree,
+which makes Id-ordering wrong **every time**. With the old ordering restored, that test fails; with
+the fix, it passes. Repeated runs came afterwards as a sanity check.
+
+Worth being exact about which test does what: **one** of the three catches the bug (the inversion).
+The tie-break test and the minutes-apart test pass under both orderings — they are regression guards,
+not proof.
+
+**These tests run against PostgreSQL**, because the fixed query cannot execute on SQLite at all. That
+is the same answer HIS-125, HIS-129 and HIS-143 reached: assert behaviour where the behaviour is real.
+
+**Scope item 3, counted: `Id`-descending appears as an ordering — usually meaning "newest first" —
+in 71 places across the Application layer.** They share this exact weakness. For most lists a
+sub-millisecond tie swaps two rows and nobody notices; it matters wherever rows are **created in
+batches**, which is what made the inbox visible. Not changed here, and recorded as a follow-up with
+the number rather than swept.
+
+Backend: `NotificationCentre.cs` orders by `CreatedAt` then `Id`, with the reasoning and the
+retired workaround written down. **No entity, no configuration and no migration.**
+
+Tests: new `NotificationCentreInboxOrderingTests` (3, PostgreSQL-backed); `NotificationCentreTests`'s
+seed helper honours its argument, and its inbox-listing assertions move to the new class, leaving the
+badge and mark-all halves where they were.
+
+**Reconciled with a fix `main` had already made to the same symptom, which did not fix the defect.**
+The owner merged `main` into `inventory` while this was in progress, so this work was rebased onto it.
+That merge had already touched both files: it removed `Seed`'s `createdAt` argument, added a
+`Thread.Sleep(2)` so each row lands in its own millisecond, and **left the query ordering by `Id`**.
+Its comment describes the millisecond problem accurately and calls the sleep *"the production
+mechanism rather than a stand-in for it"* — but production notifications fan out **inside** a
+millisecond, so spacing the writes makes the test pass by avoiding the one case that matters. The
+user-facing defect was untouched, which is what this task exists to fix.
+
+What was kept from `main` and what was not: its `ISelfScopedRequest` additions and its simpler
+three-argument `Seed` signature stay; so does its sharper description of the mechanism. The
+`Thread.Sleep(2)` goes, because this fix makes it dead — the SQLite test no longer asserts any
+ordering, so it has nothing to space out, and the same-millisecond case is now **constructed** in the
+PostgreSQL tests instead of slept around. The reasoning is written into the helper's own doc comment
+so the next reader sees why the sleep left.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~NotificationCentre"` — **7/7, Skipped: 0** (4 before this task), **five
+consecutive clean runs**, and **7/7 again after the rebase** onto the merge.
+
+**On the whole-suite number, which the merge changed under this task.** After rebasing:
+**Failed: 9, Passed: 2997, Total: 3006**. **None of the nine are this task's** — verified rather than
+asserted, by checking out the merge commit itself and running them there, where the same nine fail
+identically: seven `MigrationBaselineTests`, `PermissionCoverageTests`, and
+`CdsAlertFatigueRuleTests`. They arrived with the merge and are reported as a blocker rather than
+fixed here.
+
+**And one long-standing red is gone:** `ClinicalReference.VisitReasonSeed_CoversEveryDepartment`,
+failing since HIS-029 and explained away in every LOG entry for weeks, **passes on the merged base**.
+`main` fixed it.
+
 ## HIS-146 · The app everyone is working on is finally linted and tested by CI · 2026-09-23
 
 `his-pharmacy` appeared in **no workflow file in this repository**. It has been the app under active

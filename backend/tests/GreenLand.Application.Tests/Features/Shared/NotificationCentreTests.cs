@@ -96,7 +96,7 @@ public class NotificationCentreTests : IDisposable
     }
 
     [Fact]
-    public async Task Inbox_IsMine_NewestFirst_GroupedInTheBadge_AndMarkAllCanBeNarrowedToACategory()
+    public async Task TheBadgeCountsMine_GroupedByCategory_AndMarkAllCanBeNarrowedToOne()
     {
         _currentUser.UserId = _keeperId;
         Seed(_keeperId, NotificationCategories.InventoryAlert, "Low stock");
@@ -110,14 +110,9 @@ public class NotificationCentreTests : IDisposable
         Assert.Equal(2, badge.ByCategory.Single(c => c.Category == NotificationCategories.InventoryAlert).Unread);
         Assert.Equal(1, badge.ByCategory.Single(c => c.Category == WorkflowNotificationCategories.TaskAssigned).Unread);
 
-        var inbox = (await new ListMyNotificationsQueryHandler(_fixture.DbContext, _currentUser)
-            .Handle(new ListMyNotificationsQuery(), CancellationToken.None)).Value;
-        Assert.Equal(3, inbox.TotalCount);
-        Assert.Equal(["Approve PO", "Expiring lot", "Low stock"], inbox.Items.Select(n => n.Title));
-
-        var alertsOnly = (await new ListMyNotificationsQueryHandler(_fixture.DbContext, _currentUser)
-            .Handle(new ListMyNotificationsQuery(Category: NotificationCategories.InventoryAlert), CancellationToken.None)).Value;
-        Assert.Equal(2, alertsOnly.TotalCount);
+        // The inbox listing itself is asserted in NotificationCentreInboxOrderingTests, against PostgreSQL:
+        // the query orders by CreatedAt, and SQLite cannot translate a DateTimeOffset ORDER BY at all
+        // (HIS-147). What stays here is everything that does not depend on that ordering.
 
         var read = await new MarkAllNotificationsReadCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
             .Handle(new MarkAllNotificationsReadCommand(NotificationCategories.InventoryAlert), CancellationToken.None);
@@ -147,18 +142,26 @@ public class NotificationCentreTests : IDisposable
     // ---- Helpers --------------------------------------------------------------------------------
 
     /// <summary>
-    /// Adds one notification and returns its id. The inbox is ordered by Guid v7 id, which encodes the
-    /// creation time to the millisecond, so seeding two rows inside one millisecond leaves their order
-    /// to the ids' random tail. This used to take a createdAt argument and ignore it -- the entity
-    /// stamps its own time -- which made the newest-first assertion a coin toss that failed about half
-    /// the time. Spacing the writes past a millisecond boundary is what actually orders them, and it is
-    /// the production mechanism rather than a stand-in for it: waiting longer under load only widens
-    /// the gap, so there is no race to lose.
+    /// Adds one notification and returns its id.
+    ///
+    /// <para>
+    /// <b>Two things used to be wrong here and both are gone.</b> It once took a <c>createdAt</c> and
+    /// silently discarded it, so rows the test believed were minutes apart were microseconds apart and
+    /// the newest-first assertion was really testing the random tail of a v7 GUID. It then span on a
+    /// <c>Thread.Sleep(2)</c> so that each row landed in its own millisecond, which made the assertion
+    /// pass by <b>avoiding</b> the case that mattered: notifications fanning out inside one
+    /// millisecond, which is the production behaviour and the actual defect.
+    /// </para>
+    ///
+    /// <para>
+    /// Neither is needed now. The inbox orders by <c>CreatedAt</c> (HIS-147), and its ordering is
+    /// asserted in <see cref="NotificationCentreInboxOrderingTests"/> against PostgreSQL, where the
+    /// same-millisecond case is constructed deliberately rather than slept around. Nothing this test
+    /// asserts depends on the order rows were written in, so it writes them as fast as it likes.
+    /// </para>
     /// </summary>
     private Guid Seed(Guid recipientId, string category, string title)
     {
-        Thread.Sleep(2);
-
         var notification = WorkflowNotification.Create(recipientId, title, "body", category, deepLink: "/inventory/items");
         _fixture.DbContext.WorkflowNotifications.Add(notification);
         _fixture.DbContext.SaveChanges();
