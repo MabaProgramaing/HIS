@@ -3,6 +3,81 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-127 · Where every figure came from, and what changed since admission · 2026-09-23
+
+**The rule this task had to get right, and the one the next reader will need:** `MedicationAdministration`
+never rewrites a recorded outcome — its own guard throws once a row has one — so **a correction is a
+new row**, and a dose that was held and then given exists twice. Anything that counts eMAR rows
+counts that dose twice.
+
+- **How a correction is identified, and the honest limitation.** Unlike `LaboratoryResult`, which
+  carries an explicit `CorrectsResultId`, the eMAR row has **no linkage column at all**. So the
+  correction cannot be followed by a pointer; it is identified by the administration event the rows
+  are both about — the slot `(MedicationOrderId, ScheduledAt)`. Nothing in the schema enforces that
+  pair as unique, which is exactly how the second row is representable. Within a slot the **latest
+  row that carries an outcome** wins, ordered by when it was **written** and never by
+  `AdministeredAt`, because a correction usually back-dates the administration time and ordering by
+  it would pick the wrong row precisely when it matters. The rule lives in one place,
+  `AdministrationCorrections`, with its reasoning, so the next feature copies it instead of
+  inventing a second one.
+- **The trade this makes, stated rather than hidden.** Two genuinely separate doses booked on one
+  order at the identical instant would collapse into one. A schedule does not produce that;
+  corrections are routine; and over-counting doses in a medication profile is the dangerous
+  direction of the two errors.
+- **Doses are shown beside chart rows.** `1 dose given, from 2 chart rows` — so the difference a
+  correction makes is visible instead of being quietly absorbed. A row count is never presented as a
+  dose count.
+- **Every figure says where it came from, who recorded it and how old it is.** One `Provenance`
+  shape across home medications, current medications, allergies, laboratory results and
+  administrations. An age of `null` means **no date was recorded**, which is a different statement
+  from "it is new" and reads as one.
+- **Unverified is shown as unverified, not hidden and not promoted.** An allergy nobody confirmed and
+  a laboratory result the lab has not verified are both displayed and both flagged.
+- **What nobody recorded is named.** Empty sections carry a gap instead of reading as reassurance —
+  and "no allergy has ever been recorded" is spelled out as **not** the same as "no known allergies".
+- **The admission delta reports two different things and never conflates them:** what the chart shows
+  (derived from the orders) and what somebody decided (the reconciliation row). Where they disagree
+  — continued at admission with no active order, stopped at admission with one still running — that
+  is surfaced as a **discrepancy** and sorted first, rather than resolved by preferring one, because
+  which of the two is wrong is a clinical question a query cannot answer.
+- **A reconciliation is create-only, so a later decision amends an earlier one.** The latest decision
+  per order wins — the same collapse as the eMAR — and the row says it was amended, so the earlier
+  decision is not silently swallowed.
+- **A home medicine with no decision is `NotReconciled` even when a matching order exists**, because
+  the order might be a coincidence and §43 wants the decision recorded.
+- **Dose, route and frequency are compared, never parsed.** "5 mg" and "5mg" are reported as a
+  change: that is a pharmacist reading two strings that differ, rather than a parser deciding they
+  are the same dose and being wrong about a decimal point.
+- **Both new reads go through the same break-glass gate as the profile** (§47; HIS-099), with a test
+  that says so — a second read path into one chart must not be a way around the first one's gate.
+
+Backend: new `Features/Pharmacy/PatientProfile/MedicationProfileCompletenessFeature.cs`
+(`AdministrationCorrections`, `ProvenanceDto`, `GetMedicationProfileCompletenessQuery`,
+`GetMedicationChangesSinceAdmissionQuery`); two endpoints on `PatientMedicationProfileController`.
+**No new entity, no new permission and no migration** — every figure reads what is already recorded,
+and `has-pending-model-changes` reports none.
+
+Frontend: the patient profile page gains the admission delta (discrepancies first, the decision and
+who made it, amendments marked) and the completeness panel (gaps, home medications, allergies, labs
+and administrations, each line ending in its source, its recorder and its age; a corrected
+administration shows what was recorded before). Both read beside the profile and fail soft, so a user
+without the permission still sees the chart. English and Arabic.
+
+Tests: new `MedicationProfileCorrectionRuleTests` (5, no database — the collapse rule on its own),
+`MedicationProfileCompletenessTests` (7) and `MedicationProfileChangesSinceAdmissionTests` (6): a held
+dose later given is one dose and not two, a back-dated correction still wins, a correction raised but
+not yet recorded does not blank the outcome already on the chart, two slots stay two doses, the same
+slot on different orders is not a correction, every section carries its source and age, an
+unconfirmed allergy is shown and flagged, a corrected laboratory result replaces the one it
+superseded, the gaps are named, break-glass is required, and on the delta: the four classifications,
+the unreconciled gap, both discrepancy directions, and a later decision amending an earlier one.
+Five more frontend specs.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~PatientMedication|FullyQualifiedName~Profile"` — **25/25** (7 before this task).
+`npx nx run-many -t lint test build -p his-pharmacy` green, 123 specs.
+
 ## HIS-126 · What the theatre was given, and what came back · 2026-09-23
 
 **The load-bearing decision, and the one a later reader is most likely to undo:** the case supply

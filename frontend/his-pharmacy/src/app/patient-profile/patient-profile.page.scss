@@ -178,3 +178,22 @@
 .pharmacy-empty {
   @include page.empty-state;
 }
+
+// Completeness and the admission delta (HIS-127).
+.profile__subheading {
+  margin: var(--gl-space-3) 0 var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text-muted);
+}
+
+// A decision that disagrees with the chart: the row to resolve first.
+.profile__discrepancy {
+  color: var(--gl-color-danger-fg);
+  font-size: var(--gl-font-size-sm);
+}
+
+.profile__row--flagged {
+  border-inline-start: 3px solid var(--gl-color-danger-fg);
+  padding-inline-start: var(--gl-space-2);
+}

@@ -1435,7 +1435,55 @@
       "title": "صرف العيادات الخارجية"
     },
     "reconciliationTitle": "مطابقة الأدوية",
-    "dischargeTitle": "أدوية الخروج"
+    "dischargeTitle": "أدوية الخروج",
+    "changes": {
+      "title": "ما الذي تغيّر منذ الدخول",
+      "admitted": "تاريخ الدخول",
+      "discrepancies": "{{count}} دواء يختلف فيه القرار المُسجّل عن الملف. عالج هذه أولاً.",
+      "unreconciled": "{{count}} دواء منزلي لم يُسجّل بشأنه أي قرار.",
+      "atHome": "في المنزل",
+      "now": "الآن",
+      "amended": "تم تعديل القرار",
+      "empty": "لا يوجد ما يُقارن: لا قائمة أدوية منزلية ولا أوامر داخلية.",
+      "kinds": {
+        "Continued": "مستمر",
+        "Stopped": "موقوف",
+        "Changed": "مُعدّل",
+        "StartedInHospital": "بدأ في المستشفى",
+        "NotReconciled": "غير مُطابق"
+      },
+      "decisions": {
+        "Continue": "الاستمرار",
+        "Stop": "الإيقاف",
+        "Modify": "التعديل",
+        "Hold": "التعليق",
+        "Replace": "الاستبدال",
+        "Unknown": "غير معروف"
+      }
+    },
+    "completeness": {
+      "title": "اكتمال الملف الدوائي",
+      "sections": {
+        "HomeMedications": "الأدوية المنزلية",
+        "Allergies": "الحساسيات",
+        "Labs": "المختبر",
+        "Administrations": "الجرعات المُعطاة"
+      },
+      "homeMedications": "الأدوية المنزلية",
+      "noHomeMedications": "لم تُسجّل قائمة أدوية منزلية.",
+      "allergies": "الحساسيات",
+      "labs": "المختبر",
+      "administrations": "الجرعات المُعطاة",
+      "unconfirmed": "غير مؤكّدة",
+      "unverified": "غير مدقّق",
+      "critical": "حرج",
+      "abnormal": "غير طبيعي",
+      "corrected": "مُصحّح",
+      "previously": "المُسجّل سابقاً",
+      "ageDays": "عمره {{days}} يوم",
+      "noTimestamp": "لا تاريخ مُسجّل",
+      "doseCount": "{{doses}} جرعة أُعطيت، من {{rows}} سطر في الملف"
+    }
   },
   "reports": {
     "title": "التقارير",

@@ -1435,7 +1435,55 @@
       "title": "Outpatient supply"
     },
     "reconciliationTitle": "Medication reconciliation",
-    "dischargeTitle": "Take-home medication"
+    "dischargeTitle": "Take-home medication",
+    "changes": {
+      "title": "What changed since admission",
+      "admitted": "Admitted",
+      "discrepancies": "{{count}} medicine(s) where the recorded decision and the chart disagree. Resolve these first.",
+      "unreconciled": "{{count}} home medicine(s) nobody has recorded a decision about.",
+      "atHome": "At home",
+      "now": "Now",
+      "amended": "Decision amended",
+      "empty": "Nothing to compare: no home medication list and no inpatient orders.",
+      "kinds": {
+        "Continued": "Continued",
+        "Stopped": "Stopped",
+        "Changed": "Changed",
+        "StartedInHospital": "Started in hospital",
+        "NotReconciled": "Not reconciled"
+      },
+      "decisions": {
+        "Continue": "Continue",
+        "Stop": "Stop",
+        "Modify": "Modify",
+        "Hold": "Hold",
+        "Replace": "Replace",
+        "Unknown": "Unknown"
+      }
+    },
+    "completeness": {
+      "title": "Profile completeness",
+      "sections": {
+        "HomeMedications": "Home medications",
+        "Allergies": "Allergies",
+        "Labs": "Laboratory",
+        "Administrations": "Administrations"
+      },
+      "homeMedications": "Home medications",
+      "noHomeMedications": "No home medication list has been recorded.",
+      "allergies": "Allergies",
+      "labs": "Laboratory",
+      "administrations": "Administrations",
+      "unconfirmed": "Not confirmed",
+      "unverified": "not verified",
+      "critical": "Critical",
+      "abnormal": "Abnormal",
+      "corrected": "Corrected",
+      "previously": "Previously recorded",
+      "ageDays": "{{days}} day(s) old",
+      "noTimestamp": "no date recorded",
+      "doseCount": "{{doses}} dose(s) given, from {{rows}} chart row(s)"
+    }
   },
   "reports": {
     "title": "Reports",

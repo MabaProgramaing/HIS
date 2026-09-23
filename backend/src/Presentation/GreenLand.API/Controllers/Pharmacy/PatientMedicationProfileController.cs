@@ -39,4 +39,39 @@ public sealed class PatientMedicationProfileController(ISender sender) : Control
             cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// §18 profile completeness (HIS-127): home medications, current medications, administrations,
+    /// allergies and labs, each figure carrying where it came from, who recorded it and how old it is,
+    /// plus the named gaps -- the things nobody recorded, said out loud instead of left blank.
+    /// </summary>
+    /// <param name="encounterId">Which admission to read against; the patient's latest when omitted.</param>
+    /// <param name="labDays">How far back laboratory results are shown (default 30 days).</param>
+    [HttpGet("{patientId:guid}/profile/completeness")]
+    public async Task<IActionResult> Completeness(
+        Guid patientId,
+        [FromQuery] Guid? encounterId,
+        [FromQuery] int labDays,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetMedicationProfileCompletenessQuery(patientId, encounterId, labDays == 0 ? 30 : labDays),
+            cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// §18's single "what changed since admission" view (HIS-127): the home list beside what the
+    /// patient is on now, with the reconciliation decision recorded for each, and the rows where the
+    /// decision and the chart disagree listed first.
+    /// </summary>
+    [HttpGet("{patientId:guid}/profile/changes-since-admission")]
+    public async Task<IActionResult> ChangesSinceAdmission(
+        Guid patientId,
+        [FromQuery] Guid? encounterId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetMedicationChangesSinceAdmissionQuery(patientId, encounterId), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
