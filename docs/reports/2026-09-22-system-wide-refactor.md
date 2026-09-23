@@ -191,10 +191,11 @@ branch was merged back afterwards, and its migration was left stranded in front 
 instead of being folded into it.
 
 **Consequences.** A fresh database fails outright — the column is added to a table that does not
-exist yet. An existing database is worse to reason about: `adopt-baseline.sql` deletes every history
-row sorting at or before `20260914202859_AddUserUiPreferences`, and `20260913234330` sorts before
-that, so its row is removed whether or not the migration ever ran. EF then sees it pending and
-re-applies it; if production already has the column, that is a duplicate-column failure at boot.
+exist yet. An existing, already-adopted database is **not** affected: `adopt-baseline.sql` returns at
+its second guard (`the baseline row is already there -> nothing happens`) and never touches the
+history again, so the stranded migration keeps whatever row it has. That is also why `main` has
+deployed repeatedly since the squash without anyone noticing — the broken path is provisioning a new
+environment, not upgrading the existing one.
 
 **Why nobody has seen it.** Two guard tests fail today, and both are invisible to CI:
 
