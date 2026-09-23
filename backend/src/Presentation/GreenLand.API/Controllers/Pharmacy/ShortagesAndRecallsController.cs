@@ -42,6 +42,26 @@ public sealed class MedicationShortagesController(ISender sender) : ControllerBa
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// What will bite and when (spec §9; HIS-125): on-hand and what is still coming, against open
+    /// demand and the measured rate of use, sorted by time-to-shortage.
+    ///
+    /// <para>
+    /// Beside the declared-shortage board above, never folded into it — a declared shortage is a
+    /// governance fact about a supplier, and a projection is a stock reading.
+    /// </para>
+    /// </summary>
+    [HttpGet("projection")]
+    public async Task<IActionResult> Projection(
+        [FromQuery] Guid pharmacyLocationId, [FromQuery] int horizonDays, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ProjectedShortageQuery(pharmacyLocationId, horizonDays == 0 ? ShortageProjection.DefaultHorizonDays : horizonDays),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Declare(DeclareShortageCommand command, CancellationToken cancellationToken)
     {

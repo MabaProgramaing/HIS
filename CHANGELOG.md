@@ -3,6 +3,58 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-125 · What will bite, and when · 2026-09-23
+
+- **A projection, not a second shortage record.** `MedicationShortage`'s own summary says it is "a
+  governance record, **not a stock reading**" — it holds the fact that a supplier has stopped
+  shipping, which Inventory cannot know. A projected time-to-shortage *is* a stock reading, so it
+  lives in a query and the declared shortage stays a governance row. The board shows both, side by
+  side, and the projection reports `HasDeclaredShortage` without letting it change the arithmetic.
+- **Its own grading, because `ShortageSeverity` exists twice with different ordinals.** Pharmacy's
+  `Critical = 2`; the Inventory report DTO's `Critical = 0`. The same word serialises to a different
+  number depending on which one a caller binds. `ShortageProjectionGrade` shares no member name with
+  either, **and a test asserts both the ordinal collision and the absence of overlap** — so nobody
+  later "simplifies" the projection onto one of them.
+- **Two double-counts, not one.** The block warned about reservations and was right: a hard hold has
+  **already** moved stock out of Available, so counting the same order's requested quantity as
+  demand subtracts it twice. But **"ordered" is not "coming"** either — a purchase-order line
+  received in full is already on the shelf. Open inbound is **ordered minus received**, floored at
+  zero, read from `PurchaseOrderLine.ReceivedQuantity` rather than by re-summing goods-receipt
+  lines, which would drift the first time a receipt was voided.
+- **Only an approved, sent or partly-received order counts as supply.** An order nobody has approved
+  is a wish, and telling a pharmacist they are covered by stock that was never ordered is how a
+  board earns being ignored.
+- **"Nothing issued recently" is `Unknown`, not `Covered`.** An item nobody has used might be dead
+  stock or might be one nobody has needed yet, and "covered" promises a supply nobody has measured.
+  `DaysUntilShortage` returns **null** rather than a large number standing in for "never", because a
+  sort by time-to-shortage would otherwise bury a real risk under an item nobody has touched —
+  `Unknown` sorts last for the same reason.
+- **The consumption rate is Inventory's, through the gateway.** `AverageDailyConsumption` is already
+  measured from the ledger and already read by the pharmacy board; a second calculation here would
+  eventually disagree with the replenishment page about the same item.
+- **Projected supply is not floored at zero.** A board that clamps cannot tell "just enough" from
+  "short by two hundred".
+
+Backend: new `Features/Pharmacy/Shortages/ShortageProjectionFeature.cs` (`ShortageProjectionGrade`,
+`ShortageProjection`, `ProjectedShortageQuery`); one endpoint on `ShortagesAndRecallsController`.
+No migration and no change to `MedicationShortage` — every figure reads what is already recorded.
+
+Tests: new `ShortageProjectionMathTests` (7, pure) and `ShortageProjectionQueryTests` (6, against
+**real Postgres**) — open inbound as ordered-minus-received including an over-receipt, the statuses
+that count, supply arithmetic, the null-not-covered rule, the grade boundaries, the
+`ShortageSeverity` collision, and on the database: an order that already holds a reservation counted
+once rather than twice, one without a reservation counted as demand, a **partial receipt** counting
+only the remainder, a draft order counting as nothing, `Unknown` for an unmeasured item, and a
+declared shortage shown beside the projection without changing it.
+
+The query tests are `[RequiresPostgresFact]` because the projection reads Inventory's
+`GetStockCoverAsync`, which does not translate on SQLite — the same reason Inventory's own
+`StockCoverQueryTests` are.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Shortage|FullyQualifiedName~Projection"` — **53/53** (40 before this task).
+
 ## HIS-124 · The stock that was destroyed actually leaves the ledger · 2026-09-23
 
 - **The disposal leg the gateway never had.** `IInventoryStockGateway` had Issue, Return,
