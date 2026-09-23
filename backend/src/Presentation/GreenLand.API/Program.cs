@@ -238,7 +238,15 @@ try
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())
+        {
             await InventorySeeder.SeedAsync(dbContext);
+
+            // Pharmacy demonstration activity: stock, a ward list, a kit, a queue mid-shift, a
+            // controlled register and a recall (HIS-131). It joins this existing gate rather than
+            // bringing its own, and refuses Production on its own account too -- a guard that lives
+            // only at a call site is one refactor away from not existing.
+            await PharmacyDemoSeeder.SeedAsync(dbContext, app.Environment.EnvironmentName);
+        }
 
         // JobStorage.Current is only initialized once Hangfire's own hosted-service machinery has started,
         // which hasn't happened yet at builder.Services.AddHangfire(...) call time above -- registering via

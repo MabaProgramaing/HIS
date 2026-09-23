@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-131 · A day the boards can show · 2026-09-23
+
+An empty board and a broken board look identical. Every pharmacy screen built across phases 15 and 16
+renders correctly against an empty database and shows nothing at all. `PharmacyDemoSeeder` fills
+them on a development install: stock on the shelf, a ward floor-stock list, a crash trolley, a queue
+caught mid-shift, controlled-register movements, and a recall being worked.
+
+**It seeds no reference data, and that is the rule the whole thing is built around.** The block's
+premise — "there is no pharmacy seed" — was wrong, and the real risk was a second seeder quietly
+redefining vocabularies that already have an owner. Three other seeders own them and this one looks
+every value up by code:
+
+- **`PharmacyReferenceSeeder`** — dose forms, controlled categories, reason lists.
+- **`ClinicalReferenceSeeder`** — the **routes**, which are *shared clinical data on purpose*, so a
+  route means the same thing to the prescriber and to the pharmacist. This one is easy to miss:
+  routes are not in the pharmacy seeder, and assuming they were is what the first draft got wrong.
+- **`InventorySeeder`** — item categories and units of measure, since a medication product points at
+  an inventory item.
+
+**If a vocabulary is missing, the block that needed it is skipped — never faked.** A demo seeder that
+invented a second definition of a governed concept would leave that duplicate behind permanently,
+long after anybody remembered the demo. Two places where that rule bites, both kept:
+
+- With no reference data at all, the seeder writes **nothing** rather than a partial world.
+- `MedicationConcept` refuses to be controlled without a category, which is right — a controlled drug
+  with no schedule is not a record anyone could act on. If that vocabulary is absent the demo
+  medicine is seeded **uncontrolled** rather than given an invented schedule, and the register block
+  finds nothing to write.
+
+**Two gates against Production, deliberately not the same gate twice.** `Program.cs` already had an
+`IsDevelopment()` block around `InventorySeeder` for exactly this reason, and the new seeder **joined
+that existing block** — no second flag, no new configuration switch. It *also* refuses `Production`
+itself, case-insensitively. That is not redundancy for its own sake: a call-site `if` protects the
+application's own startup and nothing else, so a test, a console tool or a future background job
+calling `SeedAsync` would sail straight past it. Reference data can safely reach a live hospital,
+which is why the other seeders run unconditionally. Invented patients, invented controlled-drug
+movements and an invented recall cannot.
+
+**Re-running changes nothing.** Every block finds by natural key and returns the existing row
+untouched. Two tests hold that line: one asserts the counts are identical after a second pass, and
+one **renames a seeded row by hand** and asserts the next run leaves the new name alone — a hospital
+trying the module out should not have its edits reverted at breakfast.
+
+Backend: new `Seed/PharmacyDemoSeeder.cs` following the existing convention exactly (same folder,
+static `SeedAsync`, idempotent per row, existing rows never overwritten), plus the environment name
+so the refusal belongs to the seeder; `Program.cs` calls it inside the gate that was already there.
+**No entity, no configuration and no migration** — `has-pending-model-changes` reports none.
+
+Docs: new `docs/backend/Pharmacy/DEMO-DATA.md` — what it makes, which seeder owns what, both gates
+and why there are two, how to switch it off, the `DEMO-` natural keys, and how to extend it.
+
+Tests: new `PharmacyDemoSeedTests` (7) — Production refused and nothing written on the way out,
+the refusal not defeated by casing, nothing seeded when the vocabularies are absent, a believable day
+once they are there, identical counts on a second pass, and a hand-renamed row surviving a re-run.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Seed"` — build 0
+errors; **31/32**, the single failure the pre-existing `VisitReasonSeed_CoversEveryDepartment` (red
+since HIS-029), which this filter happens to catch. The seven new tests all pass.
+
 ## HIS-130 · Telling the people who cannot see the board · 2026-09-23
 
 The controller's pre-check said to audit before adding anything. The audit changed what this task
