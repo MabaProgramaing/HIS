@@ -23,6 +23,7 @@ import { QueueService } from '../queue/queue.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { writeErrorMessage } from '../shared/write-conflict';
 import {
   ControlledDiscrepancy,
   ControlledReconciliation,
@@ -569,7 +570,7 @@ export class ControlledDrugsPage {
           this.loadDiscrepancies();
         },
         error: (error: { message?: string }) =>
-          this.countError.set(error?.message || this.translate.instant('controlled.countError')),
+          this.countError.set(writeErrorMessage(this.translate, error, this.translate.instant('controlled.countError'))),
       });
   }
 
@@ -581,7 +582,7 @@ export class ControlledDrugsPage {
       },
       // The server refuses while the variance is unresolved, and that refusal is the useful message.
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('controlled.closeError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('controlled.closeError')) ?? ''),
     });
   }
 
@@ -592,7 +593,7 @@ export class ControlledDrugsPage {
         this.loadDiscrepancies();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('controlled.escalateError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('controlled.escalateError')) ?? ''),
     });
   }
 
@@ -621,7 +622,7 @@ export class ControlledDrugsPage {
         this.loadReconciliations();
       },
       error: (error: { message?: string }) =>
-        this.resolveError.set(error?.message || this.translate.instant('controlled.resolveError')),
+        this.resolveError.set(writeErrorMessage(this.translate, error, this.translate.instant('controlled.resolveError'))),
     });
   }
 

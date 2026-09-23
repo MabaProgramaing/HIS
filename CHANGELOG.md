@@ -3,6 +3,74 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-128 · Proving the write path, and a 409 nobody was showing · 2026-09-23
+
+This block shrank twice under the controller's narrowing, and correctly: HIS-099 had already
+tokenised the pharmacy model and `PharmacyConcurrencyTokenTests` answers the coverage question
+permanently by reflection, while `GlobalExceptionHandler` had mapped
+`DbUpdateConcurrencyException` to a 409 long before either of us. Neither is re-done here. Two
+things were genuinely left, and both turned out to be real.
+
+**1. The step nothing covered: does each _handler_ write through the tracked, tokened entity?**
+A handler that read with `AsNoTracking` and re-attached, or used `ExecuteUpdate`, would pass the
+reflection guard and still overwrite a colleague's edit. Twelve of the most collision-prone commands
+now run twice against the same row, through the **real handlers**, and the second writer has to be
+refused.
+
+- **Interleaved, not raced — and that is the stronger test.** Two writers on two threads almost
+  always serialise by luck: no conflict happens, the test passes for the wrong reason, and ten runs
+  later it fails for nobody's. So the collision is *constructed*: two `DbContext` instances over one
+  connection (two scoped contexts, exactly what two concurrent requests get), the second loads the
+  row first and holds it at the version it read — a pharmacist with the screen already open — then
+  the first commits, and only then does the second write. EF hands the second handler the instance it
+  is already tracking, stale token and all. The production race, every time, with no scheduler
+  involved.
+- **The result worth reading:** most pharmacy commands are stopped by their aggregate's own state
+  machine before the token is ever consulted — a second "close" or "verify" is refused because the
+  record has moved on. The token is what protects the **repeatable** commands, the ones a second
+  pharmacist may legitimately run: counting a case line, routing an order. Each test records which
+  of the two guards fired, and every one asserts the invariant that matters: the second writer never
+  silently succeeds.
+- **The gap the token cannot close, pinned rather than papered over.** `IssueToCase` and
+  `AddDestructionLine` *add a child row*, which does not mark the parent modified, so the parent's
+  `RowVersion` never rotates and there is nothing to compare. For two runners adding two different
+  lines that is correct. For a writer adding a line to a parent somebody else has just moved on, only
+  the aggregate's own status check stands there — and it is reading the state that writer loaded. A
+  test now asserts today's behaviour so that changing it is a deliberate act with a failing test
+  attached; closing it means making a child insert touch its parent, which is a design change and was
+  not this task's to make.
+
+**2. The client half was not merely unfinished — it was broken, and it hid a second bug.**
+`errorInterceptor` normalises every failure into an `AppError`, which carries `status`, `title` and
+`detail` and **no `message`**. Every page in this app reads `error?.message`, so that is always
+`undefined` and the page falls back to its own generic text. The server has been sending *"This
+record was changed by someone else since you loaded it. Reload and try again."* the whole time and
+**no user has ever seen it** — they saw "could not save" and pressed the button again, which is
+precisely the wrong thing to do with a conflict.
+
+- New `shared/write-conflict.ts` turns a 409 into a reload instruction, **translated**, because the
+  server writes that sentence in English only. Adopted at the write paths of the twelve commands the
+  new tests cover: the theatre count-back, the controlled register, the kits, the order review.
+- Deliberately narrow: it changes the 409 and nothing else. Surfacing `AppError.detail` for every
+  other failure would put English server text into an Arabic UI across the whole app — a separate
+  problem, recorded as a follow-up with its count.
+- **The second bug it exposed:** the order review's stale-parameter branch read
+  `error.error.title` — the raw `HttpErrorResponse` shape, which never reaches a page. Its own spec
+  hand-built that same shape, so spec and page agreed with each other and both disagreed with the
+  server: the branch could not fire in production. Both are now on the `AppError` shape.
+
+Backend: new `tests/.../PharmacyWriteConcurrencyTests.cs` (12); `PharmacyTestData` gains context-level
+overloads so a test can build several contexts over one connection. **No source change, no new
+entity, no migration** — the twelve handlers all passed.
+
+Frontend: new `shared/write-conflict.ts` and its spec; write paths updated in `case-supply.page.ts`,
+`controlled.page.ts`, `kits.page.ts` and `order-review.page.ts`; `common.changedBySomeoneElse` in
+English and Arabic.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Concurrency"` —
+**18/18** (6 before this task). `npx nx run-many -t lint test build -p his-pharmacy` green, 127 specs.
+
 ## HIS-127 · Where every figure came from, and what changed since admission · 2026-09-23
 
 **The rule this task had to get right, and the one the next reader will need:** `MedicationAdministration`

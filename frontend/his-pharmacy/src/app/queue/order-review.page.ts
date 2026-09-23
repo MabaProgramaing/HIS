@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService, isAppError } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -25,6 +25,7 @@ import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
 import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { writeErrorMessage } from '../shared/write-conflict';
 import { PharmacyAvailabilityComponent } from '../stock/availability.component';
 import { EligibleLotAvailability } from '../stock/stock.models';
 import {
@@ -2037,7 +2038,7 @@ export class OrderReviewPage {
         this.load();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('fulfilment.deliverError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('fulfilment.deliverError')) ?? ''),
     });
   }
 
@@ -2245,11 +2246,16 @@ export class OrderReviewPage {
           this.staleOverrideReason.set(null);
           this.load();
         },
-        error: (error: { message?: string; error?: { title?: string; detail?: string } }) => {
+        error: (error: unknown) => {
+          // errorInterceptor normalises to AppError, whose title and detail are top level -- this
+          // used to read error.error.title, the raw HttpErrorResponse shape that never gets here,
+          // so the stale-parameter branch could not fire at all (HIS-128).
+          const problem = isAppError(error) ? error : null;
+
           this.verifyError.set(
-            error?.error?.title === 'PharmacyVerification.ParametersStale'
-              ? (error.error.detail ?? this.translate.instant('parameters.blocked'))
-              : (error?.message || this.translate.instant('review.verifyError')),
+            problem?.title === 'PharmacyVerification.ParametersStale'
+              ? (problem.detail ?? this.translate.instant('parameters.blocked'))
+              : writeErrorMessage(this.translate, error, this.translate.instant('review.verifyError')),
           );
           this.verifying.set(false);
         },
@@ -2272,7 +2278,7 @@ export class OrderReviewPage {
         this.load();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('review.clarificationError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('review.clarificationError')) ?? ''),
     });
   }
 
@@ -2297,7 +2303,7 @@ export class OrderReviewPage {
         this.load();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('review.clarificationError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('review.clarificationError')) ?? ''),
     });
   }
 

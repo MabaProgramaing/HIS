@@ -10,6 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PharmacyStaffMember } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
+import { writeErrorMessage } from '../shared/write-conflict';
 import { CaseSupply, CaseSupplyLine } from './case-supply.models';
 import { CaseSupplyService } from './case-supply.service';
 import { PharmacyScanFrameComponent } from './scan-frame.component';
@@ -279,7 +280,7 @@ export class CaseSupplyPage {
           this.selected.set(null);
           this.load(supply.surgeryCaseId);
         },
-        error: (error: { message?: string }) => this.error.set(error?.message || null),
+        error: (error: unknown) => this.error.set(writeErrorMessage(this.translate, error, null)),
       });
   }
 
@@ -315,7 +316,7 @@ export class CaseSupplyPage {
           this.toastService.success(this.translate.instant('handheld.caseSupply.reconciledToast'));
           this.load(supply.surgeryCaseId);
         },
-        error: (error: { message?: string }) => this.error.set(error?.message || null),
+        error: (error: unknown) => this.error.set(writeErrorMessage(this.translate, error, null)),
       });
   }
 
@@ -331,7 +332,7 @@ export class CaseSupplyPage {
         this.toastService.success(this.translate.instant('handheld.caseSupply.closedToast'));
         this.load(supply.surgeryCaseId);
       },
-      error: (error: { message?: string }) => this.error.set(error?.message || null),
+      error: (error: unknown) => this.error.set(writeErrorMessage(this.translate, error, null)),
     });
   }
 }

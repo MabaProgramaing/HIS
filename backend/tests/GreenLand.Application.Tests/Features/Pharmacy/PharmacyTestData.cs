@@ -60,6 +60,18 @@ internal static class PharmacyTestData
     internal static PharmacyReservationService Reservations(PostgresFixture fixture, IDateTimeProvider clock) =>
         Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock, fixture.DocumentNumberGenerator);
 
+    /// <summary>
+    /// Wired on a bare context rather than a fixture, for tests that build several contexts over one
+    /// connection to make two concurrent writers (HIS-128).
+    /// </summary>
+    internal static PharmacyReservationService Reservations(ApplicationDbContext db, IDateTimeProvider clock) =>
+        Reservations(db, new NoOpInventoryConcurrencyLock(), clock, new DocumentNumberGenerator(db, clock));
+
+    internal static DecisionSupportGateway DecisionSupport(ApplicationDbContext db) =>
+        new(db, NullLogger<DecisionSupportGateway>.Instance);
+
+    internal static CdsRuleResolver CdsRules(ApplicationDbContext db) => new(db);
+
     private static PharmacyReservationService Reservations(
         ApplicationDbContext db,
         IInventoryConcurrencyLock concurrencyLock,

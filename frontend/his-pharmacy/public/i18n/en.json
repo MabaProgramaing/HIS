@@ -29,7 +29,8 @@
     "switchToCompact": "Switch to compact spacing",
     "switchToComfortable": "Switch to comfortable spacing",
     "error": "Error",
-    "remove": "Remove"
+    "remove": "Remove",
+    "changedBySomeoneElse": "This record was changed by someone else while you had it open. Reload before saving, so their change is not lost."
   },
   "nav": {
     "dashboard": "Dashboard",

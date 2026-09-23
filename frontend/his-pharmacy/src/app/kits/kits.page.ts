@@ -14,6 +14,7 @@ import { TagModule } from 'primeng/tag';
 import { PharmacyStaffMember } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { writeErrorMessage } from '../shared/write-conflict';
 import { KitComponent as KitComponentModel, MedicationKit } from './kits.models';
 import { MedicationKitService } from './kits.service';
 
@@ -412,7 +413,7 @@ export class MedicationKitsPage {
           this.load();
         },
         error: (error: { message?: string }) => {
-          this.dialogError.set(error?.message || this.translate.instant('kits.breakSealError'));
+          this.dialogError.set(writeErrorMessage(this.translate, error, this.translate.instant('kits.breakSealError')));
           this.submitting.set(false);
         },
       });
@@ -445,7 +446,7 @@ export class MedicationKitsPage {
         },
         error: (error: { message?: string }) => {
           // The server says what does not add up, or which witness is missing.
-          this.dialogError.set(error?.message || this.translate.instant('kits.reconcileError'));
+          this.dialogError.set(writeErrorMessage(this.translate, error, this.translate.instant('kits.reconcileError')));
           this.submitting.set(false);
         },
       });
@@ -471,7 +472,7 @@ export class MedicationKitsPage {
           this.load();
         },
         error: (error: { message?: string }) => {
-          this.dialogError.set(error?.message || this.translate.instant('kits.refillError'));
+          this.dialogError.set(writeErrorMessage(this.translate, error, this.translate.instant('kits.refillError')));
           this.submitting.set(false);
         },
       });
