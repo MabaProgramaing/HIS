@@ -153,6 +153,25 @@ public sealed class OutboxMessage : AuditableEntity
             FacilityId = facilityId;
     }
 
+    /// <summary>
+    /// Puts a row back in front of the dispatcher (HIS-156). Used to re-drive a movement whose posting was
+    /// skipped because bookkeeping was unconfigured at the time, and for lifting a message out of
+    /// <see cref="OutboxMessageStatus.DeadLettered"/> once whatever blocked it is fixed.
+    ///
+    /// <para>
+    /// The attempt count is deliberately <b>reset</b>, not preserved: a re-drive is a new decision by a
+    /// person who believes the cause is fixed, so it deserves a full budget rather than the one attempt
+    /// left over from the failure that led here. The backoff is cleared so it runs on the next sweep.
+    /// </para>
+    /// </summary>
+    public void MarkForRedelivery()
+    {
+        Status = OutboxMessageStatus.Pending;
+        AttemptCount = 0;
+        NextAttemptAt = null;
+        Error = null;
+    }
+
     /// <summary>Whether the dispatcher should try this row now. Mirrors <c>WorkflowNotificationDelivery.IsDue</c>.</summary>
     public bool IsDue(DateTimeOffset now) =>
         Status is OutboxMessageStatus.Pending or OutboxMessageStatus.Failed

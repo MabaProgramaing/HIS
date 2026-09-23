@@ -3,6 +3,75 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-156 · The reconciliation the ledger handler promised now has something to reconcile from · 2026-09-23
+
+`InventoryCostToJournalHandler` skips posting when finance has not mapped the accounts, when no open
+fiscal period covers the movement, or when the amount is zero. **Its reasoning is right and is not what
+changed here:** *"A stock movement must never fail because bookkeeping is unconfigured — the inventory
+ledger is the source of truth, and finance catching up afterwards is a reconciliation, not a lost
+transaction."*
+
+**The gap was one sentence of that comment.** Returning normally is a *successful* handle, so
+`OutboxDispatcher` marks the row `Published` — and it selects only `Pending` or `Failed`. **The movement
+never came back, so there was nothing for finance to catch up with.**
+
+**The same was true of a fifth exit the block did not count.** When `CreateJournalEntryCommand` rejects
+the posting, the handler's own comment said *"Deliberately not marked processed. A rejected posting
+should come back on the next dispatcher sweep rather than being silently dropped."* It would not come
+back either, for the identical reason. That comment is now corrected rather than left to mislead.
+
+### The shape: derived, not recorded — and why
+
+The task offered two and asked which. This is **a query that derives the set**, for three reasons:
+
+1. **It cannot drift.** A stored pending-posting row is a second copy of an answer, and a second copy
+   can disagree with the first — post an entry by hand and the row lingers; clear the row and the
+   movement vanishes.
+2. **The reason is recomputed, which is strictly more useful than the reason recorded.** A row written
+   at the moment of the skip preserves why it failed *then*. Finance needs why it is blocked *now*: once
+   the missing account is mapped, the same movement stops reporting `AccountsNotMapped` and starts
+   reporting `ReadyToPost`. **That is the difference between a list of complaints and a work queue**,
+   and a test asserts the transition.
+3. **It costs no migration.** A new table would have added roughly 52,000 lines to a migrations folder
+   that **crossed its squash threshold in the previous task** (HIS-155) — a real price, paid to store
+   something already derivable.
+
+**What made it possible without new schema:** `JournalEntry` has carried `SourceType` and `SourceId` all
+along and **nothing ever passed them**, so every automated posting was indistinguishable from a manual
+one. `CreateJournalEntryCommand` now accepts them, the inventory posting stamps
+`("inventory", eventId)`, and "was this movement journalled?" becomes a lookup. A test proves the stamp
+must match on **both** parts, so a hand-written entry carrying the same id in a different source cannot
+hide a movement.
+
+**Re-driving is setting the outbox row back to `Pending`, and nothing more.** The inbox guard is keyed
+on the same event id and the skip branches deliberately never wrote an inbox row, so a skipped movement
+runs again while a posted one cannot. `MarkForRedelivery` resets the attempt count on purpose: a
+re-drive is a new decision by a person who believes the cause is fixed, and deserves a full budget
+rather than the single attempt left over from the failure that led there. It also gives HIS-155's
+dead letters a way back.
+
+**Reasons reported:** `AccountsNotMapped`, `NoOpenFiscalPeriod`, `ZeroValue`, `Unreadable` (the envelope
+the handler could not parse — one test covers it), and `ReadyToPost`. An `Absorbed` movement is the
+receiving leg of an internal move and needs no accounts, so it is reported as "nothing to post" rather
+than as a missing mapping.
+
+**Files.** `Features/Billing/InventoryPosting/UnpostedInventoryMovementsFeature.cs` (new — the query,
+the count, the re-drive command and the one shared derivation);
+`Features/Billing/InventoryPosting/InventoryCostToJournalHandler.cs` (stamps its source; two comments
+corrected); `Features/Billing/JournalEntries/Commands/CreateJournalEntry/` (command + handler pass the
+source through); `Domain/Entities/Integration/OutboxMessage.cs` (`MarkForRedelivery`);
+`Application/DependencyInjection.cs`; `Controllers/Billing/InventoryPostingGapsController.cs` (new —
+list, count, re-drive); `tests/.../Billing/InventoryCostJournalGapTests.cs` (new, 10 tests).
+**No migration** — the columns already existed.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Journal|FullyQualifiedName~InventoryCost"` — **Failed: 0, Passed: 69, Skipped: 0**
+(59 before). The acceptance's *"no change to the success path, proven by an unchanged test"* is
+`InventoryCostToJournalHandlerTests`, which is inside that filter and passed **untouched**.
+`GreenLand.API.Tests` is **36/36**, which also proves the new controller satisfies HIS-148's
+authorization guard.
+
 ## HIS-155 · A message that cannot succeed now stops being retried · 2026-09-23
 
 `OutboxMessage.MarkFailed` incremented the attempt count and **nothing else** — no attempt budget, no

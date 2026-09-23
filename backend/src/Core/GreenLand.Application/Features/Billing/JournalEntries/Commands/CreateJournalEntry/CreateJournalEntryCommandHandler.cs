@@ -104,7 +104,9 @@ public sealed class CreateJournalEntryCommandHandler(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.FiscalPeriodId,
             request.EntryDate,
-            request.Description);
+            request.Description,
+            request.SourceType,
+            request.SourceId);
 
         foreach (var line in request.Lines)
         {

@@ -35,6 +35,22 @@ namespace GreenLand.Application.Features.Billing.InventoryPosting;
 /// falls in no open fiscal period, this logs and returns rather than throwing. A stock movement must
 /// never fail because bookkeeping is unconfigured — the inventory ledger is the source of truth, and
 /// finance catching up afterwards is a reconciliation, not a lost transaction.
+///
+/// <para>
+/// <b>That last sentence was true about the intent and false about the mechanism, until HIS-156.</b>
+/// Returning normally is a successful handle, so the dispatcher marks the outbox row
+/// <c>Published</c> — and it selects only <c>Pending</c> or <c>Failed</c>. <b>The movement never came
+/// back, so there was nothing for finance to catch up with.</b> The same was true of the rejected-posting
+/// branch below, whose comment promised it would "come back on the next dispatcher sweep"; it would not.
+/// </para>
+///
+/// <para>
+/// <b>What fixes it is not a new record but a reference.</b> Each successful posting now stamps
+/// <c>SourceType</c>/<c>SourceId</c> — columns <c>JournalEntry</c> already had and nothing passed — so
+/// the set of un-journalled movements is <b>derived</b> by
+/// <c>ListUnpostedInventoryMovementsQuery</c> rather than recorded a second time. See that query for why
+/// the derived shape was chosen over a pending-posting row.
+/// </para>
 /// </summary>
 public sealed class InventoryCostToJournalHandler(
     IApplicationDbContext dbContext,
@@ -125,7 +141,9 @@ public sealed class InventoryCostToJournalHandler(
                         accounts.Value.DebitAccountId, amount, 0m, currencyCode, description),
                     new CreateJournalEntryLineInput(
                         accounts.Value.CreditAccountId, 0m, amount, currencyCode, description),
-                ]),
+                ],
+                SourceType: InventoryPostingSource.SourceType,
+                SourceId: message.EventId),
             cancellationToken);
 
         if (result.IsFailure)
@@ -134,8 +152,10 @@ public sealed class InventoryCostToJournalHandler(
                 "Journal entry for inventory event {EventId} was rejected: {Error}",
                 message.EventId, result.FirstError.Message);
 
-            // Deliberately not marked processed. A rejected posting should come back on the next
-            // dispatcher sweep rather than being silently dropped.
+            // Deliberately not marked processed, so a re-drive can run it again. Note this does NOT
+            // come back by itself: the outbox row is already Published and the dispatcher selects only
+            // Pending or Failed (HIS-156). It is visible through ListUnpostedInventoryMovementsQuery and
+            // is re-driven explicitly.
             return;
         }
 

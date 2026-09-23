@@ -253,6 +253,10 @@ public static class DependencyInjection
         services.AddScoped<WorkflowEmailDispatcher>();
         services.AddScoped<OutboxDispatcher>();
 
+        // The one derivation of "which stock movements were never journalled" (HIS-156), shared by the
+        // list query, the count and the tests so the number and the list cannot disagree.
+        services.AddScoped<Features.Billing.InventoryPosting.UnpostedInventoryMovementReader>();
+
         return services;
     }
 }
