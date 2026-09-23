@@ -127,8 +127,10 @@ public sealed class ListMyNotificationsQueryHandler(IApplicationDbContext dbCont
         var total = await query.CountAsync(cancellationToken);
 
         var items = await query
-            // Ids are time-ordered (v7), so this is newest-first without a timestamp ORDER BY, which the
-            // SQLite provider the tests run on cannot translate for a DateTimeOffset.
+            // Ids are time-ordered (v7), so this is newest-first without a timestamp ORDER BY, which
+            // SQLite -- the provider the tests run on -- rejects outright for a DateTimeOffset. The
+            // ordering it gives is by millisecond: notifications written inside the same millisecond
+            // (one event fanning out) sort by the random tail of their ids, in no meaningful order.
             .OrderByDescending(n => n.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
