@@ -93,7 +93,7 @@ public class LinkPurchaseInvoiceToGoodsReceiptCommandHandlerTests : IDisposable
 
     private async Task<Guid> CreateDraftInvoiceAsync(decimal amount = 500m)
     {
-        var handler = new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        var handler = new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
         var result = await handler.Handle(
             new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 25), _payableAccountId, _expenseAccountId, amount, null),
             CancellationToken.None);

@@ -25,6 +25,7 @@ export class BillingNavComponent {
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts', group: 'General Ledger' },
     { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
     { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
+    { label: 'Numbering Sequences', icon: 'pi-hashtag', routerLink: '/numbering-sequences' },
     { label: 'Period Closing Checklist', icon: 'pi-list-check', routerLink: '/period-closing' },
     { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
     { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },

@@ -18,6 +18,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./currency-revaluation/currency-revaluation-list.page').then((m) => m.CurrencyRevaluationListPage),
       },
       { path: 'fiscal-years', loadComponent: () => import('./fiscal-years/fiscal-year-list.page').then((m) => m.FiscalYearListPage) },
+      {
+        path: 'numbering-sequences',
+        loadComponent: () => import('./numbering-sequences/numbering-sequence-list.page').then((m) => m.NumberingSequenceListPage),
+      },
       { path: 'period-closing', loadComponent: () => import('./period-closing/period-closing.page').then((m) => m.PeriodClosingPage) },
       { path: 'journal-entries', loadComponent: () => import('./journal-entries/journal-entry-list.page').then((m) => m.JournalEntryListPage) },
       { path: 'cost-centers', loadComponent: () => import('./cost-centers/cost-center-list.page').then((m) => m.CostCenterListPage) },

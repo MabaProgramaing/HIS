@@ -649,6 +649,12 @@ public interface IApplicationDbContext
 
     DbSet<FiscalYear> FiscalYears { get; }
 
+    // Named BillingNumberingSequences, not NumberingSequences, because GreenLand.Domain.Entities.Hr
+    // .NumberingSequence already claims that DbSet name below -- the two are deliberately separate
+    // entities (Billing's own is scoped by fiscal year, not facility), the same reasoning
+    // BillingCostCenters/BillingEmployees already document for their own HR namesakes.
+    DbSet<GreenLand.Domain.Entities.Billing.NumberingSequence> BillingNumberingSequences { get; }
+
     DbSet<FiscalPeriod> FiscalPeriods { get; }
 
     DbSet<PeriodClosingChecklist> PeriodClosingChecklists { get; }
@@ -687,7 +693,9 @@ public interface IApplicationDbContext
 
     DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
 
-    DbSet<NumberingSequence> NumberingSequences { get; }
+    // Fully qualified because GreenLand.Domain.Entities.Billing.NumberingSequence also exists now --
+    // see BillingNumberingSequences' own comment for why they're separate entities.
+    DbSet<GreenLand.Domain.Entities.Hr.NumberingSequence> NumberingSequences { get; }
 
     DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
 

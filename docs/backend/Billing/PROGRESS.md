@@ -76,7 +76,7 @@ real Unrealized FX Gain or Loss for any account's own foreign-currency exposure,
 slice below; realized gain/loss on an AR/AP invoice settled at a different rate than it was booked
 is still not modeled, since AR/AP itself carries no currency at all yet -- extending it would be an
 architecture decision touching every subledger, not a pure addition), Multi-Company/Consolidation (§47-50), Discount
-Engine (§42-43), Document Numbering (§65-67), Idempotency/Concurrency (§89-91), Money/DB Precision
+Engine (§42-43), Idempotency/Concurrency (§89-91), Money/DB Precision
 & Rounding (§92-94), Master Data Management (§105-111), Business Document State Machines (§112),
 Validation Engine (§113), Reference System (§159), Change History
 (§161), Background Jobs/Outbox (§162-167), API Versioning (§168), Error Handling (§169-171), CQRS
@@ -87,6 +87,15 @@ AR, AP, Tax, and (new) Fixed Asset subledger-to-GL reconciliation, plus the (new
 unreconciled figure. Inventory's own reconciliation difference, spec §115's sixth bullet, has no
 section there -- Inventory owns that workflow entirely, the same boundary the Period Closing
 Checklist's own Inventory tasks already draw.
+
+**Document Numbering (§65-67) is partly done** -- see the vertical slice below: Sales and Purchase
+Invoice now get real sequential numbers (`INV-2026-000001`) scoped by fiscal year, replacing the
+`$"INV-{date}-{id-suffix}"` string every document-creating handler in this module used before. Every
+other document type (Journal Entries, Payments, Cheques, Bank Transactions, Petty Cash, Prepaid
+Schedules, Accruals, Fixed Asset operations, Credit/Debit Notes -- 44 call sites in total) still uses
+that same ad-hoc string; retrofitting them was deliberately left for a later pass rather than one
+large, harder-to-review sweep across the entire module, and none of them are externally visible to a
+customer/supplier/tax authority the way an invoice number is.
 
 ## Final Required Deliverables (§235 A-Z)
 
@@ -445,6 +454,74 @@ Bank unreconciled figure -- and combines all four (plus Bank) into one screen.
 **Not** part of this slice: Inventory's own reconciliation difference (spec §115's sixth bullet) --
 Inventory owns that reconciliation entirely, the same boundary the Period Closing Checklist's own
 Inventory tasks already draw.
+
+## Vertical slice done end-to-end: Document Numbering Engine (spec §65-67)
+
+Real sequential document numbers -- `INV-2026-000001`, `INV-2026-000002`, ... -- for Sales and
+Purchase Invoice, replacing the `$"INV-{date:yyyyMMdd}-{id[^8..]}"` id-suffix string every one of the
+44 document-creating handlers in this module used before this. Spec §65 explicitly rules that pattern
+out ("don't use an auto-increment-style id as a business document number"); this closes the gap for
+the two document types an external customer/supplier/tax authority actually sees the number of.
+
+- **Scoped by fiscal year, not globally continuous** -- a `NumberingSequence` row is
+  `(DocumentType, FiscalYearId)`, so a new fiscal year naturally resets the count (spec §67's own
+  "fiscal year reset") by simply having no row yet, rather than needing an explicit year-end reset
+  step that could be forgotten.
+- **Lazily created with sensible defaults, not a required upfront admin step** -- the first invoice
+  of a fiscal year silently provisions its own sequence ("INV"/"PINV", 6-digit padding, starting at 1)
+  the moment it's needed. An administrator can still pre-configure a different prefix/padding/starting
+  value ahead of time via `CreateNumberingSequenceCommand`, but nothing requires it -- the same reason
+  this didn't break any of this module's own dozens of pre-existing invoice-creation tests, none of
+  which ever set one up.
+- **A gap-free guarantee that costs nothing extra**: the sequence's own `NextValue` is mutated in
+  memory the moment a number is resolved, but only actually persisted in the exact same
+  `SaveChangesAsync` call that creates the invoice itself -- so a document that fails validation after
+  its number was resolved (e.g. a zero amount) never actually consumes it, proven by a dedicated
+  regression test (a failed attempt followed by a successful one still gets `000001`, not `000002`).
+- **Concurrency safety relies on the row's own optimistic-concurrency token** (`RowVersion`), the
+  same DB-level guarantee HR's own, structurally identical `NumberingSequence` entity already leans
+  on for the identical problem (spec §67's "concurrent document creation"/"duplicate prevention"),
+  rather than a bespoke distributed lock.
+- **Named `BillingNumberingSequences`, not `NumberingSequences`, and its DbSet property the same** --
+  HR already has its own `NumberingSequence` entity (a different shape, scoped by facility rather than
+  fiscal year), and Postgres schemas keep `"billing"."NumberingSequences"` and
+  `"hr"."NumberingSequences"` apart fine, but the SQLite fixture every test in this codebase runs
+  against has no real per-schema table namespace -- caught immediately by every new test failing with
+  `table "NumberingSequences" already exists` the first time this ran, fixed the same way
+  `BillingCostCenters` already avoids the identical collision with HR's own `CostCenter`.
+- **Only wired into the two invoice-creation handlers this slice covers** -- `CreateSalesInvoiceCommandHandler`
+  and `CreatePurchaseInvoiceCommandHandler` now resolve a real number instead of building the ad-hoc
+  string inline, which also let `IDateTimeProvider` be dropped from both constructors entirely (it was
+  only ever used for that string). The other 42 handlers using the same ad-hoc pattern are untouched.
+- **API**: `Controllers/Billing/NumberingSequencesController` — `GET/POST /api/v1/billing/numbering-sequences`.
+- **Permissions**: `billing:numbering-sequences:{read,write}` (new pair).
+- **Frontend**: a new Numbering Sequences screen (list with a live preview of the next number each
+  sequence will produce, plus a form to pre-configure one).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 6 new
+  `DocumentNumberingTests` (two invoices in the same fiscal year getting `000001`/`000002`; a
+  different fiscal year starting its own count at `000001` rather than continuing; a failed-then-
+  successful attempt proving no gap is left behind; a pre-configured custom prefix/padding taking
+  effect; a duplicate sequence configuration for the same document type and year rejected; the list
+  query reflecting the real next value after one use). Migration `AddBillingNumberingSequences` (one
+  new table) applied to the live database. `nx run his-billing:build:production` clean, new
+  `numbering-sequence-list-page` lazy chunk. Full Application regression suite: 2692/2694 passing (the
+  one pre-existing EMR failure, plus the previously-flagged flaky Webhook ordering test recurring once
+  more -- confirmed unrelated to this change, already tracked separately). Live end-to-end against the
+  running API: created a real fiscal year, created two real sales invoices, and confirmed they came
+  back numbered exactly `INV-2032-000001` and `INV-2032-000002`; confirmed the sequence's own listed
+  `nextValue` read `3` afterward; confirmed pre-configuring a second sequence for the same document
+  type and fiscal year was rejected as a conflict. Confirmed the identical sequence and its live
+  preview rendering correctly in a real browser session at `localhost:8090/billing/numbering-sequences`
+  after logging in as `admin`.
+
+**Not** part of this slice: the remaining 42 ad-hoc-numbered document types (Journal Entries,
+Payments, Cheques, Bank Transactions, Petty Cash, Prepaid Schedules, Accruals, Fixed Asset operations,
+Credit/Debit Notes) -- none of them are externally visible to a customer, supplier, or tax authority
+the way an invoice number is, and retrofitting all of them in one pass would be a much larger,
+harder-to-review sweep across nearly the entire module rather than the focused, verifiable slice this
+one is. Numbering patterns configurable by Tenant/Company/Branch (spec §66's own list, beyond Document
+Type/Fiscal Year) are also not modeled -- Billing's own Company/Branch dimensions exist (Step 6), but
+nothing in this codebase's invoices is scoped to one yet, so there is nothing to key a pattern on.
 
 ## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
 
@@ -5897,4 +5974,15 @@ entity (reachable via the API only, matching this session's other supporting-dim
   own dedicated regression test before this ever reached the API, the same "write the test that proves the
   arithmetic, not just that it runs" discipline this session has applied all along. Full Application
   regression suite: 2687/2688 passing (the one pre-existing EMR failure, unrelated).
+- **Cross-cutting gap closed (partly): Document Numbering Engine (§65-67)** -- see "Document Numbering
+  Engine" above. Investigating spec §65's "don't use an id-suffix as a document number" rule found it
+  violated in all 44 document-creating handlers across this entire module, not just one or two --
+  deliberately scoped this slice to just the two invoice types an external party actually sees the number
+  of (Sales/Purchase Invoice), rather than attempting one large sweep across every internal document type
+  in a single pass. Caught a real SQLite-test-fixture-only table name collision with HR's own, structurally
+  different `NumberingSequence` entity before it ever reached a real migration -- every new test failed
+  immediately with `table "NumberingSequences" already exists`, fixed the same way `BillingCostCenters`
+  already avoids the identical problem with HR's own `CostCenter`. Full Application regression suite:
+  2692/2694 passing (the one pre-existing EMR failure, plus the previously-flagged flaky Webhook ordering
+  test recurring once more -- confirmed unrelated, already tracked separately as its own follow-up).
 

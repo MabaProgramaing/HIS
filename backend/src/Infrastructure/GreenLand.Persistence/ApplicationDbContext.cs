@@ -643,6 +643,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
+    public DbSet<GreenLand.Domain.Entities.Billing.NumberingSequence> BillingNumberingSequences => Set<GreenLand.Domain.Entities.Billing.NumberingSequence>();
+
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
 
     public DbSet<PeriodClosingChecklist> PeriodClosingChecklists => Set<PeriodClosingChecklist>();
@@ -681,7 +683,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<FacilityBankAccount> FacilityBankAccounts => Set<FacilityBankAccount>();
 
-    public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
+    public DbSet<GreenLand.Domain.Entities.Hr.NumberingSequence> NumberingSequences => Set<GreenLand.Domain.Entities.Hr.NumberingSequence>();
 
     public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
 

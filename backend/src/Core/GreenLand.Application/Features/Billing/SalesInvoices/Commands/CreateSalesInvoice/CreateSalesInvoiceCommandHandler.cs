@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -7,8 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 
-public sealed class CreateSalesInvoiceCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class CreateSalesInvoiceCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<CreateSalesInvoiceCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateSalesInvoiceCommand request, CancellationToken cancellationToken)
@@ -22,10 +22,10 @@ public sealed class CreateSalesInvoiceCommandHandler(
         if (!customer.IsActive)
             return Result.Failure<Guid>(Error.Validation("SalesInvoice.InactiveCustomer", "The specified customer is deactivated."));
 
-        var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
-            .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
+        var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
-        if (!fiscalPeriodExists)
+        if (fiscalPeriod is null)
             return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
 
         var resolved = await PostingRuleResolver.ResolveAsync(
@@ -53,12 +53,18 @@ public sealed class CreateSalesInvoiceCommandHandler(
             return Result.Failure<Guid>(Error.Validation(
                 "SalesInvoice.InvalidAccount", $"Account '{badAccount.Code}' must be an active posting account."));
 
+        var numbering = await DocumentNumberGenerator.GenerateNextAsync(
+            dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
+
+        if (numbering.IsFailure)
+            return Result.Failure<Guid>(numbering.FirstError);
+
         SalesInvoice invoice;
 
         try
         {
             invoice = SalesInvoice.Create(
-                id => $"INV-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+                _ => numbering.Value.Number,
                 request.CustomerId,
                 request.FiscalPeriodId,
                 request.InvoiceDate,
@@ -71,6 +77,9 @@ public sealed class CreateSalesInvoiceCommandHandler(
         {
             return Result.Failure<Guid>(Error.Validation("SalesInvoice.Invalid", ex.Message));
         }
+
+        if (numbering.Value.IsNewSequence)
+            dbContext.BillingNumberingSequences.Add(numbering.Value.Sequence);
 
         await unitOfWork.Repository<SalesInvoice>().AddAsync(invoice, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

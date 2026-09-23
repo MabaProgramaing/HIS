@@ -42,7 +42,7 @@ public class DuplicateSupplierInvoiceTests : IDisposable
 
     public void Dispose() => _fixture.Dispose();
 
-    private CreatePurchaseInvoiceCommandHandler Handler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+    private CreatePurchaseInvoiceCommandHandler Handler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
     private async Task<GreenLand.Application.Common.Models.Result<Guid>> CreateAsync(string? supplierNumber, Guid? supplierId = null, decimal amount = 100m) =>
         await Handler().Handle(

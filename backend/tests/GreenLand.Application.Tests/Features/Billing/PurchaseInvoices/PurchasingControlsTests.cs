@@ -87,7 +87,7 @@ public class PurchasingControlsTests : IDisposable
 
     private async Task<Guid> CreateDraftAsync(decimal amount = 500m)
     {
-        var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider()).Handle(
+        var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
             new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, amount, null),
             CancellationToken.None);
 
@@ -344,7 +344,7 @@ public class PurchasingControlsTests : IDisposable
     {
         await SetSupplierStatusAsync(status, "audit finding");
 
-        var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider()).Handle(
+        var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
             new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, 100m, null),
             CancellationToken.None);
 

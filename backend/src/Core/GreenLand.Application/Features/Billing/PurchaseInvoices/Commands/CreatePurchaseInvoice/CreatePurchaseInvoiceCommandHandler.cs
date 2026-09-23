@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -7,8 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
 
-public sealed class CreatePurchaseInvoiceCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<CreatePurchaseInvoiceCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreatePurchaseInvoiceCommand request, CancellationToken cancellationToken)
@@ -29,10 +29,10 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
                 $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
         }
 
-        var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
-            .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
+        var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
-        if (!fiscalPeriodExists)
+        if (fiscalPeriod is null)
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
 
         var resolved = await PostingRuleResolver.ResolveAsync(
@@ -78,12 +78,18 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
             }
         }
 
+        var numbering = await DocumentNumberGenerator.GenerateNextAsync(
+            dbContext, NumberingDocumentType.PurchaseInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
+
+        if (numbering.IsFailure)
+            return Result.Failure<Guid>(numbering.FirstError);
+
         PurchaseInvoice invoice;
 
         try
         {
             invoice = PurchaseInvoice.Create(
-                id => $"PINV-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+                _ => numbering.Value.Number,
                 request.SupplierId,
                 request.FiscalPeriodId,
                 request.InvoiceDate,
@@ -97,6 +103,9 @@ public sealed class CreatePurchaseInvoiceCommandHandler(
         {
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.Invalid", ex.Message));
         }
+
+        if (numbering.Value.IsNewSequence)
+            dbContext.BillingNumberingSequences.Add(numbering.Value.Sequence);
 
         await unitOfWork.Repository<PurchaseInvoice>().AddAsync(invoice, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

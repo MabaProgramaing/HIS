@@ -38,7 +38,7 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private CreatePurchaseInvoiceCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+    private CreatePurchaseInvoiceCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
     private CreatePurchaseInvoiceCommand ValidCommand() => new(
         _supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _payableAccountId, _expenseAccountId, 300m, "Office supplies");

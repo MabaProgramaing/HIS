@@ -490,6 +490,8 @@ public static class IdentitySeeder
         ("billing:fiscal-years:read", "View fiscal years."),
         ("billing:fiscal-years:write", "Create fiscal years and close/lock them."),
         ("billing:fiscal-years:reopen", "Reopen a closed fiscal year -- a distinct, high-trust grant from routine close/lock."),
+        ("billing:numbering-sequences:read", "View document numbering sequences (e.g. next Sales/Purchase Invoice number)."),
+        ("billing:numbering-sequences:write", "Pre-configure a fiscal year's own document numbering sequence."),
         ("billing:fiscal-periods:read", "View fiscal periods."),
         ("billing:fiscal-periods:write", "Create fiscal periods and soft-close/close/lock them."),
         ("billing:fiscal-periods:reopen", "Reopen a closed fiscal period -- a distinct, high-trust grant from routine close/lock."),

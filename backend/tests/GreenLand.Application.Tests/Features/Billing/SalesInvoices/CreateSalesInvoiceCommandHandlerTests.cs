@@ -38,7 +38,7 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private CreateSalesInvoiceCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+    private CreateSalesInvoiceCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
     private CreateSalesInvoiceCommand ValidCommand() => new(
         _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, 500m, "Consulting");

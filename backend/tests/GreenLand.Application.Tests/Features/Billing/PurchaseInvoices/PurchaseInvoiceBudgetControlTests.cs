@@ -58,7 +58,7 @@ public class PurchaseInvoiceBudgetControlTests : IDisposable
 
     private async Task<Guid> DraftAsync(Guid expenseAccountId, decimal amount)
     {
-        var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider()).Handle(
+        var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
             new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, expenseAccountId, amount, null),
             CancellationToken.None);
 
