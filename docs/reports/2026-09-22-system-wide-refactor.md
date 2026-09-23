@@ -41,10 +41,12 @@ no change needed, which is a result.
 | API — action naming | **VERIFIED** | Two actions were hiding `ControllerBase.Request` |
 | Build hygiene — warnings | **VERIFIED** | 59 → 11; all documentation warnings gone |
 | Test determinism | **VERIFIED** | One flaky ordering test fixed |
-| Transactions / `IUnitOfWork` usage | NOT STARTED | |
+| Transactions / `IUnitOfWork` usage | **REVIEWED** | Commits on a success Result, rolls back on a failure Result *and* on an exception, and runs in place when already inside a transaction. Only two commands opt out (`ISkipTransaction`), both correctly — a failed login must still persist its lockout counter |
+| Error handling / silent catches | **REVIEWED** | 452 catch blocks swept; all but 25 are the established "domain exception → Result.Failure". Of those 25, one was a real silent failure (fixed), the rest are deliberate and documented |
+| N+1 and over-fetching | **VERIFIED** | 21 awaited DB calls inside loops reviewed; one real N+1 fixed, the rest bounded by tree depth, import series or approval-chain length |
+| Data integrity — soft delete vs unique indexes | **BLOCKED** | Real defect, proven below; the fix is a schema migration and there is no PostgreSQL here to validate one |
 | Financial code (Billing, Payroll) | NOT STARTED | Highest care; needs the Postgres suite |
 | Data integrity / migrations from zero | BLOCKED | No PostgreSQL locally |
-| N+1 and over-fetching | NOT STARTED | |
 
 ### Frontend
 
@@ -152,6 +154,61 @@ above. Now 11, none of them documentation.
 
 ---
 
+## The one that needs a decision: soft-deleted rows hold their unique codes forever
+
+**This is the most consequential thing found so far, and it is not fixed, because fixing it is a
+schema migration across every module and there is no database here to validate one against.**
+
+Deleting is soft everywhere: `AuditableEntitySaveChangesInterceptor` turns a delete into
+`IsDeleted = true`, and a global query filter hides the row. But a unique index does not know that.
+The row is gone from every screen and still owns its code.
+
+Reproduced directly against the real model (probe run and then removed):
+
+```text
+PROBE visible rows after soft delete: 0
+PROBE RESULT: code reuse BLOCKED -> SQLite Error 19: 'UNIQUE constraint failed: UnitsOfMeasure.Code'
+```
+
+So a user deletes unit of measure `EA`, cannot see it anywhere, creates `EA` again, and is told it
+already exists. There is no screen that will show them the row holding the name, and no way to
+release it.
+
+Pharmacy already solved this, on every one of its unique indexes:
+
+```csharp
+builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+```
+
+The split is near-total, which is what makes it a pattern that was established and never applied
+backwards rather than a per-table judgement:
+
+| Module | Unique indexes without the filter | With it |
+|---|---:|---:|
+| Inventory | 58 | 0 |
+| Hr | 45 | 7 |
+| Billing | 37 | 1 |
+| Emr | 19 | 0 |
+| Shared | 8 | 0 |
+| Workflow | 8 | 0 |
+| Integration | 2 | 0 |
+| **Pharmacy** | **0** | **31** |
+| **Total** | **177** | **39** |
+
+**Why it is not done here.** Adding the filter only ever *relaxes* a constraint, so it cannot fail
+against existing data — but it still rewrites 177 unique indexes across every table that matters, on
+a system where a push to `main` deploys itself, days after the migration history was squashed to a
+single baseline (HIS-060). Generating a migration that cannot be applied or tested once on this
+machine, and letting the deploy be the first time it runs, is precisely the "casual schema change"
+the brief rules out. It wants a session with a database.
+
+**Recommended shape when someone has one:** apply `HasFilter("\"IsDeleted\" = false")` to the
+remaining 177, generate one migration, apply it to a restored copy of production, and check the
+index list and row counts before and after. Worth pairing with a convention test — the same shape as
+`PermissionCoverageTests` — so the next module cannot repeat it.
+
+---
+
 ## Findings recorded, deliberately not changed
 
 - **22 handlers order by a `DateTimeOffset`.** SQLite rejects that in `ORDER BY`, so none of them can
@@ -173,8 +230,10 @@ above. Now 11, none of them documentation.
 
 ## Blockers for the owner
 
-1. **No PostgreSQL, node or docker on this machine.** The frontend half of the brief cannot be
+1. **The soft-delete / unique-index defect above needs a database session.** It is the only finding
+   so far that is both proven and unfixed.
+2. **No PostgreSQL, node or docker on this machine.** The frontend half of the brief cannot be
    started, and roughly a third of the Application suite skips rather than runs. Everything here
    needs CI to confirm.
-2. **No pull request opened.** `main` auto-deploys to the production box on push, so the branch is
+3. **No pull request opened.** `main` auto-deploys to the production box on push, so the branch is
    pushed but not merged.
