@@ -96,8 +96,22 @@ public sealed class PharmacyWorklistsQueryHandler(IApplicationDbContext dbContex
 
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
 
+        // Ordered and cut in SQL (HIS-129, closing HIS-072's follow-up (b)). Three of the four sort
+        // keys translate on every provider; the fourth, DetectedAt, is a DateTimeOffset, which SQLite
+        // cannot ORDER BY -- so the SQL order ends on Id instead. Id is unique, which makes the order
+        // TOTAL and the cut repeatable. The old code was not merely slower: it fed an unordered result
+        // set into a stable in-memory sort, so which rows survived a tie at the limit boundary varied
+        // between runs. This is more deterministic than what it replaces, not less.
+        var ordered = items
+            .OrderByDescending(w => w.ResolvedAt == null)
+            .ThenBy(w => w.ExpiryDate == null)
+            .ThenBy(w => w.ExpiryDate)
+            .ThenBy(w => w.AvailableQuantity)
+            .ThenBy(w => w.Id)
+            .Take(request.Limit);
+
         var rows = await (
-            from w in items
+            from w in ordered
             join location in dbContext.PharmacyLocations.AsNoTracking() on w.PharmacyLocationId equals location.Id
             join product in dbContext.MedicationProducts.AsNoTracking() on w.MedicationProductId equals product.Id
             join concept in dbContext.MedicationConcepts.AsNoTracking() on w.MedicationConceptId equals concept.Id
@@ -114,14 +128,14 @@ public sealed class PharmacyWorklistsQueryHandler(IApplicationDbContext dbContex
             })
             .ToListAsync(cancellationToken);
 
-        // Open lines first, soonest expiry / lowest stock / oldest detection next. Ordered here, not
-        // in SQL: SQLite (the test provider) cannot order by DateTimeOffset, and the list is small.
+        // The page is re-sorted here purely to put DetectedAt back as the last tiebreak, which SQL
+        // could not do. This sorts at most Limit rows, never the whole worklist, and cannot change
+        // which rows are in the page -- only their order within it.
         var result = rows
             .OrderByDescending(r => r.ResolvedAt == null)
             .ThenBy(r => r.ExpiryDate ?? DateOnly.MaxValue)
             .ThenBy(r => r.AvailableQuantity)
             .ThenBy(r => r.DetectedAt)
-            .Take(request.Limit)
             .Select(r => new PharmacyWorklistItemDto(
                 r.Id, r.Kind, r.PharmacyLocationId, r.Code, r.NameEn, r.NameAr,
                 r.MedicationProductId, r.ProductCode, r.BrandNameEn, r.BrandNameAr,

@@ -3,6 +3,83 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-129 · Counting the round trips, and a cut the database makes · 2026-09-23
+
+The controller cut this block to a first slice and named four steps. Three of them landed; the
+fourth has an answer of "none", for a reason worth reading.
+
+**1. The query-count harness, which nothing in the repo had.** A sweep for a `DbCommandInterceptor`
+or anything named QueryCount returned zero hits in `src` and `tests` alike, so "a query-count test
+caps the hottest endpoints" started by building the thing that makes it possible.
+
+- `QueryCountInterceptor` sits on the one seam every provider goes through and counts the commands
+  themselves, so a tripped bound can **print the SQL** — the difference between "expected 5, got 23"
+  and knowing which twenty-three.
+- **It holds no state until a test asks.** The interceptor is registered on the shared SQLite fixture
+  that nearly four hundred test files use; recording every command for all of them would cost memory
+  for nothing. Outside a `QueryCountScope` it is a null check.
+- **Two overlapping scopes are refused, not silently split.** A nested second scope would take the
+  first one's commands and both numbers would be wrong with nobody the wiser. There is a test for it.
+- Registered on **both** fixtures, because the endpoint that most needed a bound does not run on
+  SQLite at all (below).
+
+**2. The follow-up HIS-072 actually left: the worklist's `Limit` now happens in SQL.** It used to
+read every matching row and take the limit in memory.
+
+- Three of the four sort keys translate on every provider. The fourth, `DetectedAt`, is a
+  `DateTimeOffset`, which SQLite cannot `ORDER BY` — so the SQL order ends on `Id` instead.
+- **`Id` is unique, which makes the order total and the cut repeatable.** This matters more than the
+  speed: the old code fed an *unordered* result set into a stable in-memory sort, so which rows
+  survived a tie at the limit boundary could differ between runs. The new version is **more**
+  deterministic than the one it replaces, not less, and a test runs the same query three times and
+  demands the same page.
+- The page is still re-sorted in memory afterwards, purely to put `DetectedAt` back as the last
+  tiebreak. That sorts at most `Limit` rows and cannot change *which* rows are in the page — only
+  their order within it, which is what a pharmacist reads.
+
+**3. Three endpoints carry a bound, and these are the measured counts — not round numbers.** A
+generous bound passes while an N+1 grows underneath it, which is the one thing a bound exists to
+stop. Each test also asserts the count is **unchanged** when the rows grow fifteenfold, which is the
+N+1 check itself.
+
+| Endpoint | Commands | Bound |
+|---|---|---|
+| Stock worklist, 30 lines | **1** | 1 |
+| Queue board, 15 orders (PostgreSQL) | **3** | 3 |
+| Operational dashboard, 22 orders | **9** | 9 |
+
+**The queue board's bound is measured on PostgreSQL because it cannot run on SQLite at all** — its
+`WHERE` compares `StatusChangedAt` to the start of today, and SQLite cannot translate a
+`DateTimeOffset` comparison, so the handler throws before reaching the database. That is
+pre-existing and unrelated to this task; `PharmacyQueueBoardReadTests` already ran on Postgres for
+the same reason.
+
+**4. Indexes: none, and that is the finding.** The block says "any index that step 3 shows is
+missing, **and only those**". Step 3 measures **round trips, not query plans** — it cannot show a
+missing index, and none of the three endpoints revealed one. Adding a migration on speculation would
+be the opposite of what was asked, so none was added and the one plausible candidate is recorded as
+a follow-up for whoever does the p95 sweep with a real `EXPLAIN`.
+
+**On p95, since the block asks:** not measured, and deliberately not invented. These counts come from
+an in-memory SQLite database and a local PostgreSQL clone on a Windows VM. They are round-trip counts,
+not latencies, and nothing here should ever be quoted as one.
+
+Backend: `PharmacyWorklistFeature` orders and cuts in SQL; new `TestDoubles/QueryCountInterceptor.cs`;
+`SqliteInMemoryFixture` and `PostgresFixture` each expose a `QueryCounter`. **No entity, no
+configuration and no migration** — `has-pending-model-changes` reports none, so the Migrations folder
+stays at 347,946 lines across 11 files, 58% of the 600,000 budget.
+
+Tests: new `PharmacyQueryCountTests` (4), `PharmacyQueueBoardQueryCountTests` (1, PostgreSQL) and
+`PharmacyWorklistPagingTests` (4) — the three bounds, the N+1 check at each, `LIMIT` proven present
+in the SQL the handler sent, the same page returned three times over rows tied on every other sort
+key, the open list still in expiry order, the filters still narrowing, overlapping scopes refused,
+and nothing recorded outside a scope.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~QueryCount|FullyQualifiedName~Paging"` — **11/11**, 0 skipped (the PostgreSQL case
+ran rather than skipping).
+
 ## HIS-128 · Proving the write path, and a 409 nobody was showing · 2026-09-23
 
 This block shrank twice under the controller's narrowing, and correctly: HIS-099 had already

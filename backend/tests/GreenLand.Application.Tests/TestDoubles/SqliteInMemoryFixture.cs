@@ -26,6 +26,12 @@ public sealed class SqliteInMemoryFixture : IDisposable
 
     public DocumentNumberGenerator DocumentNumberGenerator { get; }
 
+    /// <summary>
+    /// Counts the SQL one operation sends (HIS-129). Dormant until a test calls
+    /// <see cref="QueryCountInterceptor.Measure"/>, so the other test files pay nothing for it.
+    /// </summary>
+    public QueryCountInterceptor QueryCounter { get; } = new();
+
     public SqliteInMemoryFixture()
     {
         _connection = new SqliteConnection("DataSource=:memory:");
@@ -34,6 +40,7 @@ public sealed class SqliteInMemoryFixture : IDisposable
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
             .AddInterceptors(
+                QueryCounter,
                 new ChildInsertGuardInterceptor(),
                 new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
                 new DispatchDomainEventsInterceptor(new NoOpPublisher()))
