@@ -8,6 +8,7 @@ namespace GreenLand.Application.Tests.Features.Billing.JournalEntries;
 public class PostJournalEntryCommandHandlerTests : IDisposable
 {
     private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly FakeCurrentUserService _currentUser = new();
     private readonly Guid _fiscalPeriodId;
     private Guid _approvedEntryId;
 
@@ -41,7 +42,7 @@ public class PostJournalEntryCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private PostJournalEntryCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
+    private PostJournalEntryCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider(), _currentUser);
 
     [Fact]
     public async Task Handle_ApprovedEntry_PostsSuccessfully()

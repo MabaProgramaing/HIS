@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
 
 public sealed class CreateJournalEntryCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider,
+    ICurrentUserService currentUser)
     : IRequestHandler<CreateJournalEntryCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateJournalEntryCommand request, CancellationToken cancellationToken)
@@ -106,7 +107,8 @@ public sealed class CreateJournalEntryCommandHandler(
             request.EntryDate,
             request.Description,
             request.SourceType,
-            request.SourceId);
+            request.SourceId,
+            currentUser.UserId);
 
         foreach (var line in request.Lines)
         {

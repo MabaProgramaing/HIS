@@ -3,6 +3,60 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-157 · Maker-checker on journal entries is now enforced, not described · 2026-09-23
+
+`ApproveJournalEntryCommand`'s doc comment claimed maker-checker, and a distinct
+`billing:journal-entries:approve` permission was **the whole of it**. The command is `(Guid Id)`, it
+carries no approver, and the handler did not even inject `ICurrentUserService` — **nothing compared
+the drafter to whoever ran it.** One person holding both codes could draft, approve and post alone.
+
+**What was checked before narrowing the claim, because it changes what the fix is.**
+`JournalEntry : AuditableEntity`, so the interceptor stamps `CreatedBy` and `UpdatedBy` — **the
+approver was always recoverable after the fact.** The defect was **prevention, not attribution**, which
+is why this adds a refusal rather than an audit event.
+
+**Ported from `PayrollRun`, not the expense claim.** `PayrollRun` stores `CreatedByUserId` on the
+aggregate and checks it at every decision point; the expense claim only works because its command
+happens to carry an approver. `JournalEntry` now does the same, and both decision points refuse:
+
+| | error |
+|---|---|
+| the drafter approving | `JournalEntry.CannotApproveOwnEntry` |
+| the drafter posting | `JournalEntry.CannotPostOwnEntry` |
+
+**Post is guarded as well as Approve** because `PayrollRun` guards all three of its points and for the
+same reason: posting is what makes an entry real in the ledger, and an approval obtained by any other
+route must not leave the drafter free to post it themselves. **This does not require a third person** —
+the approver may post, and a test asserts that.
+
+**Why a typed `Guid` and not the `CreatedBy` string that already existed.** The interceptor writes
+`currentUser.Username`, a **mutable display string**. A control comparing usernames stops working the
+moment someone is renamed, and it fails **open** — the drafter would simply be let through. That is
+also why this task needed a migration at all, which is what tripped the controller's budget stop and
+sent HIS-173 ahead of it.
+
+**Entries whose drafter cannot be determined:** **every journal entry that already exists.** The column
+is new, so all historical rows are `NULL`, and both checks read `is not null &&` — a missing drafter is
+not evidence that *this* approver drafted it. Those entries are approvable exactly as before, and a
+test pins that. Their drafter is still recoverable by hand from `CreatedBy`; it is simply not something
+a control can key on.
+
+**Files.** `Domain/Entities/Billing/JournalEntry.cs` (`CreatedByUserId` + `Create` parameter);
+`Features/Billing/JournalEntries/Commands/CreateJournalEntry/` (records it),
+`.../ApproveJournalEntry/` (command comment + guard), `.../PostJournalEntry/` (guard);
+`Migrations/20260923211228_JournalEntryCreatedByUserId`;
+`tests/.../JournalEntries/JournalEntryMakerCheckerTests.cs` (new, 5 tests) and two existing test files
+for constructor arity.
+
+**Migration.** One nullable `uuid` column. **Folder before: 3 files, 143,364 lines (23.9 %). After:
+5 files, 195,321 (32.6 %)** — headroom **404,679**, about seven or eight migrations, and well clear of
+both the 500,000 squash trigger and the 600,000 cap. Measured in this task, not quoted from HIS-173.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~JournalEntry|FullyQualifiedName~MakerChecker"` — **Failed: 0, Passed: 59,
+Skipped: 0** (54 before).
+
 ## HIS-173 · Baseline4, and the fresh database that could not be built · 2026-09-23
 
 **A fresh database could not be created on this branch, and nothing had noticed.**

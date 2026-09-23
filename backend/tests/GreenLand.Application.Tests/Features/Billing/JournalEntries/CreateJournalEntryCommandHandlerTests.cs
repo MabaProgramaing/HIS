@@ -8,6 +8,7 @@ namespace GreenLand.Application.Tests.Features.Billing.JournalEntries;
 public class CreateJournalEntryCommandHandlerTests : IDisposable
 {
     private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly FakeCurrentUserService _currentUser = new();
     private readonly Guid _fiscalPeriodId;
     private readonly Guid _postingAccountAId;
     private readonly Guid _postingAccountBId;
@@ -40,7 +41,7 @@ public class CreateJournalEntryCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private CreateJournalEntryCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+    private CreateJournalEntryCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider(), _currentUser);
 
     private static CreateJournalEntryLineInput Line(Guid accountId, decimal debit, decimal credit, string currency = "USD", Guid? costCenterId = null) =>
         new(accountId, debit, credit, currency, null, costCenterId);
