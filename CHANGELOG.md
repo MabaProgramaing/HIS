@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-154 · The person who orders the medicine is now checked, not just the person who hands it over · 2026-09-23
+
+Pharmacy consults HR's credentialing data in three places before verifying and before dispensing.
+`Features/Emr/MedicationOrders` contained **zero** files mentioning a privilege, a credential or a
+licence. **So the pharmacist was checked and the prescriber was not.** HIS-098 shipped under the title
+*"a licence, not a job title, is what makes dispensing lawful"* — the same sentence is at least as true
+of prescribing.
+
+`PrescribeMedicationCommandHandler` now consults `IPhysicianClinicalStatusProvider` before it writes
+anything, refusing with `MedicationOrder.PrescriberNotActive` or
+`MedicationOrder.PrescriberPrivilegesUnavailable` — the same shape as the encounter gate's
+`Encounter.ProviderPrivilegesUnavailable`.
+
+### The identity hop that would have made this gate do nothing
+
+`MedicationOrder.PrescriberId` is `currentUser.UserId` — an **AppUser** id.
+`IPhysicianClinicalStatusProvider.GetAsync` takes an **Employee** id. Passing one as the other compiles,
+resolves nothing, returns `null` every time, **fails open every time**, and leaves a gate that enforces
+nothing while every test it has passes. That is HIS-144's mistake exactly — a guard that passed 810/810
+falsely. The caller's employee row is resolved first through `ICurrentEmployeeResolver`, and a test
+asserts that **the employee id, not the user id, is what reaches the provider.**
+
+### The fail-open decision the block demanded, and the pre-check's correction to it
+
+The pre-check is right that the encounter gate has **two** fail-open exits and they are not alike:
+
+| exit | behaviour | reason given |
+|---|---|---|
+| unresolvable provider | fail-**open** | **documented** — a provider reference is deliberately loose, and the check "must preserve that looseness rather than invent new FK enforcement" |
+| employment status | fail-**closed** — tests positively for `"Active"` | — |
+| privileges | fail-**open** — blocks only when *all* are one of three **named** statuses | **none stated** |
+
+**Inherited deliberately:** the unresolvable-provider fail-open, for its documented reason, which
+transfers. A deployment whose HR privileges are not loaded must not have **every prescription refused**;
+that fails closed on *configuration* rather than on *credentials*, and takes a hospital's prescribing
+down. Two tests pin this branch by name.
+
+**Not inherited:** the privilege test's shape. This gate asks the **positive** question — block unless at
+least one privilege is `Active` — so a status nobody here has heard of **refuses**.
+
+### What the privilege `Status` values actually are (the pre-check asked)
+
+**`PrivilegeGrantStatus` is a four-value C# enum**: `Active`, `Suspended`, `Revoked`, `Expired`. It is
+**not** a catalogue table. So the encounter gate's list of three *is* exhaustive today — it is precisely
+"everything that is not `Active`", and **exit 3 has no live hole.**
+
+**But it is one enum member away from one, and the member would be added in HR.** The status crosses the
+boundary into EMR as a **`string`** (`PhysicianPrivilegeStatus.Status`), so adding `Pending` or
+`UnderReview` would compile everywhere, and a grant in that state would silently count as a licence to
+prescribe. A test — `APrivilegeStatusThisCodeHasNeverHeardOf_IsRefusedRatherThanAccepted` — pins the
+positive shape so this gate cannot drift into the negative one.
+
+**Files.** `Features/Emr/MedicationOrders/Commands/PrescribeMedication/PrescribeMedicationCommandHandler.cs`;
+`tests/.../MedicationOrders/MedicationOrderPrescriberCredentialTests.cs` (new, 9 tests);
+`tests/.../TestDoubles/FakeClinicalCredentialing.cs` (new — two doubles whose defaults are "no employee"
+and "no status", so the five existing construction sites behave exactly as before);
+`tests/.../MedicationOrders/PrescribeMedicationCommandHandlerTests.cs` and
+`tests/.../ClinicalReference/StructuredEntryRetrofitTests.cs` (constructor arity). **No migration** — no
+schema change; this reads HR data that already exists.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~MedicationOrder|FullyQualifiedName~Credential"` — **Failed: 0, Passed: 56,
+Skipped: 0** (47 before).
+
 ## HIS-152 · The FHIR door is no longer the unwatched one · 2026-09-23
 
 Opening a patient's chart through the internal API wrote `emr.patient.chart_viewed`, or
