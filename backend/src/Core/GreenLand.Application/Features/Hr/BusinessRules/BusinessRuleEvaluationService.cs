@@ -1,4 +1,3 @@
-using System.Text.Json;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Services;
 using GreenLand.Domain.Entities.Hr;
@@ -10,8 +9,6 @@ namespace GreenLand.Application.Features.Hr.BusinessRules;
 public sealed class BusinessRuleEvaluationService(
     IApplicationDbContext dbContext, ILogger<BusinessRuleEvaluationService> logger) : IBusinessRuleEvaluationService
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
-
     public async Task<IReadOnlyList<BusinessRuleActionDto>> EvaluateAsync(
         string category, IReadOnlyDictionary<string, object?> context, DateOnly asOfDate, CancellationToken cancellationToken)
     {
@@ -24,7 +21,22 @@ public sealed class BusinessRuleEvaluationService(
 
         foreach (var rule in candidateRules)
         {
-            if (!RuleConditionEvaluator.Evaluate(rule.ConditionJson, context))
+            var matched = RuleConditionEvaluator.Evaluate(rule.ConditionJson, context, out var conditionProblem);
+
+            // A condition the evaluator cannot use is now audible (HIS-163). The save path refuses these, so
+            // reaching here means a row that predates that gate, a restore, or a direct database edit -- and
+            // the symptom without this line is a rule that is listed, active, in date, and never fires, with
+            // nothing anywhere saying why. Logged whether or not it matched, because the reason it did not
+            // match is exactly the thing worth knowing.
+            if (conditionProblem is not null)
+            {
+                logger.LogWarning(
+                    "Business rule {RuleId} ({RuleName}, category {Category}) has a condition this evaluator "
+                    + "cannot use, so its result cannot be trusted as configured intent: {Problem}",
+                    rule.Id, rule.Name, rule.Category, conditionProblem);
+            }
+
+            if (!matched)
                 continue;
 
             var ruleActions = DeserializeActions(rule);
@@ -44,19 +56,19 @@ public sealed class BusinessRuleEvaluationService(
     /// </summary>
     private List<BusinessRuleActionDto> DeserializeActions(BusinessRuleDefinition rule)
     {
-        try
-        {
-            return JsonSerializer.Deserialize<List<BusinessRuleActionDto>>(rule.ActionsJson, SerializerOptions) ?? [];
-        }
-        catch (JsonException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "Business rule {RuleId} ({RuleName}, category {Category}) matched but its ActionsJson could not be "
-                + "parsed, so it applied no actions",
-                rule.Id, rule.Name, rule.Category);
+        // Read by the same parser the save path uses (HIS-163), so "the writer accepted it" and "the reader
+        // can use it" are one statement rather than two that drift. The parser's reach is wider than the
+        // JsonException this used to catch: an actions array whose entries are well-formed JSON but name no
+        // actionType deserializes without complaint into actions no consumer will ever match, which is the
+        // same silent nothing by a different route.
+        if (BusinessRuleActionsParser.TryParse(rule.ActionsJson, out var actions, out var error))
+            return actions;
 
-            return [];
-        }
+        logger.LogWarning(
+            "Business rule {RuleId} ({RuleName}, category {Category}) matched but its ActionsJson could not be "
+            + "used, so it applied no actions: {Problem}",
+            rule.Id, rule.Name, rule.Category, error);
+
+        return [];
     }
 }

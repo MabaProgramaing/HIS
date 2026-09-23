@@ -3,6 +3,70 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-163 · A business rule this system cannot read can no longer be saved, and one already stored now says so · 2026-09-24
+
+`BusinessRuleDefinition.ConditionJson` is typed by an administrator. The evaluator treats a condition it
+cannot read as "did not match" — which is **correct**, because one bad edit must not crash a running workflow
+or fire a rule nobody configured. What was wrong is that the save path checked only `NotEmpty()`, so **the
+writer accepted what the reader could not use**, and the reader said so nowhere. The rule then sits in the
+list, active and in date, and does nothing: **a safety rule switched off by a typo, logged nowhere.**
+
+### What shipped
+
+The reader now answers two more questions, from the same parser, so a second opinion cannot drift from it:
+
+- **`RuleConditionEvaluator.TryValidate`** — asked by the create *and* update validators before a rule is
+  stored, with a message naming what is wrong and where (`condition.conditions[1]: …`).
+- **a `problem` out-parameter on `Evaluate`** — so the evaluation service can report a row that predates
+  the gate, came from a restore, or was edited straight in the database, naming the rule's id and name.
+
+**`BusinessRuleActionsParser`** does the same for the actions payload, replacing a `JsonSerializer` call in
+the service and a `NotEmpty()` in each validator with one shared reader.
+
+### The checks go well past well-formedness, because that is not the interesting failure
+
+`{"Field":"Job.Code","Operator":"equals","Value":"RN"}` is valid JSON, deserializes without complaint, and
+**can never match anything** — the evaluator's `switch` is over string literals, so `"equals"` is not
+`"Equals"` and falls through to `default: return false` for ever. No JSON check would have caught it. Also
+refused: an unknown group operator (silently evaluated as **AND**, which is not what it says), a missing
+field, operator or value, `In` without an array, `Contains` without a string — and **an empty `AND` group**,
+which is vacuously *true*, so a rule carrying one fires for **every** subject rather than none. That last one
+is the more dangerous direction and it was reachable too.
+
+### The deliberate limit
+
+`Evaluate` still returns exactly what it always returned, including for a condition it now reports a problem
+with. A logging change may not quietly alter what an existing stored rule decides — turning one off, or on.
+The boundary refuses new bad conditions; this only makes the old ones audible. A test asserts that limit so
+it cannot be widened by accident.
+
+### Stored-JSON sites: 2 changed, 7 deliberately left
+
+Nine `catch (JsonException)` sites exist in `src`. Changed: the two admin-typed ones above. Left, with
+reasons: `PublishClinicalNoteTemplateVersionCommandValidator` and `WorkflowGraphParser` **already** validate
+at the boundary and report (the pattern this copies); the three OpenAI extraction handlers return a visible
+`OpenAi.InvalidResponse` failure rather than a silent fallback; `WorkflowEngine.ReadContext` and
+`CredentialRateLimiting` read application-written JSON that round-trips. **Only human-written text is
+reachable by definition**, which is what separates the two changed sites from the seven.
+
+### Files
+
+`Common/Services/RuleConditionEvaluator.cs`,
+`Features/Hr/BusinessRules/BusinessRuleActionsParser.cs` (new),
+`Features/Hr/BusinessRules/BusinessRuleJsonRules.cs` (new),
+`Features/Hr/BusinessRules/BusinessRuleEvaluationService.cs`,
+`Commands/CreateBusinessRuleDefinition/CreateBusinessRuleDefinitionCommandValidator.cs`,
+`Commands/UpdateBusinessRuleDefinition/UpdateBusinessRuleDefinitionCommandValidator.cs`,
+`tests/.../Features/Hr/BusinessRules/BusinessRuleJsonValidationTests.cs` (new, 13 tests). **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~BusinessRule|FullyQualifiedName~RuleCondition"` — **Failed: 0, Passed: 33, Skipped: 0**
+(20 before). Widened to the rule engine's consumers
+(`…|Roster|ShiftSwap|Credential`): **Failed: 0, Passed: 86, Skipped: 0.**
+
 ## HIS-162 · Multi-item stock writes now take their locks in one fixed order, so two users doing the same thing in a different sequence cannot deadlock · 2026-09-24
 
 A handler that takes one advisory lock cannot deadlock with itself. A handler that takes **several in a
