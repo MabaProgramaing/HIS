@@ -23,7 +23,7 @@ public sealed record PrescriptionProposal(
     decimal? DoseValue,
     Guid? DoseUnitItemId,
     MedicationRoute? Route,
-    /// <summary>Set when re-evaluating an existing order so it does not collide with itself.</summary>
+    // Set when re-evaluating an existing order so it does not collide with itself.
     Guid? ExcludeOrderId = null);
 
 /// <summary>One safety verdict. Type mirrors <see cref="ClinicalAlertType"/> names so the alert handler can map back.</summary>
@@ -42,11 +42,11 @@ public sealed record MedicationAlternativeDto(string Name, string AlternativeTyp
 
 public sealed record PrescribingPreflightDto(
     IReadOnlyList<PreflightFindingDto> Findings,
-    /// <summary>Null when the medication has no linked pharmacy concept -- pharmacy will queue it unmapped.</summary>
+    // Null when the medication has no linked pharmacy concept -- pharmacy will queue it unmapped.
     FormularyVerdictDto? Formulary,
     ShortageNoticeDto? Shortage,
     IReadOnlyList<MedicationAlternativeDto> Alternatives,
-    /// <summary>False means a pharmacist must hand-map this order before it can be verified.</summary>
+    // False means a pharmacist must hand-map this order before it can be verified.
     bool ResolvesToPharmacyConcept);
 
 public sealed record GetPrescribingPreflightQuery(

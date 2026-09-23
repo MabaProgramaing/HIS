@@ -104,11 +104,11 @@ public sealed record QueueBoardCardDto(
     int OrderVersion,
     DateTimeOffset ReceivedAt,
     DateTimeOffset StatusChangedAt,
-    /// <summary>Minutes since the order arrived.</summary>
+    // Minutes since the order arrived.
     int AgeMinutes,
-    /// <summary>Minutes in the current stage.</summary>
+    // Minutes in the current stage.
     int StageMinutes,
-    /// <summary>The stage SLA for this priority; null when the stage is never late.</summary>
+    // The stage SLA for this priority; null when the stage is never late.
     int? SlaMinutes,
     bool IsSlaBreached,
     Guid? PharmacyLocationId,

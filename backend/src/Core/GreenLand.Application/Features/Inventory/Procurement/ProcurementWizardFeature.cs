@@ -22,7 +22,7 @@ public sealed record SupplierHintDto(
     decimal? OverallScore,
     string? Grade,
     int OrdersReceived,
-    /// <summary>Catalogue rows this supplier keeps for the items asked about (lead time, last price, MOQ).</summary>
+    // Catalogue rows this supplier keeps for the items asked about (lead time, last price, MOQ).
     IReadOnlyList<SupplierCatalogueHintDto> Catalogue);
 
 public sealed record SupplierCatalogueHintDto(
@@ -48,7 +48,7 @@ public sealed record QuoteSupplierColumnDto(
     decimal? OnTimeDeliveryPercent,
     decimal? FillRatePercent,
     string? Grade,
-    /// <summary>What this supplier's quoted lines come to, for the lines they quoted.</summary>
+    // What this supplier's quoted lines come to, for the lines they quoted.
     decimal QuotedTotal);
 
 /// <summary>One cell: a supplier's offer for one RFQ line, judged against the row and against their own catalogue.</summary>
@@ -60,14 +60,14 @@ public sealed record QuoteCellDto(
     decimal? LineTotal,
     bool IsAvailable,
     string AwardState,
-    /// <summary>The lowest available, unexpired, current-version price in the row.</summary>
+    // The lowest available, unexpired, current-version price in the row.
     bool IsBestPrice,
     decimal? LastPrice,
     DateOnly? LastPriceEffectiveDate,
-    /// <summary>Quoted price against the catalogue's last price, as a percentage; null without a last price.</summary>
+    // Quoted price against the catalogue's last price, as a percentage; null without a last price.
     decimal? ChangeFromLastPricePercent,
     decimal? MinimumOrderQuantity,
-    /// <summary>False when the RFQ line asks for less than the supplier's MOQ.</summary>
+    // False when the RFQ line asks for less than the supplier's MOQ.
     bool MeetsMinimumOrder);
 
 public sealed record QuoteRowDto(
@@ -76,7 +76,7 @@ public sealed record QuoteRowDto(
     string ItemCode,
     string ItemName,
     decimal Quantity,
-    /// <summary>The supplier the row would go to on price alone; null when nobody quoted it available.</summary>
+    // The supplier the row would go to on price alone; null when nobody quoted it available.
     Guid? RecommendedSupplierId,
     IReadOnlyList<QuoteCellDto> Cells);
 
@@ -87,7 +87,7 @@ public sealed record QuoteComparisonDto(
     string RfqStatus,
     IReadOnlyList<QuoteSupplierColumnDto> Suppliers,
     IReadOnlyList<QuoteRowDto> Rows,
-    /// <summary>True when the scorecard could not be read (the caller may not hold the permission); hints are then null, not zero.</summary>
+    // True when the scorecard could not be read (the caller may not hold the permission); hints are then null, not zero.
     bool ScorecardUnavailable);
 
 // ---- Supplier hints (wizard step 2) -----------------------------------------------------------

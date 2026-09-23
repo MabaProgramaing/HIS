@@ -113,7 +113,7 @@ public sealed record Item360Dto(
     IReadOnlyList<Item360CoverDto> Cover,
     IReadOnlyList<Item360DocumentDto> OpenDocuments,
     IReadOnlyList<Item360RecallDto> Recalls,
-    /// <summary>A weak validator over the parts that change: the controller answers 304 when the client already holds it.</summary>
+    // A weak validator over the parts that change: the controller answers 304 when the client already holds it.
     string ETag,
     DateTimeOffset GeneratedAt);
 
