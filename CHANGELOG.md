@@ -3,6 +3,60 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-164 · A cache entry this deployment cannot read is now a miss, not an outage that lasts until the TTL · 2026-09-24
+
+`CacheService.GetAsync<T>` was `return bytes is null ? default : JsonSerializer.Deserialize<T>(bytes);` —
+unguarded. A cache entry and the type that reads it are **versioned separately**: the bytes were written by
+whatever was deployed when they were written, and are read by what is deployed now. So changing a cached
+DTO's shape — a renamed property, a tightened type, a nullable dropped — made **every read of a stale entry
+throw**, on a path whose entire purpose is to be faster than the source it caches. The endpoint stayed down
+**until the TTL ran out**, which no amount of redeploying shortens.
+
+### What shipped
+
+An unreadable entry is now a **miss**: the value this process asked for is not in the cache, which is the
+honest answer. The caller then does what it does on any miss — reads the source and writes the entry back in
+the new shape — so the key repairs itself as a side effect of being used. The bad entry is also evicted, for
+callers that read a key they never write.
+
+The warning names the key **and the type that could not read it**, because "deserialization failed" sends
+somebody reading every cached DTO in the system. It is logged **once per key**: a deployment that changes a
+shared DTO invalidates every entry derived from it at once, and logging per read would bury the one line that
+matters under thousands of copies of itself, exactly when somebody is reading the logs to find out what broke.
+
+Two details that are easy to get wrong and are commented in place:
+
+- **The dedupe set is static**, because the service is registered `Scoped` — an instance field would dedupe
+  nothing. It is also **capped**, because an unbounded set keyed by cache keys would be a memory leak
+  introduced by the fix for a deployment problem.
+- **A failed eviction is swallowed and logged**, not rethrown. The recovery path must not be able to fail the
+  request it is recovering; rethrowing there would reintroduce the defect one line lower. A test asserts it.
+
+`FakeCacheService` was given the same behaviour — a double that threw where production returns null hands
+tests the wrong answer about production.
+
+### Why the guard alone, and not a versioned cache key
+
+A version prefix on every key (`v7:kpi:dashboard`) makes stale entries **unreachable** rather than caught,
+which is the stronger fix for this one failure mode — and it is **not a substitute**, for two reasons. It
+cannot help a truncated write or a value edited into Redis by hand, and it turns every deployment into a
+**cold cache for the whole application**: a guaranteed stampede against the source on every release, traded
+for a fault that previously affected only the keys whose shape actually changed. The guard degrades exactly
+the affected keys and nothing else. A versioned key is worth doing **as well**, deliberately and with the
+stampede accounted for; it is recorded as a follow-up rather than smuggled in here.
+
+### Files
+
+`Infrastructure/Services/CacheService.cs`, `tests/.../TestDoubles/FakeCacheService.cs`,
+`tests/.../Common/CacheServiceTests.cs` (new, 10 tests). **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Cache"` —
+**Failed: 0, Passed: 12, Skipped: 0** (2 before). Widened to the double's consumers
+(`…|Login|Mfa`): **Failed: 0, Passed: 28, Skipped: 0.**
+
 ## HIS-163 · A business rule this system cannot read can no longer be saved, and one already stored now says so · 2026-09-24
 
 `BusinessRuleDefinition.ConditionJson` is typed by an administrator. The evaluator treats a condition it
