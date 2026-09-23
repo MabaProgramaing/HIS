@@ -326,6 +326,18 @@ public sealed class DestroyControlledStockCommandHandler(
                 "The destruction witness cannot be the person who collected the stock."));
         }
 
+        // The other half of the same rule, which until HIS-151 was stated in a comment on the entity and
+        // enforced by nothing: one person could witness the collection AND the destruction, and the chain
+        // reported itself complete. The aggregate now refuses this too -- this check is here so the API
+        // answers with a code a caller can act on rather than the generic "Invalid" the catch below
+        // produces.
+        if (request.WitnessUserId == destruction.CollectionWitnessUserId)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "ControlledDestruction.WitnessIsCollectionWitness",
+                "The destruction witness cannot be the person who witnessed the collection."));
+        }
+
         try
         {
             destruction.Destroy(clock.UtcNow, userId, request.WitnessUserId, request.MethodItemId, request.CertificateReference);

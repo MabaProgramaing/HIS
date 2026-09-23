@@ -3,6 +3,75 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-151 · The two-witness rule on controlled destruction is now enforced, not described · 2026-09-23
+
+`ControlledCustody` carries three distinct people: `CollectedByUserId`, `CollectionWitnessUserId` and
+`DestructionWitnessUserId`. The doc comment on the third said it is *"never the same as the collection
+witness's signature"*. **The only expression anywhere near that claim was a display property** —
+`IsWitnessedEndToEnd` — **and it compared the destruction witness to the *collector*,** a different
+field twenty lines away.
+
+**So the comparison the comment named was made nowhere.** One person could witness both the collection
+and the destruction of a controlled drug, and `IsWitnessedEndToEnd` returned **`true`**, reporting a
+complete two-person chain.
+
+**The fixed rule makes three comparisons**, at the moment the witness is recorded. All three are wanted;
+the task was not to swap an operand:
+
+| the destruction witness must differ from | status before |
+|---|---|
+| the person **destroying** | already enforced in `Destroy()` |
+| the person who **collected** the quantity | made by the display property only, never by the domain |
+| the person who **witnessed the collection** | **made nowhere at all** — this is the defect |
+
+The shape is copied from `PharmacyBreakGlassAccess.Review()`, which refuses self-review the same way.
+`ControlledDestructionFeature` gains a named error, `ControlledDestruction.WitnessIsCollectionWitness`,
+beside its existing `WitnessIsCollector`, so an API caller gets a code it can act on rather than the
+generic `Invalid` the `ArgumentException` catch produces.
+
+**`IsWitnessedEndToEnd` is kept and now derives from the enforced rule** rather than stating a second
+version of it — which is how the two drifted apart. A property was the wrong home for an invariant
+regardless: it reports on records that are already saved, so at best it describes a breach after it has
+happened.
+
+**What the fix found, and it is the best part.** Two existing tests failed, and both were **using one
+signature twice**:
+
+- `PharmacySegregationOfDutiesTests.Destroyer_IsNotTheDestructionWitness` had Bob witness the
+  collection and then the destruction.
+- `ControlledCustodyTests.`**`TheDestructionChain_RunsShelfToCertificate_AndTakesTwoDifferentWitnesses`**
+  passed `world.WitnessId` — the collection witness — as the destruction witness. **The test whose name
+  asserts two different witnesses took one, and passed.** Both now use a third person, and both assert
+  the refusal explicitly.
+
+**The existing-records question, answered.** **No record that this rule would refuse can exist in
+anything this repository ships:** no seeder, demo seeder or fixture creates a `ControlledDestruction` at
+all — the only route is the live `CollectForDestruction` → `DestroyControlledStock` pair. A deployment's
+own count cannot be taken from here (owner rule R-002 — this worker never runs the app or a production
+database), so the query is recorded for whoever can:
+
+```sql
+SELECT count(*) FROM pharmacy."ControlledDestructions"
+WHERE "DestructionWitnessUserId" = "CollectionWitnessUserId";
+```
+
+**And note what happens to any row it returns:** nothing is re-validated, because the rule fires only on
+`Destroy()`. But such a row's `IsWitnessedEndToEnd` **flips from `true` to `false`** — which is the
+correct direction and the point of the task: it stops reporting a complete chain where there is one
+signature. That the shape occurs naturally is not a guess; **this repository's own test suite contained
+two instances of it.**
+
+**Files.** `Domain/Entities/Pharmacy/ControlledCustody.cs` (the rule, the derived property, the field
+comment); `Features/Pharmacy/ControlledDrugs/ControlledDestructionFeature.cs` (the named error);
+`tests/.../ControlledDestructionWitnessRuleTests.cs` (new, 7 tests);
+`tests/.../ControlledCustodyTests.cs` and `tests/.../PharmacySegregationOfDutiesTests.cs` (a third
+person, and the refusal asserted). No migration — no schema change; the three columns already existed.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Controlled|FullyQualifiedName~Destruction"` — **Failed: 0, Passed: 86, Skipped: 0**
+(79 before; the two described above failed first, which is how they were found).
+
 ## HIS-150 · The guard that proves facility scoping is complete could see 11 of 170 · 2026-09-23
 
 `FacilityScopeCoverageTests` narrowed its population to types **named `*ReportQuery`** or living under a

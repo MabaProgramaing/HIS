@@ -159,7 +159,10 @@ public sealed class ControlledDestruction : AuditableEntity
 
     public Guid? DestroyedByUserId { get; private set; }
 
-    /// <summary>The person who watched the destruction itself — never the same as the collection witness's signature.</summary>
+    /// <summary>The person who watched the destruction itself — never the same as the collection witness's
+    /// signature, nor the collector's, nor the destroyer's. Enforced by
+    /// <see cref="IsIndependentDestructionWitness"/> when <see cref="Destroy"/> records it; until HIS-151
+    /// this sentence was the only place any of that was stated.</summary>
     public Guid? DestructionWitnessUserId { get; private set; }
 
     /// <summary>The method, from the "controlled-destruction-method" catalogue. Coded: a regulator counts methods.</summary>
@@ -262,8 +265,23 @@ public sealed class ControlledDestruction : AuditableEntity
         if (destructionWitnessUserId == Guid.Empty)
             throw new ArgumentException("A destruction witness is required.", nameof(destructionWitnessUserId));
 
-        if (destructionWitnessUserId == destroyedByUserId)
-            throw new ArgumentException("A witness must be someone other than the person destroying.", nameof(destructionWitnessUserId));
+        // The two-person rule, enforced here rather than described somewhere else (HIS-151). Before this
+        // there was ONE comparison -- against the person destroying -- while the class comment promised a
+        // destruction witness is "never the same as the collection witness", and nothing compared those
+        // two ids anywhere. So one person could witness the collection AND the destruction and the chain
+        // still reported itself complete. Shape copied from PharmacyBreakGlassAccess.Review, which
+        // refuses self-review the same way.
+        if (!IsIndependentDestructionWitness(
+                destructionWitnessUserId, destroyedByUserId, CollectedByUserId, CollectionWitnessUserId))
+        {
+            throw new ArgumentException(
+                destructionWitnessUserId == destroyedByUserId
+                    ? "A witness must be someone other than the person destroying."
+                    : destructionWitnessUserId == CollectedByUserId
+                        ? "A destruction witness must be someone other than the person who collected the quantity."
+                        : "A destruction witness must be someone other than the person who witnessed the collection.",
+                nameof(destructionWitnessUserId));
+        }
 
         Status = ControlledDestructionStatus.Destroyed;
         DestroyedAt = at;
@@ -302,11 +320,49 @@ public sealed class ControlledDestruction : AuditableEntity
         Status = ControlledDestructionStatus.Cancelled;
     }
 
-    /// <summary>Whether the chain is complete: two different witnesses and a destruction event.</summary>
+    /// <summary>
+    /// Whether the chain is complete: a destruction event, and a destruction witness independent of
+    /// everyone already in the chain.
+    ///
+    /// <para>
+    /// <b>This now derives from the enforced rule instead of stating its own version of it (HIS-151),</b>
+    /// which is how the two drifted apart in the first place. The old expression compared the destruction
+    /// witness to <see cref="CollectedByUserId"/> while the comment above
+    /// <see cref="DestructionWitnessUserId"/> promised independence from
+    /// <see cref="CollectionWitnessUserId"/> — a field twenty lines away that the expression never
+    /// mentioned. A property is the wrong place for an invariant regardless: it reports on records that
+    /// are already saved, so at best it describes a breach that has already happened.
+    /// </para>
+    /// </summary>
     public bool IsWitnessedEndToEnd =>
         Status is ControlledDestructionStatus.Destroyed
-        && DestructionWitnessUserId is not null
-        && DestructionWitnessUserId != CollectedByUserId;
+        && DestructionWitnessUserId is { } witnessUserId
+        && DestroyedByUserId is { } destroyedByUserId
+        && IsIndependentDestructionWitness(
+            witnessUserId, destroyedByUserId, CollectedByUserId, CollectionWitnessUserId);
+
+    /// <summary>
+    /// The whole of the two-person rule, in one place: a destruction witness is nobody who is already in
+    /// the chain (HIS-151).
+    ///
+    /// <para>
+    /// <b>Three comparisons, and all three are wanted.</b> Against the person <b>destroying</b>, which was
+    /// the only one enforced before. Against the person who <b>collected</b> the quantity, which the old
+    /// display property made and the domain did not. And against the person who <b>witnessed the
+    /// collection</b>, which the class comment promised and <em>nothing in the file made at all</em> —
+    /// so one signature could cover both ends of a controlled-drug destruction chain.
+    /// </para>
+    ///
+    /// <para>
+    /// Kept private and static so <see cref="Destroy"/> and <see cref="IsWitnessedEndToEnd"/> cannot
+    /// answer this question differently again.
+    /// </para>
+    /// </summary>
+    private static bool IsIndependentDestructionWitness(
+        Guid witnessUserId, Guid destroyedByUserId, Guid collectedByUserId, Guid collectionWitnessUserId) =>
+        witnessUserId != destroyedByUserId
+        && witnessUserId != collectedByUserId
+        && witnessUserId != collectionWitnessUserId;
 }
 
 /// <summary>What somebody did with controlled-drug records (spec §22, §47; HIS-090).</summary>
