@@ -3,6 +3,90 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-173 · Baseline4, and the fresh database that could not be built · 2026-09-23
+
+**A fresh database could not be created on this branch, and nothing had noticed.**
+
+When `main` was merged into `inventory` (`84b825ff`) it brought
+`20260913234330_AddPurchaseInvoiceGoodsReceiptLink`, dated **13 September**. This branch had squashed
+to `20260922175616_Baseline3` on **22 September** without it, because it had never been here. **EF
+applies migrations in id order**, so on an **empty** database the 13-September migration ran *first*,
+and its opening `AddColumn` on `billing."PurchaseInvoices"` hit a schema Baseline3 had not created yet:
+
+```
+Npgsql.PostgresException : 3F000: schema "billing" does not exist
+```
+
+`Program.cs` migrates on every boot, so **a new deployment could not start** and a restored-from-empty
+environment could not be rebuilt. An existing database was unaffected — it already had the schema, so
+the mis-dated migration applied harmlessly out of order, which is exactly why this was invisible.
+
+**The seven red `MigrationBaselineTests` were not a stale guard. Two of them were this defect.**
+The task was written on the reading that the guard encoded a post-squash snapshot; teaching it
+`baseline + N` would have turned seven honest reds green **while a fresh deployment still failed**.
+
+### What shipped
+
+**A fourth squash, which fixes both problems with one action.** A baseline is generated *now*, so its
+id is later than every id it retires — the mis-dated migration is folded in and stops existing as a
+separate, wrongly-ordered link. **There is nothing left to sort incorrectly.**
+
+| | before | after |
+|---|---|---|
+| Migrations folder | **536,217 lines / 19 files** (89.4 % of budget) | **143,364 / 3** (23.9 %) |
+| Headroom | 63,783 lines — one migration | **456,636 — eight or nine** |
+| Baseline | `20260922175616_Baseline3` | `20260923204326_Baseline4` |
+| Deploy chain | 6 scripts | **8** |
+| `MigrationBaselineTests` | 10/17, seven red | **21/21** |
+
+**New artefacts, one pair as the recipe requires:** `deploy/baseline-3-migration-ids.txt` (the 9
+retired ids), `deploy/migrate-baseline-3-idempotent.sql`, `deploy/adopt-baseline-4.sql`. Both places
+`deploy.yml` names scripts literally are updated — the `scp` source list and the `apply` calls.
+
+**The six pg_trgm GIN indexes were carried by hand for the fourth time.** A baseline is generated from
+the model, so an expression index with `gin_trgm_ops` is never in it, and dropping them breaks nothing
+— the medication picker's `lower(name) LIKE '%term%'` simply becomes a sequential scan. The other
+eight retired migrations were each checked for raw SQL: **all eight contain none**, so nothing else
+needed carrying.
+
+**`ApplicationDbContextModelSnapshot.cs` is byte-identical to the one it replaced** — same model, same
+generator — which is HIS-141's drift check passing.
+
+### The guard now expresses `baseline + N`, which was the task's original goal
+
+Link 4 is added with its own constants, id list, script and adopt-constant assertions, and the chain
+helper carries a database through all four links. **Two of link 4's assertions are deliberately unlike
+links 1–3's, and they assert the anomaly rather than tolerate it:** this list does **not** start at the
+previous baseline (it starts at the mis-dated id), and "link 3 ends before link 4 begins" cannot hold.
+Both are commented with why, so the next person extending the chain reads the reason.
+
+**The resurrection guard was proved by breaking it**, per this project's discipline: a stub migration
+carrying a retired id was added, `MigrationsAssembly_StartsAtTheBaseline_AndContainsNoLegacyId` failed
+with `Expected: 20260923204326_Baseline4 / Actual: 20260922175616_Baseline3`, and the stub was deleted.
+
+### The controller's question, answered: it fails, at 500,000
+
+`MigrationsFolder_IsNotYetDueForARoutineSquash` is new and **fails rather than warns**, because a
+signal nobody must act on is precisely what sat unnoticed behind a narrow `--filter` for **thirty
+tasks** (HIS-134). **500,000 introduces no new number** — it is the trigger the standing rule already
+names — and it leaves about two migrations before the cap. One nullable column took this folder from
+80.7 % to 89.4 % in a single task, so a guard that only spoke at 600,000 would leave no room to
+*schedule* a squash rather than scramble one. `MigrationsFolder_StaysUnderTheLineBudget` is unchanged
+at 600,000, exactly as the Scope required.
+
+**Files.** `Migrations/20260923204326_Baseline4.cs` (+ Designer) replacing nine migrations;
+`deploy/baseline-3-migration-ids.txt`, `deploy/migrate-baseline-3-idempotent.sql`,
+`deploy/adopt-baseline-4.sql`; `.github/workflows/deploy.yml`; `MigrationBaselineTests.cs`;
+`docs/backend/Shared/migrations.md`; `CHANGELOG.md`.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~MigrationBaseline"`
+— **Failed: 0, Passed: 21, Skipped: 0** (10/17 before). **Skipped: 0 is the load-bearing part**: most of
+these are `[RequiresPostgresFact]`, and the two that prove the fix —
+`AdoptScript_OnAnEmptyDatabase_DoesNothing_AndTheBaselineAppliesNormally` and
+`FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce` — would have skipped silently
+without a server while the run still printed "Passed!".
+
 ## HIS-156 · The reconciliation the ledger handler promised now has something to reconcile from · 2026-09-23
 
 `InventoryCostToJournalHandler` skips posting when finance has not mapped the accounts, when no open

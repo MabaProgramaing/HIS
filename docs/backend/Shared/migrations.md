@@ -1,14 +1,15 @@
-# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141)
+# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173)
 
 `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` holds **one baseline migration**
-(`20260922175616_Baseline3`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
-whatever has been added after it. Everything before it has been squashed into it, in **three links**:
+(`20260923204326_Baseline4`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
+whatever has been added after it. Everything before it has been squashed into it, in **four links**:
 
 | Link | Retired by | What it retired |
 |---|---|---|
 | 1 | HIS-060 | the 188 migrations from `20260823084408_InitialCreate` to `20260914202859_AddUserUiPreferences`, into `20260920173243_Baseline` |
 | 2 | HIS-134 | that baseline plus Phase 15's 29 migrations, ending at `20260921212914_AddPharmacyBreakGlass`, into `20260922012142_Baseline2` |
 | 3 | HIS-141 | that baseline plus Phase 16's 11 migrations, ending at `20260922165600_AddPatientLeaflets`, into `20260922175616_Baseline3` |
+| 4 | HIS-173 | that baseline, the seven migrations after it **and one dated before it** (`20260913234330_AddPurchaseInvoiceGoodsReceiptLink`, which `main` created while this branch squashed without it), ending at `20260923201035_OutboxDeadLettering`, into `20260923204326_Baseline4`. **This link also fixed a defect — see "The fourth squash also fixed a defect" below.** |
 
 Each link leaves behind the same three artefacts, and **they stay in the repository forever**:
 together they are the only path from an old database to the current one, and the only record of what
@@ -134,6 +135,49 @@ Never `--no-build`: the tool compiles the model it snapshots. Each new migration
 Designer file (a full model copy), which currently costs about 49 k lines; see "Where 600,000 comes
 from" above for how many that leaves.
 
+## The fourth squash also fixed a defect, which the first three did not
+
+HIS-060, HIS-134 and HIS-141 were all done for one reason: the folder had grown until
+`GreenLand.Persistence` needed more than 3 GB to compile. **HIS-173 was due for that reason too** —
+536,217 lines, 89.4 % of budget, one migration of headroom — **but it also repaired something that had
+already shipped.**
+
+When `main` was merged into `inventory` (`84b825ff`) it brought
+`20260913234330_AddPurchaseInvoiceGoodsReceiptLink`, dated **13 September**. `inventory` had squashed
+to `20260922175616_Baseline3` on **22 September** without it, because it had never been on this
+branch. **EF applies migrations in id order**, so on an **empty** database the 13-September migration
+ran *first*, and its opening `AddColumn` on `billing."PurchaseInvoices"` hit a schema Baseline3 had
+not created yet:
+
+```
+Npgsql.PostgresException : 3F000: schema "billing" does not exist
+```
+
+**A fresh database could not be built at all**, and `Program.cs` migrates on every boot, so a new
+deployment could not start. An existing database was unaffected — it already had the schema, so the
+mis-dated migration applied harmlessly out of order, which is why nothing had noticed.
+
+**The squash fixes it structurally**: a baseline is generated now, so its id is later than every id it
+retires, and the mis-dated migration stops existing as a separate link. There is nothing left to sort
+incorrectly.
+
+**The lesson for the next merge from `main`:** a migration created on another branch keeps the date it
+was written, not the date it arrived. If it predates this branch's current baseline it will sort
+before it and be applied first on any new database. `MigrationBaselineTests` catches this — the
+`AdoptScript_OnAnEmptyDatabase…` and `FreshDatabase_FromTheBaseline…` assertions are the ones that
+fail — so **run the full `~MigrationBaseline` filter after every merge**, not just the build.
+
+## When to squash, now asserted rather than remembered
+
+There are two thresholds and both are tests:
+
+* **`MigrationsFolder_IsNotYetDueForARoutineSquash` — 500,000.** The figure the standing rule already
+  names. It **fails rather than warns**, because a signal nobody must act on is exactly what sat
+  unnoticed behind a narrow `--filter` for thirty tasks (HIS-134). Roughly two migrations of room
+  remain when it first speaks.
+* **`MigrationsFolder_StaysUnderTheLineBudget` — 600,000.** Unchanged, and still 6.8× below the point
+  where the compiler actually died.
+
 ## Never re-bloat the Designer files
 
 * Do not restore retired migration files from git history "for reference" — the assembly would
@@ -149,7 +193,7 @@ from" above for how many that leaves.
   5. extend `MigrationBaselineTests` with the new constants and a link in the chain, and add the two
      new scripts to `deploy.yml` — both the `scp` source list and the `apply` calls.
 
-  Run the first time (HIS-060) this took hours. The third time (HIS-141) it was one pass to green:
+  Run the first time (HIS-060) this took hours. The third (HIS-141) and fourth (HIS-173) were each one pass to green:
   the recipe, the kept id lists and the schema-equivalence test are what make it routine.
 
 ## What a squash silently drops, and what caught it

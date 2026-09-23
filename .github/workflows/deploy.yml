@@ -108,7 +108,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql"
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql"
           strip_components: 2
           target: "${{ env.APP_DIR }}/deploy"
           rm: false
@@ -191,6 +191,12 @@ jobs:
             # Link 3 (HIS-141): Baseline2 + Phase 16's 11 -> Baseline3.
             apply deploy/migrate-baseline-2-idempotent.sql
             apply deploy/adopt-baseline-3.sql
+            # Link 4 (HIS-173): Baseline3, the 7 after it, and one dated BEFORE it -> Baseline4.
+            # That last one is why this link also fixed a defect: 20260913234330 sorted ahead of
+            # Baseline3, so on an empty database EF ran it first against a schema that did not exist
+            # yet and no fresh database could be built at all.
+            apply deploy/migrate-baseline-3-idempotent.sql
+            apply deploy/adopt-baseline-4.sql
 
             after_count="$(migration_count)"
             after_last="$(last_migration)"
