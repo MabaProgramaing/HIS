@@ -56,6 +56,7 @@ no change needed, which is a result.
 |---|---|---|
 | Everything | **BLOCKED** for changes | No `node` on this machine: nothing can be compiled, linted or tested, so nothing is changed |
 | Disconnected capabilities | **REVIEWED** (static) | 1722 service methods swept across all nine projects; 33 have no caller in any app or template. Listed below |
+| Audit-log coverage | **REVIEWED** | Activity log covers Inventory 98% and Pharmacy 100%, HR 10%, the rest 0% — but three separate audit mechanisms exist and the others use them. Written up below as a product question |
 | Subscription lifetime / leaks | **REVIEWED** (static) | No genuine leak found. 2097 `.subscribe(` sites, but the ones that matter are zero: **no component subscribes to a root-provided service's stream without teardown**. The 56 that take a subscription directly on a long-lived source are all a component's own `form.valueChanges` or its own `ActivatedRoute.paramMap`, both of which are destroyed with the component. The codebase is signal-based, which is why |
 
 ---
@@ -266,6 +267,41 @@ records can be created through the UI and then not corrected through it.
 
 `apiClient.put`/`patch` being unused is worth a second look rather than a deletion — plenty of
 services call `apiClient.put` via their own wrappers, so this may be the sweep's one soft spot.
+
+---
+
+## The activity log covers two modules out of eight
+
+`IAuditableAction` is an opt-in: a command that implements it gets one `AuditLog` row after it
+succeeds, and one that does not is simply absent from the activity log. Counting commands that
+implement `ICommand`:
+
+| Module | Commands | In the activity log |
+|---|---:|---:|
+| Inventory | 189 | 186 (98%) |
+| Pharmacy | 55 | 55 (100%) |
+| Hr | 490 | 51 (10%) |
+| Billing | 107 | 0 |
+| Emr | 168 | 0 |
+| Shared | 28 | 0 |
+| Workflow | 18 | 0 |
+| **Total** | **1060** | **292 (27%)** |
+
+This is stated carefully, because "Emr and Billing are unaudited" would be wrong. There are three
+separate mechanisms and the other modules use the other two: `IAuditService` writes append-only
+**security** events on their own DbContext, deliberately outside the caller's transaction so a
+failed operation still leaves a record — EMR uses it for break-glass and for sensitive patient
+reads, Billing for reopening a fiscal year or period, and Shared for 22 account and role events.
+Workflow writes `WorkflowAuditEvent` rows directly. Clinical records additionally carry their own
+provenance, and record corrections and patient merges are first-class entities rather than log
+lines.
+
+So the question is not "is this audited" but **"is the cross-entity activity log meant to be
+universal?"** Inventory and Pharmacy answered yes for themselves and wired it through nearly every
+command; HR answered yes for 51 of 490; the rest never opted in. If the answer is yes, the gap is
+large and mechanical. If the log is meant to be a stock-and-medicine ledger, the current state is
+correct and HR's 51 are the anomaly. Either way it is a product decision about what the activity
+screen promises, so it is recorded rather than acted on.
 
 ---
 
