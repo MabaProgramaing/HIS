@@ -622,6 +622,9 @@ public static class IdentitySeeder
         ("pharmacy:after-hours:read", "View the report of pharmacy actions taken while a location was closed."),
         ("pharmacy:controlled:authorize", "Grant or withdraw a role's authorization for controlled drugs of a schedule at a location -- the custody matrix, separate from using the screens."),
         ("pharmacy:controlled:destroy", "Collect controlled stock for destruction, move it to the destruction store, and record the witnessed destruction."),
+        ("pharmacy:destruction:read", "View destruction batches for ordinary waste and the waste report."),
+        ("pharmacy:destruction:write", "Open a destruction batch, add lines to it, and file its certificate."),
+        ("pharmacy:destruction:authorise", "Authorise a destruction batch and carry it out. The stock leaves the ledger here and does not come back."),
         ("pharmacy:controlled:export", "Export a controlled-drug register report. Every export is itself recorded: who, what range, how many rows."),
         ("pharmacy:stewardship:read", "View the antimicrobial stewardship worklist, the courses behind it and the utilization dashboard."),
         ("pharmacy:stewardship:record", "Record an antimicrobial course -- indication, culture, planned duration -- and stop one with a coded reason."),
@@ -915,6 +918,10 @@ public static class IdentitySeeder
              "pharmacy:returns:read", "pharmacy:returns:record",
              "pharmacy:interventions:read", "pharmacy:interventions:record",
              "pharmacy:controlled:read", "pharmacy:controlled:reconcile", "pharmacy:controlled:destroy",
+             // Ordinary waste is a pharmacist's own work and deliberately does NOT need the
+             // controlled-drug rights above it (HIS-124): requiring those to bin expired
+             // paracetamol would push controlled-drug access at people who do not need it.
+             "pharmacy:destruction:read", "pharmacy:destruction:write", "pharmacy:destruction:authorise",
              "pharmacy:compounding:read", "pharmacy:compounding:release",
              "pharmacy:stock:read",
              "pharmacy:replenishment:read", "pharmacy:replenishment:request",

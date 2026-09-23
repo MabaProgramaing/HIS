@@ -47,7 +47,7 @@ public class ControlledCustodyTests : IDisposable
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Gateway());
 
     private DestroyControlledStockCommandHandler DestroyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Gateway());
 
     // ---- The custody matrix -----------------------------------------------------------------------
 

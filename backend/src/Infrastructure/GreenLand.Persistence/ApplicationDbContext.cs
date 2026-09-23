@@ -893,6 +893,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<CdsDemotionProposal> CdsDemotionProposals => Set<CdsDemotionProposal>();
 
+    public DbSet<DestructionBatch> DestructionBatches => Set<DestructionBatch>();
+
+    public DbSet<DestructionBatchLine> DestructionBatchLines => Set<DestructionBatchLine>();
+
     public DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies => Set<PatientParameterFreshnessPolicy>();
 
     public DbSet<DoseCalculation> DoseCalculations => Set<DoseCalculation>();

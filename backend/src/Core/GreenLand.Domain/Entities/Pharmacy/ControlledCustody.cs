@@ -165,7 +165,18 @@ public sealed class ControlledDestruction : AuditableEntity
     /// <summary>The method, from the "controlled-destruction-method" catalogue. Coded: a regulator counts methods.</summary>
     public Guid? MethodItemId { get; private set; }
 
-    /// <summary>The certificate document (HIS-092's attachment once it exists); a reference until then.</summary>
+    /// <summary>
+    /// The certificate as an HIS-092 attachment (spec §44; HIS-124). A document with a hash, a scan
+    /// and a classification, which is what a certificate has to be if a regulator is ever shown it.
+    /// </summary>
+    public Guid? CertificateAttachmentId { get; private set; }
+
+    /// <summary>
+    /// The certificate reference as it was recorded before attachments existed (HIS-090), <b>kept
+    /// readable beside the new field rather than migrated away</b>. For a destruction recorded then,
+    /// this string is the only evidence that destruction has, and a regulator asking about a
+    /// two-year-old incineration is entitled to whatever was written down at the time.
+    /// </summary>
     public string? CertificateReference { get; private set; }
 
     /// <summary>The Inventory disposal movement, so the ledger and the register agree.</summary>
@@ -266,6 +277,21 @@ public sealed class ControlledDestruction : AuditableEntity
     {
         DestructionRegisterEntryId = registerEntryId;
         InventoryTransactionId = inventoryTransactionId;
+    }
+
+    /// <summary>
+    /// Attaches the certificate document (HIS-124). Allowed after destruction, because a certificate
+    /// is signed and scanned afterwards — refusing it then would mean no destruction ever gets one.
+    /// </summary>
+    public void AttachCertificate(Guid attachmentId)
+    {
+        if (attachmentId == Guid.Empty)
+            throw new ArgumentException("A certificate document is required.", nameof(attachmentId));
+
+        if (Status is ControlledDestructionStatus.Cancelled)
+            throw new InvalidOperationException("A cancelled destruction has no certificate.");
+
+        CertificateAttachmentId = attachmentId;
     }
 
     public void Cancel()

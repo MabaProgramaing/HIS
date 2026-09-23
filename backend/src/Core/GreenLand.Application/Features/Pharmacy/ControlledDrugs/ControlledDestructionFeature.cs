@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -302,7 +303,8 @@ public sealed class DestroyControlledStockCommandValidator : AbstractValidator<D
 }
 
 public sealed class DestroyControlledStockCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock,
+    IInventoryStockGateway stockGateway)
     : IRequestHandler<DestroyControlledStockCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(DestroyControlledStockCommand request, CancellationToken cancellationToken)
@@ -362,7 +364,62 @@ public sealed class DestroyControlledStockCommandHandler(
         }
 
         dbContext.ControlledDrugRegisterEntries.Add(entry);
-        destruction.AttachDestructionEntry(entry.Id, destruction.InventoryTransactionId);
+
+        // HIS-124: the physical write-off, which HIS-090 could not post because the gateway had no
+        // disposal method. Until now the register entry was the ONLY record that the quantity was
+        // gone -- Inventory still carried it as quarantined stock for ever, so the ledger and the
+        // register disagreed permanently about a controlled drug. The stock leaves here.
+        var product = await dbContext.MedicationProducts.AsNoTracking()
+            .Where(p => p.Id == destruction.MedicationProductId)
+            .Select(p => new { p.InventoryItemId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var location = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == destruction.PharmacyLocationId)
+            .Select(l => new { l.WarehouseId, l.WarehouseLocationId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (product is null || location is null)
+        {
+            return Result.Failure<Guid>(Error.NotFound(
+                "ControlledDestruction.StockUnresolvable",
+                "The product or location behind this destruction no longer exists, so the write-off cannot be posted."));
+        }
+
+        var item = await dbContext.Items.AsNoTracking()
+            .Where(i => i.Id == product.InventoryItemId)
+            .Select(i => new { i.BaseUomId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (item is null)
+        {
+            return Result.Failure<Guid>(Error.NotFound(
+                "ControlledDestruction.StockUnresolvable", "The inventory item behind this destruction no longer exists."));
+        }
+
+        // Out of Quarantine, which is where the collection step put it (HIS-090).
+        var disposal = await stockGateway.DisposeAsync(
+            new StockDisposalRequest(
+                product.InventoryItemId,
+                location.WarehouseId,
+                destruction.Quantity,
+                item.BaseUomId,
+                DisposalReason.Other,
+                DisposalMethod.Incineration,
+                $"Controlled drug destruction {destruction.Id}",
+                SourceKey: $"CONTROLLED-DESTRUCTION:{destruction.Id:N}",
+                SourceStockStatus: StockStatus.Quarantine,
+                StockLotId: destruction.StockLotId,
+                LocationId: location.WarehouseLocationId,
+                DisposedByUserId: userId,
+                WitnessedByUserId: request.WitnessUserId,
+                CertificateReference: destruction.CertificateReference),
+            cancellationToken);
+
+        if (disposal.IsFailure)
+            return Result.Failure<Guid>(disposal.FirstError);
+
+        destruction.AttachDestructionEntry(entry.Id, disposal.Value.TransactionId);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

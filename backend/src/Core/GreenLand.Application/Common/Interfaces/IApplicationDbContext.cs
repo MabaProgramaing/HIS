@@ -885,6 +885,10 @@ public interface IApplicationDbContext
 
     DbSet<CdsDemotionProposal> CdsDemotionProposals { get; }
 
+    DbSet<DestructionBatch> DestructionBatches { get; }
+
+    DbSet<DestructionBatchLine> DestructionBatchLines { get; }
+
     DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies { get; }
 
     DbSet<DoseCalculation> DoseCalculations { get; }

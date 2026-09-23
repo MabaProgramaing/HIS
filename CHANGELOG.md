@@ -3,6 +3,74 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-124 · The stock that was destroyed actually leaves the ledger · 2026-09-23
+
+- **The disposal leg the gateway never had.** `IInventoryStockGateway` had Issue, Return,
+  ReverseIssue, Reserve, Quarantine and Transfer — and no way to write stock off. `DisposeAsync`
+  creates, approves and disposes an Inventory `DisposalRequest` in one call, the same shape
+  `CreateStockTransferAsync` uses and for the same stated reason: **the approval it stands for has
+  already happened** on the caller's side. Inventory still owns the ledger and keeps its own record,
+  so a write-off raised from Pharmacy and one raised from the store look identical in its reports.
+- **The amendment expected the Inventory side to need building too. It did not.**
+  `DisposalRequest`, `RecordDisposalCommand` and `InventoryTransactionType.DisposalOut` all already
+  existed and were correct — **only the port was missing**. Nothing in Inventory was changed.
+- **HIS-090 is retrofitted, and the gap it closes is a real one.** Confirming a controlled
+  destruction now posts a `DisposalOut` out of Quarantine. Until now **the register entry was the
+  only record that the quantity was gone**: Inventory carried the drug as quarantined stock for
+  ever, so the ledger and the controlled register disagreed permanently about a controlled drug.
+- **Idempotent on a stable per-line key, checked before anything is written.** A disposal has no
+  reversing entry, so a retry that posted a second one would destroy stock nobody destroyed.
+- **Destroying more than is there is refused, not clamped.** A quarantine hold takes what it can
+  find; a write-off must not, because clamping would leave the certificate and the ledger
+  disagreeing about what was burned.
+- **A batch, not a row per item**, because that is how destruction happens: a trolley is burned in
+  one visit by one person with one witness. **The reason is per line** — one trolley holds expired
+  stock, damaged stock and a fridge failure's worth of vaccine, and a report calling them all
+  "expired" is one nobody can act on.
+- **The witness rule is policy, not ceremony.** Always for a high-alert or hazardous medicine, and
+  above a value threshold for anything else — a rule that makes a pharmacist find a colleague for
+  four expired paracetamol is one people work around, and a witness rule people work around protects
+  nothing. Where a witness is required it can never be the person authorising.
+- **Controlled stock is refused in this chain**, because HIS-090's records a collection witness, a
+  destruction store and a register entry; letting it through here would give it a second, weaker
+  path.
+- **Certificates are attachments now, on both chains**, and **the old strings stay readable beside
+  the new field**. For a destruction recorded before HIS-092 existed, that string is the only
+  evidence it has; migrating it away to a placeholder row would have been tidier and worse.
+- **Waste certificates get their own classification.** `DestructionCertificate` maps to
+  `pharmacy:controlled:read`/`:destroy`; requiring controlled-drug rights to file the certificate
+  for four boxes of expired paracetamol would either block ordinary work or push controlled-drug
+  access at people who do not need it. The classification is what decides who may see a document,
+  so two documents with different audiences are two classifications.
+
+**An existing test caught a real error in the new gateway.**
+`ControlledCustodyTests.TheDestructionChain_RunsShelfToCertificate_AndTakesTwoDifferentWitnesses`
+failed because `DisposeAsync` passed the witness as the disposer as well, collapsing Inventory's own
+"a witness is someone other than the person disposing" rule into one field. The request now carries
+both people separately.
+
+Backend: new `Domain/Entities/Pharmacy/DestructionBatch.cs` (`DestructionBatch`,
+`DestructionBatchLine`, `DestructionBatchStatus`); new
+`Features/Pharmacy/Destruction/DestructionBatchFeature.cs` (`DestructionWitnessPolicy`, open/add
+line/authorise/destroy/attach-certificate, the batch list and the waste report); new
+`Configurations/Pharmacy/DestructionBatchConfiguration.cs`; new `PharmacyDestructionController`;
+`IInventoryStockGateway.DisposeAsync` with `StockDisposalRequest`/`StockDisposalHandle`;
+`ControlledDestruction.CertificateAttachmentId` + `AttachCertificate`, and its destroy handler now
+posting the write-off; `PharmacyAttachmentClassification.WasteDestructionCertificate`; three seeded
+permissions. Migration `AddDestructionBatches` — Migrations folder **243,436 lines across 7 files
+→ 295,559 across 9**, 49% of the 600,000 budget.
+
+Tests: new `DestructionWitnessRuleTests` (7) and `DestructionBatchTests` (6) — the witness rules,
+the batch arithmetic with a reason per line, a batch that cannot be destroyed until every line's
+disposal is posted, the stable source key, the stock actually leaving the ledger with Inventory's
+own `DisposalRequest` marked Disposed, a second destroy posting nothing, controlled stock refused,
+over-quantity refused rather than clamped, and the waste report grouped by reason with the
+controlled half counted beside it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Destruction|FullyQualifiedName~Waste"` — **22/22** (9 before this task).
+
 ## HIS-123 · Which loud rules are earning it · 2026-09-23
 
 **The pre-check identified the one way this feature could do harm, and the whole design is built

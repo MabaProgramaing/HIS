@@ -49,7 +49,7 @@ public enum PharmacyAttachmentClassification
     /// <summary>Evidence attached to a controlled-drug record: a count sheet, a discrepancy photograph.</summary>
     ControlledEvidence = 3,
 
-    /// <summary>A destruction certificate (spec §22).</summary>
+    /// <summary>A controlled-drug destruction certificate (spec §22). Read and written under the controlled-drug permissions.</summary>
     DestructionCertificate = 4,
 
     /// <summary>A prescription written outside this hospital and entered here (HIS-083).</summary>
@@ -60,6 +60,21 @@ public enum PharmacyAttachmentClassification
 
     /// <summary>A certificate of analysis or delivery evidence from pharmaceutical acceptance (HIS-077).</summary>
     AcceptanceEvidence = 7,
+
+    /// <summary>
+    /// A destruction certificate for ordinary waste — expired, damaged or excursion-failed stock
+    /// (spec §28; HIS-124).
+    ///
+    /// <para>
+    /// Kept apart from <see cref="DestructionCertificate"/> on purpose. That one is a controlled-drug
+    /// document and is read under the controlled-drug permissions; making a pharmacist hold
+    /// <c>pharmacy:controlled:destroy</c> to file the certificate for four boxes of expired
+    /// paracetamol would either block ordinary work or push controlled-drug rights at people who do
+    /// not need them. The classification is what decides who may see a document, so two documents
+    /// with different audiences are two classifications.
+    /// </para>
+    /// </summary>
+    WasteDestructionCertificate = 10,
 
     Other = 99,
 }
@@ -277,6 +292,7 @@ public static class PharmacyAttachmentAccess
         PharmacyAttachmentClassification.ExternalPrescription => "pharmacy:outpatient:read",
         PharmacyAttachmentClassification.CounselingMaterial => "pharmacy:counseling:read",
         PharmacyAttachmentClassification.AcceptanceEvidence => "pharmacy:acceptance:read",
+        PharmacyAttachmentClassification.WasteDestructionCertificate => "pharmacy:destruction:read",
         _ => null,
     };
 
@@ -290,6 +306,7 @@ public static class PharmacyAttachmentAccess
         PharmacyAttachmentClassification.ExternalPrescription => "pharmacy:outpatient:enter-external",
         PharmacyAttachmentClassification.CounselingMaterial => "pharmacy:counseling:record",
         PharmacyAttachmentClassification.AcceptanceEvidence => "pharmacy:acceptance:record",
+        PharmacyAttachmentClassification.WasteDestructionCertificate => "pharmacy:destruction:write",
         _ => null,
     };
 

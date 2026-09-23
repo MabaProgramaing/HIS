@@ -105,7 +105,55 @@ public interface IInventoryStockGateway
     /// </summary>
     Task<Result<StockTransferHandle>> CreateStockTransferAsync(
         StockTransferRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes stock off for good (HIS-124; spec §28, §21.2). The one movement in this module with
+    /// <b>no reversing entry</b>: once it is posted the quantity is gone, which is why it runs
+    /// through Inventory's own <see cref="DisposalRequest"/> rather than posting a bare ledger row.
+    ///
+    /// <para>
+    /// The request is created, approved and disposed in one call, the same shape
+    /// <see cref="CreateStockTransferAsync"/> uses and for the same reason: <b>the approval this
+    /// stands for has already happened</b> on the caller's side — a pharmacist authorised a
+    /// destruction batch, with a witness where policy demands one. Inventory still owns the ledger
+    /// and still keeps its own <c>DisposalRequest</c> row, so a write-off raised from Pharmacy and
+    /// one raised from the store look the same in Inventory's records.
+    /// </para>
+    ///
+    /// <para>
+    /// Idempotent on <see cref="StockDisposalRequest.SourceKey"/>: a retried call finds the disposal
+    /// already posted and returns the same transaction id. That matters more here than anywhere
+    /// else, because a double post cannot be undone.
+    /// </para>
+    /// </summary>
+    Task<Result<StockDisposalHandle>> DisposeAsync(StockDisposalRequest request, CancellationToken cancellationToken);
 }
+
+/// <param name="TransactionId">The <see cref="InventoryTransactionType.DisposalOut"/> row. What proves the quantity is gone.</param>
+/// <param name="DisposalRequestId">Inventory's own record of the write-off, for its disposal report.</param>
+/// <param name="Number">The document number Inventory assigned, so the pharmacy certificate can name it.</param>
+public sealed record StockDisposalHandle(Guid TransactionId, Guid DisposalRequestId, string Number);
+
+/// <param name="SourceKey">Stable per destruction line; the idempotency key. A write-off has no reversing entry, so this is the only thing standing between a retry and a second write-off.</param>
+/// <param name="SourceStockStatus">Which bucket the stock is being destroyed out of. Quarantine by default: condemned stock should already be held (HIS-077), and destroying straight from Available silently skips that step.</param>
+/// <param name="DisposedByUserId">Who carried the destruction out. Kept apart from the witness because Inventory's own rule is that the two are different people, and one field for both would quietly defeat it.</param>
+public sealed record StockDisposalRequest(
+    Guid ItemId,
+    Guid WarehouseId,
+    decimal Quantity,
+    Guid UomId,
+    DisposalReason Reason,
+    DisposalMethod Method,
+    string Justification,
+    string SourceKey,
+    StockStatus SourceStockStatus = StockStatus.Quarantine,
+    Guid? StockLotId = null,
+    string? LotNumber = null,
+    Guid? LocationId = null,
+    Guid? DisposedByUserId = null,
+    Guid? WitnessedByUserId = null,
+    string? CertificateReference = null,
+    string? ReferenceNumber = null);
 
 /// <param name="StockLotId">The lot to send. Lot-explicit by design: a ward trolley that cannot say which lot it holds cannot be recalled from.</param>
 public sealed record StockTransferLineRequest(
@@ -819,6 +867,132 @@ public sealed class InventoryStockGateway(
             await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
             await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
         }
+    }
+
+
+    public async Task<Result<StockDisposalHandle>> DisposeAsync(
+        StockDisposalRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Quantity <= 0)
+        {
+            return Result.Failure<StockDisposalHandle>(
+                Error.Validation("Stock.InvalidQuantity", "A destroyed quantity must be positive."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.SourceKey))
+        {
+            return Result.Failure<StockDisposalHandle>(
+                Error.Validation("Stock.MissingSourceKey", "A write-off needs an idempotency key: it cannot be undone."));
+        }
+
+        // Checked before the lock and before anything is written. A disposal has no reversing entry,
+        // so a retry that posted a second one would destroy stock nobody destroyed.
+        if (await FindExistingAsync(request.SourceKey, InventoryTransactionType.DisposalOut, cancellationToken) is { } already)
+        {
+            var existing = await dbContext.DisposalRequests.AsNoTracking()
+                .Where(d => d.PostedTransactionId == already)
+                .Select(d => new { d.Id, d.Number })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return Result.Success(new StockDisposalHandle(
+                already, existing?.Id ?? Guid.Empty, existing?.Number ?? request.SourceKey));
+        }
+
+        await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
+
+        var onHand = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.ItemId == request.ItemId
+                        && b.WarehouseId == request.WarehouseId
+                        && b.StockStatus == request.SourceStockStatus
+                        && (request.StockLotId == null || b.StockLotId == request.StockLotId))
+            .SumAsync(b => (decimal?)b.QuantityOnHand, cancellationToken) ?? 0m;
+
+        if (onHand < request.Quantity)
+        {
+            // Not clamped to what is there, unlike a quarantine hold. Destroying less than the batch
+            // says would leave the pharmacy record and the ledger disagreeing about what was burned,
+            // and the caller has to see that rather than have it rounded away.
+            return Result.Failure<StockDisposalHandle>(Error.Conflict(
+                "Stock.NothingToDispose",
+                $"Only {onHand} of that lot remains in {request.SourceStockStatus} status; {request.Quantity} cannot be destroyed."));
+        }
+
+        var lotNumber = request.LotNumber;
+
+        if (lotNumber is null && request.StockLotId is { } lotId)
+        {
+            lotNumber = await dbContext.StockLots.AsNoTracking()
+                .Where(l => l.Id == lotId)
+                .Select(l => l.LotNumber)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        // Numbered from Inventory’s own DISPOSAL counter, the same one its disposal page uses.
+        var number = await documentNumberGenerator.GenerateAsync("DISPOSAL", cancellationToken);
+
+        DisposalRequest disposal;
+
+        try
+        {
+            // Inventory's own record, created through its own aggregate: a write-off raised from
+            // Pharmacy and one raised from the store then look identical in Inventory's reports.
+            disposal = DisposalRequest.Create(
+                _ => number,
+                request.ItemId,
+                request.Quantity,
+                request.UomId,
+                request.WarehouseId,
+                request.Reason,
+                request.Method,
+                request.Justification,
+                clock.UtcNow,
+                request.SourceStockStatus,
+                request.LocationId,
+                request.StockLotId,
+                lotNumber);
+
+            // Created, submitted and approved in one step, because the approval this stands for has
+            // already happened on the caller's side -- a pharmacist authorised the destruction, with
+            // a witness where policy demanded one. Inventory still owns the ledger entry.
+            disposal.Submit();
+            disposal.Approve(request.DisposedByUserId ?? request.WitnessedByUserId, clock.UtcNow);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<StockDisposalHandle>(Error.Validation("Disposal.Invalid", ex.Message));
+        }
+
+        var transaction = InventoryTransaction.Create(
+            InventoryTransactionType.DisposalOut,
+            request.ItemId,
+            request.WarehouseId,
+            request.Quantity,
+            locationId: request.LocationId,
+            // The source key is the reference number, which is what makes FindExistingAsync above
+            // able to recognise a retry at all.
+            referenceNumber: request.SourceKey,
+            reasonCode: $"DISPOSAL_{request.Reason.ToString().ToUpperInvariant()}",
+            lotNumber: lotNumber,
+            stockLotId: request.StockLotId,
+            stockStatus: request.SourceStockStatus);
+
+        dbContext.InventoryTransactions.Add(transaction);
+        await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+
+        try
+        {
+            disposal.MarkDisposed(
+                transaction.Id, clock.UtcNow, request.DisposedByUserId, request.WitnessedByUserId, request.CertificateReference);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure<StockDisposalHandle>(Error.Validation("Disposal.InvalidEvidence", ex.Message));
+        }
+
+        dbContext.DisposalRequests.Add(disposal);
+
+        return Result.Success(new StockDisposalHandle(transaction.Id, disposal.Id, disposal.Number));
     }
 
     private async Task<Guid?> FindExistingAsync(string sourceKey, InventoryTransactionType type, CancellationToken cancellationToken)
