@@ -19,7 +19,7 @@ namespace GreenLand.Application.Features.Hr.WorkforcePlanning;
 /// the roadmap's predictive-analytics section for what is). Specific simplifications, documented rather
 /// than hidden:
 ///  - Current Headcount/FTE come from <see cref="Position"/> rows with <see cref="PositionStatus.Filled"/>
-///    (Fte summed across those positions), matching <see cref="Entities.Hr.WorkforceEstablishment"/>'s own
+///    (Fte summed across those positions), matching <see cref="WorkforceEstablishment"/>'s own
 ///    fill-state convention.
 ///  - Required Headcount comes from active <see cref="WorkforceEstablishment"/> rows effective during the
 ///    period; Required FTE is left null -- WorkforceEstablishment tracks approved headcount and a budgeted

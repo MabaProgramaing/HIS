@@ -11,7 +11,7 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetEmployeeReport;
 /// <summary>Employee Reports (spec §107) -- Master/NewHires/Terminations are row-level listings;
 /// Status/AgeDistribution/ServiceDuration/EmploymentTypes/DepartmentDistribution/GradeDistribution are
 /// grouped counts. Terminations, like the Workforce Planning and Predictive Analytics turnover
-/// computations, uses <see cref="Employee.UpdatedAt"/> as the termination-date signal since no dedicated
+/// computations, uses <see cref="GreenLand.Domain.Common.AuditableEntity.UpdatedAt"/> as the termination-date signal since no dedicated
 /// termination-date field exists yet (Offboarding is a later phase, per the roadmap).</summary>
 public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<GetEmployeeReportQuery, Result<ReportResultDto>>
